@@ -24,7 +24,11 @@ pub fn randbelow(n: u64) -> Option<u64> {
         return None;
     }
     let bits = 64 - (n - 1).leading_zeros().min(63);
-    let mask = if bits >= 64 { u64::MAX } else { (1u64 << bits) - 1 };
+    let mask = if bits >= 64 {
+        u64::MAX
+    } else {
+        (1u64 << bits) - 1
+    };
     loop {
         let bytes = car_platform::random::bytes(8).ok()?;
         let mut word = [0u8; 8];
@@ -74,7 +78,9 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         paths.clone(),
         project_root.to_path_buf(),
     );
-    let host = Arc::new(car_control::host::SystemHost::new(&project_root.to_string_lossy()));
+    let host = Arc::new(car_control::host::SystemHost::new(
+        &project_root.to_string_lossy(),
+    ));
     let languages = Arc::clone(&host);
     World {
         backend: Arc::new(car_platform::credman::Windows {

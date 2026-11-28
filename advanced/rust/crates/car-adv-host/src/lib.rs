@@ -16,7 +16,7 @@
 use car_policy::plug::Guarded;
 
 /// The advanced edition's plug for a home, made once per watcher process (`edition.plug(paths)`).
-pub fn advanced_plug(paths: &car_config::Paths) -> Guarded {
+pub fn advanced_plug(paths: &car_adv::product::Paths) -> Guarded {
     car_adv::product::plug(paths)
 }
 
@@ -27,18 +27,12 @@ mod tests {
     use super::*;
     use car_policy::plug::Edition;
 
-    fn scratch(name: &str) -> (std::path::PathBuf, car_config::Paths) {
+    fn scratch(name: &str) -> (std::path::PathBuf, car_adv::product::Paths) {
         let base = std::env::temp_dir().join(format!("car-adv-host-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).expect("scratch");
-        let env = |key: &str| match key {
-            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
-            _ => None,
-        };
-        let os = car_config::Os::here(false, std::sync::Arc::new(car_control::host::Probe));
-        let paths =
-            car_config::Paths::new(Some(&base.join("home").to_string_lossy()), "", &env, os)
-                .expect("paths");
+        let home = base.join("home").to_string_lossy().into_owned();
+        let paths = car_adv::product::hook::paths_of(&home, &base.join("app")).expect("paths");
         (base, paths)
     }
 

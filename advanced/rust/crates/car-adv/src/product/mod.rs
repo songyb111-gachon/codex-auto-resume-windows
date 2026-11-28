@@ -22,7 +22,7 @@ pub mod world;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use car_config::Paths;
+pub use car_config::Paths;
 use car_policy::plug::{Edition, Guarded, PlugFailure};
 
 use crate::plug::{AdvancedPlug, PLUG_API};
@@ -232,8 +232,10 @@ pub fn policy_reader(
 /// cannot hold one, where Python's can; AUDIT-v0628 "S7.3d").
 pub fn multi_sz(bytes: &[u8]) -> Vec<String> {
     let units: Vec<u16> = bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
         .collect();
     units
         .split(|unit| *unit == 0)
