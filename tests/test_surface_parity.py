@@ -303,7 +303,10 @@ class SurfaceJob:
         from codex_auto_resume.ui.tray import tipcard, tipplan, words
         import test_tray_tipcard as fixtures
         anchors = [[[100, 1040, 124, 1064], [110, 1050], [112, 1052]], [[100, 1040, 124, 1064], [5, 5], None],
-                   [None, None, [7, 9]], [[1, 2, 3, 4], None, None], [None, None, None]]
+                   [None, None, [7, 9]], [[1, 2, 3, 4], None, None], [None, None, None],
+                   # An empty box or point is none to tip_anchor (Python's truth test), never a box (ui2's finding).
+                   [[], [110, 1050], None], [[100, 1040, 124, 1064], [], [112, 1052]], [[], [], [7, 9]], [[], [], []],
+                   [[], None, None], [[100, 1040, 124, 1064], [], []]]
         for scale in SCALES:
             for locale in LOCALES:
                 strings = interface.STRINGS[locale]

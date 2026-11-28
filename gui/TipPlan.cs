@@ -305,15 +305,17 @@ namespace CodexAutoResume
         }
 
         /// The box the card stands beside, in screen pixels (tip_anchor): the icon's rectangle when the pointer or the
-        /// shell's anchor point is on it; else the anchor point, else the pointer, else the rectangle, else null.
+        /// shell's anchor point is on it; else the anchor point, else the pointer, else the rectangle, else null. An
+        /// empty box or point is none, as Python's truth test of an empty tuple makes it.
         internal static int[] Anchor(int[] icon, int[] point, int[] cursor)
         {
-            Func<int[], int[], bool> on = (spot, rect) => spot != null && rect != null && rect[0] <= spot[0] && spot[0] < rect[2]
+            Func<int[], bool> some = box => box != null && box.Length > 0;
+            Func<int[], int[], bool> on = (spot, rect) => some(spot) && some(rect) && rect[0] <= spot[0] && spot[0] < rect[2]
                                                           && rect[1] <= spot[1] && spot[1] < rect[3];
-            if (icon != null && (on(cursor, icon) || on(point, icon))) return (int[])icon.Clone();
+            if (some(icon) && (on(cursor, icon) || on(point, icon))) return (int[])icon.Clone();
             foreach (int[] spot in new[] { point, cursor })
-                if (spot != null) return new[] { spot[0], spot[1], spot[0] + 1, spot[1] + 1 };
-            return icon != null ? (int[])icon.Clone() : null;
+                if (some(spot)) return new[] { spot[0], spot[1], spot[0] + 1, spot[1] + 1 };
+            return some(icon) ? (int[])icon.Clone() : null;
         }
 
         /// Every word the plan draws, in drawing order (tip_text).
