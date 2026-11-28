@@ -134,6 +134,10 @@ GREEN = {
     "test_advanced_measured.py": "proxy4b2 (arming.warnings_for, car-adv's; evidence THROUGH)",
     "test_advanced_watch_log.py": "proxy4b2 (state methods patched on the class reach car-adv's faults for the request; "
                                   "watchlog's view and export consult them)",
+    # proxy4b3: a private helper of measure a test replaced is asked back (measure::World::patched, ops_proxy4b3.rs)
+    "test_advanced_measure_m4.py": "proxy4b3 (measure.run: M4 with the test's replaced `_lock_users` asked)",
+    "test_advanced_measure_mqo.py": "proxy4b3 (measure.run: MQO, MQP, MQG with the test's replaced `_look`, "
+                                    "`_client_recorded`, `_recorded_in`, `_fresh_client_ids`, `_turns_after` asked)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -183,6 +187,10 @@ RUN_WAITS = {
                                        "believed only inside the scratch tree): 14 of 15 equal; BridgeTests' delivered "
                                        "test patches follow.read_turns/_records, which car-adv's view never asks (a "
                                        "reader and records seam asked of the test)"),
+    # proxy4b3's --run (debug advserve, bundled 3.14.10)
+    "test_advanced_measure_v019.py": ("S7.4", "23 of 24 equal (the replaced `_lock_users`/`_look` asked, proxy4b3); "
+                                      "RuntimeTests runs `Runtime.run_measurement`, not forwarded: car-adv's needs an "
+                                      "asked `Live` and the test's replaced `measure.run`/`live_hands`"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }

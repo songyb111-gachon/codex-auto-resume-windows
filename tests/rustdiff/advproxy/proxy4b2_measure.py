@@ -6,8 +6,9 @@ record's `recorded_at`, and the module's timing constants as the test patched th
 Restart Manager's lock holders, the process inventory) are the reference's functions as the test stands, asked only on
 a scratch path; a backend's Codex home outside the scratch tree is refused before anything runs.
 
-Not forwarded (they stay the reference's): `complete`, the private helpers a test calls or patches by name, and the
-`codex_restart` hand (MALR: its `read` callback would have to cross back into car-adv while the hand runs).
+Not forwarded (they stay the reference's): `complete`, the private helpers a test calls by name (one it patches is
+asked back: proxy4b3_helpers), and the `codex_restart` hand (MALR: its `read` callback would have to cross back into
+car-adv while the hand runs).
 """
 from __future__ import annotations
 
@@ -136,6 +137,11 @@ class _Asker:
         reader = worlds._patched(inventory, "resource_users") or windows.resource_users
         return [dict(each) if isinstance(each, dict) else each for each in reader(Path(line["path"]))]
 
+    def _helper(self, line):
+        # seat proxy4b3: a private helper the test replaced (proxy4b3_helpers)
+        from . import proxy4b3_helpers
+        return proxy4b3_helpers.answer(line)
+
     def _holder_kind(self, line):
         from codex_auto_resume.codex import pairing
         if not line.get("has_codex_exe"):
@@ -231,5 +237,6 @@ def measure_run(measurement, *, session_factory=None, launcher=None, backend=Non
         backend=_backend(backend), versions=plain(dict(versions)) if versions else None,
         directory=str(directory), thread=plain(thread), thread_given=thread is not None,
         may_spend=bool(may_spend), timing=timing,
+        replaced=__import__(__package__ + ".proxy4b3_helpers", fromlist=["x"]).replaced(),
         product_version=config.version(), windows_build=windows)
     return dict(found)

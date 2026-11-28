@@ -128,17 +128,22 @@ fn asked(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Res<Value> {
     let mut all = vec![("session", asker.clone()), ("name", text(name))];
     all.extend(fields);
     let answer = wire::ask("p4b2", all).map_err(|raised| measure::Raised::Other(raised.class))?;
-    let Value::Str(class) = field(&answer, "raised") else {
-        return Ok(field(&answer, "value").clone());
+    said(&answer)
+}
+
+/// The test's answer as car-adv reads it: its value, or its raise by class (a SessionRefused is the probe's refusal).
+pub fn said(answer: &Value) -> Res<Value> {
+    let Value::Str(class) = field(answer, "raised") else {
+        return Ok(field(answer, "value").clone());
     };
     let class = class.as_str().unwrap_or("Exception").to_owned();
     Err(match class.as_str() {
         "SessionRefused" => measure::Raised::Refused,
         "EvidenceUnavailable" => measure::Raised::Unavailable("the test's hand refused"),
-        _ if matches!(field(&answer, "adapter"), Value::Bool(true)) => measure::Raised::Adapter {
+        _ if matches!(field(answer, "adapter"), Value::Bool(true)) => measure::Raised::Adapter {
             class,
-            method: wire::word(field(&answer, "method")).map(str::to_owned),
-            code: field(&answer, "code").clone(),
+            method: wire::word(field(answer, "method")).map(str::to_owned),
+            code: field(answer, "code").clone(),
         },
         _ => measure::Raised::Other(class),
     })
@@ -236,6 +241,8 @@ impl SessionFactory for AskedFactory {
 /// The run's clock, sleeps and ids: the reference module's `time` and `uuid` as the test stands, and its `clock`.
 struct AskedWorld {
     asker: Value,
+    /// the private helpers the test replaced (seat proxy4b3, ops_proxy4b3.rs)
+    replaced: Vec<String>,
 }
 
 impl AskedWorld {
@@ -269,6 +276,9 @@ impl measure::World for AskedWorld {
     }
     fn clock(&mut self) -> f64 {
         self.number("clock", vec![])
+    }
+    fn patched(&self, helper: &str, arguments: &[Value]) -> Option<Res<Value>> {
+        crate::ops_proxy4b3::patched(&self.asker, &self.replaced, helper, arguments)
     }
 }
 
@@ -480,6 +490,7 @@ fn measure_run(line: &Value) -> Result<Value, crate::Fault> {
     };
     let mut world = AskedWorld {
         asker: asker.clone(),
+        replaced: crate::ops_proxy4b3::named(line),
     };
     measure::run(measurement, &mut seams, request, &mut world)
         .map(Value::Object)
