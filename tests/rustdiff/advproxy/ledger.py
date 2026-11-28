@@ -143,6 +143,9 @@ GREEN = {
     "test_advanced_prompt_loose_ends.py": "proxy4b3 (the prompt bridge's place: the test's replaced `images.place` "
                                           "asked, its nested tick car-adv's; a test's session without `submit` called "
                                           "whole, as protocol.submitted calls it)",
+    "test_advanced_measure_v019.py": "proxy4b3 (measure.run with the replaced `_lock_users`/`_look` asked; "
+                                     "Runtime.run_measurement car-adv's, its given seams and the replaced live_hands "
+                                     "and measure.run asked, every other live builder refused)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
