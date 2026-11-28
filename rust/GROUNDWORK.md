@@ -6582,3 +6582,35 @@ New mutation rules (`CAR_PLAN_MUTATE`, mutation checks only): rtlflags, rightfla
 brushagain (the scene's cost), smoothing, corner_radius, halostill (`halo` at elapsed 0), halorows, slowdraw (35 ms before a
 tip draw), tipday (TipDay answering the day whatever the look), anchor, chipdrop, widen, halostate, alignflip, rtlflip,
 textshrink (plans), menuplace, menuplacefar, alpha/holes/vflip (pictures).
+
+**Rows moved to host (10)**: test_right_to_left, test_day_frame_cost, test_corners_by_design, test_day_wide_cards,
+test_tray_menu_no_glow, test_tray_tip_header_ink, test_tray_menu_drawn, test_mcpui_v065 (and test_tray_tipcard +14,
+test_popup_row_menu_drawn +6 still pending): **host 56, pending 28, python-only 1**, on_host 693 (642 before). The pending
+ceiling in tests/test_surface_ledger.py is left at 36 for the integration to lower.
+
+**Mutation checks** (`scratchpad/car-v0627-ui2-mut*.sh`, each rule alone over the tests it was meant to reach, through
+gui_lock.sh one module at a time; every added test fails at least one): test_right_to_left's flags test rtlflags 26,
+rightflags 21, textdrop 1; test_day_frame_cost everyspeck 10, brushagain 5; test_corners_by_design smoothing 22 (all four),
+corner_radius 14 (pixels and ink pass: the corner test is symmetric and reads alpha); test_tray_tipcard's band test
+halostill (halorows survives), the 30 ms test slowdraw, PlanTests text/drop/chipdrop/widen/halostate/alignflip/rtlflip,
+the anchor test anchor; test_day_wide_cards' High Contrast/Classic test tipday; test_tray_menu_no_glow alpha (2), ink (2);
+test_tray_tip_header_ink pixels (3), vflip (4); test_tray_menu_drawn menuplace, menuplacefar, textshrink, rtlflip, shift,
+drop, ink, alpha, holes (each of the 13 one or more); test_popup_row_menu_drawn menuplace, menuplacefar, rtlflip, noarrow;
+test_mcpui_v065 TileLiftTests shadow (mask survives). The two scan twins are not mutated (no gui/ edit is this seat's).
+
+**Checks** (`CODEX_AR_CORE=rust`, the plan proxy; no Rust, advanced or gui/ file changed, so the Rust gates are Integration
+13's): every module above through gui_lock.sh on the system Python (test_tray_tipcard, test_popup_row_menu_drawn,
+test_corners_by_design, test_day_wide_cards, test_right_to_left's popup and card classes, test_day_frame_cost: Ran 94 OK;
+test_tray_menu_drawn, test_popup_row_menu_drawn, test_tray_menu_no_glow: Ran 78 OK); test_surface_ledger +
+test_host_look_scans Ran 9 OK; `rediff_ui_tests.py --reference v0.6.26` (gui_lock.sh, detached; shim asserted): **429
+ledger tests on the host through the shim pass** (381 before), the ledger and the twins (test_host_seams and
+test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; privacy_scan clean.
+
+### For portfixb (gui/, not edited here) and later seats
+
+* `TipPlan.Anchor` differs from `tipplan.tip_anchor` at an empty box: the Python treats `()` as no box (falsy), the C#
+  an empty array as a box (it returns it, or reads past its end). No caller hands one (the icon passes
+  Shell_NotifyIconGetRect's rectangle or None); a `Length == 0 -> null` at the top of Anchor would match.
+* test_surface_parity / test_surface_render_retarget make `MenuRenderer()`/`TipRenderer()` as their reference side: under
+  `CODEX_AR_CORE=rust` those are now the C#'s too (as `popup.Renderer()` already was since S6.4f2). rediff_ui_tests never
+  runs them on the shim (rediff_host_surface.py runs them against the tag); a whole-suite shim run must leave them out.
