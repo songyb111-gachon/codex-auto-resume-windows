@@ -96,6 +96,25 @@ GREEN = {
     "test_advanced_words_late.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     "test_advanced_notice_kinds.py": "proxy2 part 2 (no advanced code: NO_CODE)",
     "test_advanced_statement_stopped_route.py": "proxy2 part 2 (no advanced code: NO_CODE)",
+    # proxy3: P11 over the proxy - core's claim asks car-adv's ledger on a connection of advserve's own to the claim's
+    # file (examples/advserve/claim.rs); and the asked worlds of S7.3a2's two codes (worlds.rs)
+    "test_advanced_go_on_series.py": "proxy3 (P11: Runtime.claim on the claim's file, advserve claim.rs)",
+    "test_advanced_prompt_command_line.py": "proxy3 (P11 over the claim's file)",
+    "test_advanced_self_check_handed.py": "proxy3 (P11 over the claim's file)",
+    "test_advanced_empty_response_own.py": "proxy3 (P11 over the claim's file)",
+    "test_advanced_usagestop_hold_ends.py": "proxy3 (P11 over the claim's file)",
+    "test_advanced_usagestop_carry_other_window.py": "proxy3 (P11 over the claim's file)",
+    "test_advanced_prompt_queue.py": "proxy3 (the queue's sends: P11 over the claim's file)",
+    "test_advanced_prompt_edit.py": "proxy3 (the queue's sends: P11 over the claim's file)",
+    "test_advanced_queue_held.py": "proxy3 (the queue's sends: P11 over the claim's file)",
+    "test_advanced_go_on_window.py": "proxy3 (the queue's sends: P11 over the claim's file)",
+    "test_advanced_prompt_clear.py": "proxy3 (the queue's sends: P11 over the claim's file)",
+    "test_advanced_admission.py": "proxy3 (EngineCase's claim tests: P11 over the claim's file)",
+    "test_advanced_start_with_codex.py": "proxy3 (an asked world: the test's pwsh; the route of the reference's class; a patched hook raising, hooked.rs; `_acted`)",
+    "test_advanced_credits.py": "proxy3 (codex.credits: parse, details_listed, outcome, full - advserve op credits.*)",
+    "test_advanced_examples.py": "proxy3 (statement.Catalogs forwarded: advserve op statement.*)",
+    "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
+    "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -108,9 +127,6 @@ RUN_WAITS = {
     "test_advanced_ledger.py": ("P11 host", "the claim ledger on core's connection (`state._open`, `claim`)"),
     "test_advanced_state.py": ("P11 host", "AttachTests and RecordTests attach the file to core's connection "
                                "(`state._open`); the other 61 tests are green through the proxy"),
-    "test_advanced_admission.py": ("P11 host", "core's engine proxy now carries the plug (car-harness proxyplug.rs) and "
-                                   "AskStore has reserve_record/record_guard: 23 of 23 green with CODEX_AR_ADVPROXY=0; "
-                                   "through the proxy 21 of 23 - EngineCase's two claim tests reach Runtime.claim (P11)"),
     "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
     "test_advanced_surfaces.py": ("S7.3a", "29 of 34 equal; the one-shot bridge's two (core's controlcli stub), "
@@ -124,20 +140,8 @@ RUN_WAITS = {
     "test_advanced_rows.py": ("S4.2 proxy", "2 of 19 differ (CompactingTests once compacted and continued; KindTests "
                               "the status carries them): rows handed a Store and a LocalSource of the test's own stay "
                               "the reference's, by design; trace the two through core's engine proxy"),
-    "test_advanced_prompt_queue.py": ("S4.2 proxy", "6 of 13 differ: every one sends through core's engine proxy (order, "
-                                      "depends, cancel, pause, go on, a daily series) - trace whether the send's plug "
-                                      "record meets P11 (as proxy2's go_on_series) or the queue's own world"),
-    "test_advanced_prompt_edit.py": ("S4.2 proxy", "1 of 6 differs (the edited words sent): as test_advanced_prompt_queue"),
-    "test_advanced_queue_held.py": ("S4.2 proxy", "its one test differs: as test_advanced_prompt_queue"),
-    "test_advanced_go_on_window.py": ("S4.2 proxy", "4 of 5 differ: as test_advanced_prompt_queue"),
-    "test_advanced_prompt_clear.py": ("S4.2 proxy", "6 of 7 differ: as test_advanced_prompt_queue"),
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
-    "test_advanced_open_codex_button.py": ("S7.3d", "16 of 17 equal; SurfaceTests.test_on_with_a_handler_the_surface_"
-                                           "asks_for_the_button hands a registry read car-adv's refused one never asks"),
-    "test_advanced_start_with_codex.py": ("S7.3d", "29 of 35 equal; the six that carry out the route (journalled as "
-                                          "acted, started, uncertain; a pause; core outside the job) hand a runner "
-                                          "car-adv's refused route never runs (no PowerShell under the proxy)"),
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
     "test_advanced_conversations.py": ("S7.2c", "6 of 12 differ with the card's forwarder off too: they patch "
                                        "codex.inuse.home and read codex.threads, which wait for their rows"),
@@ -151,20 +155,12 @@ RUN_WAITS = {
     "test_advanced_autoswitch_delete_pending.py": ("S7.2b", "reaches no advserve call: codex.swap and profiles' own "
                                                    "functions wait for their rows"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
-    "test_advanced_go_on_series.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_prompt_command_line.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_self_check_handed.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_empty_response_own.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_usagestop_hold_ends.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_usagestop_carry_other_window.py": ("P11 host", "its send is a plug record: core's reserve_record asks the plug's ledger (P11, `Runtime.claim`), which runs on core's own connection in core's process - the integrated host (S7.3d); every test before the send is green through the proxy"),
-    "test_advanced_subagent_told_at_send.py": ("P11 host", "its one test's send is a plug record: reserve_record asks "
-                                               "the plug's ledger (P11, `Runtime.claim`) and is held"),
+    "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
+                                               "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
+                                               "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
     "test_advanced_goal_set_race.py": ("S7.2e1", "goal_continuation's world is asked its goal (usage_limited) but car-adv "
                                        "asks neither M2b nor the session, so the set is not made: trace "
                                        "GoalContinuation.unloaded/route against the reference (proxy2 part 2)"),
-    "test_advanced_examples.py": ("S7.1b", "statement's Catalogs (`words`, `own`, `text`, `badge`): its forwarder "
-                                  "waits - proxy2 part 2's try turned hidden and registry red (`badge` takes a count, "
-                                  "the catalogs' dump needs its pairs decoded) and was taken back"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
