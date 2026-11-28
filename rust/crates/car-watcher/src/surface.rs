@@ -36,8 +36,8 @@ pub struct Catalog {
     pub letters: String,
 }
 
-/// `interface.catalog()` and its locale and letters. Windows' preferred UI languages are not in car-platform yet
-/// (GROUNDWORK, Integration 6): the environment's language is read, as the bridge's host reads it.
+/// `interface.catalog()` and its locale and letters, for the language a `system` choice resolves to: Windows' preferred
+/// UI languages (car-platform `languages`, as v0.6.26's `l10n._windows_preferred`), then the environment's.
 pub fn catalog() -> Catalog {
     let environ = |name: &str| std::env::var(name).ok();
     let language =
