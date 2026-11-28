@@ -5677,3 +5677,16 @@ include_str! scans of refused.rs (`"
 * UsageMeter's forwarder (a test's `usage.UsageMeter(paths)`) unlocks usage_meter_skips, meter_skip_wait,
   meter_engine_elsewhere, app_running_answers; a hook patched with a function (UsageStop.tick, `type(code).records`)
   needs hooked.rs to ask the test's function, which calls car-adv's own back.
+
+### After the report: the lane guard (`e1f119037`, `7b4607915`)
+
+* Both ledger lanes start with every home and installation root inside a profile of the lane's own in the run's temp tree
+  (ledger.py `lane_environment`: USERPROFILE, HOME, CODEX_HOME, LOCALAPPDATA, APPDATA and the program-files roots -
+  refguard's HOMES; HOMEDRIVE/HOMEPATH dropped; a test's own explicit values untouched). Held by
+  tests/test_rustdiff_advproxy_lane.py (the environment, the reference's own resolution under it, `_inside_run`).
+* worlds.py `_inside_run`: a default the reference resolved (inuse.home; inuse.backend's engine and Codex home where the
+  test patched neither) outside the temp tree that is there raises PermissionError - the home seams, the
+  backend/open/session seams, window_anchor's backend and runtime.py's hookplugin.follow edge. `_not_this_pcs` kept.
+* doubt_legacy and legacy_hold wait for the integrated host (decided, owner Q3 (c)).
+* `rediff_advproxy.py --reference v0.6.26 --build` with the guard: GREEN 78 of 78, rc=0; the lane test, test_listing_scan,
+  test_repo_hygiene, test_rustdiff_refguard: Ran 32, OK.
