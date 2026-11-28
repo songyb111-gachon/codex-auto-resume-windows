@@ -363,3 +363,5 @@ def answer(runtime, line):
 # seat proxy4b2: its seams (proxy4b2_worlds.py: the asked Codex home)
 from .proxy4b2_worlds import SEAMS as _PROXY4B2_SEAMS  # noqa: E402
 SEAMS.update(_PROXY4B2_SEAMS)
+from .proxy4b3_worlds import SEAMS as _PROXY4B3_SEAMS  # noqa: E402 - seat proxy4b3's
+SEAMS.update(_PROXY4B3_SEAMS)

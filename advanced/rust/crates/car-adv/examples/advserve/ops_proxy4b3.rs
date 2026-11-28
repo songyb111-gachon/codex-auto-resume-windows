@@ -51,6 +51,62 @@ pub fn patched(
     })
 }
 
+// ------------------------------------------------------------------ follow's readers, as the test replaced them
+
+/// car-adv's `follow::Replaced` here: the request's runtime is asked (worlds seam `p4b3_follow`, advproxy
+/// `proxy4b3_worlds.py`) whether the test replaced `follow._records` or `follow.read_turns`, and what the replacement
+/// answers; unreplaced, outside a request, or where it cannot be asked, car-adv's own reader runs.
+struct FollowReaders;
+
+fn follow_asked(kind: &str, args: Vec<Value>) -> Option<Value> {
+    let session = crate::ops_proxy4b::current()?;
+    let mut all = vec![text(kind)];
+    all.extend(args);
+    let answer = wire::ask(
+        "world",
+        vec![
+            ("session", session),
+            ("capability", text("prompt_queue")),
+            ("seam", text("p4b3_follow")),
+            ("args", Value::Array(all)),
+        ],
+    )
+    .ok()?;
+    matches!(field(&answer, "patched"), Value::Bool(true)).then_some(answer)
+}
+
+impl car_adv::control::follow::Replaced for FollowReaders {
+    fn records(&self, thread: &Value) -> Option<Result<Vec<car_machine::json::Map>, ()>> {
+        let answer = follow_asked("records", vec![thread.clone()])?;
+        if !matches!(field(&answer, "raised"), Value::Null) {
+            return Some(Err(()));
+        }
+        Some(match field(&answer, "rows") {
+            Value::Array(rows) => rows
+                .iter()
+                .map(|row| match row {
+                    Value::Object(row) => Ok(row.clone()),
+                    _ => Err(()),
+                })
+                .collect(),
+            _ => Err(()),
+        })
+    }
+
+    fn read_turns(&self, thread: &Value, record: &Value) -> Option<Option<Vec<Value>>> {
+        let answer = follow_asked("read_turns", vec![thread.clone(), record.clone()])?;
+        Some(match field(&answer, "found") {
+            Value::Array(found) => Some(found.clone()),
+            _ => None,
+        })
+    }
+}
+
+/// What advserve installs at its start (main).
+pub fn install() {
+    car_adv::control::follow::install_replaced(Box::new(FollowReaders));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

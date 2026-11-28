@@ -200,6 +200,7 @@ fn main() {
     car_adv::engine::usage::install_world(worlds::refusing());
     ops_proxy4b::install();
     ops_proxy4b2::install();
+    ops_proxy4b3::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
