@@ -114,14 +114,16 @@ GREEN = {
     "test_advanced_credits.py": "proxy3 (codex.credits: parse, details_listed, outcome, full - advserve op credits.*)",
     "test_advanced_examples.py": "proxy3 (statement.Catalogs forwarded: advserve op statement.*)",
     "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
+    "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_goal_verified_resets.py": ("S7.2e1", "the shipped goal_continuation's code: car-adv's make "
-                                              "table gives none until S7.2e1 (registry.make is forwarded)"),
+    "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
+                                              "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
+                                              "recorded_has_passed differs - trace it against the reference"),
     "test_advanced_hook_claim.py": ("P11 host", "P11 (`claim_ledger`) runs on core's own SQLite connection, in "
                                     "core's process: the integrated host (S7.3d), not a second process"),
     "test_advanced_ledger.py": ("P11 host", "the claim ledger on core's connection (`state._open`, `claim`)"),
@@ -158,9 +160,6 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
-    "test_advanced_goal_set_race.py": ("S7.2e1", "goal_continuation's world is asked its goal (usage_limited) but car-adv "
-                                       "asks neither M2b nor the session, so the set is not made: trace "
-                                       "GoalContinuation.unloaded/route against the reference (proxy2 part 2)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
