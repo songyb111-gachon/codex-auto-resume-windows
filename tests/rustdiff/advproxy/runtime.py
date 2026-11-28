@@ -661,7 +661,9 @@ class Runtime(_Session):
         return self._said(found)
 
     def run_measurement(self, measurement, thread=None, may_spend=False):
-        raise NotImplementedError("advproxy: run_measurement is S7.4's (table.py)")
+        """car-adv's (seat proxy4b3, proxy4b3_measure.py)."""
+        from .proxy4b3_measure import run_measurement
+        return run_measurement(self, measurement, thread, may_spend)
 
     def complete_measurement(self, measurement, verdict, note):
         raise NotImplementedError("advproxy: complete_measurement is S7.4's (table.py)")

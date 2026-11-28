@@ -51,6 +51,241 @@ pub fn patched(
     })
 }
 
+// ------------------------------------------------------------------ Runtime.run_measurement, car-adv's
+
+use std::collections::BTreeMap;
+
+use car_adv::runtime::measurement::{Live, Measuring, Stand};
+use car_adv::vocabulary::Measurement;
+
+use crate::ops_proxy4b2::{asked, fault_of, flag, seams, timing};
+
+/// The live builders (`measure.live_*`) a runtime that was given none of a seam reaches: a test's replacement of one
+/// is asked (`live_launcher`, `live_hands`); one the test did not replace is refused - the reference's own would open a
+/// real session, start MW's WMI chain, or arm a real wake timer on this PC - and the probe meets no such seam.
+struct AskedLive {
+    asker: Value,
+    replaced: Vec<String>,
+    product: String,
+    windows: Option<String>,
+}
+
+impl AskedLive {
+    fn has(&self, name: &str) -> bool {
+        self.replaced.iter().any(|each| each == name)
+    }
+}
+
+/// A live session factory the advanced proxy never makes: every open is unavailable.
+struct NoLiveSession;
+
+impl measure::SessionFactory for NoLiveSession {
+    fn open(
+        &mut self,
+        _measurement: Measurement,
+        _home: Option<&std::path::Path>,
+        _config: Option<Vec<(String, String)>>,
+    ) -> measure::Res<Box<dyn measure::MeasureSession>> {
+        Err(measure::Raised::Unavailable(
+            "the advanced proxy opens no live session",
+        ))
+    }
+    fn takes_home(&self) -> bool {
+        false
+    }
+    fn takes_config(&self) -> bool {
+        false
+    }
+}
+
+fn refused_look() -> measure::Look {
+    Box::new(|| Err(measure::Raised::Other("RuntimeError".into())))
+}
+
+impl Live for AskedLive {
+    fn backend(&mut self, _paths: &car_config::Paths) -> Option<measure::BackendView> {
+        None
+    }
+    fn session_factory(
+        &mut self,
+        _paths: &car_config::Paths,
+        _backend: Option<&measure::BackendView>,
+    ) -> Box<dyn measure::SessionFactory> {
+        Box::new(NoLiveSession)
+    }
+    fn launcher(&mut self, _paths: &car_config::Paths) -> measure::Look {
+        if !self.has("live_launcher")
+            || asked(&self.asker, "live", vec![("kind", text("launcher"))]).is_err()
+        {
+            return refused_look();
+        }
+        let asker = self.asker.clone();
+        Box::new(move || asked(&asker, "launcher", vec![]))
+    }
+    fn cli(
+        &mut self,
+        _backend: Option<&measure::BackendView>,
+        _paths: &car_config::Paths,
+    ) -> measure::Cli {
+        Box::new(|_arguments: &[String]| Err(measure::Raised::Other("RuntimeError".into())))
+    }
+    fn ipc(&mut self) -> measure::Look {
+        refused_look()
+    }
+    fn hands(
+        &mut self,
+        _backend: Option<&measure::BackendView>,
+        _paths: &car_config::Paths,
+    ) -> BTreeMap<String, measure::Hand> {
+        let mut hands = BTreeMap::new();
+        if !self.has("live_hands") {
+            return hands;
+        }
+        let Ok(Value::Array(names)) = asked(&self.asker, "live", vec![("kind", text("hands"))])
+        else {
+            return hands;
+        };
+        for name in names {
+            let Some(name) = wire::word(&name).map(str::to_owned) else {
+                continue;
+            };
+            let asker = self.asker.clone();
+            let label = name.clone();
+            let hand: measure::Hand = Box::new(move |arguments: &[Value]| {
+                asked(
+                    &asker,
+                    "hand",
+                    vec![
+                        ("hand", text(&label)),
+                        ("args", Value::Array(arguments.to_vec())),
+                    ],
+                )
+            });
+            hands.insert(name, hand);
+        }
+        hands
+    }
+    fn product_version(&self) -> String {
+        self.product.clone()
+    }
+    fn windows_build(&self) -> Option<String> {
+        self.windows.clone()
+    }
+}
+
+/// The test's stand-ins around `measure.run`: the readers of this PC the run would reach (the test's, asked, on a
+/// scratch path only - ops_proxy4b2's), and a replaced `measure.run`, called on the test's side with what the runtime
+/// handed it.
+struct AskedStand {
+    asker: Value,
+    run_replaced: bool,
+    readers: Option<measure::Seams>,
+}
+
+impl Stand for AskedStand {
+    fn seams(&mut self, seams: &mut measure::Seams) {
+        if let Some(mut readers) = self.readers.take() {
+            seams.resource_users = readers.resource_users.take();
+            seams.holder_kind = readers.holder_kind.take();
+        }
+    }
+    fn run(
+        &mut self,
+        measurement: Measurement,
+        request: &measure::Request<'_>,
+    ) -> Option<measure::Res<car_machine::json::Map>> {
+        if !self.run_replaced {
+            return None;
+        }
+        let thread = request.thread.cloned().unwrap_or(Value::Null);
+        Some(
+            asked(
+                &self.asker,
+                "replaced_run",
+                vec![
+                    ("measurement", text(measurement.as_str())),
+                    ("thread", thread),
+                    ("thread_given", Value::Bool(request.thread.is_some())),
+                    ("may_spend", Value::Bool(request.may_spend)),
+                ],
+            )
+            .and_then(|found| match found {
+                Value::Object(found) => Ok(found),
+                _ => Err(measure::Raised::Other("TypeError".into())),
+            }),
+        )
+    }
+}
+
+fn named_list(line: &Value, name: &str) -> Vec<String> {
+    match field(line, name) {
+        Value::Array(names) => names
+            .iter()
+            .filter_map(|each| wire::word(each).map(str::to_owned))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `runtime.run_measurement(measurement, thread=None, may_spend=False)` (advproxy `proxy4b3_measure`): car-adv's, over
+/// the seams the runtime was given (each asked of the test) and the asked live builders.
+fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
+    let shared = match &crate::session(line)?.kind {
+        crate::Kind::Runtime(shared) => shared.clone(),
+        crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
+    };
+    let asker = field(line, "asker").clone();
+    let measurement = wire::word(field(line, "measurement"))
+        .and_then(car_adv::vocabulary::parse::<Measurement>)
+        .ok_or_else(|| crate::Fault::class("ValueError"))?;
+    let mut given = seams(line, &asker)?;
+    let mut readers = measure::Seams {
+        resource_users: given.resource_users.take(),
+        holder_kind: given.holder_kind.take(),
+        ..measure::Seams::default()
+    };
+    let mut measuring = Measuring {
+        session_factory: given.session_factory.take(),
+        backend: given.backend.take(),
+        launcher: given.launcher.take(),
+        cli: given.cli.take(),
+        ipc: given.ipc.take(),
+        hands: flag(line, "hands_given").then(|| std::mem::take(&mut given.hands)),
+        restart: None,
+        evidence_dir: wire::word(field(line, "evidence_dir")).map(std::path::PathBuf::from),
+        live: Some(Box::new(AskedLive {
+            asker: asker.clone(),
+            replaced: named_list(line, "live"),
+            product: wire::word(field(line, "product_version"))
+                .unwrap_or("0.0.0")
+                .to_owned(),
+            windows: wire::word(field(line, "windows_build")).map(str::to_owned),
+        })),
+        timing: timing(line),
+        stand: None,
+    };
+    measuring.stand = Some(Box::new(AskedStand {
+        asker,
+        run_replaced: flag(line, "run_replaced"),
+        readers: Some(std::mem::take(&mut readers)),
+    }));
+    let thread = field(line, "thread").clone();
+    let thread = flag(line, "thread_given").then_some(&thread);
+    let may_spend = flag(line, "may_spend");
+    shared
+        .enter(|runtime| runtime.run_measurement(&mut measuring, measurement, thread, may_spend))
+        .map(Value::Object)
+        .map_err(|raised| fault_of(&raised))
+}
+
+/// advserve's call `p4b3`, `method` the function's dotted name.
+pub fn call(line: &Value) -> Result<Value, crate::Fault> {
+    match wire::word(field(line, "method")).unwrap_or_default() {
+        "runtime.run_measurement" => run_measurement(line),
+        other => Err(crate::Fault::new("AttributeError", other)),
+    }
+}
+
 // ------------------------------------------------------------------ follow's readers, as the test replaced them
 
 /// car-adv's `follow::Replaced` here: the request's runtime is asked (worlds seam `p4b3_follow`, advproxy

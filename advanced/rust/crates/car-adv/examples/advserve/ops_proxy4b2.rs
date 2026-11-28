@@ -124,7 +124,7 @@ use car_adv::vocabulary::Measurement;
 
 /// One question to the test's side of a `p4b2` call (advproxy `proxy4b2_measure._Asker`): `{"value": ...}` or
 /// `{"raised": class, "adapter", "method", "code"}` - what the test's own hand, session or clock did.
-fn asked(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Res<Value> {
+pub fn asked(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Res<Value> {
     let mut all = vec![("session", asker.clone()), ("name", text(name))];
     all.extend(fields);
     let answer = wire::ask("p4b2", all).map_err(|raised| measure::Raised::Other(raised.class))?;
@@ -282,11 +282,11 @@ impl measure::World for AskedWorld {
     }
 }
 
-fn flag(line: &Value, name: &str) -> bool {
+pub fn flag(line: &Value, name: &str) -> bool {
     matches!(field(line, name), Value::Bool(true))
 }
 
-fn timing(line: &Value) -> Timing {
+pub fn timing(line: &Value) -> Timing {
     let mut found = Timing::default();
     let given = field(line, "timing");
     let slots: [(&str, &mut f64); 23] = [
@@ -363,7 +363,7 @@ fn backend(line: &Value, asker: &Value) -> Result<Option<BackendView>, crate::Fa
     }))
 }
 
-fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault> {
+pub fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault> {
     let mut seams = measure::Seams {
         backend: backend(line, asker)?,
         ..measure::Seams::default()
@@ -438,7 +438,7 @@ fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault> {
 }
 
 /// What a raise out of car-adv's run says to the test: its class, and (an adapter's) its `method` and `code`.
-fn fault_of(raised: &measure::Raised) -> crate::Fault {
+pub fn fault_of(raised: &measure::Raised) -> crate::Fault {
     let message = match raised {
         measure::Raised::Unavailable(reason) => (*reason).to_owned(),
         measure::Raised::Evidence(car_adv::evidence::Fault::Evidence(reason)) => {

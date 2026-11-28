@@ -402,6 +402,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         }
         "p4b" => ops_proxy4b::call(line),
         "p4b2" => ops_proxy4b2::call(line),
+        "p4b3" => ops_proxy4b3::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)

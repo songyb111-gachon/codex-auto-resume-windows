@@ -58,6 +58,18 @@ pub struct Measuring {
     pub live: Option<Box<dyn Live>>,
     /// The module's timing constants (the tests patch them in the reference).
     pub timing: Timing,
+    /// A test seam of the advanced proxy (advserve ops_proxy4b3): what a test stands in for around `measure.run`. The
+    /// product hands none.
+    pub stand: Option<Box<dyn Stand>>,
+}
+
+/// What a test stands in for around `measure.run` (advserve ops_proxy4b3; the product hands none): the run's readers
+/// of the machine the runtime does not keep, and the module's `run` where a test replaced it.
+pub trait Stand {
+    /// Fill the run's seams the runtime keeps none of (`resource_users`, `holder_kind`).
+    fn seams(&mut self, seams: &mut Seams);
+    /// A replaced `measure.run(measurement, ...)`: Some(what it answered), None where `measure::run` runs.
+    fn run(&mut self, measurement: Measurement, request: &Request<'_>) -> Option<Res<Map>>;
 }
 
 /// The runtime's clock as a measurement's `World`: `time` is the runtime's own (`clock=self.clock`); the monotonic
@@ -158,7 +170,17 @@ impl Runtime {
             runtime: self,
             system: measure::SystemWorld,
         };
-        let answer = measure::run(measurement, &mut seams, request, &mut clock);
+        let replaced = match measuring.stand.as_mut() {
+            Some(stand) => {
+                stand.seams(&mut seams);
+                stand.run(measurement, &request)
+            }
+            None => None,
+        };
+        let answer = match replaced {
+            Some(answer) => answer,
+            None => measure::run(measurement, &mut seams, request, &mut clock),
+        };
         if given.0 {
             measuring.session_factory = seams.session_factory.take();
         }
