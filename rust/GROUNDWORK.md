@@ -5657,6 +5657,10 @@ python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 sta
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 run.py --reference v0.6.26 --reference-python bundled -k Proxy4aPureDiff                    Ran 1, OK
 ledger.py --run (bundled 3.14.10, every GREEN and ready file)   GREEN 78 of 78; none went red
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; GREEN 78 of 78; every GREEN file green
+                                                     (rerun from the start after the PC's two reboots of 11-29)
 ```
 
 A note on the line endings: advanced/rust is `eol=lf` (.gitattributes); an editor that writes CRLF there breaks the
