@@ -5291,3 +5291,54 @@ control/codexstart.py and runs `test_start_for_codex` beside diffs_advsurface).
 * **S7.3d**: the seams listed under "The seam wired" above.
 * test_screenshots / test_motion_fidelity / test_install_motion / test_advanced_shots: stale pictures, the main
   session's.
+
+
+## Private release (seat `car-v0627-privrel`, branch `car-v0627-privrel`, 2026-11-28)
+
+The v0.6.27 pre-releases are built by a NEW private repository's own Actions, and the final publishes everything in the public one
+(DECISIONS.md "v0.6.27 pre-releases are private"). This seat made the release flow run in any repository and wrote what the main session
+needs to create that repository: `outputs/plans/v0627-private-repo.md` (outside the repo: the requirements, the exact `gh`/`git` commands,
+the minutes it costs). Nothing was pushed, no repository created, no GitHub write call made.
+
+### Done
+
+* **`release.yml` names no repository.** The release is made in `github.repository` (`GH_REPO`, as before); the notes step passes it,
+  `build/release_notes.py --repository OWNER/NAME` (a value that is not OWNER/NAME is refused; no flag = the public repository, so the notes
+  of every tag's changelog entry equal v0.6.26's byte for byte: `rediff_privrel.py`, 74 entries). The notes' download block and VERIFY.md link
+  are that repository's.
+* **The tag-on-main check does not fetch.** It reads the checkout's own `refs/remotes/origin/main` (`fetch-depth: 0` took every branch): a
+  checkout that leaves no token cannot `git fetch` a private repository (it could a public one). Same refusal, same message.
+* **Build provenance where the repository can have it.** Attestations are not available to private repositories on every plan, and a failing
+  attest step would stop the publish job before the release exists. The step runs when the repository is public (every public run, as before)
+  or the repository variable `ATTEST_PRIVATE` is `true`; otherwise a notice and a line in the run summary say the release has none.
+* **Workflows that must not run outside the public repository are guarded** with `github.repository == 'songyb111-gachon/codex-auto-resume-windows'`:
+  already durations, rerun-once, sync-ko, ko-watch, community-file; now also community-report, test (both jobs) and rust (all three jobs).
+  release.yml runs the suite itself, so the private repository's minutes are not spent twice.
+* **What the product carries stays the public repository**, held by tests: `scripts/release.json` (update check, release lists), the bootstrap's
+  compatibility URLs, the archive's README and changelog links (`make_release.REPOSITORY_URL`/`CHANGELOG_PAGE`, unchanged even with
+  `GITHUB_REPOSITORY` set to another repository), and no archive-making script, installer or Rust source reads `GITHUB_REPOSITORY`/`GH_REPO`,
+  so one commit has one digest in the private and the public repository (the final may copy the private bytes or rebuild them).
+* **No secret beyond `GITHUB_TOKEN`**, all actions `actions/*` (held by a test): the new repository needs Actions on, read-only default token,
+  branch `main`, every existing `v*` tag (the suite and `legacy_bootstraps.py` read them) and optionally `ATTEST_PRIVATE`.
+
+### Tests
+
+`tests/test_private_release.py` (28): notes links per repository and refusal of malformed ones, the command's flag, the tag comparison with
+v0.6.26's script, the release workflow's repository-free shape (no slug, one secret, one variable, GitHub-owned actions, attest and notice
+conditions evaluated for the five repository/variable cases, no second fetch), every other workflow guarded, the product's public URLs, the
+archive sources and Rust sources free of the run's repository. Amended: `test_release_notes_bound` (the notes step's command),
+`test_build_tooling_audit` TagOnMainTests (no fetch), `test_split_runs` (the two guards' text). Mutations, each failing its test: the notes step without
+`--repository`; the tag check fetching again; the attest step unconditional; a second secret; a guard removed (ko-watch; test.yml); the download
+block ignoring the repository; the archive link reading `GITHUB_REPOSITORY`; the public slug written in release.yml; the default notes pointing
+elsewhere; a malformed slug let through (11).
+Re-diff: `python -X utf8 tests/rustdiff/rediff_privrel.py --reference v0.6.26` (lists the release-flow files changed since the tag, compares every
+changelog entry's notes, then runs the workflow-reading modules).
+
+### For the next seats
+
+* **release.yml still builds the PYTHON archive** (`make_release.py`), whose `collect_gui` now needs `rust/target/release/codex-auto-resume-mcp.exe`
+  and whose build job has no cargo step; the Rust release is `build/rust_release.py` (S8). Before the alpha's tag run, the build job needs
+  the Rust build (`rustup toolchain install`, `. tools/rustflags.sh release && cargo build --release --locked` in `rust/`) and the switch to
+  `rust_release.py`; this seat did not change what the workflow builds. The repository-free parts above do not depend on it.
+* `test_reproducible.VersionResourceTests` (5) fails on the host's executable (`normalize_pe.locate`), as Integration 11 recorded; not this seat's.
+* Pre-release links of a rebuilt public pre-release come out public by themselves (`--repository` is the run's), so the final needs no edit.
