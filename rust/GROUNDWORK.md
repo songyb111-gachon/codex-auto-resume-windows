@@ -6710,6 +6710,31 @@ workflow), (d) on the built standard archive with and without the core's declara
 AuditTests, test_release_rust_payload, test_private_release and test_edition_audit. privrel's
 `rediff_privrel.py --reference v0.6.26` still holds the notes.
 
+### Checks (`CARGO_BUILD_JOBS=6`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; HEAD `3b343492b`; after the PC's two restarts of 2026-11-29 the cut-off runs were run again from the start)
+
+```
+rust_release.py --edition standard|advanced --version 0.6.27-alpha --setup        rc=0 (release builds of both workspaces, make_gui x2)
+rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups      rc=0: (a)-(h) but (e) found nothing
+rust_release.py --check-budget (the same archives)                                 rc=0 (std app 1.501/1.6, adv +1.183/1.3, std bins 8.244/8.3)
+standard lane: test_rust_release test_edition_audit (69) OK; the workflow set (650, 5 skipped) OK after the fixes; the GUI-set
+  workflow modules one at a time through gui_lock.sh (test_build_tooling_audit, test_reproducible, test_setup,
+  test_structural_invariants, test_tooling_round2, test_edition_build, test_edition_window) OK; the changed modules again
+  after the last commit (184, 1 skipped) OK
+advanced lane: the same non-GUI set + test_rust_release (681, 5 skipped) OK; the 8 GUI-set modules one at a time OK;
+  advanced/tests test_advanced_page_standard (gui_lock.sh, the built launcher read) 2 OK
+CODEX_AR_TREE=main: the workflow set (357) 1 FAIL - test_korean.BranchTests.test_the_branch_holds_the_languages_it_should
+  ("main must carry no Korean document": this worktree carries dev's Korean documents; the main view needs a tree made
+  into main's, the main session's three_views); the GUI-set modules one at a time OK
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+privacy_scan.py on every added or changed file       clean
+```
+
+Not run here: `rust_edition_audit.py --rebuild` ((e) on the real archives; the release run makes it, and check_rebuild.sh holds the
+standard binaries without advanced/), and release.yml itself.
+
 ### For the next seats
 
 * The audit's `Core` reads CARGO_HOME's registry sources for third-party literals; in a checkout without them (a test lane)
