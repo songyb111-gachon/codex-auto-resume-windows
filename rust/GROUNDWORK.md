@@ -6559,3 +6559,26 @@ The re-diffs: `rediff_ui_opener.py --reference v0.6.26` (item d), `rediff_ui_tes
   TextDrawn and ScenePieces / SceneBrushes seams.
 * **Product seats**: api.rs still answers a refused page or row with the ValueError's message, where the reference's
   perform answers ("failed", "ValueError"); the host sends neither (left as it was, noted here).
+
+## Seat ui2: the UI ledger's pending rows on the host (branch `car-v0627-ui2`, from Integration 13 `e89c793f8`, 2026-11-29)
+
+Writes only `tests/` (tests/rustdiff/PlanProbe.cs, planproxy.py, shim.py's PLAN line, surface_ledger.json, and the new
+tests/test_host_look_scans.py) and this section; nothing in `gui/`, `src/`, `build/`, `rust/` or `advanced/` changed; no
+window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
+`CAR_NO_REAL_ENGINE=1`. A row moved to `host` only when every UI test of it runs on the host (routed through the plan proxy,
+or held by a twin) and each routed test fails at least one `CAR_PLAN_MUTATE` rule of the host answer it rests on.
+
+| What | Where | State |
+|---|---|---|
+| **DrawTextW stood in for**: the C# draws (renderer_draw sets S6.3e's `TextDrawn`), then each line and its flags are told to the test's stand-in for the popup's `user32.DrawTextW` as `_text` would call it (no DC, no rectangle) | PlanProbe `renderer_texts_drawn`; `planproxy._tell_texts` | routed |
+| **A scene frame's cost**: after the C#'s DrawScene, a test that stood in for `Renderer._scene_shape` / `_Painter._brush` gets one call a piece (`ScenePieces`, a no-op glow on a painter that draws nothing) and one a brush (`SceneBrushes`' colours) | PlanProbe `renderer_scene_cost`; `planproxy._tell_scene` | routed |
+| **Corners**: a host renderer's `_corner(item, scale)` is `SurfaceRenderer.Corner` on the kept plan's item, `_radii()` its `Radius` per role, `canvas.smoothing` `SurfaceCanvas.Smoothing` in the look the test set | PlanProbe `renderer_corner`, `renderer_radii`, `renderer_smoothing` | routed |
+| **The menu and the icon's card a test makes itself**: `menuwindow.MenuRenderer()` is a `HostMenuRenderer` (MenuLayout, DrawMenu); `tipcard.TipRenderer()` a `HostTipRenderer` (before, Python's). Its `_lift`/`_inner` refuse when called and are never called (the C# draws its own; a test that wraps them sees no call - its pixel half is the C#'s) | `planproxy.HostMenuRenderer`, `_made_by_a_test`; PlanProbe `renderer_menu_layout`, `renderer_draw_menu` | routed |
+| **Plans of a test's own measure**: `tipplan.tip_layout` (TipPlan.Layout over the recorded measure/metrics/ink tables), `tipplan.tip_anchor` (TipPlan.Anchor), `menuplan.menu_layout` (MenuPlan.Layout over the measure table), `menu_mirror`, `menu_place`, `menu_beside` (MenuPlan's), `layout.mirror` (PopupLayout.Mirror) - each on the kept plan, or a dict of the test's own as `plan_from_dict` | PlanProbe `tip_layout_kept`, `tip_anchor`, `menu_layout_kept`, `menu_mirror_kept`, `menu_place`, `menu_beside`, `mirror_kept`; `planproxy._tipplan`, `_menuplan`, `_popup_mirror` | routed |
+| Twins (scan): the menu's drawing asks no lift on its card and no inset light, `Lift(..., bool lights = true)` with no caller turning the lights off (gui/SurfaceDrawn.cs DrawMenu, SurfaceRenderer.cs Lift); the notification card takes the day only from the watcher's icon (TrayIcon.CardLook, NoticeCard's constructor) | `tests/test_host_look_scans.py` | twins |
+| Registration: shim.PLAN gains `ui.popup.menuwindow`, `ui.tray.tipplan`, `ui.popup.menuplan` | `tests/rustdiff/shim.py` | - |
+
+New mutation rules (`CAR_PLAN_MUTATE`, mutation checks only): rtlflags, rightflags, textdrop (the lines told), everyspeck,
+brushagain (the scene's cost), smoothing, corner_radius, halostill (`halo` at elapsed 0), halorows, slowdraw (35 ms before a
+tip draw), tipday (TipDay answering the day whatever the look), anchor, chipdrop, widen, halostate, alignflip, rtlflip,
+textshrink (plans), menuplace, menuplacefar, alpha/holes/vflip (pictures).

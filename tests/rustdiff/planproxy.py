@@ -175,7 +175,8 @@ def ask(op: str, **fields):
 
 
 def _plan_of(op, fields, found):
-    if op in ("layout_kept", "renderer_layout"):
+    if op in ("layout_kept", "renderer_layout", "tip_layout_kept", "renderer_menu_layout", "menu_layout_kept",
+              "menu_mirror_kept", "mirror_kept"):
         return found["dump"]
     if op != "render" or fields["case"]["surface"] not in ("popup", "card"):
         return None
@@ -208,6 +209,30 @@ def _mutated(op, fields, found):
         found = found + 1
     elif rule == "turn" and op == "icon_turn" and found is not None:
         found = found + 1.0
+    elif rule == "noarrow" and plan:                 # (ui2) a submenu's item without its arrow
+        for item in plan["items"]:
+            item.pop("arrow", None)
+            if item.get("submenu"):
+                item["submenu"] = False
+    elif rule == "rtlflip" and plan and op != "render":     # (ui2) a plan read the other way
+        plan["rtl"] = not plan.get("rtl")
+    elif rule == "textshrink" and plan:              # (ui2) an item's words given less room than they take
+        for item in plan["items"]:
+            if item.get("text_rect"):
+                item["text_rect"][2] -= 1
+    elif rule == "alignflip" and texts:            # (ui2) every line aligned to the other side
+        for item in texts:
+            item["align"] = {"left": "right", "right": "left"}.get(item.get("align"), item.get("align"))
+    elif rule == "chipdrop" and plan:                # (ui2) no edition chip
+        plan["items"] = [item for item in plan["items"] if item.get("kind") != "chip" and item.get("role") != "chip"]
+    elif rule == "widen" and plan and plan.get("size"):   # (ui2) a card wider than it was laid out
+        plan["size"][0] += 50
+    elif rule == "halostate" and plan:               # (ui2) the light in another state
+        for item in plan["items"]:
+            if item.get("kind") == "halo":
+                item["state"] = "idle" if item.get("state") != "idle" else "waiting"
+    elif rule == "halostill" and op == "halo" and fields.get("elapsed"):
+        found = ask("halo", **dict(fields, elapsed=0.0))     # (ui2) a light that does not breathe
     elif rule == "halo" and op == "halo" and found is not None:
         found["dim"] = found["dim"] + 0.01
     elif rule == "place" and op == "place":
@@ -300,6 +325,14 @@ def _picture(found) -> bytes:
         data = bytes(changed)
     elif rule == "ink":
         data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
+    elif rule == "holes" and len(data) >= 4:          # (ui2) one pixel in the middle no longer whole
+        changed = bytearray(data)
+        middle = (len(changed) // 8) * 4 + 3
+        changed[middle] = min(changed[middle], 254) if changed[middle] else 0
+        data = bytes(changed)
+    elif rule == "vflip":                            # (ui2) the picture upside down
+        row = int(found["width"]) * 4
+        data = b"".join(data[start:start + row] for start in range(len(data) - row, -1, -row))
     return data
 
 
@@ -951,6 +984,15 @@ class _HostCanvas:
     def height(self):
         return int(ask("renderer_canvas", renderer=self._owner.handle)[1])
 
+    @property
+    def smoothing(self):
+        """The canvas's smoothing (seat ui2): SurfaceCanvas.Smoothing, which the C# renderer sets whenever its design or
+        High Contrast is set (CornersFollowTheLook), in the look the test's renderer has now."""
+        found = ask("renderer_smoothing", renderer=self._owner.handle, look=self._owner._look())
+        if os.environ.get("CAR_PLAN_MUTATE") == "smoothing" and found is not None:
+            found = 0.0 if found else 1.0           # the mutation checks: the other design's corners
+        return found
+
 
 class _HostFonts:
     """What a test reads of a renderer's fonts: the faces by role and the key (locale, scale) they were made for."""
@@ -1030,10 +1072,35 @@ class HostRenderer:
         reference = module.plan(vm, scale, self.measure)       # the reference's container kinds, at the host's measures
         if module.l10n.right_to_left(locale):
             reference = module.mirror(reference)
-        plan = _kept(found, reference)
+        return self._hold(_kept(found, reference))
+
+    def _hold(self, plan):
+        """The plan, its items named so face_colours and _corner can tell the C# which item of which kept plan."""
         for index, item in enumerate(plan.get("items", ())):
             self._items[id(item)] = (plan, index)
         return plan
+
+    def _item_of(self, item):
+        plan, index = self._items.get(id(item), (None, None))
+        if plan is None or plan["items"][index] is not item:
+            raise TypeError("the host answers only for an item of a plan this renderer laid out")
+        return plan, index
+
+    def _corner(self, item, scale):
+        """A laid-out item's corner (seat ui2): SurfaceRenderer.Corner on the item of the kept plan."""
+        plan, index = self._item_of(item)
+        found = ask("renderer_corner", renderer=self.handle, plan=handle_of(plan), index=index, scale=float(scale),
+                    look=self._look())
+        if os.environ.get("CAR_PLAN_MUTATE") == "corner_radius":
+            found = float(found) + 3.0                # the mutation checks: a corner the drawing does not have
+        return int(found) if float(found).is_integer() else found
+
+    def _radii(self):
+        """The design's corner radii by role (seat ui2): SurfaceRenderer.Radius for every role brand names."""
+        from codex_auto_resume import brand
+        roles = list(brand.design_radii(brand.DEFAULT_DESIGN))
+        found = ask("renderer_radii", renderer=self.handle, roles=roles, look=self._look())
+        return {role: int(found[role]) for role in roles}
 
     def _text(self, *unused):
         """The Python renderer's words. A test may stand a no-op in for it (patch.object(renderer, "_text", ...)): the host
@@ -1059,6 +1126,7 @@ class HostRenderer:
             faces=[[wire(target), wire(fill), wire(edge), float(amount)]
                    for target, ((fill, edge), amount) in (faces or {}).items()], look=self._look(), words=self._words(),
             specks=_specks(plan, scene_ms))
+        _tell_texts(self)
         return self.canvas
 
     def draw_halo(self, plan, frame, *, restore=True):
@@ -1071,6 +1139,7 @@ class HostRenderer:
             milliseconds = float(milliseconds) + 40.0
         ask("renderer_draw_scene", renderer=self.handle, plan=plan_handle(plan), ms=float(milliseconds), look=self._look(),
             specks=_specks(plan, milliseconds))
+        _tell_scene(self)
         return self.canvas
 
     # What a test reads of the Python renderer's own state, answered from the C#'s (S6.4f3): its shadow images and its kept
@@ -1099,6 +1168,8 @@ class HostRenderer:
     @property
     def halo_rows(self):
         found = ask("renderer_halo_rows", renderer=self.handle)
+        if os.environ.get("CAR_PLAN_MUTATE") == "halorows" and found is not None:
+            found = [found[0] + 2, found[1] - 2]          # the mutation checks (ui2): a band narrower than the one redrawn
         return None if found is None else tuple(found)
 
     def face_colours(self, item, state) -> tuple:
@@ -1614,7 +1685,7 @@ class HostTipRenderer(HostRenderer):
             return (last, first) if mirrored else (first, last)
         # the reference's container kinds, at the host's own measures, metrics and ink
         reference = tipcard.tip_layout(parts, light, scale, self.measure, self.metrics, day, ink)
-        return _kept(found, tipcard.popup.mirror(reference) if mirrored else reference)
+        return self._hold(_kept(found, tipcard.popup.mirror(reference) if mirrored else reference))
 
     def metrics(self, role):
         return tuple(float(each) for each in ask("renderer_metrics", renderer=self.handle, role=role))
@@ -1623,6 +1694,9 @@ class HostTipRenderer(HostRenderer):
         return tuple(int(each) for each in ask("renderer_ink", renderer=self.handle, role=role, text=text))
 
     def draw_tip(self, plan, frame=None):
+        if os.environ.get("CAR_PLAN_MUTATE") == "slowdraw":
+            import time
+            time.sleep(0.035)                             # the mutation checks (ui2): a draw slower than the card's budget
         ask("renderer_draw_tip", renderer=self.handle, plan=plan_handle(plan), frame=_frame_wire(frame), look=self._look(),
             specks=_specks(plan, 0.0))
         return self.canvas
@@ -1667,6 +1741,8 @@ def _tipcard(module):
             try:
                 renderer.theme, renderer.design, renderer.contrast = given["theme"], given["design"], given["contrast"]
                 day = ask("tip_day", look=given["day"], contrast=bool(given["contrast"]), design=given["design"])
+                if os.environ.get("CAR_PLAN_MUTATE") == "tipday":
+                    day = given["day"]                    # the mutation checks (ui2): the day whatever the look
                 plan = renderer.tip_layout(given["parts"], given["light"], given["scale"], given["locale"], day)
                 return plan, bytes(renderer.draw_tip(plan, given["frame"]).pixels())
             finally:
@@ -1681,3 +1757,262 @@ def _tipcard(module):
 
 
 MODULES["codex_auto_resume.ui.tray.tipcard"] = _tipcard
+
+
+# ------------------------------------------------------------------------------------------- seat ui2 (2026-11-29)
+# What a test stands in for under the host's drawing, told from S6.3e's seams (gui/SurfaceRenderer.cs TextDrawn, ScenePieces,
+# SceneBrushes): the C# draws, and the test's own stand-in is then called once for each line, piece or brush the C# drew,
+# so the test's assertions run on the C#'s own record. The menu and the icon's card a test makes itself are the C#'s.
+_ORIGINALS: dict = {}
+
+
+class _Nothing:
+    """A painter, a GDI+ table, anything a stood-in piece or brush is handed so the test's stand-in can call through to the
+    Python it wraps without drawing: every attribute is itself, every call answers 0."""
+
+    def __call__(self, *unused, **also):
+        return 0
+
+    def __getattr__(self, name):
+        return self
+
+
+def _drawtext_stand_in():
+    """The test's stand-in for user32.DrawTextW (patch.object on the popup's user32), or None while it is Windows' own."""
+    import ctypes
+    from codex_auto_resume.ui.popup import win32
+    current = getattr(win32._dll("user32"), "DrawTextW")
+    return None if isinstance(current, ctypes._CFuncPtr) else current
+
+
+def _tell_texts(renderer):
+    """Each line the C#'s last draw handed DrawTextW, with its flags (TextDrawn), told to the test's stand-in as the
+    Python's _text would call it: (dc, text, -1, rect, flags) - no device context and no rectangle, so the Windows call
+    the stand-in may make through draws nothing."""
+    stand_in = _drawtext_stand_in()
+    if stand_in is None:
+        return
+    told = ask("renderer_texts_drawn", renderer=renderer.handle)
+    rule = os.environ.get("CAR_PLAN_MUTATE")
+    if rule == "textdrop" and told:
+        told = told[:-1]                            # the mutation checks: a line not drawn
+    from codex_auto_resume.ui.popup import win32
+    for text, flags in told:
+        flags = int(flags)
+        if rule == "rtlflags":
+            flags &= ~win32.DT_RTLREADING           # the mutation checks: nothing read right to left
+        elif rule == "rightflags":
+            flags &= ~win32.DT_RIGHT                # the mutation checks: nothing aligned right
+        stand_in(None, text, -1, None, flags)
+
+
+def _tell_scene(renderer):
+    """The pieces and the brushes the C#'s last scene used (ScenePieces, SceneBrushes), told to the test's stand-ins for
+    Renderer._scene_shape and _Painter._brush when it stood them in: one call a piece (a no-op glow on a painter that draws
+    nothing), one call a brush made outside a rounded fill (its colour)."""
+    from codex_auto_resume.ui.popup import gdiplus
+    shape_in = renderer.module.Renderer.__dict__.get("_scene_shape") is not _ORIGINALS.get("scene_shape")
+    brush_in = gdiplus._Painter.__dict__.get("_brush") is not _ORIGINALS.get("brush")
+    if not (shape_in or brush_in):
+        return
+    cost = ask("renderer_scene_cost", renderer=renderer.handle)
+    pieces, brushes = int(cost["pieces"]), [int(colour) for colour in cost["brushes"]]
+    rule = os.environ.get("CAR_PLAN_MUTATE")
+    if rule == "everyspeck":
+        pieces += 100000                            # the mutation checks: every speck of every band filled
+    elif rule == "brushagain" and brushes:
+        brushes.append(brushes[0])                  # the mutation checks: a colour's brush made twice
+    if shape_in:
+        shape = renderer.module.Renderer._scene_shape
+        for _ in range(pieces):
+            shape(_Nothing(), ("glow", (0.0, 0.0, 0.0, 1.0), "#000000", 0.0), lambda point: point, 1.0)
+    if brush_in:
+        made = gdiplus._Painter._brush
+        for colour in brushes:
+            made(_Nothing(), colour)
+
+
+class HostMenuRenderer(HostRenderer):
+    """menuwindow.MenuRenderer as the C#'s SurfaceRenderer drawing the icon's menu (gui/SurfaceDrawn.cs MenuLayout,
+    DrawMenu): a test's own MenuRenderer() under CODEX_AR_CORE=rust; the product's menu window keeps Python's."""
+
+    menuwindow = None
+
+    def menu_layout(self, entries, scale, locale, max_width=None):
+        found = ask("renderer_menu_layout", renderer=self.handle, entries=wire(entries), scale=float(scale), locale=locale,
+                    max_width=None if max_width is None else int(max_width), letters=self._letters(locale),
+                    pinned=self._stand_in(), look=self._look())
+        menuwindow = self.menuwindow
+        reference = menuwindow.menu_layout(entries, scale, self.measure, max_width)     # the containers' kinds only
+        if menuwindow.l10n.right_to_left(locale):
+            reference = menuwindow.menu_mirror(reference)
+        return self._hold(_kept(found, reference))
+
+    def draw_menu(self, plan, selected=None):
+        ask("renderer_draw_menu", renderer=self.handle, plan=plan_handle(plan),
+            selected=None if selected is None else int(selected), look=self._look())
+        return self.canvas
+
+
+def _lift_refused(self, *unused, **also):
+    raise TypeError("the host draws its own lifts and inset lights; the Python's _lift and _inner are not called")
+
+
+# The icon's card a test makes itself: the C# draws it, so the Python's own lift and inset light are never called (a test
+# that wraps them sees no call; what it reads of the pixels is the C#'s).
+HostTipRenderer._lift = _lift_refused
+HostTipRenderer._inner = _lift_refused
+
+
+def _made_by_a_test(owner, make):
+    """`owner()` called by a test module is `make()`; every other caller (the product's windows, a subclass) Python's."""
+    def __new__(cls, *args, **kwargs):
+        if cls is owner and _test_frame(2) is not None:
+            return make()
+        return object.__new__(cls)
+
+    owner.__new__ = staticmethod(__new__)
+    owner.rust_core = "host"
+
+
+def _menuwindow(module):
+    popup_renderer = sys.modules["codex_auto_resume.ui.popup.renderer"]
+    host = type("MenuRenderer", (HostMenuRenderer,), {"menuwindow": module, "module": popup_renderer,
+                                                      "__doc__": HostMenuRenderer.__doc__})
+    _made_by_a_test(module.MenuRenderer, host)
+
+
+def _test_tips(module):
+    _made_by_a_test(module.TipRenderer, lambda: host_tip_renderer(module))
+
+
+def _scene_originals(module):
+    _ORIGINALS["scene_shape"] = module.Renderer.__dict__.get("_scene_shape")
+
+
+def _brush_original(module):
+    _ORIGINALS["brush"] = module._Painter.__dict__.get("_brush")
+
+
+MODULES["codex_auto_resume.ui.popup.menuwindow"] = _menuwindow
+_tips_first = MODULES["codex_auto_resume.ui.tray.tipcard"]
+MODULES["codex_auto_resume.ui.tray.tipcard"] = lambda module: (_tips_first(module), _test_tips(module))
+_renderer_first = MODULES["codex_auto_resume.ui.popup.renderer"]
+MODULES["codex_auto_resume.ui.popup.renderer"] = lambda module: (_scene_originals(module), _renderer_first(module))
+_gdiplus_first = MODULES["codex_auto_resume.ui.popup.gdiplus"]
+MODULES["codex_auto_resume.ui.popup.gdiplus"] = lambda module: (_brush_original(module), _gdiplus_first(module))
+
+
+def _tipplan(module):
+    """tipplan.tip_layout(parts, light, scale, measure, metrics, day, ink) of a test's own: the reference's call made once
+    with its measure, metrics and ink recorded, and TipPlan.Layout (gui/TipPlan.cs) laying the card out from those tables
+    alone (tip_layout_kept); the C#'s plan in the reference's container kinds."""
+    def tip_layout(original):
+        def layout(parts, light, scale, measure, metrics=None, day=None, ink=None):
+            table, metric_table, ink_table = {}, {}, {}
+
+            def measured(role, text, at, wrap):
+                found = measure(role, text, at, wrap)
+                table[(role, text if text else " ", max(1, int(at)), _flags(wrap))] = (int(found[0]), int(found[1]))
+                return found
+
+            def metric(role):
+                found = metrics(role)
+                metric_table[role] = [float(found[0]), float(found[1])]
+                return found
+
+            def inked(role, text):
+                found = ink(role, text)
+                ink_table[(role, text)] = [int(found[0]), int(found[1])]
+                return found
+            reference = original(parts, light, scale, measured, metric if metrics else None, day, inked if ink else None)
+            found = ask("tip_layout_kept", parts=wire(parts), light=light, scale=float(scale), day=day,
+                        measure=[[role, text, at, flags, w, h] for (role, text, at, flags), (w, h) in table.items()],
+                        metrics=metric_table if metrics else None,
+                        ink=[[role, text, first, last] for (role, text), (first, last) in ink_table.items()] if ink else None)
+            return _kept(found, reference)
+        return layout
+
+    def tip_anchor(original):
+        def anchor(icon=None, point=None, cursor=None):
+            found = ask("tip_anchor", icon=wire(icon), point=wire(point), cursor=wire(cursor))
+            if os.environ.get("CAR_PLAN_MUTATE") == "anchor" and found is not None and cursor:
+                found = [cursor[0], cursor[1], cursor[0] + 1, cursor[1] + 1]    # the mutation checks: the pointer first
+            return None if found is None else tuple(found)
+        return anchor
+
+    _replace(module, "tip_layout", tip_layout)
+    _replace(module, "tip_anchor", tip_anchor)
+
+
+MODULES["codex_auto_resume.ui.tray.tipplan"] = _tipplan
+
+
+def _menuplan(module):
+    """The icon's menu's plan of a test's own (gui/MenuPlan.cs): menu_layout from the measure table the reference's call
+    asked (menu_layout_kept), menu_mirror of a plan the host holds (or of the test's own dict, as the C#'s plan of the
+    same fields), and where its window goes (menu_place, menu_beside)."""
+    def layout(original):
+        def menu_layout(entries, scale, measure, max_width=None):
+            table = {}
+
+            def measured(role, text, at, wrap):
+                found = measure(role, text, at, wrap)
+                table[(role, text if text else " ", max(1, int(at)), _flags(wrap))] = (int(found[0]), int(found[1]))
+                return found
+            reference = original(entries, scale, measured, max_width)
+            found = ask("menu_layout_kept", entries=wire(entries), scale=float(scale),
+                        max_width=None if max_width is None else int(max_width),
+                        measure=[[role, text, at, flags, w, h] for (role, text, at, flags), (w, h) in table.items()])
+            return _kept(found, reference)
+        return menu_layout
+
+    def mirror(original):
+        def menu_mirror(plan):
+            reference = original(dict(plan))
+            return _kept(ask("menu_mirror_kept", plan=plan_handle(plan)), reference)
+        return menu_mirror
+
+    def place(original):
+        def menu_place(plan, point, work):
+            found = ask("menu_place", plan=plan_handle(plan), point=wire(point), work=wire(work))
+            if os.environ.get("CAR_PLAN_MUTATE") == "menuplace":
+                found = [found[0] + 1, found[1]]              # the mutation checks: a window a pixel off
+            elif os.environ.get("CAR_PLAN_MUTATE") == "menuplacefar":
+                found = [found[0] + 5000, found[1] + 5000]    # the mutation checks: a window off its monitor
+            return tuple(found)
+        return menu_place
+
+    def beside(original):
+        def menu_beside(plan, beside_, work):
+            found = ask("menu_beside", plan=plan_handle(plan), beside=wire(beside_), work=wire(work))
+            if os.environ.get("CAR_PLAN_MUTATE") == "menuplace":
+                found = [found[0], found[1] + 1]
+            elif os.environ.get("CAR_PLAN_MUTATE") == "menuplacefar":
+                found = [found[0] + 5000, found[1]]           # the mutation checks: a submenu off its monitor
+            return tuple(found)
+        return menu_beside
+
+    _replace(module, "menu_layout", layout)
+    _replace(module, "menu_mirror", mirror)
+    _replace(module, "menu_place", place)
+    _replace(module, "menu_beside", beside)
+
+
+MODULES["codex_auto_resume.ui.popup.menuplan"] = _menuplan
+
+
+def _popup_mirror(module):
+    """layout.mirror(plan) of a test's own: PopupLayout.Mirror (gui/PopupLayout.cs) of the plan the host holds, or of the
+    test's own dict as the C#'s plan of the same fields (mirror_kept); the C#'s plan in the reference's container kinds."""
+    def mirror(original):
+        def mirrored(plan):
+            reference = original(dict(plan))
+            return _kept(ask("mirror_kept", plan=plan_handle(plan)), reference)
+        return mirrored
+
+    _replace(module, "mirror", mirror)
+
+
+_layout_first = MODULES["codex_auto_resume.ui.popup.layout"]
+MODULES["codex_auto_resume.ui.popup.layout"] = lambda module: (_layout_first(module), _popup_mirror(module))

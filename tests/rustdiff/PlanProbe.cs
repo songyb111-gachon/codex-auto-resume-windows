@@ -334,6 +334,11 @@ namespace CodexAutoResume
                     SurfacePlan plan = Kept<SurfacePlan>(call, "plan");
                     // S6.4f3: drawn without its words when the test stood a no-op in for the renderer's _text.
                     if (call.ContainsKey("words") && !B(call, "words")) plan = Wordless(plan);
+                    // ui2: every line told as it goes to DrawTextW, with its flags (S6.3e's TextDrawn), for a test that
+                    // stands in for DrawTextW (renderer_texts_drawn answers them).
+                    var told = new List<object>();
+                    textsDrawn[renderer] = told;
+                    renderer.TextDrawn = (value, flags) => told.Add(new List<object> { value, (double)flags });
                     WithSpecks(F(call, "specks"), plan, () => renderer.Draw(plan, FrameOf(F(call, "frame")), SurfaceRender.TargetOf(F(call, "hover")),
                                                                          SurfaceRender.TargetOf(F(call, "pressed")), SurfaceRender.TargetOf(F(call, "focus")),
                                                                          glides, D(call, "scene_ms"), faces));
@@ -773,9 +778,118 @@ namespace CodexAutoResume
             return false;
         }
 
+        // ------------------------------------------------------------- seat ui2 (2026-11-29)
+        private static readonly Dictionary<SurfaceRenderer, List<object>> textsDrawn = new Dictionary<SurfaceRenderer, List<object>>();
+
+        /// Seat ui2's questions: the lines the last draw told DrawTextW (TextDrawn) and the cost of the last scene drawn
+        /// (ScenePieces, SceneBrushes; S6.3e's seams), a laid-out item's corner (Corner) and the canvas's smoothing
+        /// (SurfaceCanvas.Smoothing), the design's radii (Radius), and the menu drawn by the same renderer (MenuLayout,
+        /// DrawMenu; gui/SurfaceDrawn.cs). False when `op` is none of them.
+        private static bool Seated(string op, Dictionary<string, object> call, out object answer)
+        {
+            answer = null;
+            switch (op)
+            {
+                case "renderer_texts_drawn":
+                {
+                    List<object> told;
+                    answer = textsDrawn.TryGetValue(Kept<SurfaceRenderer>(call, "renderer"), out told) ? told : new List<object>();
+                    return true;
+                }
+                case "renderer_scene_cost":
+                {
+                    SurfaceRenderer renderer = Kept<SurfaceRenderer>(call, "renderer");
+                    var brushes = new List<object>();
+                    foreach (uint colour in renderer.SceneBrushes) brushes.Add((double)colour);
+                    answer = new Dictionary<string, object> { { "pieces", (double)renderer.ScenePieces }, { "brushes", brushes } };
+                    return true;
+                }
+                case "renderer_corner":
+                {
+                    SurfaceRenderer renderer = Look(call);
+                    answer = renderer.Corner(PlanNamed(call).Items[I(call, "index")], D(call, "scale"));
+                    return true;
+                }
+                case "renderer_smoothing":
+                {
+                    SurfaceRenderer renderer = Look(call);
+                    answer = renderer.Canvas == null || !renderer.Canvas.Smoothing.HasValue ? null : (object)renderer.Canvas.Smoothing.Value;
+                    return true;
+                }
+                case "renderer_radii":
+                {
+                    SurfaceRenderer renderer = Look(call);
+                    var radii = new Dictionary<string, object>();
+                    foreach (object role in (List<object>)call["roles"]) radii[(string)role] = (double)renderer.Radius((string)role);
+                    answer = radii;
+                    return true;
+                }
+                case "renderer_menu_layout":
+                {
+                    object widest = F(call, "max_width");
+                    answer = KeptPlan(Look(call).MenuLayout((List<object>)call["entries"], D(call, "scale"), (string)call["locale"],
+                                                            widest == null ? (int?)null : (int)(double)widest));
+                    return true;
+                }
+                case "tip_layout_kept":
+                {
+                    // tipplan.tip_layout(parts, light, scale, measure, metrics, day, ink) from the tables the reference's
+                    // own call asked (TipPlan.Layout over a TableTextCalc): metrics and ink null where the test gave none.
+                    var metricTable = F(call, "metrics") as Dictionary<string, object>;
+                    var inkTable = F(call, "ink") as List<object>;
+                    var calc = new TableTextCalc(F(call, "measure") as List<object>, metricTable, inkTable);
+                    answer = KeptPlan(TipPlan.Layout((Dictionary<string, object>)call["parts"], F(call, "light"), D(call, "scale"),
+                                                     new SurfaceText(calc, "en"),
+                                                     metricTable == null ? (Func<string, double[]>)null : calc.Metrics,
+                                                     F(call, "day") as string,
+                                                     inkTable == null ? (Func<string, string, int[]>)null : calc.Ink));
+                    return true;
+                }
+                case "tip_anchor":
+                {
+                    object icon = F(call, "icon"), point = F(call, "point"), cursor = F(call, "cursor");
+                    int[] box = TipPlan.Anchor(icon == null ? null : Ints(icon), point == null ? null : Ints(point),
+                                               cursor == null ? null : Ints(cursor));
+                    answer = box == null ? null : SurfaceRender.Dump(box);
+                    return true;
+                }
+                case "menu_layout_kept":
+                {
+                    // menuplan.menu_layout(entries, scale, measure, max_width) from the table the reference's own call
+                    // asked (MenuPlan.Layout over a TableTextCalc).
+                    object widest = F(call, "max_width");
+                    var text = new SurfaceText(new TableTextCalc(F(call, "measure") as List<object>, null, null), "en");
+                    answer = KeptPlan(MenuPlan.Layout((List<object>)call["entries"], D(call, "scale"), text,
+                                                      widest == null ? (int?)null : (int)(double)widest));
+                    return true;
+                }
+                case "mirror_kept":
+                    answer = KeptPlan(PopupLayout.Mirror(PlanNamed(call)));
+                    return true;
+                case "menu_mirror_kept":
+                    answer = KeptPlan(MenuPlan.Mirror(PlanNamed(call)));
+                    return true;
+                case "menu_place":
+                    answer = SurfaceRender.Dump(MenuPlan.Place(PlanNamed(call), Ints(call["point"]), Ints(call["work"])));
+                    return true;
+                case "menu_beside":
+                    answer = SurfaceRender.Dump(MenuPlan.Beside(PlanNamed(call), Ints(call["beside"]), Ints(call["work"])));
+                    return true;
+                case "renderer_draw_menu":
+                {
+                    SurfaceRenderer renderer = Look(call);
+                    object selected = F(call, "selected");
+                    renderer.DrawMenu(PlanNamed(call), selected == null ? (int?)null : (int)(double)selected);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private static object Answer(string op, Dictionary<string, object> call)
         {
             object drawn;
+            if (Seated(op, call, out drawn)) return drawn;
             if (Further(op, call, out drawn)) return drawn;
             if (Drawn(op, call, out drawn)) return drawn;
             if (op == "render") return Render(call);
