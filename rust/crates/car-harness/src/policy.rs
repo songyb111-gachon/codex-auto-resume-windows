@@ -41,13 +41,7 @@ impl os::Os for PlatformOs {
     }
 
     fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str> {
-        match String::from_utf16(text) {
-            Ok(plain) => Ok(car_platform::paths::realpath(&plain)
-                .encode_utf16()
-                .collect()),
-            // Half of a pair: the key's `.encode("utf-8")` refuses it whatever the resolution says.
-            Err(_) => Ok(text.to_vec()),
-        }
+        car_platform::paths::resolve_wide(text)
     }
 
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {

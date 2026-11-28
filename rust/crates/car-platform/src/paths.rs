@@ -262,19 +262,45 @@ impl car_machine::winpath::NtOs for Native {
 /// `os.path.realpath` for a path (non-strict, the bundled 3.14.10's: car-machine's `winpath::realpath_os`, the one
 /// implementation car-config resolves with too): what exists is spelled as Windows spells it (long names, the real
 /// case, links followed, a link the OS cannot open followed by hand); what does not exist is kept as written after the
-/// part that does. Where the reference would raise an OSError (an error the walk does not pass over), the path made
-/// absolute is answered, as this crate always has.
-pub fn realpath(text: &str) -> String {
+/// part that does. `Err` is the Windows error number of the OSError the reference raises: an error the walk does not
+/// pass over (a device that is no file system, `\\.\GLOBALROOT\Device\Null`: GetFinalPathNameByHandleW's 6).
+pub fn try_realpath(text: &str) -> Result<String, i32> {
     let normal = normpath(text);
     let cwd = std::env::current_dir()
         .map(|p| p.display().to_string())
         .unwrap_or_default();
-    let absolute = if is_absolute(&normal) {
-        normal.clone()
-    } else {
-        normpath(&format!("{cwd}\\{normal}"))
-    };
-    car_machine::winpath::realpath_os(&normal, &cwd, &Native).unwrap_or(absolute)
+    car_machine::winpath::realpath_os(&normal, &cwd, &Native)
+}
+
+/// [`try_realpath`], with the path made absolute where the reference would raise - for the callers that ask about a
+/// file they have just found there (a running program's image, an installed program, a folder they listed), where no
+/// such error can come.
+pub fn realpath(text: &str) -> String {
+    try_realpath(text).unwrap_or_else(|_| {
+        let normal = normpath(text);
+        if is_absolute(&normal) {
+            normal
+        } else {
+            let cwd = std::env::current_dir()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default();
+            normpath(&format!("{cwd}\\{normal}"))
+        }
+    })
+}
+
+/// `str(Path(text).resolve())` as UTF-16, for an `Os::resolve` (car-policy's settings, car-codex's paths): Err is the
+/// class of the OSError the reference raises (winerror -> errno -> class, as CPython maps them). A text holding half
+/// of a pair is answered as it is: the key's `.encode("utf-8")` refuses it whatever the resolution says.
+pub fn resolve_wide(text: &[u16]) -> Result<Vec<u16>, &'static str> {
+    match String::from_utf16(text) {
+        Ok(plain) => try_realpath(&plain)
+            .map(|found| found.encode_utf16().collect())
+            .map_err(|code| {
+                car_machine::pyfile::os_error_class(&std::io::Error::from_raw_os_error(code))
+            }),
+        Err(_) => Ok(text.to_vec()),
+    }
 }
 
 /// `Path.home()` as text, from the environment as Python reads it: USERPROFILE, else HOMEDRIVE and HOMEPATH.
