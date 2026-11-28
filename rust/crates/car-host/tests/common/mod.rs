@@ -19,9 +19,22 @@ impl Drop for Scratch {
     }
 }
 
-/// A scratch installation: `<home>\app\bin\CodexAutoResume.exe` (empty), `runtime.json`, a Codex home of its own, and
+/// The power-action guard, before any App is made (REVIEW-std F3): the watch loop's App always hands the real port
+/// (car-watcher afterwork.rs `ThisPowerdown` -> `powerdown::act`), and car-platform's `cfg!(test)` holds only its own
+/// unit tests, so a test of this harness that armed a power action would sleep or shut down this PC. Both ways: the
+/// variable every runner of the repository sets (also for a process a test starts) and the in-process switch.
+pub fn refuse_power_actions() {
+    // SAFETY: set before the test's watcher starts; in each binary only one test sets variables (the guard test sets
+    // them in a child process of its own).
+    unsafe { std::env::set_var(car_platform::powerdown::NO_POWER_ACTION, "1") };
+    car_platform::powerdown::refuse_power_actions();
+}
+
+/// A scratch installation:`<home>\app\bin\CodexAutoResume.exe` (empty), `runtime.json`, a Codex home of its own, and
 /// the profile, local and roaming folders all inside it. `settings` is written as the home's settings file when given.
+/// The power-action guard is set first.
 pub fn scratch(name: &str, settings: Option<&str>) -> Scratch {
+    refuse_power_actions();
     let base = std::env::temp_dir().join(format!("car-host-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let home = base.join("home");

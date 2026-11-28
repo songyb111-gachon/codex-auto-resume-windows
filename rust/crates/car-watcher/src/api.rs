@@ -690,6 +690,8 @@ mod tests {
     /// state is seen by every Control. A fresh plug per Control would answer 1 each time.
     #[test]
     fn every_control_of_one_watcher_sees_the_one_plugs_state() {
+        // REVIEW-std F3: App hands the real power port; refused before it is made (car-platform's cfg!(test) is its own).
+        car_platform::powerdown::refuse_power_actions();
         let base =
             std::env::temp_dir().join(format!("car-watcher-sharedplug-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);

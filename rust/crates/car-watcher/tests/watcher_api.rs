@@ -4,13 +4,62 @@
 //! the wake listener are off at the defaults), no window is made: the icon's two waits are answered here, as the host
 //! answers them.
 
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Map, Value};
 use car_watcher::api::Watcher;
 
+/// The power-action guard, before any App is made (REVIEW-std F3): App always hands the real port (afterwork.rs
+/// `ThisPowerdown` -> `powerdown::act`) and car-platform's `cfg!(test)` holds only its own unit tests. Both ways: the
+/// variable every runner of the repository sets and the in-process switch.
+fn refuse_power_actions() {
+    // SAFETY: set before the test's watcher starts; in this binary only one test sets variables (the guard test sets
+    // them in a child process of its own).
+    unsafe { std::env::set_var(car_platform::powerdown::NO_POWER_ACTION, "1") };
+    car_platform::powerdown::refuse_power_actions();
+}
+
+const GUARD_CHILD: &str = "CAR_WATCHER_POWER_GUARD_CHILD";
+const GUARD_TEST: &str = "this_harness_refuses_every_power_action";
+
+/// REVIEW-std F3: the harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
+/// of the guard's own query (`powerdown::refuses`); no power action is armed or taken. The check runs in a child of
+/// this test binary with the variable removed, so neither the outer runner nor the other test of this file sets it.
+#[test]
+fn this_harness_refuses_every_power_action() {
+    if std::env::var_os(GUARD_CHILD).is_some() {
+        assert!(
+            !car_platform::powerdown::refuses(),
+            "the child starts unguarded"
+        );
+        let base = scratch();
+        assert!(
+            car_platform::powerdown::refuses(),
+            "the harness set no power-action guard"
+        );
+        assert!(std::env::var_os(car_platform::powerdown::NO_POWER_ACTION).is_some());
+        let _ = std::fs::remove_dir_all(base);
+        return;
+    }
+    let done = std::process::Command::new(std::env::current_exe().expect("this test binary"))
+        .args(["--exact", GUARD_TEST, "--test-threads=1", "--quiet"])
+        .env(GUARD_CHILD, "1")
+        .env_remove(car_platform::powerdown::NO_POWER_ACTION)
+        .creation_flags(car_platform::spawn::CREATE_NO_WINDOW)
+        .output()
+        .expect("the child test");
+    assert!(
+        done.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&done.stdout),
+        String::from_utf8_lossy(&done.stderr)
+    );
+}
+
 fn scratch() -> PathBuf {
+    refuse_power_actions();
     let base = std::env::temp_dir().join(format!("car-watcher-api-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(&base).expect("scratch");
@@ -30,6 +79,7 @@ fn kind(event: &Value) -> String {
 #[test]
 fn a_watcher_starts_is_stopped_and_says_ended_last() {
     let base = scratch();
+    assert!(car_platform::powerdown::refuses());
     let home = base.join("home");
     let codex = base.join("codex");
     std::fs::create_dir_all(home.join("app").join("bin")).expect("home");
