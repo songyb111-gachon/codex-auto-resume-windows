@@ -5819,3 +5819,109 @@ rediff_advproxy.py --reference v0.6.26 (release advserve built)   scope changed:
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
 courier/resident.py). Audit lines added (AUDIT-v0628.md): none - no odd reference behaviour was met this seat.
+
+## Seat proxy4b4: the advanced proxy, completion part 4 continued, fourth sitting - the courier (branch `car-v0627-proxy4b`, 2026-11-29)
+
+From `2751d3c22` (proxy4b3, GREEN 72), in proxy4b's worktree and branch. Reference: the v0.6.26 tag's advanced tests on the
+bundled 3.14.10. GREEN after this seat: **75 of 281** (+3: courier_http, courier_mail_time, courier_mail_tls_time), and
+network_off green under the installed Python (RUN_WAITS, below).
+
+### What is built (advserve `ops_proxy4b4.rs`, call `p4b4`; advproxy `proxy4b4_courier.py`; one line each in main.rs, table.py, worlds.py)
+
+* **courier.address forwarded**: `checked_url`, `checked_smtp`, `checked_token` (the two Telegram shapes by identity; a
+  pattern of the test's own is the reference's), `checked_mailbox`, `host_problem` - car-adv's checks, the refusal the
+  reference's `AddressRefused(word)`. A value that is not a text crosses as None (every check refuses it as the
+  reference refuses a non-text), so `plain`'s repr never reaches a check. Ledger HANDED_NAMES: AddressRefused, Failed.
+* **courier.http forwarded**: `request`, `post`, `get` are car-adv's over an **asked opener** (`AskedOpener`): the test's
+  own opener is called on its side with the urllib `Request` car-adv made (`made`: its headers, User-Agent, body,
+  timeout), its reply read there as urllib's is (`read(most)` only for a 2xx, `http._stop`, `close`), and how it failed
+  said in `http::Fault`'s closed words; a raise car-adv passes on comes back as the very object. A request handed no
+  opener meets `NoOpener` (RuntimeError): WinHTTP is never reached through the proxy. `post` with no body goes through
+  car-adv's `request` (POST), as the reference's. urllib's own opener and connections (`make_opener`, `_NoRedirect`,
+  `_WholeConnection`, `_WholeHTTPS`, `stream`) stay the reference's: car-adv's production opener is WinHTTP's, and the
+  test's TrickleTests reach the reference's `_WholeConnection` through their own handler, the clock (`WHOLE_MORE`) as
+  they patched it, `_stop` telling car-adv the time ran out.
+* **car-adv change (behaviour kept)**: `http::Request.timeout` and `request`/`post`/`get`'s `timeout` are f64, as the
+  reference's `timeout=` takes an int or a float (a test's 0.6 reaches the opener whole); every product caller passes
+  its integer constant `as f64`, SystemOpener's milliseconds are the same for whole seconds. advcourier's op says a whole
+  timeout as an int (`seconds`), so its diffs are unchanged.
+* **car-adv test seam** `http::install_replaced_check` (`ReplacedCheck`; the product installs none): a test's patch of
+  `http.checked_url` is asked where `opened` checks the address (advserve's `CHECK` thread-local, set only while a
+  request the test replaced it for runs).
+* **courier.channels.mail forwarded**: car-adv's `channels::mail` over an **asked wire** (`AskedWire`): at car-adv's
+  connect the test's patched `socket.create_connection((host, port), timeout)` is called on its side, and only where it
+  reached this PC's loopback does car-adv connect - its own `smtp::TcpWire` (loopback mode, every socket held by the
+  time in all, the test's `MAIL_SECONDS`, rounded up to whole seconds) to that port; the probe socket is closed (the
+  test's server sees one extra connection that ends at once). Unpatched, nothing is called (the reference's would reach
+  the network): the connect fails, "timeout". STARTTLS: a test's `http.context()` that is no `ssl.SSLContext` (a
+  stand-in that wraps without TLS) leaves the stream plain, else Schannel over the loopback stream. EHLO's name is the
+  test side's `socket.getfqdn()`. A `mail` handed a smtplib stand-in (`smtp=`) is the reference's own: car-adv's SMTP
+  session is bytes over a wire, not smtplib's objects (courier_channels' email cases).
+* **The courier's starts asked** (safety, and network_off): **car-adv test seam** `courier::launch::install_world`
+  (`launch::Asked`, `World`; the product installs none): `start` and `start_due` answer what the world answers. advserve
+  installs `launch_world`: the request's runtime is asked (worlds seam `p4b4_launch`): a test's patch of `launch.start` /
+  `launch.start_due` is called with the runtime's paths; unpatched, a raise, or no request to ask (a thread of car-adv's
+  own) - nothing is started. No courier process is spawned through the proxy any more (the resident's default launch,
+  push's and feed's `start_due` all reach it).
+
+### What is left (exactly, in the brief's order)
+
+* network_off: GREEN on `--reference-python system` (3.13.15); on the bundled embeddable runtime its first test's child
+  (`sys.executable -c`, PYTHONPATH=src;advanced/src) fails on BOTH lanes - the embeddable runtime ignores PYTHONPATH.
+  RUN_WAITS says so; not a Rust difference.
+* remote_setup_floor: `setup_time`/`starts`/`stopped` are pure forwarders (an asked `journal_times`), but its last test
+  binds `remote.Resident` to a SimpleNamespace scoped: car-adv's `Binding` reaches the runtime's concrete `Scoped`; a
+  seam needs Resident to read through a small trait (`now`, `journal_times`, `count`) with a test-only bind of an asked
+  scope, and a session store for Resident objects in advserve. Not started (one file; two_residents and telegram need
+  the Resident made by the runtime, which refused.rs withholds).
+* courier_channels (25): its email cases hand smtplib stand-ins (`Server`, `Smtp`) - car-adv's mail drives bytes, so they
+  need a session-level seam in car-adv's smtp (connect / starttls / login / send_message / quit asked) or stay the
+  reference's; send/drain/test/pair need forwarders over car-adv's courier Runtime with an asked Secrets backend and the
+  asked opener of this seat. courier_card (11): control.courier's commands with the test's Secrets - an asked
+  `credman::Backend` (car-adv's `Secrets::new(registry, backend)`; the target names map back to capability and name).
+* courier_process / courier_start: `courier.__main__` and the bootstrap (the third test runs `launch.argv` + `-I`: the
+  Python bootstrap, never car-adv's). stream_headers: retired with `stream` (D8). push_events / keep_on_default / feed:
+  engine.push and engine.feed forwarders - their `start_due` now reach the asked launch world of this seat.
+  local_api / local_api_lan / telegram / resident / two_residents / remote_structure: refused.rs withholds local_api and
+  telegram_remote; an asked Running/Launch world (`code._running`, `code._launch`) and control.remote forwarded first.
+  python_choice / python_deadlines / python_trickle: courier.pythonorg and control.pythons are retired (D8).
+* Step 2 of the brief: hook_input, report_document, feed, chat_reset, MALR's codex_restart hand - not started this
+  sitting (the reasons in "Seat proxy4b3" hold).
+
+### Mutation checks (scratchpad `car-v0627-proxy4b4-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 a test's replaced checked_url never asked -> courier_http NOT GREEN (TrickleTests)
+* M2 a 3xx read as answered well (`class_of`) -> courier_http NOT GREEN
+* M3 the User-Agent never put on a request (`made`) -> courier_http NOT GREEN
+* M4 an address with a user name let through (`checked_url_text`) -> courier_http NOT GREEN
+* M5 STARTTLS always Schannel, the test's context never read (AskedWire) -> courier_mail_tls_time NOT GREEN
+* M6 the e-mail's time in all never the test's MAIL_SECONDS -> courier_mail_time NOT GREEN
+* 6 of 6 caught; every source restored byte for byte, advserve rebuilt (rc=0). Not proved by a GREEN file: the launch
+  world's patched answer (network_off reaches no start; its GREEN is on the installed Python only).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+                   changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
+privacy_scan.py on the two new files                 clean
+rediff_advproxy.py --reference v0.6.26 --build       first run (after two reboots, the PC under a memory test): GREEN
+                                                     73 of 75, its per-file lines lost to the gate script's tail;
+                                                     rerun alone: scope changed: none; GREEN 75 of 75; every GREEN file green
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds courier/address.py,
+http.py, channels.py and launch.py). Audit lines added (AUDIT-v0628.md): none - no odd reference behaviour was met.
+
+### For later seats
+
+* Seams a test reaches only through the proxy (the product installs none): `http::install_replaced_check`,
+  `courier::launch::install_world`.
+* A courier test with a fake opener: hand it to car-adv as this seat's `AskedOpener` (`p4b4` http.*); with a loopback
+  SMTP server: `AskedWire`. A new car-adv start of the courier: through `launch::start` / `start_due`, or the proxy's
+  world does not hold it.
