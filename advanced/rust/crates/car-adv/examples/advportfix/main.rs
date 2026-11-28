@@ -30,6 +30,7 @@ fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
             std::path::Path::new(&text(args.first())),
             args.get(1).unwrap_or(&Value::Null),
         )),
+        "lan" => Ok(state::lan()),
         _ => Err("UnknownOp".into()),
     }
 }

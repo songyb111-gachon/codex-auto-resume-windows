@@ -58,3 +58,76 @@ pub fn connectivity() -> Option<i32> {
 pub fn internet() -> Option<bool> {
     connectivity().map(|flags| flags & (IPV4_INTERNET | IPV6_INTERNET) != 0)
 }
+
+/// `socket.gethostname()` as CPython reads it on Windows: `GetComputerNameExW(ComputerNamePhysicalDnsHostname)` - the
+/// DNS host name, not the NetBIOS `%COMPUTERNAME%` (15 characters at most, and absent from an environment without it).
+/// None where Windows does not answer (Python's OSError).
+pub fn host_name() -> Option<String> {
+    use windows::Win32::System::SystemInformation::{
+        ComputerNamePhysicalDnsHostname, GetComputerNameExW,
+    };
+    let mut size: u32 = 0;
+    // SAFETY: the size query (no buffer), then a buffer of the size it asked for.
+    unsafe {
+        let _ = GetComputerNameExW(ComputerNamePhysicalDnsHostname, None, &mut size);
+        if size == 0 {
+            return None;
+        }
+        let mut buffer = vec![0u16; size as usize + 1];
+        let mut length = buffer.len() as u32;
+        GetComputerNameExW(
+            ComputerNamePhysicalDnsHostname,
+            Some(windows::core::PWSTR(buffer.as_mut_ptr())),
+            &mut length,
+        )
+        .ok()?;
+        buffer.truncate(length as usize);
+        Some(String::from_utf16_lossy(&buffer))
+    }
+}
+
+/// `socket.getaddrinfo(name, None, socket.AF_INET)`'s addresses, in the order Windows gives them (one per entry, as
+/// it lists them); None where the lookup fails (Python's `socket.gaierror`, an OSError).
+pub fn ipv4_addresses(name: &str) -> Option<Vec<[u8; 4]>> {
+    use windows::Win32::Networking::WinSock::{
+        ADDRINFOW, AF_INET, FreeAddrInfoW, GetAddrInfoW, SOCKADDR_IN, WSADATA, WSAStartup,
+    };
+    let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
+    let hints = ADDRINFOW {
+        ai_family: i32::from(AF_INET.0),
+        ..Default::default()
+    };
+    let mut found: *mut ADDRINFOW = std::ptr::null_mut();
+    // SAFETY: Winsock brought up for the call (counted, as std and the listener do), a NUL-ended name, hints that live
+    // for the call, and the list it gives read and freed once.
+    unsafe {
+        let mut data = WSADATA::default();
+        if WSAStartup(0x0202, &mut data) != 0 {
+            return None;
+        }
+        if GetAddrInfoW(
+            windows::core::PCWSTR(wide.as_ptr()),
+            windows::core::PCWSTR::null(),
+            Some(&hints),
+            &mut found,
+        ) != 0
+        {
+            return None;
+        }
+        let mut addresses = Vec::new();
+        let mut at = found;
+        while !at.is_null() {
+            let entry = &*at;
+            if entry.ai_family == i32::from(AF_INET.0)
+                && !entry.ai_addr.is_null()
+                && entry.ai_addrlen >= std::mem::size_of::<SOCKADDR_IN>()
+            {
+                let address = &*(entry.ai_addr.cast::<SOCKADDR_IN>());
+                addresses.push(address.sin_addr.S_un.S_addr.to_ne_bytes());
+            }
+            at = entry.ai_next;
+        }
+        FreeAddrInfoW(Some(found.cast_const()));
+        Some(addresses)
+    }
+}

@@ -243,3 +243,29 @@ class PortFixAEnsureDiff(unittest.TestCase):
                            for index, block in enumerate(blocks)])
         self.assertEqual(actual, [{"ok": each} for each in expected])
         self.assertEqual(expected[1], {"raised": "StateError", "state": True, "said": "cannot open the advanced state"})
+
+
+# ------------------------------------------------------------------------------------- a4: the courier's own name
+LAN = r'''
+import json
+from codex_auto_resume_advanced.courier import api
+print(json.dumps(api.lan_addresses()))
+'''
+
+
+class PortFixALanDiff(unittest.TestCase):
+    """a4 (REVIEW-adv N3): `lan_addresses` resolves `socket.gethostname()` - the DNS host name - with or without
+    %COMPUTERNAME% in the environment (the courier starts with its parent's). No request leaves the PC."""
+
+    def test_the_addresses_are_the_host_names(self):
+        import os
+        expected = reference(LAN)
+        for environment in (dict(os.environ), {k: v for k, v in os.environ.items() if k.upper() != "COMPUTERNAME"}):
+            exe = advreport.binary(EXAMPLE)
+            if not exe.is_file():
+                advreport.build(EXAMPLE)
+            done = subprocess.run([str(exe)], input=json.dumps({"cases": [["lan"]]}).encode("utf-8"),
+                                  capture_output=True, env=environment, creationflags=NO_WINDOW, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+            self.assertEqual(json.loads(done.stdout.decode("utf-8"))["results"], [{"ok": expected}],
+                             "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
