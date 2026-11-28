@@ -152,7 +152,7 @@ class SurfaceTests(unittest.TestCase):
         actions = csharp_strings(read(SURFACES), "HostActions")
         self.assertEqual(list(actions.values()), rust_names(read(ABI), "ActionKind"))
         self.assertEqual(csharp_array(read(SURFACES), "HostActions", "All"), list(actions))
-        self.assertEqual(len(actions), 14)
+        self.assertEqual(len(actions), 15)
 
     def test_the_popup_calls_are_control_calls(self):
         tree = ast.parse(read(MODEL))

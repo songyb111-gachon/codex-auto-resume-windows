@@ -496,6 +496,20 @@ impl Watcher {
                     }
                 }
             }
+            "log" => {
+                // The surfaces' `log=self.logger.info` (runtime/app.py:644): one line of the watcher's log. A line
+                // the log cannot encode (a lone surrogate) is dropped, as the reference's handler drops a record it
+                // cannot write; with no home yet the host notes the line in launcher.log instead.
+                if self.paths().is_none() {
+                    return answer(false);
+                }
+                if let Some(Value::Str(line)) = fields.get("line")
+                    && let Some(line) = line.as_str()
+                {
+                    self.info(line);
+                }
+                answer(true)
+            }
             "notice_action" => match (self.control(), self.paths()) {
                 (Some(control), Some(paths)) => {
                     let uri = fields.get("uri").cloned().unwrap_or(Value::Null);

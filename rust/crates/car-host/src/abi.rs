@@ -278,11 +278,15 @@ pub enum ActionKind {
     MarkSeen,
     /// The popup marking the failure it showed as seen.
     FailureSeen,
+    /// `{line}`: one line of the watcher's log from the surfaces (runtime/app.py:644 `log=self.logger.info`), answered
+    /// by `Watcher::info`; `{"ok": false}` where the watcher has no home to log in (the host then notes it in
+    /// launcher.log).
+    Log,
 }
 
 impl ActionKind {
     /// Every action, in the table's order.
-    pub const ALL: [ActionKind; 14] = [
+    pub const ALL: [ActionKind; 15] = [
         ActionKind::TrayStarted,
         ActionKind::Closed,
         ActionKind::CardsAttached,
@@ -297,6 +301,7 @@ impl ActionKind {
         ActionKind::DisarmPower,
         ActionKind::MarkSeen,
         ActionKind::FailureSeen,
+        ActionKind::Log,
     ];
 
     /// Its `action` on the wire.
@@ -316,6 +321,7 @@ impl ActionKind {
             ActionKind::DisarmPower => "disarm_power",
             ActionKind::MarkSeen => "mark_seen",
             ActionKind::FailureSeen => "failure_seen",
+            ActionKind::Log => "log",
         }
     }
 
@@ -328,6 +334,7 @@ impl ActionKind {
             ActionKind::NoticeAction => &["uri"],
             ActionKind::NoticeComplete => &["id", "shown"],
             ActionKind::Popup => &["call", "args"],
+            ActionKind::Log => &["line"],
             _ => &[],
         }
     }

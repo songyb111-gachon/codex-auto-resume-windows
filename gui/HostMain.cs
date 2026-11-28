@@ -87,11 +87,20 @@ namespace CodexAutoResume
             pump.MovedAside = () => Note(home, "watcher host: " + image +
                                                " was moved aside or replaced; stopping as on the stop event");
             window.Pump = pump;
-            window.Surfaces = new HostSurfaces();
+            window.Surfaces = MakeSurfaces(home);
             window.Ended = code => exitCode = code;
             pump.Start();
             HostWindow.Loop();
             return exitCode;
+        }
+
+        /// The surfaces as Main makes them: their log line (the reference's `log=self.logger.info`, runtime/app.py:644)
+        /// goes to the watcher's log through the core's `log` action, in the order the surfaces said them.
+        internal static HostSurfaces MakeSurfaces(string home)
+        {
+            var surfaces = new HostSurfaces();
+            surfaces.Log = new HostLog(home, new HostActionsPost()).Write;
+            return surfaces;
         }
 
         /// This program's own full path.
@@ -201,6 +210,82 @@ namespace CodexAutoResume
             }
             catch (Exception)
             {
+            }
+        }
+    }
+
+    /// The surfaces' log lines, posted in order on one worker at a time (an action never runs on the UI thread): each one
+    /// is the core's `log` action, which writes it into the watcher's log (Watcher::info). A line the core does not take
+    /// (not started, no home, or the call failed) is noted in launcher.log as HostMain.Note notes, so it is never lost.
+    internal sealed class HostLog
+    {
+        private readonly string home;
+        private readonly IHostActions actions;
+        private readonly Queue<string> waiting = new Queue<string>();
+        private bool draining;
+
+        internal HostLog(string home, IHostActions actions)
+        {
+            this.home = home;
+            this.actions = actions;
+        }
+
+        internal void Write(string line)
+        {
+            // A line the reference's log handler cannot encode (a lone surrogate) is a record it drops: written nowhere.
+            if (Unwritable(line)) return;
+            lock (waiting)
+            {
+                waiting.Enqueue(line ?? "");
+                if (draining) return;
+                draining = true;
+            }
+            System.Threading.ThreadPool.QueueUserWorkItem(unused => Drain());
+        }
+
+        private void Drain()
+        {
+            while (true)
+            {
+                string line;
+                lock (waiting)
+                {
+                    if (waiting.Count == 0)
+                    {
+                        draining = false;
+                        return;
+                    }
+                    line = waiting.Dequeue();
+                }
+                if (!Taken(line)) HostMain.Note(home, "watcher host: " + line);
+            }
+        }
+
+        /// Whether UTF-8 cannot encode `line` (an unpaired surrogate).
+        internal static bool Unwritable(string line)
+        {
+            if (line == null) return false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                if (char.IsHighSurrogate(line[i]) && i + 1 < line.Length && char.IsLowSurrogate(line[i + 1])) i++;
+                else if (char.IsSurrogate(line[i])) return true;
+            }
+            return false;
+        }
+
+        private bool Taken(string line)
+        {
+            try
+            {
+                var fields = new Dictionary<string, object>();
+                fields["line"] = line;
+                var answer = Json.Parse(actions.Post(HostActions.Log, fields)) as Dictionary<string, object>;
+                object ok;
+                return answer != null && answer.TryGetValue("ok", out ok) && ok is bool && (bool)ok;
+            }
+            catch (Exception)
+            {
+                return false;
             }
         }
     }

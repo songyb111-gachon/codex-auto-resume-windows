@@ -74,10 +74,13 @@ namespace CodexAutoResume
         internal const string MarkSeen = "mark_seen";
         /// The popup marked the failure it showed as seen.
         internal const string FailureSeen = "failure_seen";
+        /// line: one line of the watcher's log from the surfaces (the reference's log=self.logger.info); not ok where
+        /// the watcher has no home to log in, and the host then notes the line in launcher.log (HostMain.HostLog).
+        internal const string Log = "log";
 
         internal static readonly string[] All = {
             TrayStarted, Closed, CardsAttached, CardsDetached, Toggle, Stop, OpenDashboard, OpenChat, NoticeAction,
-            NoticeComplete, Popup, DisarmPower, MarkSeen, FailureSeen };
+            NoticeComplete, Popup, DisarmPower, MarkSeen, FailureSeen, Log };
 
         /// The whole of what the popup may ask of the control layer (car-host's abi::POPUP_CALLS, CONTROL_CALLS today).
         internal static readonly string[] PopupCalls = {

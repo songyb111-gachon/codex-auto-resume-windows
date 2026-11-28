@@ -46,7 +46,7 @@ fn the_six_have_the_contracts_types() {
     assert_eq!(length, 0);
     assert_eq!(ABI, 1);
     assert_eq!(EventKind::ALL.len(), 8);
-    assert_eq!(ActionKind::ALL.len(), 14);
+    assert_eq!(ActionKind::ALL.len(), 15);
 }
 
 /// P6-DESIGN 1.3's second test: the shipped DLL carries no panic wire (the feature `panic-test` names
