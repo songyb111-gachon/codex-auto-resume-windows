@@ -16,6 +16,7 @@
 pub mod courier;
 pub mod edges;
 pub mod hook;
+pub mod measuring;
 pub mod surfaces;
 pub mod world;
 

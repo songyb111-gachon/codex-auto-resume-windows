@@ -115,6 +115,10 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         accounts_busy: Arc::new(|paths: &Paths| {
             !crate::engine::autoswitch::live_busy(paths).is_empty()
         }),
+        measuring: Some({
+            let root = project_root.to_path_buf();
+            Arc::new(move || super::measuring::measuring(&root))
+        }),
         ..bare
     }
 }

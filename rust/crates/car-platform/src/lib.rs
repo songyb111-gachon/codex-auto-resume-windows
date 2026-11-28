@@ -15,6 +15,7 @@
 //! | `ipc_pipe` | the advanced edition's `codex/ipc.py` pipe calls (a pipe of the caller's name; the Desktop's refused in tests) |
 //! | `presence` | `notice_presence.py`'s probes (the pure `card_allowed` is car-surface's) |
 //! | `realengine` | (none: the guard that keeps every test away from this PC's installed Codex, `CAR_NO_REAL_ENGINE`) |
+//! | `measurehands` | the advanced edition's measurement hands (`measure.py`'s power look, wake timer, Windows build; MW's kernel calls) |
 //! | `wake` | the advanced edition's `win/waketimer.py` and `win/stopflag.py` calls, behind traits a test fills |
 //! | `dpapi`, `credman`, `random` | the advanced edition's `win/dpapi.py`, `credentials.py`'s Credential Manager, `secrets` (S7.2a) |
 //! | `restart`, `job`, `winhttp`, `tls` | the advanced edition's Restart Manager (S7.2b), the courier's job object, HTTPS and STARTTLS (S7.3b) |
@@ -39,6 +40,7 @@ pub mod job;
 pub mod kernel;
 pub mod links;
 pub mod localclock;
+pub mod measurehands;
 pub mod names;
 pub mod network;
 pub mod ownprocess;

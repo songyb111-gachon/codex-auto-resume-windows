@@ -23,7 +23,9 @@ use crate::vocabulary::{Measurement, Verdict};
 
 /// The product's live builders (`measure.live_*`), and what `_versions` reads of the running product.
 pub trait Live {
-    fn backend(&mut self, paths: &Paths) -> Option<BackendView>;
+    /// `live_backend(paths)`: the Codex the installation drives, checked - or what its making raised, which the
+    /// run lets out (the reference's `run_measurement` raises with it, and the surface says STATE_UNAVAILABLE).
+    fn backend(&mut self, paths: &Paths) -> Res<BackendView>;
     fn session_factory(
         &mut self,
         paths: &Paths,
@@ -124,7 +126,7 @@ impl Runtime {
         if let Some(live) = measuring.live.as_mut() {
             if seams.session_factory.is_none() {
                 if backend.is_none() {
-                    backend = live.backend(paths);
+                    backend = Some(live.backend(paths)?);
                 }
                 seams.session_factory = Some(live.session_factory(paths, backend.as_ref()));
             }
@@ -191,7 +193,7 @@ impl Runtime {
             && measuring.session_factory.is_none()
             && let Some(live) = measuring.live.as_mut()
         {
-            backend = live.backend(&self.paths);
+            backend = Some(live.backend(&self.paths)?);
         }
         let (product, windows) = measuring.product();
         let directory = measuring.evidence_dir.clone();

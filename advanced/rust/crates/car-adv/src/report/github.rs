@@ -199,7 +199,16 @@ pub trait Runner: Send + Sync {
 /// The job object gh runs in (`_job`, `_adopt`): S7.3b's car-platform `job.rs`. `adopt` puts a process, started
 /// suspended, in this process's one job (KILL_ON_JOB_CLOSE, its handle never closed here) and resumes it.
 pub trait Jobs: Send + Sync {
-    fn adopt(&self, child: &std::process::Child) -> std::io::Result<()>;
+    fn adopt(&self, child: &mut std::process::Child) -> std::io::Result<()>;
+}
+
+/// The product's [`Jobs`]: car-platform's one job object (`job::adopt`, which ends a child the job will not take).
+pub struct SystemJobs;
+
+impl Jobs for SystemJobs {
+    fn adopt(&self, child: &mut std::process::Child) -> std::io::Result<()> {
+        car_platform::job::adopt(child)
+    }
 }
 
 /// `run_process`: gh as the tag starts it, over [`Jobs`].
@@ -233,7 +242,7 @@ impl Runner for ProcessRunner {
         let mut child = SystemStarter
             .start(&spawn)
             .map_err(|_| RunError::Failed("OSError"))?;
-        if self.jobs.adopt(&child).is_err() {
+        if self.jobs.adopt(&mut child).is_err() {
             // A suspended gh that nobody ends would be waited for for ever: ended before the error goes on.
             let _ = child.kill();
             let _ = child.wait();
