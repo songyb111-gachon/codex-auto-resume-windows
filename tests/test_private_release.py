@@ -125,6 +125,42 @@ class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
         self.assertEqual(self._run("--title").stdout, self._run("--title", "--repository", PRIVATE).stdout)
 
 
+class NotesWithNoRepositoryAreTheReferenceTagsTests(unittest.TestCase):
+    """The port rule for the one script that changed: asked for no repository, it writes what v0.6.26's wrote."""
+
+    TAG = "v0.6.26"
+
+    def _git(self, *args):
+        return subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, encoding="utf-8", errors="replace")
+
+    def test_every_entry_of_the_tags_changelog_gives_the_tags_notes(self):
+        script = self._git("show", "%s:build/release_notes.py" % self.TAG)
+        log = self._git("show", "%s:docs/CHANGELOG.md" % self.TAG)
+        if script.returncode != 0 or log.returncode != 0:
+            self.fail("%s is not here (CI fetches the tags, fetch-depth: 0): %s" % (self.TAG, script.stderr or log.stderr))
+        # The tag's script, run as the file it was: its imports and its root are this tree's build/ folder.
+        namespace = {"__name__": "release_notes_tag", "__file__": str(ROOT / "build" / "release_notes.py")}
+        sys.modules.pop("release_notes_tag", None)
+        exec(compile(script.stdout, str(ROOT / "build" / "release_notes.py"), "exec"), namespace)
+        current = _load("release_notes_current", ROOT / "build" / "release_notes.py")
+        versions = re.findall(r"(?m)^## v(\d+\.\d+\.\d+(?:-[\w.]+)?)\b", log.stdout)
+        self.assertGreater(len(versions), 50)
+        compared = 0
+        for version in versions:
+            with self.subTest(version=version):
+                try:
+                    old = namespace["notes"](log.stdout, version)
+                except (ValueError, SystemExit) as refused:
+                    # A body the tag's rules refuse is refused now with the same words.
+                    with self.assertRaises(type(refused)) as caught:
+                        current.notes(log.stdout, version)
+                    self.assertEqual(str(caught.exception), str(refused))
+                    continue
+                self.assertEqual(current.notes(log.stdout, version), old)
+                compared += 1
+        self.assertGreater(compared, 40)
+
+
 class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
     def setUp(self):
         self.source = _text("release.yml")
