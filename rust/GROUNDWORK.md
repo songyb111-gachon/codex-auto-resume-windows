@@ -5503,3 +5503,24 @@ unit tests), a plug per Control (car-bin `plugs_tests`), the launcher's P13 aski
 * The advanced core reads its plug only in an installation (`app\src\codex_auto_resume_advanced\__init__.py` the first
   `__init__`, as the archive's stub is): a test that wants the advanced plug out of an installation calls
   `product::plug_in(paths, app)` over a scratch `app` with that stub.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, `CAR_NO_POWER_ACTION=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; rustc 1.100.0)
+
+```
+disk free before                                     71 GB
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 3597d47a4)
+## advanced/rust   fmt --check rc=0; clippy rc=0 (after 32d797e0d's as_chunks); test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 32d797e0d)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) (after car-adv-host
+                                                     lost car-config/car-control, 32d797e0d)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0 at 3597d47a4: every standard binary the same; profile-path scan none
+                                                     (32d797e0d changes advanced/ only)
+diffs_advroles (bundled 3.14.10, v0.6.26)            Ran 7, OK (23 hook runs, 14 courier runs, 5 table runs)
+Python guards (standard lane, wait_quiet.sh): test_app_server_unmatched test_bridge_set_aside_sweep test_hook_launcher
+  test_host_contract test_no_console_windows test_rustdiff_script_command test_workflow_privilege test_python315_encoding
+  test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_rustdiff_reference_python
+  test_edition_audit test_rust_power_guard              Ran 240, OK (skipped=6, their reasons not read here)
+```
+
+Not run here (named so nobody takes them as run): the whole `run.py --build` (the other families: this seat changed no
+family's subject but the plug factory's type, which car-harness's builds already compile), `advproxy/ledger.py --run`,
+the 15 frozen modules on Rust, the GUI set (no gui/*.cs changed), the edition audit on built archives (item 8 above).
