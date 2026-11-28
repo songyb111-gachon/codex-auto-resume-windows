@@ -150,6 +150,7 @@ GREEN = {
                                             "patch of runtime.states standing for each follow)",
     "test_advanced_resident_state_busy.py": "proxy4b3 (Roles car-adv's; the busy state through the state's faults, the "
                                             "test's _clock read for each follow)",
+    "test_advanced_courier_http.py": "proxy4b4 (courier.address checks and courier.http request/post/get car-adv's, the test's opener asked; urllib's opener and connections the reference's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -218,6 +219,8 @@ HANDED_NAMES = {
     "state": {"StateError", "StaleGeneration", "Refused", "Scoped"},
     "state.session": {"StateError"},
     "ledger": {"ClaimLedger"},
+    "courier.address": {"AddressRefused"},
+    "courier.http": {"Failed"},
 }
 
 

@@ -1,0 +1,209 @@
+"""The forwarders of seat proxy4b4: the courier's address checks and its one way to a service, car-adv's
+(`courier::address`, `courier::http`) through advserve's `p4b4` call (examples/advserve/ops_proxy4b4.rs), each with the
+reference's signature.
+
+    courier.address   checked_url, checked_smtp, checked_token, checked_mailbox, host_problem
+    courier.http      request, post, get    (over the test's own opener, asked: `_Asker.open`)
+
+car-adv makes the request; the test's opener (its fake, or urllib's over a loopback server of its own) is called here
+with the urllib `Request` car-adv made, and its reply read here as urllib's is (`reply.read(most)`, `http._stop`,
+`reply.close()`); how it failed is said in car-adv's closed words (`http::Fault`), and a raise car-adv only passes on
+comes back as the very object. A request handed no opener is refused by advserve (nothing here reaches the network).
+A refusal is the reference's AddressRefused, a failure its `http.Failed`, raised `from None` as the reference's are.
+"""
+from __future__ import annotations
+
+import sys
+
+from .pipe import PIPE, plain
+
+_PACKAGE = "codex_auto_resume_advanced.courier."
+
+
+def _module(name):
+    return sys.modules[_PACKAGE + name]
+
+
+def _reference(module, name):
+    found = getattr(_module(module), name)
+    return getattr(found, "__advproxy_reference__", None) or found
+
+
+def _primitive(value):
+    """What crosses as a value a check reads: a text, a number, a truth value or None; anything else as None (which every
+    check refuses as the reference refuses a value that is not a text)."""
+    return value if value is None or isinstance(value, (str, int, float, bool)) else None
+
+
+class _Asker:
+    """The test's side of one `p4b4` call: its opener and its replaced check, asked; the last raise of the test's own."""
+
+    def __init__(self, opener=None):
+        self.opener, self.kept = opener, None
+
+    def raised(self, reply):
+        return RuntimeError("%s: %s" % (reply.get("raised"), reply.get("message") or ""))
+
+    def answer(self, line):
+        if line["name"] == "check":
+            try:
+                _module("http").checked_url(line["url"])
+            except BaseException as error:     # noqa: BLE001 - the replacement's raise, kept to come back whole
+                self.kept = error
+                return {"raised": type(error).__name__}
+            return {"ok": True}
+        return self._open(line["request"], line["most"])
+
+    def _open(self, asked, most):
+        import http.client as httpclient
+        import socket
+        import ssl
+        import urllib.error
+        import urllib.request
+        http = _module("http")
+        body = None if asked["body"] is None else bytes(asked["body"]["bytes"])
+        made = urllib.request.Request(asked["url"], data=body, method=asked["method"],
+                                      headers=dict((name, value) for name, value in asked["headers"]))
+        try:
+            reply = self.opener.open(made, timeout=asked["timeout"])
+        except urllib.error.HTTPError as exc:
+            http._stop(getattr(exc, "fp", None))
+            try:
+                exc.close()
+            except Exception:
+                pass
+            return {"fault": {"status": exc.code if isinstance(exc.code, int) else None}}
+        except urllib.error.URLError as exc:
+            return {"fault": "tls" if isinstance(exc.reason, (ssl.SSLError, ssl.CertificateError)) else "timeout"}
+        except (ssl.SSLError, ssl.CertificateError):
+            return {"fault": "tls"}
+        except (socket.timeout, TimeoutError, OSError, httpclient.HTTPException):
+            return {"fault": "timeout"}
+        except BaseException as error:     # noqa: BLE001 - passed on by car-adv: the very object comes back
+            self.kept = error
+            return {"fault": {"raised": type(error).__name__}}
+        try:
+            status = getattr(reply, "status", None)
+            status = status if isinstance(status, int) and not isinstance(status, bool) else None
+            if http._class(200 if status is None else status) != "2xx":
+                read = {"bytes": []}                      # a refusal is never read (the opener's contract)
+            else:
+                try:
+                    read = {"bytes": list(reply.read(most))}
+                except (socket.timeout, TimeoutError, OSError, httpclient.HTTPException):
+                    read = {"fault": "timeout"}
+                except BaseException as error:     # noqa: BLE001
+                    self.kept = error
+                    read = {"fault": {"raised": type(error).__name__}}
+            return {"status": status, "body": read, "expired": bool(http._stop(reply))}
+        finally:
+            close = getattr(reply, "close", None)
+            if callable(close):
+                try:
+                    close()
+                except Exception:
+                    pass
+
+
+def _said(found, asker=None):
+    """car-adv's answer: its value, or the reference's raise."""
+    if "ok" in found:
+        return found["ok"]
+    if "refused" in found:
+        raise _module("address").AddressRefused(found["refused"]) from None
+    if "failed" in found:
+        raise _module("http").Failed(found["failed"], found.get("status")) from None
+    named = found.get("raised")
+    if asker is not None and asker.kept is not None and type(asker.kept).__name__ == named:
+        raise asker.kept
+    if named == "ValueError":
+        raise ValueError("body")
+    raise RuntimeError(named)
+
+
+def _call(method, *arguments, asker=None, **fields):
+    asker = asker or _Asker()
+    number = PIPE.session(asker)
+    try:
+        return _said(PIPE.request(number, "p4b4", method=method, asker=number,
+                                  args=[plain(each) for each in arguments], **fields), asker)
+    finally:
+        del asker
+
+
+# ------------------------------------------------------------------ courier.address
+
+def checked_url(url) -> str:
+    return _call("address.url", url if isinstance(url, str) else None)
+
+
+def checked_smtp(blob) -> dict:
+    if isinstance(blob, dict) and all(isinstance(key, str) for key in blob):
+        blob = {key: _primitive(value) for key, value in blob.items()}
+    else:
+        blob = None
+    return dict(_call("address.smtp", blob))
+
+
+def checked_token(token, *, shape=None) -> str:
+    address = _module("address")
+    if shape is None:
+        named = None
+    elif shape is address.TELEGRAM_TOKEN:
+        named = "telegram_token"
+    elif shape is address.TELEGRAM_CHAT:
+        named = "telegram_chat"
+    else:                          # a shape of the test's own: a pattern car-adv's closed shapes cannot hold
+        return _reference("address", "checked_token")(token, shape=shape)
+    return _call("address.token", token if isinstance(token, str) else None, named)
+
+
+def checked_mailbox(address) -> str:
+    return _call("address.mailbox", address if isinstance(address, str) else None)
+
+
+def host_problem(host):
+    return _call("address.host", host if isinstance(host, str) else None)
+
+
+# ------------------------------------------------------------------ courier.http
+
+_UNSET = object()
+
+
+def _default(name, key):
+    return (_reference("http", name).__kwdefaults__ or {})[key]
+
+
+def _replaced_check() -> bool:
+    found = getattr(_module("http"), "checked_url", None)
+    return found is not checked_url and found is not _reference("address", "checked_url")
+
+
+def _request(method, url, body, headers, verb, timeout, opener, most):
+    asker = _Asker(opener)
+    return _call(method, asker=asker, url=url if isinstance(url, str) else None,
+                 body=None if body is None else ({"bytes": list(body)} if type(body) is bytes else {"other": True}),
+                 headers=[[str(name), str(value)] for name, value in dict(headers or {}).items()],
+                 verb=verb, timeout=timeout, most=most, opener=opener is not None,
+                 check_replaced=_replaced_check())
+
+
+def request(url, body=None, headers=None, *, method="POST", timeout=_UNSET, opener=None, most=_UNSET) -> bytes:
+    timeout = _default("request", "timeout") if timeout is _UNSET else timeout
+    most = _default("request", "most") if most is _UNSET else most
+    return bytes(_request("http.request", url, body, headers, method, timeout, opener, most)["bytes"])
+
+
+def post(url, body, headers, *, timeout=_UNSET, opener=None) -> str:
+    timeout = _default("post", "timeout") if timeout is _UNSET else timeout
+    if body is None:               # no body: car-adv's `post` carries one, so its `request` (POST) is asked, as the reference's
+        _request("http.request", url, None, headers, "POST", timeout, opener, _default("request", "most"))
+        return "2xx"
+    return _request("http.post", url, body, headers, "POST", timeout, opener, _default("request", "most"))
+
+
+def get(url, *, timeout=_UNSET, opener=None, headers=None, most=_UNSET) -> bytes:
+    timeout = _default("get", "timeout") if timeout is _UNSET else timeout
+    most = _default("get", "most") if most is _UNSET else most
+    return bytes(_request("http.get", url, None, headers, "GET", timeout, opener, most)["bytes"])

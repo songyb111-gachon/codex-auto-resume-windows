@@ -25,6 +25,7 @@ mod ops_proxy3;
 mod ops_proxy4b;
 mod ops_proxy4b2;
 mod ops_proxy4b3;
+mod ops_proxy4b4;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -201,6 +202,7 @@ fn main() {
     ops_proxy4b::install();
     ops_proxy4b2::install();
     ops_proxy4b3::install();
+    ops_proxy4b4::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -403,6 +405,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b" => ops_proxy4b::call(line),
         "p4b2" => ops_proxy4b2::call(line),
         "p4b3" => ops_proxy4b3::call(line),
+        "p4b4" => ops_proxy4b4::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)

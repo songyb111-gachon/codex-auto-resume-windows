@@ -307,7 +307,7 @@ impl Poller {
         );
         let reply = match http::get(
             &url,
-            POLL + http::TIMEOUT,
+            (POLL + http::TIMEOUT) as f64,
             self.opener.as_ref(),
             http::MAX_REPLY,
         ) {
@@ -414,7 +414,7 @@ impl Poller {
         if self.name.is_none() {
             let reply = http::get(
                 &format!("{TELEGRAM_API}{token}/getMe"),
-                http::TIMEOUT,
+                http::TIMEOUT as f64,
                 self.opener.as_ref(),
                 http::MAX_REPLY,
             )
@@ -475,7 +475,7 @@ impl Poller {
             &format!("{TELEGRAM_API}{token}/sendMessage"),
             body.as_bytes(),
             &[("Content-Type", "application/json")],
-            http::TIMEOUT,
+            http::TIMEOUT as f64,
             self.opener.as_ref(),
         )
     }
