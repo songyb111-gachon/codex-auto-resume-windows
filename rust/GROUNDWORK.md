@@ -5693,6 +5693,7 @@ python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 sta
 bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 privacy_scan.py on the four new files                clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 65 of 65; every GREEN file green
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds codex/inuse.py,
