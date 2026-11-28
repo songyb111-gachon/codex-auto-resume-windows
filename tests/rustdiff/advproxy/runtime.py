@@ -377,7 +377,14 @@ class ArmingProxy:
         if name.startswith("_"):
             raise AttributeError(name)
         shape = ARMING_SHAPES.get(name, lambda found: found)
+        if name in ArmingProxy.ATTRIBUTES:
+            # the reference's Arming keeps it as an attribute (`arming.why`, a dict): car-adv's, read at each look
+            return shape(self._call(name))
         return lambda *arguments, **keywords: shape(self._call(name, *arguments, **keywords))
+
+    # What the reference's Arming holds as an attribute, not a method (seat proxy4a2): `why`, the warning each
+    # capability was last held back by (car-adv `Arming::why`).
+    ATTRIBUTES = frozenset({"why"})
 
 
 def _arg(value):

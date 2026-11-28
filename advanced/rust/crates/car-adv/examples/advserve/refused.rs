@@ -48,6 +48,8 @@ pub const ASKED: &[&str] = &[
     // seat proxy4a: the session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
     // asked of the test (worlds_proxy4a.rs); an unpatched Popen or no session of the test's refuses there.
     "window_anchor",
+    // seat proxy4a2: keep_going's looks (its Codex home, turns, plan) asked of the test as empty_response's are
+    "keep_going",
 ];
 
 /// The codes made here with hands that refuse.
@@ -72,7 +74,6 @@ pub const BARE: &[&str] = &[
     "once_more_when_unsure",
     "send_now",
     "parallel_dispatch",
-    "keep_going",
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",

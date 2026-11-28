@@ -13,6 +13,9 @@ runtime's code too (advserve hooked.rs).
     engine.admitted     StructuredRules, UnknownFailureBudget, CodexGaveUp, SignInRetry, matching
     engine.oncemore     OnceMore
     engine.earlyreset   EarlyReset
+    engine.sessions     OtherSessions (seat proxy4a2)
+    engine.parallel     ParallelDispatch (seat proxy4a2)
+    engine.foropen      QueueForOpen (seat proxy4a2; with no home of the test's)
     engine.resetwatch   Watch (over the test's state session), blank, by_time, closed, advance, family_window, count, due
 """
 from __future__ import annotations
@@ -20,7 +23,10 @@ from __future__ import annotations
 from .pipe import PIPE, plain
 
 # The hooks a code made here can be asked (ops_proxy4a.rs `hook`), where its reference class has them.
-HOOKS = ("admission", "gate", "schedule", "rule_for", "taken", "not_taken")
+HOOKS = ("admission", "gate", "schedule", "rule_for", "taken", "not_taken",
+         # seat proxy4a2: P16, P18, P2 and the other hooks of a plain value
+         "unloaded", "sessions", "partition", "eligibility", "delivery", "notice", "power", "supervise", "text",
+         "sender", "outcome", "start_route", "carries", "holds", "words_sent")
 # The attributes of a code a test reads (EarlyReset's probe, ops_proxy4a.rs `attribute`).
 ATTRIBUTES = {"early_reset": ("probe_at", "reached", "first_available_at", "lifted_at", "released")}
 
@@ -91,6 +97,53 @@ class _Code:
     def not_taken(self, record):
         return self._hook("not_taken", record)
 
+    # seat proxy4a2: the hooks of a plain value the codes below answer (ops_proxy4a.rs `hook`)
+    def unloaded(self, record):
+        return self._hook("unloaded", record)
+
+    def sessions(self):
+        from codex_auto_resume.domain.plug import SessionKind
+        found = self._hook("sessions")
+        return frozenset(SessionKind(each) for each in found) if isinstance(found, (set, tuple, list)) else found
+
+    def eligibility(self):
+        from codex_auto_resume.domain.plug import Widening
+        found = self._hook("eligibility")
+        return frozenset(Widening(each) for each in found) if isinstance(found, (set, tuple, list)) else found
+
+    def partition(self, records):
+        return self._hook("partition", records)
+
+    def delivery(self, record):
+        return self._hook("delivery", record)
+
+    def notice(self, facts):
+        return self._hook("notice", facts)
+
+    def power(self, facts):
+        return self._hook("power", facts)
+
+    def supervise(self, facts):
+        return self._hook("supervise", facts)
+
+    def text(self, record, text):
+        return self._hook("text", record, text)
+
+    def sender(self, record, *unused):
+        return self._hook("sender", record)
+
+    def outcome(self, record, outcome):
+        return self._hook("outcome", record, outcome)
+
+    def carries(self, word):
+        return self._hook("carries", word)
+
+    def holds(self, record):
+        return self._hook("holds", record)
+
+    def words_sent(self, record):
+        return self._hook("words_sent", record)
+
     def __getattr__(self, name):
         if name in ATTRIBUTES.get(type(self).CAPABILITY, ()):
             return _said(PIPE.request(self.__dict__["_session"], "proxy4a", method="attr", name=name))
@@ -123,6 +176,27 @@ class OnceMore(_Code):
 
 class EarlyReset(_Code):
     CAPABILITY = "early_reset"
+
+
+# seat proxy4a2: the BARE codes of refused.rs whose hooks answer from the record and the scope alone
+
+class OtherSessions(_Code):
+    CAPABILITY = "other_sessions"
+
+
+class ParallelDispatch(_Code):
+    CAPABILITY = "parallel_dispatch"
+
+
+class QueueForOpen(_Code):
+    """`QueueForOpen(paths)`: car-adv's with no goals readable, as the reference's with no Codex home it can read; a
+    test's own `home=` (a goals file of its own) is not forwarded."""
+    CAPABILITY = "queue_for_open"
+
+    def __init__(self, paths, *, home=None):
+        if home is not None:
+            raise TypeError("advproxy: QueueForOpen(home=...) of the test's own goals is not forwarded")
+        super().__init__(paths)
 
 
 def matching(rules, code, status):

@@ -32,10 +32,6 @@ fn or_null(value: Option<&Value>) -> Value {
     value.cloned().unwrap_or(Value::Null)
 }
 
-fn is(value: Option<&Value>, text: &str) -> bool {
-    matches!(value, Some(Value::Str(held)) if held.as_str() == Some(text))
-}
-
 fn with(own: &[(&str, Value)], more: Vec<(&str, Value)>) -> Value {
     let mut map = Map::new();
     for (name, value) in own.iter().cloned().chain(more) {
@@ -44,11 +40,21 @@ fn with(own: &[(&str, Value)], more: Vec<(&str, Value)>) -> Value {
     Value::Object(map)
 }
 
-/// `handed(row)`: one message as core is handed it, marked `pause_keeps` (v0.6.23), or None.
-pub fn handed(row: &Value) -> Option<Value> {
-    let key = get(row, "record_id")?;
+/// `row[name]` of a dict: KeyError where it is not there, TypeError for a row that is no dict (the reference subscripts
+/// the row; matched since seat proxy4a2 - it read a missing key as None).
+fn item<'a>(row: &'a Value, name: &str) -> Result<&'a Value, &'static str> {
+    match row {
+        Value::Object(map) => map.get(name).ok_or("KeyError"),
+        _ => Err("TypeError"),
+    }
+}
+
+/// `handed(row)`: one message as core is handed it, marked `pause_keeps` (v0.6.23), or None. A row that is no dict has
+/// no `.get` (AttributeError); one with its record id but no `thread_id` or `state` raises KeyError, as the reference's.
+pub fn handed(row: &Value) -> Result<Option<Value>, &'static str> {
+    let key = car_machine::pyval::get(row, "record_id")?;
     if !matches!(key, Value::Str(text) if text.len() == 64) {
-        return None;
+        return Ok(None);
     }
     let marker = match key {
         Value::Str(text) => Value::Str(
@@ -58,7 +64,7 @@ pub fn handed(row: &Value) -> Option<Value> {
     };
     let own = [
         ("record_id", key.clone()),
-        ("thread_id", or_null(get(row, "thread_id"))),
+        ("thread_id", item(row, "thread_id")?.clone()),
         ("marker", marker),
         ("purpose", word("message")),
         ("ordinal", Value::Null),
@@ -73,61 +79,72 @@ pub fn handed(row: &Value) -> Option<Value> {
             ("withdraw", Value::Bool(false)),
         ]
     };
-    if is(get(row, "state"), ChatState::InFlight.as_str()) {
-        return Some(with(
+    let state = item(row, "state")?;
+    if car_machine::pyval::is(state, ChatState::InFlight.as_str()) {
+        return Ok(Some(with(
             &own,
             tail("in_flight", Value::Null, or_null(get(row, "sent_at"))),
-        ));
+        )));
     }
-    if is(get(row, "state"), ChatState::Waiting.as_str())
+    if car_machine::pyval::is(state, ChatState::Waiting.as_str())
         && get(row, "words").is_some_and(car_machine::pyval::truthy)
     {
-        return Some(with(
+        return Ok(Some(with(
             &own,
-            tail("waiting", or_null(get(row, "words")), Value::Null),
-        ));
+            tail("waiting", item(row, "words")?.clone(), Value::Null),
+        )));
     }
-    None
+    Ok(None)
 }
 
-fn number(value: Option<&Value>) -> Option<f64> {
-    match value {
-        Some(Value::Int(int)) => int.as_i64().map(|n| n as f64),
-        Some(Value::Float(number)) => Some(*number),
-        Some(Value::Bool(flag)) => Some(f64::from(u8::from(*flag))),
-        _ => None,
-    }
-}
-
-/// `paused_by_stop(row, stops)`: whether a message in flight sat in a queue usage_pause stopped.
-pub fn paused_by_stop(row: &Value, stops: &[Value]) -> bool {
-    stops.iter().any(|stop| {
-        let ended = match (
-            number(get(stop, "finished_at")),
-            number(get(row, "sent_at")),
+/// `paused_by_stop(row, stops)`: whether a message in flight sat in a queue usage_pause stopped. As the reference's
+/// `any(...)`, evaluated left to right: a stop that is no dict has no `.get` (AttributeError); the row's `thread_id` is
+/// read only of a stop of the pause after a reset, and its `sent_at` only beside a stop that finished - each KeyError
+/// where it is missing; `finished_at >= sent_at` as Python orders them (TypeError for two it cannot order).
+pub fn paused_by_stop(row: &Value, stops: &[Value]) -> Result<bool, &'static str> {
+    use car_machine::pyval;
+    for stop in stops {
+        if !pyval::is(pyval::get(stop, "capability")?, crate::engine::usage::PAUSE)
+            || !pyval::is(
+                pyval::get(stop, "kind")?,
+                ContinuationKind::AfterReset.as_str(),
+            )
+        {
+            continue;
+        }
+        if !pyval::eq(pyval::get(stop, "thread_id")?, item(row, "thread_id")?) {
+            continue;
+        }
+        let finished = pyval::get(stop, "finished_at")?;
+        if matches!(finished, Value::Null) {
+            return Ok(true);
+        }
+        if matches!(
+            pyval::order(finished, item(row, "sent_at")?)?,
+            Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
         ) {
-            (Some(end), Some(sent)) => end >= sent,
-            _ => false,
-        };
-        is(get(stop, "capability"), crate::engine::usage::PAUSE)
-            && is(get(stop, "kind"), ContinuationKind::AfterReset.as_str())
-            && get(stop, "thread_id") == get(row, "thread_id")
-            && (matches!(get(stop, "finished_at"), None | Some(Value::Null)) || ended)
-    })
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// `watched(row, now, stops)`: a message in flight as core watches it, asked back out of Codex's queue once
-/// TAKEN_WITHIN has passed - never one in a queue the forced stop paused (v0.6.26, M1).
-pub fn watched(row: &Value, now: f64, stops: &[Value]) -> Option<Value> {
-    let mut found = handed(row)?;
-    if let Some(sent) = number(get(&found, "sent_at"))
-        && now - sent >= TAKEN_WITHIN
-        && !paused_by_stop(row, stops)
+/// TAKEN_WITHIN has passed - never one in a queue the forced stop paused (v0.6.26, M1). `now - sent_at` of a sent_at
+/// that is no number raises TypeError, as the reference's.
+pub fn watched(row: &Value, now: f64, stops: &[Value]) -> Result<Option<Value>, &'static str> {
+    let Some(mut found) = handed(row)? else {
+        return Ok(None);
+    };
+    let sent = get(&found, "sent_at").cloned().unwrap_or(Value::Null);
+    if !matches!(sent, Value::Null)
+        && car_machine::pyval::minus(&Value::Float(now), &sent)? >= TAKEN_WITHIN
+        && !paused_by_stop(row, stops)?
         && let Value::Object(map) = &mut found
     {
         map.insert("withdraw".into(), Value::Bool(true));
     }
-    Some(found)
+    Ok(Some(found))
 }
 
 /// `_ours(record)`: a record of this edition's own - a record id and no interruption id.
@@ -208,7 +225,7 @@ impl Code for CodexChat {
                     continue;
                 }
                 seen.push(thread);
-                if let Some(record) = handed(&Value::Object(row)) {
+                if let Some(record) = handed(&Value::Object(row)).map_err(Raised::new)? {
                     found.push(record);
                 }
             }

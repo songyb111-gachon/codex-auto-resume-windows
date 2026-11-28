@@ -446,6 +446,13 @@ pub fn make(
                 look_world(session, &definition.id, catalogs),
             ));
         }
+        // seat proxy4a2: keep_going's looks are empty_response's (its Codex home, turns and plan), asked of the test
+        "keep_going" => {
+            return Some(car_adv::engine::keepgoing::make_with(
+                paths,
+                look_world(session, &definition.id, catalogs),
+            ));
+        }
         "subagent_parent" => {
             return Some(car_adv::engine::subagent::make_with(
                 paths,

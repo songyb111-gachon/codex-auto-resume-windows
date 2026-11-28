@@ -24,6 +24,8 @@ MODULES = {
     "prompt_queue": "engine.promptqueue",
     "start_with_codex": "control.codexstart", "open_codex_button": "control.opencodex",
     "window_anchor": "engine.anchor",
+    # seat proxy4a2: keep_going's looks are empty_response's (car-adv's LookWorld), through its own module
+    "keep_going": "engine.keepgoing",
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).

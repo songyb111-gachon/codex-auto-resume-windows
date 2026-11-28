@@ -72,32 +72,38 @@ pub fn carried_by_stop(rule: &Row, stops: &[Row]) -> Result<bool, Raised> {
 }
 
 /// `handed(rule)`: what core is handed of one message, or None (the body S7.2a's skeleton held in `seam_p7` until
-/// Integration 10; the keys are engine/continued's).
-pub fn handed(rule: &Row) -> Option<Value> {
+/// Integration 10; the keys are engine/continued's). The rule is subscripted as the reference's is: `record_id`,
+/// `thread_id` and `record_state` always, `sent_at` for one in flight, `state` (and `words` after it) for one waiting -
+/// KeyError where one read is missing (matched since seat proxy4a2: it read a missing key as None).
+pub fn handed(rule: &Row) -> Result<Option<Value>, &'static str> {
     use super::continued::{in_flight, is, marker, or_null, truthy, waiting, word};
     let field = |name: &str| rule.get(name);
-    let key = or_null(field("record_id"));
+    let item = |name: &str| rule.get(name).cloned().ok_or("KeyError");
+    let key = item("record_id")?;
     let own = [
         ("record_id", key.clone()),
-        ("thread_id", or_null(field("thread_id"))),
+        ("thread_id", item("thread_id")?),
         ("marker", marker(&key)),
         ("purpose", word("message")),
         ("ordinal", Value::Null),
     ];
-    if is(field("record_state"), "in_flight") {
-        let sent_at = or_null(field("sent_at"));
-        return Some(in_flight(
+    let record_state = item("record_state")?;
+    if is(Some(&record_state), "in_flight") {
+        let sent_at = item("sent_at")?;
+        return Ok(Some(in_flight(
             &own,
             sent_at,
             or_null(field("queue_id")),
             truthy(field("withdraw")),
-        ));
+        )));
     }
-    if is(field("state"), "ready") && is(field("record_state"), "waiting") && truthy(field("words"))
+    if is(Some(&item("state")?), "ready")
+        && is(Some(&record_state), "waiting")
+        && truthy(Some(&item("words")?))
     {
-        return Some(waiting(&own, or_null(field("words"))));
+        return Ok(Some(waiting(&own, item("words")?)));
     }
-    None
+    Ok(None)
 }
 
 /// `ResetMessage._same_reset(rule, row, record, now)`: whether a counting message falls due at the reset a usage-limit
@@ -429,7 +435,7 @@ impl Inner {
                         .map_err(failed)?;
                     rule = resetwatch::with(&rule, &[("sent_at", launching)]);
                 }
-                if let Some(record) = handed(&rule) {
+                if let Some(record) = handed(&rule).map_err(Raised::new)? {
                     found.push(record);
                 }
                 continue;
@@ -470,7 +476,7 @@ impl Inner {
             if self.stop_carries(&rule) {
                 continue;
             }
-            if let Some(record) = handed(&rule) {
+            if let Some(record) = handed(&rule).map_err(Raised::new)? {
                 waiting.push(record);
             }
         }

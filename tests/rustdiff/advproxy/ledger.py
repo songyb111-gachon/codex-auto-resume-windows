@@ -201,6 +201,12 @@ RUN_WAITS = {
     "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
                                          "engine.markerfree's channel with the cases of test_advanced_goal and "
                                          "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
+    # proxy4a2: engine.usage is THROUGH (its constants data); these drive the module's class by name
+    "test_advanced_usage_meter_skips.py": ("S7.2d", "makes `usage.UsageMeter(...)` itself and patches `usage.inuse` "
+                                           "and `UsageMeter._read`: the class's forwarder (with its world asked of "
+                                           "the test) waits - THROUGH does not make it car-adv's"),
+    "test_advanced_meter_engine_elsewhere.py": ("S7.2d", "makes `usage.UsageMeter(paths)` itself (its pairing look "
+                                                "beside a plug the test made): the class's forwarder waits"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -226,6 +232,9 @@ HANDED_NAMES = {
     "statement": {"Catalogs"},
     "state": {"StateError", "StaleGeneration", "Refused", "Scoped"},
     "ledger": {"ClaimLedger"},
+    # proxy4a2: the reference's exception and record types the forwarders raise and build
+    "codex.turns": {"TurnsUnavailable", "Turn"},
+    "codex.lineage": {"Child"},
 }
 
 
