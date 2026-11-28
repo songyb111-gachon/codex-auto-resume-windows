@@ -564,6 +564,7 @@ fn current_windows(
     let binding = crate::capabilities::Binding {
         runtime: runtime.me.borrow().clone(),
         capability: engine::usage::METER.to_owned(),
+        scope: None,
     };
     let bound = engine::usage::Bound::of(binding);
     let world = engine::usage::World::installed();

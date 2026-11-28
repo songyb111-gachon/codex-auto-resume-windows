@@ -569,6 +569,7 @@ impl Runtime {
         let binding = Binding {
             runtime: self.me.borrow().clone(),
             capability: definition.id.clone(),
+            scope: None,
         };
         if let Some(bound) = code.bind(binding) {
             bound?;

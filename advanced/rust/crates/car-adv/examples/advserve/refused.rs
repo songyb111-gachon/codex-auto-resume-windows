@@ -45,6 +45,9 @@ pub const ASKED: &[&str] = &[
     // `button_world`); an unpatched `pwsh` or no read of the test's refuses there, as refused.rs's hands did.
     "start_with_codex",
     "open_codex_button",
+    // seat proxy4a: the session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
+    // asked of the test (worlds_proxy4a.rs); an unpatched Popen or no session of the test's refuses there.
+    "window_anchor",
 ];
 
 /// The codes made here with hands that refuse.
@@ -76,7 +79,6 @@ pub const BARE: &[&str] = &[
     "steer_send",
     "open_to_send",
     "codex_chat",
-    "window_anchor",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",

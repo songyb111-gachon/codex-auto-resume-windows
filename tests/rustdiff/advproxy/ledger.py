@@ -116,6 +116,14 @@ GREEN = {
     "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
     "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
+    # proxy4a (completion part 4, the engine families): a code a test makes itself is car-adv's, its Scoped asked back
+    # (advserve ops_proxy4a.rs, car-adv state::standin and Binding::scope); the modules' pure rules car-adv's (op)
+    "test_advanced_capacity.py": "proxy4a (CapacityRetry(None) car-adv's, its Scoped the test's: ops_proxy4a.rs)",
+    "test_advanced_gave_up.py": "proxy4a (CodexGaveUp(None) car-adv's: ops_proxy4a.rs)",
+    "test_advanced_sign_in.py": "proxy4a (SignInRetry(None) car-adv's; protocol's method tables data, its rules op)",
+    "test_advanced_rules.py": "proxy4a (StructuredRules(None) car-adv's, the test's Scoped asked; admitted.matching op)",
+    "test_advanced_early_reset.py": "proxy4a (EarlyReset(None) car-adv's, its probe's fields read back)",
+    "test_advanced_anchor_default.py": "proxy4a (engine.anchor's after_reset_on, reset_due: advserve op proxy4a.anchor.*)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -156,6 +164,13 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
+    # proxy4a's --run (bundled 3.14.10)
+    "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
+                                   "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
+                                   "file to the test's own connection (`state.attach`), which advserve cannot hold"),
+    "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
+                                         "engine.markerfree's channel with the cases of test_advanced_goal and "
+                                         "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -169,6 +184,7 @@ NO_CODE = {
     "test_advanced_statement_programs.py": "statement.DIRECTORY's files, read as data",
     "test_advanced_notice_kinds.py": "core's notice kinds and notifier; the plug is made, no runtime is asked",
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
+    "test_advanced_rule_copies.py": "engine.anchor's two constants against the C# window's copy, read as text",
 }
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module

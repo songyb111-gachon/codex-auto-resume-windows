@@ -23,6 +23,7 @@ MODULES = {
     "empty_response": "engine.emptyreply", "subagent_parent": "engine.subagent", "goal_continuation": "engine.goal",
     "prompt_queue": "engine.promptqueue",
     "start_with_codex": "control.codexstart", "open_codex_button": "control.opencodex",
+    "window_anchor": "engine.anchor",
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
@@ -340,6 +341,10 @@ def _button_clock(runtime, capability, code):
 
 SEAMS.update({"pwsh_available": _pwsh_available, "pwsh_run": _pwsh_run, "registry_read": _registry_read,
               "button_clock": _button_clock})
+
+# seat proxy4a: window_anchor's world (proxy4a_worlds.py, advserve worlds_proxy4a.rs)
+from .proxy4a_worlds import SEAMS as _PROXY4A_SEAMS  # noqa: E402
+SEAMS.update(_PROXY4A_SEAMS)
 
 
 def answer(runtime, line):

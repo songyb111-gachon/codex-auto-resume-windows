@@ -365,10 +365,7 @@ struct Memory {
 
 /// A second hold of the same binding (for an errand, which outlives the hook).
 pub(crate) fn rebind(binding: &Binding) -> Binding {
-    Binding {
-        runtime: binding.runtime.clone(),
-        capability: binding.capability.clone(),
-    }
+    binding.again()
 }
 
 /// Whether a look `LOOK_EVERY` apart is due: never looked, or the clock moved back, or a minute passed.

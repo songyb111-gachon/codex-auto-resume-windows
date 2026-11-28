@@ -460,6 +460,12 @@ pub fn make(
         }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
+        // seat proxy4a: every hand of window_anchor asked of the test (worlds_proxy4a.rs)
+        "window_anchor" => Box::new(crate::worlds_proxy4a::anchor_world(
+            paths,
+            session,
+            &definition.id,
+        )),
         "prompt_queue" => {
             let (open, running) = queue_world(session, &definition.id);
             return Some(car_adv::engine::promptqueue::make_with(

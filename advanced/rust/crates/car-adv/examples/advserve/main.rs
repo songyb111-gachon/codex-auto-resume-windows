@@ -22,6 +22,7 @@ mod hooked;
 #[allow(dead_code)]
 mod ops_arming;
 mod ops_proxy3;
+mod ops_proxy4a;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -41,6 +42,7 @@ mod refused;
 mod util;
 mod wire;
 mod worlds;
+mod worlds_proxy4a;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
@@ -272,6 +274,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 proxied::BINDINGS
                     .with(|bindings| bindings.borrow_mut().retain(|key, _| key.0 != id));
                 drop(gone);
+                ops_proxy4a::forget(id);
             }
             Ok(Value::Null)
         }
@@ -392,6 +395,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
             }
             Ok(Value::Null)
         }
+        // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
+        "proxy4a" => ops_proxy4a::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)
@@ -409,6 +414,7 @@ fn ops(op: &str, args: &[Value]) -> Result<Value, Fault> {
         "arming" if op.starts_with("arming.pure.") => ops_pure::run(op, args)?,
         "arming" => ops_arming::run(op, args)?,
         "credits" => ops_proxy3::run(op, args)?,
+        "proxy4a" => ops_proxy4a::op(op, args)?,
         _ => return Err(Fault::class("UnknownOp")),
     })
 }
