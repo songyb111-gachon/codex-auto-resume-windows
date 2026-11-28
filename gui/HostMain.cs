@@ -63,7 +63,10 @@ namespace CodexAutoResume
             string loadError = Load(folder);
             if (loadError != null)
             {
-                Complain(home, HostCore.Dll + " could not be loaded from " + folder + " (" + loadError + "); not starting");
+                string reason = HostCore.Dll + " could not be loaded from " + folder + " (" + loadError + "); not starting";
+                // The launcher's trace of a failed start (P6-DESIGN 1.6): its `_complain` file, and its launcher.log line.
+                Complain(home, reason);
+                Note(home, "watcher launcher: " + reason);
                 return ExitError;
             }
             string reply;
@@ -177,23 +180,32 @@ namespace CodexAutoResume
             return DateTime.Now.ToString("[yyyy-MM-dd HH:mm:ss] ", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        /// The launcher's `_complain`: one line in errors.log (no console to say it on), and the same in launcher.log.
+        /// The launcher's `_complain` (scripts/watcher_launcher.py:181-189): one line in errors.log, written as Python's text
+        /// stream in append mode writes it - UTF-8, "\n" as CRLF - and nothing else: the caller notes in launcher.log where
+        /// the launcher notes. A reason UTF-8 cannot encode (a lone surrogate) leaves the file opened and nothing written,
+        /// as the reference's UnicodeEncodeError does.
         internal static void Complain(string home, string reason)
         {
             try
             {
                 string logs = Path.Combine(home, "logs");
                 Directory.CreateDirectory(logs);
-                File.AppendAllText(Path.Combine(logs, "errors.log"), Stamp() + "watcher launcher: " + reason + "\n",
-                                   new UTF8Encoding(false));
+                using (var stream = new FileStream(Path.Combine(logs, "errors.log"), FileMode.Append, FileAccess.Write,
+                                                   FileShare.ReadWrite))
+                {
+                    byte[] line = Strict.GetBytes(Crlf(Stamp() + "watcher launcher: " + reason + "\n"));
+                    stream.Write(line, 0, line.Length);
+                }
             }
             catch (Exception)
             {
             }
-            Note(home, "watcher launcher: " + reason);
         }
 
-        /// The launcher's `_note`: one line in launcher.log, trimmed to its last 200.
+        /// The launcher's `_note` (scripts/watcher_launcher.py:197-220): launcher.log read as `read_text(errors="replace")`
+        /// reads it (UTF-8, a byte order mark kept, every CRLF and lone CR a line feed), split as `str.splitlines` splits,
+        /// its last 200 lines kept, this one added, and the whole written back as `write_text` writes it (each "\n" CRLF).
+        /// A text UTF-8 cannot encode leaves the file empty, as the reference's write_text truncates it and then raises.
         internal static void Note(string home, string text)
         {
             try
@@ -202,15 +214,122 @@ namespace CodexAutoResume
                 Directory.CreateDirectory(logs);
                 string path = Path.Combine(logs, "launcher.log");
                 var lines = new List<string>();
-                if (File.Exists(path)) lines.AddRange(File.ReadAllText(path, Encoding.UTF8).Replace("\r\n", "\n").TrimEnd('\n').Split('\n'));
-                if (lines.Count == 1 && lines[0].Length == 0) lines.Clear();
-                if (lines.Count > LaunchLogLines) lines.RemoveRange(0, lines.Count - LaunchLogLines);
+                if (File.Exists(path))
+                {
+                    string read = PythonText(File.ReadAllBytes(path)).Replace("\r\n", "\n").Replace('\r', '\n');
+                    lines = SplitLines(read);
+                    if (lines.Count > LaunchLogLines) lines.RemoveRange(0, lines.Count - LaunchLogLines);
+                }
                 lines.Add(Stamp() + text);
-                File.WriteAllText(path, string.Join("\n", lines) + "\n", new UTF8Encoding(false));
+                byte[] body;
+                try
+                {
+                    body = Strict.GetBytes(Crlf(string.Join("\n", lines) + "\n"));
+                }
+                catch (EncoderFallbackException)
+                {
+                    body = new byte[0];
+                }
+                File.WriteAllBytes(path, body);
             }
             catch (Exception)
             {
             }
+        }
+
+        /// UTF-8 that refuses what it cannot encode, as Python's "utf-8" codec does.
+        private static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
+
+        /// `bytes.decode("utf-8", errors="replace")`: each maximal invalid subpart one U+FFFD, as CPython replaces (an
+        /// encoded surrogate, an overlong form, a code point past U+10FFFF and a cut sequence included). .NET's own
+        /// decoder replaces some of them differently.
+        internal static string PythonText(byte[] bytes)
+        {
+            var text = new StringBuilder(bytes.Length);
+            int i = 0;
+            while (i < bytes.Length)
+            {
+                int lead = bytes[i];
+                if (lead < 0x80)
+                {
+                    text.Append((char)lead);
+                    i++;
+                    continue;
+                }
+                int need, low = 0x80, high = 0xBF, point;
+                if (lead >= 0xC2 && lead <= 0xDF) { need = 1; point = lead & 0x1F; }
+                else if (lead >= 0xE0 && lead <= 0xEF)
+                {
+                    need = 2;
+                    point = lead & 0x0F;
+                    if (lead == 0xE0) low = 0xA0;
+                    if (lead == 0xED) high = 0x9F;
+                }
+                else if (lead >= 0xF0 && lead <= 0xF4)
+                {
+                    need = 3;
+                    point = lead & 0x07;
+                    if (lead == 0xF0) low = 0x90;
+                    if (lead == 0xF4) high = 0x8F;
+                }
+                else
+                {
+                    text.Append('\uFFFD');
+                    i++;
+                    continue;
+                }
+                int at = i + 1;
+                bool whole = true;
+                for (int k = 0; k < need; k++, at++)
+                {
+                    int lo = k == 0 ? low : 0x80, hi = k == 0 ? high : 0xBF;
+                    if (at >= bytes.Length || bytes[at] < lo || bytes[at] > hi)
+                    {
+                        whole = false;
+                        break;
+                    }
+                    point = (point << 6) | (bytes[at] & 0x3F);
+                }
+                if (!whole)
+                {
+                    text.Append('\uFFFD');
+                    i = at;
+                    continue;
+                }
+                text.Append(char.ConvertFromUtf32(point));
+                i = at;
+            }
+            return text.ToString();
+        }
+
+        /// Python's text stream on Windows: every "\n" written as "\r\n".
+        private static string Crlf(string text)
+        {
+            return text.Replace("\n", "\r\n");
+        }
+
+        /// `str.splitlines()`: a line ends at "\n", "\r", "\v", "\f", U+001C-U+001E, U+0085, U+2028 or U+2029 (a "\r\n"
+        /// pair ends one line), and a break at the very end starts no empty line.
+        internal static List<string> SplitLines(string text)
+        {
+            var lines = new List<string>();
+            int start = 0, i = 0;
+            while (i < text.Length)
+            {
+                char c = text[i];
+                bool lineBreak = c == '\n' || c == '\r' || c == '\v' || c == '\f' || c == '\u001c' || c == '\u001d' ||
+                                 c == '\u001e' || c == '\u0085' || c == '\u2028' || c == '\u2029';
+                if (!lineBreak)
+                {
+                    i++;
+                    continue;
+                }
+                lines.Add(text.Substring(start, i - start));
+                i += c == '\r' && i + 1 < text.Length && text[i + 1] == '\n' ? 2 : 1;
+                start = i;
+            }
+            if (start < text.Length) lines.Add(text.Substring(start));
+            return lines;
         }
     }
 
