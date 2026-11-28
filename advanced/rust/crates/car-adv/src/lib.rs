@@ -45,6 +45,7 @@ pub mod measured;
 mod measured_gen;
 pub mod plug;
 pub mod policy;
+pub mod product;
 pub mod profiles;
 pub mod pytime;
 pub mod registry;

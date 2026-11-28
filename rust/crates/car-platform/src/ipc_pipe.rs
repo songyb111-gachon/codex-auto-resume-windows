@@ -299,6 +299,95 @@ pub fn uuid4() -> String {
     )
 }
 
+/// What the measurement MIPC's look found of a pipe (`measure._ipc_look`): each a boolean.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    pub exists: bool,
+    pub opened: bool,
+    pub frame_read: bool,
+    pub no_answer: bool,
+}
+
+/// `_ipc_look(found)`: the pipe opened for reading alone (GENERIC_READ, overlapped, SECURITY_IDENTIFICATION), its
+/// server checked, then one read of the 4-byte frame header waited for at most `wait_ms` and cancelled - and waited
+/// out - where none came; the pipe closed whatever happened. Nothing is ever written. A pipe that is there but cannot
+/// be opened now `exists`; one served by a process that is not this account's own `exists` and is looked at no further.
+/// The Desktop's own name is refused as [`open`] refuses it (as if no app ran).
+pub fn look(name: &str, wait_ms: u32) -> Look {
+    use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND};
+    let mut found = Look::default();
+    if real_refused() && name.eq_ignore_ascii_case(DESKTOP_PIPE) {
+        return found;
+    }
+    let wide_name = wide(name);
+    // SAFETY: `wide_name` is NUL-terminated and outlives the call.
+    let opened = unsafe {
+        CreateFileW(
+            PCWSTR(wide_name.as_ptr()),
+            GENERIC_READ.0,
+            FILE_SHARE_MODE(0),
+            None,
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(FILE_FLAG_OVERLAPPED | SECURITY_SQOS),
+            None,
+        )
+    };
+    let pipe = match opened {
+        Ok(handle) if handle != INVALID_HANDLE_VALUE && !handle.is_invalid() => handle,
+        Ok(_) => return found,
+        Err(error) => {
+            let code = error.code();
+            if code != ERROR_FILE_NOT_FOUND.to_hresult()
+                && code != ERROR_PATH_NOT_FOUND.to_hresult()
+            {
+                found.exists = true;
+            }
+            return found;
+        }
+    };
+    if !server_trusted(server_pid(pipe)) {
+        close_handle(pipe);
+        found.exists = true;
+        return found;
+    }
+    found.exists = true;
+    found.opened = true;
+    // SAFETY: an unnamed manual-reset event of this process's own.
+    let event = match unsafe { CreateEventW(None, true, false, PCWSTR::null()) } {
+        Ok(event) if !event.is_invalid() => event,
+        _ => {
+            close_handle(pipe);
+            return found;
+        }
+    };
+    let mut header = [0u8; 4];
+    let mut overlapped = OVERLAPPED {
+        hEvent: event,
+        ..Default::default()
+    };
+    let mut count = 0u32;
+    // SAFETY: the header and `overlapped` outlive the read: it is waited for, or cancelled and waited out, below.
+    unsafe {
+        let started = ReadFile(pipe, Some(&mut header), None, Some(&mut overlapped));
+        let pending = match started {
+            Ok(()) => true,
+            Err(error) => error.code() == ERROR_IO_PENDING.to_hresult(),
+        };
+        if pending {
+            if WaitForSingleObject(event, wait_ms).0 != 0 {
+                let _ = CancelIoEx(pipe, Some(&overlapped));
+                let _ = GetOverlappedResult(pipe, &overlapped, &mut count, true);
+                found.no_answer = true;
+            } else if GetOverlappedResult(pipe, &overlapped, &mut count, false).is_ok() {
+                found.frame_read = count == 4;
+            }
+        }
+    }
+    close_handle(event);
+    close_handle(pipe);
+    found
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

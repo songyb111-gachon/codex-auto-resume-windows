@@ -534,6 +534,7 @@ impl World {
             self.0.clone(),
         );
         SteerWorld {
+            home: Arc::new(|| Ok(())),
             steer: Arc::new(
                 move |thread: &Value, words: &Value, client: &Value, _guards| {
                     write.note(vec![

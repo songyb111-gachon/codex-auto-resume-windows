@@ -43,7 +43,7 @@
 //!
 //! **One generic entry (Q3, P7-DESIGN 2.4).** One `CodexAutoResume.exe` serves both editions; what differs is in each
 //! edition's `car_core.dll`, and only in the [`Factory`] it hands [`export_core!`](crate::export_core): car-host's own
-//! build is `export_core!(Guarded::null)` (feature `exports`, on by default), and the other edition's host crate
+//! build is `export_core!(car_watcher::api::null)` (feature `exports`, on by default), and the other edition's host crate
 //! depends on car-host with `default-features = false` and is the same call with its own plug.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -52,7 +52,6 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_machine::json::{self, Map, Options, Str, Value};
-use car_policy::plug::Guarded;
 use car_watcher::api::Watcher;
 
 /// The contract's version, in every `car_start` reply. A host and a core of different versions never run together.
@@ -69,9 +68,10 @@ pub const EXPORTS: [&str; 6] = [
     "car_free",
 ];
 
-/// What an edition hands the generic entry: how its watcher's plug is made (`Guarded::null` in the standard edition).
-/// The empty core never calls it; S6.1's watcher is built with `factory()` at `car_start`.
-pub type Factory = fn() -> Guarded;
+/// What an edition hands the generic entry: how its watcher's plug is made for the watcher's home
+/// (`car_watcher::api::null` in the standard edition). The empty core never calls it; the watcher makes its one plug
+/// with `factory(paths)` the first time a part asks (`edition.plug(paths)`).
+pub type Factory = car_watcher::api::Factory;
 
 /// The closed table of events, Rust to C# (P6-DESIGN 1.5). Every event is `{"kind": <name>, <fields>...}`, its fields
 /// in [`EventKind::fields`]' order; `ended` is always the last.
@@ -805,7 +805,7 @@ pub unsafe fn free(buffer: *mut u8, length: usize) {
 }
 
 /// The six exports of [`EXPORTS`] over one edition's [`Factory`]: the generic entry (Q3). car-host's own build is
-/// `export_core!(Guarded::null)`; the other edition's host crate makes the same call with its own plug.
+/// `export_core!(car_watcher::api::null)`; the other edition's host crate makes the same call with its own plug.
 #[macro_export]
 macro_rules! export_core {
     ($factory:expr) => {
@@ -888,9 +888,7 @@ mod tests {
         EVENTS.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn null_plug() -> Guarded {
-        Guarded::null()
-    }
+    use car_watcher::api::null as null_plug;
 
     /// The reply of one export call as text, freed once; None for a NULL reply.
     fn take(call: impl FnOnce(*mut usize) -> *mut u8) -> Option<String> {

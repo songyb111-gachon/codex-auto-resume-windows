@@ -345,7 +345,7 @@ impl Flow {
     fn write(&self, runtime: &Arc<dyn Runtime>, definition: &CapabilityDef, login: &str) -> Done {
         let home = match &self.config.codex_home {
             Some(home) => home.clone(),
-            None => self.config.homes.home(&self.paths),
+            None => self.config.homes.home(&self.paths)?,
         };
         let world = World {
             os: Arc::clone(&self.config.os),

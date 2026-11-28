@@ -54,9 +54,9 @@ pub struct Busy;
 /// Makes the mutex of one home (`mutex=ReportMutex`).
 pub type MakeMutex = Box<dyn Fn(&Paths) -> Box<dyn HomeMutex> + Send + Sync>;
 
-/// `codex/inuse.home(paths)`.
+/// `codex/inuse.home(paths)`: Err with the class it raises (the job then fails with it, as the reference's `_write`).
 pub trait CodexHome: Send + Sync {
-    fn home(&self, paths: &Paths) -> PathBuf;
+    fn home(&self, paths: &Paths) -> Result<PathBuf, Class>;
 }
 
 /// The mutex's name (`Mutex(str(paths.advanced_dir / MUTEX_NAME)).name`): per user and per path, in the session's

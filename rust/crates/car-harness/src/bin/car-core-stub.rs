@@ -48,6 +48,7 @@ fn run() {
         outside: Arc::new(car_bin::seam::SystemOutside),
         project_root: root,
         env: Arc::new(|name: &str| std::env::var(name).ok()),
+        plugs: car_bin::cli::Plugs::null(),
     };
     let stdout = std::io::stdout();
     let stderr = std::io::stderr();

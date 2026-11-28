@@ -57,7 +57,7 @@ def build_rest() -> None:
     and, where advanced/ is in the checkout, car-adv's `advprobe`, `advstore`, `advcodex`, `advfake`, `advreport` and
     `advhook` examples, S7.2a's `advtrace`, and the P7 seats' (Integration 10): S7.2a3's `advserve` (the advanced proxy),
     S7.3b's `advcourier`, S7.2b's `advaccount`, S7.2d's `advusage`, S7.2e1's `advturns` and S7.2e2's `advtime`, and
-    S7.4's `advmeasure` (Integration 11)."""
+    S7.4's `advmeasure` (Integration 11); and the advanced core, car-adv-bin's `codex-auto-resume.exe` (S7.3d)."""
     environment = dict(os.environ)
     environment.setdefault("CARGO_BUILD_JOBS", "4")
     subprocess.run(["cargo", "build", "--release", "--locked", "--manifest-path", str(CRATE.parents[1] / "Cargo.toml")],
@@ -69,6 +69,10 @@ def build_rest() -> None:
                         "--example", "advhook", "--example", "advtrace", "--example", "advserve", "--example", "advcourier",
                         "--example", "advaccount", "--example", "advusage", "--example", "advturns", "--example", "advtime",
                         "--example", "advmeasure",
+                        "--manifest-path", str(advanced)],
+                       env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
+        # S7.3d: the advanced core itself (car-adv-bin's codex-auto-resume.exe), whose roles diffs_advroles runs.
+        subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv-bin", "--bin", "codex-auto-resume",
                         "--manifest-path", str(advanced)],
                        env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
 

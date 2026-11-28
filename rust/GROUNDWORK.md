@@ -6308,6 +6308,7 @@ privacy_scan.py on every added or changed file                     clean
 * tests/test_host_seams.py is the model for a probe that compares the host's record with the reference over a recording
   user32; its driver compiles with [contract]+[surface]+[generated].
 * The notice card's corner at radii no card has (above) is not this seat's; AUDIT-v0628.md has the line.
+
 ## Seat S7.4b: the 31 measurement probes S7.4 left (branch `car-v0627-s74b`, 2026-11-27)
 
 The owner's Q2 (a), as S7.4: ported to car-adv's `measure` and proved equal to the **v0.6.26 final** over the tests' kind of
@@ -6559,3 +6560,256 @@ The re-diffs: `rediff_ui_opener.py --reference v0.6.26` (item d), `rediff_ui_tes
   TextDrawn and ScenePieces / SceneBrushes seams.
 * **Product seats**: api.rs still answers a refused page or row with the ValueError's message, where the reference's
   perform answers ("failed", "ValueError"); the host sends neither (left as it was, noted here).
+
+## Seat S7.3d: the advanced edition's entry points (branch `car-v0627-s73d`, 2026-11-28)
+
+P7-DESIGN "S7.3d", table 2.2 (car-adv-bin, car-adv-host, the packaging lines), the owner's Q1 (a), Q3 (c), Q6 (a). Step 0:
+`car-v0627-s74b` (fa6425996) merged with `--no-ff` (`d7ae20276`), both sides kept (GROUNDWORK's S7.4b section after
+Integration 12). The engine-critical parts first, as the brief ordered.
+
+### Done
+
+* **The plug factory takes the home** (`101e50fb9`). The reference makes a plug per home (`edition.plug(paths)` ->
+  `edition.load(paths)` -> `plug.create(paths)`), so car-watcher's `Factory` and car-host's are `fn(&Paths) -> Guarded`
+  (car-host's is car-watcher's type; the standard edition's is `car_watcher::api::null`). `SharedPlug::get(&paths)` makes
+  the one plug with the first home asked (one process runs one home); the launcher's P13 questions make it from
+  `Paths(home)` and answer NULL's word, making nothing, where no paths can be made. No advanced name in either crate.
+* **car-bin's Machine has the edition's plug** (`Plugs`: one per home for the process's life, the factory's); `Control`s
+  of the CLI, the bridge and the MCP server take it; `main_for(roles, factory)` is an edition's main (`main_with(roles)` is
+  the standard one's); `_told_off` (`disable <thread>`) and `_edition_changed` (`install --edition-from`) ask the plug as
+  the reference does (a damaged plug refuses the change; the standard edition answers as before). Standard input is no
+  longer held locked for the process's life (a role may read it on a thread of its own).
+* **car-adv `product`** (new, the integration's own files):
+  `product::plug` = `edition.load(paths)`: NULL where `app\src\codex_auto_resume_advanced\__init__.py` is not the first
+  `__init__` (the archive's stub carries it), API mismatch, a factory that panics or makes no advanced plug -> DamagedPlug;
+  `options(paths, project_root)` = `Runtime(paths)`'s defaults (the shipped registry with `on_an_installation` read off
+  `<home>\runtime\python.exe`, `time.time`, `policy.read` over `policy_reader` = `windows_reader` on car-platform's
+  registry, no view/measured/live handed so the Edges' defaults are read, the package's `locales` in `l10n.current()`,
+  `SystemEdges`, the make table with live worlds, `SystemTokens`, `autocheck.tend` over car-codex's Platform);
+  `edges::SystemEdges` (compat views over the installation's data and home, `compatdata.table_for` with
+  `this_product(config.version())`, `autocheck.results_for`, `runtime.SENDING`, `hookplugin.follow_real` with
+  `inuse.home` - skipped where the home raises, as arming's `try` -, `powertasks.follow`, `account.forget_real` and
+  `usage.previews` on a state of their own over the same home, `usage.touched/order_problem`, wrapwords);
+  `hook::LiveHands` (`Hands.live`); `courier::SystemWorld` and `CoreLayer` (`remote.control(paths)`: pending rows,
+  `status_document`, set_enabled, cancel, release, watcher_running; a legacy store's missing reads raise AttributeError as
+  the reference's); `surfaces::world`/`install` (`e9ca02139`).
+* **car-adv-host** exports the six over `product::plug` (`export_core!(advanced_plug)`); its tests: the factory is
+  `edition.load` (NULL out of an installation, the advanced edition with the package beside `src`), the six before a start.
+* **car-adv-bin**: `main_for([courier, hook], product::plug)`; `roles::courier` = `courier::main::main_with(argv,
+  SystemWorld)`; `roles::hook` = `hook::handler::main(argv, stdin, stdout, None, Some(hands_for))`.
+* car-platform `network::fqdn()` (smtplib's EHLO name; GetComputerNameExW, nothing resolved).
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`; `core.build_rest` builds the advanced
+  core (car-adv-bin) for `diffs_advroles`.
+
+### The proof
+
+* `tests/rustdiff/diffs_advroles.py` (new): the built advanced core's `hook` and `courier` roles against the tag's
+  `hook.handler.main(argv)` and `courier.__main__.main(argv)` in a scratch profile, the same argv and stdin, the exit code
+  and standard output byte for byte (and standard error where the tag writes none): HookRoleDiff (6 argument lines, a
+  `--home` with no value, 16 inputs the handler passes before any hand - empty, blank, not JSON, not an object, no Stop,
+  a Stop after a block, `stop_hook_active` 1, over a megabyte, 5,000 levels of nesting), CourierRoleDiff (12 refused
+  lines, `--check` both orders), RoleTableDiff (the role words never reach the command line; `--version`, `--help` and an
+  unknown command answer as the standard core). No case reaches a live hand. `Ran 7 ... OK` on the bundled 3.14.10.
+* Unit tests: car-adv `product` (policy_reader against FakeRegistry: DWORD, SZ, MULTI_SZ up to the first empty string,
+  QWORD as OTHER, a key that cannot be opened is Unreadable, a hive that is no hive fails; `load`: no package -> NULL and the
+  factory never called, API mismatch, a panicking factory, a non-advanced plug -> FACTORY_FAILED; `installed`;
+  `multi_sz`), `product::edges` (SENDING's points, the wording edges, `order_values`), `product::surfaces` (`urlsafe` =
+  Python's urlsafe base64 without padding, 43 characters for 32 bytes; the pairing code), car-adv-host (the factory is
+  `edition.load`; the six before a start), car-bin `plugs_tests::one_plug_per_home`, car-watcher's shared-plug test.
+
+Mutation checks (scratchpad `car-v0627-s73d-mutate.py`, each alone, its test or diff run, the file restored): the hook role
+exiting 1, the courier role ignoring its argv (HookRoleDiff, CourierRoleDiff on a debug core), `load` without the
+package's look, without the API check, a MULTI_SZ read as OTHER, SENDING with P8, the token in standard base64 (product
+unit tests), a plug per Control (car-bin `plugs_tests`), the launcher's P13 asking NULL (car-watcher's shared-plug test):
+**9 of 9 caught**.
+
+### Left undone, exactly (the next S7.3d continuation; in this order)
+
+1. **The live worlds behind the bare `make`s.** `capabilities::make` still makes these with their bare worlds (each open
+   fails, no turns): `RunWorld` (compact_continue, model_fallback, headless_run), `LookWorld` (empty_response, keep_going,
+   subagent_parent), `GoalWorld`, `OpenWorld` (open_to_send: `opencodex::handler_registered(None)`), `SteerWorld`,
+   `no_session` (codex_chat, marker_free_continuation), promptqueue's `Open`/`TurnRunning`. Each needs the real session
+   over car-codex's backend (`codex/headless::live_session`, `inuse.backend` - the pattern of `usage::system_backend`) and
+   the app look; `product::world::maker` is where each goes (`make_with(paths, <live world>)`).
+2. **compat_report**: `report::make_with(paths, Config)` - needs `github::Jobs` over car-platform `job::adopt` (it takes
+   `&mut Child`, the trait hands `&Child`: widen one of them), a `HomeMutex` with `try_take` over a kept handle
+   (car-platform `sync::Mutex` cannot try without closing; GW "S7.3c" seams), the watcher's view (`reader_view`), `Facts`
+   (`config.version()`, the Windows build), `CodexHome` (`inuse.home`), `Os`, the local clock. Until then the table's
+   `make` is None (the card says no code, as before).
+3. **The surfaces World's remaining hands** (`product::surfaces`): `account_switch` (codex/account `switch` with
+   `account::Live` as Backend, a `Runner` over the job-object runner, the read), `accounts_add`/`accounts_read_one`
+   (`swap::add_by_login`/`read_profile` with `swap::Live`, a `BackendFor` and scratch-home sessions),
+   `accounts_put_in` (`AutoSwitch::put_in` over `autoswitch::live_seams`), `restart_busy` (`restart::busy` with
+   `usage_waiting_ok=False`: autoswitch's `live_busy` is the True one), `restart_run` (`restart::restart(&LiveHands)`),
+   `other_engine` (`swap::other_engines` over the inventory, `app_open=True`).
+4. **`runtime::measurement::Live`** (S7.4b's list): the live session factory with `shared()`, `Live::restart` over
+   `codex::restart`, the 11 named hands (`open_link`, `steer_ipc`, `power`, `wake_after`, `scratch_cli`,
+   `anchor_request`, `stop_hook`, `m4_hook_note`, `profile_read`, `account_swap`, `auto_check`), the backend's
+   `loaded`/`codex_exe`, MW's WMI chain (`wmi_escape::Chain`), and an installed `Measuring` for the surfaces'
+   measure/measure-verdict. None of it may be run by a seat (Q2: a person runs a measurement).
+5. **The logbook.** The plug is made with the home only; `Options.log` is None, so `_said_raised` lines are not written
+   (AUDIT "S7.3d"). Hand car-watcher's `SharedLog` (and car-bin's App log) through the factory, or a process-wide sink.
+6. **WatcherHost's plug in car-bin** (`roles::system_machine_for`): Diagnostics' check and Rescan's judge in the console
+   core still take `Guarded::null()` (the machine is made before a home is known); the watcher's own host has the plug.
+7. **Retire `advanced/gui/AdvancedPythons.cs` and the Pythons card** (D8, Q1 (a)): not done. It is the advanced window's
+   C# (AdvancedPage.cs `PythonId`/`ReadPython`/`BuildPython`, AdvancedPageAudit.cs `advanced-python`, window.sources) and
+   the Python product's tests that read it (`advanced/tests/test_advanced_python_card_reads.py`,
+   `test_advanced_python_choice.py` and the other `test_advanced_python_*` of D8), with `tests/data/durations.json` and the
+   advanced proxy's ledger rows (tests/rustdiff/advproxy/*, which this seat may not edit): the whole GUI set one module at
+   a time through gui_lock.sh afterwards (rule 9).
+8. **The edition audit on both built archives** (`build/edition_audit.py` through `build/rust_release.py`): not run here;
+   it needs both archives built, and the standard host build is still refused by normalize_pe (Integration 12, S6.3d).
+   The placement test for `advanced/src` (P7-DESIGN risk 4) is not written either.
+
+### Seams left
+
+* car-watcher/car-host `Factory = fn(&Paths) -> Guarded`; car-bin `main_for(roles, factory)` and `Plugs`.
+* `product::world::maker` - one arm per capability that needs a live world (item 1 above).
+* `product::surfaces::world` - the bare hands named in item 3.
+
+### For later seats
+
+* Integration 13 merges this branch: car-watcher `api.rs`, car-host `abi.rs`/`lib.rs`, car-bin `cli.rs`/`roles.rs`/
+  `lib.rs` and car-harness's two `Machine` literals changed (`plugs: Plugs::null()`); a seat that builds a `Machine` adds
+  the field; a seat that calls `SharedPlug::get` hands the paths.
+* The advanced core reads its plug only in an installation (`app\src\codex_auto_resume_advanced\__init__.py` the first
+  `__init__`, as the archive's stub is): a test that wants the advanced plug out of an installation calls
+  `product::plug_in(paths, app)` over a scratch `app` with that stub.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, `CAR_NO_POWER_ACTION=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; rustc 1.100.0)
+
+```
+disk free before                                     71 GB
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 3597d47a4)
+## advanced/rust   fmt --check rc=0; clippy rc=0 (after 32d797e0d's as_chunks); test --locked --no-fail-fast rc=0; cargo deny rc=0 (at 32d797e0d)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) (after car-adv-host
+                                                     lost car-config/car-control, 32d797e0d)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0 at 3597d47a4: every standard binary the same; profile-path scan none
+                                                     (32d797e0d changes advanced/ only)
+diffs_advroles (bundled 3.14.10, v0.6.26)            Ran 7, OK (23 hook runs, 14 courier runs, 5 table runs)
+Python guards (standard lane, wait_quiet.sh): test_app_server_unmatched test_bridge_set_aside_sweep test_hook_launcher
+  test_host_contract test_no_console_windows test_rustdiff_script_command test_workflow_privilege test_python315_encoding
+  test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_rustdiff_reference_python
+  test_edition_audit test_rust_power_guard              Ran 240, OK (skipped=6, their reasons not read here)
+```
+
+Not run here (named so nobody takes them as run): the whole `run.py --build` (the other families: this seat changed no
+family's subject but the plug factory's type, which car-harness's builds already compile), `advproxy/ledger.py --run`,
+the 15 frozen modules on Rust, the GUI set (no gui/*.cs changed), the edition audit on built archives (item 8 above).
+
+## Seat S7.3d2: the live hands, finishing S7.3d (branch `car-v0627-s73d`, 2026-11-28)
+
+The continuation of S7.3d's "Left undone" 1-7 in the brief's order, plus the coordinator's three audit-draft gaps
+(Windows UI languages; crash_restart, idle_update_check, fleet_view and window_anchor seams; a raising `make`'s class)
+and REVIEW-adv N2. LIVE HANDS ARE NEVER EXERCISED FOR REAL: every live hand is compiled and reviewed; the tests prove
+only its pure parts and what it makes of an answer, over stand-ins (no codex.exe, no Codex home of the person's, no
+wake timer, no registry write, no network, no window).
+
+### Done (each commit's subject is the line)
+
+* **`runtime::measurement::Live`** (`product::measuring::SystemLive`): `live_backend` (= `engine::usage::system_backend`,
+  the told engine, else discovery; `Live::backend` now returns `Res`, so a backend that cannot be made raises out of the
+  run as the reference's), the view's `app_identity`/`loaded`/`codex_exe` over that one Backend, `LiveFactory`
+  (`home=` a scratch home, `config=` MB2's, HEADLESS_CONFIG for M6B, **`shared()`** for MQP), `live_launcher` =
+  `wmi_escape::probe` over `SystemChain` (car-platform `measurehands`' kernel calls, the guarded starter, `mkdtemp`),
+  `live_cli`, `live_ipc` (car-platform `ipc_pipe::look`: GENERIC_READ only, the 4-byte header waited 2 s and cancelled),
+  the 11 hands (`open_link`, `power`, `wake_after`, `scratch_cli`, `anchor_request`, `stop_hook`, `steer_ipc`,
+  `m4_hook_note`, `profile_read`, `account_swap`, `auto_check`) and `Live::restart` (MALR's `codex_restart`: the card's
+  busy rule on the probe's home with no records and Windows' boot time, then `restart` with the product's hands, the
+  probe's home and read). `product_version` = `config.version()`, `windows_build` = car-platform `measurehands::
+  windows_build` (RtlGetVersion). The surfaces' `measure`/`measure-verdict` now run through `surfaces::World.measuring`
+  (a fresh `Measuring` with the live builders per run; `World::bare` has none, so every test world still answers
+  STATE_UNAVAILABLE, as the reference under refguard). `github::Jobs::adopt` takes `&mut Child`; `SystemJobs` is
+  car-platform `job::adopt`.
+* **The live worlds** (`product::worlds`, handed by `world::maker`): RunWorld (compact_continue, model_fallback,
+  headless_run: `live_session`, `_app_running` made once, `Turns(inuse.home)`, `_unheld_now`), LookWorld (empty_response,
+  keep_going, subagent_parent: `HomeLooks` + the package's catalogs), GoalWorld (capability session, `Goals`, `_m2b` =
+  `m2b_from(default_view, table_for)`), OpenWorld (idle time, `codex:` handler, `app_running_now`, `codex_link`,
+  `app_holds`), SteerWorld (`steer_turn` inside core's guard, status/started/holders/held_by_app, and the new `home`
+  seam: a home that cannot be told leaves the steer for the next tick), capability sessions for codex_chat,
+  marker_free_continuation and prompt_queue (+ `turn_in_progress`), crash_restart (`gave_up_notice` over core's notifier
+  and car-watcher's `notices::deliver`), idle_update_check (`config.version()`, the log), fleet_view (`_status_now` over
+  core's store, settings and statusfile), window_anchor (its usage session and backend, the log), compat_report
+  (`report_config`: gh through the job object, car-platform `sync::KeptMutex` as ReportMutex, the watcher's report
+  through SystemHost's `compat_view`, the Codex home in use - `report::seam::CodexHome` now raises as `inuse.home` -,
+  the local clock, Windows' tokens, gh never from the home or `app\src`).
+* **The cards' world** (`product::surfaces`): account switch, the restart's busy rule (`autoswitch::live_busy_with(paths,
+  false)`) and the restart, Add an account and a saved account's read (account_auto_switch's own sessions;
+  `account::Live` is a `swap::BackendFor`), a person's put-in (`AutoSwitch::put_in` over `live_seams` with the card's
+  home), another engine's look, Windows' UI languages (`product::windows_languages`: the reader the entry point installs with
+  `product::install_windows_languages` - Integration 14 hands car-v0627-portfixb's car-platform reader; none before, as
+  the reference where the probe is unavailable), the measurements.
+* **The logbook**: car-watcher `api::set_log`/`api::log` (App sets it as it is made); the plug's `Options.log`, the
+  update check's and the anchor's lines write there; nothing in a process without a watcher.
+* **A raising make**: `runtime::make_raised(Raised)` before answering None lets that class out of `_code_of`.
+* **The console core's plug**: car-watcher `WatcherHost::with_plugs`; car-bin's `system_machine_for` hands it the
+  machine's own `Plugs`, so Diagnostics' check and Rescan's judge run with the edition's plug of the home asked.
+* **REVIEW-adv N2**: `hook::handler::main` makes its hands on the worker after the input is read, inside the budget and
+  the panic guard (`HandsFor` is a fn pointer).
+* **D8 / Q1 (a)**: `advanced/gui/AdvancedPythons.cs` and every use (AdvancedPage.cs, AdvancedPageAudit.cs,
+  window.sources) retired; `test_advanced_python_*` (6 files) and test_advanced_page_resets' python-limits case retired,
+  their rows out of `tests/data/durations.json`. `python_choice` keeps its hidden definition; the catalogs keep the
+  `page.python.*` words (unused keys are allowed; test_advanced_word_keys checks sources -> catalog).
+
+### Left (exactly)
+
+* **Left 8** (Integration 14, as the brief says): the edition audit on both built archives, the `advanced/src`
+  placement test.
+* **advserve / the proxy (proxy completion 3's files, not edited here)**: adopt `runtime::make_raised` in advserve's
+  makers so a test capability whose `make` raises is logged with its own class (AUDIT S7.2a3), and drop the advproxy
+  ledger rows of the six retired `test_advanced_python_*` files.
+* **Windows' UI languages**: Integration 14 calls `car_adv::product::install_windows_languages(<portfixb's car-platform
+  reader>)` in car-adv-bin's and car-adv-host's entry points (portfixb wires the standard core's side).
+* **MW's helper role** (`wmi_escape._helper_main`/heartbeat) is still Python: in a Rust installation `SystemChain`'s
+  launcher finds no pythonw beside `bin`, so MW answers not started (D10's measurement tools port).
+
+### Seams left
+
+* `surfaces::World.measuring` (`MeasuringFn`), `product::measuring::{SystemLive, LiveFactory, SystemChain, PowerHands}`,
+  `product::worlds::*`, car-watcher `api::{set_log, log}`, `checkhost::WatcherHost::with_plugs`, car-platform
+  `measurehands`, `ipc_pipe::look`, `sync::KeptMutex`, `product::{install_windows_languages, windows_languages}` (the languages seam), `runtime::make_raised`.
+
+### For later seats
+
+* Integration 14 merges this branch: `SteerWorld` has a `home` field (advturns' world sets it); `report::seam::
+  CodexHome::home` returns `Result` (advreport's `Homes` answers `Ok`); `hook::handler::HandsFor` is a fn pointer;
+  `runtime::measurement::Live::backend` returns `Res<BackendView>`.
+
+### The proof
+
+* Unit tests (car-adv `product::measuring`: the power look, the wake timer, the hands' answers, the session config and
+  what was raised, every named hand and a shared factory; `product::worlds`: `_m2b` on the very Codex, every live arm
+  makes its code without reaching this PC; `product`: a raising make's class, the installed Windows languages read by
+  the cards and the catalogs with a stand-in list; `hook::handler::making_tests`; car-watcher `checkhost::plug_tests`;
+  car-platform `sync::kept_tests`). No live hand is called by any of them.
+* Diffs against v0.6.26 on the bundled 3.14.10 (`run.py --build -k diffs_advroles -k diffs_advhook_handler -k
+  diffs_advreport_flow -k diffs_advturns -k diffs_advsurface`): `Ran 15 tests in 1441 s, OK`. No new diff family: each
+  live hand's Python twin is a `measure.live_*` or a module default that refguard refuses in a reference run, so the
+  pure parts are held by unit tests and the families above hold every seam whose shape changed.
+* Mutation checks (scratchpad `car-v0627-s73d-mutate2.py`, each alone, its one test, the file restored): the power
+  look taking any ACLineStatus, the wake timer's due time absolute, `_code_of` back to TypeError, `_m2b` a pass on any
+  Codex, the hook handler making its hands before the worker, the console host keeping its one plug, the kept mutex
+  taking a timed-out wait: **7 of 7 caught** (an eighth, MALR's restart handed none, was not run: its anchor moved
+  under rustfmt).
+* The GUI set after the Pythons card's retirement, one module at a time through gui_lock.sh: 166 guiscan modules
+  (test_gui_v066_dialog refused by rule; test_install_motion, test_motion_*, test_screenshots and test_setup_capture not
+  run - pictures are the main session's) and the advanced window set (48 advanced/tests files with `tests` on the path;
+  test_advanced_shots and test_advanced_shots_render not run, for the same reason): all OK but three, each the standard
+  window refused by normalize_pe (`<PrivateImplementationDetails>{GUID}` in CodexAutoResume.exe, built from gui/*.cs
+  alone, which this seat did not touch - Integration 12's known S6.3d refusal): test_reproducible, test_edition_window,
+  test_advanced_page_standard.
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26` (now with the live hands' files and
+  the report, turns and surface families).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, `CAR_NO_POWER_ACTION=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; rustc 1.100.0)
+
+```
+disk free before                                     47 GB
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
+Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_no_console_windows test_repo_hygiene
+  test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
+  test_durations_refresh: Ran 121, OK (skipped=5)
+```

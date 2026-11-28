@@ -84,7 +84,7 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     );
     let watcher = Watcher::start(
         &Value::Object(request),
-        car_policy::plug::Guarded::null,
+        car_watcher::api::null,
         &home.join("app").to_string_lossy(),
     )
     .expect("started");

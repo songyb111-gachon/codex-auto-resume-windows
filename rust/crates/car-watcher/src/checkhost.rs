@@ -27,10 +27,14 @@ pub type Presence = Arc<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
 /// The control layer's paths for a home, made as the bridge made its own.
 pub type PathsFor = Arc<dyn Fn(&Path) -> Result<Paths, &'static str> + Send + Sync>;
 
+/// The process's plug for a home (`Control(paths, plug=...)`): the edition's, one per home.
+pub type PlugFor = Arc<dyn Fn(&Paths) -> Arc<Guarded> + Send + Sync>;
+
 /// [`Host`] with the watcher's check and Rescan judge.
 pub struct WatcherHost {
     inner: Arc<dyn Host>,
     plug: Arc<Guarded>,
+    plug_for: Option<PlugFor>,
     paths: PathsFor,
     presence: Presence,
     key: Option<Vec<u8>>,
@@ -46,10 +50,18 @@ impl WatcherHost {
         WatcherHost {
             inner,
             plug,
+            plug_for: None,
             paths,
             presence,
             key: None,
         }
+    }
+
+    /// The same host, its check and its judge given the plug of the home they are asked for (an edition's console
+    /// core, which is made before any home is known) rather than the one plug it was made with.
+    pub fn with_plugs(mut self, plug_for: PlugFor) -> WatcherHost {
+        self.plug_for = Some(plug_for);
+        self
     }
 
     /// The same host, its check's aliases under `key` rather than a fresh one (`checkup.Redactor` pinned, as the wire
@@ -73,11 +85,11 @@ impl WatcherHost {
     /// The bridge's control layer for `home`, over the wrapped host (whose calls the check makes).
     fn control(&self, home: &Path) -> Result<Control, Raised> {
         let paths = (self.paths)(home).map_err(|class| Raised::new(class, ""))?;
-        Ok(Control::new(
-            paths,
-            Arc::clone(&self.inner),
-            Arc::clone(&self.plug),
-        ))
+        let plug = match &self.plug_for {
+            Some(plug_for) => plug_for(&paths),
+            None => Arc::clone(&self.plug),
+        };
+        Ok(Control::new(paths, Arc::clone(&self.inner), plug))
     }
 }
 
@@ -297,4 +309,49 @@ impl Host for WatcherHost {
 
 fn failed(raised: Raised) -> crate::fail::Failed {
     crate::fail::Failed::new(&raised.class, raised.message)
+}
+
+#[cfg(test)]
+mod plug_tests {
+    use super::*;
+
+    #[test]
+    fn the_check_and_the_judge_take_the_plug_of_the_home_asked() {
+        let base =
+            std::env::temp_dir().join(format!("car-watcher-checkhost-{}", std::process::id()));
+        let asked: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+        let seen = Arc::clone(&asked);
+        let host = WatcherHost::new(
+            Arc::new(car_control::host::SystemHost::new("")),
+            Arc::new(Guarded::null()),
+            Arc::new(|home: &Path| {
+                let no_env = |_: &str| None;
+                Paths::new(
+                    Some(&home.to_string_lossy()),
+                    "",
+                    &no_env,
+                    car_config::Os::here(false, Arc::new(car_control::host::Probe)),
+                )
+                .map_err(|_| "ConfigError")
+            }),
+            Arc::new(|| Ok(Value::Null)),
+        );
+        let control = host.control(&base).expect("control");
+        assert!(
+            control.plug().is_null(),
+            "no plugs given: the one it was made with"
+        );
+        let host = host.with_plugs(Arc::new(move |paths: &Paths| {
+            seen.lock().unwrap().push(paths.home.clone());
+            Arc::new(Guarded::new(Box::new(car_policy::plug::DamagedPlug {
+                reason: car_policy::plug::PlugFailure::FactoryFailed,
+            })))
+        }));
+        let control = host.control(&base).expect("control");
+        assert_eq!(
+            control.plug().held().damaged(),
+            Some(car_policy::plug::PlugFailure::FactoryFailed)
+        );
+        assert_eq!(asked.lock().unwrap().len(), 1);
+    }
 }

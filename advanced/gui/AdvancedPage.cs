@@ -881,12 +881,6 @@ namespace CodexAutoResume
                 MethodInvoker after = done;
                 done = delegate { ReadFleet(after); };
             }
-            // v0.6.23: the Python version card (AdvancedPythons.cs) - this PC alone is read; python.org only on a press.
-            if (id == PythonId && Standing(item))
-            {
-                MethodInvoker after = done;
-                done = delegate { ReadPython(after); };
-            }
             // v0.6.22: the saved accounts of the automatic account switch (AdvancedAccounts.cs) - asked in every state, and
             // on account_switch's column too, so a saved sign-in can be deleted while the switch is off or hidden.
             if (id == AccountsId || id == AccountId)
@@ -1142,9 +1136,6 @@ namespace CodexAutoResume
                     "not only {n} characters. Many double quotes or emoji make it a little less, and a message that does not " +
                     "fit is refused when you write it.",
                     "n", 2000);
-            if (id == PythonId)
-                return Word("page.python.limits",
-                    "It sends nothing to Codex, so it has no sending limits. It reads python.org only when you press a button, and keeps at most one chosen Python beside the bundled one.");
             return null;
         }
 
@@ -1166,7 +1157,7 @@ namespace CodexAutoResume
                            ResetsShown(item) + "|" + KeepGoingShown(item) + "|" + QueueShown(item) + "|" +
                            WordingsShown(item) + "|" + RunsShown(item) + "|" + CourierShown(item) + "|" + AnalyticsShown(item)
                            + "|" + AnchorShownText(item) + "|" + AccountShown(item) + "|" + PowerTasksShown(item) + "|" + AccountsShown(item)
-                           + "|" + RemoteShown(item) + "|" + FleetCardShown(item) + "|" + PythonShown(item);
+                           + "|" + RemoteShown(item) + "|" + FleetCardShown(item);
             if (shown == advancedShown)
             {
                 UpdateAdvancedButtons();
@@ -1175,8 +1166,6 @@ namespace CodexAutoResume
             advancedShown = shown;
             bool focused = advancedStack.ContainsFocus;
             string reportFocus = focused ? ReportFocus() : null, resetFocus = focused ? ResetFocus() : null;
-            // v0.6.23: the Python version card, rebuilt with each read of a running download, keeps the keyboard's place.
-            List<int> pythonPlace = focused && advancedOpen == PythonId ? PlaceOf(advancedStack, FocusedControl()) : null;
             advancedStack.SuspendLayout();
             var old = new List<Control>();
             foreach (Control control in advancedStack.Controls) old.Add(control);
@@ -1202,7 +1191,6 @@ namespace CodexAutoResume
             ForgetPowerTasksCard();
             ForgetAccountsCard();
             ForgetFleetCard();
-            ForgetPythonCard();
             ForgetRemoteCard();
             if (item == null)
             {
@@ -1215,9 +1203,8 @@ namespace CodexAutoResume
             if (advancedScroll != null) advancedScroll.PerformLayout();
             UpdateAdvancedButtons();
             // A limit that was being chosen is gone with the cards it was on: the keyboard goes back to the list - or,
-            // in the report's card or a reset form, to the box or button it was on, where that is still there to take it;
-            // on the Python version card, to the control in the same place of the cards as built again.
-            if (focused && !FocusReport(reportFocus) && !FocusResets(resetFocus) && !FocusPlace(pythonPlace) &&
+            // in the report's card or a reset form, to the box or button it was on, where that is still there to take it.
+            if (focused && !FocusReport(reportFocus) && !FocusResets(resetFocus) &&
                 advancedList != null && advancedList.CanFocus)
                 advancedList.Focus();
         }
@@ -1388,8 +1375,6 @@ namespace CodexAutoResume
             BuildAccounts(item);
             // v0.6.22: this PC's name and folder among the person's PCs (AdvancedFleet.cs).
             BuildFleet(item);
-            // v0.6.23: which Python this runs on (AdvancedPythons.cs).
-            BuildPython(item);
             // v0.6.22: the loopback API's address and token (AdvancedRemote.cs).
             BuildRemote(item);
 
@@ -1904,7 +1889,6 @@ namespace CodexAutoResume
             UpdatePowerTasksButtons(idle);
             UpdateAccountsButtons(idle);
             UpdateFleetButtons(idle);
-            UpdatePythonButtons(idle);
             UpdateRemoteButtons(idle);
             UpdateReportButtons();
         }

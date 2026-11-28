@@ -84,6 +84,44 @@ pub struct Machine {
     pub project_root: String,
     /// The environment (`os.environ.get`).
     pub env: Environ,
+    /// `edition.plug(paths)`: this process's plug for each home, made by the edition's factory the first time a home
+    /// is asked for (NULL in the standard build).
+    pub plugs: Arc<Plugs>,
+}
+
+/// `edition.plug(paths)`'s cache: one plug per home for the process's life, made by the edition's factory
+/// (`car_watcher::api::Factory`; the standard build's is `car_watcher::api::null`).
+pub struct Plugs {
+    factory: car_watcher::api::Factory,
+    made: std::sync::Mutex<Vec<(String, Arc<Guarded>)>>,
+}
+
+impl Plugs {
+    pub fn new(factory: car_watcher::api::Factory) -> Plugs {
+        Plugs {
+            factory,
+            made: std::sync::Mutex::new(Vec::new()),
+        }
+    }
+
+    /// The standard edition's: NULL for every home.
+    pub fn null() -> Arc<Plugs> {
+        Arc::new(Plugs::new(car_watcher::api::null))
+    }
+
+    /// The plug for `paths`' home: loaded the first time it is asked for, and the same object every time after.
+    pub fn get(&self, paths: &Paths) -> Arc<Guarded> {
+        let mut made = self
+            .made
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, plug)) = made.iter().find(|(home, _)| *home == paths.home) {
+            return Arc::clone(plug);
+        }
+        let plug = Arc::new((self.factory)(paths));
+        made.push((paths.home.clone(), Arc::clone(&plug)));
+        plug
+    }
 }
 
 impl Machine {
@@ -102,7 +140,8 @@ impl Machine {
     }
 
     pub fn control(&self, paths: Paths) -> Control {
-        Control::new(paths, Arc::clone(&self.host), Arc::new(Guarded::null()))
+        let plug = self.plugs.get(&paths);
+        Control::new(paths, Arc::clone(&self.host), plug)
     }
 }
 
@@ -512,8 +551,9 @@ fn cmd_disable(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
                 .set_thread_enabled(&thread, false)
                 .map_err(store_error)?,
         }
-        // `_told_off`: the standard edition's plug has nothing to end.
         drop(opened);
+        // `_told_off`: the edition's plug ends what it keeps for the conversation (the standard one has nothing).
+        machine.plugs.get(&app.paths).conversation_off(&thread);
         app.info(io, &format!("thread {thread}: disabled by user"));
         io.say(&format!(
             "thread {thread} disabled (pending records kept, never submitted while disabled)"
@@ -1542,6 +1582,43 @@ pub fn what_the_entry_opens(paths: &Paths) -> crate::seam::Opens {
     }
 }
 
+/// `_edition_changed(app, previous)`: the installer replaced an installation of edition `previous` with this one, and
+/// only the new edition's plug knows what that means - told once, here. A plug that could not be loaded refuses the
+/// change rather than leaving it half made.
+fn edition_changed(
+    machine: &Machine,
+    app: &App,
+    previous: &str,
+    io: &mut Io,
+) -> Result<(), CliError> {
+    let plug = machine.plugs.get(&app.paths);
+    let held = plug.held();
+    if let Some(reason) = held.damaged() {
+        return Err(CliError(format!(
+            "the advanced package could not be loaded ({}); the edition change was not completed",
+            reason.as_str()
+        )));
+    }
+    let edition = held.edition().as_str();
+    if edition == previous {
+        io.say(&format!("edition               : {edition} (unchanged)"));
+        return Ok(());
+    }
+    let told = car_policy::plug::Edition::parse(previous).map(|from| {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| held.edition_changed(from)))
+    });
+    if !matches!(told, Some(Ok(Ok(())))) {
+        return Err(CliError(format!(
+            "the {edition} edition could not be set up after the change"
+        )));
+    }
+    app.info(io, &format!("edition changed from {previous} to {edition}"));
+    io.say(&format!(
+        "edition               : {edition} (was {previous})"
+    ));
+    Ok(())
+}
+
 fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io) -> Done {
     let app = app_of(machine, global)?;
     let opened = app.open_state()?;
@@ -1557,15 +1634,7 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     io.say(&format!("owned state directory : {}", app.paths.state_dir));
     io.say(&format!("owned log directory   : {}", app.paths.logs_dir));
     if let Some(previous) = args.get("edition_from").text() {
-        // `_edition_changed`: the standard edition's plug has nothing to do.
-        if previous == "standard" {
-            io.say("edition               : standard (unchanged)");
-        } else {
-            app.info(io, &format!("edition changed from {previous} to standard"));
-            io.say(&format!(
-                "edition               : standard (was {previous})"
-            ));
-        }
+        edition_changed(machine, &app, previous, io)?;
     }
     forget_edition_left(&app.paths);
     if args.get("startup").on() {
@@ -1993,5 +2062,43 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
     Backend {
         codex_exe: codex_exe.to_owned(),
         engine_version: version.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod plugs_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static MADE: AtomicUsize = AtomicUsize::new(0);
+
+    fn counting(_paths: &Paths) -> Guarded {
+        MADE.fetch_add(1, Ordering::SeqCst);
+        Guarded::null()
+    }
+
+    fn paths_of(home: &Path) -> Paths {
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(home.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        Paths::new(Some(&home.to_string_lossy()), "", &env, os).expect("paths")
+    }
+
+    /// `edition.plug(paths)`: loaded the first time a home is asked for, the same object every time after; another
+    /// home has its own.
+    #[test]
+    fn one_plug_per_home() {
+        let base = std::env::temp_dir().join(format!("car-bin-plugs-{}", std::process::id()));
+        let plugs = Plugs::new(counting);
+        let first = paths_of(&base.join("one"));
+        let a = plugs.get(&first);
+        let b = plugs.get(&first);
+        assert!(Arc::ptr_eq(&a, &b));
+        assert_eq!(MADE.load(Ordering::SeqCst), 1);
+        let other = plugs.get(&paths_of(&base.join("two")));
+        assert!(!Arc::ptr_eq(&a, &other));
+        assert_eq!(MADE.load(Ordering::SeqCst), 2);
     }
 }

@@ -227,7 +227,14 @@ pub struct World {
     pub accounts_busy: PathsFn<bool>,
     /// `swap.other_engines(swap._inventory(), app_open=True)`: another Codex engine runs that may use this home.
     pub other_engine: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// The runtime's measurement seams for one run (`Runtime(paths)` with no `measure_*=`: the live builders, S7.3d2).
+    /// None: no entry point handed them, so `live_backend` cannot be reached - the run raises, as the reference's does
+    /// where the live builders are refused, and the surface says STATE_UNAVAILABLE.
+    pub measuring: Option<MeasuringFn>,
 }
+
+/// A fresh `Measuring` for one measurement run.
+pub type MeasuringFn = Arc<dyn Fn() -> crate::runtime::measurement::Measuring + Send + Sync>;
 
 /// The saved accounts' Add an account.
 pub type AddFn = Arc<
@@ -294,6 +301,7 @@ impl World {
             accounts_put_in: Arc::new(|_, _, _, _| Ok(crate::codex::swap::FAILED)),
             accounts_busy: Arc::new(|_| true),
             other_engine: Arc::new(|| false),
+            measuring: None,
         }
     }
 }
@@ -1307,23 +1315,47 @@ fn report(runtime: &Runtime, command: BridgeCommand, argument: &Value) -> Value 
     }
 }
 
-/// `measure(runtime, measurement, thread, may_spend)`: one measurement the person named. Running it is S7.4's
-/// (`runtime::measurement`): until then the run raises, which the reference answers as STATE_UNAVAILABLE.
-fn measure(runtime: &Runtime, measurement: &Value, thread: &Value, may_spend: Value) -> Value {
-    let _ = runtime;
-    let known = matches!(measurement, Value::Str(text) if text.as_str().and_then(Measurement::parse).is_some());
-    if !known {
-        return refusal(Refusal::InvalidRequest);
+/// `dict(summary, done=True)`, or STATE_UNAVAILABLE where the run raised (or panicked, D15).
+fn summarised(answer: std::thread::Result<crate::measure::Res<Map>>) -> Value {
+    match answer {
+        Ok(Ok(mut summary)) => {
+            summary.insert(Str::new("done"), Value::Bool(true));
+            Value::Object(summary)
+        }
+        _ => refusal(Refusal::StateUnavailable),
     }
-    if !(matches!(thread, Value::Null | Value::Str(_))) || !matches!(may_spend, Value::Bool(_)) {
-        return refusal(Refusal::InvalidRequest);
-    }
-    refusal(Refusal::StateUnavailable)
 }
 
-/// `measure_verdict(runtime, measurement, verdict, note)`: a person's completion of a blocked measurement (S7.4's run).
+/// `measure(runtime, measurement, thread, may_spend)`: one measurement the person named, run through the runtime's
+/// measurement seams (`runtime::measurement`) - what was recorded, or STATE_UNAVAILABLE where the run raised.
+fn measure(runtime: &Runtime, measurement: &Value, thread: &Value, may_spend: Value) -> Value {
+    let which = match measurement {
+        Value::Str(text) => text.as_str().and_then(Measurement::parse),
+        _ => None,
+    };
+    let Some(which) = which else {
+        return refusal(Refusal::InvalidRequest);
+    };
+    let Value::Bool(may_spend) = may_spend else {
+        return refusal(Refusal::InvalidRequest);
+    };
+    if !(matches!(thread, Value::Null | Value::Str(_))) {
+        return refusal(Refusal::InvalidRequest);
+    }
+    let Some(made) = world().measuring else {
+        return refusal(Refusal::StateUnavailable);
+    };
+    let thread = (!matches!(thread, Value::Null)).then_some(thread);
+    summarised(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+        || {
+            let mut measuring = made();
+            runtime.run_measurement(&mut measuring, which, thread, may_spend)
+        },
+    )))
+}
+
+/// `measure_verdict(runtime, measurement, verdict, note)`: a person's completion of a blocked measurement.
 fn measure_verdict(runtime: &Runtime, measurement: &Value, verdict: &Value, note: &Value) -> Value {
-    let _ = runtime;
     let word = |value: &Value| match value {
         Value::Str(text) => text.as_str().map(str::to_owned),
         _ => None,
@@ -1331,13 +1363,21 @@ fn measure_verdict(runtime: &Runtime, measurement: &Value, verdict: &Value, note
     let which = word(measurement).and_then(|text| Measurement::parse(&text));
     let chosen = word(verdict).and_then(|text| Verdict::parse(&text));
     let code = word(note).and_then(|text| NoteCode::parse(&text));
-    let (Some(_), Some(chosen), Some(_)) = (which, chosen, code) else {
+    let (Some(which), Some(chosen), Some(code)) = (which, chosen, code) else {
         return refusal(Refusal::InvalidRequest);
     };
     if !matches!(chosen, Verdict::Pass | Verdict::Fail) {
         return refusal(Refusal::InvalidRequest);
     }
-    refusal(Refusal::StateUnavailable)
+    let Some(made) = world().measuring else {
+        return refusal(Refusal::StateUnavailable);
+    };
+    summarised(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+        || {
+            let mut measuring = made();
+            runtime.complete_measurement(&mut measuring, which, chosen, code.as_str())
+        },
+    )))
 }
 
 // ------------------------------------------------------------------ a model

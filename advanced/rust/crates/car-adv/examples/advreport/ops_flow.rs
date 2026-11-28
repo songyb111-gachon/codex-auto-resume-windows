@@ -211,8 +211,8 @@ impl Facts for Named {
 struct Homes;
 
 impl CodexHome for Homes {
-    fn home(&self, _paths: &car_config::Paths) -> PathBuf {
-        PathBuf::from("unasked")
+    fn home(&self, _paths: &car_config::Paths) -> Result<PathBuf, String> {
+        Ok(PathBuf::from("unasked"))
     }
 }
 

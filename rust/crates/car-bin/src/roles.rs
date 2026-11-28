@@ -223,40 +223,59 @@ pub fn mcp(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn Read
 /// The real machine this program runs on: car-control's SystemHost and this crate's SystemOutside, with the
 /// installation found from where this program is.
 pub fn system_machine() -> Machine {
+    system_machine_for(car_watcher::api::null)
+}
+
+/// The machine of an edition whose plug `factory` makes (`edition.load`): the other edition's binary hands its own.
+pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
     let exe = std::env::current_exe().unwrap_or_default();
     let project_root = crate::setup::project_root_of(&exe)
         .to_string_lossy()
         .into_owned();
-    // S6.2b4: Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`).
-    let host: Arc<dyn Host> = Arc::new(car_watcher::checkhost::WatcherHost::system(
-        Arc::new(car_control::host::SystemHost::new(&project_root)),
-        Arc::new(car_policy::plug::Guarded::null()),
-        &project_root,
-    ));
+    // S6.2b4: Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`), with the
+    // edition's plug of the home they are asked for (the same one the CLI's Controls take).
+    let plugs = Arc::new(crate::cli::Plugs::new(factory));
+    let for_host = Arc::clone(&plugs);
+    let host: Arc<dyn Host> = Arc::new(
+        car_watcher::checkhost::WatcherHost::system(
+            Arc::new(car_control::host::SystemHost::new(&project_root)),
+            Arc::new(car_policy::plug::Guarded::null()),
+            &project_root,
+        )
+        .with_plugs(Arc::new(move |paths: &car_config::Paths| {
+            for_host.get(paths)
+        })),
+    );
     Machine {
         host,
         outside: Arc::new(crate::seam::SystemOutside),
         project_root,
         env: Arc::new(|name: &str| std::env::var(name).ok()),
+        plugs,
     }
 }
 
 /// `main()`: this process's arguments and streams; the exit code. Panics end as an uncaught exception does (D15).
 pub fn main_with(extra: &[Role]) -> i32 {
+    main_for(extra, car_watcher::api::null)
+}
+
+/// `main()` of an edition: its own roles, and the factory of its plug (`edition.load(paths)`).
+pub fn main_for(extra: &[Role], factory: car_watcher::api::Factory) -> i32 {
     // A thread with the stack for a deeply nested document (car_machine::stack); a panic ends as it did on this one.
     let extra = extra.to_vec();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        car_machine::stack::run_deep(move || main_on_this_thread(&extra))
+        car_machine::stack::run_deep(move || main_on_this_thread(&extra, factory))
     }))
     .unwrap_or(1)
 }
 
-fn main_on_this_thread(extra: &[Role]) -> i32 {
+fn main_on_this_thread(extra: &[Role], factory: car_watcher::api::Factory) -> i32 {
     let argv: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|each| each.to_string_lossy().into_owned())
         .collect();
-    let machine = system_machine();
+    let machine = system_machine_for(factory);
     let stdout = std::io::stdout();
     let stderr = std::io::stderr();
     let mut out = stdout.lock();
@@ -266,8 +285,9 @@ fn main_on_this_thread(extra: &[Role]) -> i32 {
         err: &mut err,
         silent: false,
     };
-    let stdin = std::io::stdin();
-    let mut input = stdin.lock();
+    // Not locked for the process's life: a role that reads standard input on a thread of its own (the advanced
+    // edition's Stop hook handler, within its budget) takes `std::io::stdin()` there, and each read here locks it.
+    let mut input = std::io::stdin();
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         dispatch(&machine, extra, &argv, &mut io, &mut input)
     }))
