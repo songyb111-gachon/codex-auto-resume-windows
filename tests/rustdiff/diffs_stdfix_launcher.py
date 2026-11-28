@@ -1,12 +1,22 @@
-"""Seat stdfix: the launcher's held word against the reference (REVIEW-std N2).
+"""Seat stdfix: the launcher's held word and the start failures' texts against the reference (REVIEW-std N2, N3).
 
 * HeldWordDiff (N2): `_why_held`'s `word.replace("_", "").isalpha()` - Python's letters (categories L*), not Rust's
   Alphabetic property - through diffs_watcher_launcher's own world: a plug that names no supervisor and answers
   `supervise_held` with the word; equal launcher.log, errors.log and unsupervised.txt (the word named, or nothing).
+* McpStartDiff (N3): the tag's gui/McpLauncher.cs (with RuntimeChoice.cs, compiled here) and car-bin's
+  codex-auto-resume-mcp.exe on the same scratch installation whose program Windows refuses: a text file named .exe
+  (Process.Start's own sentence for 193 and 216), and the same file with execute denied to this account (Windows'
+  message for 5). Equal exit code and standard error. The reference runs with its UI culture invariant, so .NET's own
+  sentence is its neutral (English) text whatever language packs this PC has (Windows' messages are the thread's
+  language on both sides).
+* The reference Python's own text for the same refused file (`"%s" % exc` of subprocess.Popen's OSError, the launcher's
+  "could not start ...: %s"), held to the code and shape car-watcher's unit test `a_refused_start_says_what_pythons_oserror_says`
+  asks of Rust.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import unittest
@@ -14,6 +24,7 @@ import unittest
 from rustdiff import core, diffs, diffs_watcher_launcher as base, reference
 
 ROOT = Path(__file__).resolve().parents[2]
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 RECORD: list = []
 
@@ -66,6 +77,98 @@ class HeldWordDiff(diffs.Base):
         self.assertGreaterEqual(named, 12)
         RECORD.append("stdfix N2: %d held words, %d named by both as Python's isalpha reads them"
                       % (len(WORDS), named))
+
+
+# The tag's MCP launcher, its UI culture made invariant first (so Process.Start's own sentence is its neutral text).
+WRAPPER = r"""
+namespace CodexAutoResume
+{
+    internal static class StdfixMcpReference
+    {
+        private static int Main(string[] argv)
+        {
+            System.Threading.Thread.CurrentThread.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+            return McpLauncher.Main(argv);
+        }
+    }
+}
+"""
+
+POPEN = r"""
+import subprocess, sys
+try:
+    subprocess.Popen([sys.argv[1], "run"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     close_fds=True, creationflags=0x8 | 0x200)
+except OSError as exc:
+    sys.stdout.write("%d %s" % (exc.winerror, exc))
+"""
+
+
+@unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
+class McpStartDiff(diffs.Base):
+    def reference_launcher(self, folder: Path) -> Path:
+        for name in ("McpLauncher.cs", "RuntimeChoice.cs"):
+            shown = subprocess.run(["git", "show", "%s:gui/%s" % (reference.TAG, name)], capture_output=True,
+                                   cwd=str(ROOT), creationflags=NO_WINDOW)
+            self.assertEqual(shown.returncode, 0, shown.stderr)
+            (folder / name).write_bytes(shown.stdout)
+        (folder / "Wrapper.cs").write_text(WRAPPER, encoding="utf-8")
+        exe = folder / "reference-mcp.exe"
+        done = subprocess.run([str(CSC), "-nologo", "-target:exe", "-platform:x64", "-main:CodexAutoResume.StdfixMcpReference",
+                               "-out:" + str(exe), str(folder / "McpLauncher.cs"), str(folder / "RuntimeChoice.cs"),
+                               str(folder / "Wrapper.cs")],
+                              capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return exe
+
+    def installation(self, home: Path, deny: bool) -> list:
+        """app\\src, and the program each side starts (the core, and the reference's runtime\\python.exe) a text file."""
+        (home / "app" / "src").mkdir(parents=True)
+        programs = [home / "app" / "bin" / "codex-auto-resume.exe", home / "runtime" / "python.exe"]
+        for program in programs:
+            program.parent.mkdir(parents=True, exist_ok=True)
+            program.write_bytes(b"not a program\n")
+            if deny:
+                subprocess.run(["icacls", str(program), "/deny", "*S-1-3-4:(X)", "/deny", "%s:(X)" % os.environ["USERNAME"]],
+                               capture_output=True, check=True, creationflags=NO_WINDOW)
+                self.addCleanup(subprocess.run, ["icacls", str(program), "/reset"], capture_output=True,
+                                creationflags=NO_WINDOW)
+        return programs
+
+    def started(self, exe: Path, home: Path, profile: Path) -> tuple:
+        environment = reference.scratch_environment(profile)
+        environment["CODEX_AUTO_RESUME_PLUGIN_HOME"] = str(home)
+        environment.pop("CODEX_AUTO_RESUME_HOME", None)
+        done = subprocess.run([str(exe)], capture_output=True, env=environment, cwd=str(profile), stdin=subprocess.DEVNULL,
+                              creationflags=NO_WINDOW, timeout=120)
+        return done.returncode, done.stdout, done.stderr
+
+    def test_a_refused_start_says_what_the_launcher_said(self):
+        rust = core.target_dir() / "release" / "codex-auto-resume-mcp.exe"
+        self.assertTrue(rust.is_file(), "not built: %s (run.py --build)" % rust)
+        built = self.profile("built")
+        exe = self.reference_launcher(built)
+        for case, deny in (("a text file named .exe", False), ("execute denied", True)):
+            with self.subTest(case):
+                home = self.profile(case.replace(" ", "-")) / "home"
+                self.installation(home, deny)
+                want = self.started(exe, home, self.profile(case.replace(" ", "-") + "-py"))
+                got = self.started(rust, home, self.profile(case.replace(" ", "-") + "-rs"))
+                self.assertEqual(want[0], 1, want)
+                self.assertTrue(want[2].startswith(b"Could not start the Codex Auto Resume MCP server: "), want)
+                self.assertEqual(want, got)
+        RECORD.append("stdfix N3: the MCP launcher's refused start printed as McpLauncher.cs's error.Message (2 cases)")
+
+    def test_pythons_oserror_for_the_same_refused_file(self):
+        fake = self.profile("fake") / "fake.exe"
+        fake.write_bytes(b"not a program\n")
+        made = reference.run(POPEN, str(fake), profile=self.profile("popen"))
+        self.assertEqual(made.returncode, 0, made.stderr[-2000:])
+        code, text = made.stdout.decode("utf-8").split(" ", 1)
+        # car-watcher's unit test asks Rust for exactly this code and shape for the same bytes.
+        self.assertEqual(code, "216")
+        self.assertTrue(text.startswith("[WinError 216] "), text)
+        self.assertFalse(text.endswith("."), text)
 
 
 if __name__ == "__main__":

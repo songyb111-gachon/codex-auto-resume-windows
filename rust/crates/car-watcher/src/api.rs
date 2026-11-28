@@ -233,7 +233,7 @@ impl LauncherWorld for SystemLauncher {
         car_platform::spawn::SystemStarter
             .start_guarded(&spawn, cfg!(test))
             .map(|child| Box::new(Process(child)) as Box<dyn Child>)
-            .map_err(|error| error.to_string())
+            .map_err(|error| python_os_error(&error))
     }
     fn relaunch(&mut self, arguments: &[String]) -> Result<(), String> {
         let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os().collect();
@@ -252,7 +252,16 @@ impl LauncherWorld for SystemLauncher {
         car_platform::spawn::SystemStarter
             .start_guarded(&spawn, cfg!(test))
             .map(|_| ())
-            .map_err(|error| error.to_string())
+            .map_err(|error| python_os_error(&error))
+    }
+}
+
+/// `"%s" % exc` of the OSError `subprocess.Popen` raises (the launcher's "could not start ...: %s", REVIEW-std N3):
+/// `[WinError N] <Windows' message>`, never the Display of [`car_platform::spawn::SpawnError`].
+fn python_os_error(error: &car_platform::spawn::SpawnError) -> String {
+    match error {
+        car_platform::spawn::SpawnError::Os(error) => car_control::host::os_error_text(error),
+        other => other.to_string(),
     }
 }
 
@@ -683,6 +692,38 @@ mod tests {
 
     fn count(asked: i64) -> Value {
         Value::Int(asked.into())
+    }
+
+    /// REVIEW-std N3: a supervised start or the relaunch that Windows refuses says what the reference's `"%s" % exc`
+    /// says of subprocess.Popen's OSError - `[WinError N] <Windows' message>`, its trailing full stop off - never
+    /// SpawnError's Display ("the program could not be started: ... (os error N)"). The program is a text file named
+    /// .exe in a scratch folder: Windows refuses it (216, as v0.6.26's Popen is refused for the same bytes), nothing runs.
+    #[test]
+    fn a_refused_start_says_what_pythons_oserror_says() {
+        let base = std::env::temp_dir().join(format!("car-watcher-refused-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("scratch");
+        let fake = base.join("fake.exe");
+        std::fs::write(&fake, b"not a program\n").expect("fake");
+        let mut launcher = SystemLauncher {
+            here: base.clone(),
+            image: fake.clone(),
+            project_root: base.to_string_lossy().into_owned(),
+            plug: Arc::new(SharedPlug::new(counting)),
+            events: Arc::new(Events::new()),
+            state: Arc::new(Mutex::new(None)),
+            maker: None,
+            popup: crate::surface::new_popup(),
+        };
+        let program = fake.to_string_lossy().into_owned();
+        let expected = car_control::host::os_error_text(&std::io::Error::from_raw_os_error(216));
+        assert!(expected.starts_with("[WinError 216] "), "{expected}");
+        assert!(!expected.ends_with('.'), "{expected}");
+        let relaunched = launcher.relaunch(&[program.clone(), "run".to_owned()]);
+        assert_eq!(relaunched, Err(expected.clone()));
+        let started = launcher.start_child(&[program, "run".to_owned()]).err();
+        assert_eq!(started, Some(expected));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     /// `edition.plug(paths)` is the same object every time after the first: the launcher's P13 question, each of
