@@ -293,6 +293,104 @@ fn http_call(method: &str, line: &Value) -> Value {
     found.unwrap_or_else(|failure| failure_value(&failure))
 }
 
+// ------------------------------------------------------------------ the e-mail channel over an asked wire
+
+/// smtplib's socket as the test has it: its patched `socket.create_connection` is called on its side (`connect`), and
+/// only where what it made is a connection to this PC's loopback does car-adv connect - its own TCP wire, every socket
+/// held by the time in all (`smtp::TcpWire`), to that port. STARTTLS's wrap is the test's context: a stand-in that is
+/// not an `ssl.SSLContext` (one that wraps without TLS) leaves the stream as it is; else Schannel over it. A test that
+/// patched no connection is refused (`OSError`, as no route): nothing here reaches the network.
+struct AskedWire {
+    asker: Value,
+    whole: u64,
+    plain: bool,
+    hostname: String,
+    made: std::sync::Mutex<Option<car_adv::courier::channels::smtp::TcpWire>>,
+}
+
+impl car_adv::courier::channels::smtp::Wire for AskedWire {
+    fn connect(
+        &self,
+        host: &str,
+        port: u16,
+        timeout: i64,
+    ) -> std::io::Result<Box<dyn car_adv::courier::channels::smtp::Stream>> {
+        let asked = wire::ask(
+            "p4b4",
+            vec![
+                ("session", self.asker.clone()),
+                ("name", text("connect")),
+                ("host", text(host)),
+                ("port", Value::from(i64::from(port))),
+                ("timeout", Value::from(timeout)),
+            ],
+        )
+        .map_err(|_| std::io::Error::other("connect"))?;
+        let Some(loopback) = field(&asked, "loopback")
+            .as_i64_opt()
+            .and_then(|port| u16::try_from(port).ok())
+        else {
+            return Err(std::io::Error::other("no loopback connection"));
+        };
+        let mut made = self
+            .made
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let tcp = made.get_or_insert_with(|| {
+            car_adv::courier::channels::smtp::TcpWire::new(
+                self.hostname.clone(),
+                Some(loopback),
+                self.whole,
+            )
+        });
+        tcp.loopback = Some(loopback);
+        tcp.connect(host, port, timeout)
+    }
+
+    fn secure(
+        &self,
+        stream: Box<dyn car_adv::courier::channels::smtp::Stream>,
+        host: &str,
+    ) -> Result<
+        Box<dyn car_adv::courier::channels::smtp::Stream>,
+        car_adv::courier::channels::smtp::Handshake,
+    > {
+        use car_adv::courier::channels::smtp::Handshake;
+        if self.plain {
+            return Ok(stream);
+        }
+        match car_platform::tls::client(stream, host) {
+            Ok(session) => Ok(Box::new(session)),
+            Err(car_platform::tls::Error::Tls(_)) => Err(Handshake::Tls),
+            Err(car_platform::tls::Error::Io(_)) => Err(Handshake::Io),
+        }
+    }
+
+    fn local_hostname(&self) -> String {
+        self.hostname.clone()
+    }
+}
+
+fn mail_call(line: &Value, args: &[Value]) -> Value {
+    let settings = arg(args, 0);
+    let event = word(&arg(args, 1)).unwrap_or_default().to_owned();
+    let words = word(&arg(args, 2)).unwrap_or_default().to_owned();
+    let whole = number(field(line, "whole")).unwrap_or(0.0).max(0.0).ceil() as u64;
+    let asked = AskedWire {
+        asker: field(line, "asker").clone(),
+        whole,
+        plain: matches!(field(line, "plain"), Value::Bool(true)),
+        hostname: word(field(line, "hostname"))
+            .unwrap_or("localhost")
+            .to_owned(),
+        made: std::sync::Mutex::new(None),
+    };
+    match car_adv::courier::channels::mail(&settings, &event, &words, &asked) {
+        Ok(said) => object([("ok", text(said))]),
+        Err(failure) => failure_value(&failure),
+    }
+}
+
 fn shape_of(value: &Value) -> Shape {
     match word(value) {
         Some("telegram_token") => Shape::TelegramToken,
@@ -316,6 +414,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             address::host_problem_value(&arg(&args, 0)).map_or(Value::Null, text),
         )]),
         "http.request" | "http.post" | "http.get" => http_call(&method, line),
+        "channels.mail" => mail_call(line, &args),
         other => return Err(Fault::new("AttributeError", other)),
     })
 }

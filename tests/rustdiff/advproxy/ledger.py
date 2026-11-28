@@ -151,6 +151,8 @@ GREEN = {
     "test_advanced_resident_state_busy.py": "proxy4b3 (Roles car-adv's; the busy state through the state's faults, the "
                                             "test's _clock read for each follow)",
     "test_advanced_courier_http.py": "proxy4b4 (courier.address checks and courier.http request/post/get car-adv's, the test's opener asked; urllib's opener and connections the reference's)",
+    "test_advanced_courier_mail_time.py": "proxy4b4 (courier.channels.mail car-adv's over an asked wire: the test's patched create_connection, a loopback port alone)",
+    "test_advanced_courier_mail_tls_time.py": "proxy4b4 (courier.channels.mail car-adv's over an asked wire; the test's context a stand-in, STARTTLS without TLS)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

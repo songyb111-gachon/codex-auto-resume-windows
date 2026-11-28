@@ -4,6 +4,7 @@ reference's signature.
 
     courier.address   checked_url, checked_smtp, checked_token, checked_mailbox, host_problem
     courier.http      request, post, get    (over the test's own opener, asked: `_Asker.open`)
+    courier.channels  mail                  (over smtplib's socket as the test patched it, asked: `_Asker._connect`)
 
 car-adv makes the request; the test's opener (its fake, or urllib's over a loopback server of its own) is called here
 with the urllib `Request` car-adv made, and its reply read here as urllib's is (`reply.read(most)`, `http._stop`,
@@ -45,6 +46,8 @@ class _Asker:
         return RuntimeError("%s: %s" % (reply.get("raised"), reply.get("message") or ""))
 
     def answer(self, line):
+        if line["name"] == "connect":
+            return self._connect(line)
         if line["name"] == "check":
             try:
                 _module("http").checked_url(line["url"])
@@ -53,6 +56,21 @@ class _Asker:
                 return {"raised": type(error).__name__}
             return {"ok": True}
         return self._open(line["request"], line["most"])
+
+    def _connect(self, line):
+        """smtplib's `socket.create_connection((host, port), timeout)` as the test has it patched: the port of this PC's
+        loopback it reached (the probe closed; car-adv connects there itself), else None. Unpatched, nothing is
+        called - the reference's would reach the network."""
+        import socket
+        made = socket.create_connection
+        if getattr(made, "__module__", None) == "socket":
+            return {"loopback": None}
+        sock = made((line["host"], line["port"]), line["timeout"])
+        try:
+            peer = sock.getpeername()
+        finally:
+            sock.close()
+        return {"loopback": peer[1] if peer[0] in ("127.0.0.1", "::1") else None}
 
     def _open(self, asked, most):
         import http.client as httpclient
@@ -207,3 +225,18 @@ def get(url, *, timeout=_UNSET, opener=None, headers=None, most=_UNSET) -> bytes
     timeout = _default("get", "timeout") if timeout is _UNSET else timeout
     most = _default("get", "most") if most is _UNSET else most
     return bytes(_request("http.get", url, None, headers, "GET", timeout, opener, most)["bytes"])
+
+
+# ------------------------------------------------------------------ courier.channels
+
+def mail(settings, event, text, *, smtp=None) -> str:
+    """car-adv's `channels::mail` over an asked wire (advserve `AskedWire`): its time in all the test's MAIL_SECONDS,
+    STARTTLS the test's context (a stand-in that is no `ssl.SSLContext` wraps without TLS). A test's own smtplib stand-in
+    (`smtp=`) drives smtplib's objects, which car-adv's SMTP session is not: the reference's own mail."""
+    if smtp is not None:
+        return _reference("channels", "mail")(settings, event, text, smtp=smtp)
+    import socket
+    import ssl
+    made = _module("http").context()
+    return _call("channels.mail", settings, str(event), text, whole=_module("channels").MAIL_SECONDS,
+                 plain=not isinstance(made, ssl.SSLContext), hostname=socket.getfqdn())
