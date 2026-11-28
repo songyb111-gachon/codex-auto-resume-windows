@@ -16,7 +16,10 @@ fn arg(args: &[Value], at: usize) -> Value {
 
 /// One question to the test's side of seat proxy4b, `name` with `fields`: its answer, or the class it raised.
 fn ask(line: &Value, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, Fault> {
-    let mut all = vec![("session", field(line, "asker").clone()), ("name", text(name))];
+    let mut all = vec![
+        ("session", field(line, "asker").clone()),
+        ("name", text(name)),
+    ];
     all.extend(fields);
     wire::ask("p4b", all).map_err(|raised| Fault::class(&raised.class))
 }
@@ -52,7 +55,11 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 _ => None,
             };
             let app_main = |rows: &[Value]| -> Option<Value> {
-                match ask(line, "app_main", vec![("rows", Value::Array(rows.to_vec()))]) {
+                match ask(
+                    line,
+                    "app_main",
+                    vec![("rows", Value::Array(rows.to_vec()))],
+                ) {
                     Ok(Value::Null) | Err(_) => None,
                     Ok(found) => Some(found),
                 }
@@ -99,7 +106,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         "earlycheck.check" => {
             let shared = runtime_of(line)?;
             let folder = arg(&args, 0);
-            Ok(shared.enter(|runtime| car_adv::control::earlycheck::check_in(runtime, word(&folder))))
+            Ok(shared
+                .enter(|runtime| car_adv::control::earlycheck::check_in(runtime, word(&folder))))
         }
         other => Err(Fault::new("AttributeError", other)),
     }

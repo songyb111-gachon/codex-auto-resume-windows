@@ -5422,3 +5422,67 @@ python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
   the test does not read its own connection back; where it does (AttachTests), the integrated host.
 * `_RustThing` still says `has` run/send/resume/start/told for every kind (OBJECT_METHODS): a hook answered with a
   Rust object is offered as each; `takes_words` is now the route's alone.
+
+## Seat proxy4b: the advanced proxy, completion part 4 - the REST families (branch `car-v0627-proxy4b`, 2026-11-28)
+
+From `cdda98f3d` (proxy3, GREEN 51), beside proxy4a (the engine families). This seat's families: S7.1, S7.2a, S7.2b,
+S7.3a, S7.3b, S7.3c, S7.4, P11, S4.2 (93 files). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10.
+GREEN after this seat: **59 of 281** (+8: swap_reused_parent, swap_engine_row, second_round_words, prompt_images,
+early_check, early_by_click, early_check_review, surfaces).
+
+### What is built (new modules of this seat, one line each in the shared tables)
+
+* advserve `ops_proxy4b.rs`, call `p4b` (`method` = the function's dotted name, `session` the runtime where it takes
+  one, `asker` the test's side of the call): `swap.other_engines`, `images.kind`, `chat.limit_full`,
+  `earlycheck.view`/`earlycheck.check`. What the reference reads of core is asked back (`{"ask": "p4b", "name"}`):
+  `pairing._OWN`, `pairing._app_main(rows)["pid"]` (a raise is None, as the reference's `except`), `pairing.engine_row`
+  - so a test's patch of core's pairing is what car-adv meets. advproxy `proxy4b_cards.py` holds the forwarders.
+* **The wake world**: car-adv `control::sendnow::install_wake` (test seam; the product installs none, `event_wake` is
+  the old body). advserve installs one at start that asks the runtime of the request being answered (`Current`, a stack
+  of the requests' sessions kept by `handle`) the world seam `p4b_wake` (worlds.SEAMS, registered by proxy4b_cards):
+  a test's patch of `control.sendnow.wake` answers (its raise is the reference's `except: False`); unpatched, or a
+  session that cannot be asked, is the scratch home's own event as before. This greened ResetBridgeTests (surfaces) and
+  every early check's `running`.
+* car-adv test seams (behaviour unchanged, each the product function's body moved): `codex::swap::other_engines_with`
+  (core's two looks handed in; `other_engines` hands car-codex's over its System), `control::earlycheck::view_in` /
+  `check_in` (core's state of the folder of the store a test hands - the reference reads the store it is handed, and
+  takingcase's plug has a home of its own beside the engine's store).
+* Shared files, small: runtime.py's `measured` source answers a test's replacement of `measured` on the runtime's
+  Arming (the reference's `Arming._table` does); `__init__.patch` sets `__wrapped__` on a forwarder that says
+  `__advproxy_source__` (s73a's `mcp`: test_advanced_surfaces reads its source); shim.py raises `SystemExit(2)` where the
+  one-shot bridge's exit is 2 (the reference's controlcli leaves with 2 only through argparse); ledger.py puts tests/
+  last on the lane's path (swap_engine_row imports test_pairing_roles, which a discover finds once advancedcase is
+  imported); table.py rows: `codex` DATA, `codex.swap`, `images`, `control.chat`, `control.earlycheck` forwarded,
+  `state.prompts`/`state.resets` THROUGH.
+
+### What still waits in this seat's families (the rows say it; not done, and why)
+
+* chat_reset (S7.2e1's world): `codex_chat` is bare - ChatCase sets `code.channel._open`; an asked world for its channel
+  first (test_advanced_chat's, the chat family). paced_expiry: its two ResetPaceTests run test_advanced_reset_message's
+  case (S7.2d). prompt_loose_ends: patches `images.place`, which car-adv's prompt bridge never asks (a place seam).
+* prompt_follow - **not run, a safety note for the next seat**: its bridge tests patch `follow.read_turns`/`_records`,
+  and car-adv's `follow::view(.., None)` reads `resets::codex_home` = `supervise::codex_home` (the told home, else
+  CODEX_HOME's as the watcher finds it). An asked reader world must come before any run of it, so nothing reads this
+  PC's Codex home. The same `codex_home` is reached by autoswitch's cards through `surfaces.bridge`.
+* watch_log (2): patch the class `AdvancedState.journal` with a raise; car-adv's `watchlog::view`/`exported` take the
+  state itself, not `Faulted`, so neither the class patch nor `faults` reaches them (a watchlog read through `faults`).
+* hook_input: its Sentinel document fails when walked, so it cannot cross the pipe whole - a forwarder must ask the
+  test for each key (hook.handler's `decide` reading through an asked document). report_document: patches
+  `document.MAX_BYTES` and reads `records.read` with the test's raw view (an asked WatcherView). feed: status_feed is
+  withheld (the courier's process); an asked world with the test's `_launch` and an asked opener (urllib Request) first.
+  resident_unreadable: `Roles` with a test's server factory and a patch of `runtime.states` on the Python proxy.
+* The S7.4 files: 22 probes still unported (advledger_s74.py), and the harness needs a forwarder of `measure.run` with
+  asked sessions; S7.3b's courier files need refusing-then-asked worlds for the courier's process and sockets.
+
+### Mutation checks (scratchpad `car-v0627-proxy4b-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 swap: a parent younger than its child kept as its parent -> swap_reused_parent NOT GREEN
+* M2 swap: the app's main never found -> swap_engine_row NOT GREEN
+* M3 earlycheck: a recent reading never coalesces -> early_check NOT GREEN (CheckNowTests)
+* M4 earlycheck: the line never says lifted -> early_check_review NOT GREEN
+* M5 images: webp not known by its bytes -> prompt_images NOT GREEN (CopyTests)
+* M6 the wake: the test's patched wake never answers -> early_by_click NOT GREEN
+* 6 of 6 caught; every source restored byte for byte, advserve rebuilt (rc=0).
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now lists codex/swap.py,
+images.py, control/chat.py, control/earlycheck.py, control/sendnow.py and core's codex/pairing.py).

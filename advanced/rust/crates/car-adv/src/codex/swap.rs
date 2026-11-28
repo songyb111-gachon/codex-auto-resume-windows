@@ -288,8 +288,7 @@ pub fn other_engines_with(
             return Ok(true);
         }
         let pid = get(row, "pid").cloned().unwrap_or(Value::Null);
-        if !engine_row(row)? || own.iter().any(|each| pyval::eq(each, &pid))
-        {
+        if !engine_row(row)? || own.iter().any(|each| pyval::eq(each, &pid)) {
             continue;
         }
         if !matches!(main, Value::Null) && !pyval::eq(&pid, &main) && under_main(row)? {
