@@ -155,6 +155,107 @@ class VerdictTests(unittest.TestCase):
         self.assertIn("events answered: 2 of 2", text)
 
 
+class CheckTests(unittest.TestCase):
+    """Soak.check: what answers an event, what fails it and what leaves it waiting (a stand-in Codex and state, no process)."""
+
+    class Codex:
+        def __init__(self, sends=()):
+            self.sends = list(sends)
+
+        def sends_for(self, thread):
+            return [entry for entry in self.sends if entry[1] == thread]
+
+    class State:
+        def __init__(self, beat=None):
+            self._beat = beat
+
+        def beat(self):
+            return {"at": self._beat}
+
+    def soak(self, sends=(), beat=None):
+        run = soak.Soak.__new__(soak.Soak)
+        run.codex, run.state, run.style_lengths = self.Codex(sends), self.State(beat), {}
+        return run
+
+    def event(self, kind, fired=0.0, thread="t1", **detail):
+        event = soak.Event(0, 0.0, kind)
+        event.fired_at, event.thread, event.detail = fired, thread, dict(detail)
+        return event
+
+    def test_a_silence_is_answered_only_after_it_has_been_watched_and_fails_on_any_act(self):
+        quiet = self.event("unauthorized")
+        self.soak().check(quiet, soak.SILENCE_SECONDS - 1, {})
+        self.assertFalse(quiet.done)
+        self.soak().check(quiet, soak.SILENCE_SECONDS + 1, {})
+        self.assertIsNotNone(quiet.answered_at)
+        recorded = self.event("new_conversation")
+        self.soak().check(recorded, soak.SILENCE_SECONDS + 1, {"t1": {"state": "waiting_reset"}})
+        self.assertIn("acted", recorded.failed)
+        sent = self.event("bad_request")
+        self.soak(sends=[(1.0, "t1", 40)]).check(sent, soak.SILENCE_SECONDS + 1, {})
+        self.assertIn("acted", sent.failed)
+
+    def test_a_recovery_is_answered_by_its_one_send_and_the_record(self):
+        done = self.event("usage_limit")
+        self.soak(sends=[(1.0, "t1", 40)]).check(done, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIsNotNone(done.answered_at)
+        waiting = self.event("usage_limit")
+        self.soak().check(waiting, 100.0, {"t1": {"state": "waiting_reset"}})
+        self.assertFalse(waiting.done)
+        late = self.event("transient")
+        self.soak().check(late, soak.ANSWER_SECONDS + 1, {})
+        self.assertIn("no answer", late.failed)
+
+    def test_two_sends_for_one_failure_fail_and_so_does_an_ended_record(self):
+        twice = self.event("usage_limit")
+        self.soak(sends=[(1.0, "t1", 40), (2.0, "t1", 40)]).check(twice, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIn("2 continuations", twice.failed)
+        ended = self.event("transient")
+        self.soak(sends=[(1.0, "t1", 40)]).check(ended, 100.0, {"t1": {"state": "completed_no_progress"}})
+        self.assertIn("completed_no_progress", ended.failed)
+
+    def test_an_app_cycle_send_must_come_after_the_app_opened_and_not_before(self):
+        good = self.event("app_cycle", sends_while_closed=0)
+        good.opened_at = 10.0
+        self.soak(sends=[(11.0, "t1", 40)]).check(good, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIsNotNone(good.answered_at)
+        early = self.event("app_cycle", sends_while_closed=0)
+        early.opened_at = 10.0
+        self.soak(sends=[(5.0, "t1", 40)]).check(early, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIn("did not wait", early.failed)
+        closed = self.event("app_cycle", sends_while_closed=1)
+        closed.opened_at = 10.0
+        self.soak(sends=[(5.0, "t1", 40)]).check(closed, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIn("while the app was closed", closed.failed)
+
+    def test_a_style_change_must_reach_the_continuation(self):
+        run = self.soak(sends=[(1.0, "t1", 51), (1.0, "t2", 266)])
+        first = self.event("settings", style="minimal")
+        run.check(first, 100.0, {"t1": {"state": "recovered"}})
+        self.assertIsNotNone(first.answered_at)
+        second = self.event("settings", thread="t2", style="detailed")
+        run.check(second, 100.0, {"t2": {"state": "recovered"}})
+        self.assertIsNotNone(second.answered_at)
+        same = self.soak(sends=[(1.0, "t1", 51), (1.0, "t2", 51)])
+        same.check(self.event("settings", style="minimal"), 100.0, {"t1": {"state": "recovered"}})
+        unchanged = self.event("settings", thread="t2", style="detailed")
+        same.check(unchanged, 100.0, {"t2": {"state": "recovered"}})
+        self.assertIn("did not reach", unchanged.failed)
+
+    def test_a_wake_needs_a_later_tick_and_fails_after_its_seconds(self):
+        woke = self.event("wake", signalled=True, beat_before=100.0)
+        self.soak(beat=105.0).check(woke, 3.0, {})
+        self.assertIsNotNone(woke.answered_at)
+        waiting = self.event("wake", signalled=True, beat_before=100.0)
+        self.soak(beat=100.0).check(waiting, soak.WAKE_SECONDS - 1, {})
+        self.assertFalse(waiting.done)
+        self.soak(beat=100.0).check(waiting, soak.WAKE_SECONDS + 1, {})
+        self.assertIn("no tick", waiting.failed)
+        unheard = self.event("wake", signalled=False, beat_before=100.0)
+        self.soak(beat=105.0).check(unheard, 1.0, {})
+        self.assertIn("not there", unheard.failed)
+
+
 class SamplerTests(unittest.TestCase):
     def test_it_reads_a_process_of_ours_and_nothing_else(self):
         taken = soak.sample_process(os.getpid())

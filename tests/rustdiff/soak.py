@@ -340,15 +340,16 @@ PUBLISHER = "2p2nqsd0c76g0"
 class World:
     """The scratch PC: profile, local app data, a Codex home with the real tables, the Codex stand-in, an installation."""
 
-    def __init__(self, base: Path, engine: str, core_dir: Path, python_exe: Path | None):
-        self.base, self.engine, self.core_dir, self.python_exe = base, engine, core_dir, python_exe
+    def __init__(self, base: Path, engine: str, core_dir: Path, src: Path | None):
+        self.base, self.engine, self.core_dir = base, engine, core_dir
         self.home = base / "install home"
         self.codex_home = base / "codex"
         self.local = base / "local"
         self.program = base / "program"
         self.driver = base / "driver"
         self.outbox = self.driver / "outbox"
-        self.src = ROOT / "src"
+        # The product's own Python: this tree's src (the v0.6.26 tag's), or a tag's, taken out of git (--reference).
+        self.src = Path(src) if src else ROOT / "src"
         self.started = []                 # (name, Popen) of every process this world started: ended by pid at the end
         self.watcher = None
         self.app_main = None
@@ -465,10 +466,12 @@ class World:
         return self.watcher
 
     def helper(self, code: str, *arguments) -> subprocess.CompletedProcess:
-        """A short Python on this scratch profile (the named events are made from the profile's folder)."""
-        return subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1])\n" + code,
-                               str(self.src), *map(str, arguments)], env=self.environment(), capture_output=True,
-                              timeout=60, creationflags=NO_WINDOW)
+        """A short run of the product's own named-event code on this scratch profile, on the bundled runtime (the events'
+        names are made from the profile's folder, and the product is the one that made them)."""
+        from refpython import interpreter
+        return subprocess.run([str(interpreter("bundled")), "-X", "utf8", "-c",
+                               "import sys; sys.path.insert(0, sys.argv[1])\n" + code, str(self.src), *map(str, arguments)],
+                              env=self.environment(), capture_output=True, timeout=60, creationflags=NO_WINDOW)
 
     def signal_stop(self) -> None:
         self.helper("from codex_auto_resume.win.sync import StopEvent; StopEvent(sys.argv[2]).signal()",
@@ -499,9 +502,9 @@ class World:
 class Codex:
     """Codex's side of the scratch home: the real tables (tests/codexsim.py), the queue, the turns the app starts."""
 
-    def __init__(self, world: World):
+    def __init__(self, world: World, fault: str | None = None):
         from codexsim import CodexHome
-        self.world = world
+        self.world, self.fault = world, fault
         self.home = CodexHome(world.codex_home)
         self.home.clock = time.time
         self.requests = []               # (monotonic, thread, length) of every continuation the engine queued
@@ -560,7 +563,11 @@ class Codex:
             except (OSError, ValueError):
                 continue
             ack = path.with_suffix(".ack")
-            if request.get("op") == "queue":
+            if request.get("op") == "queue" and self.fault == "queue-fails":
+                # --fault queue-fails: Codex's queue refuses every message; nothing is queued, the engine's send fails.
+                self.requests.append((time.monotonic(), request["thread"], 0))
+                ack.write_text("exit:1", encoding="ascii")
+            elif request.get("op") == "queue":
                 text = path.with_suffix(".msg").read_text(encoding="utf-8")
                 payload = {"UserInput": {"content": [{"type": "text", "text": text}], "client_id": str(uuid.uuid4())}}
                 with self.home._db("queue_1.sqlite") as db:
@@ -676,18 +683,22 @@ class Soak:
                     raise SystemExit("no %s in %s: build it with `cargo build --release --locked` in rust/" % (need, core_dir))
         tools = base / "tools"
         tools.mkdir()
-        self.world = World(base, options.engine, core_dir, None)
+        src = None
+        if options.reference:
+            import released
+            src = released.package(options.reference)
+        self.world = World(base, options.engine, core_dir, src)
         self.world.install_stand_ins(compile_world(tools))
         if options.engine == "rust":
             self.world.install_rust(compile_host(tools))
         # The state is made with the product's own store (this tree's src, the tag's): the Rust watcher opens the same file.
-        sys.path.insert(0, str(ROOT / "src"))
+        sys.path.insert(0, str(self.world.src))
         # The state, as the product makes it, enabled now: failures before this are never taken up.
         from codex_auto_resume.store import Store
         store = Store(self.world.home / "config", migrate=True)
         store.set_enabled(True, time.time())
         store.close()
-        self.codex = Codex(self.world)
+        self.codex = Codex(self.world, options.fault)
         self.state = State(self.world)
 
     # -- the events
@@ -843,6 +854,10 @@ class Soak:
             while True:
                 now = time.monotonic()
                 t = now - self.origin
+                if options.fault == "crash" and t >= 40 and watcher.poll() is None:
+                    # --fault crash: the watcher is killed by its pid, as a crash is seen from outside.
+                    watcher.kill()
+                    watcher.wait()
                 if watcher.poll() is not None:
                     self.crash = {"at_seconds": round(t, 1), "exit_code": watcher.returncode}
                     self.say("the watcher ended by itself, exit %s" % watcher.returncode)
@@ -909,7 +924,9 @@ class Soak:
         verdict["stopped_by_event"] = getattr(self, "stop_code", None) == 0
         verdict["left_running"] = [{"name": name, "pid": pid} for name, pid in left]
         children = sorted({name for s in self.samples for name in s["children"]})
-        report = {"engine": self.options.engine, "hours": self.options.hours, "slot_seconds": self.options.slot_seconds,
+        report = {"engine": self.options.engine, "reference": self.options.reference or "this tree's src",
+                  "fault": self.options.fault,
+                  "hours": self.options.hours, "slot_seconds": self.options.slot_seconds,
                   "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - (time.monotonic() - self.origin))),
                   "verdict": verdict, "child_processes_seen": children,
                   "queue": {"continuations_sent": len(self.codex.requests), "deletes": self.codex.deletes},
@@ -954,10 +971,15 @@ def main(argv=None) -> int:
     parser.add_argument("--slot-seconds", type=float, default=SLOT_SECONDS)
     parser.add_argument("--sample-seconds", type=float, default=60.0)
     parser.add_argument("--drain", type=float, default=ANSWER_SECONDS, help="seconds after the run for the last answers")
+    parser.add_argument("--reference", metavar="TAG", default=None,
+                        help="the Python product of this tag, taken out of git (default: this tree's src, the v0.6.26 tag's)")
     parser.add_argument("--core-dir", default=str(ROOT / "rust" / "target" / "release"))
     parser.add_argument("--work", default=None, help="where the scratch tree is made (default: the system's temporary folder)")
     parser.add_argument("--report-dir", required=True, help="a folder outside the repository")
     parser.add_argument("--keep", action="store_true", help="keep the scratch tree")
+    parser.add_argument("--fault", choices=("crash", "queue-fails"), default=None,
+                        help="prove the verdict catches a fault: crash (the watcher is killed at 40 s) or queue-fails (every "
+                             "continuation is refused by Codex's queue)")
     options = parser.parse_args(argv)
     report_dir = Path(options.report_dir).resolve()
     try:
