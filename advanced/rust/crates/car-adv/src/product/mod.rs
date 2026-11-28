@@ -16,6 +16,7 @@
 pub mod courier;
 pub mod edges;
 pub mod hook;
+pub mod surfaces;
 pub mod world;
 
 use std::path::{Path, PathBuf};
@@ -98,6 +99,8 @@ fn damaged(reason: PlugFailure) -> Guarded {
 /// `plug.create(paths)`: the notice kinds registered, and the plug over the product's options (asked at the first
 /// hook that needs its runtime).
 fn create(paths: &Paths, project_root: &Path) -> Box<dyn car_policy::plug::Plug> {
+    // The cards' live world, for the home this process runs (the reference's module defaults).
+    surfaces::install(paths, project_root);
     let root = project_root.to_path_buf();
     let made_for = paths.clone();
     let plug: AdvancedPlug = crate::plug::create(
