@@ -123,11 +123,10 @@ impl Communicate for AskProcess {
             Err(raised) => Err(raised.class == "TimeoutExpired"),
         }
     }
-    fn kill(&mut self) -> Result<(), ()> {
+    fn kill(&mut self) -> bool {
         self.asker
             .ask("anchor_kill", vec![int(self.object)])
-            .map(|_| ())
-            .map_err(|_| ())
+            .is_ok()
     }
 }
 
@@ -224,6 +223,7 @@ pub fn anchor_world(paths: &Paths, session: i64, capability: &str) -> WindowAnch
                 Value::Array(argv.iter().map(|each| text(each)).collect()),
                 text(&folder.to_string_lossy()),
                 Value::Object(environment),
+                Value::Bool(plain),
             ],
         )?;
         Ok(Box::new(AskProcess {

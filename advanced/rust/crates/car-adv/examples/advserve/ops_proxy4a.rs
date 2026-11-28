@@ -41,14 +41,14 @@ pub const MADE: &[&str] = &[
 ];
 
 enum Made {
-    Early(EarlyReset),
+    Early(Box<EarlyReset>),
     Code(Box<dyn Code>),
 }
 
 impl Made {
     fn code(&mut self) -> &mut dyn Code {
         match self {
-            Made::Early(code) => code,
+            Made::Early(code) => code.as_mut(),
             Made::Code(code) => code.as_mut(),
         }
     }
@@ -85,7 +85,7 @@ fn nowhere() -> String {
 
 fn make(capability: &str, paths: &Paths) -> Result<Made, Fault> {
     let made = match capability {
-        "early_reset" => return Ok(Made::Early(EarlyReset::new(paths.clone()))),
+        "early_reset" => return Ok(Made::Early(Box::new(EarlyReset::new(paths.clone())))),
         "capacity_retry" => capacity::make(paths),
         "structured_rules" => admitted::make_structured_rules(paths),
         "unknown_failure_budget" => admitted::make_unknown_failure_budget(paths),

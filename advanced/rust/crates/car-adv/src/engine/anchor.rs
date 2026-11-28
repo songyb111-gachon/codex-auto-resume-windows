@@ -1372,8 +1372,8 @@ pub trait Communicate: Send {
     /// `process.communicate(timeout=...)`: (exit code, what it printed, its errors); `Err(true)` for TimeoutExpired,
     /// `Err(false)` for any other raise.
     fn communicate(&mut self, timeout: f64) -> Result<(i64, Vec<u8>, Vec<u8>), bool>;
-    /// `process.kill()`; a raise is said as `Err`.
-    fn kill(&mut self) -> Result<(), ()>;
+    /// `process.kill()`: whether it was killed (false where it raised).
+    fn kill(&mut self) -> bool;
 }
 
 /// `start_request` of a harness's own (test seam): the request for `backend` in `folder`, `plain` as argv_for's.
@@ -1402,7 +1402,7 @@ pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finis
     match request.communicate(timeout) {
         Ok((code, printed, errors)) => Some(finished(code, &printed, &errors)),
         Err(true) => {
-            if request.kill().is_ok() {
+            if request.kill() {
                 let _ = request.communicate(KILL_WAIT);
             }
             Some(Finished {

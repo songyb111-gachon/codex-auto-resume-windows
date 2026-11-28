@@ -921,7 +921,22 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
     };
     match (held, method) {
         (Held::Errand(errand), "run") => with_view(field(line, "view").clone(), || {
-            let mut guards = |body: &mut dyn FnMut(bool) -> Value| Ok(body(true));
+            // core's errand guard, the test's own (seat proxy4a): `with guard() as permitted` entered and left over
+            // the pipe around the body, `permitted is True` its answer; a guard that raises is the errand's raise.
+            let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                let permitted = wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("enter"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                let found = body(matches!(permitted, Value::Bool(true)));
+                wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("exit"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                Ok(found)
+            };
             errand
                 .run(&view, &mut guards)
                 .map_err(|_| Fault::class("Exception"))

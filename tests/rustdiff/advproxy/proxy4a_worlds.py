@@ -87,10 +87,18 @@ def _real_popen(found) -> bool:
     return isinstance(found, type) and found.__module__ == "subprocess" and found.__name__ == "Popen"
 
 
-def _popen(runtime, capability, code, argv, folder, environment):
-    """`start_request`: the test's `subprocess.Popen`, called as the reference calls it; the real one is never called
-    here (OSError, as a codex.exe that cannot be started)."""
+def _popen(runtime, capability, code, argv, folder, environment, plain_request=False):
+    """`start_request`: the test's patch of `anchor.start_request` where it made one (handed the test's Backend), else
+    the test's `subprocess.Popen`, called as the reference calls it; the real one is never called here (OSError, as a
+    codex.exe that cannot be started)."""
+    from pathlib import Path
     from codex_auto_resume.win.kernel import NO_WINDOW
+    from .worlds import _patched
+    start = _patched(_anchor(), "start_request")
+    if start is not None:
+        make = _set(code, "_make_backend")
+        backend = make() if make is not None else _anchor().inuse.backend(runtime.paths)
+        return _keep(runtime, start(backend, Path(folder), plain=bool(plain_request)))
     popen = subprocess.Popen
     if _real_popen(popen):
         raise OSError("advproxy starts no process")

@@ -30,10 +30,13 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/control/opencodex.py",
          "advanced/src/codex_auto_resume_advanced/codex/credits.py",
          "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/store/ledger.py",
-         "src/codex_auto_resume/store/plugclaims.py"] + [
+         "src/codex_auto_resume/store/plugclaims.py",
+         # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
+         "advanced/src/codex_auto_resume_advanced/codex/protocol.py",
+         "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
-             "markerfree")]
+             "markerfree", "capacity", "admitted", "oncemore", "earlyreset", "anchor", "resetwatch", "chat")]
 
 
 def main(argv=None) -> int:

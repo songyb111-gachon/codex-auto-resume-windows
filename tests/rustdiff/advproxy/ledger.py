@@ -131,6 +131,8 @@ GREEN = {
     "test_advanced_usagestop_carry_restart.py": "proxy4a (usage_pause through its world; codex.ipc's words data)",
     "test_advanced_usagestop_carry_unconfirmed.py": "proxy4a (usage_pause through its world; chat.paused_by_stop op)",
     "test_advanced_usagestop_carry.py": "proxy4a (usage_pause and reset_message through their worlds; chat op)",
+    "test_advanced_reset_watch.py": "proxy4a (resetwatch's steps car-adv's; a test's Watch car-adv's over its state)",
+    "test_advanced_window_anchor_quiet.py": "proxy4a (the asked world; core's errand guard the test's, main.rs `run`)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -175,12 +177,13 @@ RUN_WAITS = {
     "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
                                    "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
                                    "file to the test's own connection (`state.attach`), which advserve cannot hold"),
-    "test_advanced_window_anchor_state.py": ("S7.2e2", "3 of 8 equal through window_anchor's asked world (proxy4a); "
-                                             "BusyStateTests, GuardTests and SaidTests differ - not traced (SaidTests "
-                                             "reads the reference's frames, `anchor.py:` in the log line)"),
-    "test_advanced_window_anchor_quiet.py": ("S7.2e2", "16 of 17 equal through the asked world (proxy4a); FallbackTests."
-                                             "test_paused_at_the_second_send_sends_nothing_more differs - not traced"),
-    "test_advanced_window_anchor_retry.py": ("S7.2e2", "25 of 27 equal through the asked world (proxy4a); "
+    "test_advanced_window_anchor_state.py": ("S7.2e2", "4 of 8 equal through window_anchor's asked world (proxy4a); "
+                                             "BusyStateTests patch runtime.state's stamped/stamp/unstamp to raise "
+                                             "(car-adv's code reads its own Scoped, not the proxy's methods: `faults` "
+                                             "names no stamp) and SaidTests sets `code._scoped = None` and reads the "
+                                             "reference's frames (`anchor.py:` in the log line)"),
+    "test_advanced_window_anchor_retry.py": ("S7.2e2", "24 of 27 equal through the asked world (proxy4a); "
+                                             "TheSecondReadTests reads `code._pending` (car-adv's memory, no accessor); "
                                              "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
     "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
                                    "observe-only tests differ - not traced"),

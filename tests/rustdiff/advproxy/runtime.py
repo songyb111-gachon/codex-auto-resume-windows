@@ -181,6 +181,14 @@ class StateProxy(_Session):
         connection.execute("PRAGMA foreign_keys=ON")
         return connection
 
+    def _open(self, *, create=True):
+        """`_open(create=...)` (seat proxy4a: a test that opens the file before its first call): car-adv opens it, and
+        with `create` makes it and its schema; its connection is car-adv's own, so what comes back is whether the file
+        is open now (the reference's connection, or None)."""
+        if create:
+            self._call("meta")
+        return True if self.path.is_file() else None
+
     def _transaction(self, *, create=True):
         return self._begun(create, "BEGIN IMMEDIATE")
 
@@ -276,7 +284,7 @@ def _shaped(name, found):
     return found
 
 
-PRIVATE = ("_transaction", "_read", "_prune", "_prune_spend")
+PRIVATE = ("_transaction", "_read", "_prune", "_prune_spend", "_open")
 
 
 class _ReferenceClass(type):
@@ -686,6 +694,23 @@ class Runtime(_Session):
             return worlds.answer(self, line)
         if kind == "edge":
             return {"value": plain(EDGES[line["name"]](self, *(line.get("args") or [])))}
+        if kind == "errand_guard":
+            # core's errand guard as the test handed it to `run` (seat proxy4a): entered, then left after car-adv's body
+            # A guard of core's engine through car-harness (engineproxy `_HarnessGuard`) is not entered from here: it
+            # holds car-engine's guard under the store's lock while car-adv's body asks the test back, which deadlocked
+            # test_advanced_usagestop - it answers permitted as before (the integrated host's to enter).
+            stack = self.__dict__.setdefault("_guards_held", [])
+            if line.get("method") == "enter":
+                held = self._guard() if self._guard is not None else None
+                if held is None or type(held).__name__ == "_HarnessGuard":
+                    stack.append(None)
+                    return True
+                stack.append(held)
+                return held.__enter__() is True
+            held = stack.pop() if stack else None
+            if held is not None:
+                held.__exit__(None, None, None)
+            return None
         if kind == "still":
             looks = self.__dict__.get("_still") or [None]
             return looks[-1] is not None and looks[-1]() is True
