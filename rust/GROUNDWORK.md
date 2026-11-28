@@ -6614,3 +6614,23 @@ test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; pr
 * test_surface_parity / test_surface_render_retarget make `MenuRenderer()`/`TipRenderer()` as their reference side: under
   `CODEX_AR_CORE=rust` those are now the C#'s too (as `popup.Renderer()` already was since S6.4f2). rediff_ui_tests never
   runs them on the shim (rediff_host_surface.py runs them against the tag); a whole-suite shim run must leave them out.
+
+### What is left (28 pending rows), for the next UI seat
+
+* **69 tests pass on the shim, are routed and are in a UI class of their row, but no rule has been shown to fail them
+  yet** (sweep over every pending row's file, scratchpad `car-v0627-ui2-sweep.sh` + `-candidates.py` + `-killed.py`; the
+  list is `scratchpad/ui2sweep/candidates.txt`): test_popup_card_still 11, test_tray_popup 11, test_popup_row_menu_drawn 9
+  (SubmenuTests, now laid out by MenuPlan), test_tray_popup_depth 7, test_gui_v0623_days 5, test_gui_v0623_surfaces 5,
+  test_popup_opening_motion 5, test_tray_icon_motion 4, test_tray_popup_designs 4, test_tray_popup_v064 3, test_popup_access
+  2, test_glyph_coverage 1, test_motion_popup 1, test_notice_card 1. Only `drop` was run over the first five modules (none
+  failed: the machine was loaded by other seats and the GUI lock queued); the next step is the rest of the rule list over
+  them, per module through gui_lock.sh, each test taken with the rule it fails. S6.4f2/f3's survivors (tests comparing two
+  host pictures) are among them and need a rule that breaks one picture and not the other.
+* **Window parts on HostProbe.cs** (this seat's file; not reached): test_tray_tipcard CardStateTests 2 and
+  test_popup_row_menu_drawn ParityTests 1 + FallbackTests 3 and test_postpone_and_tiers' Windows-menu test - the rows'
+  `needs` name the exact steps (S6.3e's SurfaceScreen seams are all there; popup_steps' WindowsMenuReached stop and
+  tip_steps' OnScreen=false are what keep them off); test_tray_tip_messages 3 (MakeTipCard, the live card), test_tray_open_popup
+  OpensTests 6, test_popup_access TextSizeTests 2, test_motion_popup PopupPlanTests 2.
+* **Not routed at all**: test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (the watcher's adopted settings,
+  `app.App.refresh_settings`, and the cards' wiring: the Rust watcher's, not the plan proxy's), test_usage_surfaces 3, the
+  theme readers (kept Python's by S6.4f2's reason), test_screenshots 34 (the pictures' pass).
