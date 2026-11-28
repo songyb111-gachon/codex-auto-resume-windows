@@ -685,8 +685,9 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
     if pyval::truthy(&samples) {
         shown.insert(Str::new("samples"), samples);
     }
-    let watch = crate::watchlog::exported_with(&runtime.state, Some(&runtime.faults), runtime.now())
-        .unwrap_or_default();
+    let watch =
+        crate::watchlog::exported_with(&runtime.state, Some(&runtime.faults), runtime.now())
+            .unwrap_or_default();
     if !watch.is_empty() {
         shown.insert(
             Str::new("watch"),

@@ -431,7 +431,9 @@ fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault> {
 fn fault_of(raised: &measure::Raised) -> crate::Fault {
     let message = match raised {
         measure::Raised::Unavailable(reason) => (*reason).to_owned(),
-        measure::Raised::Evidence(car_adv::evidence::Fault::Evidence(reason)) => (*reason).to_owned(),
+        measure::Raised::Evidence(car_adv::evidence::Fault::Evidence(reason)) => {
+            (*reason).to_owned()
+        }
         measure::Raised::Adapter { method, code, .. } => {
             let mut map = car_machine::json::Map::new();
             map.insert(
@@ -439,8 +441,11 @@ fn fault_of(raised: &measure::Raised) -> crate::Fault {
                 method.as_deref().map_or(Value::Null, text),
             );
             map.insert(car_machine::json::Str::new("code"), code.clone());
-            car_machine::json::to_string(&Value::Object(map), &car_machine::json::Options::default())
-                .unwrap_or_default()
+            car_machine::json::to_string(
+                &Value::Object(map),
+                &car_machine::json::Options::default(),
+            )
+            .unwrap_or_default()
         }
         _ => String::new(),
     };
