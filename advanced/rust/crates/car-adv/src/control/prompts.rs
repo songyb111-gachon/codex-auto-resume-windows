@@ -45,6 +45,16 @@ fn folder(runtime: &Runtime) -> &Path {
     Path::new(&runtime.paths.advanced_dir)
 }
 
+/// `images.place(runtime.paths, prompt, chosen)` - a test's replacement of it where the advanced proxy installed one.
+fn place(
+    runtime: &Runtime,
+    prompt: &Value,
+    chosen: &[String],
+) -> std::result::Result<(), images::ImageError> {
+    images::replaced_place(prompt, chosen)
+        .unwrap_or_else(|| images::place(folder(runtime), &key(prompt), chosen))
+}
+
 /// A prompt id as `images.py` writes it (`%d`).
 fn key(prompt: &Value) -> String {
     match prompt {
@@ -353,7 +363,7 @@ pub fn add(runtime: &Runtime, argument: &Map) -> Result<Value> {
         }
     };
     if !chosen.is_empty() {
-        if images::place(folder(runtime), &key(&prompt), &chosen).is_err() {
+        if place(runtime, &prompt, &chosen).is_err() {
             let at = Value::Float(runtime.now());
             let _ = call(
                 runtime,
@@ -480,7 +490,7 @@ pub fn edit(runtime: &Runtime, argument: &Map) -> Result<Value> {
         return Ok(write_refusal(runtime, error));
     }
     if let Some(chosen) = chosen {
-        let placed = images::place(folder(runtime), &key(&prompt), &chosen);
+        let placed = place(runtime, &prompt, &chosen);
         if placed.is_err() {
             images::drop_staged(folder(runtime), &made);
         }

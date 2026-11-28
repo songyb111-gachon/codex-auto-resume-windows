@@ -6,6 +6,9 @@ test back for (`{"ask": "world", "seam": ...}`, worlds.py `answer`), registered 
                  of `_records(runtime, thread)`, or `read_turns(home)(thread, record)` with the home the test names
                  (p4b2_home's rule; None where it names none). Unreplaced, `{"patched": False}`: car-adv's own reader
                  runs; the reference's own function is never called here.
+    p4b3_place   car-adv's `images::replaced_place` (advserve ops_proxy4b3.rs): the test's replacement of the
+                 reference's `images.place`, called with the runtime's paths, the prompt and the images (`{"patched":
+                 True}`, or its raise by class); unreplaced, `{"patched": False}`: car-adv's own place runs.
 """
 from __future__ import annotations
 
@@ -37,4 +40,38 @@ def _follow(runtime, capability, code, kind, *args):
     raise KeyError(kind)
 
 
-SEAMS = {"p4b3_follow": _follow}
+def _place(runtime, capability, code, prompt, chosen):
+    from . import worlds
+    images = importlib.import_module("codex_auto_resume_advanced.images")
+    replaced = worlds._patched(images, "place")
+    if replaced is None:
+        return {"patched": False}
+    try:
+        replaced(runtime.paths, prompt, list(chosen))
+    except Exception as error:     # noqa: BLE001 - the bridge's `except` around the place: state_unavailable
+        return {"patched": True, "raised": type(error).__name__}
+    return {"patched": True, "raised": None}
+
+
+def called_whole(runtime, found, method, arguments):
+    """`protocol.submitted(session, method, params)` for a session with no `submit` (a test's FakeSession): the request
+    is called whole at the submit, and its answer - or its raise - handed back at the receive by its sequence."""
+    from .pipe import plain
+    held = runtime.__dict__.setdefault("_world_called_whole", {})
+    if method == "submit":
+        method_name, params = arguments[0], arguments[1] if len(arguments) > 1 else None
+        sequence = runtime.__dict__.get("_world_called_whole_next", 0) + 1
+        runtime.__dict__["_world_called_whole_next"] = sequence
+        try:
+            held[sequence] = (True, found.call(method_name, params))
+        except Exception as error:     # noqa: BLE001 - handed back at the receive, as submitted's `again`
+            held[sequence] = (False, error)
+        return sequence
+    _method, sequence = arguments[0], arguments[1]
+    ok, value = held.pop(sequence)
+    if not ok:
+        raise value
+    return plain(value)
+
+
+SEAMS = {"p4b3_follow": _follow, "p4b3_place": _place}

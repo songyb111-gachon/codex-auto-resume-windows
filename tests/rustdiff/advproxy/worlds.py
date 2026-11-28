@@ -151,6 +151,10 @@ def _open(runtime, capability, code, named):
         return _session_error(error)
 
 
+def _submits(found) -> bool:
+    return callable(getattr(found, "submit", None)) and callable(getattr(found, "receive", None))
+
+
 def _object(runtime, capability, code, number, method, arguments):
     found = runtime.__dict__.get("_world_objects", {})[number]
     if method in ("codex_exe", "served_elsewhere", "app_look"):
@@ -158,6 +162,10 @@ def _object(runtime, capability, code, number, method, arguments):
     try:
         if method == "__exit__":
             return found.__exit__(None, None, None)
+        if method in ("submit", "receive") and not _submits(found):
+            # protocol.submitted's rule: a session with no `submit` (a test's) is called whole, now (seat proxy4b3)
+            from .proxy4b3_worlds import called_whole
+            return called_whole(runtime, found, method, arguments)
         if method in ("submit", "receive"):
             method_name, *rest = arguments
             rest = [each for each in rest]

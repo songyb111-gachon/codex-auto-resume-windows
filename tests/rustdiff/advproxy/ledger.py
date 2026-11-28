@@ -140,6 +140,9 @@ GREEN = {
                                     "`_client_recorded`, `_recorded_in`, `_fresh_client_ids`, `_turns_after` asked)",
     "test_advanced_prompt_follow.py": "proxy4b3 (the bridge's follow-through, car-adv's; the test's replaced "
                                       "`follow.read_turns`/`_records` asked, the home only the test's own)",
+    "test_advanced_prompt_loose_ends.py": "proxy4b3 (the prompt bridge's place: the test's replaced `images.place` "
+                                          "asked, its nested tick car-adv's; a test's session without `submit` called "
+                                          "whole, as protocol.submitted calls it)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -182,9 +185,6 @@ RUN_WAITS = {
     "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
-    "test_advanced_prompt_loose_ends.py": ("S7.3a", "2 of 4 equal (images forwarded, proxy4b); the two M2 tests patch "
-                                           "images.place to tick between the write and the pictures - car-adv's prompt "
-                                           "bridge places them itself (a place seam asked of the test)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }

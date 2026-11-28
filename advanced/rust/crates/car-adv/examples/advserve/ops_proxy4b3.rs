@@ -102,9 +102,45 @@ impl car_adv::control::follow::Replaced for FollowReaders {
     }
 }
 
+// ------------------------------------------------------------------ images.place, as the test replaced it
+
+/// car-adv's `images::replaced_place` here: the request's runtime is asked (worlds seam `p4b3_place`) whether the test
+/// replaced `images.place`; a replacement is called on the test's side with the runtime's paths (it may tick the
+/// watcher, nested, before it places the pictures), and its raise is the place's failure. Unreplaced, outside a
+/// request, or where it cannot be asked: car-adv's own place.
+fn place(prompt: &Value, images: &[String]) -> Option<Result<(), car_adv::images::ImageError>> {
+    let session = crate::ops_proxy4b::current()?;
+    let answer = wire::ask(
+        "world",
+        vec![
+            ("session", session),
+            ("capability", text("prompt_queue")),
+            ("seam", text("p4b3_place")),
+            (
+                "args",
+                Value::Array(vec![
+                    prompt.clone(),
+                    Value::Array(images.iter().map(|image| text(image)).collect()),
+                ]),
+            ),
+        ],
+    )
+    .ok()?;
+    if !matches!(field(&answer, "patched"), Value::Bool(true)) {
+        return None;
+    }
+    Some(match field(&answer, "raised") {
+        Value::Null => Ok(()),
+        class => Err(car_adv::images::ImageError::Os(
+            wire::word(class).unwrap_or("Exception").to_owned(),
+        )),
+    })
+}
+
 /// What advserve installs at its start (main).
 pub fn install() {
     car_adv::control::follow::install_replaced(Box::new(FollowReaders));
+    car_adv::images::install_replaced_place(Box::new(place));
 }
 
 #[cfg(test)]
