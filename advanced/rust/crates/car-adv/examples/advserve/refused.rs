@@ -52,6 +52,9 @@ pub const ASKED: &[&str] = &[
     "keep_going",
     // seat proxy4a2: the failed turn's items, read only of the Codex home the test told (worlds.rs `told_items`)
     "unknown_failure_budget",
+    // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
+    // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
+    "status_feed",
 ];
 
 /// The codes made here with hands that refuse.
@@ -119,10 +122,6 @@ pub const WITHHELD: &[(&str, &str)] = &[
     ),
     (
         "push_notices",
-        "the courier process (courier::launch::start_due)",
-    ),
-    (
-        "status_feed",
         "the courier process (courier::launch::start_due)",
     ),
     (

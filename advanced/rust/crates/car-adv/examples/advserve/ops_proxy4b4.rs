@@ -391,6 +391,97 @@ fn mail_call(line: &Value, args: &[Value]) -> Value {
     }
 }
 
+// ------------------------------------------------------------------ the status feed (courier/feed.py)
+
+fn found_value(found: car_adv::courier::feed::Found) -> Value {
+    let (word, codex, count) = found;
+    Value::Array(vec![
+        text(word.as_str()),
+        text(codex.as_str()),
+        Value::from(count),
+    ])
+}
+
+fn found_of(value: &Value) -> Option<car_adv::courier::feed::Found> {
+    use car_adv::vocabulary::FeedWord;
+    let items = list(value);
+    let word = |at: usize| items.get(at).and_then(word).and_then(FeedWord::parse);
+    Some((word(0)?, word(1)?, items.get(2)?.as_i64_opt()?))
+}
+
+/// The state a request's session holds: a state's own, or its runtime's.
+fn with_state<R>(
+    line: &Value,
+    work: impl FnOnce(&car_adv::state::AdvancedState) -> Result<R, Fault>,
+) -> Result<R, Fault> {
+    let session = crate::session(line)?;
+    match &session.kind {
+        crate::Kind::State(state) => work(state),
+        crate::Kind::Runtime(shared) => shared.clone().enter(|runtime| work(&runtime.state)),
+    }
+}
+
+fn feed_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    use car_adv::courier::feed;
+    let now = number(&arg(args, 1)).unwrap_or(0.0);
+    match method {
+        // `parse(raw)`: bytes alone (the reference's `isinstance(raw, bytes)`); anything else is UNKNOWN
+        "feed.parse" => Ok(match bytes_of(&arg(args, 0)) {
+            None => object([("ok", found_value(feed::UNKNOWN))]),
+            Some(raw) => match feed::parse(&raw) {
+                Ok(found) => object([("ok", found_value(found))]),
+                Err(()) => object([("raised", text("RecursionError"))]),
+            },
+        }),
+        "feed.unreached" => Ok(object([(
+            "ok",
+            Value::Bool(feed::unreached(&arg(args, 0))),
+        )])),
+        "feed.save" => {
+            let found = found_of(&arg(args, 0)).ok_or_else(|| Fault::class("TypeError"))?;
+            with_state(line, |state| Ok(feed::save(state, found, now)?))?;
+            Ok(object([("ok", Value::Null)]))
+        }
+        "feed.touch" => {
+            let now = number(&arg(args, 0)).unwrap_or(0.0);
+            with_state(line, |state| Ok(feed::touch(state, now)?))?;
+            Ok(object([("ok", Value::Null)]))
+        }
+        "feed.read" => with_state(line, |state| {
+            Ok(object([(
+                "ok",
+                feed::read(state)?.map_or(Value::Null, Value::Object),
+            )]))
+        }),
+        _ => {
+            // `refresh(runtime, opener=, now=)` over the test's opener, asked (no opener: refused, no network)
+            let crate::Kind::Runtime(shared) = &crate::session(line)?.kind else {
+                return Err(Fault::class("TypeError"));
+            };
+            let asked = AskedOpener {
+                asker: field(line, "asker").clone(),
+            };
+            let opener: &dyn Opener = if matches!(field(line, "opener"), Value::Bool(true)) {
+                &asked
+            } else {
+                &NoOpener
+            };
+            let now = number(field(line, "now"));
+            Ok(
+                match shared
+                    .clone()
+                    .enter(|runtime| feed::refresh(runtime, opener, now))
+                {
+                    Ok(found) => object([("ok", found.map_or(Value::Null, found_value))]),
+                    Err(feed::Raised::State(error)) => return Err(error.into()),
+                    Err(feed::Raised::Recursion) => object([("raised", text("RecursionError"))]),
+                    Err(feed::Raised::Http(failure)) => failure_value(&failure),
+                },
+            )
+        }
+    }
+}
+
 fn shape_of(value: &Value) -> Shape {
     match word(value) {
         Some("telegram_token") => Shape::TelegramToken,
@@ -415,6 +506,10 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         )]),
         "http.request" | "http.post" | "http.get" => http_call(&method, line),
         "channels.mail" => mail_call(line, &args),
+        "feed.parse" | "feed.save" | "feed.touch" | "feed.read" | "feed.unreached"
+        | "feed.refresh" => {
+            return feed_call(&method, line, &args);
+        }
         other => return Err(Fault::new("AttributeError", other)),
     })
 }

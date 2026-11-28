@@ -5,6 +5,7 @@ reference's signature.
     courier.address   checked_url, checked_smtp, checked_token, checked_mailbox, host_problem
     courier.http      request, post, get    (over the test's own opener, asked: `_Asker.open`)
     courier.channels  mail                  (over smtplib's socket as the test patched it, asked: `_Asker._connect`)
+    courier.feed      parse, save, touch, read, unreached, refresh   (refresh over the test's opener, asked)
 
 car-adv makes the request; the test's opener (its fake, or urllib's over a loopback server of its own) is called here
 with the urllib `Request` car-adv made, and its reply read here as urllib's is (`reply.read(most)`, `http._stop`,
@@ -139,14 +140,18 @@ def _said(found, asker=None):
     raise RuntimeError(named)
 
 
-def _call(method, *arguments, asker=None, **fields):
+def _call_raw(method, *arguments, asker=None, session=None, **fields):
+    """car-adv's answer as it came (`{"ok"}`, `{"refused"}`, ...)."""
     asker = asker or _Asker()
     number = PIPE.session(asker)
-    try:
-        return _said(PIPE.request(number, "p4b4", method=method, asker=number,
-                                  args=[plain(each) for each in arguments], **fields), asker)
-    finally:
-        del asker
+    found = PIPE.request(session or number, "p4b4", method=method, asker=number,
+                         args=[plain(each) for each in arguments], **fields)
+    return found
+
+
+def _call(method, *arguments, asker=None, session=None, **fields):
+    asker = asker or _Asker()
+    return _said(_call_raw(method, *arguments, asker=asker, session=session, **fields), asker)
 
 
 # ------------------------------------------------------------------ courier.address
@@ -261,9 +266,78 @@ def _launch_seam(runtime, capability, code, kind, now, extra):
     return {"started": bool(found)}
 
 
+# ------------------------------------------------------------------ courier.feed (the status feed)
+
+def _state_session(state):
+    found = getattr(state, "_session", None)
+    return found if isinstance(found, int) and found else None
+
+
+def _feed_found(found):
+    from codex_auto_resume_advanced.vocabulary import FeedWord
+    return FeedWord(found[0]), FeedWord(found[1]), found[2]
+
+
+def _feed_said(found):
+    if isinstance(found, dict) and found.get("raised") == "RecursionError":
+        raise RecursionError("maximum recursion depth exceeded")
+    return _said(found)
+
+
+def feed_parse(raw) -> tuple:
+    found = _feed_said(_call_raw("feed.parse", {"bytes": list(raw)} if isinstance(raw, bytes) else None))
+    return _feed_found(found)
+
+
+def feed_unreached(row) -> bool:
+    return bool(_call("feed.unreached", row if isinstance(row, dict) else None))
+
+
+def feed_save(state, found, now) -> None:
+    session = _state_session(state)
+    if session is None:
+        return _reference("feed", "save")(state, found, now)
+    _call("feed.save", [str(each) for each in found[:2]] + [found[2]], now, session=session)
+
+
+def feed_touch(state, now) -> None:
+    session = _state_session(state)
+    if session is None:
+        return _reference("feed", "touch")(state, now)
+    _call("feed.touch", now, session=session)
+
+
+def feed_read(state):
+    session = _state_session(state)
+    if session is None:
+        return _reference("feed", "read")(state)
+    found = _call("feed.read", session=session)
+    return dict(found) if isinstance(found, dict) else found
+
+
+def feed_refresh(runtime, *, opener=None, now=None):
+    from .runtime import Runtime
+    if not isinstance(runtime, Runtime):
+        return _reference("feed", "refresh")(runtime, opener=opener, now=now)
+    found = _feed_said(_call_raw("feed.refresh", session=runtime._session, asker=_Asker(opener),
+                                 opener=opener is not None, now=now))
+    return None if found is None else _feed_found(found)
+
+
+def _feed_launch_seam(runtime, capability, code, now):
+    """The status feed's `_launch(paths, now)` (advserve worlds.rs `feed_launch`): the code's `_launch` the test set,
+    else `launch.start_due(paths, now, "--feed")` as the test patched it - unpatched, nothing is started."""
+    launch = (code.__dict__.get("_launch") if code is not None else None)
+    if callable(launch):
+        launch(runtime.paths, now)
+        return True
+    return _launch_seam(runtime, capability, code, "start_due", now, ["--feed"])["started"]
+
+
 def _register():
     from . import worlds
     worlds.SEAMS.setdefault("p4b4_launch", _launch_seam)
+    worlds.SEAMS.setdefault("p4b4_feed_launch", _feed_launch_seam)
 
 
 _register()

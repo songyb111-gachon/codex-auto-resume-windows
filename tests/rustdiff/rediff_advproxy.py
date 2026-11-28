@@ -47,7 +47,8 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/courier/address.py",
          "advanced/src/codex_auto_resume_advanced/courier/http.py",
          "advanced/src/codex_auto_resume_advanced/courier/channels.py",
-         "advanced/src/codex_auto_resume_advanced/courier/launch.py",
+         "advanced/src/codex_auto_resume_advanced/courier/launch.py", "advanced/src/codex_auto_resume_advanced/courier/feed.py",
+         "advanced/src/codex_auto_resume_advanced/engine/feed.py",
          # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
          "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (

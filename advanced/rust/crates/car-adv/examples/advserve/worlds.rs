@@ -495,6 +495,11 @@ pub fn make(
         }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
+        // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
+        "status_feed" => Box::new(car_adv::engine::feed::StatusFeed::new(
+            paths.clone(),
+            feed_launch(session, &definition.id),
+        )),
         // seat proxy4a: every hand of window_anchor asked of the test (worlds_proxy4a.rs)
         "window_anchor" => Box::new(crate::worlds_proxy4a::anchor_world(
             paths,
@@ -836,4 +841,18 @@ pub fn button_world(
                 .unwrap_or(0.0)
         })),
     )
+}
+
+/// The status feed's `_launch(paths, now)` (seat proxy4b4): asked of the test (advproxy seam `p4b4_feed_launch`) - the
+/// code's `_launch` it set, else `launch.start_due(paths, now, "--feed")` as it patched it; nothing is started here.
+fn feed_launch(session: i64, capability: &str) -> car_adv::engine::feed::Launch {
+    let asker = Asker {
+        session,
+        capability: capability.to_owned(),
+    };
+    Arc::new(move |_paths: &Paths, now: f64| {
+        asker
+            .ask("p4b4_feed_launch", vec![Value::Float(now)])
+            .is_ok_and(|found| matches!(found, Value::Bool(true)))
+    })
 }
