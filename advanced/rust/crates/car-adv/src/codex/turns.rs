@@ -79,23 +79,10 @@ pub fn unavailable(reason: &str) -> Failure {
     Failure::Unavailable(reason.to_owned())
 }
 
-/// `str.isalpha()` of a whole text: every code point a letter of Python's Unicode database, and at least one.
+/// `str.isalpha()` of a whole text: every code point a letter of Python's Unicode database, and at least one
+/// (car-machine's, the one table both editions read).
 pub fn is_alpha(text: &str) -> bool {
-    !text.is_empty()
-        && text.chars().all(|c| {
-            let point = c as u32;
-            super::alpha_gen::ALPHA
-                .binary_search_by(|&(low, high)| {
-                    if point < low {
-                        std::cmp::Ordering::Greater
-                    } else if point > high {
-                        std::cmp::Ordering::Less
-                    } else {
-                        std::cmp::Ordering::Equal
-                    }
-                })
-                .is_ok()
-        })
+    car_machine::pytext::is_alpha(text)
 }
 
 /// A shared handle on car-policy's `Os` (car-codex's `PolicyOs` in the product).

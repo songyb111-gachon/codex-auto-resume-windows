@@ -4,7 +4,8 @@
 
 `str.isalpha()` (codex/turns.py's item kinds, codex/sessions.py's words) is true of the letters of Python's Unicode
 database (Lm, Lt, Lu, Ll, Lo), which is not Rust's `char::is_alphabetic` (that takes Nl and Other_Alphabetic too).
-The table is the code points it is true of, as inclusive ranges, written to car-adv/src/codex/alpha_gen.rs. The
+The table is the code points it is true of, as inclusive ranges, written to car-machine/src/alpha_gen.rs (one table for
+both editions: car-machine's `pytext::is_alpha`, which car-adv's turns and fleet and car-watcher's launcher read). The
 Python that makes it is the one the product ships (build/make_release.py PYTHON_VERSION, 3.14.10: Unicode 16.0.0): the script
 runs itself under the bundled runtime (productpy.py), the file says which Python and `unicodedata` made it, and --check
 refuses a file made by any other. diffs_advcodex_readers asks both sides.
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # the embeddable runti
 import productpy  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-TARGET = ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "codex" / "alpha_gen.rs"
+TARGET = ROOT / "rust" / "crates" / "car-machine" / "src" / "alpha_gen.rs"
 
 
 def ranges(points):

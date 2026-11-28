@@ -14,6 +14,8 @@ pub mod pybytes;
 pub mod pyfile;
 pub mod pytext;
 #[rustfmt::skip]
+mod alpha_gen;
+#[rustfmt::skip]
 mod pytext_tables;
 pub mod pyval;
 pub mod stack;
