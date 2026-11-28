@@ -31,9 +31,11 @@ fn float_of(value: &Value) -> Result<f64, Failure> {
 
 pub fn run(op: &str, args: &[Value]) -> Result<Value, Failure> {
     match op {
-        "proxy4a.chat.paused_by_stop" => chat::paused_by_stop(arg(args, 0)?, &list_of(arg(args, 1)?)?)
-            .map(Value::Bool)
-            .map_err(raised),
+        "proxy4a.chat.paused_by_stop" => {
+            chat::paused_by_stop(arg(args, 0)?, &list_of(arg(args, 1)?)?)
+                .map(Value::Bool)
+                .map_err(raised)
+        }
         "proxy4a.chat.handed" => chat::handed(arg(args, 0)?)
             .map(|found| found.unwrap_or(Value::Null))
             .map_err(raised),

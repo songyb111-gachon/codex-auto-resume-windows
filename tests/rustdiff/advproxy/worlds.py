@@ -44,6 +44,9 @@ class RustCode:
     def __getattr__(self, name):
         if name.startswith("__"):
             raise AttributeError(name)
+        if name in self.PRIVATE.get(self.capability, ()):
+            # the reference's private memory a test reads (seat proxy4a2): car-adv's test seam, read at each look
+            return self._runtime._call("code_call", self.capability, name, [])
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
@@ -52,6 +55,9 @@ class RustCode:
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     METHODS = {"usage_pause": ("notices", "holding")}
+    # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
+    # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
+    PRIVATE = {"window_anchor": ("_pending",)}
 
 
 def _module(capability):
@@ -147,6 +153,13 @@ def _session_error(error):
 def _open(runtime, capability, code, named):
     module = _module(capability)
     from codex_auto_resume_advanced.codex import protocol
+    # seat proxy4a2: usage_meter's own `_session()` where the test set one (the reference's `_read`)
+    own = _set(code, "_session") if capability == "usage_meter" else None
+    if own is not None:
+        try:
+            return _keep(runtime, own())
+        except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
+            return _session_error(error)
     try:
         return _keep(runtime, getattr(module, "Session", protocol.Session)(module.inuse.backend(runtime.paths),
                                                                              capability=named))
@@ -161,6 +174,13 @@ def _object(runtime, capability, code, number, method, arguments):
     try:
         if method == "__exit__":
             return found.__exit__(None, None, None)
+        if method == "call":
+            # seat proxy4a2: a session's `call` whole - its own where it has one, else the reference Session's
+            # `receive(method, submit(method, params), params)`
+            method_name, params = arguments[0], arguments[1]
+            if callable(getattr(found, "call", None)):
+                return plain(found.call(method_name, params))
+            return plain(found.receive(method_name, found.submit(method_name, params), params))
         if method in ("submit", "receive"):
             method_name, *rest = arguments
             rest = [each for each in rest]
@@ -292,6 +312,15 @@ def _clock(runtime, capability, code):
 def _turn_in_progress(runtime, capability, code, thread):
     return _module(capability).turn_in_progress(runtime.paths, thread)
 
+
+def _app_running(runtime, capability, code):
+    """usage_meter's `_app_running()` where the test set one: `is True`, as the reference's `_running`; None where it
+    set none (car-adv's backend look decides then)."""
+    found = _set(code, "_app_running")
+    return None if found is None else found() is True
+
+
+SEAMS["app_running"] = _app_running
 
 SEAMS.update({"session": _session, "look": _look, "goal_read": _goal_read, "m2b": _m2b, "clock": _clock,
               "turn_in_progress": _turn_in_progress})

@@ -133,6 +133,17 @@ GREEN = {
     "test_advanced_usagestop_carry.py": "proxy4a (usage_pause and reset_message through their worlds; chat op)",
     "test_advanced_reset_watch.py": "proxy4a (resetwatch's steps car-adv's; a test's Watch car-adv's over its state)",
     "test_advanced_window_anchor_quiet.py": "proxy4a (the asked world; core's errand guard the test's, main.rs `run`)",
+    # proxy4a2 (the continuation of proxy4a): three more codes a test makes, codex.turns and codex.lineage over the
+    # test's own Codex home, the wrap-up's words, and keep_going's looks asked (advserve ops_proxy4a.rs, worlds.rs)
+    "test_advanced_other_sessions.py": "proxy4a2 (OtherSessions(None) car-adv's: its P18 and P16 hooks, ops_proxy4a.rs)",
+    "test_advanced_queue_for_open.py": "proxy4a2 (QueueForOpen(None) car-adv's, no goals readable)",
+    "test_advanced_pace.py": "proxy4a2 (analytics.pace car-adv's: op proxy4a.analytics.pace)",
+    "test_advanced_keep_going.py": "proxy4a2 (keep_going's looks asked of the test, as empty_response's; keepgoing.allowed op)",
+    "test_advanced_subagent.py": "proxy4a2 (subagent_parent's children read by car-adv's codex::lineage over the test's home)",
+    "test_advanced_package_engine_kept.py": "proxy4a2 (the pipe's own Popen beside a test's patch of it; arming.why an attribute)",
+    "test_advanced_codex_reads.py": "proxy4a2 (codex.turns Turns and codex.lineage Lineage car-adv's over the test's home)",
+    "test_advanced_split_turns.py": "proxy4a2 (codex.turns Turns car-adv's; keep_going's looks asked)",
+    "test_advanced_wordings.py": "proxy4a2 (wrapwords' check_custom and render car-adv's: op proxy4a.wrapwords.*)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -205,8 +216,20 @@ RUN_WAITS = {
     "test_advanced_usage_meter_skips.py": ("S7.2d", "makes `usage.UsageMeter(...)` itself and patches `usage.inuse` "
                                            "and `UsageMeter._read`: the class's forwarder (with its world asked of "
                                            "the test) waits - THROUGH does not make it car-adv's"),
+    "test_advanced_meter_skip_wait.py": ("S7.2d", "its MeterCase makes `usage.UsageMeter(paths)` itself (the reference's "
+                                         "class): both lanes pass, but its only calls are inuse.tell/forget's - a "
+                                         "hollow green until the class's forwarder"),
     "test_advanced_meter_engine_elsewhere.py": ("S7.2d", "makes `usage.UsageMeter(paths)` itself (its pairing look "
                                                 "beside a plug the test made): the class's forwarder waits"),
+    # proxy4a2's --run (bundled 3.14.10)
+    "test_advanced_matrix_stop_reset.py": ("S7.3a", "its rust lane ran past 50 minutes (the reference lane's 17) and was "
+                                           "stopped: not run to its end here; it also calls control.resets' add and "
+                                           "cancel by name (S7.3a's card rows)"),
+    "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
+                                  "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
+                                  "not traced"),
+    "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
+                                        "P13 reaches no code; a refusing world for StopFlag first"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -300,7 +323,10 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
         if debug:
             environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "advanced" / "rust" / "target" / "debug" / "examples"
                                                        / "advserve.exe")
-    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src"]
+    # core's tests folder last (seat proxy4a2): the advanced suite runs in one process on CI, where an earlier file's
+    # advancedcase has put it on the path by the time a file that imports core's test modules without it loads
+    # (test_advanced_running_since_boot); one file alone needs it too. Both lanes get the same path.
+    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",

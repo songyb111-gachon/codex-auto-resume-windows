@@ -347,11 +347,9 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
         }
         // `resetmessage.handed(rule)`: what core is handed of one message, or None
         "proxy4a.resetmessage.handed" => match nth(args, 0) {
-            Value::Object(rule) => {
-                car_adv::engine::resetmessage::handed(&rule)
-                    .map(|found| found.unwrap_or(Value::Null))
-                    .map_err(Fault::class)
-            }
+            Value::Object(rule) => car_adv::engine::resetmessage::handed(&rule)
+                .map(|found| found.unwrap_or(Value::Null))
+                .map_err(Fault::class),
             _ => Err(Fault::class("TypeError")),
         },
         // `chat.paused_by_stop(row, stops)`
@@ -444,7 +442,8 @@ fn turn_value(turn: car_adv::codex::turns::Turn) -> Value {
         .into_iter()
         .map(|(kind, count)| Value::Array(vec![text(&kind), Value::Int(count.into())]))
         .collect();
-    let ordinal = car_machine::json::Int::parse(&turn.ordinal.to_string()).map_or(Value::Null, Value::Int);
+    let ordinal =
+        car_machine::json::Int::parse(&turn.ordinal.to_string()).map_or(Value::Null, Value::Int);
     object([
         ("turn_id", text(&turn.turn_id)),
         ("status", text(&turn.status)),
@@ -476,13 +475,17 @@ fn turns_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
         "latest" => turns_read(reader.latest(&nth(args, 1)), |found| {
             found.map_or(Value::Null, turn_value)
         }),
-        "turn_code" => turns_read(reader.turn_code(&nth(args, 1), &nth(args, 2)), |found| found),
+        "turn_code" => turns_read(reader.turn_code(&nth(args, 1), &nth(args, 2)), |found| {
+            found
+        }),
         "status" => turns_read(reader.status(&nth(args, 1), &nth(args, 2)), |found| {
             found.map_or(Value::Null, |each| text(&each))
         }),
         "recent" => {
             let since = match nth(args, 1) {
-                Value::Int(whole) => whole.as_i64().ok_or_else(|| Fault::class("OverflowError"))?,
+                Value::Int(whole) => whole
+                    .as_i64()
+                    .ok_or_else(|| Fault::class("OverflowError"))?,
                 _ => return Err(Fault::class("TypeError")),
             };
             turns_read(reader.recent(since), texts)
@@ -545,8 +548,7 @@ fn wrapwords_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
     }
     let directory = word(&nth(args, 0)).unwrap_or_default().to_owned();
     let current = word(&nth(args, 1)).unwrap_or("en").to_owned();
-    let catalogs =
-        car_adv::statement::Catalogs::new(&directory, Box::new(move || current.clone()));
+    let catalogs = car_adv::statement::Catalogs::new(&directory, Box::new(move || current.clone()));
     let words = Words {
         catalogs: &catalogs,
         clock: &car_platform::localclock::Crt,

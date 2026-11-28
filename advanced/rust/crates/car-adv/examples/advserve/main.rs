@@ -817,6 +817,16 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
+                // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
+                if word(&method) == Some("_pending") {
+                    let anchor = code
+                        .as_any()
+                        .and_then(|any| any.downcast_mut::<car_adv::engine::anchor::WindowAnchor>())
+                        .ok_or_else(|| {
+                            Fault::new("AttributeError", "no such method of this code")
+                        })?;
+                    return Ok(anchor.pending_seen().unwrap_or(Value::Null));
+                }
                 let stop = code
                     .as_any()
                     .and_then(|any| any.downcast_mut::<car_adv::engine::usagestop::UsageStop>())

@@ -1638,6 +1638,21 @@ impl WindowAnchor {
         lock(&self.inner.memory)
     }
 
+    /// **Test seam** (seat proxy4a2; the product never calls it): the occasion held between its two reads, as the
+    /// reference's `code._pending` dict (`why`, `occurrence`, `first`, and `tokens` where a verify read set them) - or
+    /// None. What a harness reads where a test reads the reference's private memory.
+    pub fn pending_seen(&self) -> Option<Value> {
+        let pending = self.memory().pending.clone()?;
+        let mut map = car_machine::json::Map::new();
+        map.insert("why".into(), word(pending.why));
+        map.insert("occurrence".into(), Value::Int(pending.occurrence.into()));
+        map.insert("first".into(), pending.first);
+        if let Some(tokens) = pending.tokens {
+            map.insert("tokens".into(), tokens);
+        }
+        Some(Value::Object(map))
+    }
+
     fn bound(&self) -> Answer<Bound> {
         lock(&self.inner.bound)
             .clone()
@@ -2570,6 +2585,11 @@ impl Code for WindowAnchor {
     fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Result<(), Raised>> {
         self.bind_to(Bound::of(binding));
         Some(Ok(()))
+    }
+
+    /// The code itself, for a harness's test seam (`pending_seen`).
+    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
     }
 
     fn tick(&mut self, _view: &dyn View) -> Spoke {

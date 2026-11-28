@@ -301,6 +301,12 @@ impl Channel for AskObject {
             ],
         ))
     }
+    /// `session.call(method, params)` asked whole (seat proxy4a2): the reference's code calls `call`, which a test's own
+    /// session may have alone (test_advanced_usage's `Session`); advproxy answers a session with none as its
+    /// `receive(method, submit(method, params), params)`, which is the reference Session's own `call`.
+    fn call(&mut self, method: &str, params: Option<Value>) -> Result<Value, SessionError> {
+        session_answer(self.asked("call", vec![text(method), params.unwrap_or(Value::Null)]))
+    }
     fn drain_events(&mut self) -> Vec<Value> {
         match self.asked("drain_events", Vec::new()) {
             Ok(Value::Array(items)) => items,
@@ -436,7 +442,21 @@ pub fn make(
 ) -> Option<Option<Box<dyn Code>>> {
     let world = || usage_world(session, &definition.id, catalogs);
     let made: Box<dyn Code> = match definition.id.as_str() {
-        "usage_meter" => Box::new(usage::UsageMeter::new(paths.clone(), world())),
+        "usage_meter" => {
+            let meter = usage::UsageMeter::new(paths.clone(), world());
+            // seat proxy4a2: the test's `code._app_running`, asked at each look (None where it set none)
+            let asker = Asker {
+                session,
+                capability: definition.id.clone(),
+            };
+            meter.set_app_running(Some(Arc::new(move || {
+                match asker.ask("app_running", Vec::new()) {
+                    Ok(Value::Bool(found)) => Some(found),
+                    _ => None,
+                }
+            })));
+            Box::new(meter)
+        }
         "usage_wrap_up" => Box::new(usage::UsageWrapUp::new(paths.clone(), world())),
         "usage_pause" => Box::new(usagestop::UsageStop::new(paths.clone(), world())),
         "reset_message" => Box::new(resetmessage::ResetMessage::new(paths.clone(), world().open)),
@@ -444,6 +464,14 @@ pub fn make(
             return Some(car_adv::engine::emptyreply::make_with(
                 paths,
                 look_world(session, &definition.id, catalogs),
+            ));
+        }
+        // seat proxy4a2: the failed turn's items read of the Codex home the test told (its `plug.codex(...)`, kept in
+        // car-adv's registry by advproxy's `inuse.tell`) - nothing where none was told, as the reference's `_items`
+        "unknown_failure_budget" => {
+            return Some(car_adv::engine::admitted::make_unknown_failure_budget_with(
+                paths,
+                told_items(&paths.home),
             ));
         }
         // seat proxy4a2: keep_going's looks are empty_response's (its Codex home, turns and plan), asked of the test
@@ -611,6 +639,32 @@ impl Looks for AskLooks {
             _ => Ok(Vec::new()),
         }
     }
+}
+
+/// unknown_failure_budget's one seam (seat proxy4a2): `LocalSource(told home).turn_item_counts(thread, turn)` of the
+/// Codex home the watcher told for `home` (car-adv `inuse::told`), counts only; None where none was told, where either
+/// id is no text, or where the read fails (the reference's `except Exception: return None`).
+pub fn told_items(home: &str) -> car_adv::engine::admitted::Items {
+    let home = home.to_owned();
+    Arc::new(move |thread: &Value, turn: &Value| {
+        let Some((_, codex_home)) = car_adv::codex::inuse::told(Some(&home)) else {
+            return Value::Null;
+        };
+        let (Some(thread), Some(turn)) = (word(thread), word(turn)) else {
+            return Value::Null;
+        };
+        let Ok(source) = car_codex::source::LocalSource::new(
+            car_adv::control::resets::codex_os(),
+            &codex_home,
+            None,
+        ) else {
+            return Value::Null;
+        };
+        match source.turn_item_counts(thread, turn) {
+            Ok(Some(counts)) => Value::Object(counts),
+            _ => Value::Null,
+        }
+    })
 }
 
 /// empty_response's and subagent_parent's world: their looks and the catalogs' words.

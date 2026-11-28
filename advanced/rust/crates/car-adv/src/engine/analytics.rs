@@ -57,6 +57,10 @@ fn round1(value: f64) -> f64 {
 /// `pace(samples, row, now)`: one usage window's share now, the change over the last hour, and when it would be full
 /// at this pace (`eta`) - given only with enough samples, a rising slope, and an answer before the window resets.
 pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static str> {
+    // `row.get(...)` of a row that is no dict raises AttributeError (matched since seat proxy4a2)
+    if !matches!(row, Value::Object(_)) {
+        return Err("AttributeError");
+    }
     let used = field(row, "used_percent").clone();
     let reset = field(row, "reset_at").clone();
     let mut found = Map::new();
@@ -77,6 +81,10 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
     }
     let mut points: Vec<(f64, f64)> = Vec::new();
     for sample in samples {
+        // `sample.get("bucket")` of a sample that is no dict raises AttributeError (seat proxy4a2: it was skipped)
+        if !matches!(sample, Value::Object(_)) {
+            return Err("AttributeError");
+        }
         if !car_store::value::py_eq(field(sample, "bucket"), field(row, "bucket"))
             || !car_store::value::py_eq(field(sample, "minutes"), field(row, "minutes"))
         {
@@ -104,6 +112,11 @@ pub fn pace(samples: &[Value], row: &Value, now: f64) -> Result<Value, &'static 
         };
         let share = match share {
             Value::Bool(flag) => f64::from(u8::from(*flag)),
+            // `float(text)`: the number a text says (its spaces stripped), else ValueError (seat proxy4a2: TypeError)
+            Value::Str(text) => car_machine::pytext::py_str(&Value::Str(text.clone()))
+                .trim()
+                .parse::<f64>()
+                .map_err(|_| "ValueError")?,
             other => number(other).ok_or("TypeError")?,
         };
         points.push((at, share));
