@@ -124,11 +124,9 @@ RUN_WAITS = {
     "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
                                               "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
                                               "recorded_has_passed differs - trace it against the reference"),
-    "test_advanced_hook_claim.py": ("P11 host", "P11 (`claim_ledger`) runs on core's own SQLite connection, in "
-                                    "core's process: the integrated host (S7.3d), not a second process"),
-    "test_advanced_ledger.py": ("P11 host", "the claim ledger on core's connection (`state._open`, `claim`)"),
-    "test_advanced_state.py": ("P11 host", "AttachTests and RecordTests attach the file to core's connection "
-                               "(`state._open`); the other 61 tests are green through the proxy"),
+    "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
+    "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
+    "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
     "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
     "test_advanced_surfaces.py": ("S7.3a", "29 of 34 equal; the one-shot bridge's two (core's controlcli stub), "
@@ -136,12 +134,10 @@ RUN_WAITS = {
                                   "cannot see) and two ResetBridgeTests that patch control.sendnow.wake"),
     "test_advanced_watch_log.py": ("S7.3a", "18 of 20 equal; the two patch runtime.state.journal/arming to raise on the "
                                    "state proxy, which watchlog's own reads in car-adv do not consult (`faults`)"),
-    "test_advanced_keep_on.py": ("S7.3a", "the send-again and reinstall tests drive core's engine and the claim (P11 host)"),
+    "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
     # and rows now reach advserve and core's engine proxy; what differs is named, not traced yet.
-    "test_advanced_rows.py": ("S4.2 proxy", "2 of 19 differ (CompactingTests once compacted and continued; KindTests "
-                              "the status carries them): rows handed a Store and a LocalSource of the test's own stay "
-                              "the reference's, by design; trace the two through core's engine proxy"),
+    "test_advanced_rows.py": ('S4.2 proxy', "17 of 19 equal; KindTests patches surfaces' private `_listed` and `_source` (car-adv's surfaces do not consult them); CompactingTests.test_once_compacted_and_continued_it_is_not differs - not traced"),
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
