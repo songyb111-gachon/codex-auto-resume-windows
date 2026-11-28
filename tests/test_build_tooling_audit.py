@@ -121,8 +121,10 @@ class TagOnMainTests(unittest.TestCase):
         self.assertIn("exit 1", self.step)
 
     def test_it_comes_before_anything_is_built(self):
-        self.assertLess(self.build.index("Refuse a tag that is not on main"),
-                        self.build.index("make_release.py"))
+        # v0.6.27: the first thing built is the Rust toolchain's and workspaces', then the archives (rust_release.py).
+        refuse = self.build.index("Refuse a tag that is not on main")
+        for built in ("rustup toolchain install", "cargo build", "make_gui.ps1", "rust_release.py"):
+            self.assertLess(refuse, self.build.index(built), built)
         self.assertIn("fetch-depth: 0", self.build[:self.build.index("Refuse a tag that is not on main")])
 
 

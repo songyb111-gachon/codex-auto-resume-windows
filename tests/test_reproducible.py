@@ -491,15 +491,16 @@ class BuildScriptTests(unittest.TestCase):
         self.assertLess(check, archive)
 
     def test_the_release_build_proves_both_editions_executables_twice(self):
-        """Each edition builds its own window, so each is built twice and compared: two
-        executables, known by folder as well as name, since the two windows share one."""
+        """Each edition builds its own window, so each is built twice and compared: three
+        executables - the two windows and the watcher host the standard run builds (v0.6.27) - known by
+        folder as well as name, since the two windows share one."""
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         start = workflow.index("- name: Build each edition's settings window")
         steps = workflow[start:workflow.index("- name: Build the release archive")]
         self.assertEqual(steps.count("./build/make_gui.ps1 -Edition advanced"), 2, "built once, then again")
         self.assertEqual(len(re.findall(r"\./build/make_gui\.ps1(?! -Edition)", steps)), 2)
         self.assertIn("Get-ChildItem build/advanced -Filter *.exe", steps)
-        self.assertIn("if ($first.Count -ne 2)", steps)
+        self.assertIn("if ($first.Count -ne 3)", steps)
         self.assertIn('"$($exe.Directory.Name)/$($exe.Name)"', steps)
 
 

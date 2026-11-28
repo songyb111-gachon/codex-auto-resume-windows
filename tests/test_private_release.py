@@ -26,6 +26,9 @@ import tempfile
 import unittest
 import unittest.mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workflow_conditions  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 PUBLIC = "songyb111-gachon/codex-auto-resume-windows"
@@ -226,13 +229,12 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
         """The `if` as the runner reads it, for the four cases a run can be in."""
         step = _step(self.jobs["publish"], "Attest the archives")
         condition = re.search(r"if: \$\{\{ (.*) \}\}", step).group(1)
-        python = condition.replace("github.event.repository.private != true", "(private is not True)") \
-                          .replace("vars.ATTEST_PRIVATE == 'true'", "(variable == 'true')") \
-                          .replace("||", " or ")
+        # Read by tests/workflow_conditions.py, not run as code (test_listing_scan: no code file may call eval).
         for private, variable, attests in ((False, "", True), (False, "false", True), (True, "", False),
                                            (True, "false", False), (True, "true", True)):
             with self.subTest(private=private, variable=variable):
-                self.assertEqual(eval(python, {}, {"private": private, "variable": variable}), attests)
+                values = {"github.event.repository.private": private, "vars.ATTEST_PRIVATE": variable}
+                self.assertEqual(workflow_conditions.evaluate(condition, values), attests)
         # The step that says it did not attest runs exactly when that one does not.
         said = _step(self.jobs["publish"], "Say when the release goes out without build provenance")
         self.assertIn("if: ${{ github.event.repository.private == true && vars.ATTEST_PRIVATE != 'true' }}", said)
@@ -284,14 +286,18 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                     self.assertTrue(rest == "" or rest.startswith("&&"), condition)
 
     def test_the_test_workflows_do_not_run_the_suite_in_the_private_repository_twice(self):
-        # release.yml runs the suite in its own `test` jobs before it builds; test.yml and rust.yml are the public
-        # repository's CI.
+        # test.yml and rust.yml are the public repository's CI. The owner, 2026-11-28 (DECISIONS.md "Audit draft
+        # answers and the private release run"): release.yml's suite runs in the public repository only, and a private
+        # run builds and checks without it - by the repository's own `private`, as the attestation reads it, never by
+        # a slug (tests/test_release_rust_payload.py evaluates both conditions).
         for name in ("test.yml", "rust.yml"):
             for job, block in _jobs(name).items():
                 with self.subTest(workflow=name, job=job):
                     self.assertIn(GUARD, _condition(block))
-        self.assertIsNone(_condition(_jobs("release.yml")["test"]))
-        self.assertIsNone(_condition(_jobs("release.yml")["build"]))
+        self.assertEqual(_condition(_jobs("release.yml")["test"]), "${{ github.event.repository.private != true }}")
+        self.assertEqual(_condition(_jobs("release.yml")["build"]),
+                         "${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' "
+                         "&& github.event.repository.private == true)) }}")
 
 
 class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCase):

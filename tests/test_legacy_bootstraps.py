@@ -265,8 +265,10 @@ class CommandLineTests(unittest.TestCase):
 
     def test_the_release_runs_it_on_what_it_built_before_keeping_anything(self):
         text = WORKFLOW.read_text(encoding="utf-8")
-        step = text.index("run: python build/legacy_bootstraps.py")
-        self.assertLess(text.index("run: python build/make_release.py"), step)
+        # v0.6.27: the release builds the Rust payload, and its archives are what every published bootstrap is held to
+        # (build/rust_legacy_bootstraps.py runs this module's checks on them).
+        step = text.index("run: python build/rust_legacy_bootstraps.py")
+        self.assertLess(text.index("run: python build/rust_release.py"), step)
         self.assertLess(step, text.index("Keep the archives even when nothing is published"))
         self.assertIn("fetch-depth: 0", text[:step])
 
