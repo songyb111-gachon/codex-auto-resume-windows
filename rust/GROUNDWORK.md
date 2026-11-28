@@ -5388,3 +5388,59 @@ files the new probes read).
   S7.3a's modules. The tests patch the module constants by name: `Timing`'s fields are the ones they patch.
 * S7.3a: `Raised::class()` of what these probes let out includes AttributeError, TypeError, RecursionError,
   TurnsUnavailable (MGAVE/MTOK only where not caught), as the reference's.
+
+## Seat S7.3d: the advanced edition's entry points (branch `car-v0627-s73d`, 2026-11-28)
+
+P7-DESIGN "S7.3d", table 2.2 (car-adv-bin, car-adv-host, the packaging lines), the owner's Q1 (a), Q3 (c), Q6 (a). Step 0:
+`car-v0627-s74b` (fa6425996) merged with `--no-ff` (`d7ae20276`), both sides kept (GROUNDWORK's S7.4b section after
+Integration 12). The engine-critical parts first, as the brief ordered.
+
+### Done
+
+* **The plug factory takes the home** (`101e50fb9`). The reference makes a plug per home (`edition.plug(paths)` ->
+  `edition.load(paths)` -> `plug.create(paths)`), so car-watcher's `Factory` and car-host's are `fn(&Paths) -> Guarded`
+  (car-host's is car-watcher's type; the standard edition's is `car_watcher::api::null`). `SharedPlug::get(&paths)` makes
+  the one plug with the first home asked (one process runs one home); the launcher's P13 questions make it from
+  `Paths(home)` and answer NULL's word, making nothing, where no paths can be made. No advanced name in either crate.
+* **car-bin's Machine has the edition's plug** (`Plugs`: one per home for the process's life, the factory's); `Control`s
+  of the CLI, the bridge and the MCP server take it; `main_for(roles, factory)` is an edition's main (`main_with(roles)` is
+  the standard one's); `_told_off` (`disable <thread>`) and `_edition_changed` (`install --edition-from`) ask the plug as
+  the reference does (a damaged plug refuses the change; the standard edition answers as before). Standard input is no
+  longer held locked for the process's life (a role may read it on a thread of its own).
+* **car-adv `product`** (new, the integration's own files):
+  `product::plug` = `edition.load(paths)`: NULL where `app\src\codex_auto_resume_advanced\__init__.py` is not the first
+  `__init__` (the archive's stub carries it), API mismatch, a factory that panics or makes no advanced plug -> DamagedPlug;
+  `options(paths, project_root)` = `Runtime(paths)`'s defaults (the shipped registry with `on_an_installation` read off
+  `<home>\runtime\python.exe`, `time.time`, `policy.read` over `policy_reader` = `windows_reader` on car-platform's
+  registry, no view/measured/live handed so the Edges' defaults are read, the package's `locales` in `l10n.current()`,
+  `SystemEdges`, the make table with live worlds, `SystemTokens`, `autocheck.tend` over car-codex's Platform);
+  `edges::SystemEdges` (compat views over the installation's data and home, `compatdata.table_for` with
+  `this_product(config.version())`, `autocheck.results_for`, `runtime.SENDING`, `hookplugin.follow_real` with
+  `inuse.home` - skipped where the home raises, as arming's `try` -, `powertasks.follow`, `account.forget_real` and
+  `usage.previews` on a state of their own over the same home, `usage.touched/order_problem`, wrapwords);
+  `hook::LiveHands` (`Hands.live`); `courier::SystemWorld` and `CoreLayer` (`remote.control(paths)`: pending rows,
+  `status_document`, set_enabled, cancel, release, watcher_running; a legacy store's missing reads raise AttributeError as
+  the reference's); `surfaces::world`/`install` (`e9ca02139`).
+* **car-adv-host** exports the six over `product::plug` (`export_core!(advanced_plug)`); its tests: the factory is
+  `edition.load` (NULL out of an installation, the advanced edition with the package beside `src`), the six before a start.
+* **car-adv-bin**: `main_for([courier, hook], product::plug)`; `roles::courier` = `courier::main::main_with(argv,
+  SystemWorld)`; `roles::hook` = `hook::handler::main(argv, stdin, stdout, None, Some(hands_for))`.
+* car-platform `network::fqdn()` (smtplib's EHLO name; GetComputerNameExW, nothing resolved).
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`; `core.build_rest` builds the advanced
+  core (car-adv-bin) for `diffs_advroles`.
+
+### The proof
+
+* `tests/rustdiff/diffs_advroles.py` (new): the built advanced core's `hook` and `courier` roles against the tag's
+  `hook.handler.main(argv)` and `courier.__main__.main(argv)` in a scratch profile, the same argv and stdin, the exit code
+  and standard output byte for byte (and standard error where the tag writes none): HookRoleDiff (6 argument lines, a
+  `--home` with no value, 16 inputs the handler passes before any hand - empty, blank, not JSON, not an object, no Stop,
+  a Stop after a block, `stop_hook_active` 1, over a megabyte, 5,000 levels of nesting), CourierRoleDiff (12 refused
+  lines, `--check` both orders), RoleTableDiff (the role words never reach the command line; `--version`, `--help` and an
+  unknown command answer as the standard core). No case reaches a live hand. `Ran 7 ... OK` on the bundled 3.14.10.
+* Unit tests: car-adv `product` (policy_reader against FakeRegistry: DWORD, SZ, MULTI_SZ up to the first empty string,
+  QWORD as OTHER, a key that cannot be opened is Unreadable, a hive that is no hive fails; `load`: no package -> NULL and the
+  factory never called, API mismatch, a panicking factory, a non-advanced plug -> FACTORY_FAILED; `installed`;
+  `multi_sz`), `product::edges` (SENDING's points, the wording edges, `order_values`), `product::surfaces` (`urlsafe` =
+  Python's urlsafe base64 without padding, 43 characters for 32 bytes; the pairing code), car-adv-host (the factory is
+  `edition.load`; the six before a start), car-bin `plugs_tests::one_plug_per_home`, car-watcher's shared-plug test.

@@ -594,3 +594,14 @@ add the edges (paused, an administrator's pause, a conversation or category off,
 damaged history, a second home and refused entries, every presence and registry-view shape, other languages, empty
 and fresh homes, a person's later turn, a record of an unknown home). Equal: the replies, the files, the state and
 every Host call with its arguments.
+
+## The advanced edition's entry points (seat S7.3d, `diffs_advroles.py`)
+
+The built advanced core (car-adv-bin's `codex-auto-resume.exe`, which `run.py --build` now builds with `core.build_rest`;
+`CODEX_AR_ADV_CORE_EXE` names another) is run as the Stop hook's launcher and the courier's starter run it - `hook --home
+<home>` and `courier --home <home> ...` - beside the tag's `hook.handler.main(argv)` and `courier.__main__.main(argv)`
+(`advref.run`, the tag's advanced lane) in one scratch profile, with the same argv and standard input; the exit code and
+standard output must be equal byte for byte. Only lines that pass before a live hand are run (argument refusals, inputs
+the handler drops, `--check`); `RoleTableDiff` holds that the role words never fall through to the command line and that
+the standard words answer as the standard core's (`rust/target/release/codex-auto-resume.exe`). The re-diff:
+`python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`.

@@ -2064,3 +2064,41 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
         engine_version: version.to_owned(),
     }
 }
+
+#[cfg(test)]
+mod plugs_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static MADE: AtomicUsize = AtomicUsize::new(0);
+
+    fn counting(_paths: &Paths) -> Guarded {
+        MADE.fetch_add(1, Ordering::SeqCst);
+        Guarded::null()
+    }
+
+    fn paths_of(home: &Path) -> Paths {
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(home.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        Paths::new(Some(&home.to_string_lossy()), "", &env, os).expect("paths")
+    }
+
+    /// `edition.plug(paths)`: loaded the first time a home is asked for, the same object every time after; another
+    /// home has its own.
+    #[test]
+    fn one_plug_per_home() {
+        let base = std::env::temp_dir().join(format!("car-bin-plugs-{}", std::process::id()));
+        let plugs = Plugs::new(counting);
+        let first = paths_of(&base.join("one"));
+        let a = plugs.get(&first);
+        let b = plugs.get(&first);
+        assert!(Arc::ptr_eq(&a, &b));
+        assert_eq!(MADE.load(Ordering::SeqCst), 1);
+        let other = plugs.get(&paths_of(&base.join("two")));
+        assert!(!Arc::ptr_eq(&a, &other));
+        assert_eq!(MADE.load(Ordering::SeqCst), 2);
+    }
+}
