@@ -35,7 +35,13 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/codex/swap.py", "advanced/src/codex_auto_resume_advanced/images.py",
          "advanced/src/codex_auto_resume_advanced/control/chat.py",
          "advanced/src/codex_auto_resume_advanced/control/earlycheck.py",
-         "advanced/src/codex_auto_resume_advanced/control/sendnow.py", "src/codex_auto_resume/codex/pairing.py"] + [
+         "advanced/src/codex_auto_resume_advanced/control/sendnow.py", "src/codex_auto_resume/codex/pairing.py",
+         # proxy4b2: the asked Codex home, measure.run's hands and the class-level state faults
+         "advanced/src/codex_auto_resume_advanced/codex/inuse.py", "src/codex_auto_resume/config.py",
+         "advanced/src/codex_auto_resume_advanced/measure.py", "advanced/src/codex_auto_resume_advanced/evidence.py",
+         "advanced/src/codex_auto_resume_advanced/codex/protocol.py",
+         "advanced/src/codex_auto_resume_advanced/watchlog.py", "advanced/src/codex_auto_resume_advanced/control/follow.py",
+         "src/codex_auto_resume/windows.py", "src/codex_auto_resume/win/inventory.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
              "markerfree")]
