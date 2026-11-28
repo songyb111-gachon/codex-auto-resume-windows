@@ -232,18 +232,26 @@ pub fn system_machine_for(factory: car_watcher::api::Factory) -> Machine {
     let project_root = crate::setup::project_root_of(&exe)
         .to_string_lossy()
         .into_owned();
-    // S6.2b4: Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`).
-    let host: Arc<dyn Host> = Arc::new(car_watcher::checkhost::WatcherHost::system(
-        Arc::new(car_control::host::SystemHost::new(&project_root)),
-        Arc::new(car_policy::plug::Guarded::null()),
-        &project_root,
-    ));
+    // S6.2b4: Diagnostics' check and Rescan's judge are the watcher's own rules (car-watcher `checkhost`), with the
+    // edition's plug of the home they are asked for (the same one the CLI's Controls take).
+    let plugs = Arc::new(crate::cli::Plugs::new(factory));
+    let for_host = Arc::clone(&plugs);
+    let host: Arc<dyn Host> = Arc::new(
+        car_watcher::checkhost::WatcherHost::system(
+            Arc::new(car_control::host::SystemHost::new(&project_root)),
+            Arc::new(car_policy::plug::Guarded::null()),
+            &project_root,
+        )
+        .with_plugs(Arc::new(move |paths: &car_config::Paths| {
+            for_host.get(paths)
+        })),
+    );
     Machine {
         host,
         outside: Arc::new(crate::seam::SystemOutside),
         project_root,
         env: Arc::new(|name: &str| std::env::var(name).ok()),
-        plugs: Arc::new(crate::cli::Plugs::new(factory)),
+        plugs,
     }
 }
 
