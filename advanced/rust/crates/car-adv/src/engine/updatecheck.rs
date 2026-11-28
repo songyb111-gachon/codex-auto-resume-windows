@@ -321,8 +321,10 @@ fn returncode(status: std::process::ExitStatus) -> i64 {
     status.code().map_or(-1, |code| i64::from(code as u32))
 }
 
-/// `process.communicate(timeout=seconds)`: (exit code, stdout, stderr), or the child back where it has not ended
-/// in time (its pipes still drained by threads of their own, as `communicate` after a TimeoutExpired would).
+/// `process.communicate(timeout=seconds)`: (exit code, stdout, stderr), or the child back where it has not ended in
+/// time (its pipes still drained by threads of their own, as `communicate` after a TimeoutExpired would). One limit
+/// covers the output and the exit (REVIEW-adv F3): a child that exited while one it started still holds its pipes has
+/// not ended.
 pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<Late>> {
     let reader = |stream: Option<Box<dyn Read + Send>>| {
         let kept = Arc::new(Mutex::new(Vec::new()));
@@ -352,29 +354,11 @@ pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<L
             .take()
             .map(|s| Box::new(s) as Box<dyn Read + Send>),
     );
-    let started = Instant::now();
-    loop {
-        match child.try_wait() {
-            Ok(Some(status)) => {
-                let code = returncode(status);
-                for handle in [out.1, err.1].into_iter().flatten() {
-                    let _ = handle.join();
-                }
-                let stdout = lock(&out.0).clone();
-                let stderr = lock(&err.0).clone();
-                return Ok((code, stdout, stderr));
-            }
-            Ok(None) if started.elapsed().as_secs_f64() < seconds => {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            _ => {
-                return Err(Box::new(Late {
-                    child,
-                    back: ReadBack { out, err },
-                }));
-            }
-        }
+    Late {
+        child,
+        back: ReadBack { out, err },
     }
+    .communicate(seconds)
 }
 
 type Drain = (Arc<Mutex<Vec<u8>>>, Option<std::thread::JoinHandle<()>>);
@@ -392,6 +376,43 @@ pub(crate) struct Late {
 pub(crate) struct ReadBack {
     out: Drain,
     err: Drain,
+}
+
+impl Late {
+    /// `communicate(timeout=seconds)` again (or the first time): the readers joined with the time left - stdout, then
+    /// stderr - then the exit waited for with what is left; the child back where either has not come in time.
+    pub(crate) fn communicate(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
+        let started = Instant::now();
+        let left = || seconds - started.elapsed().as_secs_f64();
+        for which in [0, 1] {
+            loop {
+                let pending = match which {
+                    0 => &self.back.out.1,
+                    _ => &self.back.err.1,
+                }
+                .as_ref()
+                .is_some_and(|handle| !handle.is_finished());
+                if !pending {
+                    break;
+                }
+                if left() <= 0.0 {
+                    return Err(Box::new(self));
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        }
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => {
+                    let code = returncode(status);
+                    let (stdout, stderr) = self.back.finish();
+                    return Ok((code, stdout, stderr));
+                }
+                Ok(None) if left() > 0.0 => std::thread::sleep(Duration::from_millis(20)),
+                _ => return Err(Box::new(self)),
+            }
+        }
+    }
 }
 
 impl ReadBack {

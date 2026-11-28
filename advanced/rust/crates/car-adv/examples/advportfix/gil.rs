@@ -122,7 +122,9 @@ pub fn plug(home: &Path) -> AdvancedPlug {
         live: None,
         catalogs: Catalogs::new(String::new(), Box::new(|| "en".to_owned())),
         edges: Box::new(NoEdges),
-        maker: Arc::new(|_: &CapabilityDef, _: &car_config::Paths| -> Option<Box<dyn Code>> { None }),
+        maker: Arc::new(
+            |_: &CapabilityDef, _: &car_config::Paths| -> Option<Box<dyn Code>> { None },
+        ),
         tokens: Arc::new(Counter(Mutex::new(0))),
         log: None,
         auto_check: None,
@@ -139,7 +141,10 @@ fn ceiling(hourly: i64, generation: &Value) -> Value {
         ("command", "advanced-ceiling".into()),
         (
             "argument",
-            object([("global_hourly", hourly.into()), ("generation", generation.clone())]),
+            object([
+                ("global_hourly", hourly.into()),
+                ("generation", generation.clone()),
+            ]),
         ),
     ])
 }
@@ -165,7 +170,8 @@ pub fn run(home: &Path) -> Value {
     let first = generation(&plug);
     let made = said(plug.surface(Surface::Bridge, &ceiling(5, &first)));
     let core = rusqlite::Connection::open(home.join("core.sqlite")).expect("core's connection");
-    core.busy_timeout(Duration::from_secs(10)).expect("core's timeout");
+    core.busy_timeout(Duration::from_secs(10))
+        .expect("core's timeout");
     let attached = plug
         .runtime()
         .enter(|runtime| runtime.state.attach(&core))
@@ -205,7 +211,12 @@ pub fn run(home: &Path) -> Value {
         ("claim", claimed),
         (
             "claim_came",
-            if waited < Duration::from_secs(2) { "at once" } else { "late" }.into(),
+            if waited < Duration::from_secs(2) {
+                "at once"
+            } else {
+                "late"
+            }
+            .into(),
         ),
         ("write", written),
         ("global_hourly", after),

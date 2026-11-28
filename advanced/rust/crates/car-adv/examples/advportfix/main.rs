@@ -6,6 +6,7 @@
 //! reads a real home, the registry or the network, and no window is shown.
 
 mod gil;
+mod runs;
 
 use std::io::{Read, Write};
 
@@ -22,6 +23,8 @@ fn text(value: Option<&Value>) -> String {
 fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
     match op {
         "gil" => Ok(gil::run(std::path::Path::new(&text(args.first())))),
+        "gh" => Ok(runs::gh(args.first().unwrap_or(&Value::Null))),
+        "finish" => Ok(runs::finish(args.first().unwrap_or(&Value::Null))),
         _ => Err("UnknownOp".into()),
     }
 }

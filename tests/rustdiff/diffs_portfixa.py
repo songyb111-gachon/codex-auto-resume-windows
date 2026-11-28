@@ -106,3 +106,101 @@ class PortFixAGilDiff(unittest.TestCase):
         self.assertEqual(actual, {"ok": expected})
         self.assertEqual(expected["claim_came"], "at once")
         self.assertEqual(expected["write"].get("generation"), 2)
+
+
+# ------------------------------------------------------------------------------------------ a2: one bound, exit and output
+# A child that exits at once while one it started holds the pipes for HOLD seconds (cmd /c start /b PING): the tag's
+# `communicate(timeout=)` bounds the output's end too. PING asks loopback only.
+HOLD = 8
+
+
+def system32(name: str) -> str:
+    import os
+    return str(Path(os.environ["SystemRoot"]) / "System32" / name)
+
+
+def held(seconds: int = HOLD) -> list:
+    return [system32("cmd.exe"), "/c", "start", "/b", system32("PING.EXE"), "-n", str(seconds + 1), "127.0.0.1"]
+
+
+def gh_cases() -> list:
+    """[argv, stdin (text or None), timeout, (the seconds that part the answer's time classes)]."""
+    return [
+        [[system32("cmd.exe"), "/c", "echo", "answered"], None, 5, [3]],
+        [[system32("cmd.exe"), "/c", "exit", "3"], None, 5, [3]],
+        [[system32("cmd.exe"), "/c", "exit", "-1"], None, 5, [3]],      # returncode: Windows' unsigned 4294967295
+        [[system32("cmd.exe"), "/c", "more"], "from stdin\r\n", 5, [3]],
+        [[system32("PING.EXE"), "-n", "6", "127.0.0.1"], None, 2, [3.5]],
+        [held(), None, 3, [5.5]],
+    ]
+
+
+def came(seconds: float, parts: list) -> int:
+    return sum(seconds >= part for part in parts)
+
+
+GH = r'''
+import json, os, sys, time
+from codex_auto_resume_advanced.report import github
+cases = json.loads(sys.argv[1])
+found = []
+for argv, stdin, timeout, parts in cases:
+    started = time.monotonic()
+    try:
+        code, out, err = github.run_process(argv, env=dict(os.environ), cwd=os.environ["SystemRoot"],
+                                            stdin=None if stdin is None else stdin.encode("utf-8"), timeout=timeout)
+        answer = {"code": code, "out": out, "err": err}
+    except Exception as exc:
+        answer = {"raised": type(exc).__name__}
+    answer["came"] = sum(time.monotonic() - started >= part for part in parts)
+    found.append(answer)
+print(json.dumps(found))
+'''
+
+FINISH = r'''
+import json, subprocess, sys, time
+from codex_auto_resume_advanced.engine import anchor
+cases = json.loads(sys.argv[1])
+found = []
+for argv, timeout, parts in cases:
+    started = time.monotonic()
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+    answer = anchor.finish_request(process, timeout=timeout)
+    answer["came"] = sum(time.monotonic() - started >= part for part in parts)
+    found.append(answer)
+print(json.dumps(found))
+'''
+
+
+def finish_cases() -> list:
+    """[argv, timeout, parts]: what finish_request answers, and when."""
+    return [
+        [[system32("cmd.exe"), "/c", "echo", "tokens"], 5, [3]],
+        [[system32("PING.EXE"), "-n", "6", "127.0.0.1"], 2, [3.5]],
+        [held(), 2, [5.5]],
+    ]
+
+
+class PortFixAGhDiff(unittest.TestCase):
+    """a2 (REVIEW-adv F3): the gh runner's one time limit covers gh's output as well as its exit."""
+
+    def test_the_runner_answers_as_communicate(self):
+        cases = gh_cases()
+        expected = reference(GH, json.dumps(cases))
+        actual = rust([["gh", case] for case in cases])
+        for case, want, got in zip(cases, expected, actual):
+            self.assertEqual(got, {"ok": want}, case)
+        self.assertEqual(expected[-1]["raised"], "GhTimeout")
+
+
+class PortFixAFinishDiff(unittest.TestCase):
+    """a2: the anchor's request (and the weekly check, which shares `communicate`) bounded the same way."""
+
+    def test_finish_request_answers_as_communicate(self):
+        cases = finish_cases()
+        expected = reference(FINISH, json.dumps(cases))
+        actual = rust([["finish", case] for case in cases])
+        for case, want, got in zip(cases, expected, actual):
+            self.assertEqual(got, {"ok": want}, case)
+        self.assertEqual(expected[-1]["end"], "timed_out")
