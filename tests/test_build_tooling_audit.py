@@ -113,8 +113,11 @@ class TagOnMainTests(unittest.TestCase):
         self.assertIn("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')", self.step)
 
     def test_the_tagged_commit_must_be_on_main(self):
-        self.assertIn("git fetch --no-tags origin main", self.step)
-        self.assertIn("git merge-base --is-ancestor HEAD FETCH_HEAD", self.step)
+        # main is the checkout's own origin/main (fetch-depth: 0 took every branch): a second fetch needs the token a
+        # private repository wants and the checkout does not leave (tests/test_private_release.py).
+        self.assertIn("git rev-parse --verify --quiet refs/remotes/origin/main", self.step)
+        self.assertIn('git merge-base --is-ancestor HEAD "$main"', self.step)
+        self.assertNotIn("git fetch", self.step)
         self.assertIn("exit 1", self.step)
 
     def test_it_comes_before_anything_is_built(self):

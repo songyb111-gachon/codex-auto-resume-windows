@@ -21,6 +21,8 @@ env:
 
 jobs:
   rust:
+    # Only in the public repository (the private one that builds the v0.6.27 pre-releases runs release.yml, not this).
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     runs-on: windows-latest
     timeout-minutes: 60
     strategy:
@@ -86,6 +88,7 @@ jobs:
         run: python rust/tools/check_groundwork.py
 
   rebuild:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     # The standard binaries do not depend on the advanced folder: build them from an archive with it and one without,
     # in two different folders, and compare the bytes (PLAN.md 1.1, the edition audit's check (e)).
     runs-on: windows-latest
@@ -103,6 +106,7 @@ jobs:
         run: bash advanced/rust/tools/check_rebuild.sh HEAD
 
   package:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     # The release check of the Rust payload (seat S8.2): both editions' archives and one-file Setup exes built from the
     # cargo build, the edition audit with (h), every published updater against them (and the v0.6.26 final's,
     # `--ref v0.6.26`, asked once among the tags), and the installer's proofs on scratch homes: install, the update

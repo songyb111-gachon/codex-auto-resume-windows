@@ -34,6 +34,14 @@ name: release
 # builds it from the archive it has just written; it is checked, audited, attested and published with the
 # archives, and the archives, their names and every bootstrap that takes them are what they were.
 #
+# Any repository (v0.6.27). The pre-releases of 0.6.27 are built and published by a PRIVATE repository's own run of this file, and the
+# final publishes everything in the public one, so nothing here names the repository it runs in: the release is created in
+# `github.repository` (GH_REPO below), the notes link to that release's own assets (release_notes.py --repository), and the checkout is
+# not asked for a second fetch, which a private repository would refuse without the token that is not left on disk. What is
+# built is the same either way - make_release.py, make_setup.py and the product read no repository from the run - so the
+# archives of one commit have one digest in both. Build provenance needs a public repository (or a plan that attests private
+# ones: the repository variable ATTEST_PRIVATE = true), so a private run publishes without it and says so in the run's summary.
+#
 # The split exists because the dispatch "dry run" was not one. Its build steps ran with
 # the workflow-wide contents: write and id-token: write, checkout left the token in
 # .git/config, and the three publish steps were gated only on github.ref being a tag - so
@@ -151,13 +159,16 @@ jobs:
       # A release is built from main, and a tag push publishes: a tag put on a dev commit would
       # publish a release of dev's tree, and a published version is never replaced. sync-ko
       # refuses the same way. A dispatch publishes nothing, so it may still build any ref.
+      #
+      # `origin/main` is what the checkout above fetched (fetch-depth: 0 takes every branch and tag), read here without
+      # another fetch: no token is left on disk, so a fetch would work in a public repository and fail in a private one.
       - name: Refuse a tag that is not on main
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --no-tags origin main
-          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+          main="$(git rev-parse --verify --quiet refs/remotes/origin/main)"             || { echo "::error::this repository has no main branch; a release is only ever built from main"; exit 1; }
+          if ! git merge-base --is-ancestor HEAD "$main"; then
             echo "::error::${GITHUB_REF_NAME} is on $(git rev-parse HEAD), which is not on main; a release is only ever built from main"
             exit 1
           fi
@@ -254,11 +265,14 @@ jobs:
 
       # release_notes.py refuses a body over 100,000 characters (its BODY_MAX) and exits 1: notes that long stop the
       # release here, before anything is published, not at GitHub's own refusal at 125,000.
+      #
+      # Its links to this release's own assets are to the repository this run is in (--repository), not to a fixed one.
       - name: Extract the release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          REPOSITORY: ${{ github.repository }}
         shell: pwsh
-        run: python build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md
+        run: python build/release_notes.py "$env:VERSION" --repository "$env:REPOSITORY" --output build/dist/release-notes.md
 
       # The release's title - "v<version> - <short title>" - is read from the first line of the entry
       # (build/release_notes.py --title fails when the entry has none), and travels with the notes.
@@ -465,7 +479,13 @@ jobs:
       # One attestation, naming both archives and both setup programs as its subjects: they come
       # from one run of one commit, and `gh attestation verify` on any of them finds it. One step,
       # so no file can be published unattested by a step that was skipped or left out.
+      #
+      # Attestations are for public repositories, and for private ones only on the plans that have them: a private run on
+      # any other plan would fail here, before the release exists. So it attests when the repository is public (every
+      # run of the public repository, as ever) or when the repository variable ATTEST_PRIVATE says its plan can; the step
+      # after this one says when it did not.
       - name: Attest the archives
+        if: ${{ github.event.repository.private != true || vars.ATTEST_PRIVATE == 'true' }}
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
@@ -473,6 +493,13 @@ jobs:
             ${{ env.ADVANCED_ZIP }}
             ${{ env.STANDARD_SETUP }}
             ${{ env.ADVANCED_SETUP }}
+
+      - name: Say when the release goes out without build provenance
+        if: ${{ github.event.repository.private == true && vars.ATTEST_PRIVATE != 'true' }}
+        shell: bash
+        run: |
+          echo "::notice::${GH_REPO} is private and ATTEST_PRIVATE is not 'true': v${VERSION} is published without build provenance. The files carry their SHA-256 and are the same bytes a public build of this commit makes."
+          echo "v${VERSION} was published without build provenance: ${GH_REPO} is private." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the GitHub release
         env:
