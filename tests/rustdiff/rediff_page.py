@@ -18,9 +18,11 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -60,17 +62,23 @@ def main(argv=None) -> int:
     ledger = _ledger()
     files = args.files or sorted(name for name in ledger.GREEN if ledger.page_file(name))
     worst = 0
+    # This PC as CI's runner is: no Codex home. car-adv's own default home (inuse.home with nothing told, no CODEX_HOME)
+    # is this PC's %USERPROFILE%\.codex, and so is the reference's; a Codex home that is not there keeps both lanes off
+    # it (a test that sets CODEX_HOME for its own children still does).
+    scratch = tempfile.TemporaryDirectory(prefix="car-rediff-page-")
+    environment = dict(os.environ, CODEX_HOME=str(Path(scratch.name) / "no-codex"), CAR_NO_REAL_ENGINE="1")
     for name in files:
         command = [sys.executable, "-X", "utf8", str(HERE / "advproxy" / "ledger.py"), "--run", name]
         command += ["--debug"] if args.debug else []
         if GUI_LOCK.is_file():
-            command = ["bash", str(GUI_LOCK)] + command
-        run = subprocess.run(command, cwd=str(ROOT), env=dict(os.environ),
+            command = [shutil.which("bash") or "bash", GUI_LOCK.as_posix()] + command
+        run = subprocess.run(command, cwd=str(ROOT), env=environment,
                              capture_output=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
         lines = [line for line in run.stdout.splitlines() if line.startswith("test_")]
         print("\n".join(lines) or "%s: no answer (exit %d)\n%s" % (name, run.returncode, run.stderr[-2000:]))
         sys.stdout.flush()
         worst = worst or run.returncode or (0 if lines and " GREEN " in lines[0] and "NOT GREEN" not in lines[0] else 1)
+    scratch.cleanup()
     print("rediff of the page against %s: %s" % (args.reference, "every file green" if worst == 0 else "NOT GREEN"))
     return worst
 
