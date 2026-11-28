@@ -40,7 +40,7 @@ def _told(runtime, capability, code):
 
 def _backend(runtime, capability, code):
     make = _set(code, "_make_backend")
-    made = make() if make is not None else _anchor().inuse.backend(runtime.paths)
+    made = make() if make is not None else __import__('rustdiff_advproxy.worlds', fromlist=['_default_backend'])._default_backend(_anchor(), runtime.paths)
     return {"argv": [str(each) for each in made._argv()],
             "environment": [[str(name), str(value)] for name, value in made._environment().items()]}
 
@@ -97,7 +97,7 @@ def _popen(runtime, capability, code, argv, folder, environment, plain_request=F
     start = _patched(_anchor(), "start_request")
     if start is not None:
         make = _set(code, "_make_backend")
-        backend = make() if make is not None else _anchor().inuse.backend(runtime.paths)
+        backend = make() if make is not None else __import__('rustdiff_advproxy.worlds', fromlist=['_default_backend'])._default_backend(_anchor(), runtime.paths)
         return _keep(runtime, start(backend, Path(folder), plain=bool(plain_request)))
     popen = subprocess.Popen
     if _real_popen(popen):

@@ -893,7 +893,9 @@ class ScopedProxy:
 def _edge_hook_follow(runtime, armed):
     from codex_auto_resume_advanced.codex import inuse
     from codex_auto_resume_advanced.control import hookplugin
-    hookplugin.follow(runtime.paths, inuse.home(runtime.paths), armed)
+    from .worlds import _inside_run
+    # seat proxy4a2: the reference's default home never outside the run's temp tree (the lane guard puts it there)
+    hookplugin.follow(runtime.paths, _inside_run(inuse.home(runtime.paths), "Codex home"), armed)
 
 
 def _edge_power(runtime, armed):
