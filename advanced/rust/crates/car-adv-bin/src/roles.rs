@@ -33,7 +33,7 @@ pub fn hook(_machine: &Machine, argv: &[String], io: &mut Io, _stdin: &mut dyn R
         Box::new(std::io::stdin()),
         io.out,
         None,
-        Some(&car_adv::product::hook::hands_for),
+        Some(car_adv::product::hook::hands_for),
     );
     let _ = io.out.flush();
     code

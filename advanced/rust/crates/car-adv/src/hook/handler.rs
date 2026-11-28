@@ -267,8 +267,9 @@ fn home_argument(argv: &[String]) -> Option<Option<String>> {
     Some(home)
 }
 
-/// What makes the live hands of a `--home`.
-pub type HandsFor<'a> = &'a dyn Fn(&str) -> Option<Arc<dyn Hands>>;
+/// What makes the live hands of a `--home`: called on the worker, inside the budget and the panic guard, after the
+/// input was read (the tag's `Hands.live(config.Paths(arguments.home))` inside `work()`).
+pub type HandsFor = fn(&str) -> Option<Arc<dyn Hands>>;
 
 /// `main(argv, stdin=, stdout=, hands=)`: the handler, as the launcher runs it: `--home <installation home>`. Always 0; the
 /// block on standard output only where `decide` granted one. Past the budget with no claim begun it passes at once, whatever
@@ -278,7 +279,7 @@ pub fn main(
     stdin: Box<dyn Read + Send>,
     stdout: &mut dyn Write,
     hands: Option<Arc<dyn Hands>>,
-    hands_for: Option<HandsFor<'_>>,
+    hands_for: Option<HandsFor>,
 ) -> i32 {
     let Some(home) = home_argument(argv) else {
         return 0;
@@ -290,11 +291,6 @@ pub fn main(
     let done = Arc::new((Mutex::new(false), Condvar::new()));
     let claiming = Arc::new(AtomicBool::new(false));
     let found: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let used = match (hands, home, hands_for) {
-        (Some(hands), _, _) => Some(hands),
-        (None, Some(home), Some(make)) if !home.is_empty() => make(&home),
-        _ => None,
-    };
     let (done2, claiming2, found2) = (Arc::clone(&done), Arc::clone(&claiming), Arc::clone(&found));
     let mut stdin = stdin;
     let worker = std::thread::Builder::new()
@@ -310,6 +306,11 @@ pub fn main(
                 }
                 let Some(picked) = read_input(&data) else {
                     return;
+                };
+                let used = match (hands, home, hands_for) {
+                    (Some(hands), _, _) => Some(hands),
+                    (None, Some(home), Some(make)) if !home.is_empty() => make(&home),
+                    _ => None,
                 };
                 let Some(used) = used else {
                     return;
@@ -364,4 +365,53 @@ pub fn main(
         }
     }
     0
+}
+
+#[cfg(test)]
+mod making_tests {
+    use super::*;
+
+    const STOP: &[u8] =
+        br#"{"hook_event_name": "Stop", "session_id": "x", "stop_hook_active": false}"#;
+
+    fn panics(_home: &str) -> Option<Arc<dyn Hands>> {
+        panic!("the hands could not be made")
+    }
+
+    fn slow(_home: &str) -> Option<Arc<dyn Hands>> {
+        std::thread::sleep(std::time::Duration::from_secs(6));
+        None
+    }
+
+    fn never(_home: &str) -> Option<Arc<dyn Hands>> {
+        unreachable!("no hands are made for an input that is not a Stop")
+    }
+
+    fn run(input: &'static [u8], make: HandsFor) -> (i32, Vec<u8>, f64) {
+        let argv = vec!["--home".to_owned(), "C:\nowhere".to_owned()];
+        let mut out = Vec::new();
+        let begun = Instant::now();
+        let code = main(
+            &argv,
+            Box::new(std::io::Cursor::new(input)),
+            &mut out,
+            None,
+            Some(make),
+        );
+        (code, out, begun.elapsed().as_secs_f64())
+    }
+
+    #[test]
+    fn the_hands_are_made_inside_the_budget_and_the_guard() {
+        let (code, out, _) = run(STOP, panics);
+        assert_eq!((code, out.is_empty()), (0, true));
+        let (code, out, took) = run(STOP, slow);
+        assert_eq!((code, out.is_empty()), (0, true));
+        assert!(
+            took < 4.0,
+            "the budget passes while the hands are still being made: {took}"
+        );
+        let (code, out, _) = run(b"not json", never);
+        assert_eq!((code, out.is_empty()), (0, true));
+    }
 }
