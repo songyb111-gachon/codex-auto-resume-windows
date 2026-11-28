@@ -5532,7 +5532,10 @@ before the builds)
 python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
 ledger.py --run, this seat's runs (bundled 3.14.10)  15 new files GREEN (above); the rest of the runs' files in RUN_WAITS
-check_rebuild.sh and rediff_advproxy.py --reference v0.6.26: running at this commit (the next one says)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
+                                                     scope changed: none; GREEN 66 of 66; every GREEN file green
+                                                     (the 51 of proxy3 among them, after the errand guard change)
 ```
 
 ### For later seats
