@@ -5564,7 +5564,9 @@ wake timer, no registry write, no network, no window).
 * **The cards' world** (`product::surfaces`): account switch, the restart's busy rule (`autoswitch::live_busy_with(paths,
   false)`) and the restart, Add an account and a saved account's read (account_auto_switch's own sessions;
   `account::Live` is a `swap::BackendFor`), a person's put-in (`AutoSwitch::put_in` over `live_seams` with the card's
-  home), another engine's look, Windows' UI languages (car-platform `kernel::preferred_ui_languages`), the measurements.
+  home), another engine's look, Windows' UI languages (`product::windows_languages`: the reader the entry point installs with
+  `product::install_windows_languages` - Integration 14 hands car-v0627-portfixb's car-platform reader; none before, as
+  the reference where the probe is unavailable), the measurements.
 * **The logbook**: car-watcher `api::set_log`/`api::log` (App sets it as it is made); the plug's `Options.log`, the
   update check's and the anchor's lines write there; nothing in a process without a watcher.
 * **A raising make**: `runtime::make_raised(Raised)` before answering None lets that class out of `_code_of`.
@@ -5584,8 +5586,8 @@ wake timer, no registry write, no network, no window).
 * **advserve / the proxy (proxy completion 3's files, not edited here)**: adopt `runtime::make_raised` in advserve's
   makers so a test capability whose `make` raises is logged with its own class (AUDIT S7.2a3), and drop the advproxy
   ledger rows of the six retired `test_advanced_python_*` files.
-* **The standard core's Windows languages**: car-control `SystemHost::windows_languages` still answers none (S5.1b);
-  `kernel::preferred_ui_languages` is ready for it (a standard-edition change, its own seat).
+* **Windows' UI languages**: Integration 14 calls `car_adv::product::install_windows_languages(<portfixb's car-platform
+  reader>)` in car-adv-bin's and car-adv-host's entry points (portfixb wires the standard core's side).
 * **MW's helper role** (`wmi_escape._helper_main`/heartbeat) is still Python: in a Rust installation `SystemChain`'s
   launcher finds no pythonw beside `bin`, so MW answers not started (D10's measurement tools port).
 
@@ -5593,7 +5595,7 @@ wake timer, no registry write, no network, no window).
 
 * `surfaces::World.measuring` (`MeasuringFn`), `product::measuring::{SystemLive, LiveFactory, SystemChain, PowerHands}`,
   `product::worlds::*`, car-watcher `api::{set_log, log}`, `checkhost::WatcherHost::with_plugs`, car-platform
-  `measurehands`, `ipc_pipe::look`, `sync::KeptMutex`, `kernel::preferred_ui_languages`, `runtime::make_raised`.
+  `measurehands`, `ipc_pipe::look`, `sync::KeptMutex`, `product::{install_windows_languages, windows_languages}` (the languages seam), `runtime::make_raised`.
 
 ### For later seats
 
