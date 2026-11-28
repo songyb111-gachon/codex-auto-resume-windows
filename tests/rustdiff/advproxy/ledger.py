@@ -134,6 +134,15 @@ GREEN = {
     "test_advanced_page_early.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_editor.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_examples.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_steer.py": "page (steer.latest_status as the test patched it, asked while car-adv answers: car-adv asked, page_seams)",
+    "test_advanced_page_options.py": "page (sendnow.wake as the test patched it, asked while car-adv answers)",
+    "test_advanced_page_resets.py": "page (sendnow.wake as the test patched it, asked while car-adv answers)",
+    "test_advanced_page_find.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_fleet.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_follow.py": "page (the reference's follow.view over car-adv's runtime and state)",
+    "test_advanced_page_images.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_mirrored.py": "page (the layout audit's data from car-adv through the Bridge)",
+    "test_advanced_page_no_footer.py": "page (no advanced code: NO_CODE)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -282,7 +291,8 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
         if debug:
             environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "advanced" / "rust" / "target" / "debug" / "examples"
                                                        / "advserve.exe")
-    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src"]
+    # core's tests folder too (as seat proxy4a2 has it): a page file imports guiscan before advancedcase puts it there
+    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
