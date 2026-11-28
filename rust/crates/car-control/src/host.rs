@@ -489,7 +489,7 @@ impl Host for SystemHost {
     }
 
     fn windows_languages(&self) -> Vec<String> {
-        Vec::new()
+        car_platform::languages::preferred_ui_languages()
     }
 
     fn watcher_running(&self, state_dir: &Path) -> Option<bool> {

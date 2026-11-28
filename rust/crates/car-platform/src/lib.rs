@@ -37,6 +37,7 @@ pub mod inventory;
 pub mod ipc_pipe;
 pub mod job;
 pub mod kernel;
+pub mod languages;
 pub mod links;
 pub mod localclock;
 pub mod names;
