@@ -41,7 +41,9 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/measure.py", "advanced/src/codex_auto_resume_advanced/evidence.py",
          "advanced/src/codex_auto_resume_advanced/codex/protocol.py",
          "advanced/src/codex_auto_resume_advanced/watchlog.py", "advanced/src/codex_auto_resume_advanced/control/follow.py",
-         "src/codex_auto_resume/windows.py", "src/codex_auto_resume/win/inventory.py"] + [
+         "src/codex_auto_resume/windows.py", "src/codex_auto_resume/win/inventory.py",
+         # seat proxy4b3: Roles forwarded
+         "advanced/src/codex_auto_resume_advanced/courier/resident.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
              "markerfree")]

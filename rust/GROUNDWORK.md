@@ -5709,3 +5709,113 @@ beside a handed reader.
   directly, or the proxy's safety does not hold for it.
 * A new shipped measurement hand: a name in `hands` crosses as is; one handed a callable (MALR's `codex_restart`) needs
   a nested-request route (`wire::ask` already answers nested calls) to a closure kept for the call.
+
+## Seat proxy4b3: the advanced proxy, completion part 4 continued again - the REST families (branch `car-v0627-proxy4b`, 2026-11-28)
+
+From `5946d83fa` (proxy4b2, GREEN 65), in proxy4b's worktree and branch. Reference: the v0.6.26 tag's advanced tests on the
+bundled 3.14.10. GREEN after this seat: **72 of 281** (+7: measure_m4, measure_mqo, measure_v019, prompt_follow,
+prompt_loose_ends, resident_unreadable, resident_state_busy).
+
+### Step 1: a replaced private helper, asked (`7fbb07339`, `79727ae1d`, `a5679da38`)
+
+* **car-adv test seam** `measure::World::patched(helper, arguments)` (default None; the product's world answers None):
+  asked at the head of `_lock_users`, `_look`, `_recorded_in`, `_client_recorded`, `_fresh_client_ids`, `_latest_kinds`,
+  `_turn_in_history`, `_turns_after`, `_holder` (measure_held.rs, measure_history.rs), with the reference's arguments,
+  `ctx` as None. `_client_recorded` now reads the history itself (`history_keeps`), as the reference's does - a replaced
+  `_recorded_in` is not what it reads. A replacement's raise reads as the helper's "could not read" (None/False/0); a
+  replaced `_holder` word outside none/app/session/unknown reads as unknown (the proxy's limit, never the product's).
+* advserve `ops_proxy4b3.rs` (`patched`): only the helpers the request names as replaced (advproxy `proxy4b3_helpers.py`:
+  a helper is replaced when it is not the reference module's own function) are asked; `proxy4b2_measure._Asker._helper`
+  calls the replacement.
+* World::clock and the SessionRefused mapping are proved by advserve's own test
+  `a_refused_session_is_not_reached_and_the_record_is_stamped_by_the_run_s_clock` (car-adv's `measure::run` over a session
+  whose every call is `said({"raised": "SessionRefused"})`, a world whose time is 0 and clock 1.8e9: blocked, "not reached:
+  SessionRefused", recorded at 2027-01-15T08:00Z). No GREEN advanced file reads a run's `recorded_at` or a refused probe
+  (test_advanced_measure.py, _stage4 and _v020 wait for codex.wmi_escape / codex.sessions / codex.ipc+turns).
+* **`Runtime.run_measurement` is car-adv's** (advserve `p4b3` `runtime.run_measurement`; advproxy `proxy4b3_measure.py`,
+  runtime.py's method delegates): car-adv's `Runtime::run_measurement` over the seams the runtime was given (asked as
+  `measure.run`'s are, ops_proxy4b2's `seams`) and an asked `Live`: a test's replaced `live_launcher` / `live_hands` is
+  called on its side; every live builder it did not replace is refused (no live session, no WMI chain, no wake timer,
+  no CLI/IPC). **car-adv test seam** `Measuring::stand` (`runtime::measurement::Stand`; the product hands none): the run's
+  readers of this PC (`resource_users`, `holder_kind`) are the test's, and a replaced `measure.run` is called on the
+  test's side with the very objects the runtime handed it (the live builder's hands dict).
+
+### Step 3, part (`4905c58d4`, `ed2e65fb4`)
+
+* prompt_follow: **car-adv test seam** `control::follow::install_replaced` (`follow::Replaced`; the product installs
+  none): `view` asks it for the thread's records and, before any Codex home is computed, for the replaced reader's rows.
+  advserve `FollowReaders` asks the request's runtime (worlds seam `p4b3_follow`, advproxy `proxy4b3_worlds.py`); the
+  replaced `read_turns(home)` is handed the home the test names itself (p4b2_home's rule) or None.
+* prompt_loose_ends: **car-adv test seam** `images::install_replaced_place` (`ReplacedPlace`; the product installs none),
+  asked by the prompt bridge's add and edit through one `place()` in control/prompts.rs; advserve asks `p4b3_place`, the
+  replacement runs on the test's side (it ticks the watcher, nested, then calls the reference's place on the test's
+  folder). worlds.py `_object`: a test's session with no `submit` is called whole at the submit and its answer (or raise)
+  handed back at the receive, as `protocol.submitted` does (`proxy4b3_worlds.called_whole`) - before, such a send was
+  "queue_result_unknown".
+
+### Step 2, part: the resident's Roles (`49fa5dec4`)
+
+* advserve `p4b3` `resident.roles` / `resident.follow` (advproxy `proxy4b3_resident.py`, table `courier.resident`
+  forwards `Roles`): car-adv's `courier::resident::Roles` over the session's runtime (`AskedRuntime` over
+  `SharedAdapter`), the test's server factory asked (each server kept on its side, `close`/`addresses` asked), its
+  `_clock` read for each follow, its patch of `runtime.states` with a raise standing for that follow. **Withheld**: a
+  Roles handed no server is refused every server (no port of this PC is bound for it); a test's poller raises
+  NotImplementedError (it would run on car-adv's own thread, where nothing can be asked). Table: `courier` DATA (the
+  package's docstring), `state.session` THROUGH (`StateError` handed as a class).
+
+### Not done (exactly what is left, in the brief's order)
+
+* Step 2, the other 22 courier/remote files (S7.3b). What each needs, read this seat:
+  courier_http / courier_channels / mail_time / mail_tls_time test urllib's and smtplib's own objects (`make_opener`'s
+  handlers, `_WholeConnection` over `http.client`, an SMTP dialogue): car-adv's are WinHTTP and Schannel, so only their
+  address/request/send tests can be forwarded (address.checked_*, http.post/get/request over an asked opener that builds
+  a urllib Request on the test's side); courier_start's third test runs the Python bootstrap itself (launch.argv + `-I`)
+  and cannot be car-adv's; network_off needs courier.launch THROUGH and its tick; stream_headers is retired (D8).
+  remote_setup_floor: setup_time/starts/stopped are pure forwarders; its last test binds `remote.Resident` to a
+  SimpleNamespace scoped - car-adv's `Binding` holds a runtime, so a Binding seam over an asked scoped is needed.
+  two_residents / telegram / resident / local_api*: local_api and telegram_remote are Withheld in refused.rs - an asked
+  world (`code._running`, `code._launch` of the test's code stand-in) for engine::remote's Running/Launch, and
+  control.remote forwarded (pair_state, api_view). push_events / keep_on_default / feed: the courier process
+  (`launch.start_due`) asked, and an asked opener.
+* Step 3: hook_input (an asked document: its Sentinel fails when walked), report_document (`document.MAX_BYTES` patched,
+  an asked WatcherView for `records.read`), feed (above), chat_reset (codex_chat's channel asked, `code.channel._open`),
+  MALR's `codex_restart` hand (a nested-request route to a closure kept for the call) - not started.
+
+### Mutation checks (scratchpad `car-v0627-proxy4b3-mutate.py`: each alone, advserve's debug build, its file through the proxy or advserve's own test, restored)
+
+* M1 a replaced `_lock_users` never asked -> measure_m4 NOT GREEN
+* M2 a replaced `_look` never asked -> measure_mqo NOT GREEN
+* M3 follow's replaced records never asked -> prompt_follow NOT GREEN
+* M4 the prompt bridge's replaced place never asked (`None` for the seam) -> prompt_loose_ends NOT GREEN (a first form,
+  `.filter(|_| false)` after the call, still called the replacement and was not caught: a hollow mutation, rewritten)
+* M5 a replaced `measure.run` never called by the runtime (`None`) -> measure_v019 NOT GREEN (same first form, rewritten)
+* M6 a run of failed state reads never journalled (car-adv's Roles) -> resident_unreadable NOT GREEN
+* M7 the test's patch of `runtime.states` never stands -> resident_state_busy NOT GREEN
+* M8 a session's SessionRefused said as a plain class -> advserve `a_refused_session_is_not_reached_...` FAILED
+* M9 the record stamped by the run's `time`, not its `clock` -> the same advserve test FAILED
+* 9 of 9 caught; every source restored byte for byte, advserve rebuilt (rc=0).
+
+### For later seats
+
+* Seams a test reaches only through the proxy (the product installs or hands none): `measure::World::patched`,
+  `runtime::measurement::Measuring::stand`, `control::follow::install_replaced`, `images::install_replaced_place`.
+* A new private helper of measure a test patches: add its name to advproxy `proxy4b3_helpers.HELPERS` and one
+  `replaced(ctx, "_name", ...)` at the head of car-adv's helper.
+* A test's session stand-in with only `call`: worlds.py `_object` now calls it whole at `submit`, as the reference does.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 47 GB)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (advserve's tests 12 ok: three new of ops_proxy4b3); cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+                   changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
+privacy_scan.py on the five new files                clean
+rediff_advproxy.py --reference v0.6.26 (release advserve built)   scope changed: none; GREEN 72 of 72; every GREEN file green
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
+courier/resident.py). Audit lines added (AUDIT-v0628.md): none - no odd reference behaviour was met this seat.
