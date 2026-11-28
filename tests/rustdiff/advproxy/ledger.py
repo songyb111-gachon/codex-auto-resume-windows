@@ -146,6 +146,10 @@ GREEN = {
     "test_advanced_measure_v019.py": "proxy4b3 (measure.run with the replaced `_lock_users`/`_look` asked; "
                                      "Runtime.run_measurement car-adv's, its given seams and the replaced live_hands "
                                      "and measure.run asked, every other live builder refused)",
+    "test_advanced_resident_unreadable.py": "proxy4b3 (courier.resident.Roles car-adv's: the test's servers asked, its "
+                                            "patch of runtime.states standing for each follow)",
+    "test_advanced_resident_state_busy.py": "proxy4b3 (Roles car-adv's; the busy state through the state's faults, the "
+                                            "test's _clock read for each follow)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -212,6 +216,7 @@ HANDED_NAMES = {
     "policy": {"Policy"},
     "statement": {"Catalogs"},
     "state": {"StateError", "StaleGeneration", "Refused", "Scoped"},
+    "state.session": {"StateError"},
     "ledger": {"ClaimLedger"},
 }
 

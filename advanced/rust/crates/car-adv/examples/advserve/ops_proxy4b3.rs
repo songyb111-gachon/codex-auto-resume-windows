@@ -278,10 +278,146 @@ fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
         .map_err(|raised| fault_of(&raised))
 }
 
+// ------------------------------------------------------------------ courier.resident.Roles, car-adv's
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+
+use car_adv::courier::main::{Runtime as CourierRuntime, SharedAdapter, SharedRuntime};
+use car_adv::courier::resident::{Roles, Served};
+
+thread_local! {
+    /// The Roles the test made, by their number.
+    static ROLES: RefCell<HashMap<i64, Roles>> = RefCell::new(HashMap::new());
+    /// The request being answered asks the states of a runtime whose `states` the test patched to raise.
+    static STATES_RAISE: Cell<bool> = const { Cell::new(false) };
+    /// The test's `roles._clock()` read for the request being answered.
+    static NOW: Cell<f64> = const { Cell::new(0.0) };
+    /// The number the next Roles is kept by.
+    static NEXT: Cell<i64> = const { Cell::new(0) };
+}
+
+/// The session's runtime as the courier reads it, with the test's patch of `runtime.states` (a raise) standing.
+struct AskedRuntime {
+    inner: SharedAdapter,
+}
+
+impl CourierRuntime for AskedRuntime {
+    fn state(&self) -> &car_adv::state::AdvancedState {
+        self.inner.state()
+    }
+    fn registry(&self) -> &car_adv::registry::Registry {
+        self.inner.registry()
+    }
+    fn paths(&self) -> &car_config::Paths {
+        self.inner.paths()
+    }
+    fn clock(&self) -> f64 {
+        self.inner.clock()
+    }
+    fn states(&self) -> Result<car_adv::arming::States, ()> {
+        if STATES_RAISE.with(Cell::get) {
+            return Err(());
+        }
+        self.inner.states()
+    }
+    fn unreadable(&self) -> bool {
+        self.inner.unreadable()
+    }
+    fn trip(&self, capability: &str, reason: car_adv::vocabulary::OffReason) -> Result<bool, ()> {
+        self.inner.trip(capability, reason)
+    }
+}
+
+/// A server the test's factory made, by its number on the test's side.
+struct AskedServed {
+    asker: Value,
+    number: Value,
+}
+
+impl Served for AskedServed {
+    fn addresses(&self) -> Vec<String> {
+        match asked(
+            &self.asker,
+            "addresses",
+            vec![("object", self.number.clone())],
+        ) {
+            Ok(Value::Array(found)) => found
+                .iter()
+                .filter_map(|each| wire::word(each).map(str::to_owned))
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+    fn close(&mut self) {
+        let _ = asked(&self.asker, "close", vec![("object", self.number.clone())]);
+    }
+}
+
+/// `Roles(runtime, server=...)`: car-adv's, its server factory the test's (asked), or - none given - a refused one:
+/// the advanced proxy binds no port of this PC for a test that handed no server. No poller is run (a test's runs on
+/// car-adv's own thread, where nothing can be asked).
+fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
+    let shared = match &crate::session(line)?.kind {
+        crate::Kind::Runtime(shared) => shared.clone(),
+        crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
+    };
+    let runtime: SharedRuntime = std::sync::Arc::new(AskedRuntime {
+        inner: SharedAdapter::new(shared),
+    });
+    let asker = field(line, "asker").clone();
+    let given = flag(line, "server");
+    let server: car_adv::courier::resident::ServerFactory =
+        std::sync::Arc::new(move |_runtime: &SharedRuntime, port: i64, lan: bool| {
+            if !given {
+                return Err(());
+            }
+            let number = asked(
+                &asker,
+                "server",
+                vec![("port", Value::from(port)), ("lan", Value::Bool(lan))],
+            )
+            .map_err(|_| ())?;
+            Ok(Box::new(AskedServed {
+                asker: asker.clone(),
+                number,
+            }) as Box<dyn Served>)
+        });
+    let poller: car_adv::courier::resident::Poller =
+        std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
+    let mut roles = Roles::new(runtime, server, poller);
+    roles.clock = Box::new(|| NOW.with(Cell::get));
+    let number = NEXT.with(|next| {
+        next.set(next.get() + 1);
+        next.get()
+    });
+    ROLES.with(|all| all.borrow_mut().insert(number, roles));
+    Ok(Value::from(number))
+}
+
+/// `roles.follow()`, with the test's `_clock()` and its patch of `runtime.states` standing for this request.
+fn roles_follow(line: &Value) -> Result<Value, crate::Fault> {
+    let number = match field(line, "roles") {
+        Value::Int(number) => number.as_i64().unwrap_or(0),
+        _ => 0,
+    };
+    let mut taken = ROLES
+        .with(|all| all.borrow_mut().remove(&number))
+        .ok_or_else(|| crate::Fault::new("RuntimeError", "no such roles"))?;
+    STATES_RAISE.with(|raise| raise.set(flag(line, "states_raise")));
+    NOW.with(|now| now.set(crate::float(field(line, "now"))));
+    let found = taken.follow();
+    STATES_RAISE.with(|raise| raise.set(false));
+    ROLES.with(|all| all.borrow_mut().insert(number, taken));
+    Ok(Value::Bool(found))
+}
+
 /// advserve's call `p4b3`, `method` the function's dotted name.
 pub fn call(line: &Value) -> Result<Value, crate::Fault> {
     match wire::word(field(line, "method")).unwrap_or_default() {
         "runtime.run_measurement" => run_measurement(line),
+        "resident.roles" => roles_new(line),
+        "resident.follow" => roles_follow(line),
         other => Err(crate::Fault::new("AttributeError", other)),
     }
 }
