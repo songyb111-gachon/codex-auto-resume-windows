@@ -87,10 +87,19 @@ impl AdvancedState {
         }
     }
 
+    /// The state's lock (`self._lock`). Held by another thread, it is waited for with the runtime's GIL let go, as a
+    /// `threading.RLock` acquire waits without the interpreter's: the holder may be a thread that let the GIL go
+    /// while SQLite made it wait, and needs it again to finish (REVIEW-adv F1).
     fn lock(&self) -> Held<'_> {
-        self.connection
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        match self.connection.try_lock() {
+            Ok(held) => held,
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(std::sync::TryLockError::WouldBlock) => crate::runtime::outside_the_gil(|| {
+                self.connection
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+            }),
+        }
     }
 
     // ------------------------------------------------------------------ the file
@@ -172,7 +181,10 @@ impl AdvancedState {
             self.checked()?;
         }
         let was_present = self.path.exists();
-        let connection = car_store::session::connect(&self.path).map_err(|_| cannot_open())?;
+        let mut connection = car_store::session::connect(&self.path).map_err(|_| cannot_open())?;
+        connection
+            .busy_handler(Some(busy))
+            .map_err(|_| cannot_open())?;
         let prepared = (|| -> Result<bool> {
             sql::exec(&connection, "PRAGMA trusted_schema=OFF", &[])?;
             sql::exec(&connection, "PRAGMA foreign_keys=ON", &[])?;
@@ -488,6 +500,36 @@ pub fn owner_text() -> String {
 
 fn cannot_open() -> Error {
     Error::state("cannot open the advanced state")
+}
+
+/// `sqlite3.connect(path, timeout=10)`'s wait: SQLite's own busy handler (`sqliteDefaultBusyCallback`, the same
+/// delays and the same 10 s bound as `sqlite3_busy_timeout(db, 10000)`), each sleep taken with the runtime's GIL let
+/// go, as CPython runs every statement without the GIL: another thread of the runtime goes on while this one waits,
+/// and may be the very claim it waits for (REVIEW-adv F1).
+fn busy(count: i32) -> bool {
+    const DELAYS: [i64; 12] = [1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100];
+    const TOTALS: [i64; 12] = [0, 1, 3, 8, 18, 33, 53, 78, 103, 128, 178, 228];
+    let timeout = car_store::session::BUSY_TIMEOUT.as_millis() as i64;
+    let count = i64::from(count.max(0));
+    let last = DELAYS.len() as i64 - 1;
+    let (mut delay, prior) = if count <= last {
+        (DELAYS[count as usize], TOTALS[count as usize])
+    } else {
+        (
+            DELAYS[last as usize],
+            TOTALS[last as usize] + DELAYS[last as usize] * (count - last),
+        )
+    };
+    if prior + delay > timeout {
+        delay = timeout - prior;
+        if delay <= 0 {
+            return false;
+        }
+    }
+    crate::runtime::outside_the_gil(|| {
+        std::thread::sleep(std::time::Duration::from_millis(delay as u64));
+    });
+    true
 }
 
 /// Rolls back the open transaction when a panic unwinds through `begin` (D15 catches panics at the host, and a state
