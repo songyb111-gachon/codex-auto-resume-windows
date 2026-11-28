@@ -5925,3 +5925,270 @@ http.py, channels.py and launch.py). Audit lines added (AUDIT-v0628.md): none - 
 * A courier test with a fake opener: hand it to car-adv as this seat's `AskedOpener` (`p4b4` http.*); with a loopback
   SMTP server: `AskedWire`. A new car-adv start of the courier: through `launch::start` / `start_due`, or the proxy's
   world does not hold it.
+## Seat proxy4a: the advanced proxy, completion part 4, the engine families (branch `car-v0627-proxy4a`, 2026-11-28)
+
+From `cdda98f3d` (proxy3, 51 GREEN). Reference: the v0.6.26 tag's advanced tests, both lanes on the bundled 3.14.10
+(`ledger.py --run`). Owner Q3 (c). This seat's families: the files labelled S7.2c, S7.2d, S7.2e1, S7.2e2 (84 at the
+start). GREEN after this seat: **66 of 281** (+15, every one an engine-family file: capacity, gave_up, sign_in, rules, early_reset, anchor_default, window_anchor_config_read, window_anchor_weekly_looks, window_anchor_quiet, rule_copies (NO_CODE), message_moves, usagestop_carry_restart, usagestop_carry_unconfirmed, usagestop_carry, reset_watch); proxy4b's files
+are its own section.
+
+### Step 1: a code a test makes itself is car-adv's (advserve `ops_proxy4a.rs`, advproxy `proxy4a_codes.py`)
+
+* `CapacityRetry(None)`, `StructuredRules`, `UnknownFailureBudget`, `CodexGaveUp`, `SignInRetry`, `OnceMore`,
+  `EarlyReset` are forwarders: each instance is a session of its own in advserve (`{"call": "proxy4a", "method":
+  "new" | "bind" | "hook" | "attr"}`), car-adv's code made by its module's `make` (all BARE in refused.rs: pure rules
+  over their scope). Every hook the reference class has (`admission`, `gate`, `schedule`, `rule_for`, `taken`,
+  `not_taken`) is car-adv's; EarlyReset's probe fields (`probe_at`, `released`, ...) are read back.
+* `bind(scoped)` hands car-adv whatever the test hands: **car-adv test seams** `Binding::scope` (capabilities/mod.rs: a
+  harness's scope in place of the runtime's; `Binding::again` replaces the two `rebind` literals) and
+  **`state::standin`** (a `StandIn` on an `AdvancedState` that is never opened: `Scoped`'s reads - options, wordings,
+  rules, admission, count, sample, resent, channel_paid, request, since, stamped, stamp, unstamp, stamped_of,
+  counted_since, passed, failed, armed - asked of the test's own object by name; its `now` is the state's clock, asked).
+  The test's `state.scoped(...)` goes the same way (runtime.py `MadeScoped` answers each read as car-adv's Scoped).
+  None of the two is made in the product.
+* A test's `patch.object(CapacityRetry, "admission", side_effect=...)` lands on the forwarder, which is the class each
+  module's `make` names, so pipe.py's `patched_hooks` finds it for the runtime's code as before (hooked.rs).
+* Pure rules as ops (`proxy4a_pure.py`): engine.anchor's encode_time, decode_time, clock_text, after_reset_on,
+  reset_due, judge, signed_in, tokens_of, midnight (this PC's local clock, as the reference's `time.localtime`);
+  admitted.matching; protocol.methods_for / methods_for_capability; resetmessage.handed; chat.paused_by_stop; and
+  resetwatch's blank, by_time, closed, advance, family_window, count, due.
+* A test's `Watch(state, clock, reader=...)` is car-adv's `resetwatch::Watch` over the test's state session (its view of
+  the state a reset action's, on - the reference's Watch writes whatever stands; its reader and the view a step is
+  handed asked back). Its clock is the state's own: car-adv's reset view reads the state's clock (a Watch whose clock
+  is not its state's would differ - none of the tests makes one).
+
+### Step 2: window_anchor's asked world (advserve `worlds_proxy4a.rs`, advproxy `proxy4a_worlds.py`)
+
+* refused.rs: window_anchor moves from BARE to ASKED. Its session (`code._session`, entered and left), the told pair,
+  core's Backend (argv and environment), `begin` (the target run when the test's begin calls back, `{"call":
+  "proxy4a", "method": "begun"}`), the log line and the request are asked of the test. The request: **car-adv test seam**
+  `WindowAnchor::starting_with(Start)` and the `Communicate` trait (engine/anchor.rs; `finish_asked` is the reference's
+  `finish_request` over a harness's process: communicate, on TimeoutExpired kill and KILL_WAIT more); the product's
+  request is still `start_request`'s process. The world answers with the test's patch of `anchor.start_request` where
+  it made one, else the test's `subprocess.Popen` called with the reference's keywords; the real `Popen` is never called
+  (OSError) and no session of the test's refuses the read - `the_asked_anchor_reaches_nothing_of_this_pc` holds the
+  world's body to that.
+* **Core's errand guard is the test's** (main.rs object `run`, runtime.py `errand_guard`): it was `body(true)` always;
+  now `with guard() as permitted` is entered and left over the pipe around car-adv's body. window_anchor_quiet's
+  "paused at the second send" needed it.
+* runtime.py: `AdvancedState._open(create=...)` (a test that opens the file first: reset_watch's setUp) - car-adv makes
+  the file, the answer is whether it is open.
+
+### Rows (table.py) and what each file waits for (ledger.py)
+
+* Forwarded: engine.capacity, engine.admitted, engine.oncemore, engine.earlyreset, engine.anchor (pure), engine.resetwatch,
+  engine.resetmessage (`handed`), engine.chat (`paused_by_stop`), codex.protocol (its two rules; the tables are data).
+  DATA: `engine` and `codex` (the packages: a docstring, and protocol's names re-exported). THROUGH: codex.ipc and
+  engine.usagestop (reached by usage_pause's asked world; their words and constants data). A file that calls
+  codex.ipc's own channel or pipe by name is not green by its THROUGH row: RUN_WAITS says so (ipc, ipc_server,
+  ipc_steer, start_unconfirmed).
+* RUN_WAITS (what still differs, each traced as far as named): once_more (P11 host: `runtime.ledger.claim` on the
+  test's connection), channel_consent (engine.goal's and markerfree's own channels), window_anchor_state (BusyState
+  patches the state proxy's stamp methods car-adv's Scoped does not consult; SaidTests reads the reference's frames),
+  window_anchor_retry (`code._pending`; two not traced), usagestop (CoreGuardTests' three, not traced).
+
+### Not done (exactly what is left of the 84)
+
+69 of the 84 still wait; ledger.py names each one's reason. In groups, with what unlocks them:
+
+* **A module of the S7.2c codex layer read by name** (16): codex.headless (headless, compact_done, off_cleanup,
+  silent_rearm, and the fallback/compact/headless_run/silent_continuation files with engine classes), codex.turns and
+  codex.lineage (codex_reads, split_turns, running_since_boot), codex.tokens (tokens_reader), codex.inuse (unknown,
+  matrix_stop_reset, prompt_mode, meter_engine_elsewhere, goal, marker_free - inuse is a process registry the reference
+  and car-adv each keep: a forwarder must tell both, or the worlds' seams read the reference's), autocheck/compatdata
+  (autocheck_grade), codex.ipc's own channel (ipc, ipc_server, ipc_steer, start_unconfirmed).
+* **A code class a test drives itself, beyond the seven of step 1** (S7.2e1/S7.2e2): GoalContinuation, MarkerFree,
+  QueueForOpen, OtherSessions, ParallelDispatch, SubagentParent, CompactContinue, ModelFallback, HeadlessRunCode,
+  UsageMeter (its stand-in Scoped reads `scoped.meter`, a handle state::standin does not ask yet), UsageAnalytics,
+  WakeForReset, KeepGoing, SilentContinuation, IdleUpdateCheck, supervise: each a forwarder as `proxy4a_codes._Code` with
+  the code's own seams asked (most need a world: sessions, turns, timers - refused.rs's withheld ones need a refusing
+  world first: wake_for_reset, idle_update_check, crash_restart, usage_analytics, fleet_view).
+* **Patched methods of UsageStop** (usagestop_mark_first wraps `UsageStop.tick`; doubt_legacy and legacy_hold patch
+  the old versions' methods over it): a hook patched with a function, not a raise - hooked.rs would have to ask the
+  test's function, which calls car-adv's own back.
+* **proxy4b's rows**: state.prompts/resets/schema (limits_v0623, ceilings_raised, reset_message, paced expiry), watchlog
+  (watched_setup) - left to the S7.1 rows' seat.
+* **Run and differ** (RUN_WAITS): once_more (P11 host), window_anchor_state 4/8, window_anchor_retry 24/27, usagestop
+  14/17, chat_pause, chat_paused_queue, channel_consent; analytics, power_tasks, conversations, goal_verified_resets as
+  earlier seats left them.
+
+### Mutation checks (scratchpad `car-v0627-proxy4a-mutate.py`: each alone, advserve rebuilt (debug), its file run, restored)
+
+* M1 capacity.rs: the hours chosen counted inclusive (`<=`) -> test_advanced_capacity NOT GREEN (ArmedTests)
+* M2 state/scoped.rs: a stand-in's `count` never asked -> test_advanced_early_reset NOT GREEN (CodeTests)
+* M3 anchor.rs: a missing After-a-reset value read as off -> test_advanced_anchor_default NOT GREEN (ReadingTests)
+* M4 worlds_proxy4a.rs: the told pair never read -> test_advanced_window_anchor_config_read NOT GREEN (TheLogSaysItTests)
+* M5 resetmessage.rs: a Cancel's withdraw never handed -> test_advanced_message_moves NOT GREEN (MovesTests)
+* M6 chat.rs: paused_by_stop never true -> test_advanced_usagestop_carry_unconfirmed NOT GREEN (UnconfirmedCarry)
+* 6 of 6 caught; every source restored (git status clean), advserve rebuilt (rc=0).
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 70 GB
+before the builds)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (advserve's tests 6 ok: the_asked_anchor_reaches_nothing_of_this_pc new); cargo deny --locked check rc=0
+## rust            nothing of rust/ changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0 (clippy and test as proxy3's)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
+ledger.py --run, this seat's runs (bundled 3.14.10)  15 new files GREEN (above); the rest of the runs' files in RUN_WAITS
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
+                                                     scope changed: none; GREEN 66 of 66; every GREEN file green
+                                                     (the 51 of proxy3 among them, after the errand guard change)
+```
+
+### For later seats
+
+* A shipped code class a test instantiates: a forwarder in `proxy4a_codes.py` (subclass `_Code`, its CAPABILITY) and its
+  `make` in ops_proxy4a.rs `make`/`MADE` (only a code whose hooks reach nothing of this PC). A code whose test reads its
+  private state (`code._pending`) needs an accessor of car-adv's first.
+* A stand-in Scoped's read that car-adv's Scoped reaches through a handle (`scoped.handle()`, the meter's, the
+  resets') is not asked yet: state::standin covers the direct reads only (the meter files' `Scoped.meter`).
+* The errand guard change touches every errand advserve runs: a file green before it was rerun green after
+  (rediff below).
+
+## Seat proxy4a2: the advanced proxy, completion part 4 continued, the engine families (branch `car-v0627-proxy4a`, 2026-11-28)
+
+From `29bf85bba` (proxy4a, 66 GREEN). Reference: the v0.6.26 tag's advanced tests, both lanes on the bundled 3.14.10
+(`ledger.py --run`). GREEN after this seat: **78 of 281** (+12: other_sessions, queue_for_open, pace, keep_going,
+subagent, package_engine_kept, codex_reads, split_turns, wordings, unknown, running_since_boot, usage).
+
+### Step 1: more codes a test makes, the codex layer's reads, the pure rules (`fa126555b`)
+
+* `proxy4a_codes.py`: OtherSessions, ParallelDispatch, QueueForOpen (refused.rs BARE: answered from the record and the
+  scope alone; QueueForOpen with no goals readable - a test's own `home=` is refused, not forwarded) and the hooks of a
+  plain value every `_Code` now has (`unloaded`, `sessions`, `eligibility`, `partition`, `delivery`, `notice`, `power`,
+  `supervise`, `text`, `sender`, `outcome`, `start_route`, `carries`, `holds`, `words_sent`; ops_proxy4a.rs `hook`).
+* `proxy4a_turns.py`: `codex.turns.Turns(home)` (latest, turn_code, status, recent, running, between, plan_statuses) and
+  `booted_of`, `codex.lineage.Lineage(home).children` - car-adv's `codex::turns`/`codex::lineage` over the test's own
+  Codex home (op `proxy4a.turns.*`, core's PolicyOs); a refusal is the reference's TurnsUnavailable with car-adv's
+  reason, a Turn/Child the reference's NamedTuple (ledger HANDED_NAMES). This PC's own `%USERPROFILE%\.codex` is refused
+  before any read. `inuse.tell`/`forget` reach both registries (the reference's, which the worlds' seams read, and
+  car-adv's, which the codes made bare read: op `proxy4a.inuse.*`).
+* `proxy4a_pure.py`: wrapwords' `check_custom`, `window_words`, `reset_words`, `render` (over statement.CATALOGS'
+  directory and locale, this PC's local clock; WordingError a class of the reference's shape), `analytics.pace`,
+  `keepgoing.allowed` (Python's `min` kept for a float or a bool count), `usage.acting`.
+* keep_going ASKED (worlds.rs: empty_response's LookWorld, its seams through `engine.keepgoing`).
+* Harness: the pipe keeps its own `Popen` (a test's patch of `subprocess.Popen` - test_package_engine_bound's
+  `no_process` - is the product's, never advserve's start); `arming.why` is an attribute (ArmingProxy.ATTRIBUTES).
+* Table rows: engine.sessions, engine.parallel, engine.foropen, engine.keepgoing, engine.analytics, engine.wrapwords,
+  engine.usage (`acting`), codex.turns, codex.lineage forwarded; engine.subagent, engine.supervise THROUGH (constants
+  data); codex.inuse THROUGH with `tell`/`forget` forwarded.
+
+### Step 2: the items, the meter's own seams, the held occasion (`ecebc8f26`) and step 3
+
+* unknown_failure_budget ASKED (worlds.rs `told_items`: `LocalSource(told home).turn_item_counts` of the Codex home the
+  test told - car-adv's registry, filled only by advproxy's `inuse.tell` - nothing where none was told; refused.rs
+  `the_asked_items_read_only_the_told_home`).
+* usage_meter: **car-adv test seam** `UsageMeter::set_app_running` (the reference's `app_running=`; asked at each look,
+  `code._app_running() is True`, None where the test set none), its own `code._session` honoured by the `open` seam, and a
+  session's `call` asked whole (AskObject: the test's Session may have `call` alone; advproxy answers one without it as
+  the reference Session's `receive(submit(...))`). The pause's `holds(record)` through advserve `code_call`.
+* window_anchor: **car-adv test seam** `WindowAnchor::pending_seen` (the reference's `code._pending`), read by RustCode's
+  PRIVATE names through `code_call` - TheSecondReadTests equal now.
+* ledger lanes put core's tests folder last on the path (the whole suite has it from an earlier file's advancedcase;
+  test_advanced_running_since_boot alone needs it). Both lanes get the same path.
+* **Safety** (worlds.py `_not_this_pcs`): the `home` and look seams refuse this PC's own Codex home (AdapterError, as the
+  refusing world) where a test set no `_home` and patched no `inuse.home` - before this, the reference's default
+  (`config.codex_home()`) handed car-adv the real `%USERPROFILE%\.codex` (read only; the reference lane reads it the same
+  way in those tests). `runtime.py`'s `hookplugin.follow(..., inuse.home(...))` (S7.3c's) and the `backend`/`open` seams'
+  `inuse.backend` discovery are not changed here.
+
+### Step 4: chat's and the reset message's rows, as the reference subscripts them (a port difference fixed)
+
+* car-adv `engine::chat::handed`, `watched`, `paused_by_stop` and `engine::resetmessage::handed` return `Result` now:
+  KeyError for a missing key the reference subscripts, AttributeError for a row or stop with no `.get`, TypeError for
+  values Python cannot order or subtract; the raise goes on out of `Runtime::records` (StateError::Python), as the
+  reference's `except StateError` lets it. `continued::marker` writes a non-text key's marker as Python formats it, and
+  `analytics::pace` raises on a sample or row that is no dict and reads a text share as `float()` does - both found by
+  the new diff. AUDIT-v0628.md: the proxy4a line turned into a FIXED note, two FIXED lines added.
+* `tests/rustdiff/diffs_proxy4a_pure.py` (`Proxy4aPureDiff`, advprobe `ops_proxy4a.rs`): 1100-odd cases of the seven
+  forwarded functions against the tag - rows missing each key, stops and rows of the wrong type, values Python cannot
+  order, unicode, 2000/2001-character texts, every switch combination of `acting`.
+
+### What still waits (the rows say it)
+
+Of the engine families, 52 files still wait (S7.2c 12, S7.2d 8, S7.2e1 20, S7.2e2 12) and 5 for the P11 host;
+ledger.py names each one's reason. In groups:
+
+* **UsageMeter the class** (a test's `usage.UsageMeter(paths)`): usage_meter_skips, meter_skip_wait (a hollow green
+  held back: its only calls are inuse.tell/forget's), meter_engine_elsewhere, app_running_answers.
+* **codex.headless** (Follower, HeadlessRun, EMPTY_REFUSED set by a test): headless, compact_done, compact_continue,
+  off_cleanup, silent_rearm, model_fallback, headless_run, silent_continuation.
+* **Codes with sessions a test builds** (GoalContinuation, MarkerFreeContinuation and their FakeAppServer):
+  goal, marker_free, overruled, channel_consent, p16_where (its GoalContinuation(None, home=)).
+* **Withheld codes** (refused.rs: a refusing world first): wake, window_anchor_wake_times, window_anchor_weekly_sleep
+  (WakeForReset), idle_update_check, update_check_log (IdleUpdateCheck), supervise and chosen_restart (crash_restart,
+  StopFlag's named events), narrowing_parts (UsageAnalytics).
+* **Patched with a function** (hooked.rs would ask the test's function): usagestop_mark_first (UsageStop.tick),
+  records_order (`type(code).records`); doubt_legacy and legacy_hold patch an old version's whole UsageStop in - the
+  integrated host or a reference-only answer, the owner's call.
+* **A private method of car-adv's code a test calls** (`pause._remember`): chat_paused_queue; chat_pause (12 differ,
+  not traced).
+* **Run and differ** (RUN_WAITS): parallel (PaidTests' three: core's pooled sends), window_anchor_retry (2 of 27),
+  window_anchor_state (4 of 8), usagestop (3 of 17), goal_verified_resets, analytics, power_tasks, conversations;
+  matrix_stop_reset (its rust lane ran past 50 minutes; also control.resets' add/cancel, S7.3a's rows).
+* **Other modules**: tokens_reader (codex.tokens: `read(..., local=)` asks the test's clock), autocheck_grade
+  (autocheck/compatdata), ipc, ipc_server, ipc_steer, start_unconfirmed (codex.ipc's channel), reset_credit
+  (engine.credits' ResetCredit class), usage_switch (profiles, authfile), open_target, ceilings_raised,
+  limits_v0623, app_running_answers (engine.opentarget, state.schema/prompts), prompt_images_send and prompt_mode
+  (engine.promptqueue's functions), remote_reach (courier, S7.3b).
+
+### Mutation checks (scratchpad `car-v0627-proxy4a2-mutate.py`: each alone, advserve or advprobe rebuilt, its file or the diff run, restored)
+
+* M1 ops_proxy4a.rs: a test-made code's P16 `unloaded` always DEFER -> test_advanced_other_sessions NOT GREEN
+* M2 ops_proxy4a.rs: Turns.latest reads no turn -> test_advanced_split_turns NOT GREEN
+* M3 ops_proxy4a.rs: keepgoing.allowed holds to three once MK passed -> test_advanced_keep_going NOT GREEN
+* M4 worlds.rs: keep_going made bare (its looks never asked) -> test_advanced_keep_going NOT GREEN
+* M5 ops_proxy4a.rs: check_custom's refusal answered as the text -> test_advanced_wordings NOT GREEN
+* M6 car-adv chat.rs: paused_by_stop reads a missing thread_id as None again -> Proxy4aPureDiff FAILED
+* 6 of 6 caught; every source restored, advserve and advprobe rebuilt.
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 63 GB)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (advserve's refused tests 7 ok: the_asked_items_read_only_the_told_home new); cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since cdda98f3d: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
+run.py --reference v0.6.26 --reference-python bundled -k Proxy4aPureDiff                    Ran 1, OK
+ledger.py --run (bundled 3.14.10, every GREEN and ready file)   GREEN 78 of 78; none went red
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; GREEN 78 of 78; every GREEN file green
+                                                     (rerun from the start after the PC's two reboots of 11-29)
+```
+
+A note on the line endings: advanced/rust is `eol=lf` (.gitattributes); an editor that writes CRLF there breaks the
+include_str! scans of refused.rs (`"
+}
+"`) - the commits are LF either way, the working copy must be too.
+
+### For later seats
+
+* A code whose test sets a private seam on `runtime._code_of(...)` (`_session`, `_app_running`, `_home`, `_pending`):
+  the world asks it at each use (worlds.py SEAMS), or RustCode.PRIVATE reads car-adv's test seam through `code_call`.
+* A file whose only advserve calls are `op`s that are not its subject (inuse.tell/forget) can pass hollow:
+  test_advanced_meter_skip_wait is held in RUN_WAITS for that reason - check what a green file's calls are.
+* UsageMeter's forwarder (a test's `usage.UsageMeter(paths)`) unlocks usage_meter_skips, meter_skip_wait,
+  meter_engine_elsewhere, app_running_answers; a hook patched with a function (UsageStop.tick, `type(code).records`)
+  needs hooked.rs to ask the test's function, which calls car-adv's own back.
+
+### After the report: the lane guard (`e1f119037`, `7b4607915`)
+
+* Both ledger lanes start with every home and installation root inside a profile of the lane's own in the run's temp tree
+  (ledger.py `lane_environment`: USERPROFILE, HOME, CODEX_HOME, LOCALAPPDATA, APPDATA and the program-files roots -
+  refguard's HOMES; HOMEDRIVE/HOMEPATH dropped; a test's own explicit values untouched). Held by
+  tests/test_rustdiff_advproxy_lane.py (the environment, the reference's own resolution under it, `_inside_run`).
+* worlds.py `_inside_run`: a default the reference resolved (inuse.home; inuse.backend's engine and Codex home where the
+  test patched neither) outside the temp tree that is there raises PermissionError - the home seams, the
+  backend/open/session seams, window_anchor's backend and runtime.py's hookplugin.follow edge. `_not_this_pcs` kept.
+* doubt_legacy and legacy_hold wait for the integrated host (decided, owner Q3 (c)).
+* `rediff_advproxy.py --reference v0.6.26 --build` with the guard: GREEN 78 of 78, rc=0; the lane test, test_listing_scan,
+  test_repo_hygiene, test_rustdiff_refguard: Ran 32, OK.

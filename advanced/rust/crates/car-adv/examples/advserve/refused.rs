@@ -45,6 +45,13 @@ pub const ASKED: &[&str] = &[
     // `button_world`); an unpatched `pwsh` or no read of the test's refuses there, as refused.rs's hands did.
     "start_with_codex",
     "open_codex_button",
+    // seat proxy4a: the session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
+    // asked of the test (worlds_proxy4a.rs); an unpatched Popen or no session of the test's refuses there.
+    "window_anchor",
+    // seat proxy4a2: keep_going's looks (its Codex home, turns, plan) asked of the test as empty_response's are
+    "keep_going",
+    // seat proxy4a2: the failed turn's items, read only of the Codex home the test told (worlds.rs `told_items`)
+    "unknown_failure_budget",
 ];
 
 /// The codes made here with hands that refuse.
@@ -61,7 +68,6 @@ pub const BARE: &[&str] = &[
     "marker_free_continuation",
     "capacity_retry",
     "structured_rules",
-    "unknown_failure_budget",
     "codex_gave_up",
     "sign_in_retry",
     "long_reset_message",
@@ -69,14 +75,12 @@ pub const BARE: &[&str] = &[
     "once_more_when_unsure",
     "send_now",
     "parallel_dispatch",
-    "keep_going",
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",
     "steer_send",
     "open_to_send",
     "codex_chat",
-    "window_anchor",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",
@@ -441,6 +445,47 @@ mod tests {
             }
             assert!(body.contains("asker"), "an asked world asks the test");
         }
+    }
+
+    /// Seat proxy4a2: unknown_failure_budget's items are read only of the Codex home the test told (car-adv's
+    /// registry, which only advproxy's `inuse.tell` fills under the proxy) - never the Codex home this PC's environment
+    /// names; keep_going's looks are the asked look world's.
+    #[test]
+    fn the_asked_items_read_only_the_told_home() {
+        assert_eq!(made("unknown_failure_budget"), Made::Asked);
+        assert_eq!(made("keep_going"), Made::Asked);
+        let source = include_str!("worlds.rs");
+        let start = source.find("pub fn told_items(").expect("told_items");
+        let end = source[start..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| start + at)
+            .expect("its end");
+        let body = &source[start..end];
+        assert!(
+            body.contains("inuse::told(Some(&home))"),
+            "the told home alone"
+        );
+        for reach in [
+            "inuse::home(",
+            "inuse::backend(",
+            "codex_home(",
+            "watched_homes",
+            "CODEX_HOME",
+            "admitted::make_unknown_failure_budget(",
+        ] {
+            assert!(!body.contains(reach), "the items world reaches {reach}");
+        }
+        let keep = source
+            .find("\"keep_going\" =>")
+            .expect("keep_going's world");
+        assert!(
+            source[keep..keep + 300].contains("look_world(session"),
+            "keep_going's looks are asked"
+        );
     }
 
     #[test]

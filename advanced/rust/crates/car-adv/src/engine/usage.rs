@@ -824,7 +824,12 @@ pub struct MeterInner {
     pub said: Option<&'static str>,
     pub skipped_at: Option<f64>,
     held: Option<((String, String), Box<dyn MeterBackend>)>,
+    app_running: Option<AppRunning>,
 }
+
+/// The reference's `UsageMeter(paths, app_running=...)`: whether the Codex app runs now, as an entry point or a harness
+/// says it - `None` from the seam where it says nothing (the backend's pairing look decides then).
+pub type AppRunning = Arc<dyn Fn() -> Option<bool> + Send + Sync>;
 
 /// `UsageMeter(paths)`: usage_meter's code, its P8 errand.
 pub struct UsageMeter {
@@ -863,8 +868,15 @@ impl UsageMeter {
                 said: None,
                 skipped_at: None,
                 held: None,
+                app_running: None,
             })),
         }
+    }
+
+    /// **Test seam** (seat proxy4a2; the product never calls it): the reference's `app_running=` - where it answers,
+    /// `_running()` is `app_running() is True`, no backend made and no skip said, as the reference's.
+    pub fn set_app_running(&self, seam: Option<AppRunning>) {
+        self.lock().app_running = seam;
     }
 
     pub fn bind_to(&mut self, bound: Bound) {
@@ -908,6 +920,9 @@ impl MeterInner {
     /// checks run again), else made afresh; the pairing look's elsewhere kept (`inuse.saw`); where it does not run,
     /// `why` says which of SKIPS stood in the way.
     fn running(&mut self) -> bool {
+        if let Some(answered) = self.app_running.as_ref().and_then(|seam| seam()) {
+            return answered;
+        }
         let told = inuse::told(Some(&self.paths.home));
         let reuse = matches!((&told, &self.held), (Some(told), Some((held, _))) if held == told);
         let mut fresh: Option<Box<dyn MeterBackend>> = None;

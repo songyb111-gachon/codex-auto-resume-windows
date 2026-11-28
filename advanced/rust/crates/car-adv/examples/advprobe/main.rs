@@ -6,6 +6,7 @@
 
 mod defs;
 mod ops_arming;
+mod ops_proxy4a;
 mod ops_pure;
 mod ops_registry;
 mod ops_statement;
@@ -27,6 +28,7 @@ fn dispatch(op: &str, args: &[Value]) -> Result<Value, Failure> {
         "statement" => ops_statement::run(op, args),
         "arming" if op.starts_with("arming.pure.") => ops_pure::run(op, args),
         "arming" => ops_arming::run(op, args),
+        "proxy4a" => ops_proxy4a::run(op, args),
         _ => Err(Failure::new("UnknownOp")),
     }
 }

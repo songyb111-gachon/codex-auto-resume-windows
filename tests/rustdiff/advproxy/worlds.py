@@ -23,6 +23,9 @@ MODULES = {
     "empty_response": "engine.emptyreply", "subagent_parent": "engine.subagent", "goal_continuation": "engine.goal",
     "prompt_queue": "engine.promptqueue",
     "start_with_codex": "control.codexstart", "open_codex_button": "control.opencodex",
+    "window_anchor": "engine.anchor",
+    # seat proxy4a2: keep_going's looks are empty_response's (car-adv's LookWorld), through its own module
+    "keep_going": "engine.keepgoing",
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
@@ -41,6 +44,9 @@ class RustCode:
     def __getattr__(self, name):
         if name.startswith("__"):
             raise AttributeError(name)
+        if name in self.PRIVATE.get(self.capability, ()):
+            # the reference's private memory a test reads (seat proxy4a2): car-adv's test seam, read at each look
+            return self._runtime._call("code_call", self.capability, name, [])
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
@@ -48,7 +54,10 @@ class RustCode:
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding")}
+    METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
+    # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
+    PRIVATE = {"window_anchor": ("_pending",)}
 
 
 def _module(capability):
@@ -60,9 +69,61 @@ def _set(code, name):
     return found
 
 
+def _not_this_pcs(home):
+    """`home`, unless it is this PC's own Codex home (seat proxy4a2): a test that set no home of its own and patched no
+    `inuse.home` would have car-adv read the real `%USERPROFILE%\\.codex` through the reference's default - refused
+    here as the refusing world refuses (AdapterError), so no code advserve makes reads it."""
+    import os
+    from pathlib import Path
+    real = Path(os.path.expanduser("~")) / ".codex"
+    try:
+        if Path(os.fspath(home)).resolve() == real.resolve():
+            from codex_auto_resume.domain.errors import AdapterError
+            raise AdapterError("advproxy: this PC's own Codex home is never read")
+    except (OSError, TypeError, ValueError):
+        pass
+    return home
+
+
+def _inside_run(found, what):
+    """A default the reference resolved (a Codex home, an engine's path) - which the lane guard (ledger.py
+    `lane_environment`) puts inside the run's temp tree: one outside it raises PermissionError here, so a seat whose
+    seam would hand car-adv this PC's Codex home, installation or engine goes red instead (seat proxy4a2). A test's own
+    explicit value never comes here."""
+    import os
+    import tempfile
+    if found is None:
+        return found
+    try:
+        path = os.path.normcase(os.path.realpath(os.fspath(found)))
+        root = os.path.normcase(os.path.realpath(tempfile.gettempdir()))
+    except (OSError, TypeError, ValueError):
+        return found
+    # outside the run and there: this PC's (a path that is not there - the lanes' missing engine - reaches nothing)
+    if path != root and not path.startswith(root.rstrip("\\/") + os.sep) and os.path.exists(path):
+        raise PermissionError("advproxy: a default %s outside the run's temp tree: %s" % (what, found))
+    return found
+
+
+def _default_home(runtime, capability):
+    """`inuse.home(paths)` as the reference falls back to it: never this PC's own Codex home, never outside the run."""
+    return _inside_run(_not_this_pcs(_module(capability).inuse.home(runtime.paths)), "Codex home")
+
+
+def _default_backend(module, paths):
+    """`inuse.backend(paths)`: a test's patch of it as it is; the reference's own discovery only where what it found
+    lies inside the run (its engine's path and its Codex home)."""
+    make = module.inuse.backend
+    made = make(paths)
+    if getattr(make, "__module__", "") == "codex_auto_resume_advanced.codex.inuse":
+        _inside_run(getattr(made, "codex_exe", None), "engine")
+        _inside_run(getattr(made, "codex_home", None), "Codex home")
+    return made
+
+
 def _home(runtime, capability, code):
     found = _set(code, "_home")
-    return found if found is not None else _module(capability).inuse.home(runtime.paths)
+    return found if found is not None else _default_home(runtime, capability)
 
 
 def _gate(runtime, number):
@@ -125,7 +186,7 @@ def _keep(runtime, found):
 
 
 def _backend(runtime, capability, code):
-    return _keep(runtime, _module(capability).inuse.backend(runtime.paths))
+    return _keep(runtime, _default_backend(_module(capability), runtime.paths))
 
 
 def _session_error(error):
@@ -144,8 +205,15 @@ def _session_error(error):
 def _open(runtime, capability, code, named):
     module = _module(capability)
     from codex_auto_resume_advanced.codex import protocol
+    # seat proxy4a2: usage_meter's own `_session()` where the test set one (the reference's `_read`)
+    own = _set(code, "_session") if capability == "usage_meter" else None
+    if own is not None:
+        try:
+            return _keep(runtime, own())
+        except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
+            return _session_error(error)
     try:
-        return _keep(runtime, getattr(module, "Session", protocol.Session)(module.inuse.backend(runtime.paths),
+        return _keep(runtime, getattr(module, "Session", protocol.Session)(_default_backend(module, runtime.paths),
                                                                              capability=named))
     except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
         return _session_error(error)
@@ -166,6 +234,13 @@ def _object(runtime, capability, code, number, method, arguments):
             # protocol.submitted's rule: a session with no `submit` (a test's) is called whole, now (seat proxy4b3)
             from .proxy4b3_worlds import called_whole
             return called_whole(runtime, found, method, arguments)
+        if method == "call":
+            # seat proxy4a2: a session's `call` whole - its own where it has one, else the reference Session's
+            # `receive(method, submit(method, params), params)`
+            method_name, params = arguments[0], arguments[1]
+            if callable(getattr(found, "call", None)):
+                return plain(found.call(method_name, params))
+            return plain(found.receive(method_name, found.submit(method_name, params), params))
         if method in ("submit", "receive"):
             method_name, *rest = arguments
             rest = [each for each in rest]
@@ -220,7 +295,7 @@ def _class(capability):
 
 def _codex_home(runtime, capability, code):
     found = _set(code, "_home")
-    return found if found is not None else _module(capability).inuse.home(runtime.paths)
+    return found if found is not None else _default_home(runtime, capability)
 
 
 def _session(runtime, capability, code, named):
@@ -231,7 +306,7 @@ def _session(runtime, capability, code, named):
             made = _class(capability)._session(_Shadow(runtime, code))
         else:
             opened = _set(code, "_session") or _set(code, "_open")
-            made = opened() if opened is not None else protocol.Session(inuse.backend(runtime.paths),
+            made = opened() if opened is not None else protocol.Session(_default_backend(__import__('types').SimpleNamespace(inuse=inuse), runtime.paths),
                                                                          capability=named)
         return _keep(runtime, made)
     except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
@@ -298,6 +373,15 @@ def _turn_in_progress(runtime, capability, code, thread):
     return _module(capability).turn_in_progress(runtime.paths, thread)
 
 
+def _app_running(runtime, capability, code):
+    """usage_meter's `_app_running()` where the test set one: `is True`, as the reference's `_running`; None where it
+    set none (car-adv's backend look decides then)."""
+    found = _set(code, "_app_running")
+    return None if found is None else found() is True
+
+
+SEAMS["app_running"] = _app_running
+
 SEAMS.update({"session": _session, "look": _look, "goal_read": _goal_read, "m2b": _m2b, "clock": _clock,
               "turn_in_progress": _turn_in_progress})
 
@@ -348,6 +432,10 @@ def _button_clock(runtime, capability, code):
 
 SEAMS.update({"pwsh_available": _pwsh_available, "pwsh_run": _pwsh_run, "registry_read": _registry_read,
               "button_clock": _button_clock})
+
+# seat proxy4a: window_anchor's world (proxy4a_worlds.py, advserve worlds_proxy4a.rs)
+from .proxy4a_worlds import SEAMS as _PROXY4A_SEAMS  # noqa: E402
+SEAMS.update(_PROXY4A_SEAMS)
 
 
 def answer(runtime, line):

@@ -16,7 +16,7 @@
 pub mod report;
 pub mod stophook;
 
-use std::sync::Weak;
+use std::sync::{Arc, Weak};
 
 use car_config::Paths;
 use car_machine::json::Value;
@@ -137,9 +137,31 @@ pub type Spoke = Result<Said, Raised>;
 pub struct Binding {
     pub(crate) runtime: Weak<crate::runtime::Shared>,
     pub(crate) capability: String,
+    /// A scope a harness hands in place of the runtime's (test seam, seat proxy4a: the advanced proxy binds a code a
+    /// test made itself, `Code(None).bind(scoped)`, to the test's `Scoped`). None in the product.
+    pub(crate) scope: Option<Arc<crate::engine::usage::ScopeFn>>,
 }
 
 impl Binding {
+    /// A binding to a scope of a harness's own (test seam, seat proxy4a): every `with` is `scope`'s, no runtime's.
+    /// The product never makes one.
+    pub fn scope(capability: &str, scope: Arc<crate::engine::usage::ScopeFn>) -> Binding {
+        Binding {
+            runtime: Weak::new(),
+            capability: capability.to_owned(),
+            scope: Some(scope),
+        }
+    }
+
+    /// The same binding held twice (an errand or a route that outlives the hook).
+    pub fn again(&self) -> Binding {
+        Binding {
+            runtime: self.runtime.clone(),
+            capability: self.capability.clone(),
+            scope: self.scope.clone(),
+        }
+    }
+
     /// The capability this binding is for.
     pub fn capability(&self) -> &str {
         &self.capability
@@ -148,6 +170,16 @@ impl Binding {
     /// `f(scoped)` with this capability's `Scoped` (`state.scoped(capability, on=..., verdict=..., armed=...)`), or
     /// `None` once its runtime is gone.
     pub fn with<R>(&self, f: impl FnOnce(&Scoped<'_>) -> R) -> Option<R> {
+        if let Some(scope) = &self.scope {
+            let mut f = Some(f);
+            let mut out = None;
+            scope(&mut |scoped| {
+                if let Some(f) = f.take() {
+                    out = Some(f(scoped));
+                }
+            });
+            return out;
+        }
         let runtime = self.runtime.upgrade()?;
         Some(crate::runtime::scoped_for(&runtime, &self.capability, f))
     }

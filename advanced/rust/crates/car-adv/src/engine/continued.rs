@@ -38,13 +38,16 @@ fn either(row: &Value, first: &str, second: &str) -> Value {
     }
 }
 
-/// `short_marker(key)` of a record's key; None for one that is no text.
+/// `short_marker(key)` of a record's key: a key that is no text is no id, so its marker is the whole key as Python
+/// writes it (`f"{MARKER_PREFIX}{key}]"` - matched since seat proxy4a2; it was None).
 pub(crate) fn marker(key: &Value) -> Value {
+    use car_machine::domain::ids;
     match key {
-        Value::Str(text) => Value::Str(
-            car_machine::domain::ids::short_marker(text.as_str().unwrap_or_default()).into(),
-        ),
-        _ => Value::Null,
+        Value::Str(text) => match text.as_str() {
+            Some(text) => Value::Str(ids::short_marker(text).into()),
+            None => Value::Str(ids::marker(&car_machine::pytext::py_str(key)).into()),
+        },
+        other => Value::Str(ids::marker(&car_machine::pytext::py_str(other)).into()),
     }
 }
 

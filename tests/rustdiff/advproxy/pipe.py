@@ -21,6 +21,10 @@ import threading
 import weakref
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# The harness's own process start, taken as this module loads (seat proxy4a2): a test that patches `subprocess.Popen`
+# to prove the product starts no process (test_package_engine_bound's `no_process`) patches the product's, never the
+# start of the proxy's own advserve - which the reference lane does not have.
+_POPEN = subprocess.Popen
 ROOT = Path(__file__).resolve().parents[3]
 WORKSPACE = ROOT / "advanced" / "rust"
 
@@ -109,8 +113,8 @@ class Pipe:
             # CODEX_AR_ADVSERVE_STDERR: a file advserve's own stderr is appended to (a seat's trace), else none
             trace = os.environ.get("CODEX_AR_ADVSERVE_STDERR")
             errors = open(trace, "ab") if trace else subprocess.DEVNULL
-            self.process = subprocess.Popen([str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=errors, creationflags=NO_WINDOW, cwd=str(ROOT))
+            self.process = _POPEN([str(path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=errors, creationflags=NO_WINDOW, cwd=str(ROOT))
         return self.process
 
     def session(self, owner) -> int:

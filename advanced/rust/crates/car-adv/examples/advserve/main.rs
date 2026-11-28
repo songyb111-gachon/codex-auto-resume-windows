@@ -22,6 +22,7 @@ mod hooked;
 #[allow(dead_code)]
 mod ops_arming;
 mod ops_proxy3;
+mod ops_proxy4a;
 mod ops_proxy4b;
 mod ops_proxy4b2;
 mod ops_proxy4b3;
@@ -45,6 +46,7 @@ mod refused;
 mod util;
 mod wire;
 mod worlds;
+mod worlds_proxy4a;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
@@ -282,6 +284,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 proxied::BINDINGS
                     .with(|bindings| bindings.borrow_mut().retain(|key, _| key.0 != id));
                 drop(gone);
+                ops_proxy4a::forget(id);
             }
             Ok(Value::Null)
         }
@@ -406,6 +409,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b2" => ops_proxy4b2::call(line),
         "p4b3" => ops_proxy4b3::call(line),
         "p4b4" => ops_proxy4b4::call(line),
+        // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
+        "proxy4a" => ops_proxy4a::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)
@@ -423,6 +428,7 @@ fn ops(op: &str, args: &[Value]) -> Result<Value, Fault> {
         "arming" if op.starts_with("arming.pure.") => ops_pure::run(op, args)?,
         "arming" => ops_arming::run(op, args)?,
         "credits" => ops_proxy3::run(op, args)?,
+        "proxy4a" => ops_proxy4a::op(op, args)?,
         _ => return Err(Fault::class("UnknownOp")),
     })
 }
@@ -825,6 +831,28 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
+                // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
+                if word(&method) == Some("holds") {
+                    let record = match &arguments {
+                        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return match code.holds(&record) {
+                        Some(Ok(found)) => Ok(found),
+                        Some(Err(raised)) => Err(Fault::class(&raised.class)),
+                        None => Err(Fault::new("AttributeError", "no such method of this code")),
+                    };
+                }
+                // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
+                if word(&method) == Some("_pending") {
+                    let anchor = code
+                        .as_any()
+                        .and_then(|any| any.downcast_mut::<car_adv::engine::anchor::WindowAnchor>())
+                        .ok_or_else(|| {
+                            Fault::new("AttributeError", "no such method of this code")
+                        })?;
+                    return Ok(anchor.pending_seen().unwrap_or(Value::Null));
+                }
                 let stop = code
                     .as_any()
                     .and_then(|any| any.downcast_mut::<car_adv::engine::usagestop::UsageStop>())
@@ -929,7 +957,22 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
     };
     match (held, method) {
         (Held::Errand(errand), "run") => with_view(field(line, "view").clone(), || {
-            let mut guards = |body: &mut dyn FnMut(bool) -> Value| Ok(body(true));
+            // core's errand guard, the test's own (seat proxy4a): `with guard() as permitted` entered and left over
+            // the pipe around the body, `permitted is True` its answer; a guard that raises is the errand's raise.
+            let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                let permitted = wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("enter"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                let found = body(matches!(permitted, Value::Bool(true)));
+                wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("exit"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                Ok(found)
+            };
             errand
                 .run(&view, &mut guards)
                 .map_err(|_| Fault::class("Exception"))

@@ -1340,16 +1340,7 @@ pub struct Finished {
 /// `finish_request(process, timeout)`: waited for at most `timeout`, killed after it.
 pub fn finish_request(child: std::process::Child, timeout: f64) -> Finished {
     match super::updatecheck::communicate(child, timeout) {
-        Ok((code, printed, errors)) => {
-            let printed = String::from_utf8_lossy(&printed).into_owned();
-            let errors = String::from_utf8_lossy(&errors).into_owned();
-            Finished {
-                timed_out: false,
-                code: Some(code),
-                tokens: tokens_of(&printed),
-                refused: code != 0 && !thread_started(&printed) && refused(&errors),
-            }
-        }
+        Ok((code, printed, errors)) => finished(code, &printed, &errors),
         Err(late) => {
             let super::updatecheck::Late { mut child, back } = *late;
             let _ = child.kill();
@@ -1372,6 +1363,63 @@ pub fn finish_request(child: std::process::Child, timeout: f64) -> Finished {
             }
         }
     }
+}
+
+/// A request a harness started in place of the process (test seam, seat proxy4a): the advanced proxy hands
+/// window_anchor the test's own `subprocess.Popen` stand-in. Never made in the product, where every request is the
+/// process [`start_request`] starts.
+pub trait Communicate: Send {
+    /// `process.communicate(timeout=...)`: (exit code, what it printed, its errors); `Err(true)` for TimeoutExpired,
+    /// `Err(false)` for any other raise.
+    fn communicate(&mut self, timeout: f64) -> Result<(i64, Vec<u8>, Vec<u8>), bool>;
+    /// `process.kill()`: whether it was killed (false where it raised).
+    fn kill(&mut self) -> bool;
+}
+
+/// `start_request` of a harness's own (test seam): the request for `backend` in `folder`, `plain` as argv_for's.
+pub type Start = Box<
+    dyn Fn(&dyn RequestBackend, &std::path::Path, bool) -> Result<Box<dyn Communicate>, Raised>
+        + Send
+        + Sync,
+>;
+
+/// What finish_request answers of what `communicate` gave back.
+fn finished(code: i64, printed: &[u8], errors: &[u8]) -> Finished {
+    let printed = String::from_utf8_lossy(printed).into_owned();
+    let errors = String::from_utf8_lossy(errors).into_owned();
+    Finished {
+        timed_out: false,
+        code: Some(code),
+        tokens: tokens_of(&printed),
+        refused: code != 0 && !thread_started(&printed) && refused(&errors),
+    }
+}
+
+/// `finish_request(process, timeout)` of a harness's request: waited for at most `timeout`, killed after it (and
+/// waited KILL_WAIT more, whatever that raises); `None` where `communicate` raised anything else - the waiting thread
+/// ends there, as the reference's does.
+pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finished> {
+    match request.communicate(timeout) {
+        Ok((code, printed, errors)) => Some(finished(code, &printed, &errors)),
+        Err(true) => {
+            if request.kill() {
+                let _ = request.communicate(KILL_WAIT);
+            }
+            Some(Finished {
+                timed_out: true,
+                code: None,
+                tokens: [None, None, None],
+                refused: false,
+            })
+        }
+        Err(false) => None,
+    }
+}
+
+/// The request a start made: the process, or a harness's.
+enum Process {
+    Child(std::process::Child),
+    Asked(Box<dyn Communicate>),
 }
 
 // ---------------------------------------------------------------------------------------------- the capability
@@ -1496,6 +1544,8 @@ struct Inner {
     begin: Begin,
     log: Log,
     local: Local,
+    /// A harness's start in place of the process (test seam, [`Communicate`]); None in the product.
+    start: Option<Start>,
     memory: std::sync::Mutex<Memory>,
 }
 
@@ -1542,6 +1592,7 @@ impl WindowAnchor {
                 begin,
                 log,
                 local,
+                start: None,
                 memory: std::sync::Mutex::new(Memory {
                     pending: None,
                     running: None,
@@ -1556,6 +1607,28 @@ impl WindowAnchor {
         }
     }
 
+    /// The same code, its requests started by `start` (test seam, seat proxy4a: the advanced proxy's asked world);
+    /// a code already shared is left as it is.
+    pub fn starting_with(mut self, start: Start) -> WindowAnchor {
+        if let Some(inner) = std::sync::Arc::get_mut(&mut self.inner) {
+            inner.start = Some(start);
+        }
+        self
+    }
+
+    /// `start_request(backend, folder, plain)`: the harness's start where it gave one, else the process.
+    fn start_one(
+        &self,
+        backend: &dyn RequestBackend,
+        folder: &std::path::Path,
+        plain: bool,
+    ) -> Result<Process, Raised> {
+        match &self.inner.start {
+            Some(start) => start(backend, folder, plain).map(Process::Asked),
+            None => start_request(backend, folder, plain).map(Process::Child),
+        }
+    }
+
     /// `bind(scoped)` with a harness's own state.
     pub fn bind_to(&self, bound: Bound) {
         *lock(&self.inner.bound) = Some(bound);
@@ -1563,6 +1636,21 @@ impl WindowAnchor {
 
     fn memory(&self) -> std::sync::MutexGuard<'_, Memory> {
         lock(&self.inner.memory)
+    }
+
+    /// **Test seam** (seat proxy4a2; the product never calls it): the occasion held between its two reads, as the
+    /// reference's `code._pending` dict (`why`, `occurrence`, `first`, and `tokens` where a verify read set them) - or
+    /// None. What a harness reads where a test reads the reference's private memory.
+    pub fn pending_seen(&self) -> Option<Value> {
+        let pending = self.memory().pending.clone()?;
+        let mut map = car_machine::json::Map::new();
+        map.insert("why".into(), word(pending.why));
+        map.insert("occurrence".into(), Value::Int(pending.occurrence.into()));
+        map.insert("first".into(), pending.first);
+        if let Some(tokens) = pending.tokens {
+            map.insert("tokens".into(), tokens);
+        }
+        Some(Value::Object(map))
     }
 
     fn bound(&self) -> Answer<Bound> {
@@ -1899,7 +1987,7 @@ impl WindowAnchor {
         let Ok(backend) = self.backend() else {
             return self.skip(why, occurrence, "home", None);
         };
-        let mut process: Option<std::process::Child> = None;
+        let mut process: Option<Process> = None;
         let mut refused: Option<&'static str> = None;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
         let guarded = guards(&mut |permitted| {
@@ -1909,7 +1997,7 @@ impl WindowAnchor {
             }
             match self.stamp(OptionKey::AnchorStartedAt, whole.max(1)) {
                 None => refused = Some("state"),
-                Some(true) => match start_request(backend.as_ref(), &folder, false) {
+                Some(true) => match self.start_one(backend.as_ref(), &folder, false) {
                     Ok(child) => process = Some(child),
                     Err(_) => self.unstamp(OptionKey::AnchorStartedAt),
                 },
@@ -1946,7 +2034,7 @@ impl WindowAnchor {
     }
 
     /// `_wait(occasion, process)`: the request's waiting thread begun.
-    fn wait(&self, occasion: Occasion, process: std::process::Child) {
+    fn wait(&self, occasion: Occasion, process: Process) {
         self.memory().running = Some(occasion.clone());
         let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(process)));
         let waiting = {
@@ -1960,11 +2048,17 @@ impl WindowAnchor {
         }
     }
 
-    fn finish(&self, occasion: &Occasion, slot: &std::sync::Mutex<Option<std::process::Child>>) {
-        let Some(child) = lock(slot).take() else {
+    fn finish(&self, occasion: &Occasion, slot: &std::sync::Mutex<Option<Process>>) {
+        let Some(process) = lock(slot).take() else {
             return;
         };
-        let answered = finish_request(child, TIMEOUT);
+        let answered = match process {
+            Process::Child(child) => finish_request(child, TIMEOUT),
+            Process::Asked(mut asked) => match finish_asked(asked.as_mut(), TIMEOUT) {
+                Some(answered) => answered,
+                None => return,
+            },
+        };
         let mut memory = self.memory();
         memory.ended = Some((occasion.clone(), answered));
         memory.running = None;
@@ -1985,7 +2079,7 @@ impl WindowAnchor {
         let mut process = None;
         let _ = guards(&mut |permitted| {
             if permitted {
-                process = start_request(backend.as_ref(), &folder, true).ok();
+                process = self.start_one(backend.as_ref(), &folder, true).ok();
             }
             Value::Null
         });
@@ -2491,6 +2585,11 @@ impl Code for WindowAnchor {
     fn bind(&mut self, binding: crate::capabilities::Binding) -> Option<Result<(), Raised>> {
         self.bind_to(Bound::of(binding));
         Some(Ok(()))
+    }
+
+    /// The code itself, for a harness's test seam (`pending_seen`).
+    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
     }
 
     fn tick(&mut self, _view: &dyn View) -> Spoke {

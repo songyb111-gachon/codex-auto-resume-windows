@@ -14,6 +14,12 @@ use crate::engine::promptqueue::CAPABILITY as PROMPT_QUEUE;
 use crate::state::resets::UNLAUNCHED_AFTER;
 use crate::vocabulary::{ArmingState, ContinuationReason, JournalCode, KeepReason, PromptReason};
 
+/// A raise of `handed` or `watched` (a row without a key it reads): not a refusal of the state - it goes on out of
+/// `records`, as the reference's `except StateError` lets it.
+fn raise_on(class: &'static str) -> crate::state::Error {
+    crate::state::Error::Python(class, String::new())
+}
+
 impl Runtime {
     /// `records(view)`: the records of this edition's own that core is to try, or to watch - every message in flight
     /// (handed back first where its launch never began), then what each capability that is on answers.
@@ -34,7 +40,7 @@ impl Runtime {
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
             for rule in self.state.messages_in_flight()? {
-                flying.push(crate::engine::resetmessage::handed(&rule));
+                flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
             for row in self.state.continuations_in_flight()? {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
@@ -51,11 +57,10 @@ impl Runtime {
                     .into_iter()
                     .map(Value::Object)
                     .collect();
-                flying.push(crate::engine::chat::watched(
-                    &Value::Object(row),
-                    self.now(),
-                    &stops,
-                ));
+                flying.push(
+                    crate::engine::chat::watched(&Value::Object(row), self.now(), &stops)
+                        .map_err(raise_on)?,
+                );
             }
             Ok(flying)
         })();

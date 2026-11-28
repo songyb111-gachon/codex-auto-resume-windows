@@ -1,0 +1,69 @@
+//! A `Scoped` a test made of its own (test seam, seat proxy4a): the advanced proxy hands a code the test built itself
+//! (`CapacityRetry(None).bind(Scoped(...))`, where `Scoped` is a class of the test's) a [`super::scoped::Scoped`] over
+//! an [`super::session::AdvancedState`] that is never opened and whose `standin` answers each of its reads by name -
+//! what the reference's code meets when it calls the test's object. The product never sets one: every read below is
+//! the state's own while `standin` is None.
+//!
+//! A read the test's object does not have raises as it does there (AttributeError, by its class); what it answers is
+//! taken as the reference takes it (`options()` a dict, `count()` its truth, `admission()` a row or None).
+
+use car_machine::json::Value;
+
+use super::errors::{Error, Result};
+use super::sql::Row;
+
+/// The test's own `Scoped`, asked by method name with its arguments.
+pub trait StandIn: Send + Sync {
+    /// `getattr(scoped, method)(*args)`: its answer, or what it raised as the class it raised.
+    fn call(&self, method: &str, args: Vec<Value>) -> Result<Value>;
+}
+
+/// A raise of the test's object by its class name.
+pub fn raised(class: &str) -> Error {
+    Error::python(Box::leak(class.to_owned().into_boxed_str()), String::new())
+}
+
+/// A dict answer (`options()`, `wordings()`): a dict is its rows; anything else is what `dict.get` on it would meet.
+pub fn row(found: Value) -> Result<Row> {
+    match found {
+        Value::Object(map) => Ok(map),
+        _ => Err(raised("AttributeError")),
+    }
+}
+
+/// A row or None (`admission()`, `request()`).
+pub fn maybe_row(found: Value) -> Result<Option<Row>> {
+    match found {
+        Value::Null => Ok(None),
+        Value::Object(map) => Ok(Some(map)),
+        _ => Err(raised("TypeError")),
+    }
+}
+
+/// A list of rows (`rules()`).
+pub fn rows(found: Value) -> Result<Vec<Row>> {
+    match found {
+        Value::Array(items) => items
+            .into_iter()
+            .map(|item| match item {
+                Value::Object(map) => Ok(map),
+                _ => Err(raised("TypeError")),
+            })
+            .collect(),
+        _ => Err(raised("TypeError")),
+    }
+}
+
+/// A truth value, as `if scoped.count(...)` reads it.
+pub fn truth(found: Value) -> bool {
+    car_machine::pyval::truthy(&found)
+}
+
+/// A whole number (`counted_since()`).
+pub fn whole(found: Value) -> Result<i64> {
+    match found {
+        Value::Int(number) => number.as_i64().ok_or_else(|| raised("OverflowError")),
+        Value::Bool(flag) => Ok(i64::from(flag)),
+        _ => Err(raised("TypeError")),
+    }
+}

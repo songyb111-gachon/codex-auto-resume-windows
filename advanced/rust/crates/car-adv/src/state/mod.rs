@@ -45,6 +45,7 @@ pub mod session;
 pub mod small;
 pub mod spend;
 pub mod sql;
+pub mod standin;
 
 pub use errors::{Error, Result};
 pub use journal::{EVENT_LIMIT, EVENT_MAX_AGE, WATCH_LIMIT};
