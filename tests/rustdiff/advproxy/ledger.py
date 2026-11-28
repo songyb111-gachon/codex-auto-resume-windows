@@ -116,6 +116,24 @@ GREEN = {
     "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
     "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
+    # seat page: the C# Advanced page through pagecase.py - every reply the window reads made by pagecase.Bridge, whose
+    # plug runtime, state, arming and forwarded surfaces are car-adv's (advserve); window modules, run one at a time
+    # under the GUI lock (rediff_page.py)
+    "test_advanced_page_watched.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_chat_light.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_chat_reads.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_editor_opens.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_account.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_analytics.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_anchor.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_anchor_hint.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_arming.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_auto_check.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_chat.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_courier.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_early.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_editor.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_examples.py": "page (the page's replies from car-adv through the Bridge)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -169,7 +187,24 @@ NO_CODE = {
     "test_advanced_statement_programs.py": "statement.DIRECTORY's files, read as data",
     "test_advanced_notice_kinds.py": "core's notice kinds and notifier; the plug is made, no runtime is asked",
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
+    # seat page: the C# page's files that ask no bridge of this edition (the window's sources, its own probes and stand-ins)
+    "test_advanced_busy_light.py": "the window's AdvancedCall against busycase's stand-in core; no reply of this edition",
+    "test_advanced_chat_tab_room.py": "the window's sources and core's catalogs, and the window's own tab audit",
+    "test_advanced_late_words_locale.py": "the window's own probe of the words it asks; no reply of this edition",
+    "test_advanced_layout_deal.py": "pagecase's deal of the layout audits over the modules (arithmetic)",
+    "test_advanced_meter_glide.py": "the window's own meter probe and its sources",
+    "test_advanced_page_no_footer.py": "the window's sources and its own page switches",
+    "test_advanced_probe_ended.py": "pagecase.ended's words over made-up processes",
+    "test_advanced_page_standard.py": "the standard window's build and the edition audit's check (d)",
+    "test_advanced_page_accounts.py": "the card's source against statement.PAGE_KEYS and surfaces.ARGUMENTS (constants)",
 }
+
+
+def page_file(name: str) -> bool:
+    """Whether `name` drives the C# Advanced page (it reads pagecase.py, seat page): a window module, run ONE AT A TIME
+    under the GUI lock - tests/rustdiff/rediff_page.py runs them; `run` leaves them out unless named."""
+    path = ROOT / "advanced" / "tests" / name
+    return path.is_file() and "pagecase" in path.read_text(encoding="utf-8", errors="replace")
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
 # imported by name is its own rule, not yet forwarded. ALL-CAPS names are constants and always data.
@@ -215,7 +250,9 @@ def rows(tag: str) -> list:
         imports = {advledger.real(each, known) if advledger.real(each, known) == each else each
                    for each in advledger.imported(tests[name], tests)}
         waits = blocking(imports)
-        if base["reason"] != "proxy":
+        # seat page: a page file (S6.2a's row) is green or waits by its run, as a proxy file is
+        page_run = base["unlock"] == "S6.2a" and (name in GREEN or name in RUN_WAITS)
+        if base["reason"] != "proxy" and not page_run:
             status, why = "waits for %s" % base["unlock"], base["reason"]
         elif name in GREEN:
             status, why = "green on Rust", GREEN[name]
@@ -266,9 +303,15 @@ def _outcomes(report) -> dict:
     return dict(outcomes) if isinstance(outcomes, dict) else {}
 
 
-def run(files, debug: bool) -> int:
+def run(files, debug: bool, pages: bool = False) -> int:
+    """Each file on both lanes. A page file (page_file: a window module) runs only where `pages` says so - the files a
+    person names on the command line, one at a time under the GUI lock (rediff_page.py) - and is left out otherwise."""
     worst, green = 0, 0
     print("both lanes on %s" % refpython.describe())
+    left = [name for name in files if not pages and page_file(name)]
+    if left:
+        print("left out, window modules (tests/rustdiff/rediff_page.py runs them under the GUI lock): %d" % len(left))
+    files = [name for name in files if name not in left]
     for name in files:
         with tempfile.TemporaryDirectory(prefix="car-advproxy-") as scratch:
             scratch = Path(scratch)
@@ -282,7 +325,8 @@ def run(files, debug: bool) -> int:
             green += ok
             print("%-52s %s  tests %d  calls %s%s" % (name, "GREEN" if ok else "NOT GREEN", len(got),
                                                      json.dumps(calls, sort_keys=True),
-                                                     "" if not differ else "  differ: " + ", ".join(differ[:6])))
+                                                     "" if not differ else "  differ: " + ", ".join(differ[:6])) +
+                  ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])))
     print("GREEN %d of %d files run" % (green, len(files)))
     return worst
 
@@ -301,7 +345,7 @@ def main() -> int:
         refpython.select(args.reference_python)
     if args.run is not None:
         files = args.run or sorted(set(GREEN) | {row["file"] for row in rows(args.tag) if row["status"] == "ready"})
-        return run(files, args.debug)
+        return run(files, args.debug, pages=bool(args.run))
     found = rows(args.tag)
     if args.markdown:
         counts = {}
