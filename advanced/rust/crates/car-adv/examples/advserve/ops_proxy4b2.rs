@@ -116,6 +116,378 @@ pub fn install() {
     car_adv::engine::supervise::install_codex_home(Box::new(home));
 }
 
+// ------------------------------------------------------------------ measure.run, its hands asked of the test
+
+use car_adv::measure::{self, BackendView, MeasureSession, Res, SessionFactory, Timing};
+use car_adv::vocabulary::Measurement;
+
+/// One question to the test's side of a `p4b2` call (advproxy `proxy4b2_measure._Asker`): `{"value": ...}` or
+/// `{"raised": class, "adapter", "method", "code"}` - what the test's own hand, session or clock did.
+fn asked(asker: &Value, name: &str, fields: Vec<(&str, Value)>) -> Res<Value> {
+    let mut all = vec![("session", asker.clone()), ("name", text(name))];
+    all.extend(fields);
+    let answer = wire::ask("p4b2", all).map_err(|raised| measure::Raised::Other(raised.class))?;
+    let Value::Str(class) = field(&answer, "raised") else {
+        return Ok(field(&answer, "value").clone());
+    };
+    let class = class.as_str().unwrap_or("Exception").to_owned();
+    Err(match class.as_str() {
+        "SessionRefused" => measure::Raised::Refused,
+        "EvidenceUnavailable" => measure::Raised::Unavailable("the test's hand refused"),
+        _ if matches!(field(&answer, "adapter"), Value::Bool(true)) => measure::Raised::Adapter {
+            class,
+            method: wire::word(field(&answer, "method")).map(str::to_owned),
+            code: field(&answer, "code").clone(),
+        },
+        _ => measure::Raised::Other(class),
+    })
+}
+
+/// A session the test's factory made, by its number on the test's side.
+struct AskedSession {
+    asker: Value,
+    number: Value,
+}
+
+impl AskedSession {
+    fn ask(&self, method: &str, args: Vec<Value>) -> Res<Value> {
+        asked(
+            &self.asker,
+            "session",
+            vec![
+                ("object", self.number.clone()),
+                ("method", text(method)),
+                ("args", Value::Array(args)),
+            ],
+        )
+    }
+}
+
+impl MeasureSession for AskedSession {
+    fn enter(&mut self) -> Res<()> {
+        self.ask("__enter__", vec![]).map(|_| ())
+    }
+    fn call(&mut self, method: &str, params: Option<Value>) -> Res<Value> {
+        let mut args = vec![text(method)];
+        if let Some(params) = params {
+            args.push(params);
+        }
+        self.ask("call", args)
+    }
+    fn drain_events(&mut self) -> Vec<Value> {
+        match self.ask("drain_events", vec![]) {
+            Ok(Value::Array(events)) => events,
+            _ => Vec::new(),
+        }
+    }
+    fn declined_count(&mut self) -> Value {
+        self.ask("declined_count", vec![]).unwrap_or(Value::Null)
+    }
+    fn exit(&mut self) {
+        let _ = self.ask("__exit__", vec![]);
+    }
+}
+
+struct AskedFactory {
+    asker: Value,
+    takes_home: bool,
+    takes_config: bool,
+}
+
+impl SessionFactory for AskedFactory {
+    fn open(
+        &mut self,
+        measurement: Measurement,
+        home: Option<&Path>,
+        config: Option<Vec<(String, String)>>,
+    ) -> Res<Box<dyn MeasureSession>> {
+        let home = home.map_or(Value::Null, |home| text(&home.to_string_lossy()));
+        let config = config.map_or(Value::Null, |pairs| {
+            Value::Array(
+                pairs
+                    .iter()
+                    .map(|(key, value)| Value::Array(vec![text(key), text(value)]))
+                    .collect(),
+            )
+        });
+        let number = asked(
+            &self.asker,
+            "open",
+            vec![
+                ("measurement", text(measurement.as_str())),
+                ("home", home),
+                ("config", config),
+            ],
+        )?;
+        Ok(Box::new(AskedSession {
+            asker: self.asker.clone(),
+            number,
+        }))
+    }
+    fn takes_home(&self) -> bool {
+        self.takes_home
+    }
+    fn takes_config(&self) -> bool {
+        self.takes_config
+    }
+}
+
+/// The run's clock, sleeps and ids: the reference module's `time` and `uuid` as the test stands, and its `clock`.
+struct AskedWorld {
+    asker: Value,
+}
+
+impl AskedWorld {
+    fn number(&self, name: &str, fields: Vec<(&str, Value)>) -> f64 {
+        match asked(&self.asker, name, fields) {
+            Ok(found) => crate::float(&found),
+            Err(_) => 0.0,
+        }
+    }
+}
+
+impl measure::World for AskedWorld {
+    fn time(&mut self) -> f64 {
+        self.number("time", vec![])
+    }
+    fn monotonic(&mut self) -> f64 {
+        self.number("monotonic", vec![])
+    }
+    fn sleep(&mut self, seconds: f64) {
+        let _ = asked(
+            &self.asker,
+            "sleep",
+            vec![("seconds", Value::Float(seconds))],
+        );
+    }
+    fn uuid4(&mut self) -> String {
+        match asked(&self.asker, "uuid4", vec![]) {
+            Ok(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        }
+    }
+    fn clock(&mut self) -> f64 {
+        self.number("clock", vec![])
+    }
+}
+
+fn flag(line: &Value, name: &str) -> bool {
+    matches!(field(line, name), Value::Bool(true))
+}
+
+fn timing(line: &Value) -> Timing {
+    let mut found = Timing::default();
+    let given = field(line, "timing");
+    let slots: [(&str, &mut f64); 23] = [
+        ("m2b_queue", &mut found.m2b_queue),
+        ("m2b_poll", &mut found.m2b_poll),
+        ("m6_turn", &mut found.m6_turn),
+        ("m6_interrupt", &mut found.m6_interrupt),
+        ("m6_poll", &mut found.m6_poll),
+        ("mu_spacing", &mut found.mu_spacing),
+        ("m4_turn", &mut found.m4_turn),
+        ("m4_note", &mut found.m4_note),
+        ("mc1_queue", &mut found.mc1_queue),
+        ("mc1_start", &mut found.mc1_start),
+        ("mc2", &mut found.mc2),
+        ("mc2_poll", &mut found.mc2_poll),
+        ("mqp_add", &mut found.mqp_add),
+        ("mqg_settle", &mut found.mqg_settle),
+        ("mqo_open", &mut found.mqo_open),
+        ("mqo_find", &mut found.mqo_find),
+        ("mopen", &mut found.mopen),
+        ("mopen_poll", &mut found.mopen_poll),
+        ("mal", &mut found.mal),
+        ("mal_poll", &mut found.mal_poll),
+        ("msteer_look", &mut found.msteer_look),
+        ("msteer_poll", &mut found.msteer_poll),
+        ("manchor_gap", &mut found.manchor_gap),
+    ];
+    for (name, slot) in slots {
+        if matches!(field(given, name), Value::Float(_) | Value::Int(_)) {
+            *slot = crate::float(field(given, name));
+        }
+    }
+    found
+}
+
+/// The backend the test handed, as the probes read it: its Codex home only inside the scratch tree (else refused
+/// before anything is run), its methods asked.
+fn backend(line: &Value, asker: &Value) -> Result<Option<BackendView>, crate::Fault> {
+    let given = field(line, "backend");
+    if !matches!(given, Value::Object(_)) {
+        return Ok(None);
+    }
+    let codex_home = match field(given, "codex_home") {
+        Value::Null => None,
+        home => Some(PathBuf::from(
+            admit(home, &std::env::temp_dir(), &real_homes()).map_err(|_| {
+                crate::Fault::new("RuntimeError", "a Codex home outside the scratch tree")
+            })?,
+        )),
+    };
+    let app_identity: Option<measure::AppIdentity> = flag(given, "app_identity").then(|| {
+        let asker = asker.clone();
+        let held: measure::AppIdentity =
+            std::rc::Rc::new(move || asked(&asker, "app_identity", vec![]));
+        held
+    });
+    let loaded: Option<measure::Loaded> = flag(given, "loaded").then(|| {
+        let asker = asker.clone();
+        let held: measure::Loaded = std::rc::Rc::new(move |thread: &str, identity: &Value| {
+            asked(
+                &asker,
+                "loaded",
+                vec![("thread", text(thread)), ("identity", identity.clone())],
+            )
+        });
+        held
+    });
+    Ok(Some(BackendView {
+        engine_version: field(given, "engine_version").clone(),
+        codex_home,
+        app_identity,
+        loaded,
+        codex_exe: flag(given, "has_codex_exe").then(|| field(given, "codex_exe").clone()),
+    }))
+}
+
+fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault> {
+    let mut seams = measure::Seams {
+        backend: backend(line, asker)?,
+        ..measure::Seams::default()
+    };
+    if flag(line, "session_factory") {
+        seams.session_factory = Some(Box::new(AskedFactory {
+            asker: asker.clone(),
+            takes_home: flag(line, "takes_home"),
+            takes_config: flag(line, "takes_config"),
+        }));
+    }
+    if flag(line, "launcher") {
+        let asker = asker.clone();
+        seams.launcher = Some(Box::new(move || asked(&asker, "launcher", vec![])));
+    }
+    if flag(line, "ipc") {
+        let asker = asker.clone();
+        seams.ipc = Some(Box::new(move || asked(&asker, "ipc", vec![])));
+    }
+    if flag(line, "cli") {
+        let asker = asker.clone();
+        seams.cli = Some(Box::new(move |arguments: &[String]| {
+            let arguments = arguments.iter().map(|each| text(each)).collect();
+            asked(&asker, "cli", vec![("arguments", Value::Array(arguments))])
+        }));
+    }
+    for name in crate::list(field(line, "hands")) {
+        let Some(name) = wire::word(&name).map(str::to_owned) else {
+            continue;
+        };
+        let asker = asker.clone();
+        let label = name.clone();
+        let hand: measure::Hand = Box::new(move |arguments: &[Value]| {
+            asked(
+                &asker,
+                "hand",
+                vec![
+                    ("hand", text(&label)),
+                    ("args", Value::Array(arguments.to_vec())),
+                ],
+            )
+        });
+        seams.hands.insert(name, hand);
+    }
+    // never car-codex's readers of this PC (Restart Manager, the process list): the test's, asked, on a scratch path
+    let users = asker.clone();
+    seams.resource_users = Some(Box::new(move |path: &Path| {
+        let said = text(&path.to_string_lossy());
+        if admit(&said, &std::env::temp_dir(), &real_homes()).is_err() {
+            return Err(measure::Raised::Other("RuntimeError".into()));
+        }
+        match asked(&users, "resource_users", vec![("path", said)])? {
+            Value::Array(found) => Ok(found),
+            _ => Err(measure::Raised::Other("TypeError".into())),
+        }
+    }));
+    let kinds = asker.clone();
+    seams.holder_kind = Some(Box::new(move |user: &Value, codex_exe: Option<&Value>| {
+        let exe = codex_exe.map_or(Value::Null, Clone::clone);
+        asked(
+            &kinds,
+            "holder_kind",
+            vec![
+                ("user", user.clone()),
+                ("codex_exe", exe),
+                ("has_codex_exe", Value::Bool(codex_exe.is_some())),
+            ],
+        )
+        .map(|found| car_machine::pyval::truthy(&found))
+    }));
+    Ok(seams)
+}
+
+/// What a raise out of car-adv's run says to the test: its class, and (an adapter's) its `method` and `code`.
+fn fault_of(raised: &measure::Raised) -> crate::Fault {
+    let message = match raised {
+        measure::Raised::Unavailable(reason) => (*reason).to_owned(),
+        measure::Raised::Evidence(car_adv::evidence::Fault::Evidence(reason)) => (*reason).to_owned(),
+        measure::Raised::Adapter { method, code, .. } => {
+            let mut map = car_machine::json::Map::new();
+            map.insert(
+                car_machine::json::Str::new("method"),
+                method.as_deref().map_or(Value::Null, text),
+            );
+            map.insert(car_machine::json::Str::new("code"), code.clone());
+            car_machine::json::to_string(&Value::Object(map), &car_machine::json::Options::default())
+                .unwrap_or_default()
+        }
+        _ => String::new(),
+    };
+    crate::Fault::new(&raised.class(), &message)
+}
+
+/// `measure.run(measurement, ...)` (advproxy `proxy4b2_measure.measure_run`): car-adv's run over the test's hands.
+fn measure_run(line: &Value) -> Result<Value, crate::Fault> {
+    let asker = field(line, "asker").clone();
+    let measurement = wire::word(field(line, "measurement"))
+        .and_then(car_adv::vocabulary::parse::<Measurement>)
+        .ok_or_else(|| crate::Fault::class("ValueError"))?;
+    let mut seams = seams(line, &asker)?;
+    let versions = match field(line, "versions") {
+        Value::Object(found) => Some(found.clone()),
+        _ => None,
+    };
+    let directory = wire::word(field(line, "directory")).map(PathBuf::from);
+    let product = wire::word(field(line, "product_version"))
+        .unwrap_or("0.0.0")
+        .to_owned();
+    let windows = wire::word(field(line, "windows_build")).map(str::to_owned);
+    let thread = field(line, "thread");
+    let request = measure::Request {
+        versions,
+        product_version: &product,
+        windows_build: windows.as_deref(),
+        thread: flag(line, "thread_given").then_some(thread),
+        may_spend: flag(line, "may_spend"),
+        directory: directory.as_deref(),
+        timing: timing(line),
+    };
+    let mut world = AskedWorld {
+        asker: asker.clone(),
+    };
+    measure::run(measurement, &mut seams, request, &mut world)
+        .map(Value::Object)
+        .map_err(|raised| fault_of(&raised))
+}
+
+/// advserve's call `p4b2`, `method` the function's dotted name.
+pub fn call(line: &Value) -> Result<Value, crate::Fault> {
+    match wire::word(field(line, "method")).unwrap_or_default() {
+        "measure.run" => measure_run(line),
+        other => Err(crate::Fault::new("AttributeError", other)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

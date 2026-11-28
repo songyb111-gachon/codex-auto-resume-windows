@@ -120,8 +120,8 @@ def ledger(tag: str) -> list:
             reason, unlock = "C# page (S6.2a's window, pagecase.py)", "S6.2a"
         elif "retired" in seats and seats <= {"retired", "S7.1", "S7.2a"}:
             reason, unlock = "retired by D8", "-"
-        elif "S7.4" in seats:
-            reason, unlock = "measurement harness (Q2 (a))", "S7.4"
+        # S7.4 and S7.4b ported every measurement probe (53 of 53): a measurement file waits for the proxy as any
+        # other (proxy4b2 forwards `measure.run`), no longer for the harness
         else:
             live = [each for each in ORDER if each in seats]
             unlock = live[-1] if live else "S7.2a"

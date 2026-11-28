@@ -185,6 +185,12 @@ pub trait World {
     fn monotonic(&mut self) -> f64;
     fn sleep(&mut self, seconds: f64);
     fn uuid4(&mut self) -> String;
+    /// `run(clock=...)`'s and `complete(clock=...)`'s clock, which only the record's `recorded_at` reads: `time.time`
+    /// (this world's) unless a caller hands another. A test seam of the advanced proxy (advserve `ops_proxy4b2`, a
+    /// test's `clock` beside its patched `time`); the product hands none.
+    fn clock(&mut self) -> f64 {
+        self.time()
+    }
 }
 
 /// The system's clock and ids (the product's; never a diff's).
@@ -1239,7 +1245,7 @@ pub fn run(
             .cloned()
             .unwrap_or_else(|| text(default))
     };
-    let now = ctx.world.time();
+    let now = ctx.world.clock();
     let recorded_at = text(&iso(now)?);
     let (product, codex, windows) = (
         field("product_version", "0.0.0"),
@@ -1302,7 +1308,7 @@ pub fn complete(
             "the Codex version this would complete could not be read",
         ));
     };
-    let now = world.time();
+    let now = world.clock();
     let recorded_at = iso(now)?;
     let written = evidence::complete(
         measurement,

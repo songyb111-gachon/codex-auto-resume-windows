@@ -126,6 +126,12 @@ GREEN = {
     "test_advanced_early_by_click.py": "proxy4b (control.earlycheck; the patched sendnow.wake asked)",
     "test_advanced_early_check_review.py": "proxy4b (control.earlycheck; the patched sendnow.wake asked)",
     "test_advanced_surfaces.py": "proxy4b (the patched sendnow.wake asked; the one-shot bridge's SystemExit(2); mcp's source the reference's)",
+    # proxy4b2: measure.run is car-adv's (advserve `p4b2`, ops_proxy4b2.rs), every hand, session, clock and sleep asked
+    "test_advanced_measure_mb.py": "proxy4b2 (measure.run: the test's scratch factory and sessions asked)",
+    "test_advanced_measure_mal.py": "proxy4b2 (measure.run: MAL over the test's sessions and clock)",
+    "test_advanced_measure_mgave.py": "proxy4b2 (measure.run: MGAVE over the test's scratch Codex home)",
+    "test_advanced_prompt_images_v022.py": "proxy4b2 (images.kind, car-adv's; the MIMG words are data)",
+    "test_advanced_measured.py": "proxy4b2 (arming.warnings_for, car-adv's; evidence THROUGH)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -177,6 +183,14 @@ RUN_WAITS = {
                                        "which car-adv's bridge never asks, and car-adv's follow then reads "
                                        "supervise::codex_home - the told home, else CODEX_HOME's: an asked reader "
                                        "world first, so nothing reads this PC's Codex home"),
+    # proxy4b2's --run (debug advserve, bundled 3.14.10): measure.run forwarded; what still differs patches the
+    # reference module's private helpers, which car-adv's probes never consult
+    "test_advanced_measure_m4.py": ("S7.4 proxy", "every M4Tests run patches `measure._lock_users` (car-adv counts the "
+                                    "lock's holders itself) - 3 of 15 differ; a seam for the patched helpers first"),
+    "test_advanced_measure_mqo.py": ("S7.4 proxy", "MqgTests/MqpTests patch `measure._client_recorded`, "
+                                     "`_fresh_client_ids`, `_recorded_in` - car-adv's probes never consult them"),
+    "test_advanced_measure_v019.py": ("S7.4 proxy", "17 of 24 equal: OpenTests patch `measure._lock_users`/`_look`, and "
+                                      "RuntimeTests patch `measure.run`/`live_hands` under the dashboard's runtime"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
