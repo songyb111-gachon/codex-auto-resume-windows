@@ -5291,3 +5291,159 @@ control/codexstart.py and runs `test_start_for_codex` beside diffs_advsurface).
 * **S7.3d**: the seams listed under "The seam wired" above.
 * test_screenshots / test_motion_fidelity / test_install_motion / test_advanced_shots: stale pictures, the main
   session's.
+
+## Soak: the 24-hour run's runner and a one-hour trial (seat soak, branch `car-v0627-soak`, from Integration 12 `bb82ba73d`, 2026-11-28)
+
+Gate check 6 (`DECISIONS.md`, "When the port may go to dev and main"): "The 24-hour soak on a scratch home with codexsim: no
+crash, memory flat, every event answered." This seat builds the runner and runs one hour of it on this tree's Rust and on the
+v0.6.26 Python. The 24-hour run itself is the main session's, on the alpha candidate.
+
+### What is here
+
+| File | What |
+|---|---|
+| `tests/rustdiff/soak.py` | the runner: `soak.py --engine rust\|python --hours H --report-dir <folder outside the repository>`; also `--slot-seconds`, `--sample-seconds`, `--drain`, `--core-dir`, `--reference TAG`, `--keep`, `--fault crash\|queue-fails` |
+| `tests/rustdiff/SoakWorld.cs` | the stand-in Codex, compiled by the in-box csc (C# 5) into the scratch tree and copied as `ChatGPT.exe` and `codex.exe` |
+| `tests/rustdiff/rediff_soak.py` | the re-diff command: `python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26` lists the followed files that changed since the tag (`git diff --stat`), builds `car-host`, and runs the five-minute self-check on the tag's Python and on this tree's Rust |
+| `tests/test_rustdiff_soak.py` | 35 tests: the script, the memory rule, the verdict, `Soak.check`, the sampler, the source rules, the stand-in's answers, and the five-minute self-check (`--hours 0.08`, about 5.5 minutes, skipped without csc or a built `car_core.dll`; `CAR_SOAK_SELFCHECK=0` skips it) |
+| `tests/rustdiff/README.md` | one row |
+
+It is not a diff: `run.py` never runs it (minutes to hours, and its subject is a process, not an answer).
+
+### The world
+
+All of it under `%TEMP%\car-soak-*` (the real-engine guard decides "real" by Windows' known folders, so a scratch tree there is
+none of them), removed at the end (`--keep` keeps it). No window, no network, no registry key, no Start-menu entry.
+
+* **The watcher.** `--engine rust`: `CodexAutoResume.exe` (gui/host.sources compiled as `tests/test_host_shell.py` compiles it)
+  beside this tree's `car_core.dll`, started `--home H run`. `--engine python`: the v0.6.26 product (this tree's `src` is the
+  tag's: `git diff v0.6.26 HEAD -- src` is empty; `--reference TAG` takes a tag's out of git) on the bundled Python 3.14.10,
+  with the product's folder put on `sys.path` in the program text (the embeddable runtime ignores PYTHONPATH), and **without
+  the reference guard** (refguard.py): the soak is no reference run, and what it looks up has to be the stand-in processes
+  below. The state is made with the product's own `Store` and enabled; `settings.json` has `show_tray`, `notifications` and
+  `notification_card` off (no toast, no PowerShell, no icon).
+* **Codex.** The product finds its Codex through the process list, the Restart Manager and the engine's path, so the stand-in is
+  made of real processes. `ChatGPT.exe` at `<ProgramW6432>\WindowsApps\OpenAI.Codex_26.1.0.0_x64__<publisher>\app\` (the Python
+  and the Rust pairing both read `ProgramW6432`; pointing it at the scratch tree makes this PC's real app processes no part of
+  the pairing) starts `codex.exe serve`, the app's server: it holds the Codex home's newest `queue_N` and `state_N` databases
+  open and the writer lock of every conversation in `loaded.txt`. The engine is the same program at
+  `%LOCALAPPDATA%\OpenAI\Codex\bin\5ca1ab1e\codex.exe` (the official, content-addressed place; LOCALAPPDATA is scratch):
+  `--version`, `queue --help`, `queue --thread T --message=M` (writes the message and a request to the driver's outbox and prints
+  Codex's receipt line once the driver acks), and `app-server --stdio` (`initialize`, `account/rateLimits/read` from
+  `usage.json`, `thread/queue/delete`). The environment keeps `CODEX_AUTO_RESUME_CODEX_EXE` at that engine and
+  `CAR_NO_REAL_ENGINE=1`; `CODEX_HOME`, `USERPROFILE`, `HOME`, `APPDATA` are scratch. `tests/codexsim.py` is SQLite only (its
+  Codex processes are in-process objects), so the driver - the soak process itself - uses its `CodexHome` for the real tables
+  and plays the app: it puts each request in `queue_1.sqlite`, starts the turn 3 s later and completes it 4 s after.
+* **No test clock.** `Engine`, `Waking` and `Backend` take `clock=`, but only in-process (a harness's); no `CODEX_AUTO_RESUME_*`
+  variable or setting moves a running watcher's time. Time is compressed by data and by cadence instead: a usage reset hint 12 s
+  ahead of its failure, the engine's own 60 s grace and 30 s poll real, one day of events in 24 slots of 150 s (a day in an
+  hour; the 24-hour soak is 24 such days, 574 events). A sleep cannot be made on a PC in use: its marker is the wake event,
+  which is what a wake from sleep sets (`Waking._heard`) and Retry now signals.
+
+### The scripted day and each answer
+
+| Event (slots a day) | The answer the product must give (from `interruptions`, `watcher_status` and the queue the stand-in kept) |
+|---|---|
+| `usage_limit` (9) | a record; after the reset and the grace ONE continuation is queued, the app starts the turn, the record ends `recovered` |
+| `transient` (3) | a server-overloaded failure: the same, after the transient ladder's first wait |
+| `unauthorized`, `bad_request`, `other_error`, `new_conversation` (1+1+1+3) | nothing: no record, no send, watched 80 s (two polls) |
+| `settings` (2) | the continuation style is flipped in `settings.json`, then a usage failure: the one continuation's length is that style's, and the styles' lengths are not all equal |
+| `wake` (2) | the wake event is set: `watcher_status.last_tick_at` advances within 12 s. Weak by nature: with records waiting the loop ticks every 1-5 s anyway, so this shows ticks go on after a wake, not that the wake caused one |
+| `app_cycle` (2) | the app closes; a usage failure falls due while it is closed (no send then); the app opens; ONE continuation; `recovered` |
+
+An event fails with no answer in 300 s (450 for `app_cycle`), a second send for one conversation, a send while the app is
+closed, or a send where none is due. At the end the watcher gets the stop event and must exit 0; every process the run started
+(the watcher, the app main and its server) is ended by pid in a `finally`, and named in the report if one would not end.
+
+### The sampler and the verdict
+
+Every `--sample-seconds` (60): private commit (`PrivateUsage`), working set, handle count, thread count, CPU seconds and the file
+names of the watcher's children, by ctypes on the watcher's own pid (`OpenProcess` query-limited + VM read, `GetProcessMemoryInfo`,
+`GetProcessHandleCount`, `GetProcessTimes`; the Toolhelp snapshot is read for that pid's thread count and for its children's
+names only). The report (JSON and text, outside the repository) is counts, kinds and times: no conversation id, no text, no path.
+
+**The memory rule.** The last window's median private commit is at most the reference window's times 1.10 plus 1 MiB; the
+handle and thread maxima in the last window at most the reference window's plus 25 and plus 8. For 24 hours the windows are the
+second hour and the last hour (warmup min(1 h, T/12), width min(1 h, a third of what is left)); for the one-hour trial 300-1400 s
+and 2500-3600 s. N comes from the trial: the median rose 0.5 MiB (4.1 %) on Rust and 0.8 MiB (2.7 %) on Python from the first
+window to the last, sample to sample about 0.5 MiB, one Rust sample at 16.2 MiB (a recovery in flight, gone the next minute).
+10 % + 1 MiB is two and a half times the larger rise and still fails a leak of 200 KiB a minute (a unit test). The least-squares
+slope is reported in bytes per day and is not a gate: over an hour it is noise times 24 (RUSTIFY-DESIGN's "under 0.1 MiB a day"
+means something only over the 24 hours, and then from the run's own numbers).
+
+### The one-hour trial (2026-11-28, bb82ba73d's Rust, `car_core.dll` sha256 `487061f63771c78e...`, on a PC in use)
+
+```
+engine   events   continuations  private commit (first-window median -> last)   handles  threads  CPU 1 h   verdict
+rust     22 of 22  15            12.4 MiB -> 12.9 MiB (ratio 1.041)             254->259 8 -> 8   43.7 s    PASSED
+python   22 of 22  15            30.3 MiB -> 31.1 MiB (ratio 1.027)             162->167 4 -> 4   42.2 s    PASSED
+```
+
+The same script answered the same way on both: 15 continuations (one per recovery, none for the 7 silences), `sends_while_closed`
+0 for both app cycles, the wake answered at once. Reports: `soak-rust-1h-20261128-182941.json/.txt`, `soak-python-1h-*.json/.txt`
+(outside the repository, in the seat's scratchpad).
+
+Proof that the verdict catches what it is for (each on the Rust watcher, the self-check): `--fault crash` (the watcher killed at
+40 s): FAILED, "no crash: False (exit 1)", 1 of 7 answered; `--fault queue-fails` (Codex's queue refuses every message):
+FAILED, 3 of 7 answered, the four recoveries "no answer (record submission_unknown, 1 sends)". The five-minute self-check
+passed 7 of 7 on Rust (the Python self-check answered 6 of 7 on its first try, the wake, because the heartbeat column was named wrongly; fixed, and the Python hour answered 22 of 22; `rediff_soak.py` runs both).
+
+**Mutation checks of the runner** (each alone, `test_rustdiff_soak`, restored after): the memory percent made 10000 (2 tests fail),
+a crash not failing the verdict (1), an unanswered event not failing it (2), a duplicate send not failing it (1), the handle rule
+off (1), the last window made the reference window (4), the silence check inverted (1), the wake compared the wrong way (1), an
+app-cycle send before the app opened allowed (1): **9 of 9 caught**. (The first run of the silence mutation passed 29 tests: no
+test reached `Soak.check` yet; `CheckTests` was added and it now fails.)
+
+### What the trial found (reported; nothing here is changed in product code)
+
+1. **The continuation's language differs.** The `settings` event's lengths: Rust `minimal` 51 and `detailed` 266 characters,
+   Python 48 and 139. This PC prefers `ko-KR`; the Python watcher builds the continuation in Korean (`l10n.preferred_languages()`
+   reads Windows' preferred languages), the Rust one in English: the known gap recorded under "Small differences" in S6.2b2
+   (car-platform has no preferred-languages call yet). Not new, but the 24-hour run shows it on every send. Settings
+   `interface_language` fixed to one language would make the two comparable; the soak leaves it at `system` on purpose.
+2. **CPU is not lower on Rust here.** One hour: 43.7 s (Rust) against 42.2 s (Python), about 1.2 % of a core; the idle minutes cost
+   0.1-0.4 s and each recovery 2-5 s on both. RUSTIFY-DESIGN's target "at or under 25 % of v0.6.26's CPU seconds" is not met in this
+   world: the cost is in what both do with an app open (the process list and the Restart Manager on the databases and a
+   conversation's lock, every 5 s while something waits), which Rust copies call for call.
+3. **Private commit.** Rust 12.4-13.0 MiB against Python's 30-31 MiB at the same events: 42 % of the Python's (risk 3 of P6-DESIGN
+   4.2 measured earlier: 10.8 against 27.8 MiB); memguard's default 1024 MiB fits with room. The host with `show_tray` off draws
+   nothing, so the GDI+ surfaces' commit (Integration 10) is not in these numbers: a 24-hour run with `show_tray` on needs a
+   world that has a desktop to draw on, which this one does not make.
+4. **Children.** The Rust watcher started `codex.exe` (the engine, for its checks, a send and the usage probe) and nothing else
+   in the hour (no PowerShell, no console host); the Python watcher also keeps one `conhost.exe` child.
+5. **`rust/target` was removed from this worktree twice** while the seat worked (by something that clears finished seats'
+   `target/`); the DLL the trial ran is a copy outside the worktree, `--core-dir` names it.
+
+### For the 24-hour run (the main session's)
+
+```
+cargo build --release --locked -p car-host                         (in rust/; or the alpha candidate's car_core.dll via --core-dir)
+python -X utf8 tests/rustdiff/soak.py --engine rust   --hours 24 --report-dir <outside the repository>
+python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir <outside the repository>
+```
+
+Each detached (`run_detached.sh`; a log whose last line is `exit <code>`), nothing else running beside it. The run ends 5 minutes
+after the 24 hours (`--drain`) for the last answers, stops its processes by pid, and exits 0 only when passed. 574 events, about
+390 recoveries: the store grows by that many records, so a slope in the last window can be the store's rows; the verdict looks at the
+medians and the counts, and the report has every minute's sample.
+
+* Not covered, said plainly: Explorer's restart and the icon's return (P6-DESIGN's row 3 asks for it; the soak shows no icon),
+  a session lock, a display change, a real sleep. They need a desktop and the surfaces on; `show_tray: true` in the world and the
+  scratch Explorer problem are the next piece. `--fault` proves the verdict, not the product.
+* The wake check cannot tell cause from a tick that was due (above).
+* The soak is a no-window run: the C# host's pump window is message-only; nothing was drawn.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, engine path missing; code at `718402343`, nothing under rust/ changed)
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0; profile-path scan: none
+Python (wait_quiet.sh): test_rustdiff_soak (CAR_SOAK_SELFCHECK=0) test_rustdiff_refguard test_rustdiff_reference_python
+  test_rustdiff_script_command test_repo_hygiene test_privacy_claims test_privacy_bare_hosts test_edition_audit test_srcscan
+  test_stack test_layers test_structural_invariants test_no_console_windows test_guiscan test_listing_scan
+                                                     Ran 225 in 872 s, OK (skipped=1: the self-check, which ran as the trial's own five minutes)
+```
+
+No new dependency. The re-diff: `python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26`.
