@@ -187,6 +187,11 @@ RUN_WAITS = {
                                              "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
     "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
                                    "observe-only tests differ - not traced"),
+    "test_advanced_chat_pause.py": ("S7.2e1", "this seat's survey (before the errand guard): all 12 of its tests "
+                                    "(with subtests) differ - the pause's takebacks through codex_chat's bare code; "
+                                    "not traced"),
+    "test_advanced_chat_paused_queue.py": ("S7.2e1", "this seat's survey: both ChatInPausedQueueTests differ - not "
+                                           "traced"),
     "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
                              "THROUGH reaches only the worlds' seams - its forwarder waits"),
     "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
