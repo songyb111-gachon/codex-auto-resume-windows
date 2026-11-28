@@ -817,6 +817,18 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
+                // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
+                if word(&method) == Some("holds") {
+                    let record = match &arguments {
+                        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return match code.holds(&record) {
+                        Some(Ok(found)) => Ok(found),
+                        Some(Err(raised)) => Err(Fault::class(&raised.class)),
+                        None => Err(Fault::new("AttributeError", "no such method of this code")),
+                    };
+                }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {
                     let anchor = code

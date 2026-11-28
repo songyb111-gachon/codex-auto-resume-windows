@@ -144,6 +144,10 @@ GREEN = {
     "test_advanced_codex_reads.py": "proxy4a2 (codex.turns Turns and codex.lineage Lineage car-adv's over the test's home)",
     "test_advanced_split_turns.py": "proxy4a2 (codex.turns Turns car-adv's; keep_going's looks asked)",
     "test_advanced_wordings.py": "proxy4a2 (wrapwords' check_custom and render car-adv's: op proxy4a.wrapwords.*)",
+    "test_advanced_unknown.py": "proxy4a2 (inuse.tell reaches car-adv's registry; the failed turn's items of the told home)",
+    "test_advanced_running_since_boot.py": "proxy4a2 (Turns.running and booted_of car-adv's; the lane has core's tests folder)",
+    "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
+                              "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

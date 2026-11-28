@@ -54,7 +54,7 @@ class RustCode:
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding")}
+    METHODS = {"usage_pause": ("notices", "holding", "holds")}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
@@ -69,9 +69,25 @@ def _set(code, name):
     return found
 
 
+def _not_this_pcs(home):
+    """`home`, unless it is this PC's own Codex home (seat proxy4a2): a test that set no home of its own and patched no
+    `inuse.home` would have car-adv read the real `%USERPROFILE%\.codex` through the reference's default - refused
+    here as the refusing world refuses (AdapterError), so no code advserve makes reads it."""
+    import os
+    from pathlib import Path
+    real = Path(os.path.expanduser("~")) / ".codex"
+    try:
+        if Path(os.fspath(home)).resolve() == real.resolve():
+            from codex_auto_resume.domain.errors import AdapterError
+            raise AdapterError("advproxy: this PC's own Codex home is never read")
+    except (OSError, TypeError, ValueError):
+        pass
+    return home
+
+
 def _home(runtime, capability, code):
     found = _set(code, "_home")
-    return found if found is not None else _module(capability).inuse.home(runtime.paths)
+    return found if found is not None else _not_this_pcs(_module(capability).inuse.home(runtime.paths))
 
 
 def _gate(runtime, number):
@@ -235,7 +251,7 @@ def _class(capability):
 
 def _codex_home(runtime, capability, code):
     found = _set(code, "_home")
-    return found if found is not None else _module(capability).inuse.home(runtime.paths)
+    return found if found is not None else _not_this_pcs(_module(capability).inuse.home(runtime.paths))
 
 
 def _session(runtime, capability, code, named):

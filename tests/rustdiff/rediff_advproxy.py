@@ -36,7 +36,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
-             "markerfree", "capacity", "admitted", "oncemore", "earlyreset", "anchor", "resetwatch", "chat")]
+             "markerfree", "capacity", "admitted", "oncemore", "earlyreset", "anchor", "resetwatch", "chat",
+             # proxy4a2: the codes a test makes, the pure rules, keep_going's looks, the reset message's rows
+             "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
+         # proxy4a2: the codex layer's reads forwarded and the told registry
+         "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
+         "src/codex_auto_resume/codex/history.py"]
 
 
 def main(argv=None) -> int:
