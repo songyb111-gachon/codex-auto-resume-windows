@@ -1,0 +1,374 @@
+"""The 24-hour soak's runner (tests/rustdiff/soak.py, gate check 6; rust/GROUNDWORK.md "Soak").
+
+* the pure parts: the scripted day and its compact form, the memory rule (flat, a leak, handles, threads, too few samples),
+  the verdict (a crash, an unanswered event, a duplicate send, everything right);
+* the sampler reads a process of ours and refuses one that is not there (`sample_process`);
+* the source: every process it starts has CREATE_NO_WINDOW, it names no registry key, no `git push`, no `gh`, never signals
+  by name, and its environment keeps the guards (the real-engine switch, the scratch engine path, ProgramW6432 and
+  LOCALAPPDATA inside the scratch tree);
+* the Codex stand-in (SoakWorld.cs) compiled by csc answers `--version`, `queue --help` and a request over stdio;
+* the self-check, five minutes: `soak.py --engine rust --hours 0.08` on this tree's built core, every event answered and
+  the verdict passed (skipped where there is no csc, no built `car_core.dll`, or CAR_SOAK_SELFCHECK=0).
+
+Nothing here touches the real install, Codex home, registry or processes: every world is a scratch folder under the
+system's temporary folder, and no window is shown.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+RUSTDIFF = ROOT / "tests" / "rustdiff"
+sys.path[:0] = [str(RUSTDIFF), str(ROOT / "tests")]
+
+import soak  # noqa: E402
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+CORE = ROOT / "rust" / "target" / "release"
+
+
+def samples(minutes: int, private=lambda m: 20 << 20, handles=lambda m: 200, threads=lambda m: 8) -> list:
+    return [{"t": m * 60.0, "private": private(m), "handles": handles(m), "threads": threads(m), "cpu_seconds": m * 1.5}
+            for m in range(minutes + 1)]
+
+
+class ScriptTests(unittest.TestCase):
+    def test_a_day_is_24_slots_and_the_script_is_the_same_every_time(self):
+        first, second = soak.build_script(1.0), soak.build_script(1.0)
+        self.assertEqual([(e.at, e.kind) for e in first], [(e.at, e.kind) for e in second])
+        self.assertEqual(len(soak.DAY), 24)
+        kinds = {e.kind for e in first}
+        self.assertEqual(kinds, set(soak.DAY))
+        self.assertEqual(kinds, soak.RECOVERIES | soak.SILENCES | {"wake"})
+        # every event leaves its answer time before the run ends
+        self.assertTrue(all(e.at + soak.ANSWER_SECONDS <= 3600 for e in first))
+        self.assertEqual([e.at for e in first], sorted(e.at for e in first))
+
+    def test_twenty_four_hours_are_twenty_four_days(self):
+        script = soak.build_script(24.0)
+        self.assertEqual(len(script), 24 * 24 - 2)
+        self.assertEqual([e.kind for e in script[:24]], soak.DAY)
+        self.assertEqual([e.kind for e in script[24:48]], soak.DAY)
+        self.assertTrue(all(e.at + soak.ANSWER_SECONDS <= 24 * 3600 for e in script))
+
+    def test_a_run_too_short_for_a_day_takes_the_compact_script(self):
+        script = soak.build_script(0.08)
+        self.assertEqual([(e.at, e.kind) for e in script], [(float(at), kind) for at, kind in soak.COMPACT])
+        self.assertEqual({e.kind for e in script}, soak.RECOVERIES | {"new_conversation", "unauthorized", "wake"})
+        self.assertTrue(all(e.at + 130 <= 0.08 * 3600 for e in script))
+        # shorter still: only the events that can be answered
+        self.assertLess(len(soak.build_script(0.05)), len(script))
+
+
+class MemoryRuleTests(unittest.TestCase):
+    def test_a_flat_hour_is_flat(self):
+        verdict = soak.memory_verdict(samples(60), 3600.0)
+        self.assertTrue(verdict["flat"], verdict)
+        self.assertEqual(verdict["ratio"], 1.0)
+
+    def test_the_windows_of_a_day_are_its_second_and_its_last_hour(self):
+        self.assertEqual(soak.windows(24 * 3600.0), (3600.0, 3600.0))
+        warmup, width = soak.windows(3600.0)
+        self.assertEqual((warmup, width), (300.0, 1100.0))
+
+    def test_noise_inside_the_rule_passes_and_a_leak_fails(self):
+        noisy = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + (m % 3) * (400 << 10)), 3600.0)
+        self.assertTrue(noisy["flat"], noisy)
+        leak = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + m * (200 << 10)), 3600.0)
+        self.assertFalse(leak["flat"])
+        self.assertIn("private commit rose", leak["why"])
+        self.assertGreater(leak["slope_bytes_per_day"], 0)
+
+    def test_a_climb_of_exactly_the_rule_passes_and_a_bit_more_fails(self):
+        base = 20 << 20
+        edge = int(base * (1 + soak.MEMORY_PERCENT / 100.0)) + soak.MEMORY_SLACK_BYTES
+        shape = lambda top: samples(60, private=lambda m: base if m < 31 else top)
+        self.assertTrue(soak.memory_verdict(shape(edge), 3600.0)["flat"])
+        self.assertFalse(soak.memory_verdict(shape(edge + 1), 3600.0)["flat"])
+
+    def test_handles_and_threads_that_climb_fail_on_their_own(self):
+        handles = soak.memory_verdict(samples(60, handles=lambda m: 200 if m < 31 else 200 + soak.HANDLE_SLACK + 1), 3600.0)
+        threads = soak.memory_verdict(samples(60, threads=lambda m: 8 if m < 31 else 8 + soak.THREAD_SLACK + 1), 3600.0)
+        self.assertFalse(handles["flat"])
+        self.assertIn("handles rose", handles["why"])
+        self.assertFalse(threads["flat"])
+        self.assertIn("threads rose", threads["why"])
+
+    def test_too_few_samples_are_not_flat(self):
+        verdict = soak.memory_verdict(samples(2), 3600.0)
+        self.assertFalse(verdict["flat"])
+        self.assertIn("too few samples", verdict["why"])
+
+
+class VerdictTests(unittest.TestCase):
+    def events(self, answered=True):
+        out = [soak.Event(0, 1.0, "usage_limit"), soak.Event(1, 2.0, "wake")]
+        for event in out:
+            event.fired_at = 1.0
+            event.answered_at = 2.0 if answered else None
+        return out
+
+    def test_everything_right_passes(self):
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        self.assertTrue(verdict["passed"], verdict)
+        self.assertEqual(verdict["answers"]["answered"], 2)
+
+    def test_a_crash_fails_whatever_else_is_right(self):
+        verdict = soak.verdict_of(self.events(), samples(60), {"at_seconds": 9.0, "exit_code": -1073741819}, 3600.0, [])
+        self.assertFalse(verdict["passed"])
+        self.assertFalse(verdict["no_crash"])
+
+    def test_an_event_without_its_answer_fails_and_is_named(self):
+        verdict = soak.verdict_of(self.events(answered=False), samples(60), None, 3600.0, [])
+        self.assertFalse(verdict["passed"])
+        self.assertEqual([entry["kind"] for entry in verdict["answers"]["failed"]], ["usage_limit", "wake"])
+
+    def test_an_event_that_failed_its_check_fails_even_with_a_time(self):
+        events = self.events()
+        events[0].failed = "2 continuations were sent for one failure"
+        verdict = soak.verdict_of(events, samples(60), None, 3600.0, [])
+        self.assertFalse(verdict["passed"])
+        self.assertEqual(verdict["answers"]["answered"], 1)
+
+    def test_a_duplicate_send_fails(self):
+        self.assertFalse(soak.verdict_of(self.events(), samples(60), None, 3600.0, [0])["passed"])
+
+    def test_a_leak_fails(self):
+        leak = samples(60, private=lambda m: (20 << 20) + m * (300 << 10))
+        self.assertFalse(soak.verdict_of(self.events(), leak, None, 3600.0, [])["passed"])
+
+    def test_the_text_report_says_the_verdict_and_names_the_rule(self):
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
+                  "queue": {"continuations_sent": 3, "deletes": 0}}
+        text = soak.text_report(report)
+        self.assertIn("PASSED", text)
+        self.assertIn("rule:", text)
+        self.assertIn("events answered: 2 of 2", text)
+
+
+class SamplerTests(unittest.TestCase):
+    def test_it_reads_a_process_of_ours_and_nothing_else(self):
+        taken = soak.sample_process(os.getpid())
+        self.assertIsNotNone(taken)
+        self.assertGreater(taken["private"], 1 << 20)
+        self.assertGreaterEqual(taken["working_set"], 1 << 20)
+        self.assertGreater(taken["handles"], 5)
+        self.assertGreaterEqual(taken["threads"], 1)
+        self.assertGreaterEqual(taken["cpu_seconds"], 0.0)
+        self.assertEqual(set(taken), {"private", "working_set", "handles", "threads", "cpu_seconds", "children"})
+
+    def test_it_names_a_child_by_its_file_name_only(self):
+        sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], creationflags=NO_WINDOW)
+        try:
+            deadline = __import__("time").monotonic() + 10
+            names = []
+            while __import__("time").monotonic() < deadline and not names:
+                names = soak.sample_process(os.getpid())["children"]
+                __import__("time").sleep(0.1)
+            self.assertIn(Path(sys.executable).name.lower(), [name.lower() for name in names])
+            self.assertTrue(all(os.sep not in name and "/" not in name for name in names))
+        finally:
+            sleeper.kill()
+            sleeper.wait()
+
+    def test_a_pid_that_is_not_there_is_none(self):
+        self.assertIsNone(soak.sample_process(0x7FFFFFF0))
+
+
+class SourceTests(unittest.TestCase):
+    text = (RUSTDIFF / "soak.py").read_text(encoding="utf-8")
+    world = (RUSTDIFF / "SoakWorld.cs").read_text(encoding="utf-8")
+
+    def code(self) -> str:
+        """The file with its docstrings blanked line for line."""
+        return re.sub(r'(?s)("""|\'\'\').*?\1', lambda found: "\n" * found.group(0).count("\n"), self.text)
+
+    def test_every_process_it_starts_has_no_console_window(self):
+        code = self.code()
+        starts = [(match.start(), match.group(0)) for match in re.finditer(r"subprocess\.(?:run|Popen)\(", code)]
+        self.assertGreaterEqual(len(starts), 6)
+        for start, call in starts:
+            # the call's own arguments: up to the matching close parenthesis
+            depth, end = 0, start
+            for end in range(start + len(call) - 1, len(code)):
+                depth += {"(": 1, ")": -1}.get(code[end], 0)
+                if depth == 0:
+                    break
+            arguments = code[start:end + 1]
+            self.assertIn("creationflags=NO_WINDOW", arguments, arguments[:200])
+
+    def test_it_writes_no_registry_key_pushes_nothing_and_signals_no_name(self):
+        code = self.code()
+        for forbidden in ("winreg", "HKCU", "HKLM", "git push", '"gh"', "'gh'", "gh workflow", "Stop-Process", "pkill", "killall",
+                          "/IM", "taskkill /F /IM"):
+            self.assertNotIn(forbidden, code)
+        # a process is ended by pid alone
+        for line in code.splitlines():
+            if "taskkill" in line:
+                self.assertIn('"/PID"', line)
+
+    def test_the_stand_in_starts_one_process_and_opens_no_port(self):
+        self.assertEqual(self.world.count("Process.Start("), 1)
+        self.assertIn("CreateNoWindow = true", self.world)
+        for forbidden in ("Socket", "TcpListener", "WebClient", "HttpClient", "System.Net", "Registry"):
+            self.assertNotIn(forbidden, self.world)
+
+    def test_the_environment_keeps_the_guards_and_names_the_scratch_tree(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            base = soak.long_path(folder)
+            world = soak.World(base, "rust", CORE, None)
+            env = world.environment()
+            self.assertEqual(env["CAR_NO_REAL_ENGINE"], "1")
+            for name in ("USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "ProgramW6432",
+                         "CODEX_AUTO_RESUME_HOME", "CODEX_AUTO_RESUME_CODEX_EXE"):
+                with self.subTest(name):
+                    self.assertTrue(Path(env[name]).is_relative_to(base), (name, env[name]))
+            # the official place the product's own check wants: LOCALAPPDATA\OpenAI\Codex\bin\<hex>\codex.exe
+            self.assertTrue(re.fullmatch(re.escape(env["LOCALAPPDATA"]) + r"\\OpenAI\\Codex\\bin\\[0-9a-f]+\\codex\.exe",
+                                         env["CODEX_AUTO_RESUME_CODEX_EXE"], re.I))
+            # and the app's main where the pairing wants it, under the scratch ProgramW6432
+            self.assertTrue(re.fullmatch(re.escape(env["ProgramW6432"]) + r"\\WindowsApps\\OpenAI\.Codex_[0-9.]+_x64__"
+                                         + soak.PUBLISHER + r"\\app\\ChatGPT\.exe", str(world.app_exe), re.I))
+            self.assertEqual(json.loads(world.settings_file.read_text(encoding="utf-8")),
+                             {"show_tray": False, "notifications": False, "notification_card": False,
+                              "continuation_style": "standard"})
+            self.assertEqual(world.started, [])
+
+    def test_the_report_goes_outside_the_repository_and_holds_no_text_of_a_person(self):
+        self.assertIn("the report folder is inside the repository", self.text)
+        self.assertNotRegex(self.text + self.world, r"(?i)C:\\Users\\[a-z]")
+        self.assertNotIn("USERNAME", self.text)
+
+
+@unittest.skipUnless(soak.CSC.is_file(), "needs the in-box C# compiler")
+class StandInTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.work = Path(tempfile.mkdtemp(prefix="car-soak-standin-"))
+        cls.exe = soak.compile_world(cls.work)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.work, ignore_errors=True)
+
+    def engine(self):
+        folder = self.work / "engine"
+        folder.mkdir(exist_ok=True)
+        (folder / "soakworld.txt").write_text("version=0.153.4\nworld=%s\noutbox=%s\n" % (self.work, self.work / "out"),
+                                              encoding="utf-8")
+        target = folder / "codex.exe"
+        shutil.copyfile(self.exe, target)
+        return target
+
+    def run_engine(self, *arguments, stdin=None):
+        return subprocess.run([str(self.engine()), *arguments], input=stdin, capture_output=True, timeout=60,
+                              creationflags=NO_WINDOW, cwd=str(self.work))
+
+    def test_it_says_its_version_and_offers_the_queue_flags(self):
+        done = self.run_engine("-c", "analytics.enabled=false", "--version")
+        self.assertEqual((done.returncode, done.stdout), (0, b"codex-cli 0.153.4\n"))
+        helped = self.run_engine("queue", "--help")
+        self.assertEqual(helped.returncode, 0)
+        for flag in (b"--thread", b"--message"):
+            self.assertIn(flag, helped.stdout)
+
+    def test_the_app_server_answers_the_three_methods_the_helper_speaks(self):
+        (self.work / "usage.json").write_text('{"rateLimitsByLimitId": {}}', encoding="utf-8")
+        script = b'\n'.join([b'{"id": 1, "method": "initialize", "params": {}}', b'{"method": "initialized"}',
+                             b'{"id": 2, "method": "account/rateLimits/read"}', b'{"id": 3, "method": "no/such"}', b''])
+        env_home = str(self.work)
+        done = subprocess.run([str(self.engine()), "app-server", "--stdio"], input=script, capture_output=True, timeout=60,
+                              creationflags=NO_WINDOW, cwd=str(self.work), env=dict(os.environ, CODEX_HOME=env_home))
+        lines = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
+        self.assertEqual([line["id"] for line in lines], [1, 2, 3])
+        self.assertEqual(lines[0]["result"]["codexHome"], env_home)
+        self.assertEqual(lines[0]["result"]["platformOs"], "windows")
+        self.assertEqual(lines[1]["result"], {"rateLimitsByLimitId": {}})
+        self.assertIn("error", lines[2])
+
+    def test_a_queue_request_waits_for_the_driver_and_prints_the_receipt(self):
+        engine = self.engine()
+        box = self.work / "out"
+        thread = "11111111-1111-7111-8111-111111111111"
+        process = subprocess.Popen([str(engine), "queue", "--thread", thread, "--message=continue where you left off"],
+                                   stdout=subprocess.PIPE, creationflags=NO_WINDOW, cwd=str(self.work))
+        try:
+            import time
+            deadline = time.monotonic() + 20
+            requests = []
+            while time.monotonic() < deadline and not requests:
+                requests = list(box.glob("*.req")) if box.is_dir() else []
+                time.sleep(0.05)
+            self.assertEqual(len(requests), 1)
+            request = json.loads(requests[0].read_text(encoding="utf-8"))
+            self.assertEqual((request["op"], request["thread"]), ("queue", thread))
+            self.assertEqual(requests[0].with_suffix(".msg").read_bytes(), b"continue where you left off")
+            requests[0].with_suffix(".ack").write_text("ok", encoding="ascii")
+            out, _ = process.communicate(timeout=30)
+        finally:
+            if process.poll() is None:
+                process.kill()
+        self.assertEqual(process.returncode, 0)
+        self.assertRegex(out.decode("utf-8"), r"^Queued message [0-9a-f-]{36} for thread %s\.\n$" % thread)
+
+    def test_an_exit_answer_is_the_exit_code(self):
+        engine = self.engine()
+        box = self.work / "out2"
+        (engine.parent / "soakworld.txt").write_text("outbox=%s\n" % box, encoding="utf-8")
+        process = subprocess.Popen([str(engine), "queue", "--thread", "t", "--message=x"], stdout=subprocess.PIPE,
+                                   creationflags=NO_WINDOW, cwd=str(self.work))
+        try:
+            import time
+            deadline = time.monotonic() + 20
+            requests = []
+            while time.monotonic() < deadline and not requests:
+                requests = list(box.glob("*.req")) if box.is_dir() else []
+                time.sleep(0.05)
+            requests[0].with_suffix(".ack").write_text("exit:7", encoding="ascii")
+            process.communicate(timeout=30)
+        finally:
+            if process.poll() is None:
+                process.kill()
+        self.assertEqual(process.returncode, 7)
+
+
+@unittest.skipUnless(soak.CSC.is_file(), "needs the in-box C# compiler")
+@unittest.skipUnless((CORE / "car_core.dll").is_file(), "needs a built car_core.dll (cargo build --release -p car-host in rust/)")
+@unittest.skipIf(os.environ.get("CAR_SOAK_SELFCHECK") == "0", "CAR_SOAK_SELFCHECK=0")
+class SelfCheckTests(unittest.TestCase):
+    def test_the_five_minute_self_check_passes_on_the_rust_watcher(self):
+        """soak.py --engine rust --hours 0.08: the Rust watcher beside the scratch Codex for five minutes, the compact day,
+        every event answered, the verdict passed. About 5.5 minutes: run it detached."""
+        with tempfile.TemporaryDirectory(prefix="car-soak-selfcheck-") as folder:
+            done = subprocess.run([sys.executable, "-X", "utf8", str(RUSTDIFF / "soak.py"), "--engine", "rust", "--hours",
+                                   "0.08", "--drain", "60", "--report-dir", folder, "--work", folder],
+                                  capture_output=True, timeout=900, creationflags=NO_WINDOW, cwd=str(ROOT))
+            output = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
+            reports = sorted(Path(folder).glob("soak-rust-*.json"))
+            self.assertEqual(len(reports), 1, output[-3000:])
+            report = json.loads(reports[0].read_text(encoding="utf-8"))
+            self.assertEqual(done.returncode, 0, output[-3000:])
+            verdict = report["verdict"]
+            self.assertTrue(verdict["passed"], json.dumps(verdict)[:3000])
+            self.assertEqual(verdict["answers"]["answered"], len(report["events"]))
+            self.assertEqual(verdict["left_running"], [])
+            self.assertTrue(verdict["stopped_by_event"])
+            self.assertEqual(sorted(event["kind"] for event in report["events"]),
+                             sorted(kind for _, kind in soak.COMPACT))
+            # the report is content-free: no conversation id, no path of a person
+            text = reports[0].read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+            self.assertNotRegex(text, r"(?i)C:\\Users")
+
+
+if __name__ == "__main__":
+    unittest.main()
