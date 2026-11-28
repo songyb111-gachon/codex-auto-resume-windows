@@ -1,0 +1,330 @@
+"""The release flow runs in any repository, and the product keeps naming the public one (v0.6.27).
+
+The pre-releases of 0.6.27 are built and published by a private repository's own run of release.yml; the final publishes
+everything in the public repository. What that asks of the files:
+
+* the release workflow names no repository: the release is made in `github.repository`, the notes link to that release's own
+  assets, the tag is read against the checkout's own main (no second fetch: a private repository refuses it without the
+  token that is not left on disk), and build provenance is made where a repository can have it;
+* nothing in the private run needs a secret the public one lacks: the one secret is the run's own token;
+* every other workflow does nothing outside the public repository;
+* what the PRODUCT carries is the public repository whatever repository built it: the update check, the bootstrap's lists, the
+  compatibility data, the documents inside the archive, and the Rust sources read no repository from the run.
+
+Nothing here touches the network or GitHub.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import unittest.mock
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
+PUBLIC = "songyb111-gachon/codex-auto-resume-windows"
+PUBLIC_URL = "https://github.com/" + PUBLIC
+GUARD = "github.repository == '%s'" % PUBLIC
+PRIVATE = "someone-else/private-prereleases"
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _text(name: str) -> str:
+    return (WORKFLOWS / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _jobs(name: str) -> dict:
+    """{job name: its text} of a workflow, read as text."""
+    source = _text(name)
+    body = source.split("\njobs:\n", 1)[1]
+    return {found.group(1): found.group(2)
+            for found in re.finditer(r"^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", body, re.M | re.S)}
+
+
+def _condition(job: str):
+    """The job's own `if`, folded onto one line, or None."""
+    found = re.search(r"^    if: (>-\n(?:      .*\n)+|.*\n)", job, re.M)
+    return None if found is None else " ".join(found.group(1).replace(">-", "").split())
+
+
+def _step(workflow: str, name: str) -> str:
+    found = re.search(r"      - name: %s\n(.*?)(?=\n      - |\n      #|\Z)" % re.escape(name), workflow, re.S)
+    assert found is not None, "no step %r" % name
+    return found.group(1)
+
+
+class NotesLinkToTheirOwnRepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.notes = _load("release_notes_private", ROOT / "build" / "release_notes.py")
+        self.changelog = (ROOT / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.version = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+
+    def test_without_a_repository_the_links_are_the_public_ones_as_before(self):
+        block = self.notes.download_block("0.6.27-alpha")
+        self.assertEqual(block.count(PUBLIC_URL), 3)
+        self.assertEqual(self.notes.REPO, PUBLIC_URL)
+
+    def test_with_a_repository_every_link_of_the_block_is_that_repositorys(self):
+        block = self.notes.download_block("v0.6.27-alpha", PRIVATE)
+        self.assertNotIn("songyb111", block)
+        self.assertEqual(block.count("https://github.com/%s/" % PRIVATE), 3)
+        setup = _load("make_setup_private", ROOT / "build" / "make_setup.py")
+        for edition in ("standard", "advanced"):
+            self.assertIn("(https://github.com/%s/releases/download/v0.6.27-alpha/%s)"
+                          % (PRIVATE, setup.setup_name(edition, "0.6.27-alpha")), block)
+
+    def test_the_rest_of_the_notes_is_the_same_in_any_repository(self):
+        public = self.notes.notes(self.changelog, self.version)
+        private = self.notes.notes(self.changelog, self.version, PRIVATE)
+        self.assertEqual(public.split("\n", 2)[2], private.split("\n", 2)[2])
+
+    def test_a_value_that_is_not_owner_slash_name_is_refused(self):
+        for bad in ("", "owner", "owner/", "/name", "a/b/c", "a b/c", "a/b c", "a/b)](https://example.invalid", "a/b\n",
+                    "a/..", "-a/b", "a/b#x", "a/b?x", "a\\b", "http://x/y", "a/b‮"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    self.notes.download_block(self.version, bad)
+                with self.assertRaises(ValueError):
+                    self.notes.notes(self.changelog, self.version, bad)
+
+    def _run(self, *extra):
+        return subprocess.run([sys.executable, str(ROOT / "build" / "release_notes.py"), self.version, *extra],
+                              capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT),
+                              env=dict(os.environ, GITHUB_REPOSITORY="not/consulted"))
+
+    def test_the_command_takes_the_repository_from_its_flag_only(self):
+        with_flag = self._run("--repository", PRIVATE)
+        self.assertEqual(with_flag.returncode, 0, with_flag.stderr)
+        self.assertIn("https://github.com/%s/releases/download/v%s/" % (PRIVATE, self.version), with_flag.stdout)
+        # The run's environment is the workflow's to pass on (--repository "$env:REPOSITORY"); the script reads none, so
+        # a build on a developer's machine that happens to have it set writes the public notes.
+        without = self._run()
+        self.assertEqual(without.returncode, 0, without.stderr)
+        self.assertIn(PUBLIC_URL + "/releases/download/", without.stdout)
+        self.assertNotIn("not/consulted", without.stdout)
+
+    def test_the_command_refuses_a_malformed_repository(self):
+        done = self._run("--repository", "a/b)](x")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(done.stdout, "")
+
+    def test_the_title_does_not_depend_on_the_repository(self):
+        self.assertEqual(self._run("--title").stdout, self._run("--title", "--repository", PRIVATE).stdout)
+
+
+class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
+    def setUp(self):
+        self.source = _text("release.yml")
+        self.jobs = _jobs("release.yml")
+
+    def test_no_repository_is_written_in_it(self):
+        self.assertNotIn("songyb111", self.source)
+        self.assertNotRegex(self.source, r"github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+        self.assertNotRegex(self.source, r"api\.github\.com/repos")
+
+    def test_the_release_is_made_in_the_repository_the_run_is_in(self):
+        self.assertIn("GH_REPO: ${{ github.repository }}", self.jobs["publish"])
+        for command in ("gh release view", "gh release create"):
+            self.assertIn(command, self.jobs["publish"])
+        self.assertNotRegex(self.jobs["publish"], r"--repo\b")
+        self.assertNotRegex(self.jobs["publish"], r"gh (release|attestation) [^\n]*--repo")
+
+    def test_the_notes_are_made_for_the_repository_the_run_is_in(self):
+        step = _step(self.jobs["build"], "Extract the release notes")
+        self.assertIn("REPOSITORY: ${{ github.repository }}", step)
+        self.assertIn('--repository "$env:REPOSITORY"', step)
+        # Only the notes carry it: the archives, setup programs and title are what they are in any repository.
+        for name in ("Build the release archive", "Build the advanced edition's release archive",
+                     "Check the setup program carries the archive and is reproducible",
+                     "Take the release title from the entry"):
+            with self.subTest(step=name):
+                self.assertNotIn("repository", _step(self.jobs["build"], name).lower())
+
+    def test_the_tag_is_read_against_the_checkouts_own_main_with_no_second_fetch(self):
+        step = _step(self.jobs["build"], "Refuse a tag that is not on main")
+        self.assertNotIn("git fetch", step)
+        self.assertIn("refs/remotes/origin/main", step)
+        self.assertIn("fetch-depth: 0", self.jobs["build"].split("Refuse a tag that is not on main")[0])
+        # The reason: a checkout that leaves no token cannot fetch from a private repository.
+        self.assertEqual(self.source.count("persist-credentials: false"), self.source.count("actions/checkout@"))
+        for name, block in self.jobs.items():
+            with self.subTest(job=name):
+                self.assertNotIn("git fetch", block)
+                self.assertNotIn("git ls-remote", block)
+
+    def test_the_one_secret_is_the_runs_own_token(self):
+        self.assertEqual(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", self.source)), {"GITHUB_TOKEN"})
+        self.assertEqual(set(re.findall(r"\bvars\.([A-Za-z0-9_]+)", self.source)), {"ATTEST_PRIVATE"})
+        # And every action is GitHub's own, so a repository that allows only those runs it.
+        for used in re.findall(r"uses: (\S+)", self.source):
+            self.assertTrue(used.startswith("actions/"), used)
+
+    def test_no_job_but_the_publish_job_has_a_token_that_writes(self):
+        for name in ("test", "build"):
+            with self.subTest(job=name):
+                self.assertIn("    permissions:\n      contents: read\n", self.jobs[name])
+                self.assertNotRegex(self.jobs[name], r"(?m)^\s+[a-z-]+: write\s*$")
+        self.assertIn("contents: write", self.jobs["publish"])
+        self.assertIn("attestations: write", self.jobs["publish"])
+
+    def test_build_provenance_is_made_in_a_public_repository_always_and_in_a_private_one_by_a_variable(self):
+        step = _step(self.jobs["publish"], "Attest the archives")
+        self.assertIn("if: ${{ github.event.repository.private != true || vars.ATTEST_PRIVATE == 'true' }}", step)
+        for subject in ("STANDARD_ZIP", "ADVANCED_ZIP", "STANDARD_SETUP", "ADVANCED_SETUP"):
+            self.assertIn("${{ env.%s }}" % subject, step)
+
+    def test_the_condition_attests_where_it_must_and_not_where_it_cannot(self):
+        """The `if` as the runner reads it, for the four cases a run can be in."""
+        step = _step(self.jobs["publish"], "Attest the archives")
+        condition = re.search(r"if: \$\{\{ (.*) \}\}", step).group(1)
+        python = condition.replace("github.event.repository.private != true", "(private is not True)") \
+                          .replace("vars.ATTEST_PRIVATE == 'true'", "(variable == 'true')") \
+                          .replace("||", " or ")
+        for private, variable, attests in ((False, "", True), (False, "false", True), (True, "", False),
+                                           (True, "false", False), (True, "true", True)):
+            with self.subTest(private=private, variable=variable):
+                self.assertEqual(eval(python, {}, {"private": private, "variable": variable}), attests)
+        # The step that says it did not attest runs exactly when that one does not.
+        said = _step(self.jobs["publish"], "Say when the release goes out without build provenance")
+        self.assertIn("if: ${{ github.event.repository.private == true && vars.ATTEST_PRIVATE != 'true' }}", said)
+        self.assertIn("GITHUB_STEP_SUMMARY", said)
+
+    def test_the_release_is_published_after_the_attestation_step_and_never_gated_on_it(self):
+        publish = self.jobs["publish"]
+        self.assertLess(publish.index("Attest the archives"), publish.index("Publish the GitHub release"))
+        self.assertNotIn("if:", _step(publish, "Publish the GitHub release"))
+
+    def test_a_pre_release_still_never_becomes_the_latest_release(self):
+        self.assertIn('prerelease=(--prerelease --latest=false)', self.jobs["publish"])
+
+    def test_it_is_still_a_tag_push_only(self):
+        self.assertIn("if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')", self.jobs["publish"])
+
+
+class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
+    GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
+               "rust.yml", "sync-ko.yml", "test.yml"]
+
+    def test_every_workflow_is_either_the_release_or_guarded(self):
+        found = sorted(path.name for path in WORKFLOWS.glob("*.y*ml"))
+        self.assertEqual(found, sorted(self.GUARDED + ["release.yml"]), "a new workflow is decided here: guarded, or the release")
+
+    def test_every_job_of_every_other_workflow_does_nothing_outside_the_public_repository(self):
+        for name in self.GUARDED:
+            for job, block in _jobs(name).items():
+                with self.subTest(workflow=name, job=job):
+                    condition = _condition(block)
+                    if condition is None:
+                        # A job that is not guarded itself waits for one that is, and runs only after it.
+                        needed = re.search(r"^    needs: \[?([A-Za-z0-9_, -]+)\]?\s*$", block, re.M)
+                        self.assertIsNotNone(needed, "%s's %s has no guard and waits for nothing" % (name, job))
+                        for each in re.split(r"[ ,]+", needed.group(1).strip()):
+                            self.assertIn(GUARD, _condition(_jobs(name)[each]) or "", "%s's %s" % (name, each))
+                    else:
+                        self.assertTrue(condition.startswith(GUARD), condition)
+
+    def test_the_guard_is_a_condition_on_the_repository_and_nothing_else_alone(self):
+        # `startswith`: a trigger's own conditions follow it with `&&`, never with `||` outside the parentheses.
+        for name in self.GUARDED:
+            for job, block in _jobs(name).items():
+                condition = _condition(block)
+                if condition is None:
+                    continue
+                with self.subTest(workflow=name, job=job):
+                    rest = condition[len(GUARD):].strip()
+                    self.assertTrue(rest == "" or rest.startswith("&&"), condition)
+
+    def test_the_test_workflows_do_not_run_the_suite_in_the_private_repository_twice(self):
+        # release.yml runs the suite in its own `test` jobs before it builds; test.yml and rust.yml are the public
+        # repository's CI.
+        for name in ("test.yml", "rust.yml"):
+            for job, block in _jobs(name).items():
+                with self.subTest(workflow=name, job=job):
+                    self.assertIn(GUARD, _condition(block))
+        self.assertIsNone(_condition(_jobs("release.yml")["test"]))
+        self.assertIsNone(_condition(_jobs("release.yml")["build"]))
+
+
+class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCase):
+    """A pre-release built in another repository still points users at the public one."""
+
+    def test_the_update_check_and_the_bootstraps_lists_are_the_public_repositorys(self):
+        release = json.loads((ROOT / "scripts" / "release.json").read_text(encoding="utf-8"))
+        self.assertEqual((release["owner"], release["repo"]), tuple(PUBLIC.split("/")))
+        for key in ("download", "latest", "releases", "release_pages"):
+            with self.subTest(key=key):
+                self.assertTrue(release[key].startswith(("https://github.com/%s/" % PUBLIC,
+                                                        "https://api.github.com/repos/%s/" % PUBLIC)), release[key])
+
+    def test_the_compatibility_data_is_read_from_the_public_repository(self):
+        bootstrap = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
+        found = re.findall(r"https://raw\.githubusercontent\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/", bootstrap)
+        self.assertGreaterEqual(len(found), 2)
+        self.assertEqual(set(found), {PUBLIC})
+
+    def test_the_archives_documents_link_to_the_public_repository_in_any_run(self):
+        env = dict(os.environ, GITHUB_REPOSITORY=PRIVATE, GH_REPO=PRIVATE)
+        with unittest.mock.patch.dict(os.environ, env):
+            make = _load("make_release_private", ROOT / "build" / "make_release.py")
+            self.assertEqual(make.REPOSITORY_URL, PUBLIC_URL)
+            self.assertTrue(make.CHANGELOG_PAGE.startswith(PUBLIC_URL + "/blob/main/"))
+            made = make.absolute_links("[guide](docs/GUIDE.md) ![card](docs/images/card.png)", "0.6.27-alpha", set())
+        self.assertIn("(%s/blob/v0.6.27-alpha/docs/GUIDE.md)" % PUBLIC_URL, made)
+        self.assertIn("(%s/raw/v0.6.27-alpha/docs/images/card.png)" % PUBLIC_URL, made)
+        self.assertNotIn(PRIVATE, made)
+
+    def test_nothing_that_makes_the_archives_reads_the_runs_repository(self):
+        # What the archive carries must not depend on where it was built: the digest of one commit is the same in the
+        # private repository and the public one (the final may copy the private bytes or rebuild them).
+        paths = [ROOT / "build" / name for name in ("make_release.py", "make_setup.py", "make_gui.ps1", "edition_audit.py",
+                                                    "legacy_bootstraps.py", "smoke_archive.py", "rust_release.py",
+                                                    "rust_edition_audit.py", "rust_legacy_bootstraps.py")]
+        paths += sorted((ROOT / "build" / "setup").glob("*")) + sorted((ROOT / "build" / "rust_install").glob("*"))
+        paths += [ROOT / "scripts" / "bootstrap.ps1", ROOT / "scripts" / "release.json"]
+        seen = 0
+        for path in paths:
+            if not path.is_file():
+                continue
+            seen += 1
+            source = path.read_text(encoding="utf-8", errors="replace")
+            with self.subTest(file=path.relative_to(ROOT).as_posix()):
+                for word in ("GITHUB_REPOSITORY", "GH_REPO", "github.repository", "GITHUB_SERVER_URL", "GITHUB_REF"):
+                    self.assertNotIn(word, source)
+        self.assertGreater(seen, 8)
+
+    def test_no_rust_source_reads_the_repository_a_run_is_in(self):
+        seen = 0
+        for workspace in ("rust", "advanced/rust"):
+            for folder, names, files in os.walk(str(ROOT / workspace)):
+                names[:] = [name for name in names if name not in ("target", ".git")]
+                for file in files:
+                    if not file.endswith((".rs", ".toml")):
+                        continue
+                    path = Path(folder) / file
+                    seen += 1
+                    source = path.read_text(encoding="utf-8", errors="replace")
+                    words = ["GITHUB_REPOSITORY", "option_env!(\"GITHUB", "env!(\"GITHUB"]
+                    # The reporter drops GH_REPO from a child's environment (report/github.rs); that is the one mention.
+                    if path.name != "github.rs":
+                        words.append("GH_REPO")
+                    for word in words:
+                        with self.subTest(file=path.relative_to(ROOT).as_posix(), word=word):
+                            self.assertNotIn(word, source)
+        self.assertGreater(seen, 50)
+
+
+if __name__ == "__main__":
+    unittest.main()
