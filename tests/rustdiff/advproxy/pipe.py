@@ -146,6 +146,9 @@ class Pipe:
                 patched = build()
                 if patched is not None:
                     fields = dict(fields, build=patched)
+                hooks = patched_hooks()
+                if hooks:
+                    fields = dict(fields, patched=hooks)
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
             finally:
@@ -192,6 +195,52 @@ def build():
                  None)
     return {"version": version, "tables": named or "TABLES",
             "statements": {name: [each] if isinstance(each, str) else list(each) for name, each in statements.items()}}
+
+
+# The hooks a shipped code can be asked at (car-adv's `Code`), the names a test patches on the reference's class.
+HOOK_NAMES = frozenset(("records", "gate", "text", "sender", "outcome", "schedule", "tick", "start_route",
+                        "partition", "supervise", "delivery", "unloaded", "admission", "sessions", "eligibility",
+                        "notice", "power", "resident", "bind", "rule_for", "taken", "carries", "not_taken", "holds",
+                        "watched_due", "words_sent", "acted_when_told", "tend", "images_of"))
+_CLASSES = []
+
+
+def _code_classes():
+    """(capability, the reference's class of its code) of every shipped definition: the class its `make` says it
+    makes (its return annotation, read in its own module - nothing is made)."""
+    if _CLASSES:
+        return _CLASSES
+    import sys
+    registry = sys.modules.get("codex_auto_resume_advanced.registry")
+    if registry is None:
+        return []
+    found = []
+    for definition in registry.REGISTRY:
+        make = definition.make
+        module = sys.modules.get(getattr(make, "__module__", "") or "")
+        named = getattr(make, "__annotations__", {}).get("return")
+        made = getattr(module, named, None) if isinstance(named, str) else named
+        if isinstance(made, type):
+            found.append((definition.id, made))
+    _CLASSES.extend(found)
+    return _CLASSES
+
+
+def patched_hooks() -> list:
+    """[capability, hook, class it raises] of each hook a test has patched with a raise on a shipped code's reference
+    class (`patch.object(StartWithCodex, "start_route", side_effect=RuntimeError(...))`): car-adv's code of that
+    capability raises it there while the patch stands (advserve hooked.rs)."""
+    found = []
+    for capability, made in _code_classes():
+        for name, value in vars(made).items():
+            if name not in HOOK_NAMES or not hasattr(value, "side_effect") or callable(getattr(value, "__func__", None)):
+                continue
+            effect = value.side_effect
+            if isinstance(effect, BaseException):
+                found.append([capability, name, type(effect).__name__])
+            elif isinstance(effect, type) and issubclass(effect, BaseException):
+                found.append([capability, name, effect.__name__])
+    return found
 
 
 def raised_answer(error) -> dict:

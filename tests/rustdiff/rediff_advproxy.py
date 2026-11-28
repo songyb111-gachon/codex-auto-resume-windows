@@ -23,7 +23,14 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/plug.py", "advanced/src/codex_auto_resume_advanced/arming.py",
          "advanced/src/codex_auto_resume_advanced/state", "advanced/src/codex_auto_resume_advanced/registry.py",
          # proxy2 part 2: the codes whose worlds advserve asks, and the catalogs forwarded
-         "advanced/src/codex_auto_resume_advanced/statement.py"] + [
+         "advanced/src/codex_auto_resume_advanced/statement.py",
+         # proxy3: P11's ledger, the two codes S7.3a2 made and core's `pwsh` they reach, the credits' readings
+         "advanced/src/codex_auto_resume_advanced/ledger.py",
+         "advanced/src/codex_auto_resume_advanced/control/codexstart.py",
+         "advanced/src/codex_auto_resume_advanced/control/opencodex.py",
+         "advanced/src/codex_auto_resume_advanced/codex/credits.py",
+         "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/store/ledger.py",
+         "src/codex_auto_resume/store/plugclaims.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
              "markerfree")]

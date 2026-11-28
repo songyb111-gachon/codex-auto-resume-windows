@@ -54,7 +54,9 @@ MODULES = {
     'codex.account': _row('S7.2b'),
     'codex.authfile': _row('S7.2b'),
     'codex.conversation': _row('S7.2c'),
-    'codex.credits': _row('S7.2c'),
+    'codex.credits': _row('S7.2c', forwards={'parse': 'pure3.credits_parse', 'details_listed': 'pure3.credits_details_listed',
+                                             'outcome': 'pure3.credits_outcome', 'full': 'pure3.credits_full'},
+        note="car-adv's codex::credits (proxy3, advserve `op` credits.*): the four pure readings of a usage reply"),
     'codex.goals': _row('S7.2c'),
     'codex.headless': _row('S7.2c'),
     'codex.inuse': _row('S7.2c'),
@@ -203,8 +205,9 @@ MODULES = {
     'state.session': _row('S7.1'),
     'state.spend': _row('S7.1'),
     'state.steers': _row('S7.1'),
-    'statement': _row('S7.1b', HANDED,
-        note="the catalogs' folder handed to car-adv; the module's rendering waits for its forwarder"),
+    'statement': _row('S7.1b', HANDED, forwards={'Catalogs': 'catalogs.Catalogs', 'CATALOGS': 'catalogs.CATALOGS'},
+        note="`Catalogs` (and the package's CATALOGS) car-adv's statement::Catalogs (proxy3, advserve `op` statement.*); "
+             "the catalogs' folder handed to car-adv as before; the module's key functions are the reference's"),
     'surfaces': _row('S7.3a', forwards={
         'answer': 's73a.answer',
         'bridge': 's73a.bridge',

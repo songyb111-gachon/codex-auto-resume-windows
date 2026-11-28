@@ -458,6 +458,8 @@ pub fn make(
                 goal_world(session, &definition.id),
             ));
         }
+        "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
+        "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         "prompt_queue" => {
             let (open, running) = queue_world(session, &definition.id);
             return Some(car_adv::engine::promptqueue::make_with(
@@ -660,5 +662,111 @@ pub fn queue_world(session: i64, capability: &str) -> (Open, TurnRunning) {
                 _ => None,
             }
         }),
+    )
+}
+
+// ------------------------------------------------------------------ the codes S7.3a2 made (seat proxy3, step 2)
+
+/// The class a Python raise names, as the OSError car-platform's spawn reports (`os_class`'s kinds, reversed).
+fn os_error(class: &str) -> Option<std::io::Error> {
+    use std::io::ErrorKind;
+    let kind = match class {
+        "FileNotFoundError" => ErrorKind::NotFound,
+        "PermissionError" => ErrorKind::PermissionDenied,
+        "FileExistsError" => ErrorKind::AlreadyExists,
+        "IsADirectoryError" => ErrorKind::IsADirectory,
+        "OSError" | "ConnectionError" | "BlockingIOError" | "InterruptedError"
+        | "NotADirectoryError" | "ProcessLookupError" | "TimeoutError" | "ChildProcessError" => {
+            ErrorKind::Other
+        }
+        _ => return None,
+    };
+    Some(std::io::Error::from(kind))
+}
+
+/// start_with_codex's world: `pwsh.executable()` and `pwsh.run(script, values, timeout=...)` asked of the test at the
+/// time of the ask, so the test's patch of core's `pwsh` is what car-adv's route meets. The test answers with its patch
+/// alone: an unpatched `pwsh` is no PowerShell there (advproxy worlds.py), so nothing here runs PowerShell or WMI.
+pub fn start_world(
+    paths: &Paths,
+    session: i64,
+    capability: &str,
+) -> car_adv::control::codexstart::StartWithCodex {
+    use car_platform::pwsh::{PowerShellError, RunError};
+    use car_platform::spawn::SpawnError;
+    let asker = Asker {
+        session,
+        capability: capability.to_owned(),
+    };
+    let available = asker.clone();
+    car_adv::control::codexstart::StartWithCodex::with(
+        paths.clone(),
+        Arc::new(move |script, values, timeout| {
+            let mut named = car_machine::json::Map::new();
+            for (name, value) in values {
+                named.insert(
+                    car_machine::json::Str::new(name),
+                    value.map_or(Value::Null, text),
+                );
+            }
+            match asker.ask(
+                "pwsh_run",
+                vec![
+                    text(script),
+                    Value::Object(named),
+                    Value::Float(timeout.as_secs_f64()),
+                ],
+            ) {
+                Ok(found) => match found {
+                    Value::Int(whole) => Ok(whole.as_i64().unwrap_or(-1) as i32),
+                    _ => Err(RunError::PowerShell(PowerShellError(
+                        "pwsh.run answered no exit code",
+                    ))),
+                },
+                Err(raised) if raised.class == "TimeoutExpired" => {
+                    Err(RunError::Spawn(SpawnError::Timeout))
+                }
+                Err(raised) => match os_error(&raised.class) {
+                    Some(error) => Err(RunError::Spawn(SpawnError::Os(error))),
+                    None => Err(RunError::PowerShell(PowerShellError(leak(&raised.class)))),
+                },
+            }
+        }),
+        Arc::new(move || {
+            available
+                .ask("pwsh_available", Vec::new())
+                .map(|found| car_machine::pyval::truthy(&found))
+                .unwrap_or(false)
+        }),
+    )
+}
+
+/// open_codex_button's world: the registry read and the clock, the test's (`code._read`, `code._clock`); with no read
+/// of the test's the read refuses, as a key that cannot be opened - this PC's registry is never read here.
+pub fn button_world(
+    paths: &Paths,
+    session: i64,
+    capability: &str,
+) -> car_adv::control::opencodex::OpenCodexButton {
+    let asker = Asker {
+        session,
+        capability: capability.to_owned(),
+    };
+    let clock = asker.clone();
+    car_adv::control::opencodex::OpenCodexButton::new(
+        paths,
+        Some(Arc::new(move |root: &str, path: &str, value: &str| {
+            asker
+                .ask("registry_read", vec![text(root), text(path), text(value)])
+                .map(|found| matches!(found, Value::Bool(true)))
+                .map_err(|_| ())
+        })),
+        Some(Arc::new(move || {
+            clock
+                .ask("button_clock", Vec::new())
+                .ok()
+                .and_then(|found| number(&found))
+                .unwrap_or(0.0)
+        })),
     )
 }

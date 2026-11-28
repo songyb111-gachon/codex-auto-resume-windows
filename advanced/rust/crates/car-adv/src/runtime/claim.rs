@@ -21,6 +21,9 @@ fn connection_of(ledger: &mut dyn Ledger) -> Option<Connection> {
     unsafe { Connection::from_handle(handle.cast()).ok() }
 }
 
+/// One entry of `_acted` as words: (point, capability, word).
+pub type ActedEntry = (String, String, Option<String>);
+
 impl Runtime {
     /// `claim(connection, record, now, carried)`: P11 - the ledger, told which capabilities' answers this claim
     /// carries. A ledger that breaks costs its answer on a claim of core's own and holds a claim that carries one of
@@ -149,6 +152,27 @@ impl Runtime {
             self.pooled.borrow_mut().insert(key, pooled);
         }
         Ok(held.then_some(Alternative::Hold))
+    }
+
+    /// `_acted` as the reference keeps it - {record key: (point, capability, word) of each answer acted on} - for the
+    /// advanced proxy, which hands it to a test that reads it (seat proxy3's test seam; nothing in the product reads it
+    /// this way).
+    pub fn acted_entries(&self) -> Vec<(String, Vec<ActedEntry>)> {
+        self.acted
+            .borrow()
+            .iter()
+            .map(|(key, entries)| {
+                (
+                    key.clone(),
+                    entries
+                        .iter()
+                        .map(|(point, capability, word)| {
+                            (point.as_str().to_owned(), capability.clone(), word.clone())
+                        })
+                        .collect(),
+                )
+            })
+            .collect()
     }
 
     /// `partition(records)`: P12 - how many sends may wait for their receipts at once: an armed capability's whole
