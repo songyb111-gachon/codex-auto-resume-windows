@@ -952,6 +952,12 @@ pub fn live_seams(paths: &Paths) -> Seams {
 /// `restart.busy(paths, usage_waiting_ok=True)` with core's store and LocalSource on the Codex home in use, now the
 /// wall clock's.
 pub fn live_busy(paths: &Paths) -> Vec<&'static str> {
+    live_busy_with(paths, true)
+}
+
+/// `restart.busy(paths, usage_waiting_ok=...)` with core's store and LocalSource on the Codex home in use (the card's
+/// Restart asks it with `usage_waiting_ok=False`).
+pub fn live_busy_with(paths: &Paths, usage_waiting_ok: bool) -> Vec<&'static str> {
     use crate::codex::restart::{self, Activity, BusyStore};
     struct Store(car_store::Store);
     impl BusyStore for Store {
@@ -1002,7 +1008,7 @@ pub fn live_busy(paths: &Paths) -> Vec<&'static str> {
             .map(|source| source as &dyn Activity)
             .map_err(Clone::clone),
         &Value::Float(crate::state::session::wall_clock()),
-        true,
+        usage_waiting_ok,
     )
     .unwrap_or_else(|_| vec![restart::UNKNOWN])
 }
