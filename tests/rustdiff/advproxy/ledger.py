@@ -143,6 +143,23 @@ GREEN = {
     "test_advanced_page_images.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_mirrored.py": "page (the layout audit's data from car-adv through the Bridge)",
     "test_advanced_page_no_footer.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_page_examples_layout.py": "page (the examples' audit data from car-adv through the Bridge)",
+    "test_advanced_page_failed_measurement.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_remote.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_report.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_requirement_refused.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_runs.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_scheduled.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_page_usage.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_python_card_reads.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_window_findings.py": "page (the page's replies from car-adv through the Bridge)",
+    "test_advanced_probe_ended.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_busy_light.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_chat_tab_room.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_late_words_locale.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_layout_deal.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_meter_glide.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_page_accounts.py": "page (no advanced code: NO_CODE)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -183,6 +200,10 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
+    # seat page's --run: red alike on both lanes, a test of the window's build and not of the proxy
+    "test_advanced_page_standard.py": ("S6.2a (D18)", "both tests fail alike on both lanes: the v0.6.26 test reads "
+                                       "build/codex-auto-resume-mcp.exe, which make_gui.ps1 no longer builds (S6.2a: "
+                                       "car-bin's Rust launcher, D18) - the tree's change, not the proxy's"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
