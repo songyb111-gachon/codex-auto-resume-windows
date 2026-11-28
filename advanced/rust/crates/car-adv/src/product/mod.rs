@@ -120,7 +120,7 @@ pub fn catalogs(project_root: &Path) -> Catalogs {
         locales(project_root),
         Box::new(move || {
             let environ = |name: &str| car_control::host::Host::environ(&host, name);
-            let windows = || car_control::host::Host::windows_languages(&host);
+            let windows = car_platform::kernel::preferred_ui_languages;
             car_words::l10n::current(&environ, &windows).to_owned()
         }),
     )
@@ -173,9 +173,8 @@ pub fn options(paths: &Paths, project_root: &Path) -> Options {
         )),
         maker: Arc::new(world::maker(Arc::clone(&world))),
         tokens: Arc::new(crate::credentials::SystemTokens),
-        // The watcher's logbook is core's (car-watcher's SharedLog); the plug is made without it here (GROUNDWORK
-        // "S7.3d": the factory is handed the home only).
-        log: None,
+        // `logging.getLogger(LOGGER_NAME)`: the watcher's logbook in the watcher's process, nothing elsewhere.
+        log: Some(Arc::new(car_watcher::api::log)),
         auto_check: Some(Arc::new(move || {
             let _ = crate::autocheck::tend(&check_world.auto_check(), &check_paths, Arc::new(now));
         })),
@@ -352,6 +351,40 @@ mod tests {
         std::fs::create_dir_all(base.join("runtime")).unwrap();
         std::fs::write(base.join("runtime").join("python.exe"), "").unwrap();
         assert!(installed(&app));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_make_that_raises_is_let_out_with_its_own_class() {
+        let base = std::env::temp_dir().join(format!("car-adv-make-raised-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        let mut made = options(&paths, &base);
+        made.policy = Arc::new(|| Ok(crate::policy::Policy::default()));
+        made.auto_check = None;
+        made.log = None;
+        made.maker = Arc::new(|definition: &crate::registry::CapabilityDef, _: &Paths| {
+            if definition.id == "keep_going" {
+                crate::runtime::make_raised(crate::capabilities::Raised::new("ValueError"));
+            }
+            None
+        });
+        let shared = crate::runtime::Shared::new(paths, made);
+        let (raised, plain) =
+            shared.enter(|runtime| (runtime.make("keep_going"), runtime.make("headless_run")));
+        assert_eq!(
+            raised.err().map(|raised| raised.class),
+            Some("ValueError".to_owned())
+        );
+        assert_eq!(
+            plain.err().map(|raised| raised.class),
+            Some("TypeError".to_owned())
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

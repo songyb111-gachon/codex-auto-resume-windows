@@ -446,6 +446,171 @@ pub fn turn_running(paths: &Paths) -> TurnRunning {
     })
 }
 
+// ------------------------------------------------------------------ the seams the runtime's defaults name
+type Raised = crate::capabilities::Raised;
+
+struct SettingsHome<'a>(&'a Paths);
+
+impl car_policy::settings::config::Home for SettingsHome<'_> {
+    fn settings_file(&self) -> std::path::PathBuf {
+        std::path::PathBuf::from(&self.0.settings_file)
+    }
+    fn ensure(&self) -> Result<(), car_policy::settings::config::ConfigFailure> {
+        Ok(())
+    }
+}
+
+/// `config.load_settings(paths)`.
+fn load_settings(paths: &Paths) -> Result<car_machine::json::Map, Raised> {
+    car_policy::settings::config::load_settings(&car_codex::system::PolicyOs, &SettingsHome(paths))
+        .map_err(|_| Raised::new("ConfigError"))
+}
+
+/// `supervise.gave_up_notice(paths)`: the notice that the watcher was left stopped, under the notifications switch,
+/// in the Interface language, kept on screen where a person chose its kind: whether it was shown.
+pub fn gave_up_notice(paths: &Paths) -> Result<bool, Raised> {
+    let values = Value::Object(load_settings(paths)?);
+    let event = crate::engine::supervise::GAVE_UP;
+    if !car_policy::settings::notification_enabled(&values, event).map_err(Raised::new)? {
+        return Ok(false);
+    }
+    let preference = match &values {
+        Value::Object(map) => map.get("interface_language").and_then(|found| match found {
+            Value::Str(text) => Some(car_machine::pytext::py_str(&Value::Str(text.clone()))),
+            _ => None,
+        }),
+        _ => None,
+    };
+    let environ = |name: &str| std::env::var(name).ok();
+    let locale = car_words::l10n::set_preference(
+        preference.as_deref(),
+        &environ,
+        &car_platform::kernel::preferred_ui_languages,
+    );
+    let clock = car_platform::localclock::Crt;
+    let speech = car_surface::speech::Speech::new(locale, &clock);
+    let stay = Value::Array(
+        car_policy::settings::notice_kinds::chosen(&values)
+            .into_iter()
+            .map(Value::from)
+            .collect(),
+    );
+    let built = car_surface::notifier::build(
+        &speech,
+        &Value::from(event),
+        &Value::Object(car_machine::json::Map::new()),
+        &Value::Null,
+        false,
+        car_surface::notifier::click_destination(&values, false),
+        &stay,
+    )
+    .map_err(Raised::new)?;
+    let Some(notice) = built else {
+        return Ok(false);
+    };
+    car_watcher::notices::deliver(&notice, None, &Value::Bool(false))
+        .map_err(|_| Raised::new("OSError"))
+}
+
+/// `updatecheck._installed_version()`: `config.version()` of this installation, or None.
+pub fn installed_version(
+    project_root: &Path,
+) -> impl Fn() -> Result<Value, Raised> + Send + Sync + use<> {
+    let root = project_root.to_string_lossy().into_owned();
+    move || {
+        Ok(Value::from(
+            car_config::codex::version(&root, &mut |_| {}).as_str(),
+        ))
+    }
+}
+
+/// `_log_line(line)`: one line in the watcher's log.
+pub fn log_line(line: &str) -> Result<(), Raised> {
+    car_watcher::api::log(line);
+    Ok(())
+}
+
+/// `fleet._status_now(paths, now)`: statusfile's document as the watcher's own status file would say it now.
+pub fn status_now(
+    paths: &Paths,
+    project_root: &Path,
+) -> impl Fn(f64) -> Result<Value, Raised> + Send + Sync + use<> {
+    let (paths, root) = (paths.clone(), project_root.to_string_lossy().into_owned());
+    move |now: f64| {
+        let failed = |_| Raised::new("StoreError");
+        let store = car_store::Store::open(
+            Path::new(&paths.state_dir),
+            Arc::new(car_control::host::Probe),
+        )
+        .map_err(failed)?;
+        let stored = store.settings().map_err(failed)?;
+        let heartbeat = store.watcher_status().map_err(failed)?.unwrap_or_default();
+        let rows = store.pending().map_err(failed)?;
+        drop(store);
+        let values = load_settings(&paths)?;
+        let truthy = |found: Option<&Value>| found.is_some_and(car_machine::pyval::truthy);
+        let enabled = stored
+            .get("enabled")
+            .ok_or_else(|| Raised::new("KeyError"))?;
+        let observe = truthy(stored.get("observe_only")) || truthy(values.get("observe_only"));
+        let field = |name: &str| heartbeat.get(name).cloned().unwrap_or(Value::Null);
+        car_policy::settings::statusfile::content(
+            &Value::Float(now),
+            &Value::from(car_config::codex::version(&root, &mut |_| {}).as_str()),
+            &Value::Bool(true),
+            &Value::Bool(car_machine::pyval::truthy(enabled)),
+            &Value::Bool(observe),
+            &field("engine_state"),
+            &Value::Array(rows.into_iter().map(Value::Object).collect()),
+            &field("usage"),
+        )
+        .map_err(Raised::new)
+    }
+}
+
+struct AnchorSession(crate::codex::session::Session);
+
+impl crate::engine::anchor::UsageSession for AnchorSession {
+    fn call(&mut self, method: &str, params: &Value) -> Result<Value, Raised> {
+        Channel::call(&mut self.0, method, Some(params.clone()))
+            .map_err(|error| Raised::new(error.class()))
+    }
+}
+
+impl Drop for AnchorSession {
+    fn drop(&mut self) {
+        Channel::exit(&mut self.0);
+    }
+}
+
+/// window_anchor's usage read: `Session(self._backend(), capability=CAPABILITY)`, entered.
+pub fn anchor_session(paths: &Paths) -> crate::engine::anchor::OpenSession {
+    let paths = paths.clone();
+    Box::new(move || {
+        let made = crate::engine::usage::system_backend(&paths)
+            .map_err(|_| Raised::new("AdapterError"))?;
+        let mut session = crate::codex::session::Session::new(
+            made,
+            None,
+            Some(crate::engine::anchor::CAPABILITY),
+            Vec::new(),
+        )
+        .map_err(|error| Raised::new(error.class()))?;
+        Channel::enter(&mut session).map_err(|error| Raised::new(error.class()))?;
+        Ok(Box::new(AnchorSession(session)) as Box<dyn crate::engine::anchor::UsageSession>)
+    })
+}
+
+/// window_anchor's `backend`: `inuse.backend(paths)`.
+pub fn anchor_backend(paths: &Paths) -> crate::engine::anchor::MakeBackend {
+    let paths = paths.clone();
+    Box::new(move || {
+        crate::engine::usage::system_backend(&paths)
+            .map(|made| Box::new(made) as Box<dyn crate::engine::anchor::RequestBackend>)
+            .map_err(|_| Raised::new("AdapterError"))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

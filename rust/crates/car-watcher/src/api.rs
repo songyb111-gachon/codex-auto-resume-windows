@@ -30,6 +30,32 @@ pub fn null(_paths: &car_config::Paths) -> Guarded {
     Guarded::null()
 }
 
+/// The process's logbook as an edition's code writes to it (`logging.getLogger(LOGGER_NAME).info(line)`): the watcher's
+/// one log once its App has made it; in a process with no watcher (the CLI, the bridge, the MCP server) nothing, as
+/// the reference's logger has no handler there.
+pub type LogLine = Arc<dyn Fn(&str) + Send + Sync>;
+
+fn log_cell() -> &'static Mutex<Option<LogLine>> {
+    static SINK: OnceLock<Mutex<Option<LogLine>>> = OnceLock::new();
+    SINK.get_or_init(|| Mutex::new(None))
+}
+
+/// The watcher's App hands its log here as it is made.
+pub fn set_log(sink: LogLine) {
+    *log_cell().lock().unwrap_or_else(PoisonError::into_inner) = Some(sink);
+}
+
+/// One INFO line in the process's logbook, or nothing where the process has none.
+pub fn log(line: &str) {
+    let sink = log_cell()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    if let Some(sink) = sink {
+        sink(line);
+    }
+}
+
 /// `edition.plug(paths)`: this process's plug, made the first time a part of the watcher asks for it and the same
 /// object every time after - the launcher's P13 questions, App (the engine's, the icon's and the cards' control
 /// layer), the icon's actions and the bridge all hold this one, so what a plug keeps is seen by every part.

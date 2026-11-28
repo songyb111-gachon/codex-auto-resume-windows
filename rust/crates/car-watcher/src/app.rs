@@ -224,6 +224,8 @@ impl App {
             .with_rename(car_platform::files::rename),
             crate::clock::LogClock::here(),
         );
+        let sink = log.clone();
+        crate::api::set_log(Arc::new(move |line: &str| sink.info(line)));
         let os: Arc<dyn Os + Send + Sync> = Arc::new(car_control::host::PlatformOs);
         let managed = start.host.managed();
         let lock_dir = std::env::var("LOCALAPPDATA")

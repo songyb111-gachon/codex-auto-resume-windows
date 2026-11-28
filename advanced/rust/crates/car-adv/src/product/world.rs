@@ -95,6 +95,38 @@ pub fn maker(
         "open_to_send" => engine::opentarget::make_with(paths, worlds::open_world(paths)),
         "steer_send" => engine::steer::make_with(paths, worlds::steer_world(paths)),
         "codex_chat" => engine::chat::make_with(paths, worlds::capability_open(paths)),
+        "crash_restart" => Some(Box::new(engine::supervise::CrashRestart::new(
+            paths.clone(),
+            None,
+            Some(Box::new(worlds::gave_up_notice)),
+        ))),
+        "idle_update_check" => Some(Box::new(engine::updatecheck::IdleUpdateCheck::new(
+            paths.clone(),
+            None,
+            Box::new(engine::updatecheck::managed_policy),
+            Box::new(engine::updatecheck::thread_start),
+            Box::new(worlds::installed_version(&world.project_root)),
+            Box::new(worlds::log_line),
+        ))),
+        "fleet_view" => Some(Box::new(engine::fleet::FleetView::new(
+            paths.clone(),
+            Box::new(worlds::status_now(paths, &world.project_root)),
+            Box::new(engine::fleet::thread_spawn),
+            Box::new(engine::analytics::monotonic),
+            Box::new(engine::fleet::guarded_homes),
+        ))),
+        "window_anchor" => {
+            let home = paths.home.clone();
+            Some(Box::new(engine::anchor::WindowAnchor::new(
+                paths.clone(),
+                Some(worlds::anchor_session(paths)),
+                Box::new(move || crate::codex::inuse::told(Some(&home))),
+                worlds::anchor_backend(paths),
+                Box::new(engine::anchor::thread_begin),
+                Box::new(worlds::log_line),
+                Box::new(car_platform::localclock::Crt),
+            )))
+        }
         "marker_free_continuation" => {
             engine::markerfree::make_with(paths, worlds::capability_open(paths))
         }

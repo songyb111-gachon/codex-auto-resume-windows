@@ -78,10 +78,6 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         paths.clone(),
         project_root.to_path_buf(),
     );
-    let host = Arc::new(car_control::host::SystemHost::new(
-        &project_root.to_string_lossy(),
-    ));
-    let languages = Arc::clone(&host);
     World {
         backend: Arc::new(car_platform::credman::Windows {
             prefix: crate::credentials::TARGET_PREFIX,
@@ -109,9 +105,7 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         account_read: Arc::new(|paths: &Paths| {
             crate::codex::account::read(&crate::codex::account::Live::new(paths))
         }),
-        windows_languages: Arc::new(move || {
-            car_control::host::Host::windows_languages(&*languages)
-        }),
+        windows_languages: Arc::new(car_platform::kernel::preferred_ui_languages),
         accounts_busy: Arc::new(|paths: &Paths| {
             !crate::engine::autoswitch::live_busy(paths).is_empty()
         }),

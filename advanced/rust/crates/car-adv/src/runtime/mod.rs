@@ -275,6 +275,18 @@ pub struct Options {
 
 type CodeCell = Rc<RefCell<Box<dyn Code>>>;
 
+thread_local! {
+    /// What the `make` being asked on this thread raised (see [`make_raised`]).
+    static MAKE_RAISED: RefCell<Option<Raised>> = const { RefCell::new(None) };
+}
+
+/// A `make` that raises in the reference says its class here and answers None: `_code_of` lets that class out (and
+/// `_said_raised` names it), as the reference's `definition.make(paths)` raising does. A `make` that answers None and
+/// says nothing is the TypeError of a code that is no code.
+pub fn make_raised(raised: Raised) {
+    MAKE_RAISED.with(|cell| *cell.borrow_mut() = Some(raised));
+}
+
 /// An entry of `_acted`: (point, capability, word) - an answer's word, or None where it was none (P12's).
 pub(crate) type Acted = (Point, String, Option<String>);
 
@@ -563,8 +575,10 @@ impl Runtime {
         if let Some(code) = self.code.borrow().get(&definition.id) {
             return Ok(code.clone());
         }
+        MAKE_RAISED.with(|cell| cell.borrow_mut().take());
         let Some(mut code) = (self.maker)(definition, &self.paths) else {
-            return Err(Raised::new("TypeError"));
+            let raised = MAKE_RAISED.with(|cell| cell.borrow_mut().take());
+            return Err(raised.unwrap_or_else(|| Raised::new("TypeError")));
         };
         let binding = Binding {
             runtime: self.me.borrow().clone(),
