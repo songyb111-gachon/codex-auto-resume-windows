@@ -204,3 +204,42 @@ class PortFixAFinishDiff(unittest.TestCase):
         for case, want, got in zip(cases, expected, actual):
             self.assertEqual(got, {"ok": want}, case)
         self.assertEqual(expected[-1]["end"], "timed_out")
+
+# --------------------------------------------------------------------------------- a3: a creating open's OSError
+ENSURE = r'''
+import json, sys
+from pathlib import Path
+from codex_auto_resume import config
+from codex_auto_resume_advanced.state import AdvancedState, StateError
+from codex_auto_resume_advanced.registry import REGISTRY
+found = []
+for home, blocked in json.loads(sys.argv[1]):
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    if blocked:
+        (home / blocked).parent.mkdir(parents=True, exist_ok=True)
+        (home / blocked).write_bytes(b"")
+    state = AdvancedState(config.Paths(home), registry=REGISTRY, clock=lambda: 1800000000.0)
+    try:
+        found.append({"written": state.set_global_hourly(5, generation=0, actor="dashboard")})
+    except Exception as exc:
+        found.append({"raised": type(exc).__name__, "state": isinstance(exc, StateError), "said": str(exc)})
+    finally:
+        state.close()
+print(json.dumps(found))
+'''
+
+
+class PortFixAEnsureDiff(unittest.TestCase):
+    """a3 (REVIEW-adv N1, AUDIT :178): `Paths.ensure()`'s OSError on a creating open is the state's own refusal,
+    StateError("cannot open the advanced state"), as `_opened`'s `except (OSError, sqlite3.Error)` makes it."""
+
+    def test_an_oserror_of_ensure_is_a_state_error(self):
+        blocks = [None, "logs", "config", "config/advanced"]   # the last: ensure() passes, the folder's mkdir fails
+        with tempfile.TemporaryDirectory(prefix="portfixa-ensure-") as scratch:
+            expected = reference(ENSURE, json.dumps([[str(Path(scratch) / ("reference-%d" % index)), block]
+                                                     for index, block in enumerate(blocks)]))
+            actual = rust([["ensure", str(Path(scratch) / ("rust-%d" % index)), block]
+                           for index, block in enumerate(blocks)])
+        self.assertEqual(actual, [{"ok": each} for each in expected])
+        self.assertEqual(expected[1], {"raised": "StateError", "state": True, "said": "cannot open the advanced state"})

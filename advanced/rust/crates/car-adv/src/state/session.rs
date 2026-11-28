@@ -114,11 +114,16 @@ impl AdvancedState {
         self.directory.to_string_lossy().into_owned()
     }
 
-    /// `_directory()`: config/advanced/, made and marked as ours, or a refusal.
+    /// `_directory()`: config/advanced/, made and marked as ours, or a refusal. `Paths.ensure()`'s OSError is the
+    /// state's own refusal, as `_opened`'s `except (OSError, sqlite3.Error)` makes it (REVIEW-adv N1); its
+    /// ConfigError (a RuntimeError) goes on as it is.
     fn make_directory(&self) -> Result<()> {
-        self.paths
-            .ensure()
-            .map_err(|raised| Error::python(raised.class(), raised.message()))?;
+        self.paths.ensure().map_err(|raised| match raised {
+            car_config::paths::EnsureError::Os { .. } => cannot_open(),
+            car_config::paths::EnsureError::Config(_) => {
+                Error::python(raised.class(), raised.message())
+            }
+        })?;
         let directory = self.directory_text();
         if is_link(&directory) || (self.directory.exists() && !self.paths.confined(&directory)) {
             return Err(Error::state(
