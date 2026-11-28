@@ -269,3 +269,39 @@ class PortFixALanDiff(unittest.TestCase):
             self.assertEqual(done.returncode, 0, done.stderr[-2000:])
             self.assertEqual(json.loads(done.stdout.decode("utf-8"))["results"], [{"ok": expected}],
                              "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
+
+
+# ------------------------------------------------------------------------------- a5: the real transport's sends pool
+from rustdiff.appserverdiff import AppBase, Fake, facts, op  # noqa: E402
+
+POOL_THREAD = "0a1b2c3d-0001-7000-8000-00000000000a"
+POOL_HELP = "Usage: codex queue [OPTIONS]\n\n  --thread <ID>     the conversation\n  --message <TEXT>  what to send\n"
+
+
+class PortFixAPoolDiff(AppBase):
+    """a5 (AUDIT :224): the reference's P12 pool sends through core's own backend from its workers (`_pooled`: `sender is
+    self.backend`), each receipt waited for beside the others'; car-engine's real Transport hands that send
+    (`worker_send`) and waits for receipts the same way. Two and three sends at once, each `codex queue` 2 s long."""
+
+    def test_sends_wait_beside_each_other(self):
+        known = facts()
+        made = []
+        for count in (2, 3):
+            root = self.scratch / ("pool-%d" % count)
+            root.mkdir()
+            root = root.resolve()
+            local, home = root / "local", root / "codex-home"
+            home.mkdir(parents=True)
+            fake = Fake(local, {
+                "version": {"stdout": "codex-cli 0.171.0\n", "code": 0}, "help": {"stdout": POOL_HELP, "code": 0},
+                "queue": {"stdout": "Queued message 0a1b2c3d-0001-7000-8000-0000000000ff for thread {thread}.\n",
+                          "code": 0, "sleep": 2},
+                "server": {"answers": {}}})
+            env = {"LOCALAPPDATA": str(local), "ProgramW6432": r"C:\Program Files", "USERPROFILE": str(root / "profile")}
+            made.append({"world": {"env": env, "pid": 4242, "clock": 2000.0},
+                         "ops": [op("backend.new", str(home), str(fake.exe), False, known["version"], known["bundled"]),
+                                 op("backend.compatible"),
+                                 op("backend.sends_beside", POOL_THREAD, "keep going", count, 3.5)]})
+        self.script(made, "pooled sends")
+        expected = self.reference_answers(made)
+        self.assertTrue(all(case["results"][-1]["ok"]["beside"] for case in expected), expected)

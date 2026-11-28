@@ -4,33 +4,39 @@
 //! for the attributes a later version added. car-codex's `Backend` has every one, so each answer is its own: a value
 //! where Python reads a value, `None` where its attribute is still unset. Its calls take `&mut self` (they keep what
 //! they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
-//! lock, which the engine's one thread never contends.
+//! lock - held for one call, and for a send only while it is checked and started (car-codex `send_shared`): never while
+//! its receipt is waited for.
+//!
+//! P12 (AUDIT-v0628 :224): the reference's pool sends through core's own backend from a worker (`_pooled`: `sender is
+//! self.backend`), so this backend hands a send that leaves the tick thread ([`Backend::worker_send`]): the same send, on
+//! the shared lock, and its receipt waited for beside the others'.
 //!
 //! The launch guard: the reference's `send(..., launch_guard=store.submission_guard(key))` enters the guard around the
 //! one `Popen` (`with launch_guard as permitted:`). The engine's [`LaunchGuard`] runs a body inside the store's write
 //! lock, so the send is car-codex's `send_within`, whose scope is that guard: the process is started inside the body.
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use car_codex::transport::{Backend as Codex, Raised};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 
-use crate::seam::{Backend, LaunchGuard};
+use crate::seam::{Backend, LaunchGuard, WorkerSend};
 
-/// car-codex's backend as the engine holds it.
-pub struct Transport(pub Mutex<Codex>);
+/// car-codex's backend as the engine holds it: shared with the sends its P12 workers make.
+pub struct Transport(pub Arc<Mutex<Codex>>);
 
 impl Transport {
     pub fn new(backend: Codex) -> Transport {
-        Transport(Mutex::new(backend))
+        Transport(Arc::new(Mutex::new(backend)))
     }
 
-    /// The backend again, as it was left.
-    pub fn into_inner(self) -> Codex {
-        self.0
-            .into_inner()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    /// The backend again, as it was left; None while a worker's send still holds it.
+    pub fn into_inner(self) -> Option<Codex> {
+        Arc::try_unwrap(self.0).ok().map(|held| {
+            held.into_inner()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+        })
     }
 
     fn held(&self) -> MutexGuard<'_, Codex> {
@@ -83,19 +89,7 @@ impl Backend for Transport {
     }
 
     fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        let mut scope = |body: &mut dyn FnMut(bool)| -> Result<(), Raised> {
-            launch_guard
-                .enter(&mut |permitted| {
-                    body(permitted);
-                    Value::Bool(permitted)
-                })
-                .map(|_| ())
-                .map_err(|_| Raised)
-        };
-        let answer = self
-            .held()
-            .send_within(thread_id, &Value::Str(prompt.clone()), &mut scope);
-        Ok(Value::Object(answer))
+        shared_send(&self.0, thread_id, prompt, launch_guard)
     }
 
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
@@ -136,6 +130,36 @@ impl Backend for Transport {
                 .map_err(|error| error.class()),
         )
     }
+
+    fn worker_send(&self) -> Option<WorkerSend> {
+        let backend = Arc::clone(&self.0);
+        Some(Arc::new(
+            move |thread_id: &str, prompt: &Str, guard: &dyn LaunchGuard| {
+                shared_send(&backend, thread_id, prompt, guard)
+            },
+        ))
+    }
+}
+
+/// `backend.send(thread_id, prompt, launch_guard=...)`: the process started inside the guard's body, the backend held
+/// for the checks and the start only.
+fn shared_send(
+    backend: &Mutex<Codex>,
+    thread_id: &str,
+    prompt: &Str,
+    launch_guard: &dyn LaunchGuard,
+) -> Py<Value> {
+    let mut scope = |body: &mut dyn FnMut(bool)| -> Result<(), Raised> {
+        launch_guard
+            .enter(&mut |permitted| {
+                body(permitted);
+                Value::Bool(permitted)
+            })
+            .map(|_| ())
+            .map_err(|_| Raised)
+    };
+    let answer = Codex::send_shared(backend, thread_id, &Value::Str(prompt.clone()), &mut scope);
+    Ok(Value::Object(answer))
 }
 
 #[cfg(test)]
@@ -231,6 +255,37 @@ mod tests {
             kept.get("initialize"),
             Some(&Value::Array(vec![Value::from("ok"), Value::from(3)]))
         );
+    }
+
+    /// P12 (AUDIT-v0628 :224): the real transport hands a send that leaves the tick thread, as the reference's pool
+    /// sends through core's own backend; it answers as `send` does, on another thread, and a refused one there never
+    /// enters its guard either. While a worker's send is held the backend cannot be taken back.
+    #[test]
+    fn the_transport_hands_its_send_to_a_worker() {
+        let backend = transport();
+        let send = backend.worker_send().expect("a send a worker can make");
+        let answer = std::thread::spawn(move || {
+            let guard = Counted(std::cell::Cell::new(0));
+            let answer = send("not-a-uuid", &Str::from("go on"), &guard).unwrap();
+            (answer, guard.0.get())
+        })
+        .join()
+        .unwrap();
+        let Value::Object(map) = &answer.0 else {
+            panic!("a dict");
+        };
+        assert_eq!(
+            map.get("error_code"),
+            Some(&Value::from("queue_preflight_failed"))
+        );
+        assert_eq!(answer.1, 0);
+        let held = backend.worker_send();
+        assert!(
+            backend.into_inner().is_none(),
+            "a worker's send still holds it"
+        );
+        drop(held);
+        assert!(transport().into_inner().is_some());
     }
 
     /// A send its checks refuse never enters the launch guard, as the reference's preflight returns before `with`.

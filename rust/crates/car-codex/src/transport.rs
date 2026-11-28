@@ -831,11 +831,37 @@ impl Backend {
                 started = Some(self.send_start(thread_id, &text, remote).map_err(|_| ()));
             }
         });
-        match (entered, started) {
-            (_, Some(Ok(process))) => receipt(thread_id, process),
-            (Ok(()), None) => not_started("queue_consent_refused"),
-            _ => not_started("queue_spawn_failed"),
-        }
+        sent(thread_id, entered, started)
+    }
+
+    /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
+    /// tick, as the reference's pool calls one `Backend.send` from each worker): the backend is held for its checks and
+    /// for the start alone, never while the receipt is waited for, so sends wait for their receipts beside each other
+    /// and the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
+    pub fn send_shared(
+        backend: &std::sync::Mutex<Backend>,
+        thread_id: &str,
+        prompt: &Value,
+        scope: &mut LaunchScope<'_>,
+    ) -> Map {
+        let held = || {
+            backend
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let checked = held().send_preflight(thread_id, prompt);
+        let (text, remote) = match checked {
+            Ok(found) => found,
+            Err(refused) => return refused,
+        };
+        let mut started: Option<std::result::Result<std::process::Child, ()>> = None;
+        let entered = scope(&mut |permitted: bool| {
+            if permitted {
+                let start = held().send_start(thread_id, &text, remote);
+                started = Some(start.map_err(|_| ()));
+            }
+        });
+        sent(thread_id, entered, started)
     }
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line
@@ -935,6 +961,19 @@ fn answer(pairs: Vec<(&str, Value)>) -> Map {
 }
 
 /// What a started send answers: its receipt, read within `SEND_SECONDS`, or why it is unknown.
+/// What a send answers once the guard was left: the receipt of a process that exists, else why none was started.
+fn sent(
+    thread_id: &str,
+    entered: std::result::Result<(), Raised>,
+    started: Option<std::result::Result<std::process::Child, ()>>,
+) -> Map {
+    match (entered, started) {
+        (_, Some(Ok(process))) => receipt(thread_id, process),
+        (Ok(()), None) => not_started("queue_consent_refused"),
+        _ => not_started("queue_spawn_failed"),
+    }
+}
+
 fn receipt(thread_id: &str, mut process: std::process::Child) -> Map {
     let unknown = |code: &str| {
         answer(vec![
