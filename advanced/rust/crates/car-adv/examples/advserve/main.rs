@@ -13,12 +13,15 @@
 //! code's `acted_when_told`), `op` (advprobe's pure ops: the registry, statements, vocabulary, policy). Every home is
 //! the test's scratch folder; nothing else is read or written, and no window, process or network is touched.
 
+mod claim;
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
 mod defs;
+mod hooked;
 #[path = "../advprobe/ops_arming.rs"]
 #[allow(dead_code)]
 mod ops_arming;
+mod ops_proxy3;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -202,6 +205,7 @@ fn main() {
 pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
     build_of(line);
+    hooked::set(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
@@ -404,6 +408,7 @@ fn ops(op: &str, args: &[Value]) -> Result<Value, Fault> {
         "statement" => ops_statement::run(op, args)?,
         "arming" if op.starts_with("arming.pure.") => ops_pure::run(op, args)?,
         "arming" => ops_arming::run(op, args)?,
+        "credits" => ops_proxy3::run(op, args)?,
         _ => return Err(Fault::class("UnknownOp")),
     })
 }
@@ -525,7 +530,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                     move |definition: &CapabilityDef, paths: &car_config::Paths| {
                         if shipped.contains(&definition.id) {
                             // Nothing made here reaches this PC (refused.rs): asked, refused, read and bare, or none.
-                            return match refused::made(&definition.id) {
+                            let made = match refused::made(&definition.id) {
                                 refused::Made::Asked => {
                                     worlds::make(definition, paths, id, &folder).flatten()
                                 }
@@ -535,6 +540,8 @@ fn open(line: &Value) -> Result<Value, Fault> {
                                 }
                                 refused::Made::Withheld => None,
                             };
+                            // a test's patch of the reference class's hook raises here too (hooked.rs)
+                            return hooked::wrap(&definition.id, made);
                         }
                         let answer = wire::ask(
                             "make",
@@ -829,6 +836,50 @@ fn runtime_call(
                 }
             })
         }
+        "acted" => Ok(Value::Array(
+            shared
+                .enter(|runtime| runtime.acted_entries())
+                .into_iter()
+                .map(|(key, entries)| {
+                    Value::Array(vec![
+                        text(&key),
+                        Value::Array(
+                            entries
+                                .into_iter()
+                                .map(|(point, capability, word)| {
+                                    Value::Array(vec![
+                                        text(&point),
+                                        text(&capability),
+                                        word.as_deref().map_or(Value::Null, text),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ])
+                })
+                .collect(),
+        )),
+        "claim" => {
+            // P11 over the proxy (seat proxy3): core's claim, in the test's process, asks the plug's ledger on its own
+            // connection; that connection's file crosses here and car-adv's ledger runs on a connection of its own to
+            // it (claim.rs).
+            let file = c.opt(Some(0), "file");
+            let record = c.opt(Some(1), "record");
+            let now = float(&c.need(Some(2), "now")?);
+            let mut carried = Vec::new();
+            for each in list(&c.opt(Some(3), "carried")) {
+                carried.push(point_of(&each)?);
+            }
+            let answered = shared.enter(|runtime| {
+                claim::on_file(word(&file), |ledger| {
+                    runtime.claim(ledger, &record, now, &carried)
+                })
+            })?;
+            Ok(match answered {
+                Some(alternative) => object([("word", text(alternative.as_str()))]),
+                None => object([("defer", Value::Bool(true))]),
+            })
+        }
         "action" => {
             let capability = c.need(Some(0), "capability")?;
             shared
@@ -888,13 +939,28 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
                 _ => None,
             };
             let client = arg(2);
+            // core's `still_unloaded` look (seat proxy3): asked back of the test while the route runs, its answer a
+            // yes only where it is `True` and a raise a no (the reference's `_yes`)
+            let session_id = session.id;
+            let still = move || {
+                matches!(
+                    wire::ask("still", vec![("session", int(session_id))]),
+                    Ok(Value::Bool(true))
+                )
+            };
+            let look: Option<&dyn Fn() -> bool> =
+                car_machine::pyval::truthy(&arg(3)).then_some(&still as &dyn Fn() -> bool);
             Ok(route.resume(
                 word(&arg(0)).unwrap_or_default(),
-                None,
+                look,
                 words_.as_ref(),
                 word(&client),
             ))
         }
+        (Held::Route(route), "takes_words") => route
+            .takes_words()
+            .map(Value::Bool)
+            .map_err(|_| Fault::class("Exception")),
         (Held::Start(start), "start") => Ok(start.start(&words(&arg(0)))),
         (Held::Start(start), "told") => {
             start.told(word(&arg(0)).unwrap_or_default());

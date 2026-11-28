@@ -22,6 +22,7 @@ MODULES = {
     "reset_message": "engine.resetmessage", "reset_credit": "engine.credits",
     "empty_response": "engine.emptyreply", "subagent_parent": "engine.subagent", "goal_continuation": "engine.goal",
     "prompt_queue": "engine.promptqueue",
+    "start_with_codex": "control.codexstart", "open_codex_button": "control.opencodex",
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
@@ -291,6 +292,55 @@ def _turn_in_progress(runtime, capability, code, thread):
 
 SEAMS.update({"session": _session, "look": _look, "goal_read": _goal_read, "m2b": _m2b, "clock": _clock,
               "turn_in_progress": _turn_in_progress})
+
+# ---------------------------------------------------------------- the codes S7.3a2 made (seat proxy3, step 2)
+
+def _patched(module, name):
+    """`module.name` where a test replaced it, else None: the reference's own function is never called here (core's
+    `pwsh.run` runs PowerShell, and so a WMI create on this PC)."""
+    import inspect
+    found = getattr(module, name, None)
+    if found is None or (inspect.isfunction(found) and found.__module__ == module.__name__
+                         and found.__name__ == name):
+        return None
+    return found
+
+
+def _pwsh_available(runtime, capability, code):
+    """`pwsh.executable() is not None`, as the test patched it; an unpatched one is no PowerShell here."""
+    from codex_auto_resume import pwsh
+    executable = _patched(pwsh, "executable")
+    return executable is not None and executable() is not None
+
+
+def _pwsh_run(runtime, capability, code, script, values, timeout):
+    """`pwsh.run(script, values, timeout=...)`, the test's patch of it; an unpatched one refuses (PowerShellError),
+    as no PowerShell would."""
+    from codex_auto_resume import pwsh
+    run = _patched(pwsh, "run")
+    if run is None:
+        raise pwsh.PowerShellError("advproxy runs no PowerShell")
+    return run(script, dict(values), timeout=timeout)
+
+
+def _registry_read(runtime, capability, code, root, path, value):
+    """`code._read(root, path, value) is True`, the test's reader; with none, the read refuses (OSError), as a key
+    that cannot be opened - this PC's registry is never read here."""
+    read = _set(code, "_read")
+    if read is None:
+        raise OSError("advproxy reads no registry")
+    return read(root, path, value) is True
+
+
+def _button_clock(runtime, capability, code):
+    import time
+    found = _set(code, "_clock")
+    return (found or time.monotonic)()
+
+
+SEAMS.update({"pwsh_available": _pwsh_available, "pwsh_run": _pwsh_run, "registry_read": _registry_read,
+              "button_clock": _button_clock})
+
 
 def answer(runtime, line):
     import os
