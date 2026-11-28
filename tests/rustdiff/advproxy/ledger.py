@@ -220,6 +220,15 @@ RUN_WAITS = {
     "test_advanced_usage_meter_skips.py": ("S7.2d", "makes `usage.UsageMeter(...)` itself and patches `usage.inuse` "
                                            "and `UsageMeter._read`: the class's forwarder (with its world asked of "
                                            "the test) waits - THROUGH does not make it car-adv's"),
+    # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
+    # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
+    # the code; only the integrated host can run that beside car-adv
+    "test_advanced_usagestop_doubt_legacy.py": ("integrated host", "patches v0.6.25's whole UsageStop over the class "
+                                                "(legacy_hold.legacy): old Python code run as the code - waits for the "
+                                                "integrated host, never a reference-only class (owner Q3 (c))"),
+    "test_advanced_usagestop_legacy_hold.py": ("integrated host", "patches an old version's whole UsageStop over the "
+                                               "class: waits for the integrated host, never a reference-only class "
+                                               "(owner Q3 (c))"),
     "test_advanced_meter_skip_wait.py": ("S7.2d", "its MeterCase makes `usage.UsageMeter(paths)` itself (the reference's "
                                          "class): both lanes pass, but its only calls are inuse.tell/forget's - a "
                                          "hollow green until the class's forwarder"),
@@ -316,11 +325,39 @@ def rows(tag: str) -> list:
 
 # ------------------------------------------------------------------ --run
 
+# The lane guard (seat proxy4a2, both lanes): every variable a home or an installation root is read from (refguard's
+# HOMES - the reference reads USERPROFILE, HOME and Path.home(), CODEX_HOME, LOCALAPPDATA, APPDATA; the program-files
+# roots are where an engine is looked for) points inside the run's own temp tree, so no default the reference or car-adv
+# falls back to resolves to this PC's Codex home, its installation (%USERPROFILE%\.codex-auto-resume), a CODEX_HOME of
+# the user's environment or a real engine. A test's own explicit values (a home it hands, `mock.patch`) are untouched:
+# this is the process's starting environment only. tests/test_rustdiff_advproxy_lane.py holds it.
+LANE_HOMES = ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA", "ProgramW6432", "ProgramFiles",
+              "ProgramFiles(x86)", "ProgramData", "CommonProgramFiles", "CommonProgramW6432", "CommonProgramFiles(x86)")
+
+
+def lane_environment(base: dict, profile: Path) -> dict:
+    """`base` with every LANE_HOMES variable inside `profile` (made here), HOMEDRIVE/HOMEPATH dropped (Path.home()
+    reads USERPROFILE first, and nothing else then)."""
+    profile = Path(profile).resolve()
+    out = dict(base)
+    for name in LANE_HOMES:
+        where = {"USERPROFILE": profile, "HOME": profile, "CODEX_HOME": profile / ".codex",
+                 "LOCALAPPDATA": profile / "AppData" / "Local", "APPDATA": profile / "AppData" / "Roaming"}.get(
+            name, profile / "_roots" / name.replace("(", "").replace(")", ""))
+        if name != "CODEX_HOME":            # the Codex home is not made: a default one is a folder that is not there
+            where.mkdir(parents=True, exist_ok=True)
+        out[name] = str(where)
+    out.pop("HOMEDRIVE", None)
+    out.pop("HOMEPATH", None)
+    return out
+
+
 def _lane(files, proxied: bool, scratch: Path, debug: bool):
     report = scratch / ("rust.json" if proxied else "python.json")
     counts = scratch / "counts.txt"
-    environment = dict(os.environ, CODEX_AR_EDITION="advanced",
-                       PYTHONPATH=os.pathsep.join(("src", os.path.join("advanced", "src"))))
+    environment = lane_environment(dict(os.environ, CODEX_AR_EDITION="advanced",
+                                        PYTHONPATH=os.pathsep.join(("src", os.path.join("advanced", "src")))),
+                                   scratch / ("profile-rust" if proxied else "profile-python"))
     environment.pop("CODEX_AR_CORE", None)
     if proxied:
         environment.update(CODEX_AR_CORE="rust", CODEX_AR_ADVPROXY_COUNT=str(counts))

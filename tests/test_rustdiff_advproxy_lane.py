@@ -1,0 +1,127 @@
+"""The advanced proxy's lanes never resolve a home outside the run (seat proxy4a2; tests/rustdiff/refguard.py is the
+model): ledger.py's `lane_environment` puts every variable a home or an installation root is read from inside the run's
+own temp tree, for both lanes, so no default the reference or car-adv falls back to is this PC's Codex home, its
+installation, a CODEX_HOME of the user's environment or a real engine; and the asked worlds' `_inside_run` refuses a
+default that escaped anyway.
+
+Held by the environment itself, by the reference's own resolution run under it (config.codex_home, Path.home, the
+advanced edition's inuse.home, the official engine's folder), and by `_inside_run` on planted paths. Nothing here reads a
+real home or starts anything but the reference's Python on a probe that only prints paths.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "tests")]
+
+from rustdiff import refpython  # noqa: E402
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+ADVPROXY = ROOT / "tests" / "rustdiff" / "advproxy"
+
+
+def _ledger():
+    spec = importlib.util.spec_from_file_location("advproxy_ledger_lane", ADVPROXY / "ledger.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _worlds():
+    package = sys.modules.get("rustdiff_advproxy")
+    if package is None:
+        spec = importlib.util.spec_from_file_location("rustdiff_advproxy", ADVPROXY / "__init__.py",
+                                                      submodule_search_locations=[str(ADVPROXY)])
+        package = importlib.util.module_from_spec(spec)
+        sys.modules["rustdiff_advproxy"] = package
+        spec.loader.exec_module(package)
+    return importlib.import_module("rustdiff_advproxy.worlds")
+
+
+def _inside(path, root) -> bool:
+    path, root = os.path.normcase(os.path.realpath(path)), os.path.normcase(os.path.realpath(root))
+    return path == root or path.startswith(root.rstrip("\\/") + os.sep)
+
+
+PROBE = r'''
+import json, os
+from pathlib import Path
+from codex_auto_resume import config
+from codex_auto_resume_advanced.codex import inuse
+found = {"codex_home": str(config.codex_home()), "home": str(Path.home()), "tilde": os.path.expanduser("~"),
+         "inuse_home": str(inuse.home(None)), "bin": str(config.codex_bin_dir())}
+for name in ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA", "ProgramFiles", "ProgramData"):
+    found["env:" + name] = os.environ.get(name)
+print(json.dumps(found))
+'''
+
+
+class LaneEnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger = _ledger()
+        self.root = Path(tempfile.mkdtemp(prefix="car-advproxy-lane-"))
+        self.addCleanup(__import__("shutil").rmtree, self.root, True)
+        self.profile = self.root / "profile"
+        # a user's own environment: every home elsewhere, a CODEX_HOME of its own
+        elsewhere = str(ROOT)
+        self.base = dict(os.environ, CODEX_HOME=elsewhere, USERPROFILE=elsewhere, HOME=elsewhere,
+                         LOCALAPPDATA=elsewhere, APPDATA=elsewhere, HOMEDRIVE="C:", HOMEPATH="\\Users\\ExampleUser")
+
+    def test_every_home_and_root_lies_inside_the_run(self):
+        """Fails with the guard reverted: the lanes started with the user's own homes."""
+        environment = self.ledger.lane_environment(self.base, self.profile)
+        for name in self.ledger.LANE_HOMES:
+            self.assertTrue(_inside(environment[name], self.root), (name, environment[name]))
+        for name in ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA"):
+            self.assertIn(name, self.ledger.LANE_HOMES)
+        self.assertNotIn("HOMEDRIVE", environment)
+        self.assertNotIn("HOMEPATH", environment)
+        self.assertFalse(Path(environment["CODEX_HOME"]).exists(), "a default Codex home is a folder that is not there")
+
+    def test_the_reference_resolves_every_default_inside_the_run(self):
+        """The reference's own resolution under the lane's environment: its Codex home, the profile, the advanced
+        edition's told-or-default home and the official engine's folder all inside the run."""
+        environment = self.ledger.lane_environment(self.base, self.profile)
+        environment.pop("CODEX_AR_CORE", None)
+        script = self.root / "probe.py"
+        script.write_text(PROBE, encoding="utf-8")
+        done = subprocess.run(refpython.script_command(script, paths=[ROOT / "src", ROOT / "advanced" / "src"]),
+                              cwd=str(ROOT), env=environment, capture_output=True, creationflags=NO_WINDOW, timeout=300)
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
+        found = json.loads(done.stdout.decode("utf-8").strip().splitlines()[-1])
+        for key, value in found.items():
+            self.assertIsNotNone(value, key)
+            self.assertTrue(_inside(value, self.root), (key, value))
+
+    def test_the_ledger_lanes_take_the_guarded_environment(self):
+        """The source: `_lane` builds its environment through `lane_environment`, a profile of each lane's own."""
+        source = (ADVPROXY / "ledger.py").read_text(encoding="utf-8")
+        lane = source[source.index("def _lane("):source.index("def _outcomes(")]
+        self.assertIn("lane_environment(", lane)
+        self.assertIn("profile-rust", lane)
+        self.assertIn("profile-python", lane)
+
+
+class InsideRunTests(unittest.TestCase):
+    def test_a_default_outside_the_run_that_is_there_is_refused(self):
+        inside_run = _worlds()._inside_run
+        with self.assertRaises(PermissionError):
+            inside_run(str(ROOT), "Codex home")
+        with tempfile.TemporaryDirectory() as scratch:
+            self.assertEqual(inside_run(scratch, "Codex home"), scratch)
+        missing = "C:/nonexistent/codex.exe"
+        self.assertEqual(inside_run(missing, "engine"), missing, "a path that is not there reaches nothing")
+        self.assertIsNone(inside_run(None, "engine"))
+
+
+if __name__ == "__main__":
+    unittest.main()
