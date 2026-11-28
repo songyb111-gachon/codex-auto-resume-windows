@@ -6670,7 +6670,11 @@ python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 sta
 diffs_portfixa (7 families) + CourierStateDiff.test_loopback_api: OK; before each fix its family failed
 car-engine transport unit tests 3 ok; Python: test_rustdiff_refguard test_rustdiff_script_command
   test_rustdiff_reference_python test_surface_ledger Ran 44 OK (reference.py's long-script file)
-WHOLE
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -v (after two reboots cut the first two off)
+                                                     Ran 498 in 16,209 s: 497 OK, 1 FAIL - AdvSurfaceDiff: the
+  reference's own mkdir of its fixed %TEMP%\car-surface-fleet-s73a (one name for every worktree) met the folder held
+  at that moment; alone right after (-k AdvSurfaceDiff): Ran 1 OK. No other failure, no expected failure.
 ```
 
 New dependency: none. Windows calls added only in car-platform (`network::host_name`, `ipv4_addresses`).
