@@ -8,7 +8,7 @@
 //! (`codex/account.switch`), the restart's busy rule (`usage_waiting_ok=False`) and the restart, Add an account, a
 //! saved account's read, a person's put-in (`AutoSwitch.put_in` over `autoswitch::live_seams`), the busy rule of a
 //! person's switch, another engine's look, the measurements' seams (`product::measuring`), the job thread and
-//! Windows' preferred UI languages (car-platform `kernel::preferred_ui_languages`). Where the reference lets an
+//! Windows' preferred UI languages (`product::windows_languages`, the reader the entry point installs). Where the reference lets an
 //! exception out of the switch, the restart or another engine's look, these answer the failed word (`failed`,
 //! `restart_failed`, another engine running): the cards say the same thing they say for a failure (AUDIT "S7.3d2").
 
@@ -107,7 +107,7 @@ pub fn world(paths: &Paths, project_root: &Path) -> World {
         account_read: Arc::new(|paths: &Paths| {
             crate::codex::account::read(&crate::codex::account::Live::new(paths))
         }),
-        windows_languages: Arc::new(car_platform::kernel::preferred_ui_languages),
+        windows_languages: Arc::new(super::windows_languages),
         accounts_busy: Arc::new(|paths: &Paths| {
             !crate::engine::autoswitch::live_busy(paths).is_empty()
         }),

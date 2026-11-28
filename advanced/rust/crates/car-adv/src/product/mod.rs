@@ -113,6 +113,32 @@ fn create(paths: &Paths, project_root: &Path) -> Box<dyn car_policy::plug::Plug>
     Box::new(plug)
 }
 
+/// What reads the Windows user's preferred UI languages (`l10n._windows_preferred`, GetUserPreferredUILanguages):
+/// the seam an entry point fills with car-platform's reader (Integration 14: car-v0627-portfixb's function).
+pub type LanguagesFn = fn() -> Vec<String>;
+
+fn languages_cell() -> &'static std::sync::Mutex<Option<LanguagesFn>> {
+    static READER: std::sync::OnceLock<std::sync::Mutex<Option<LanguagesFn>>> =
+        std::sync::OnceLock::new();
+    READER.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+/// The entry point hands the reader of Windows' preferred UI languages.
+pub fn install_windows_languages(read: LanguagesFn) {
+    *languages_cell()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(read);
+}
+
+/// The Windows user's preferred UI languages, in order, as the installed reader answers them; none before one is
+/// installed (English, never a guess - the reference's answer where the probe is unavailable).
+pub fn windows_languages() -> Vec<String> {
+    let read = *languages_cell()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    read.map_or_else(Vec::new, |read| read())
+}
+
 /// `statement.CATALOGS`: the package's catalogs, in the language core renders in (`l10n.current()`).
 pub fn catalogs(project_root: &Path) -> Catalogs {
     let host = car_control::host::SystemHost::new(&project_root.to_string_lossy());
@@ -120,7 +146,7 @@ pub fn catalogs(project_root: &Path) -> Catalogs {
         locales(project_root),
         Box::new(move || {
             let environ = |name: &str| car_control::host::Host::environ(&host, name);
-            let windows = car_platform::kernel::preferred_ui_languages;
+            let windows = windows_languages;
             car_words::l10n::current(&environ, &windows).to_owned()
         }),
     )
@@ -400,5 +426,32 @@ mod tests {
             vec!["x".to_owned()]
         );
         assert_eq!(multi_sz(&[b'x', 0, b'y', 0]), vec!["xy".to_owned()]);
+    }
+}
+
+#[cfg(test)]
+mod languages_tests {
+    fn korean_first() -> Vec<String> {
+        vec!["ko-KR".to_owned(), "en-US".to_owned()]
+    }
+
+    #[test]
+    fn the_cards_and_the_catalogs_read_the_installed_windows_languages() {
+        super::install_windows_languages(korean_first);
+        assert_eq!(super::windows_languages(), korean_first());
+        let none = |_: &str| None;
+        assert_eq!(
+            car_words::l10n::current(&none, &super::windows_languages),
+            "ko"
+        );
+        let base = std::env::temp_dir().join(format!("car-adv-languages-{}", std::process::id()));
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, std::sync::Arc::new(car_control::host::Probe));
+        let paths = super::Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        let world = super::surfaces::world(&paths, &base);
+        assert_eq!((world.windows_languages)(), korean_first());
     }
 }

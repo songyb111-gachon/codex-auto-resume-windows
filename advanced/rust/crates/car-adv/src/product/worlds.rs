@@ -482,11 +482,8 @@ pub fn gave_up_notice(paths: &Paths) -> Result<bool, Raised> {
         _ => None,
     };
     let environ = |name: &str| std::env::var(name).ok();
-    let locale = car_words::l10n::set_preference(
-        preference.as_deref(),
-        &environ,
-        &car_platform::kernel::preferred_ui_languages,
-    );
+    let locale =
+        car_words::l10n::set_preference(preference.as_deref(), &environ, &super::windows_languages);
     let clock = car_platform::localclock::Crt;
     let speech = car_surface::speech::Speech::new(locale, &clock);
     let stay = Value::Array(
