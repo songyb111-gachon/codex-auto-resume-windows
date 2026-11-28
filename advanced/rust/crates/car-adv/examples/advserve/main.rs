@@ -23,6 +23,7 @@ mod hooked;
 mod ops_arming;
 mod ops_proxy3;
 mod ops_proxy4b;
+mod ops_proxy4b2;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -197,6 +198,7 @@ fn main() {
     // this proxy serves get worlds of their own that ask the test (worlds.rs).
     car_adv::engine::usage::install_world(worlds::refusing());
     ops_proxy4b::install();
+    ops_proxy4b2::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);

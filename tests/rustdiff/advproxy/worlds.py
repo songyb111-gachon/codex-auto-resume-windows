@@ -359,3 +359,7 @@ def answer(runtime, line):
                                                      str(found)[:160]))
     # what crosses the pipe is JSON: a Path a test set (`code._home = h.home.root`) as its text, as every answer
     return plain(found)
+
+# seat proxy4b2: its seams (proxy4b2_worlds.py: the asked Codex home)
+from .proxy4b2_worlds import SEAMS as _PROXY4B2_SEAMS  # noqa: E402
+SEAMS.update(_PROXY4B2_SEAMS)

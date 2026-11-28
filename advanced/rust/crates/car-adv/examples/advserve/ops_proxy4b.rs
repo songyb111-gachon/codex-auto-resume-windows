@@ -138,12 +138,17 @@ impl Drop for Current {
     }
 }
 
+/// The session of the request being answered on this thread, innermost: None outside a request (or on a thread of
+/// car-adv's own), where nothing can be asked of the test.
+pub fn current() -> Option<Value> {
+    CURRENT.with(|current| current.borrow().last().cloned())
+}
+
 /// car-adv's `sendnow::wake` here: the test's patch of `control.sendnow.wake` answers it (worlds.py seam `p4b_wake`,
 /// asked of the runtime whose request this is); unpatched, or where it cannot be asked, the scratch home's own event
 /// as before. No other event is named: the paths are the test's.
 fn wake(paths: &car_config::Paths) -> Result<bool, ()> {
-    let session = CURRENT.with(|current| current.borrow().last().cloned());
-    if let Some(session) = session {
+    if let Some(session) = current() {
         let asked = wire::ask(
             "world",
             vec![
