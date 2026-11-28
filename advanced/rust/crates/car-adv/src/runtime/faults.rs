@@ -31,11 +31,26 @@ impl Faults {
         }
     }
 
-    /// Whether `method` raises now.
+    /// Whether `method` raises now: named here, or by the installed class-level patches (see [`install_class`]).
     pub fn raises(&self, method: &str) -> bool {
+        if CLASS.get().is_some_and(|class| class(method)) {
+            return true;
+        }
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         !held.is_empty() && held.contains(method)
     }
+}
+
+/// What a test patched to raise on the state's class itself (`patch.object(AdvancedState, "journal", ...)`), for every
+/// runtime at once while it lasts.
+pub type Class = dyn Fn(&str) -> bool + Send + Sync;
+
+static CLASS: std::sync::OnceLock<Box<Class>> = std::sync::OnceLock::new();
+
+/// A test seam, given once: the advanced proxy (advserve `ops_proxy4b2`) answers [`Faults::raises`] also from the
+/// state methods a test patched on the reference's class for the request being answered. The product installs none.
+pub fn install_class(class: Box<Class>) {
+    let _ = CLASS.set(class);
 }
 
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.

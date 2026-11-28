@@ -209,6 +209,7 @@ fn main() {
 pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
     let _current = ops_proxy4b::Current::enter(line);
+    let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
     build_of(line);
     hooked::set(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {

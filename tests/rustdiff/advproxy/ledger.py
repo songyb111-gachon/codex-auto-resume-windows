@@ -132,6 +132,8 @@ GREEN = {
     "test_advanced_measure_mgave.py": "proxy4b2 (measure.run: MGAVE over the test's scratch Codex home)",
     "test_advanced_prompt_images_v022.py": "proxy4b2 (images.kind, car-adv's; the MIMG words are data)",
     "test_advanced_measured.py": "proxy4b2 (arming.warnings_for, car-adv's; evidence THROUGH)",
+    "test_advanced_watch_log.py": "proxy4b2 (state methods patched on the class reach car-adv's faults for the request; "
+                                  "watchlog's view and export consult them)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -145,8 +147,6 @@ RUN_WAITS = {
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
     "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
-    "test_advanced_watch_log.py": ("S7.3a", "18 of 20 equal; the two patch runtime.state.journal/arming to raise on the "
-                                   "state proxy, which watchlog's own reads in car-adv do not consult (`faults`)"),
     "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
     # and rows now reach advserve and core's engine proxy; what differs is named, not traced yet.

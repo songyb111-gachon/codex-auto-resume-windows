@@ -177,14 +177,36 @@ fn refused(word: &str) -> Row {
     found
 }
 
+/// A state method `faults` names raises the state's error before it is read (the runtime's `faults`, a test seam of
+/// the advanced proxy: a test's `patch.object(AdvancedState, "journal", side_effect=StateError(...))`; empty in the
+/// product, so nothing changes there).
+fn checked(faults: Option<&crate::runtime::faults::Faults>, method: &str) -> Result<()> {
+    if faults.is_some_and(|faults| faults.raises(method)) {
+        return Err(crate::state::Error::state("a state method raised"));
+    }
+    Ok(())
+}
+
 /// `view(runtime, capability)`: the Dashboard's `advanced-watch-log`.
 pub fn view(state: &AdvancedState, capability: &Value, now: f64) -> Result<Row> {
+    view_with(state, None, capability, now)
+}
+
+/// [`view`], the runtime's `faults` consulted before each state read (surfaces hands them).
+pub fn view_with(
+    state: &AdvancedState,
+    faults: Option<&crate::runtime::faults::Faults>,
+    capability: &Value,
+    now: f64,
+) -> Result<Row> {
     let Some(definition) = state.registry.get_value(capability).cloned() else {
         return Ok(refused(Refusal::UnknownCapability.as_str()));
     };
     let id = string(&definition.id);
     let read = (|| -> Result<(Row, Vec<Row>)> {
+        checked(faults, "arming")?;
         let rows = state.arming()?;
+        checked(faults, "journal")?;
         let lines = state.journal(&id, &int(EVENT_LIMIT))?;
         Ok((rows, lines))
     })();
@@ -202,8 +224,21 @@ pub fn view(state: &AdvancedState, capability: &Value, now: f64) -> Result<Row> 
 
 /// `exported(runtime)`: every capability stored as watched or with answers in the window, in the registry's order.
 pub fn exported(state: &AdvancedState, now: f64) -> Result<Vec<Row>> {
+    exported_with(state, None, now)
+}
+
+/// [`exported`], the runtime's `faults` consulted before each state read (surfaces hands them).
+pub fn exported_with(
+    state: &AdvancedState,
+    faults: Option<&crate::runtime::faults::Faults>,
+    now: f64,
+) -> Result<Vec<Row>> {
+    // a test's `patch.object(watchlog, "exported", side_effect=...)`: the export's caller meets the raise
+    checked(faults, "watchlog.exported")?;
     let read = (|| -> Result<(Row, Vec<Row>)> {
+        checked(faults, "arming")?;
         let rows = state.arming()?;
+        checked(faults, "journal")?;
         let lines = state.journal(&Value::Null, &int(EVENT_LIMIT))?;
         Ok((rows, lines))
     })();

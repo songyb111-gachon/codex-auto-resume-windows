@@ -114,6 +114,7 @@ fn home(paths: &car_config::Paths) -> Result<String, Raised> {
 /// What advserve installs at its start (main).
 pub fn install() {
     car_adv::engine::supervise::install_codex_home(Box::new(home));
+    car_adv::runtime::faults::install_class(Box::new(class_raises));
 }
 
 // ------------------------------------------------------------------ measure.run, its hands asked of the test
@@ -486,6 +487,45 @@ pub fn call(line: &Value) -> Result<Value, crate::Fault> {
         "measure.run" => measure_run(line),
         other => Err(crate::Fault::new("AttributeError", other)),
     }
+}
+
+// ------------------------------------------------------------------ state methods patched on the class
+
+/// The state methods the test patched to raise on the reference's class (advproxy `proxy4b2_faults`), one set per
+/// request being answered, innermost last.
+static CLASS_FAULTS: std::sync::Mutex<Vec<std::collections::BTreeSet<String>>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn class_faults() -> std::sync::MutexGuard<'static, Vec<std::collections::BTreeSet<String>>> {
+    CLASS_FAULTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// The class-level patches of the request `line` hold while this lives (advserve `handle`).
+pub struct ClassFaults;
+
+impl ClassFaults {
+    pub fn enter(line: &Value) -> ClassFaults {
+        let named = crate::list(field(line, "state_faults"))
+            .iter()
+            .filter_map(|name| wire::word(name).map(str::to_owned))
+            .collect();
+        class_faults().push(named);
+        ClassFaults
+    }
+}
+
+impl Drop for ClassFaults {
+    fn drop(&mut self) {
+        class_faults().pop();
+    }
+}
+
+fn class_raises(method: &str) -> bool {
+    class_faults()
+        .last()
+        .is_some_and(|named| named.contains(method))
 }
 
 #[cfg(test)]

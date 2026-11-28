@@ -149,6 +149,7 @@ class Pipe:
                 hooks = patched_hooks()
                 if hooks:
                     fields = dict(fields, patched=hooks)
+                fields = __import__(__package__ + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
             finally:
