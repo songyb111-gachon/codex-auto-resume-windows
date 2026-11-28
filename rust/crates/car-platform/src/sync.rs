@@ -331,3 +331,100 @@ pub fn wait_any(handles: &[Option<HANDLE>], seconds: f64) -> Option<usize> {
 
 #[allow(dead_code)]
 const _SYNCHRONIZE: u32 = SYNCHRONIZATION_SYNCHRONIZE.0;
+
+/// A named mutex whose handle is opened once and kept for the life of the process, taken without waiting
+/// (`report/flow.ReportMutex`): when another process dies holding it the object outlives it, and the next take here is
+/// told it was abandoned. Refused (as busy) where a lower-integrity process made it first.
+#[derive(Debug)]
+pub struct KeptMutex {
+    name: String,
+    handle: std::sync::Mutex<Option<isize>>,
+}
+
+/// Another holds it now, or it could not be had.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Busy;
+
+impl KeptMutex {
+    /// The mutex of this exact object name (`names::mutex_name_for`'s).
+    pub fn new(name: &str) -> KeptMutex {
+        KeptMutex {
+            name: name.to_owned(),
+            handle: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn handle(&self) -> Result<HANDLE, Busy> {
+        let mut held = self
+            .handle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(handle) = *held {
+            return Ok(HANDLE(handle as *mut core::ffi::c_void));
+        }
+        let name = wide(&self.name);
+        // SAFETY: `name` is NUL-terminated and outlives the call.
+        let created = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) };
+        let existed = existed_after();
+        let handle = created.map_err(|_| Busy)?;
+        if handle.is_invalid() {
+            return Err(Busy);
+        }
+        if refuse_if_squatted(handle, existed).is_err() {
+            close(handle);
+            return Err(Busy);
+        }
+        *held = Some(handle.0 as isize);
+        Ok(handle)
+    }
+
+    /// `take()`: taken on the calling thread without waiting; whether the holder before let it go by dying.
+    pub fn take(&self) -> Result<bool, Busy> {
+        let handle = self.handle()?;
+        // SAFETY: the kept handle.
+        let result = unsafe { WaitForSingleObject(handle, 0) };
+        if result != WAIT_OBJECT_0 && result != WAIT_ABANDONED {
+            return Err(Busy);
+        }
+        Ok(result == WAIT_ABANDONED)
+    }
+
+    /// `give()`: let go, on the thread that took it; the handle stays open.
+    pub fn give(&self) {
+        let held = *self
+            .handle
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(handle) = held {
+            // SAFETY: the kept handle; a release by a thread that does not hold it only fails.
+            unsafe {
+                let _ = ReleaseMutex(HANDLE(handle as *mut core::ffi::c_void));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod kept_tests {
+    use super::*;
+
+    #[test]
+    fn a_kept_mutex_is_taken_without_waiting_and_busy_for_another_thread() {
+        let name = format!("car-platform-kept-test-{}", std::process::id());
+        let kept = std::sync::Arc::new(KeptMutex::new(&name));
+        assert_eq!(kept.take(), Ok(false));
+        let other = std::sync::Arc::clone(&kept);
+        assert_eq!(
+            std::thread::spawn(move || other.take()).join().unwrap(),
+            Err(Busy)
+        );
+        kept.give();
+        let other = std::sync::Arc::clone(&kept);
+        let taken = std::thread::spawn(move || {
+            let found = other.take();
+            other.give();
+            found
+        });
+        assert_eq!(taken.join().unwrap(), Ok(false));
+    }
+}

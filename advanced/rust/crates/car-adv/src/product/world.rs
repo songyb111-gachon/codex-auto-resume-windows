@@ -95,6 +95,10 @@ pub fn maker(
         "open_to_send" => engine::opentarget::make_with(paths, worlds::open_world(paths)),
         "steer_send" => engine::steer::make_with(paths, worlds::steer_world(paths)),
         "codex_chat" => engine::chat::make_with(paths, worlds::capability_open(paths)),
+        "compat_report" => crate::capabilities::report::make_with(
+            paths,
+            worlds::report_config(paths, &world.project_root),
+        ),
         "crash_restart" => Some(Box::new(engine::supervise::CrashRestart::new(
             paths.clone(),
             None,

@@ -611,6 +611,88 @@ pub fn anchor_backend(paths: &Paths) -> crate::engine::anchor::MakeBackend {
     })
 }
 
+// ------------------------------------------------------------------ compat_report
+/// `ReportMutex(paths)`: the home's report mutex, named as core names every mutex, its handle kept.
+struct ReportMutex(car_platform::sync::KeptMutex);
+
+impl crate::report::seam::HomeMutex for ReportMutex {
+    fn take(&self) -> Result<bool, crate::report::seam::Busy> {
+        self.0.take().map_err(|_| crate::report::seam::Busy)
+    }
+    fn give(&self) {
+        self.0.give();
+    }
+}
+
+/// `inuse.home(paths)` as the report reads it, or the class it raises.
+struct InUseHome;
+
+impl crate::report::seam::CodexHome for InUseHome {
+    fn home(&self, paths: &Paths) -> Result<std::path::PathBuf, String> {
+        codex_home(paths)
+            .map(std::path::PathBuf::from)
+            .map_err(str::to_owned)
+    }
+}
+
+/// `config.version()` and `sys.getwindowsversion()`.
+struct Facts(String);
+
+impl crate::report::document::Facts for Facts {
+    fn product_version(&self) -> String {
+        car_config::codex::version(&self.0, &mut |_| {})
+    }
+    fn windows_version(&self) -> Option<String> {
+        car_platform::measurehands::windows_build()
+    }
+}
+
+/// `report.flow.Flow(paths)` with every default: gh through the job object, the home's kept mutex, `time.sleep` and
+/// `time.time`, the watcher's report through `compatio.reader_view`, `config.version()`, this Windows, the Codex home
+/// in use, the local clock, Windows' random tokens, and gh never taken from the installation's home or `app\src`.
+pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow::Config {
+    let (viewing, root) = (paths.clone(), project_root.to_string_lossy().into_owned());
+    let host_root = root.clone();
+    crate::report::flow::Config {
+        runner: Arc::new(crate::report::github::ProcessRunner {
+            jobs: Arc::new(crate::report::github::SystemJobs),
+        }),
+        find: None,
+        make_mutex: Box::new(|paths: &Paths| {
+            let home = car_platform::paths::home_identity().unwrap_or_default();
+            Box::new(ReportMutex(car_platform::sync::KeptMutex::new(
+                &crate::report::seam::mutex_name(paths, &home),
+            ))) as Box<dyn crate::report::seam::HomeMutex>
+        }),
+        sleep: Arc::new(|seconds: f64| {
+            if seconds.is_finite() && seconds > 0.0 {
+                std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
+            }
+        }),
+        clock: Arc::new(super::now),
+        product_version: None,
+        windows: None,
+        codex_home: None,
+        view: None,
+        watcher: Arc::new(move || {
+            let settings = load_settings(&viewing).ok()?;
+            let host = car_control::host::SystemHost::new(&host_root);
+            let found = car_control::host::Host::compat_view(
+                &host,
+                Path::new(&viewing.state_dir),
+                &settings,
+            );
+            (!matches!(found, Value::Null)).then_some(found)
+        }),
+        facts: Arc::new(Facts(root.clone())),
+        homes: Arc::new(InUseHome),
+        os: Arc::new(car_codex::system::PolicyOs),
+        local_clock: Arc::new(car_platform::localclock::Crt),
+        tokens: Arc::new(crate::credentials::SystemTokens),
+        unsafe_extra: vec![Path::new(&root).join("src").to_string_lossy().into_owned()],
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -689,6 +771,11 @@ mod tests {
             "codex_chat",
             "marker_free_continuation",
             "prompt_queue",
+            "compat_report",
+            "crash_restart",
+            "idle_update_check",
+            "fleet_view",
+            "window_anchor",
         ] {
             let definition = registry.get(id).expect(id);
             assert!(maker(definition, &paths).is_some(), "{id}");
