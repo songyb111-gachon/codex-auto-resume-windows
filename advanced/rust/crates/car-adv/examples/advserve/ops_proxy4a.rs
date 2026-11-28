@@ -261,6 +261,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let args = list(field(line, "args"));
             with_code(session, |made| hook(made.code(), &name, &args))
         }
+        "watch" => watch(session, line),
         // window_anchor's waiting thread, as the test's `begin` runs it (worlds_proxy4a.rs)
         "begun" => {
             crate::worlds_proxy4a::begun(integer(field(line, "number")));
@@ -308,6 +309,16 @@ pub fn op(op: &str, args: &[Value]) -> Result<Value, Fault> {
                 .map_err(raised)
         }
         op if op.starts_with("proxy4a.anchor.") => anchor_op(&op["proxy4a.anchor.".len()..], args),
+        op if op.starts_with("proxy4a.resetwatch.") => {
+            resetwatch_op(&op["proxy4a.resetwatch.".len()..], args)
+        }
+        // `resetmessage.handed(rule)`: what core is handed of one message, or None
+        "proxy4a.resetmessage.handed" => match nth(args, 0) {
+            Value::Object(rule) => {
+                Ok(car_adv::engine::resetmessage::handed(&rule).unwrap_or(Value::Null))
+            }
+            _ => Err(Fault::class("TypeError")),
+        },
         // `chat.paused_by_stop(row, stops)`
         "proxy4a.chat.paused_by_stop" => Ok(Value::Bool(car_adv::engine::chat::paused_by_stop(
             &nth(args, 0),
@@ -399,4 +410,183 @@ fn anchor_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
 
 fn methods(found: std::collections::BTreeSet<&'static str>) -> Value {
     Value::Array(found.into_iter().map(text).collect())
+}
+
+// ------------------------------------------------------------------ engine/resetwatch.py: the pure steps and Watch
+
+fn row_arg(value: &Value) -> Result<car_adv::engine::resetwatch::Row, Fault> {
+    match value {
+        Value::Object(map) => Ok(map.clone()),
+        _ => Err(Fault::class("TypeError")),
+    }
+}
+
+fn family_arg(value: &Value) -> Result<car_adv::engine::resetwatch::Family, Fault> {
+    match value {
+        Value::Array(both) if both.len() == 2 => Ok((both[0].clone(), both[1].clone())),
+        _ => Err(Fault::class("TypeError")),
+    }
+}
+
+/// `{family: value}` as the pipe carries a dict whose keys are tuples.
+fn by_family(rows: Vec<(car_adv::engine::resetwatch::Family, Value)>) -> Value {
+    let pairs = rows
+        .into_iter()
+        .map(|((bucket, minutes), value)| {
+            Value::Array(vec![Value::Array(vec![bucket, minutes]), value])
+        })
+        .collect();
+    object([("__pairs__", Value::Array(pairs))])
+}
+
+fn words_of(found: Vec<&'static str>) -> Value {
+    Value::Array(found.into_iter().map(text).collect())
+}
+
+/// `engine/resetwatch.py`'s module functions (car-adv `engine::resetwatch`).
+pub fn resetwatch_op(name: &str, args: &[Value]) -> Result<Value, Fault> {
+    use car_adv::engine::resetwatch;
+    Ok(match name {
+        "blank" => Value::Object(resetwatch::blank(&nth(args, 0), &nth(args, 1))),
+        "by_time" => {
+            let (row, reset) =
+                resetwatch::by_time(&row_arg(&nth(args, 0))?, &nth(args, 1)).map_err(raised)?;
+            Value::Array(vec![Value::Object(row), Value::Bool(reset)])
+        }
+        "closed" => Value::Object(
+            resetwatch::closed(&row_arg(&nth(args, 0))?, &nth(args, 1)).map_err(raised)?,
+        ),
+        "advance" => {
+            let window = nth(args, 1);
+            let window = (!matches!(window, Value::Null)).then_some(&window);
+            let early = !matches!(nth(args, 3), Value::Bool(false));
+            let (row, events) =
+                resetwatch::advance(&row_arg(&nth(args, 0))?, window, &nth(args, 2), early)
+                    .map_err(raised)?;
+            Value::Array(vec![Value::Object(row), words_of(events)])
+        }
+        "family_window" => resetwatch::family_window(&nth(args, 0), &family_arg(&nth(args, 1))?)
+            .map_err(raised)?
+            .unwrap_or(Value::Null),
+        "count" => resetwatch::count(&row_arg(&nth(args, 0))?, &row_arg(&nth(args, 1))?),
+        "due" => {
+            let row = match nth(args, 1) {
+                Value::Null => None,
+                other => Some(row_arg(&other)?),
+            };
+            Value::Bool(resetwatch::due(&row_arg(&nth(args, 0))?, row.as_ref()).map_err(raised)?)
+        }
+        _ => return Err(Fault::class("UnknownOp")),
+    })
+}
+
+/// `Watch(state, clock, reader=, early=, light=, keep_credits=)` of the test's own, over the state session it names:
+/// `{"call": "proxy4a", "method": "watch", "op": "step" | "by_time" | "own_reset", "state", ...}`. The watch writes
+/// as the reference's does, whatever capability stands: its view of the state is a reset action's, on. Its reader and
+/// the view a step is handed are the forwarder's, asked back (`reader`, `view`).
+fn watch(session: i64, line: &Value) -> Result<Value, Fault> {
+    use car_adv::engine::resetwatch::{Resets, Watch};
+    use car_adv::engine::usage::Bound;
+    let state_session = integer(field(line, "state"));
+    let bound = Bound::new(Arc::new(move |act: &mut dyn FnMut(&Scoped<'_>)| {
+        let Some(held) =
+            crate::SESSIONS.with(|sessions| sessions.borrow().get(&state_session).cloned())
+        else {
+            return false;
+        };
+        let on = || true;
+        let mut run = |state: &AdvancedState| {
+            act(&Scoped {
+                state,
+                capability: text(car_adv::engine::credits::CAPABILITY),
+                on: Some(&on),
+                verdict: None,
+                armed: None,
+            });
+        };
+        match &held.kind {
+            crate::Kind::State(state) => run(state),
+            crate::Kind::Runtime(shared) => {
+                let shared = shared.clone();
+                shared.enter(|runtime| run(&runtime.state));
+            }
+        }
+        true
+    }));
+    let resets = Resets { bound };
+    let mut ask_reader = |params: &Value| -> Result<Value, Raised> {
+        wire::ask(
+            "reader",
+            vec![("session", int(session)), ("params", params.clone())],
+        )
+    };
+    let has_reader = matches!(field(line, "reader"), Value::Bool(true));
+    let mut watch = Watch {
+        resets: &resets,
+        reader: if has_reader {
+            Some(&mut ask_reader)
+        } else {
+            None
+        },
+        early: !matches!(field(line, "early"), Value::Bool(false)),
+        light: matches!(field(line, "light"), Value::Bool(true)),
+        keep_credits: matches!(field(line, "keep_credits"), Value::Bool(true)),
+    };
+    match word(field(line, "op")).unwrap_or_default() {
+        "step" => {
+            let view = match field(line, "view") {
+                Value::Null => None,
+                id => Some(crate::proxied::ProxyView {
+                    session,
+                    id: id.clone(),
+                }),
+            };
+            let fresh = matches!(field(line, "fresh"), Value::Bool(true));
+            let looked = watch
+                .step(
+                    view.as_ref()
+                        .map(|each| each as &dyn car_policy::plug::View),
+                    fresh,
+                )
+                .map_err(raised)?;
+            Ok(object([
+                (
+                    "rows",
+                    by_family(
+                        looked
+                            .rows
+                            .into_iter()
+                            .map(|(family, row)| (family, Value::Object(row)))
+                            .collect(),
+                    ),
+                ),
+                (
+                    "events",
+                    by_family(
+                        looked
+                            .events
+                            .into_iter()
+                            .map(|(family, found)| (family, words_of(found)))
+                            .collect(),
+                    ),
+                ),
+                ("reading", looked.reading.unwrap_or(Value::Null)),
+            ]))
+        }
+        "by_time" => Ok(by_family(
+            watch
+                .by_time()
+                .map_err(raised)?
+                .into_iter()
+                .map(|(family, row)| (family, Value::Object(row)))
+                .collect(),
+        )),
+        "own_reset" => {
+            watch
+                .own_reset(&family_arg(field(line, "family"))?, field(line, "now"))
+                .map_err(raised)?;
+            Ok(Value::Null)
+        }
+        _ => Err(Fault::class("AttributeError")),
+    }
 }

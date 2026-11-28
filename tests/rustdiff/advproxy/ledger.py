@@ -124,6 +124,13 @@ GREEN = {
     "test_advanced_rules.py": "proxy4a (StructuredRules(None) car-adv's, the test's Scoped asked; admitted.matching op)",
     "test_advanced_early_reset.py": "proxy4a (EarlyReset(None) car-adv's, its probe's fields read back)",
     "test_advanced_anchor_default.py": "proxy4a (engine.anchor's after_reset_on, reset_due: advserve op proxy4a.anchor.*)",
+    "test_advanced_window_anchor_config_read.py": "proxy4a (window_anchor's asked world: worlds_proxy4a.rs, the test's Popen)",
+    "test_advanced_window_anchor_weekly_looks.py": "proxy4a (window_anchor's asked world: worlds_proxy4a.rs)",
+    "test_advanced_rule_copies.py": "proxy4a (no advanced code: NO_CODE)",
+    "test_advanced_message_moves.py": "proxy4a (resetmessage.handed car-adv's: op)",
+    "test_advanced_usagestop_carry_restart.py": "proxy4a (usage_pause through its world; codex.ipc's words data)",
+    "test_advanced_usagestop_carry_unconfirmed.py": "proxy4a (usage_pause through its world; chat.paused_by_stop op)",
+    "test_advanced_usagestop_carry.py": "proxy4a (usage_pause and reset_message through their worlds; chat op)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -168,6 +175,21 @@ RUN_WAITS = {
     "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
                                    "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
                                    "file to the test's own connection (`state.attach`), which advserve cannot hold"),
+    "test_advanced_window_anchor_state.py": ("S7.2e2", "3 of 8 equal through window_anchor's asked world (proxy4a); "
+                                             "BusyStateTests, GuardTests and SaidTests differ - not traced (SaidTests "
+                                             "reads the reference's frames, `anchor.py:` in the log line)"),
+    "test_advanced_window_anchor_quiet.py": ("S7.2e2", "16 of 17 equal through the asked world (proxy4a); FallbackTests."
+                                             "test_paused_at_the_second_send_sends_nothing_more differs - not traced"),
+    "test_advanced_window_anchor_retry.py": ("S7.2e2", "25 of 27 equal through the asked world (proxy4a); "
+                                             "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
+    "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
+                                   "observe-only tests differ - not traced"),
+    "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
+                             "THROUGH reaches only the worlds' seams - its forwarder waits"),
+    "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
+    "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
+    "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
+                                           "reference: codex.ipc's forwarder waits"),
     "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
                                          "engine.markerfree's channel with the cases of test_advanced_goal and "
                                          "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),

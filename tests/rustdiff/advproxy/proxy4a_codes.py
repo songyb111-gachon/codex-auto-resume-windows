@@ -13,6 +13,7 @@ runtime's code too (advserve hooked.rs).
     engine.admitted     StructuredRules, UnknownFailureBudget, CodexGaveUp, SignInRetry, matching
     engine.oncemore     OnceMore
     engine.earlyreset   EarlyReset
+    engine.resetwatch   Watch (over the test's state session), blank, by_time, closed, advance, family_window, count, due
 """
 from __future__ import annotations
 
@@ -127,3 +128,90 @@ class EarlyReset(_Code):
 def matching(rules, code, status):
     """`admitted.matching(rules, code, status)`: car-adv's (advserve op proxy4a.admitted.matching)."""
     return PIPE.request(0, "op", op="proxy4a.admitted.matching", args=[plain(rules), plain(code), plain(status)])
+
+
+# ------------------------------------------------------------------ engine.resetwatch
+
+def _families(found):
+    """{family: value} back from the pipe's pairs: a family is the reference's tuple (bucket, minutes)."""
+    pairs = found.get("__pairs__", []) if isinstance(found, dict) else []
+    return {tuple(family): value for family, value in pairs}
+
+
+class Watch:
+    """`Watch(state, clock, reader=, early=, light=, keep_credits=)`: car-adv's runner over the state session the test
+    made (advserve ops_proxy4a.rs `watch`); its reader and the view a step is handed asked back here. Its clock is the
+    state's own - car-adv's reset view reads the state's clock - so a test's Watch whose clock is not its state's is
+    not one this forwards (it raises at `step`)."""
+
+    def __init__(self, state, clock, *, reader=None, early=True, light=False, keep_credits=False):
+        self.state, self.clock, self.reader = state, clock, reader
+        self.early, self.light, self.keep_credits = early, light, keep_credits
+        self._session = PIPE.session(self)
+        self._views = {}
+
+    def raised(self, reply):
+        from .runtime import _Session
+        return _Session.raised(self, reply)
+
+    def answer(self, line):
+        kind = line.get("ask")
+        if kind == "reader":
+            return plain(self.reader(dict(line.get("params") or {})))
+        if kind == "view":
+            found = getattr(self._views[line["view"]], line["method"])
+            found = found(*(line.get("args") or [])) if callable(found) else found
+            return {"value": plain(found)}
+        raise LookupError(kind)
+
+    def _call(self, op, **fields):
+        return PIPE.request(self._session, "proxy4a", method="watch", op=op, state=self.state._session,
+                            reader=self.reader is not None, early=bool(self.early), light=bool(self.light),
+                            keep_credits=bool(self.keep_credits), **fields)
+
+    def step(self, view=None, *, now=None, fresh=False) -> dict:
+        if now is not None:
+            raise TypeError("advproxy: a step at a time of the test's own is not forwarded")
+        number = None
+        if view is not None:
+            number = len(self._views) + 1
+            self._views[number] = view
+        found = self._call("step", view=number, fresh=bool(fresh))
+        return {"rows": _families(found["rows"]), "events": _families(found["events"]), "reading": found["reading"]}
+
+    def by_time(self) -> dict:
+        return _families(self._call("by_time"))
+
+    def own_reset(self, family, now) -> None:
+        self._call("own_reset", family=list(family), now=now)
+
+
+def resetwatch_blank(bucket, minutes) -> dict:
+    return PIPE.request(0, "op", op="proxy4a.resetwatch.blank", args=[plain(bucket), plain(minutes)])
+
+
+def resetwatch_by_time(row, now) -> tuple:
+    found = PIPE.request(0, "op", op="proxy4a.resetwatch.by_time", args=[plain(row), plain(now)])
+    return found[0], found[1]
+
+
+def resetwatch_closed(row, now) -> dict:
+    return PIPE.request(0, "op", op="proxy4a.resetwatch.closed", args=[plain(row), plain(now)])
+
+
+def resetwatch_advance(row, window, now, *, early=True) -> tuple:
+    found = PIPE.request(0, "op", op="proxy4a.resetwatch.advance",
+                         args=[plain(row), plain(window), plain(now), bool(early)])
+    return found[0], tuple(found[1])
+
+
+def resetwatch_family_window(windows, family):
+    return PIPE.request(0, "op", op="proxy4a.resetwatch.family_window", args=[plain(windows), plain(list(family))])
+
+
+def resetwatch_count(rule, row) -> int:
+    return PIPE.request(0, "op", op="proxy4a.resetwatch.count", args=[plain(rule), plain(row)])
+
+
+def resetwatch_due(rule, row) -> bool:
+    return bool(PIPE.request(0, "op", op="proxy4a.resetwatch.due", args=[plain(rule), plain(row)]))

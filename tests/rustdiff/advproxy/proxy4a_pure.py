@@ -4,6 +4,8 @@ ops_proxy4a.rs `op`), each with the reference's signature and its answer given b
     engine.anchor    encode_time, decode_time, clock_text, after_reset_on, reset_due, judge, signed_in, tokens_of,
                      midnight (the local clock: this PC's, as the reference's `time.localtime`)
     codex.protocol   methods_for, methods_for_capability
+    engine.resetmessage  handed
+    engine.chat      paused_by_stop
 """
 from __future__ import annotations
 
@@ -62,3 +64,13 @@ def protocol_methods_for(measurement) -> frozenset:
 
 def protocol_methods_for_capability(capability) -> frozenset:
     return frozenset(_op("protocol.methods_for_capability", capability))
+
+
+# ------------------------------------------------------------------ engine.resetmessage, engine.chat
+
+def resetmessage_handed(rule):
+    return _op("resetmessage.handed", rule)
+
+
+def chat_paused_by_stop(row, stops) -> bool:
+    return bool(_op("chat.paused_by_stop", row, list(stops)))
