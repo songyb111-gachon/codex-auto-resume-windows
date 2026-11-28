@@ -19,6 +19,7 @@ pub mod hook;
 pub mod measuring;
 pub mod surfaces;
 pub mod world;
+pub mod worlds;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -112,6 +113,19 @@ fn create(paths: &Paths, project_root: &Path) -> Box<dyn car_policy::plug::Plug>
     Box::new(plug)
 }
 
+/// `statement.CATALOGS`: the package's catalogs, in the language core renders in (`l10n.current()`).
+pub fn catalogs(project_root: &Path) -> Catalogs {
+    let host = car_control::host::SystemHost::new(&project_root.to_string_lossy());
+    Catalogs::new(
+        locales(project_root),
+        Box::new(move || {
+            let environ = |name: &str| car_control::host::Host::environ(&host, name);
+            let windows = || car_control::host::Host::windows_languages(&host);
+            car_words::l10n::current(&environ, &windows).to_owned()
+        }),
+    )
+}
+
 /// `time.time()`.
 pub fn now() -> f64 {
     std::time::SystemTime::now()
@@ -131,11 +145,17 @@ pub fn options(paths: &Paths, project_root: &Path) -> Options {
             crate::registry::Registry::new(Vec::new()).unwrap_or_else(|_| unreachable_empty())
         }),
     );
-    let host = Arc::new(car_control::host::SystemHost::new(
-        &project_root.to_string_lossy(),
+    let edges: Arc<dyn crate::seam::Edges + Send + Sync> = Arc::new(edges::SystemEdges::new(
+        paths.clone(),
+        project_root,
+        Arc::clone(&registry),
     ));
-    let language_host = Arc::clone(&host);
-    let world = Arc::new(world::World::system(paths, project_root));
+    let world = Arc::new(world::World::system(
+        paths,
+        project_root,
+        Arc::new(catalogs(project_root)),
+        edges,
+    ));
     let check_world = Arc::clone(&world);
     let check_paths = paths.clone();
     Options {
@@ -145,14 +165,7 @@ pub fn options(paths: &Paths, project_root: &Path) -> Options {
         view: None,
         measured: None,
         live: None,
-        catalogs: Catalogs::new(
-            locales(project_root),
-            Box::new(move || {
-                let environ = |name: &str| car_control::host::Host::environ(&*language_host, name);
-                let windows = || car_control::host::Host::windows_languages(&*language_host);
-                car_words::l10n::current(&environ, &windows).to_owned()
-            }),
-        ),
+        catalogs: catalogs(project_root),
         edges: Box::new(edges::SystemEdges::new(
             paths.clone(),
             project_root,

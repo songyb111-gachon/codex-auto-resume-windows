@@ -1,0 +1,532 @@
+//! The capabilities' live worlds (seat S7.3d2): what each code's constructor defaults to in the reference where a
+//! test hands nothing - the sessions over `inuse.backend(paths)`, the Codex home `inuse.home(paths)` read afresh, core's
+//! pairing for the app, Windows' idle time and `codex:` handler, the Desktop's pipe and the package's catalogs.
+//!
+//! | here | the reference's default |
+//! |---|---|
+//! | [`run_world`] | `session=headless.live_session(paths)`, `follower=FOLLOWER`, `app_running=_app_running(paths)`, `Turns(inuse.home(paths))`, `fallback._unheld_now(paths)` |
+//! | [`look_world`] | `Turns`/`Goals`/`LocalSource`/`Lineage` of `inuse.home(paths)`, `statement.CATALOGS` |
+//! | [`goal_world`] | `Session(inuse.backend(paths), capability=...)`, `Goals(inuse.home(paths))`, `_m2b()` over `_view_of` and `compatdata.table_for` |
+//! | [`open_world`] | `opentarget`'s module functions: `powerdown.idle_seconds`, `opencodex.handler_registered`, `pairing.app_running_now`, `codex_link`, `app_holds` |
+//! | [`steer_world`] | `ipc.steer_turn`, `latest_status`, `latest_started`, `holders`, `held_by_app`, `inuse.home` |
+//! | [`capability_open`] | `Session(inuse.backend(paths), capability=CAPABILITY)` (codex_chat, marker_free_continuation, prompt_queue, goal_continuation) |
+//! | [`turn_running`] | `promptqueue.turn_in_progress(paths, thread)` |
+//!
+//! Every hand here reaches this PC; none is exercised by a test (the diffs hand each code its scripted world). The
+//! tests prove only what each world makes of an answer it cannot get ([`tests`]: no home, no engine).
+
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use car_config::Paths;
+use car_machine::json::Value;
+
+use crate::codex::headless::{AppLook, Opener};
+use crate::codex::session::Channel;
+use crate::codex::turns::{Turn, Turns};
+use crate::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
+use crate::engine::goal::{GoalSeen, GoalWorld};
+use crate::engine::headless::{RunWorld, TurnsReader, Unreadable};
+use crate::engine::markerfree::Open;
+use crate::engine::opentarget::OpenWorld;
+use crate::engine::promptqueue::TurnRunning;
+use crate::engine::steer::SteerWorld;
+use crate::seam::Edges;
+
+fn os() -> crate::codex::turns::SharedOs {
+    Arc::new(car_codex::system::PolicyOs)
+}
+
+/// `inuse.home(paths)`: the Codex home the watcher told, else `config.codex_home()`; Err where it raises.
+pub fn codex_home(paths: &Paths) -> Result<String, &'static str> {
+    let env = |name: &str| std::env::var(name).ok();
+    crate::codex::inuse::home(
+        Some(&paths.home),
+        &env,
+        &car_codex::system::Platform::new().config,
+    )
+}
+
+/// `inuse.backend(paths)`.
+fn backend(paths: &Paths) -> Option<car_codex::transport::Backend> {
+    crate::engine::usage::system_backend(paths).ok()
+}
+
+fn thread_text(thread: &Value) -> Option<String> {
+    match thread {
+        Value::Str(text) => Some(car_machine::pytext::py_str(&Value::Str(text.clone()))),
+        _ => None,
+    }
+}
+
+/// `Session(inuse.backend(paths), capability=asked)`: a session of the asking capability's own methods, not entered
+/// (the code enters it); none where the backend cannot be made.
+pub fn capability_open(paths: &Paths) -> Open {
+    let paths = paths.clone();
+    let opener: Opener = Box::new(move |capability: &str| {
+        let made = backend(&paths).ok_or(())?;
+        crate::codex::session::Session::new(made, None, Some(capability), Vec::new())
+            .map(|session| Box::new(session) as Box<dyn Channel>)
+            .map_err(|_| ())
+    });
+    Arc::new(Mutex::new(opener))
+}
+
+/// `headless.live_session(paths)`: HEADLESS_CONFIG and the retry settings in force.
+pub fn headless_open(paths: &Paths) -> Arc<Mutex<Opener>> {
+    let paths = paths.clone();
+    Arc::new(Mutex::new(crate::codex::headless::live_session(Box::new(
+        move || backend(&paths),
+    ))))
+}
+
+/// `Turns(inuse.home(paths))`, read afresh at each look.
+pub struct HomeTurns {
+    pub paths: Paths,
+}
+
+impl HomeTurns {
+    fn turns(&self) -> Option<Turns> {
+        codex_home(&self.paths)
+            .ok()
+            .map(|home| Turns::new(&home, os()))
+    }
+}
+
+impl TurnsReader for HomeTurns {
+    fn latest(&self, thread_id: &Value) -> Result<Option<Turn>, Unreadable> {
+        self.turns()
+            .ok_or(Unreadable)?
+            .latest(thread_id)
+            .map_err(|_| Unreadable)
+    }
+    fn turn_code(&self, thread_id: &Value, turn_id: &Value) -> Result<Value, Unreadable> {
+        self.turns()
+            .ok_or(Unreadable)?
+            .turn_code(thread_id, turn_id)
+            .map_err(|_| Unreadable)
+    }
+}
+
+/// `_app_running(paths)`: whether the Codex app has started, on one backend made at its first look and kept.
+fn app_running(paths: &Paths) -> Arc<dyn Fn() -> AppLook + Send + Sync> {
+    let made: Arc<Mutex<Option<car_codex::transport::Backend>>> = Arc::new(Mutex::new(None));
+    let paths = paths.clone();
+    Arc::new(move || -> AppLook {
+        let (made, paths) = (Arc::clone(&made), paths.clone());
+        Box::new(move || {
+            let mut held = made.lock().unwrap_or_else(PoisonError::into_inner);
+            if held.is_none() {
+                *held = Some(backend(&paths).ok_or(())?);
+            }
+            let backend = held.as_mut().ok_or(())?;
+            backend
+                .app_identity()
+                .map(|found| Value::Bool(found.is_some()))
+                .map_err(|_| ())
+        })
+    })
+}
+
+/// `fallback._unheld_now(paths)`: the Codex app not running and nothing holding the thread, on a backend made for the
+/// look.
+fn unheld_now(paths: &Paths) -> crate::engine::headless::UnheldNow {
+    let paths = paths.clone();
+    Arc::new(move |thread: &Value| {
+        let mut made = backend(&paths).ok_or(())?;
+        if made.app_identity().map_err(|_| ())?.is_some() {
+            return Ok(Value::Bool(false));
+        }
+        let thread = thread_text(thread).ok_or(())?;
+        Ok(Value::Bool(made.holder(&thread).map_err(|_| ())? == "none"))
+    })
+}
+
+/// compact_continue's, model_fallback's and headless_run's world.
+pub fn run_world(paths: &Paths) -> RunWorld {
+    RunWorld {
+        open: headless_open(paths),
+        app_running: app_running(paths),
+        turns: Arc::new(HomeTurns {
+            paths: paths.clone(),
+        }),
+        unheld_now: unheld_now(paths),
+        ..RunWorld::bare()
+    }
+}
+
+/// What the continuation family reads of `inuse.home(paths)`, read afresh at each look.
+pub struct HomeLooks {
+    pub paths: Paths,
+}
+
+impl HomeLooks {
+    fn home(&self) -> Result<String, LookUnreadable> {
+        codex_home(&self.paths).map_err(|_| LookUnreadable)
+    }
+}
+
+impl Looks for HomeLooks {
+    fn recent(&self, since: f64) -> Result<Vec<Value>, LookUnreadable> {
+        let turns = Turns::new(&self.home()?, os());
+        // `int(since)`: toward zero.
+        let found = turns.recent(since as i64).map_err(|_| LookUnreadable)?;
+        Ok(found
+            .iter()
+            .map(|each| Value::Str(each.as_str().into()))
+            .collect())
+    }
+    fn latest(&self, thread_id: &Value) -> Result<Option<Turn>, LookUnreadable> {
+        Turns::new(&self.home()?, os())
+            .latest(thread_id)
+            .map_err(|_| LookUnreadable)
+    }
+    fn between(
+        &self,
+        thread_id: &Value,
+        after: &Value,
+        before: &Value,
+    ) -> Result<i64, LookUnreadable> {
+        Turns::new(&self.home()?, os())
+            .between(thread_id, after, before)
+            .map_err(|_| LookUnreadable)
+    }
+    fn plan_statuses(&self, thread_id: &Value) -> Result<Option<Vec<String>>, LookUnreadable> {
+        Turns::new(&self.home()?, os())
+            .plan_statuses(thread_id)
+            .map_err(|_| LookUnreadable)
+    }
+    fn goal(&self, thread_id: &Value) -> Result<Option<String>, LookUnreadable> {
+        let goals =
+            crate::codex::goals::Goals::new(&self.home()?, os()).map_err(|_| LookUnreadable)?;
+        Ok(goals
+            .read(thread_id)
+            .map_err(|_| LookUnreadable)?
+            .map(|goal| goal.status.as_str().to_owned()))
+    }
+    fn own(&self, thread_id: &Value, widened: bool) -> Result<bool, LookUnreadable> {
+        let mut source = car_codex::source::LocalSource::new(
+            Arc::new(car_codex::system::PolicyOs),
+            &self.home()?,
+            None,
+        )
+        .map_err(|_| LookUnreadable)?;
+        source.widened = if widened {
+            BTreeSet::from(["every_desktop".to_owned()])
+        } else {
+            BTreeSet::new()
+        };
+        let thread = thread_text(thread_id).ok_or(LookUnreadable)?;
+        Ok(source
+            .latest(&thread)
+            .map_err(|_| LookUnreadable)?
+            .is_some())
+    }
+    fn children(
+        &self,
+        parent: &Value,
+    ) -> Result<Vec<crate::codex::lineage::Child>, LookUnreadable> {
+        crate::codex::lineage::Lineage {
+            home: self.home()?,
+            os: os(),
+        }
+        .children(parent)
+        .map_err(|_| LookUnreadable)
+    }
+}
+
+/// `statement.CATALOGS.text(name, locale, **fields)` over the package's catalogs.
+pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
+    Arc::new(
+        move |name: &str, locale: Option<&str>, fields: &[(&str, String)]| {
+            catalogs.text(name, locale, fields).ok().flatten()
+        },
+    )
+}
+
+/// empty_response's, keep_going's and subagent_parent's world.
+pub fn look_world(paths: &Paths, catalogs: Arc<crate::statement::Catalogs>) -> LookWorld {
+    LookWorld {
+        looks: Arc::new(HomeLooks {
+            paths: paths.clone(),
+        }),
+        words: words(catalogs),
+    }
+}
+
+/// `GoalContinuation._goal(thread)`: `Goals(inuse.home(paths)).read(thread)`, every failure None.
+fn goal_of(paths: &Paths, thread: &Value) -> Option<GoalSeen> {
+    let home = codex_home(paths).ok()?;
+    let goal = crate::codex::goals::Goals::new(&home, os())
+        .ok()?
+        .read(thread)
+        .ok()??;
+    Some(GoalSeen {
+        goal_id: goal.goal_id,
+        status: goal.status.as_str().to_owned(),
+    })
+}
+
+/// `_m2b()`: M2b's verdict a pass on the very Codex the Compatibility Registry's view names, over this build's table
+/// with the advanced data laid over it; any failure no.
+pub fn m2b_of(edges: &dyn Edges) -> bool {
+    m2b_from(edges.default_view().ok(), &|engine| {
+        edges.table_for(engine).ok()
+    })
+}
+
+/// [`m2b_of`] over the view read (None: it raised) and the table read for the view's engine (None: it raised).
+pub fn m2b_from(
+    view: Option<Value>,
+    table_for: &dyn Fn(Option<&str>) -> Option<crate::measured::Table>,
+) -> bool {
+    let Some(view) = view else {
+        return false;
+    };
+    let version = match &view {
+        Value::Object(map) => match map.get("engine") {
+            Some(Value::Object(engine)) => match engine.get("version") {
+                Some(Value::Str(text)) => {
+                    Some(car_machine::pytext::py_str(&Value::Str(text.clone())))
+                }
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    };
+    let Some(table) = table_for(version.as_deref()) else {
+        return false;
+    };
+    let entry = table
+        .get(&crate::vocabulary::Measurement::M2b)
+        .map(|(verdict, on)| (verdict.as_str(), on.as_str()));
+    crate::engine::goal::m2b_passed(version.as_deref(), entry)
+}
+
+/// goal_continuation's world.
+pub fn goal_world(paths: &Paths, edges: Arc<dyn Edges + Send + Sync>) -> GoalWorld {
+    let reading = paths.clone();
+    GoalWorld {
+        open: capability_open(paths),
+        goal: Arc::new(move |thread: &Value| goal_of(&reading, thread)),
+        m2b: Arc::new(move || m2b_of(edges.as_ref())),
+        clock: Arc::new(crate::state::session::wall_clock),
+    }
+}
+
+/// `opentarget.app_holds(paths, thread)`: True or False by core's loaded check with the app paired by its identity
+/// (False where no app runs), None where that cannot be told.
+fn app_holds(paths: &Paths, thread: &Value) -> Option<bool> {
+    let mut made = backend(paths)?;
+    let identity = made.app_identity().ok()?;
+    let Some(identity) = identity.filter(car_machine::pyval::truthy) else {
+        return Some(false);
+    };
+    let thread = thread_text(thread)?;
+    match made.loaded(&thread, &identity).ok()? {
+        "loaded" => Some(true),
+        "notLoaded" => Some(false),
+        _ => None,
+    }
+}
+
+/// `codex_link.codex_thread_uri(thread)` handed to Windows: whether it was handed; Err where it raised.
+fn open_link(thread: &Value) -> Result<bool, ()> {
+    let Some(link) = car_surface::codex_link::codex_thread_uri(thread) else {
+        return Ok(false);
+    };
+    let root = std::env::var("SystemRoot").ok();
+    car_surface::codex_link::open_in_codex(
+        &Value::Str(link.as_str().into()),
+        root.as_deref(),
+        &car_surface::seam::SystemLaunch,
+    )
+    .map_err(|_| ())
+}
+
+/// open_to_send's world.
+pub fn open_world(paths: &Paths) -> OpenWorld {
+    let holding = paths.clone();
+    OpenWorld {
+        idle_seconds: Arc::new(car_platform::powerdown::idle_seconds),
+        handler_registered: Arc::new(|| crate::control::opencodex::handler_registered(None)),
+        app_running: Arc::new(|| {
+            car_codex::pairing::app_running_now(&car_codex::system::Platform::new())
+        }),
+        open_link: Arc::new(open_link),
+        app_holds: Arc::new(move |thread: &Value| app_holds(&holding, thread)),
+    }
+}
+
+/// `steer.holders(home, thread)`: how many hold the thread's writer lock open, or None.
+fn holders(home: &str, thread: &Value) -> Option<i64> {
+    let thread = thread_text(thread)?;
+    let lock = Path::new(home)
+        .join("thread-writer-locks")
+        .join(format!("{thread}.lock"));
+    let system = car_codex::system::Platform::new();
+    car_codex::system::System::resource_users(&system, &[lock.to_string_lossy().into_owned()])
+        .ok()
+        .map(|users| users.len() as i64)
+}
+
+/// A gate whose answer core's guard already gave (the steer is written inside the guard's body).
+struct Given(bool);
+
+impl crate::codex::ipc::Gate for Given {
+    fn enter(&mut self) -> Result<Value, crate::codex::ipc::GateRaised> {
+        Ok(Value::Bool(self.0))
+    }
+    fn exit(&mut self) -> Result<(), crate::codex::ipc::GateRaised> {
+        Ok(())
+    }
+}
+
+/// steer_send's world.
+pub fn steer_world(paths: &Paths) -> SteerWorld {
+    let (homing, statusing, starting, holding, app) = (
+        paths.clone(),
+        paths.clone(),
+        paths.clone(),
+        paths.clone(),
+        paths.clone(),
+    );
+    let latest = |paths: &Paths, thread: &Value| -> Option<Turn> {
+        let home = codex_home(paths).ok()?;
+        Turns::new(&home, os()).latest(thread).ok()?
+    };
+    SteerWorld {
+        steer: Arc::new(
+            |thread: &Value,
+             words: &Value,
+             message: &Value,
+             guards: &mut car_policy::plug::Guards<'_>| {
+                let mut said = None;
+                guards(&mut |permitted| {
+                    let mut gate = Given(permitted);
+                    let mut ids = car_platform::ipc_pipe::uuid4;
+                    said = Some(crate::codex::ipc::steer_turn(
+                        thread,
+                        words,
+                        message,
+                        None,
+                        Some(&mut gate),
+                        &mut ids,
+                    ));
+                    Value::Null
+                })
+                .map_err(|_| ())?;
+                said.map(str::to_owned).ok_or(())
+            },
+        ),
+        home: Arc::new(move || codex_home(&homing).map(|_| ()).map_err(|_| ())),
+        status: Arc::new(move |thread: &Value| latest(&statusing, thread).map(|turn| turn.status)),
+        started: Arc::new(move |thread: &Value| {
+            latest(&starting, thread)
+                .map_or(Value::Null, |turn| turn.started_at.unwrap_or(Value::Null))
+        }),
+        holders: Arc::new(move |thread: &Value| {
+            codex_home(&holding)
+                .ok()
+                .and_then(|home| holders(&home, thread))
+        }),
+        app_holds: Arc::new(move |thread: &Value| app_holds(&app, thread) == Some(true)),
+    }
+}
+
+/// `promptqueue.turn_in_progress(paths, thread)`: True, False (final, or no turn), or None where it cannot be read.
+pub fn turn_running(paths: &Paths) -> TurnRunning {
+    let paths = paths.clone();
+    Arc::new(move |thread: &Value| {
+        let home = codex_home(&paths).ok()?;
+        let latest = Turns::new(&home, os()).latest(thread).ok()?;
+        Some(latest.is_some_and(|turn| turn.status == "inProgress"))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::vocabulary::{Measurement, Verdict};
+
+    fn view(version: Option<&str>) -> Value {
+        let mut engine = car_machine::json::Map::new();
+        if let Some(version) = version {
+            engine.insert("version".into(), Value::Str(version.into()));
+        }
+        let mut view = car_machine::json::Map::new();
+        view.insert("engine".into(), Value::Object(engine));
+        Value::Object(view)
+    }
+
+    fn table(verdict: Verdict, on: &str) -> crate::measured::Table {
+        crate::measured::Table::from([(Measurement::M2b, (verdict, on.to_owned()))])
+    }
+
+    #[test]
+    fn m2b_is_a_pass_on_the_very_codex_the_view_names() {
+        let asked = std::cell::RefCell::new(Vec::new());
+        let passing = |engine: Option<&str>| {
+            asked.borrow_mut().push(engine.map(str::to_owned));
+            Some(table(Verdict::Pass, "0.200.0"))
+        };
+        assert!(m2b_from(Some(view(Some("0.200.0"))), &passing));
+        assert_eq!(asked.borrow().as_slice(), [Some("0.200.0".to_owned())]);
+        assert!(!m2b_from(Some(view(Some("0.201.0"))), &passing));
+        assert!(!m2b_from(Some(view(None)), &passing));
+        assert!(!m2b_from(Some(Value::Null), &passing));
+        assert!(!m2b_from(None, &passing));
+        assert!(!m2b_from(Some(view(Some("0.200.0"))), &|_| None));
+        assert!(!m2b_from(Some(view(Some("0.200.0"))), &|_| Some(table(
+            Verdict::Fail,
+            "0.200.0"
+        ))));
+        assert!(!m2b_from(Some(view(Some("0.200.0"))), &|_| Some(
+            crate::measured::Table::new()
+        )));
+    }
+
+    #[test]
+    fn every_live_arm_makes_its_code_without_reaching_this_pc() {
+        let base = std::env::temp_dir().join(format!("car-adv-worlds-{}", std::process::id()));
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        let registry = Arc::new(crate::registry::shipped(false).expect("registry"));
+        let edges: Arc<dyn Edges + Send + Sync> = Arc::new(super::super::edges::SystemEdges::new(
+            paths.clone(),
+            &base,
+            Arc::clone(&registry),
+        ));
+        let catalogs = Arc::new(crate::statement::Catalogs::new(
+            base.join("locales"),
+            Box::new(|| "en".to_owned()),
+        ));
+        let world = Arc::new(super::super::world::World::system(
+            &paths, &base, catalogs, edges,
+        ));
+        let maker = super::super::world::maker(world);
+        for id in [
+            "compact_continue",
+            "model_fallback",
+            "headless_run",
+            "empty_response",
+            "keep_going",
+            "subagent_parent",
+            "goal_continuation",
+            "open_to_send",
+            "steer_send",
+            "codex_chat",
+            "marker_free_continuation",
+            "prompt_queue",
+        ] {
+            let definition = registry.get(id).expect(id);
+            assert!(maker(definition, &paths).is_some(), "{id}");
+        }
+    }
+}

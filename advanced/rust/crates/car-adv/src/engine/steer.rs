@@ -61,6 +61,9 @@ pub type SteerFn =
 #[derive(Clone)]
 pub struct SteerWorld {
     pub steer: SteerFn,
+    /// `self._codex_home()`: Err where it raises (the steer is then left as it was, for the next tick), before any
+    /// look at the history.
+    pub home: Arc<dyn Fn() -> Result<(), ()> + Send + Sync>,
     /// `latest_status(home, thread)`.
     pub status: ThreadLook<Option<String>>,
     /// `latest_started(home, thread)`: when the latest turn began, as the history says it (an int, or anything else).
@@ -76,6 +79,7 @@ impl SteerWorld {
     pub fn bare() -> SteerWorld {
         SteerWorld {
             steer: Arc::new(|_, _, _, _| Ok(Stop::NoPipe.as_str().to_owned())),
+            home: Arc::new(|| Ok(())),
             status: Arc::new(|_| None),
             started: Arc::new(|_| Value::Null),
             holders: Arc::new(|_| None),
@@ -180,6 +184,7 @@ impl Look {
         if enabled(view, &thread) == Some(false) {
             return Ok(Some(SteerReason::ConversationOff));
         }
+        (self.world.home)()?;
         if (self.world.status)(&thread).as_deref() != Some(RUNNING) {
             return Ok(Some(SteerReason::NoTurn));
         }

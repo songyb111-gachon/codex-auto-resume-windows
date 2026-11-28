@@ -17,13 +17,24 @@ use crate::registry::CapabilityDef;
 pub struct World {
     pub paths: Paths,
     pub project_root: PathBuf,
+    /// `statement.CATALOGS` (the continuations' words).
+    pub catalogs: Arc<crate::statement::Catalogs>,
+    /// The product's edges (goal_continuation's `_m2b` reads the view and the measured table through them).
+    pub edges: Arc<dyn crate::seam::Edges + Send + Sync>,
 }
 
 impl World {
-    pub fn system(paths: &Paths, project_root: &Path) -> World {
+    pub fn system(
+        paths: &Paths,
+        project_root: &Path,
+        catalogs: Arc<crate::statement::Catalogs>,
+        edges: Arc<dyn crate::seam::Edges + Send + Sync>,
+    ) -> World {
         World {
             paths: paths.clone(),
             project_root: project_root.to_path_buf(),
+            catalogs,
+            edges,
         }
     }
 
@@ -57,13 +68,41 @@ pub fn codex_home_of(paths: &Paths) -> Option<PathBuf> {
 pub fn maker(
     world: Arc<World>,
 ) -> impl Fn(&CapabilityDef, &Paths) -> Option<Box<dyn Code>> + Send + Sync {
-    move |definition: &CapabilityDef, paths: &Paths| {
-        let _ = &world;
-        match definition.id.as_str() {
-            "stop_hook_continuation" => {
-                crate::capabilities::stophook::make_with(paths, Arc::new(codex_home_of))
-            }
-            _ => crate::capabilities::make(definition, paths),
+    use super::worlds;
+    use crate::engine;
+    move |definition: &CapabilityDef, paths: &Paths| match definition.id.as_str() {
+        "stop_hook_continuation" => {
+            crate::capabilities::stophook::make_with(paths, Arc::new(codex_home_of))
         }
+        "compact_continue" => engine::compact::make_with(paths, worlds::run_world(paths)),
+        "model_fallback" => engine::fallback::make_with(paths, worlds::run_world(paths)),
+        "headless_run" => engine::headless::make_with(paths, worlds::run_world(paths)),
+        "empty_response" => engine::emptyreply::make_with(
+            paths,
+            worlds::look_world(paths, Arc::clone(&world.catalogs)),
+        ),
+        "keep_going" => engine::keepgoing::make_with(
+            paths,
+            worlds::look_world(paths, Arc::clone(&world.catalogs)),
+        ),
+        "subagent_parent" => engine::subagent::make_with(
+            paths,
+            worlds::look_world(paths, Arc::clone(&world.catalogs)),
+        ),
+        "goal_continuation" => {
+            engine::goal::make_with(paths, worlds::goal_world(paths, Arc::clone(&world.edges)))
+        }
+        "open_to_send" => engine::opentarget::make_with(paths, worlds::open_world(paths)),
+        "steer_send" => engine::steer::make_with(paths, worlds::steer_world(paths)),
+        "codex_chat" => engine::chat::make_with(paths, worlds::capability_open(paths)),
+        "marker_free_continuation" => {
+            engine::markerfree::make_with(paths, worlds::capability_open(paths))
+        }
+        "prompt_queue" => engine::promptqueue::make_with(
+            paths,
+            worlds::capability_open(paths),
+            worlds::turn_running(paths),
+        ),
+        _ => crate::capabilities::make(definition, paths),
     }
 }
