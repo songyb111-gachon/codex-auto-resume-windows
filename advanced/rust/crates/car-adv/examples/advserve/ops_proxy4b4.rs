@@ -419,7 +419,46 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
     })
 }
 
+// ------------------------------------------------------------------ the courier's starts, asked
+
+/// car-adv's `launch::start` / `start_due` here: the runtime of the request being answered is asked (worlds seam
+/// `p4b4_launch`): a test's patch of `launch.start` / `start_due` answers; unpatched - the reference's would start a
+/// courier process on this PC - or with no request to ask, nothing is started (false). No process is ever spawned here.
+fn launch_world(start: &car_adv::courier::launch::Asked<'_>) -> Option<bool> {
+    use car_adv::courier::launch::Asked;
+    let Some(session) = crate::ops_proxy4b::current() else {
+        return Some(false);
+    };
+    let (kind, now, extra) = match start {
+        Asked::Start { extra, .. } => ("start", Value::Null, *extra),
+        Asked::StartDue { now, extra, .. } => {
+            ("start_due", now.map_or(Value::Null, Value::Float), *extra)
+        }
+    };
+    let asked = wire::ask(
+        "world",
+        vec![
+            ("session", session),
+            ("capability", text("push_notices")),
+            ("seam", text("p4b4_launch")),
+            (
+                "args",
+                Value::Array(vec![
+                    text(kind),
+                    now,
+                    Value::Array(extra.iter().map(|each| text(each)).collect()),
+                ]),
+            ),
+        ],
+    );
+    Some(matches!(
+        asked.map(|answer| field(&answer, "started").clone()),
+        Ok(Value::Bool(true))
+    ))
+}
+
 /// What advserve installs at its start (main).
 pub fn install() {
     http::install_replaced_check(Box::new(replaced_check));
+    car_adv::courier::launch::install_world(Box::new(launch_world));
 }

@@ -240,3 +240,30 @@ def mail(settings, event, text, *, smtp=None) -> str:
     made = _module("http").context()
     return _call("channels.mail", settings, str(event), text, whole=_module("channels").MAIL_SECONDS,
                  plain=not isinstance(made, ssl.SSLContext), hostname=socket.getfqdn())
+
+
+# ------------------------------------------------------------------ courier.launch, asked (the world car-adv's starts ask)
+
+def _launch_seam(runtime, capability, code, kind, now, extra):
+    """car-adv's `launch::start` / `start_due` ask here (advserve `launch_world`): the test's patch of `launch.start` /
+    `launch.start_due` is called with the runtime's paths, as the reference's caller calls it; unpatched, nothing is
+    started - the reference's own would start a courier process on this PC. A raise of the patch is a start that did
+    not happen."""
+    from . import worlds
+    launch = sys.modules.get(_PACKAGE + "launch")
+    patched = worlds._patched(launch, kind) if launch is not None else None
+    if patched is None:
+        return {"started": False}
+    try:
+        found = patched(runtime.paths, *extra) if kind == "start" else patched(runtime.paths, now, *extra)
+    except Exception:              # noqa: BLE001
+        return {"started": False}
+    return {"started": bool(found)}
+
+
+def _register():
+    from . import worlds
+    worlds.SEAMS.setdefault("p4b4_launch", _launch_seam)
+
+
+_register()

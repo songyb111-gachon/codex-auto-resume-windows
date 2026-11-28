@@ -188,6 +188,9 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
+    "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
+                                     "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
+                                     "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
     "test_advanced_chat_reset.py": ("S7.2e1", "control.chat.limit_full is forwarded (proxy4b); both tests stop at "
                                     "ChatCase.armed's `code.channel._open` - codex_chat (bare) needs an asked world "

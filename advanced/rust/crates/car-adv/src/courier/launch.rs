@@ -108,8 +108,42 @@ pub fn spawn_with(paths: &Paths, extra: &[&str], seams: &Seams<'_>) -> Option<u3
     Some(pid)
 }
 
+/// A start the courier's `start` and `start_due` are asked to make, as a test seam sees it.
+pub enum Asked<'a> {
+    /// `start(paths, *extra)`.
+    Start {
+        paths: &'a Paths,
+        extra: &'a [&'a str],
+    },
+    /// `start_due(paths, now, *extra)`.
+    StartDue {
+        paths: &'a Paths,
+        now: Option<f64>,
+        extra: &'a [&'a str],
+    },
+}
+
+/// A test's world for the courier's starts: what `start` / `start_due` answer instead of starting a process (a test's
+/// patch of `launch.start` / `launch.start_due`), None where it leaves the start to the product. A test seam: the
+/// product installs none.
+pub type World = Box<dyn Fn(&Asked<'_>) -> Option<bool> + Send + Sync>;
+
+static WORLD: std::sync::OnceLock<World> = std::sync::OnceLock::new();
+
+/// Install the test's world of starts (once; the product never calls this).
+pub fn install_world(world: World) {
+    let _ = WORLD.set(world);
+}
+
+fn asked(start: &Asked<'_>) -> Option<bool> {
+    WORLD.get().and_then(|world| world(start))
+}
+
 /// `start(paths, *extra)`: start the courier and return at once; whether it started.
 pub fn start(paths: &Paths, extra: &[&str]) -> bool {
+    if let Some(started) = asked(&Asked::Start { paths, extra }) {
+        return started;
+    }
     spawn_with(paths, extra, &system()).is_some()
 }
 
@@ -135,6 +169,9 @@ pub fn start_due_with(paths: &Paths, now: Option<f64>, extra: &[&str], seams: &S
 
 /// `start_due(paths, now, *extra)` with the product's seams.
 pub fn start_due(paths: &Paths, now: Option<f64>, extra: &[&str]) -> bool {
+    if let Some(started) = asked(&Asked::StartDue { paths, now, extra }) {
+        return started;
+    }
     start_due_with(paths, now, extra, &system())
 }
 
