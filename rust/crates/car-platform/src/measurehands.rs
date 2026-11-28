@@ -2,7 +2,7 @@
 //! `_wake_after` (MWAKE), `_versions`' `sys.getwindowsversion()`, and the kernel calls `codex/wmi_escape.py`'s
 //! `_kernel()` hands MW's chain. MIPC's pipe look is [`crate::ipc_pipe::look`].
 //!
-//! Only the product's own measurement hands (car-adv `product::measuring`) call these, and only when a person runs a
+//! Only the product's own measurement hands call these, and only when a person runs a
 //! measurement (the owner's Q2): no test calls them - a real wake timer set with resume wakes a sleeping PC, and the
 //! chain starts processes. Nothing here writes a power setting.
 
