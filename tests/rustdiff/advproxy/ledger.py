@@ -170,6 +170,9 @@ RUN_WAITS = {
     "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
+    "test_advanced_prompt_loose_ends.py": ("S7.3a", "2 of 4 equal (images forwarded, proxy4b); the two M2 tests patch "
+                                           "images.place to tick between the write and the pictures - car-adv's prompt "
+                                           "bridge places them itself (a place seam asked of the test)"),
     "test_advanced_prompt_follow.py": ("S7.3a", "not run by proxy4b: its bridge tests patch follow.read_turns/_records, "
                                        "which car-adv's bridge never asks, and car-adv's follow then reads "
                                        "supervise::codex_home - the told home, else CODEX_HOME's: an asked reader "
