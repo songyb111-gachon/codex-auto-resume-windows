@@ -11,6 +11,14 @@
 // message loop with the event's exit_code. Its procedure delegate is held in a field for the window's whole life.
 //
 // HostActions: IHostActions over car_post_action - the surfaces post from worker threads, never the UI thread.
+//
+// HostImage: the host's contract for P6 (PLAN 6.10; AUDIT-v0628 :136): it ends, as on its stop event, once the file at the
+// path it was started from is gone or another file is there - v0.6.26's installer, run by hand, sees only
+// runtime\pythonw.exe and moves app\ aside under a running host, so the host must not run on from app.old-<stamp>
+// holding the mutex that installer's watcher needs. The pump looks with every pull (at least four times a second), at the
+// file by its volume and file index (os.stat's st_dev and st_ino, as tests/install_double.py's `own_image` reads them);
+// the first time it differs it asks the core to stop (car_stop, the stop event's signal: a turn in progress is finished
+// first) and pulls on until "ended".
 
 using System;
 using System.Collections.Concurrent;
@@ -32,11 +40,24 @@ namespace CodexAutoResume
         private readonly IntPtr hwnd;
         private Thread thread;
         private volatile bool ended;
+        private readonly string image;
+        private readonly string startedAs;
+        private bool stopAsked;
 
-        internal HostPump(IntPtr hwnd)
+        internal HostPump(IntPtr hwnd) : this(hwnd, null)
+        {
+        }
+
+        /// `image`: the path this program was started from, watched for as long as the pump runs (null: not watched).
+        internal HostPump(IntPtr hwnd, string image)
         {
             this.hwnd = hwnd;
+            this.image = image;
+            startedAs = image == null ? null : HostImage.Identity(image);
         }
+
+        /// Told once, on the pump's thread, when the program was found moved aside or replaced (before the stop is asked).
+        internal Action MovedAside { get; set; }
 
         /// How many replies were not events (failed pulls), for the soak's count.
         internal int FailedPulls { get; private set; }
@@ -52,6 +73,7 @@ namespace CodexAutoResume
         {
             while (!ended)
             {
+                LookAtImage();
                 Dictionary<string, object> found;
                 try
                 {
@@ -72,6 +94,28 @@ namespace CodexAutoResume
                 if (kind == HostEvents.Ended) ended = true;
                 queue.Enqueue(found);
                 PostMessageW(hwnd, WM_HOST_EVENT, IntPtr.Zero, IntPtr.Zero);
+            }
+        }
+
+        /// The program moved aside or replaced: the stop asked, once.
+        private void LookAtImage()
+        {
+            if (stopAsked || startedAs == null || HostImage.Same(startedAs, HostImage.Identity(image))) return;
+            stopAsked = true;
+            try
+            {
+                if (MovedAside != null) MovedAside();
+            }
+            catch (Exception)
+            {
+            }
+            try
+            {
+                HostCore.Stop();
+            }
+            catch (Exception)
+            {
+                // The core is unreachable: there is nothing else this host can ask of it.
             }
         }
 
@@ -148,6 +192,75 @@ namespace CodexAutoResume
                 return code is double ? (int)(double)code : HostMain.ExitError;
             }
             return null;
+        }
+    }
+
+    /// Which file a path names now: its volume serial number and file index, as os.stat gives st_dev and st_ino.
+    internal static class HostImage
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FILETIME
+        {
+            public uint Low;
+            public uint High;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct BY_HANDLE_FILE_INFORMATION
+        {
+            public uint FileAttributes;
+            public FILETIME CreationTime;
+            public FILETIME LastAccessTime;
+            public FILETIME LastWriteTime;
+            public uint VolumeSerialNumber;
+            public uint FileSizeHigh;
+            public uint FileSizeLow;
+            public uint NumberOfLinks;
+            public uint FileIndexHigh;
+            public uint FileIndexLow;
+        }
+
+        private const uint FILE_READ_ATTRIBUTES = 0x80;
+        private const uint FILE_SHARE_ALL = 0x7; // read, write and delete: the look never stands in a rename's way
+        private const uint OPEN_EXISTING = 3;
+        private const uint FILE_FLAG_BACKUP_SEMANTICS = 0x02000000;
+        private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);
+
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition,
+                                                 uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        private static extern bool GetFileInformationByHandle(IntPtr file, out BY_HANDLE_FILE_INFORMATION information);
+
+        [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
+        private static extern bool CloseHandle(IntPtr handle);
+
+        /// "<volume>:<index>" of the file at `path`, or null where nothing can be opened there (`own_image`'s None).
+        internal static string Identity(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return null;
+            IntPtr file = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_ALL, IntPtr.Zero, OPEN_EXISTING,
+                                      FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+            if (file == INVALID_HANDLE_VALUE || file == IntPtr.Zero) return null;
+            try
+            {
+                BY_HANDLE_FILE_INFORMATION information;
+                if (!GetFileInformationByHandle(file, out information)) return null;
+                ulong index = ((ulong)information.FileIndexHigh << 32) | information.FileIndexLow;
+                return information.VolumeSerialNumber.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" +
+                       index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            finally
+            {
+                CloseHandle(file);
+            }
+        }
+
+        /// Whether the file a path names now is the one it named when the host started (nothing there is never it).
+        internal static bool Same(string startedAs, string now)
+        {
+            return now != null && string.Equals(startedAs, now, StringComparison.Ordinal);
         }
     }
 
