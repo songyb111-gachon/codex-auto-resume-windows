@@ -322,6 +322,13 @@ class AuditTests(unittest.TestCase):
         cls.standard = build(cls.folder / "clean", "standard")
         cls.advanced = build(cls.folder / "clean", "advanced")
         cls.tree = rust_edition_audit.audit.inventory(ROOT)
+        cls.core = rust_edition_audit.core(ROOT)
+        # The advanced window's literals the standard product does not declare (with a space, so no plain word): what
+        # a leak would carry. Read from the sources, as the audit reads them.
+        spaced = sorted(literal for literal in cls.tree.literals
+                        if literal.isascii() and " " in literal.strip() and not rust_edition_audit.plain_word(literal))
+        ours = cls.core.rust_all(spaced)
+        cls.leaks = [literal for literal in spaced if literal not in ours and not cls.core.csharp(rust_release.HOST, literal)]
 
     @classmethod
     def tearDownClass(cls):
@@ -357,8 +364,7 @@ class AuditTests(unittest.TestCase):
         self.assertIn(rust_release.MCP_LAUNCHER, rust_edition_audit.RUST_EXECUTABLES)
         self.assertIn(rust_release.MCP_LAUNCHER, rust_release.RUST_BUILT)
         words = sorted(literal for literal in self.tree.literals if rust_edition_audit.plain_word(literal))[:5]
-        other = next(literal for literal in sorted(self.tree.literals)
-                     if literal.isascii() and " " in literal.strip() and not rust_edition_audit.plain_word(literal))
+        other = self.leaks[0]
         std = " ".join(words).encode("ascii")
         standard = build(self.folder / "launcher", "standard",
                          extra={"codex-auto-resume.exe": std, "launcher.exe": std})
@@ -372,6 +378,77 @@ class AuditTests(unittest.TestCase):
         self.assertIn("(d) %s holds the literal %r" % (rust_release.MCP_LAUNCHER, other), launcher)
         self.assertFalse([line for line in launcher for word in words if line.endswith("literal %r" % word)], launcher)
         self.assertNotIn((rust_release.MCP_LAUNCHER, audit.PACKAGE), used)
+
+    def test_a_literal_the_standard_core_declares_is_the_cores_in_every_binary_that_carries_it(self):
+        # Integration 13's package job: 126 findings, every one a literal the standard product declares too - the
+        # protocol's fields (client_id, inProgress), the vocabulary (terminal_invalid, verified_reset), the catalogs'
+        # words (Sent to Codex), a locked crate's message (libsqlite3-sys' "Error code"), and in the C# host its own
+        # parameter `timeoutMs`. Each is the core's where the binary is made from; none is allowed by a list.
+        audit = rust_edition_audit.audit
+        declared = ["client_id", "inProgress", "terminal_invalid", "verified_reset", "Sent to Codex", "{n} min",
+                    "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"]
+        for literal in declared + ["timeout"]:
+            self.assertIn(literal, self.tree.literals, literal)
+        self.assertEqual(self.core.rust_all(declared), set(declared))
+        self.assertTrue(self.core.csharp(rust_release.HOST, "timeout"))
+        self.assertFalse(self.core.csharp(audit.WINDOW, "timeout"))
+        carried = " ".join(declared).encode("utf-8")
+        standard = build(self.folder / "declared", "standard",
+                         extra={"car_core.dll": carried, "codex-auto-resume.exe": carried, "launcher.exe": carried,
+                                "host.exe": b"timeoutMs"})
+        found, _ = rust_edition_audit.check_executables(audit.entries(standard), self.tree, self.core)
+        self.assertEqual([line for line in found if line.startswith("(d)")], [])
+        window = build(self.folder / "declared-window", "standard", extra={"window-standard.exe": b"timeoutMs"})
+        found, _ = rust_edition_audit.check_executables(audit.entries(window), self.tree, self.core)
+        self.assertEqual(found, ["(d) payload/CodexAutoResumeSettings.exe holds the literal 'timeout'"])
+
+    def test_a_literal_only_the_advanced_tree_declares_is_found_in_every_executable(self):
+        audit = rust_edition_audit.audit
+        self.assertIn("advanced-arm", self.tree.literals)
+        self.assertGreater(len(self.leaks), 10, self.leaks)
+        leak = self.leaks[-1]
+        planted = (leak + " advanced-arm").encode("utf-8")
+        standard = build(self.folder / "leaked", "standard", extra={
+            "car_core.dll": planted, "codex-auto-resume.exe": planted.decode("utf-8").encode("utf-16-le"),
+            "codex-auto-resume-setup.exe": planted, "python.exe": planted, "pythonw.exe": planted,
+            "launcher.exe": planted,
+            "host.exe": planted, "window-standard.exe": planted})
+        found, _ = rust_edition_audit.check_executables(audit.entries(standard), self.tree, self.core)
+        for entry in rust_edition_audit.RUST_EXECUTABLES:
+            for literal in (leak, "advanced-arm"):
+                self.assertIn("(d) %s holds the literal %r" % (entry, literal), found)
+
+    def test_the_core_is_read_from_the_shipped_crates_and_their_locked_dependencies(self):
+        self.assertTrue(set(rust_edition_audit.SHIPPED_CRATES) <= set(self.core.crates))
+        self.assertIn("car-words", self.core.crates)
+        self.assertNotIn("car-harness", self.core.crates)
+        self.assertIn("libsqlite3-sys", {name for name, _ in self.core.packages})
+        self.assertIn("rusqlite", {name for name, _ in self.core.packages})
+
+    def test_a_rust_source_is_read_for_its_literals_alone(self):
+        # Comments are no literal, escapes and raw strings are read as rustc reads them, a line continuation drops the
+        # break and the indent, the embedded files are found (a concat! with a macro's name is a pattern), and nothing
+        # under #[cfg(test)] counts: a test module's strings never reach a shipped binary.
+        source = r'''// a comment says "commented"
+/* a block /* nested "nested" */ still */
+const A: &str = "one\ttab \u{e9} \x41 \"quoted\"";
+const B: &str = r#"raw "inside" raw"#;
+const C: &[u8] = b"bytes";
+fn f<'a>(x: &'a str) -> char { 'x' }
+const D: &str = "joined \
+        line";
+const E: &str = include_str!("../assets/panel.css");
+macro_rules! m { ($l:literal) => { include_str!(concat!("../locales/", $l, ".json")) } }
+#[cfg(test)]
+mod tests { const T: &str = "only in a test"; fn g() { let _ = "nor this"; } }
+#[cfg(test)]
+const U: &str = "a test constant";
+const AFTER: &str = "after the tests";
+'''
+        literals, embedded = rust_edition_audit.rust_source(source, Path("crate/src"))
+        self.assertEqual(literals, {"one\ttab é A \"quoted\"", 'raw "inside" raw', "bytes", "joined line",
+                                    "../assets/panel.css", "../locales/", ".json", "after the tests"})
+        self.assertEqual(embedded, [Path("crate/src/../assets/panel.css"), Path("crate/src/../locales/*.json")])
 
     def test_the_sentinel_anywhere_in_the_standard_archive_is_found(self):
         def leak(stage):

@@ -407,10 +407,10 @@ def check_names(standard: dict, advanced: Inventory) -> tuple[list, set]:
 def _holds(data: bytes, name: str, word: bool) -> bool:
     for encoding in ("utf-8", "utf-16-le"):
         needle = name.encode(encoding)
+        if needle not in data:
+            continue                       # nowhere at all, so nowhere as a word: the search is for the bytes that are there
         if not word:
-            if needle in data:
-                return True
-            continue
+            return True
         if encoding == "utf-8":
             pattern = rb"(?<!" + _WORD + rb")" + re.escape(needle) + rb"(?!" + _WORD + rb")"
         else:
