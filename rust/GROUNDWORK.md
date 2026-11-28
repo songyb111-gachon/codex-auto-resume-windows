@@ -5715,4 +5715,17 @@ no pythonw beside `bin` and MW answered "not started". Advanced only: no standar
   role_replace, measure_program_main}`, `SystemChain::with_program`.
 * The Python route stays in `probe` (Route::Python) for adv72d's WmiDiff; nothing in the product uses it.
 
-CHECKS
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, `CAR_NO_POWER_ACTION=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; rustc 1.100.0)
+
+```
+disk free before                                     85 GB
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## rust            fmt --check rc=0; clippy rc=0; test rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
+rediff_advmw.py --reference v0.6.26 (run.py --build) Ran 12 tests in 53.6 s, OK: diffs equal
+diffs_advmw MwLiveTests, CODEX_AR_LIVE_WMI=1, once   Ran 1 test in 52.0 s, OK (no process of the chains left)
+Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_no_console_windows test_repo_hygiene
+  test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
+  test_durations_refresh test_pwsh test_remote_debug_off: Ran 150, OK (skipped=5)
+```
