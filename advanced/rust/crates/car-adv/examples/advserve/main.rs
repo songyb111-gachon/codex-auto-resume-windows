@@ -22,6 +22,7 @@ mod hooked;
 #[allow(dead_code)]
 mod ops_arming;
 mod ops_proxy3;
+mod ops_proxy4b;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -195,6 +196,7 @@ fn main() {
     // No code made here reaches this PC's Codex: the usage family's default world refuses every seam, and the codes
     // this proxy serves get worlds of their own that ask the test (worlds.rs).
     car_adv::engine::usage::install_world(worlds::refusing());
+    ops_proxy4b::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -204,6 +206,7 @@ fn main() {
 /// One request, answered: its reply line. A panic is caught here (D15) and said as `RustPanic`.
 pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
+    let _current = ops_proxy4b::Current::enter(line);
     build_of(line);
     hooked::set(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
@@ -392,6 +395,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
             }
             Ok(Value::Null)
         }
+        "p4b" => ops_proxy4b::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)

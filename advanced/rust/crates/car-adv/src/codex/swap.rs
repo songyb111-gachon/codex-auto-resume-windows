@@ -213,15 +213,36 @@ pub fn other_engines(
     own: &[Value],
     system: &dyn System,
 ) -> Result<bool, Fault> {
+    other_engines_with(
+        rows,
+        app_open,
+        own,
+        &|rows| {
+            car_codex::pairing::app_main(system, rows)
+                .ok()
+                .and_then(|found| get(found, "pid").cloned())
+        },
+        &|row| Ok(car_codex::pairing::engine_row(system, row)),
+    )
+}
+
+/// [`other_engines`] with core's two looks it makes handed in: `app_main` (`pairing._app_main(rows)["pid"]`, None where
+/// it raises) and `engine_row` (`pairing.engine_row(row)`). The product hands car-codex's over its `System`
+/// ([`other_engines`]); the advanced proxy's test seam (advserve `ops_proxy4b`) hands the test's core, as the reference
+/// reads them from it.
+pub fn other_engines_with(
+    rows: Option<&[Value]>,
+    app_open: bool,
+    own: &[Value],
+    app_main: &dyn Fn(&[Value]) -> Option<Value>,
+    engine_row: &dyn Fn(&Value) -> Result<bool, Fault>,
+) -> Result<bool, Fault> {
     let Some(rows) = rows else {
         return Ok(true);
     };
     let mut main = Value::Null;
-    if app_open
-        && let Ok(found) = car_codex::pairing::app_main(system, rows)
-        && let Some(pid) = get(found, "pid")
-    {
-        main = pid.clone();
+    if app_open && let Some(pid) = app_main(rows) {
+        main = pid;
     }
     let mut listed: Vec<(Value, Option<&Value>)> = Vec::new();
     for each in rows.iter().filter(|each| matches!(each, Value::Object(_))) {
@@ -267,8 +288,7 @@ pub fn other_engines(
             return Ok(true);
         }
         let pid = get(row, "pid").cloned().unwrap_or(Value::Null);
-        if !car_codex::pairing::engine_row(system, row)
-            || own.iter().any(|each| pyval::eq(each, &pid))
+        if !engine_row(row)? || own.iter().any(|each| pyval::eq(each, &pid))
         {
             continue;
         }

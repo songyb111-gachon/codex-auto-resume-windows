@@ -6,7 +6,7 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
 use car_policy::classify::gates::{HELD, NOT_CHECKED, PASS, WAIT, decode_gates};
 
-use super::resets::{call, core, get, int, is, number_of, object, plus, text, wake};
+use super::resets::{call, get, int, is, number_of, object, plus, text, wake};
 use crate::engine::earlyreset::{EARLY_STATES, SPACING, WINDOW};
 use crate::runtime::Runtime;
 use crate::vocabulary::{ArmingState, OptionKey, Refusal};
@@ -88,8 +88,26 @@ fn stamped(runtime: &Runtime, key: OptionKey) -> super::resets::Result<Value> {
     )
 }
 
+/// `_core(runtime, store)`: core's state of `folder` (the caller's store, a test's), else the runtime's own.
+fn core_of(runtime: &Runtime, folder: Option<&str>) -> super::resets::Result<car_store::Store> {
+    match folder {
+        None => super::resets::core(runtime),
+        Some(folder) => car_store::Store::open(
+            std::path::Path::new(folder),
+            std::sync::Arc::new(car_control::host::Probe),
+        )
+        .map_err(|_| crate::state::Error::python("StoreError", "cannot open core's state")),
+    }
+}
+
 /// `view(runtime, store=None)`: {"early_check": {...}} while early_reset stands on, else {}.
 pub fn view(runtime: &Runtime) -> Map {
+    view_in(runtime, None)
+}
+
+/// `view(runtime, store=...)`: core's state of the store's `folder` (the advanced proxy's test seam: a test hands the
+/// store of its own engine).
+pub fn view_in(runtime: &Runtime, folder: Option<&str>) -> Map {
     let mut answer = Map::new();
     if !on(runtime) {
         return answer;
@@ -109,7 +127,7 @@ pub fn view(runtime: &Runtime) -> Map {
             Err(_) => return answer,
         }
     }
-    let rows = core(runtime)
+    let rows = core_of(runtime, folder)
         .ok()
         .and_then(|store| waiting(&store).ok())
         .unwrap_or_default();
@@ -163,6 +181,11 @@ fn answered(word: &str) -> Value {
 
 /// `check(runtime, store=None)`: advanced-early-check.
 pub fn check(runtime: &Runtime) -> Value {
+    check_in(runtime, None)
+}
+
+/// `check(runtime, store=...)`: as [`view_in`].
+pub fn check_in(runtime: &Runtime, folder: Option<&str>) -> Value {
     if runtime.registry.get(CAPABILITY).is_none() {
         return super::resets::refusal(Refusal::UnknownCapability);
     }
@@ -171,7 +194,7 @@ pub fn check(runtime: &Runtime) -> Value {
     }
     let now = runtime.now();
     let unavailable = || super::resets::refusal(Refusal::StateUnavailable);
-    let Ok(store) = core(runtime) else {
+    let Ok(store) = core_of(runtime, folder) else {
         return unavailable();
     };
     let Ok(rows) = waiting(&store) else {

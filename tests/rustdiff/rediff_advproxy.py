@@ -30,7 +30,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/control/opencodex.py",
          "advanced/src/codex_auto_resume_advanced/codex/credits.py",
          "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/store/ledger.py",
-         "src/codex_auto_resume/store/plugclaims.py"] + [
+         "src/codex_auto_resume/store/plugclaims.py",
+         # proxy4b: the module functions forwarded (proxy4b_cards.py) and core's pairing they ask
+         "advanced/src/codex_auto_resume_advanced/codex/swap.py", "advanced/src/codex_auto_resume_advanced/images.py",
+         "advanced/src/codex_auto_resume_advanced/control/chat.py",
+         "advanced/src/codex_auto_resume_advanced/control/earlycheck.py",
+         "advanced/src/codex_auto_resume_advanced/control/sendnow.py", "src/codex_auto_resume/codex/pairing.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
              "markerfree")]

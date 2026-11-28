@@ -710,7 +710,11 @@ class Runtime(_Session):
         if name in ("view", "live"):
             return plain(options[name]())
         if name == "measured":
-            found = options["measured"]()
+            # proxy4b: a test's replacement of `measured` on this runtime's Arming (`patch.object(runtime.arming,
+            # "measured", ...)`) is what the reference's `Arming._table` answers with, as here
+            arming = vars(self).get("arming")
+            replaced = vars(arming).get("measured") if arming is not None else None
+            found = (replaced if callable(replaced) else options["measured"])()
             return _arg(found) if isinstance(found, dict) and found else ([] if isinstance(found, dict) else None)
         raise LookupError(name)
 

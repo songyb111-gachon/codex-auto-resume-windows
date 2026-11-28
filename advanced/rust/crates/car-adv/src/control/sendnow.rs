@@ -67,6 +67,26 @@ pub fn fresh_columns(
 /// made, as the reference raises.
 #[allow(clippy::result_unit_err)] // the reference raises; what it raises is not read
 pub fn wake(paths: &Paths) -> Result<bool, ()> {
+    if let Some(wake) = WAKE.get() {
+        return wake(paths);
+    }
+    event_wake(paths)
+}
+
+/// A wake that answers [`wake`] instead of the watcher's named event.
+pub type Wake = dyn Fn(&Paths) -> Result<bool, ()> + Send + Sync;
+
+static WAKE: std::sync::OnceLock<Box<Wake>> = std::sync::OnceLock::new();
+
+/// A test seam, given once: the advanced proxy (advserve `ops_proxy4b`) answers [`wake`] with the test's patch of
+/// `control.sendnow.wake`, else [`event_wake`]. The product installs none.
+pub fn install_wake(wake: Box<Wake>) {
+    let _ = WAKE.set(wake);
+}
+
+/// [`wake`] by the watcher's named event of `paths`' state folder.
+#[allow(clippy::result_unit_err)] // the reference raises; what it raises is not read
+pub fn event_wake(paths: &Paths) -> Result<bool, ()> {
     let name = &paths.state_dir;
     car_platform::sync::WakeEvent::new(name)
         .map(|found| found.signal())

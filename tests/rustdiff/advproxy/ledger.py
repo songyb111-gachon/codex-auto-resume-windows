@@ -116,6 +116,16 @@ GREEN = {
     "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
     "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
+    # proxy4b (completion part 4, the REST): module functions forwarded through advserve's `p4b` (ops_proxy4b.rs,
+    # advproxy/proxy4b_cards.py), core's own looks asked back of the test
+    "test_advanced_swap_reused_parent.py": "proxy4b (codex.swap.other_engines: car-adv's walk, core's pairing asked)",
+    "test_advanced_swap_engine_row.py": "proxy4b (codex.swap.other_engines; tests/ last on the lane's path)",
+    "test_advanced_second_round_words.py": "proxy4b (no advanced code: NO_CODE)",
+    "test_advanced_prompt_images.py": "proxy4b (images.kind; a test's replaced Arming.measured is the source car-adv asks)",
+    "test_advanced_early_check.py": "proxy4b (control.earlycheck view/check on the test's store's folder; the patched sendnow.wake asked)",
+    "test_advanced_early_by_click.py": "proxy4b (control.earlycheck; the patched sendnow.wake asked)",
+    "test_advanced_early_check_review.py": "proxy4b (control.earlycheck; the patched sendnow.wake asked)",
+    "test_advanced_surfaces.py": "proxy4b (the patched sendnow.wake asked; the one-shot bridge's SystemExit(2); mcp's source the reference's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -129,9 +139,6 @@ RUN_WAITS = {
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
     "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
-    "test_advanced_surfaces.py": ("S7.3a", "29 of 34 equal; the one-shot bridge's two (core's controlcli stub), "
-                                  "test_nothing_the_mcp_surface_reaches_can_arm (a Python patch of Arming.arm car-adv "
-                                  "cannot see) and two ResetBridgeTests that patch control.sendnow.wake"),
     "test_advanced_watch_log.py": ("S7.3a", "18 of 20 equal; the two patch runtime.state.journal/arming to raise on the "
                                    "state proxy, which watchlog's own reads in car-adv do not consult (`faults`)"),
     "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
@@ -156,6 +163,17 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
+    # proxy4b's --run (release advserve, bundled 3.14.10)
+    "test_advanced_chat_reset.py": ("S7.2e1", "control.chat.limit_full is forwarded (proxy4b); both tests stop at "
+                                    "ChatCase.armed's `code.channel._open` - codex_chat (bare) needs an asked world "
+                                    "for its channel, the chat family's (test_advanced_chat)"),
+    "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
+                                      "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
+                                      "reset family's rows"),
+    "test_advanced_prompt_follow.py": ("S7.3a", "not run by proxy4b: its bridge tests patch follow.read_turns/_records, "
+                                       "which car-adv's bridge never asks, and car-adv's follow then reads "
+                                       "supervise::codex_home - the told home, else CODEX_HOME's: an asked reader "
+                                       "world first, so nothing reads this PC's Codex home"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -169,6 +187,7 @@ NO_CODE = {
     "test_advanced_statement_programs.py": "statement.DIRECTORY's files, read as data",
     "test_advanced_notice_kinds.py": "core's notice kinds and notifier; the plug is made, no runtime is asked",
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
+    "test_advanced_second_round_words.py": "the C# page's source and every catalog's words, read as data (proxy4b)",
 }
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
@@ -245,7 +264,9 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
         if debug:
             environment["CODEX_AR_ADVSERVE_EXE"] = str(ROOT / "advanced" / "rust" / "target" / "debug" / "examples"
                                                        / "advserve.exe")
-    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src"]
+    # tests/ last: where a discover of advanced/tests has it once advancedcase is imported (a file run alone, as here,
+    # that imports a module of tests/ without advancedcase - swap_engine_row - finds it as it does there)
+    folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
