@@ -5,31 +5,19 @@
 //! the standard DLL, the plug the only difference. car-host's own exports are off here (`default-features = false`), so
 //! the two editions' six never meet in one DLL.
 //!
-//! The plug is `plug.py`'s `AdvancedPlug` as far as the core sees it with no capability on: its edition and badge,
-//! and every decision answering as NULL does ("an advanced installation with nothing on is the standard one",
-//! `AdvancedPlug`'s own docstring, held by advanced/tests/test_advanced_package.py). The capabilities' hooks are S7.3d's
-//! to put behind this same factory (P7-DESIGN S7.3d); the factory is the one seam they change.
+//! The plug is `edition.load(paths)` of an advanced installation (car-adv's `product::plug`): NULL where the advanced
+//! package is not beside core's in `app\src`, else `plug.py`'s `AdvancedPlug` over the product's options - the shipped
+//! registry, Windows' policy keys, the package's catalogs, the product's edges and every capability's `make` with the
+//! installation's live world (seat S7.3d). With no capability on, every decision answers as NULL does ("an advanced
+//! installation with nothing on is the standard one", held by advanced/tests/test_advanced_package.py).
 //!
 //! [`Factory`]: car_host_lib::abi::Factory
 
-use car_policy::plug::{Edition, Guarded, Plug};
+use car_policy::plug::Guarded;
 
-/// `AdvancedPlug` with no capability on.
-struct AdvancedPlug;
-
-impl Plug for AdvancedPlug {
-    fn edition(&self) -> Edition {
-        Edition::Advanced
-    }
-
-    fn badge(&self) -> &'static str {
-        "Advanced"
-    }
-}
-
-/// The advanced edition's plug, made once per watcher start (`plug.load()` in an advanced installation).
-pub fn advanced_plug() -> Guarded {
-    Guarded::new(Box::new(AdvancedPlug))
+/// The advanced edition's plug for a home, made once per watcher process (`edition.plug(paths)`).
+pub fn advanced_plug(paths: &car_config::Paths) -> Guarded {
+    car_adv::product::plug(paths)
 }
 
 car_host_lib::export_core!(advanced_plug);
@@ -37,13 +25,39 @@ car_host_lib::export_core!(advanced_plug);
 #[cfg(test)]
 mod tests {
     use super::*;
+    use car_policy::plug::Edition;
 
+    fn scratch(name: &str) -> (std::path::PathBuf, car_config::Paths) {
+        let base = std::env::temp_dir().join(format!("car-adv-host-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("scratch");
+        let env = |key: &str| match key {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, std::sync::Arc::new(car_control::host::Probe));
+        let paths =
+            car_config::Paths::new(Some(&base.join("home").to_string_lossy()), "", &env, os)
+                .expect("paths");
+        (base, paths)
+    }
+
+    /// The test program is no installation (no advanced package beside a `src`): `edition.load` finds the standard
+    /// edition, as an advanced core copied out of its archive would.
     #[test]
-    fn the_factory_is_the_advanced_edition() {
-        let plug = advanced_plug();
+    fn the_factory_is_edition_load() {
+        let (base, paths) = scratch("load");
+        assert!(advanced_plug(&paths).is_null());
+        let app = base.join("app");
+        let package = app.join("src").join(car_adv::product::PACKAGE);
+        std::fs::create_dir_all(&package).expect("package");
+        std::fs::write(package.join("__init__.py"), "").expect("init");
+        let plug = car_adv::product::plug_in(&paths, &app);
         assert_eq!(plug.edition(), Edition::Advanced);
         assert_eq!(plug.badge(), "Advanced");
         assert!(!plug.is_null());
+        assert_eq!(plug.held().damaged(), None);
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

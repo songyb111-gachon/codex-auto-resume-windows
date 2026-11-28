@@ -36,7 +36,7 @@ pub mod seam;
 pub mod setup;
 pub mod uris;
 
-pub use roles::{Role, main_with};
+pub use roles::{Role, main_for, main_with};
 
 /// The code a command that is not ported yet ends with (as `car-core-stub` and the shim lane answer it).
 pub const NOT_PORTED: i32 = 3;

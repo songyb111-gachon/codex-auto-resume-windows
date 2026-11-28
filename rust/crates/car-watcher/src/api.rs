@@ -21,8 +21,14 @@ use crate::app::{App, EngineMaker, NotJoined, Start};
 use crate::events::Events;
 use crate::launcher::{Child, LauncherWorld};
 
-/// How an edition's plug is made (the standard edition's: `Guarded::null`).
-pub type Factory = fn() -> Guarded;
+/// How an edition's plug is made for a home: `edition.load(paths)` (the standard edition's: [`null`]). The home is
+/// handed in because the reference makes a plug per home (`edition.plug(paths)`, `plug.create(paths)`).
+pub type Factory = fn(&car_config::Paths) -> Guarded;
+
+/// The standard edition's factory: NULL whatever the home.
+pub fn null(_paths: &car_config::Paths) -> Guarded {
+    Guarded::null()
+}
 
 /// `edition.plug(paths)`: this process's plug, made the first time a part of the watcher asks for it and the same
 /// object every time after - the launcher's P13 questions, App (the engine's, the icon's and the cards' control
@@ -40,9 +46,24 @@ impl SharedPlug {
         }
     }
 
-    /// The one plug, made now if no part asked before.
-    pub fn get(&self) -> Arc<Guarded> {
-        Arc::clone(self.made.get_or_init(|| Arc::new((self.factory)())))
+    /// The one plug, made now for `paths` if no part asked before (one process runs one home: the first home's plug
+    /// is every later caller's, as `edition.plug`'s cache keyed by the home answers it).
+    pub fn get(&self, paths: &car_config::Paths) -> Arc<Guarded> {
+        Arc::clone(self.made.get_or_init(|| Arc::new((self.factory)(paths))))
+    }
+
+    /// The plug already made, if a part asked for it.
+    pub fn made(&self) -> Option<Arc<Guarded>> {
+        self.made.get().cloned()
+    }
+
+    /// The plug for a home the launcher names: `edition.plug(Paths(home))`; NULL where no paths can be made of it (no
+    /// plug is made then, so a later part with a home still makes the edition's).
+    fn for_home(&self, home: &Path, project_root: &str) -> Arc<Guarded> {
+        match home_paths(home, project_root) {
+            Some(paths) => self.get(&paths),
+            None => self.made().unwrap_or_else(|| Arc::new(Guarded::null())),
+        }
     }
 }
 
@@ -156,17 +177,23 @@ impl LauncherWorld for SystemLauncher {
             None => PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join(".codex"),
         }
     }
-    fn supervise(&mut self, _home: &Path, facts: &Value) -> Option<String> {
-        match self.plug.get().supervise(facts) {
+    fn supervise(&mut self, home: &Path, facts: &Value) -> Option<String> {
+        match self
+            .plug
+            .for_home(home, &self.project_root)
+            .supervise(facts)
+        {
             car_policy::plug::Answer::Is(word) => Some(word.as_str().to_owned()),
             car_policy::plug::Answer::Defer => None,
         }
     }
-    fn plug_is_null(&mut self, _home: &Path) -> bool {
-        self.plug.get().is_null()
+    fn plug_is_null(&mut self, home: &Path) -> bool {
+        self.plug.for_home(home, &self.project_root).is_null()
     }
-    fn supervise_held(&mut self, _home: &Path) -> Value {
-        self.plug.get().supervise_held()
+    fn supervise_held(&mut self, home: &Path) -> Value {
+        self.plug
+            .for_home(home, &self.project_root)
+            .supervise_held()
     }
     fn ended_cleanly(&mut self, home: &Path) -> Option<bool> {
         let paths = home_paths(home, &self.project_root)?;
@@ -208,11 +235,12 @@ impl LauncherWorld for SystemLauncher {
             || Box::new(NotJoined) as Box<dyn EngineMaker>,
             |make| make(),
         );
+        let plug = self.plug.get(&paths);
         let mut app = App::new(Start {
             paths,
             project_root: self.project_root.clone(),
             codex_home,
-            plug: self.plug.get(),
+            plug,
             host,
             events: Arc::clone(&self.events),
             maker,
@@ -592,10 +620,11 @@ impl Watcher {
     /// The control layer bound to the watcher's home, once the watcher runs.
     fn control(&self) -> Option<car_control::Control> {
         let paths = self.paths()?;
+        let plug = self.plug.get(&paths);
         Some(car_control::Control::new(
             paths,
             Arc::new(car_control::host::SystemHost::new(&self.project_root)),
-            self.plug.get(),
+            plug,
         ))
     }
 
@@ -613,12 +642,13 @@ impl Watcher {
             return Vec::new();
         };
         // S6.2b4: the bridge's host answers Diagnostics' check and Rescan's judge by the watcher's own rules.
+        let plug = self.plug.get(&paths);
         let host = crate::checkhost::WatcherHost::system(
             Arc::new(car_control::host::SystemHost::new(&self.project_root)),
-            self.plug.get(),
+            Arc::clone(&plug),
             &self.project_root,
         );
-        let control = car_control::Control::new(paths, Arc::new(host), self.plug.get());
+        let control = car_control::Control::new(paths, Arc::new(host), plug);
         let mut input: &[u8] = line;
         let mut output = Vec::new();
         car_control::bridge::serve(&control, &mut input, &mut output);
@@ -660,7 +690,7 @@ mod tests {
         }
     }
 
-    fn counting() -> Guarded {
+    fn counting(_paths: &car_config::Paths) -> Guarded {
         Guarded::new(Box::new(Counting(AtomicI64::new(0))))
     }
 
@@ -703,11 +733,12 @@ mod tests {
             popup: crate::surface::new_popup(),
             thread: Mutex::new(None),
         };
+        let made = plug.get(&paths);
         let app = App::new(Start {
             paths,
             project_root: project_root.clone(),
             codex_home: base.join("codex").to_string_lossy().into_owned(),
-            plug: plug.get(),
+            plug: made,
             host: Arc::new(car_control::host::SystemHost::new(&project_root)),
             events,
             maker: Box::new(NotJoined),

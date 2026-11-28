@@ -58,3 +58,32 @@ pub fn connectivity() -> Option<i32> {
 pub fn internet() -> Option<bool> {
     connectivity().map(|flags| flags & (IPV4_INTERNET | IPV6_INTERNET) != 0)
 }
+
+/// `socket.getfqdn()` as smtplib names this PC in its EHLO (the advanced courier's mail, seat S7.3d): Windows' DNS
+/// fully qualified name of this computer (`GetComputerNameExW(ComputerNameDnsFullyQualified)`), else its NetBIOS name,
+/// else `localhost`. Nothing is resolved and no socket is opened.
+pub fn fqdn() -> String {
+    use windows::Win32::System::SystemInformation::{
+        ComputerNameDnsFullyQualified, ComputerNameNetBIOS, GetComputerNameExW,
+    };
+    use windows::core::PWSTR;
+    for kind in [ComputerNameDnsFullyQualified, ComputerNameNetBIOS] {
+        let mut size = 0u32;
+        // SAFETY: the first call only asks the size (it fails with ERROR_MORE_DATA and sets `size`).
+        let _ = unsafe { GetComputerNameExW(kind, None, &mut size) };
+        if size == 0 {
+            continue;
+        }
+        let mut buffer = vec![0u16; size as usize + 1];
+        let mut got = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        // SAFETY: `buffer` is `got` units long.
+        if unsafe { GetComputerNameExW(kind, Some(PWSTR(buffer.as_mut_ptr())), &mut got) }.is_ok() {
+            buffer.truncate(got as usize);
+            let name = String::from_utf16_lossy(&buffer);
+            if !name.is_empty() {
+                return name;
+            }
+        }
+    }
+    "localhost".to_owned()
+}

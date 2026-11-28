@@ -14,6 +14,9 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 car-adv = { path = "../car-adv" }
+# The home a plug is made for (`car_config::Paths`) and the link probe of the tests' scratch homes.
+car-config = { path = "../../../../rust/crates/car-config" }
+car-control = { path = "../../../../rust/crates/car-control" }
 # The advanced plug's type (`car_policy::plug::Plug`) and the `Guarded` its factory hands car-host's exports.
 car-policy = { path = "../../../../rust/crates/car-policy" }
 # P6 step 0: without car-host's own (standard) exports; this crate makes the six over the advanced plug

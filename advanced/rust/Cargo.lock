@@ -42,6 +42,8 @@ name = "car-adv-host"
 version = "0.0.0"
 dependencies = [
  "car-adv",
+ "car-config",
+ "car-control",
  "car-host",
  "car-policy",
 ]

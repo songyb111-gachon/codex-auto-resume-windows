@@ -343,6 +343,7 @@ pub fn machine_for(world: &Map, project_root: &str) -> (Machine, Arc<Acts>) {
                 .map(|(_, value)| value.clone())
                 .or_else(|| std::env::var(name).ok())
         }),
+        plugs: car_bin::cli::Plugs::null(),
     };
     (machine, acts)
 }

@@ -1,0 +1,352 @@
+//! The product's own world (seat S7.3d): what the advanced binaries hand the plug and the entry points where the
+//! reference's modules took their defaults from the running installation.
+//!
+//! | here | the reference |
+//! |---|---|
+//! | [`plug`] | `edition.load(paths)` in an advanced installation: `plug.create(paths)` behind the package's look |
+//! | [`options`] | `Runtime(paths)`'s and `Arming(state)`'s defaults: `REGISTRY`, `time.time`, `policy.read`, `CATALOGS` |
+//! | [`edges::SystemEdges`] | the functions `arming.py` imports inside its methods (`seam::Edges`) |
+//! | [`policy_reader`] | `policy.windows_reader` |
+//! | [`project_root`] | `config.PROJECT_ROOT` (the folder above the running program's `bin`) |
+//!
+//! Every hand here reaches this PC (the registry, the Codex home, Credential Manager, the network through the
+//! capabilities' own worlds); none is exercised by a test: the tests build [`options`]' pure parts over a scratch home
+//! with `crate::testguard`'s stand-ins, and every diff runs the capabilities over their own scripted worlds.
+
+pub mod courier;
+pub mod edges;
+pub mod hook;
+pub mod world;
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use car_config::Paths;
+use car_policy::plug::{Edition, Guarded, PlugFailure};
+
+use crate::plug::{AdvancedPlug, PLUG_API};
+use crate::policy::{Content, Found, Kind, Unreadable};
+use crate::runtime::Options;
+use crate::statement::Catalogs;
+
+/// The advanced package's folder name in `app\src` (`edition.ADVANCED_PACKAGE`): its data (the catalogs, the
+/// measurement records) ships there in the advanced archive, beside the stub `__init__.py` that tells the edition.
+pub const PACKAGE: &str = car_policy::plug::edition::ADVANCED_PACKAGE;
+
+/// `config.PROJECT_ROOT` of the running program: `app` for `app\bin\<program>.exe` (the host, the console core). A
+/// program with no such parents answers its own folder's parent or an empty path, where nothing of an installation
+/// is found (the plug is then NULL, as the reference's look finds no package).
+pub fn project_root() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent()?.parent().map(Path::to_path_buf))
+        .unwrap_or_default()
+}
+
+/// `statement.DIRECTORY`: the package's own catalogs, `locales\<locale>.json`.
+pub fn locales(project_root: &Path) -> PathBuf {
+    project_root.join("src").join(PACKAGE).join("locales")
+}
+
+/// `registry.on_an_installation()`'s look: a bundled runtime beside `app` (`<home>\runtime\python.exe`, car-legacy in
+/// a Rust installation) puts the installation-only capabilities in the registry.
+pub fn installed(project_root: &Path) -> bool {
+    project_root
+        .parent()
+        .is_some_and(|home| home.join("runtime").join("python.exe").is_file())
+}
+
+/// `edition.load(paths)` of this build: NULL where the advanced package is not beside core's in `app\src` (the
+/// standard edition), else this edition's plug for `paths` - or a DamagedPlug saying why it could not be made, so an
+/// installation is never half loaded. Never fails.
+pub fn plug(paths: &Paths) -> Guarded {
+    plug_in(paths, &project_root())
+}
+
+/// [`plug`] for an installation whose `app` is `project_root`.
+pub fn plug_in(paths: &Paths, project_root: &Path) -> Guarded {
+    load(&project_root.join("src"), PLUG_API, || {
+        create(paths, project_root)
+    })
+}
+
+/// `edition.load`'s steps after the look: the API number, then the factory, whose panic or non-advanced plug is
+/// FACTORY_FAILED. `make` is only called when the package is there and the number agrees.
+pub fn load(
+    src: &Path,
+    api: i64,
+    make: impl FnOnce() -> Box<dyn car_policy::plug::Plug>,
+) -> Guarded {
+    if !car_policy::plug::edition::beside(src) {
+        return Guarded::null();
+    }
+    if api != car_policy::plug::PLUG_API {
+        return damaged(PlugFailure::ApiMismatch);
+    }
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make)) {
+        Ok(made) if made.damaged().is_none() && made.edition() == Edition::Advanced => {
+            Guarded::new(made)
+        }
+        _ => damaged(PlugFailure::FactoryFailed),
+    }
+}
+
+fn damaged(reason: PlugFailure) -> Guarded {
+    Guarded::new(Box::new(car_policy::plug::DamagedPlug { reason }))
+}
+
+/// `plug.create(paths)`: the notice kinds registered, and the plug over the product's options (asked at the first
+/// hook that needs its runtime).
+fn create(paths: &Paths, project_root: &Path) -> Box<dyn car_policy::plug::Plug> {
+    let root = project_root.to_path_buf();
+    let made_for = paths.clone();
+    let plug: AdvancedPlug = crate::plug::create(
+        paths.clone(),
+        Box::new(move || options(&made_for, &root)),
+        Box::new(|| car_config::Os::here(false, Arc::new(car_control::host::Probe))),
+    );
+    Box::new(plug)
+}
+
+/// `time.time()`.
+pub fn now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |since| since.as_secs_f64())
+}
+
+/// `Runtime(paths)` with every default the reference takes: the shipped registry (with the installation's own
+/// capabilities where a bundled runtime stands beside `app`), `time.time`, `policy.read` over Windows' policy keys,
+/// no view, measurements or live view handed in (the edges' defaults are read), the package's catalogs in the
+/// language core renders in, the product's edges, the shipped `make` table with the entry points' live worlds,
+/// Windows' random tokens, and `autocheck.tend` over this PC.
+pub fn options(paths: &Paths, project_root: &Path) -> Options {
+    let registry = Arc::new(
+        crate::registry::shipped(installed(project_root)).unwrap_or_else(|_| {
+            // The shipped definitions are held valid by their own tests; an empty registry is every capability gone.
+            crate::registry::Registry::new(Vec::new()).unwrap_or_else(|_| unreachable_empty())
+        }),
+    );
+    let host = Arc::new(car_control::host::SystemHost::new(
+        &project_root.to_string_lossy(),
+    ));
+    let language_host = Arc::clone(&host);
+    let world = Arc::new(world::World::system(paths, project_root));
+    let check_world = Arc::clone(&world);
+    let check_paths = paths.clone();
+    Options {
+        registry: Arc::clone(&registry),
+        clock: Arc::new(now),
+        policy: Arc::new(|| Ok(system_policy())),
+        view: None,
+        measured: None,
+        live: None,
+        catalogs: Catalogs::new(
+            locales(project_root),
+            Box::new(move || {
+                let environ = |name: &str| car_control::host::Host::environ(&*language_host, name);
+                let windows = || car_control::host::Host::windows_languages(&*language_host);
+                car_words::l10n::current(&environ, &windows).to_owned()
+            }),
+        ),
+        edges: Box::new(edges::SystemEdges::new(
+            paths.clone(),
+            project_root,
+            Arc::clone(&registry),
+        )),
+        maker: Arc::new(world::maker(Arc::clone(&world))),
+        tokens: Arc::new(crate::credentials::SystemTokens),
+        // The watcher's logbook is core's (car-watcher's SharedLog); the plug is made without it here (GROUNDWORK
+        // "S7.3d": the factory is handed the home only).
+        log: None,
+        auto_check: Some(Arc::new(move || {
+            let _ = crate::autocheck::tend(&check_world.auto_check(), &check_paths, Arc::new(now));
+        })),
+    }
+}
+
+fn unreachable_empty() -> crate::registry::Registry {
+    // `Registry::new(vec![])` cannot refuse (nothing to be duplicated or unknown): this is never reached.
+    panic!("an empty registry was refused")
+}
+
+/// `policy.read()` with `windows_reader`: the policy in force now, the strictest where a key cannot be read.
+pub fn system_policy() -> crate::policy::Policy {
+    let registry = car_platform::registry::WinRegistry::current_user();
+    crate::policy::read(&|hive, name| policy_reader(&registry, hive, name))
+}
+
+fn unreadable() -> Unreadable {
+    Unreadable("the policy key could not be read".to_owned())
+}
+
+/// REG_MULTI_SZ, which car-platform's reader hands back as its bytes.
+const TYPE_MULTI_SZ: u32 = 7;
+
+/// `policy.windows_reader(hive, name)`: one value under `Software\Policies\CodexAutoResume` of HKLM or HKCU, opened
+/// with KEY_READ alone; `Ok(None)` where it or its key is not there, `Unreadable` where the key is there and the open
+/// or the read fails otherwise. A DWORD is DWORD, SZ and EXPAND_SZ are TEXT, MULTI_SZ a LIST, any other type OTHER.
+pub fn policy_reader(
+    registry: &dyn car_platform::registry::Registry,
+    hive: &str,
+    name: &str,
+) -> Result<Option<Found>, Unreadable> {
+    use car_platform::registry::{
+        KEY_READ, Open, RegError, Root, TYPE_DWORD, TYPE_EXPAND_SZ, TYPE_SZ, Value,
+    };
+    let root = match hive {
+        "HKLM" => Root::LocalMachine,
+        "HKCU" => Root::CurrentUser,
+        // `{...}[hive]` raises KeyError, which `read` takes as a reader that failed.
+        _ => return Err(Unreadable(format!("KeyError: {hive:?}"))),
+    };
+    let key = match Open::read(registry, root, crate::policy::KEY, KEY_READ) {
+        Ok(key) => key,
+        Err(RegError::NotFound) => return Ok(None),
+        Err(RegError::Other(_)) => return Err(unreadable()),
+    };
+    let (value, kind) = match key.query(name) {
+        Ok(found) => found,
+        Err(RegError::NotFound) => return Ok(None),
+        Err(RegError::Other(_)) => return Err(unreadable()),
+    };
+    let kind = match kind {
+        TYPE_DWORD => Kind::Dword,
+        TYPE_SZ | TYPE_EXPAND_SZ => Kind::Text,
+        TYPE_MULTI_SZ => Kind::List,
+        _ => Kind::Other,
+    };
+    let value = match (kind, value) {
+        (Kind::Dword, Value::Int(number)) => Content::Int(i64::from(number)),
+        (Kind::Text, Value::Str(text)) => Content::Text(text),
+        (Kind::List, Value::Bytes(bytes)) => Content::List(multi_sz(&bytes)),
+        _ => Content::Other,
+    };
+    Ok(Some(Found { value, kind }))
+}
+
+/// winreg's REG_MULTI_SZ: the UTF-16 strings up to the first empty one (a lone surrogate is replaced: Rust's text
+/// cannot hold one, where Python's can; AUDIT-v0628 "S7.3d").
+pub fn multi_sz(bytes: &[u8]) -> Vec<String> {
+    let units: Vec<u16> = bytes
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    units
+        .split(|unit| *unit == 0)
+        .take_while(|piece| !piece.is_empty())
+        .map(String::from_utf16_lossy)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use car_platform::registry::{FakeRegistry, Root, Value};
+
+    fn found(registry: &FakeRegistry, hive: &str, name: &str) -> Result<Option<Found>, Unreadable> {
+        policy_reader(registry, hive, name)
+    }
+
+    #[test]
+    fn the_reader_answers_as_windows_reader() {
+        let registry = FakeRegistry::new();
+        assert_eq!(found(&registry, "HKCU", "ForbidAdvanced"), Ok(None));
+        let mut multi = Vec::new();
+        for text in ["a", "b", "", "c"] {
+            multi.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+            multi.extend([0, 0]);
+        }
+        registry.seed(
+            Root::CurrentUser,
+            crate::policy::KEY,
+            &[
+                ("ForbidAdvanced", Value::Int(1), 4),
+                ("AllowedCapabilities", Value::Bytes(multi), TYPE_MULTI_SZ),
+                ("ForceObserveOnly", Value::Str("1".into()), 1),
+                ("Other", Value::Qword(7), 11),
+            ],
+        );
+        let dword = found(&registry, "HKCU", "ForbidAdvanced").unwrap().unwrap();
+        assert_eq!((dword.kind, dword.value), (Kind::Dword, Content::Int(1)));
+        let list = found(&registry, "HKCU", "AllowedCapabilities")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (list.kind, list.value),
+            (Kind::List, Content::List(vec!["a".into(), "b".into()]))
+        );
+        let text = found(&registry, "HKCU", "ForceObserveOnly")
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (text.kind, text.value),
+            (Kind::Text, Content::Text("1".into()))
+        );
+        let other = found(&registry, "HKCU", "Other").unwrap().unwrap();
+        assert_eq!((other.kind, other.value), (Kind::Other, Content::Other));
+        assert_eq!(found(&registry, "HKCU", "Missing"), Ok(None));
+        assert_eq!(found(&registry, "HKLM", "ForbidAdvanced"), Ok(None));
+        registry.deny_key(Root::LocalMachine, crate::policy::KEY);
+        assert_eq!(
+            found(&registry, "HKLM", "ForbidAdvanced"),
+            Err(unreadable())
+        );
+        assert!(found(&registry, "HKXX", "ForbidAdvanced").is_err());
+    }
+
+    #[test]
+    fn no_package_beside_core_is_the_standard_edition() {
+        let base = std::env::temp_dir().join(format!("car-adv-product-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let src = base.join("app").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        let mut made = false;
+        assert!(
+            load(&src, car_policy::plug::PLUG_API, || {
+                made = true;
+                Box::new(car_policy::plug::NullPlug)
+            })
+            .is_null()
+        );
+        assert!(!made, "the factory is not called without the package");
+        std::fs::create_dir_all(src.join(PACKAGE)).unwrap();
+        std::fs::write(src.join(PACKAGE).join("__init__.py"), "").unwrap();
+        let api = load(&src, car_policy::plug::PLUG_API + 1, || unreachable!());
+        assert_eq!(api.held().damaged(), Some(PlugFailure::ApiMismatch));
+        let panicked = load(&src, car_policy::plug::PLUG_API, || panic!("factory"));
+        assert_eq!(panicked.held().damaged(), Some(PlugFailure::FactoryFailed));
+        let standard = load(&src, car_policy::plug::PLUG_API, || {
+            Box::new(car_policy::plug::NullPlug)
+        });
+        assert_eq!(standard.held().damaged(), Some(PlugFailure::FactoryFailed));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_installation_only_capabilities_need_a_runtime_beside_app() {
+        let base = std::env::temp_dir().join(format!("car-adv-installed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let app = base.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        assert!(!installed(&app));
+        std::fs::create_dir_all(base.join("runtime")).unwrap();
+        std::fs::write(base.join("runtime").join("python.exe"), "").unwrap();
+        assert!(installed(&app));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn multi_sz_stops_at_the_first_empty_string() {
+        assert_eq!(multi_sz(&[]), Vec::<String>::new());
+        assert_eq!(
+            multi_sz(&[b'x', 0, 0, 0, b'y', 0]),
+            vec!["x".to_owned(), "y".to_owned()]
+        );
+        assert_eq!(
+            multi_sz(&[b'x', 0, 0, 0, 0, 0, b'y', 0]),
+            vec!["x".to_owned()]
+        );
+        assert_eq!(multi_sz(&[b'x', 0, b'y', 0]), vec!["xy".to_owned()]);
+    }
+}
