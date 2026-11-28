@@ -6559,3 +6559,178 @@ The re-diffs: `rediff_ui_opener.py --reference v0.6.26` (item d), `rediff_ui_tes
   TextDrawn and ScenePieces / SceneBrushes seams.
 * **Product seats**: api.rs still answers a refused page or row with the ValueError's message, where the reference's
   perform answers ("failed", "ValueError"); the host sends neither (left as it was, noted here).
+
+## Seat portfixb: open port differences in core, platform and the host's C# (branch `car-v0627-portfixb`, from Integration 13 `e89c793f8`, 2026-11-28)
+
+Items b1-b6 of the port-fix wave (AUDIT-CLASSIFY-draft.md 5.1, Integration 13's note, the soak's trial). Each difference
+was reproduced against v0.6.26 on the bundled 3.14.10 (a diff or test failing on the old code: the fix reverse-applied),
+fixed, and caught by mutations. One commit per item.
+
+| Item | Commit | What is now true |
+|---|---|---|
+| `3f394971f` | b6 | the Rust watcher speaks the language Windows prefers where the setting is `system` |
+| `a7e4f334e` | b1 | the MCP launcher finds the profile folder Windows gives the account (AUDIT :203) |
+| `6dde640de` | b4 | the tray's bridge answers a refused page, row or conversation with "ValueError" (Integration 13's note) |
+| `f642bbb4e` | b3 :38 | path resolution raises the OSError class the bundled Python's realpath raises |
+| `1fa711698` | b3 :195 | every product thread that can hold a parsed document runs on the deep stack |
+| `be9bc2f6b` | b2 | the host ends as on its stop event once its program is moved aside or replaced (AUDIT :136) |
+| (this) | - | `tests/rustdiff/rediff_portfixb.py` and this section; b3 :88 / :172 recorded, b5 verified, b3 :138 left |
+
+### b6 (first, the coordinator's): the language Windows prefers
+
+* **car-platform `languages`** (new module; D3): `pub fn preferred_ui_languages() -> Vec<String>` is v0.6.26's
+  `l10n._windows_preferred()` - `GetUserPreferredUILanguages(MUI_LANGUAGE_NAME = 0x8)` asked twice (the size with a NULL
+  buffer, then the list), the buffer's first `size` characters (never past the buffer) split at NUL, the empty pieces
+  dropped, either call failing (or a size no memory holds) the empty list. `pub fn preferred_from(ask: Ask) -> Vec<String>`
+  with `pub type Ask<'a> = &'a dyn Fn(Option<&mut [u16]>, &mut u32) -> bool` is that algorithm over a stand-in call (the
+  diff's). A lone surrogate becomes U+FFFD (Python keeps it); `normalize`, the only reader of a tag, answers the same.
+  On this PC both give `["ko-KR", "en-US"]`.
+* **Wired where core picks the language for `system`**: car-control `SystemHost::windows_languages` (every bridge, MCP,
+  CLI, Diagnostics and setup choice), car-watcher `join/maker.rs` (the engine's `windows_languages`: the continuation's
+  text, `delivery.rs`/`dispatch.rs`) and the six `interface::language(&environ, ...)` calls of car-watcher (notices, the
+  icon's strings, the demo, the snapshot words). **For S7.3d2 / the integration**: car-adv's `surfaces::World.windows_languages`
+  (`Arc::new(Vec::new)` at surfaces.rs) is S7.3d2's to point at `car_platform::languages::preferred_ui_languages` (the
+  same `fn() -> Vec<String>`); tests/test_rust_windows_languages.py scans the standard workspace only - extend its
+  `CRATES` to advanced/rust once S7.3d2's lands.
+* Proof: `tests/rustdiff/diffs_languages.py` (WindowsPreferredDiff, 91 cases: 29 texts, 14 call shapes - failures, a buffer
+  shorter or far longer than the list, a written size inside or past it - 5 lone surrogates by the choice alone; each case
+  as the list and as `from_system({})`), `ctypes.windll` replaced by a recorder in the tag; no real call in the diff.
+  `tests/test_rust_windows_languages.py` holds the wiring (no product language choice handed `&Vec::new` /
+  `Box::new(Vec::new)`, the host's and the engine's callback are the reader, the reader is the one GetUserPreferredUILanguages).
+
+### b1: the MCP launcher's profile folder (AUDIT :203)
+
+car-bin `launcher::install_home`: USERPROFILE unset or empty -> `std::env::home_dir()` (GetUserProfileDirectoryW, as
+gui/McpLauncher.cs's `GetFolderPath(UserProfile)` and car-adv-bin's hook launcher); only where Windows gives none either
+the relative `.codex-auto-resume` (`Path.Combine("", ...)`). Test `car-bin/tests/table.rs`
+`without_userprofile_the_launcher_asks_windows_for_the_profile_folder` (three environments): FAILED on the old code
+(`".codex-auto-resume"`), passes now.
+
+### b4: the tray bridge's refusal class (Integration 13's note)
+
+car-watcher `api.rs` `open_dashboard` / `open_chat`: `{"ok": false, "error": OpenError::class()}` - "ValueError" for a
+page, row or conversation refused, the OSError's class for a start Windows refused - as `ui/popup/model.py perform`
+answers `("failed", type(exc).__name__)`. `car-watcher/tests/watcher_api.rs` posts a bad page, a bad row, a 3-character
+row and a bad conversation on the running watcher: the old code answered the four messages ("not a page of the window",
+...), the new one "ValueError" four times.
+
+### b3
+
+* **:38 realpath** - car-platform `paths::try_realpath(text) -> Result<String, i32>` (car-machine's `realpath_os`, Err the
+  winerror of the OSError the reference raises) and `paths::resolve_wide(&[u16]) -> Result<Vec<u16>, &'static str>` (the
+  class, `pyfile::os_error_class`), which car-control's host, car-codex's system and car-harness's `Os::resolve` now all
+  answer with. The case: a device that is no file system (`\\.\GLOBALROOT\Device\Null`, any `\Device\` name that is no
+  volume): CreateFileW opens it, GetFinalPathNameByHandleW gives 6, 3.14.10's `realpath` raises OSError [WinError 6];
+  car-platform answered the path made absolute, so `homes.key` gave a key where the tag raises (a person's Codex home in
+  Settings is the door). `tests/rustdiff/diffs_realpath_errors.py` (ResolveRaisesDiff, 24 cases). `paths::realpath` keeps
+  the absolute fallback for its callers that ask about a file they just found (setaside's listed entries, the running
+  image, the installed window for the hand-over, the Run value's program): no device path can reach them.
+* **:88 owns_home / display_name** - the reference's oddity, kept: on the bundled 3.14.10 `Paths(home).owns_home()` over a
+  runtime.json nested 2,000-5,000 levels answers False, 20,000 raises RecursionError (json.loads past the C stack's
+  limit), out of `verify-home` / `claim-home` / setaside's sweep; `addremove.display_name` the same for a manifest. Reached
+  only by a hand-made file: runtime.json is written flat by setup, the manifest by the build, and owns_home asks
+  runtime.json only where neither marker (written first by claim_home since v0.1) is there. Rust answers "not ours" and
+  the default name (fail closed). No code changed.
+* **:172 HeadlessRun.seconds** - not a difference: the tag's `seconds` (the int 3600, or `_hours() * HOUR`) reaches only
+  `now + seconds` (`started`'s and `owe`'s `ends_by`, `_until_end`'s deadline), with `now` a float (time.time / the
+  clock): `float + 3600` and `float + 3600.0` are the same float; car-adv writes `Value::Float(now + seconds)` as the tag
+  writes `now + seconds`. No code changed.
+* **:195 deep documents** - every product thread that can hold a parsed document is made by `car_machine::stack`
+  (`try_spawn_deep(name, body)` where the thread had a name or an error path, `spawn_deep` where it had neither):
+  car-bin roles.rs (the MCP server's start with Codex), car-engine launches.rs (`launch`), car-watcher demo.rs
+  (`demo-look`, `demo`) and api.rs (the detached cards' completion), and car-adv's autocheck (`codex-auto-resume-autocheck`),
+  codex/headless (`car-headless`), control/fleet (`car-fleet-access`), courier/api (`local-api` and each connection's),
+  courier/resident (`telegram`), engine/anchor (`car-anchor`, was unnamed), engine/fleet (`car-fleet`), engine/updatecheck
+  (`car-update-check`, was unnamed), engine/wake (`wake-timer`), hook/handler (`stop-hook`), measure_held
+  (`car-measure-mqp`), report/flow (`compat-report`), surfaces (`account-switch`). The ones left on std's stack move
+  bytes or wait (relays, a child's pipes, deadline timers, a late child's wait) and are each named, with the count, in
+  `tests/test_rust_deep_threads.py` (it scans both workspaces' product sources; a new ordinary thread fails it). Proof:
+  `tests/rustdiff/diffs_deep_threads.py` (DeepDocumentOnTheHookThread: 15 `handler.main` inputs, arrays, objects and a stop
+  with a deep extra key, 2,000 to 16,500 levels, through the advhook example): on the old code the example died with
+  "thread 'stop-hook' has overflowed its stack" (0xC00000FD); now code 0 and nothing written, as the tag. **For
+  portfixa / the integration**: the hunks in courier/api.rs, engine/updatecheck.rs (thread_start only) and hook/handler.rs
+  are re-indented by rustfmt around the thread start; portfixa edits courier/api.rs (a4) and updatecheck.rs (a2) - keep
+  both sides' changes, and the starts as `car_machine::stack::try_spawn_deep` (test_rust_deep_threads says which).
+* **:138 a failed migration's Undo - NOT DONE in this seat** (the budget went to b6, b2 and :195; nothing of it is
+  half-written). What the reference does, found here: v0.6.26's own update never puts a version back (a failed setup
+  ends "Nothing was removed"); its one put-back of the *state* for an older version is the bootstrap's pick
+  (`scripts/bootstrap.ps1` `Convert-StateForOlder`): the installed, newer engine's `downgrade-state --to <3|4>
+  --stop-watcher` before the older installer runs, a copy of the state kept beside it, the answer read from its one
+  `downgrade:` line (`converted ...`, `nothing`, `watcher-running` = refused, else `failed` = the watcher started again
+  and nothing installed), the target's schema from `$StateSchemaSince` (`@('0.6.16-beta', 5), @('0.6.15', 4),
+  @('0.6.15-beta', 5), @('0.6.11-beta', 4), @('0.6.0', 3)`, read by `Get-SinceValue`). What is left, exactly:
+  1. build/rust_install/install.ps1 `Undo-Migration`: after `Wait-WatcherEnded` is true and before the trees change
+     places, read the Python version from the tree aside (`Get-AppVersion -Root <the $Moved entry whose .to is $AppDir>.from`),
+     its schema from a copy of `$StateSchemaSince` / `Get-SinceValue`; where it is below 5, run the new core (still at
+     `$Core`) `downgrade-state --to <schema>` (car-bin cli.rs `cmd_downgrade_state`, `--to {2,3,4}`), read its line as
+     Convert-StateForOlder does, and where it is `failed` keep the Rust version (`Complete-Migration`, 'kept-new'), as a
+     put-back that would leave a Python version refusing its state (exit 4) leaves neither working. The advanced state's
+     form (`$AdvancedFormSince` in bootstrap.ps1) the same way for an advanced Python version.
+  2. `--edition-from`: the Rust `install --edition-from` (car-bin cli.rs:1559) only logs the change and forgets
+     `config\edition-left.txt` (`forget_edition_left`), as v0.6.26's does; the Python version's own `setup --keep-state`
+     that Undo already runs forgets it again, so nothing more is undone there unless the advanced setup turned features
+     off (car-adv's edition entry, S7.3d's) - check that seat's `install --edition-from standard` and put back
+     config\advanced from a copy taken before the Rust setup where it changes it.
+  3. Proof: install_double.py's `downgrade-state` (or the real core through CODEX_AUTO_RESUME_TEST_CORE) on a
+     v0.6.10-shaped home (schema 3, one pending row) in a test of its own beside test_review9_install (its
+     `setup-fails-after` wrapper): after the failed migration `PRAGMA user_version` is 3, the row is there, a copy is
+     beside it, and the put-back watcher starts (not exit 4). Mutation: skip the downgrade; the test must fail.
+
+### b2: the host ends once its program is moved aside or replaced (AUDIT :136)
+
+The reference's rule is the install double's host (`tests/install_double.py` `watch --flavour rust`, `own_image`): the
+file at the path the host was started from, as (volume, file index); once nothing is there or another file is, it ends
+as on its stop event. gui/HostPump.cs `HostImage.Identity(path)` = CreateFileW(FILE_READ_ATTRIBUTES, share read, write
+and delete, BACKUP_SEMANTICS) + GetFileInformationByHandle -> "<volume serial>:<64-bit index>", null where nothing opens
+(os.stat's st_dev/st_ino, None); the pump looks before every pull (at most 250 ms apart: at least four times a second,
+the contract asks one), and the first time it differs it says one launcher.log line ("watcher host: <image> was moved
+aside or replaced; stopping as on the stop event", HostMain's `Note`) and calls `HostCore.Stop()` (car_stop, the stop
+event's signal: the turn in progress is finished first), then pulls on until "ended". No switch, no constant array
+(S6.3d's rule); `HostPump(IntPtr)` stays for the probes. tests/test_host_shell.py ProcessTests:
+`test_the_host_ends_once_its_program_is_moved_aside_or_replaced` (app\ renamed to app.old-<stamp>; the exe renamed and
+another file written in its place: exit 0, "stop requested; watcher exiting", the launcher line, and the reference's
+Python watcher takes the mutex next) and `test_a_host_whose_program_stays_runs_on` (3 s, still running, no line).
+
+### b5: verified
+
+* :250 closed: gui/HostSurfaces.cs makes one TrayIcon and posts `tray_started` (Integration 10).
+* :260 / :272 closed: `advref.run` and `popen` start the reference through `reference.command` / `script_command`, i.e.
+  `--reference-python` (bundled 3.14.10 by default; tests/rustdiff/README "Routed").
+* :295 still true and not this seat's: `Runtime.claim` (P11) is not forwarded by the advanced proxy; the files wait for the
+  integrated host (advproxy/ledger.py RUN_WAITS, S7.3d).
+
+### Mutation checks
+
+Each rule broken alone, the file put back byte for byte (scratchpad `car-v0627-portfixb-mutate.py` for the Rust ones,
+the harness rebuilt each time; the others by reverse-applying the fix):
+
+| Rule broken | Caught by |
+|---|---|
+| languages: the empty pieces kept (the filter always true) | WindowsPreferredDiff (rc 1) |
+| languages: the written size ignored (`end = buffer.len()`) | WindowsPreferredDiff |
+| languages: a failed second call read anyway | WindowsPreferredDiff |
+| b6 wiring: the engine's `windows_languages` back to `Box::new(Vec::new)` | test_rust_windows_languages (2 failures) |
+| realpath: the absolute path where the reference raises | ResolveRaisesDiff |
+| realpath: every OSError read as FileNotFoundError | ResolveRaisesDiff |
+| b1: no profile-folder fallback (the old code) | car-bin tests/table.rs (`".codex-auto-resume"`) |
+| b4: the message, not the class (the old code) | car-watcher tests/watcher_api.rs (the four messages) |
+| :195: the stop hook on std's stack (the old code) | DeepDocumentOnTheHookThread ("thread 'stop-hook' has overflowed its stack") |
+| b2: the image never looked at (`startedAs != null` returns) | test_host_shell, both sub-tests (the host never ends) |
+
+### Checks
+
+(filled in when the last checks end)
+
+### For the next seats
+
+* **S7.3d2 / the integration**: car-adv `surfaces::World.windows_languages` -> `car_platform::languages::preferred_ui_languages`
+  (`pub fn preferred_ui_languages() -> Vec<String>`; the algorithm `pub fn preferred_from(ask: Ask) -> Vec<String>`), then
+  widen tests/test_rust_windows_languages.py's `CRATES` to advanced/rust. Merging with portfixa: courier/api.rs,
+  engine/updatecheck.rs (`thread_start` only) and hook/handler.rs carry this seat's thread starts (rustfmt re-indented the
+  bodies); keep both sides, and the starts deep (test_rust_deep_threads names any ordinary one).
+* **P5 / the next installer seat**: b3 :138, exactly as written above.
+* **The main session**: the host's bytes changed (`CodexAutoResume.exe` 135a0d154dc5..., standard and advanced window
+  unchanged: b01ffeb481e4..., 8fe63b74ae07...); test_screenshots / test_motion_fidelity / test_install_motion stay as they
+  were (stale pictures, not ours).
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_portfixb.py --reference v0.6.26` (the followed files' `git diff
+  --stat`, then the three diffs, the two guards, test_host_shell and the two Rust tests).
