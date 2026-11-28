@@ -1859,4 +1859,23 @@ mod tests {
                 && measuring.evidence_dir.is_none()
         );
     }
+
+    #[test]
+    fn mws_chain_names_the_installations_measurement_program_and_starts_nothing_without_it() {
+        use crate::codex::wmi_escape::{Chain, Facts, ROLE_PROGRAM, Route};
+        let base = std::env::temp_dir().join(format!("car-mw-chain-{}", std::process::id()));
+        let app = base.join("app");
+        std::fs::create_dir_all(app.join("bin")).unwrap();
+        assert_eq!(role_program(&app), app.join("bin").join(ROLE_PROGRAM));
+        let mut chain = SystemChain::new(&app);
+        assert_eq!(chain.route(), Route::Role);
+        assert_eq!(chain.launcher(), None);
+        assert_eq!(
+            crate::codex::wmi_escape::probe(&mut chain, "").unwrap(),
+            Facts::default()
+        );
+        std::fs::write(app.join("bin").join(ROLE_PROGRAM), b"").unwrap();
+        assert!(chain.launcher().unwrap().ends_with(ROLE_PROGRAM));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

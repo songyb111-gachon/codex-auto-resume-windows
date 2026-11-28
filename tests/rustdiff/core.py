@@ -72,8 +72,9 @@ def build_rest() -> None:
                         "--manifest-path", str(advanced)],
                        env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
         # S7.3d: the advanced core itself (car-adv-bin's codex-auto-resume.exe), whose roles diffs_advroles runs.
+        # Seat mwhelper: and its windowless measurement program (MW's helper and heartbeat), which diffs_advmw runs.
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv-bin", "--bin", "codex-auto-resume",
-                        "--manifest-path", str(advanced)],
+                        "--bin", "codex-auto-resume-measure", "--manifest-path", str(advanced)],
                        env=environment, check=True, creationflags=NO_WINDOW, timeout=3600)
 
 

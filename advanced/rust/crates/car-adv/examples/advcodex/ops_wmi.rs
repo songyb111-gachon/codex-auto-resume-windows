@@ -334,6 +334,21 @@ pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
             Ok(Value::Array(log))
         }
         "wm.role" => role_of(arg(args, 0), arg(args, 1)),
+        // The one live chain, as the reference's own opt-in test (`CODEX_AR_LIVE_WMI=1`) runs `probe()`: the product's
+        // SystemChain over the program the build made. Refused unless the variable says so.
+        "wm.live_probe" => {
+            if std::env::var("CODEX_AR_LIVE_WMI").as_deref() != Ok("1") {
+                return Err(Failure::new("LiveRefused"));
+            }
+            let program = text(arg(args, 0))?;
+            let mut chain = car_adv::product::measuring::SystemChain::with_program(
+                std::path::Path::new(&program),
+            );
+            match wmi_escape::probe(&mut chain, "") {
+                Ok(facts) => Ok(object([("facts", facts_value(&facts))])),
+                Err(Raised(class)) => Ok(object([("raised", class.into())])),
+            }
+        }
         "wm.role_constants" => Ok(Value::Array(vec![
             wmi_escape::ROLE_PROGRAM.into(),
             wmi_escape::HELPER_ROLE.into(),
