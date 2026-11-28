@@ -78,12 +78,10 @@ impl DemoLook {
         let stop = Arc::new(AtomicBool::new(false));
         let ended = Arc::clone(&stop);
         let name = name.to_owned();
-        let thread = std::thread::Builder::new()
-            .name("demo-look".into())
-            .spawn(move || {
-                crate::fail::quietly(|| look(&name, &ended, &events, &settings, &log, &probe));
-            })
-            .ok();
+        let thread = car_machine::stack::try_spawn_deep("demo-look", move || {
+            crate::fail::quietly(|| look(&name, &ended, &events, &settings, &log, &probe));
+        })
+        .ok();
         DemoLook { stop, thread }
     }
 
@@ -146,21 +144,19 @@ fn demo(events: &Arc<Events>, settings: &Arc<std::sync::Mutex<Map>>, log: &Log, 
     let settings = Arc::clone(settings);
     let log = Arc::clone(log);
     let probe = Arc::clone(probe);
-    let _ = std::thread::Builder::new()
-        .name("demo".into())
-        .spawn(move || {
-            let values = Value::Object(
-                settings
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner)
-                    .clone(),
-            );
-            if let Err(failed) =
-                crate::fail::guarded(|| show(&events, &values, crate::clock::wall(), &*probe))
-            {
-                log(&format!("demo card not shown ({})", failed.class));
-            }
-        });
+    let _ = car_machine::stack::try_spawn_deep("demo", move || {
+        let values = Value::Object(
+            settings
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
+        );
+        if let Err(failed) =
+            crate::fail::guarded(|| show(&events, &values, crate::clock::wall(), &*probe))
+        {
+            log(&format!("demo card not shown ({})", failed.class));
+        }
+    });
 }
 
 #[cfg(test)]

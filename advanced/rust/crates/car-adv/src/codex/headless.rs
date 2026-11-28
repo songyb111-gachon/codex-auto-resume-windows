@@ -403,9 +403,9 @@ impl Follower {
             });
         }
         let follower = Arc::clone(self);
-        let worker = std::thread::Builder::new()
-            .name("car-headless".into())
-            .spawn(move || follower.follow(session, run));
+        let worker = car_machine::stack::try_spawn_deep("car-headless", move || {
+            follower.follow(session, run)
+        });
         if worker.is_err() {
             self.held().run = None;
         }

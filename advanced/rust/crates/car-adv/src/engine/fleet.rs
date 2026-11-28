@@ -833,9 +833,7 @@ pub struct Worker(pub Box<dyn Fn() -> bool + Send + Sync>);
 
 /// The product's spawn: a daemon thread named `car-fleet`.
 pub fn thread_spawn(run: Box<dyn FnOnce() + Send>) -> Result<Worker, Raised> {
-    let handle = std::thread::Builder::new()
-        .name("car-fleet".into())
-        .spawn(run)
+    let handle = car_machine::stack::try_spawn_deep("car-fleet", run)
         .map_err(|_| Raised::new("RuntimeError"))?;
     let handle = Arc::new(handle);
     Ok(Worker(Box::new(move || !handle.is_finished())))

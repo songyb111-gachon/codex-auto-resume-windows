@@ -388,7 +388,7 @@ impl Watcher {
                 // The stack's `stop`: what it never took ends as the toast, off this thread (`_complete(notice, False)`).
                 let waiting = self.events.detach_cards();
                 if !waiting.is_empty() {
-                    std::thread::spawn(move || {
+                    car_machine::stack::spawn_deep(move || {
                         for notice in waiting {
                             crate::notices::complete(&notice, &Value::Bool(false));
                         }

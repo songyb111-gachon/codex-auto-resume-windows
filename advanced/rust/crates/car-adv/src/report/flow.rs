@@ -787,9 +787,7 @@ impl Flow {
             *locked(&taken2.0) = true;
             taken2.1.notify_all();
         };
-        let started = std::thread::Builder::new()
-            .name("compat-report".to_owned())
-            .spawn(run);
+        let started = car_machine::stack::try_spawn_deep("compat-report", run);
         if started.is_err() {
             let mut inner = locked(&self.inner);
             inner.jobs.retain(|(each, _)| *each != job);

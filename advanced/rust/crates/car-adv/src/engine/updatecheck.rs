@@ -493,8 +493,7 @@ pub fn managed_policy() -> Result<Value, Raised> {
 
 /// The product's start: a daemon thread.
 pub fn thread_start(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
-    std::thread::Builder::new()
-        .spawn(target)
+    car_machine::stack::try_spawn_deep("car-update-check", target)
         .map(|_| ())
         .map_err(|_| Raised::new("RuntimeError"))
 }

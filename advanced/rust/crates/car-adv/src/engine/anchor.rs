@@ -2534,8 +2534,7 @@ pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64)
 
 /// The product's begin: a daemon thread.
 pub fn thread_begin(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
-    std::thread::Builder::new()
-        .spawn(target)
+    car_machine::stack::try_spawn_deep("car-anchor", target)
         .map(|_| ())
         .map_err(|_| Raised::new("RuntimeError"))
 }

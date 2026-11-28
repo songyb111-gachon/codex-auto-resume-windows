@@ -279,10 +279,7 @@ impl World {
             restart_busy: Arc::new(|_| vec![crate::codex::restart::UNKNOWN]),
             restart_run: Arc::new(|_| (crate::codex::restart::FAILED, None)),
             spawn: Arc::new(|job| {
-                std::thread::Builder::new()
-                    .name("account-switch".into())
-                    .spawn(job)
-                    .is_ok()
+                car_machine::stack::try_spawn_deep("account-switch", job).is_ok()
             }),
             windows_languages: Arc::new(Vec::new),
             accounts_add: Arc::new(|_, _| Ok(None)),
