@@ -24,6 +24,13 @@ path = "src/bin/setup.rs"
 name = "codex-auto-resume-hook"
 path = "src/bin/hook.rs"
 
+# MW's helper and heartbeat (codex/wmi_escape.py's `_helper_main` and `_heartbeat_main`, seat mwhelper), for app\bin\
+# beside the core: the windowless program car-adv's SystemChain starts where v0.6.26 started pythonw on its bootstrap. GUI
+# subsystem, as pythonw is, so neither the helper nor the WMI-started heartbeat has a console. Advanced only.
+[[bin]]
+name = "codex-auto-resume-measure"
+path = "src/bin/measure.rs"
+
 [dependencies]
 car-adv = { path = "../car-adv" }
 car-bin = { path = "../../../../rust/crates/car-bin" }

@@ -363,30 +363,52 @@ pub fn facts_value(facts: &crate::codex::wmi_escape::Facts) -> Value {
 }
 
 /// `_kernel()` and the process calls MW's chain makes, on this PC: car-platform's kernel calls, the helper started
-/// through the guarded starter (windowless, with the chain's flags), `startup.python_launcher()` of the installation.
+/// through the guarded starter (windowless, with the chain's flags). The Rust route (seat mwhelper): where the
+/// reference started `startup.python_launcher()`'s pythonw on its bootstrap, this starts the installation's own
+/// windowless measurement program ([`role_program`]: `<app>\bin\codex-auto-resume-measure.exe`) on its `helper` role,
+/// and the helper starts the same program's `heartbeat` through WMI; where the program is not there, nothing is started
+/// (MW: not started), as the reference where no windowless interpreter is.
 pub struct SystemChain {
-    project_root: PathBuf,
+    program: PathBuf,
     children: BTreeMap<i64, std::process::Child>,
+}
+
+/// The installation's windowless measurement program: `<project_root>\bin\codex-auto-resume-measure.exe`, beside the
+/// core (PLAN 1.7).
+pub fn role_program(project_root: &Path) -> PathBuf {
+    project_root
+        .join("bin")
+        .join(crate::codex::wmi_escape::ROLE_PROGRAM)
 }
 
 impl SystemChain {
     pub fn new(project_root: &Path) -> SystemChain {
+        SystemChain::with_program(&role_program(project_root))
+    }
+
+    /// The chain over a named program (the opt-in live proof's: the one the build made).
+    pub fn with_program(program: &Path) -> SystemChain {
         SystemChain {
-            project_root: project_root.to_path_buf(),
+            program: program.to_path_buf(),
             children: BTreeMap::new(),
         }
     }
 }
 
 impl crate::codex::wmi_escape::Chain for SystemChain {
+    fn route(&self) -> crate::codex::wmi_escape::Route {
+        crate::codex::wmi_escape::Route::Role
+    }
     fn windows(&self) -> bool {
         cfg!(windows)
     }
     fn launcher(&mut self) -> Option<String> {
-        let host = car_control::host::SystemHost::new(&self.project_root.to_string_lossy());
-        car_control::host::Host::python_launcher(&host)
-            .ok()
-            .map(|path| path.to_string_lossy().into_owned())
+        if !self.program.is_file() {
+            return None;
+        }
+        Some(car_platform::paths::realpath(
+            &self.program.to_string_lossy(),
+        ))
     }
     fn make_workdir(&mut self, prefix: &str) -> Result<String, crate::codex::wmi_escape::Raised> {
         crate::autocheck::mkdtemp(prefix)
@@ -483,6 +505,95 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
     }
     fn remove(&mut self, directory: &str) {
         let _ = std::fs::remove_dir_all(directory);
+    }
+}
+
+/// What MW's helper and heartbeat ask of this PC (`wmi_escape::RoleHands`): car-platform's `pwsh::run` (the in-box
+/// PowerShell, `CREATE_NO_WINDOW`, the values beside the script) and `kernel::process_context`, `os.replace` as
+/// CPython makes it (car-platform `files::replace`), and this process's id. Only the measurement program's roles use
+/// it, inside the chain a person's MW run starts.
+pub struct SystemRoleHands;
+
+impl crate::codex::wmi_escape::RoleHands for SystemRoleHands {
+    fn pwsh_run(
+        &mut self,
+        script: &str,
+        values: &[(String, String)],
+        timeout: f64,
+    ) -> Result<i32, crate::codex::wmi_escape::Raised> {
+        use car_platform::pwsh::RunError;
+        use car_platform::spawn::SpawnError;
+        let borrowed: Vec<(&str, Option<&str>)> = values
+            .iter()
+            .map(|(name, value)| (name.as_str(), Some(value.as_str())))
+            .collect();
+        let timeout = if timeout.is_finite() && timeout > 0.0 {
+            std::time::Duration::from_secs_f64(timeout)
+        } else {
+            std::time::Duration::ZERO
+        };
+        car_platform::pwsh::run(
+            &car_platform::spawn::SystemStarter,
+            script,
+            &borrowed,
+            timeout,
+        )
+        .map_err(|error| {
+            crate::codex::wmi_escape::Raised(match error {
+                RunError::PowerShell(_) => "PowerShellError",
+                RunError::Spawn(SpawnError::Timeout) => "TimeoutExpired",
+                RunError::Spawn(SpawnError::Os(_)) => "OSError",
+            })
+        })
+    }
+    fn sleep(&mut self, seconds: f64) {
+        if seconds.is_finite() && seconds > 0.0 {
+            std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
+        }
+    }
+    fn process_context(&mut self) -> (Option<bool>, Option<bool>) {
+        let found = car_platform::kernel::process_context();
+        (found.in_job, found.kill_on_close)
+    }
+    fn pid(&mut self) -> i64 {
+        i64::from(std::process::id())
+    }
+    fn write_text(
+        &mut self,
+        path: &str,
+        text: &str,
+    ) -> Result<(), crate::codex::wmi_escape::Raised> {
+        role_write_text(path, text)
+    }
+    fn replace(&mut self, from: &str, to: &str) -> Result<(), crate::codex::wmi_escape::Raised> {
+        role_replace(from, to)
+    }
+}
+
+/// The heartbeat's `open(path, "w", encoding="utf-8")` and `json.dump`: the text written whole (a record has no newline
+/// for text mode to change), or the OSError subclass Python raises.
+pub fn role_write_text(path: &str, text: &str) -> Result<(), crate::codex::wmi_escape::Raised> {
+    std::fs::write(path, text.as_bytes())
+        .map_err(|error| crate::codex::wmi_escape::Raised(crate::evidence::os_class(&error)))
+}
+
+/// The heartbeat's `os.replace(temporary, out_path)`: MoveFileExW(MOVEFILE_REPLACE_EXISTING) alone, as CPython.
+pub fn role_replace(from: &str, to: &str) -> Result<(), crate::codex::wmi_escape::Raised> {
+    car_platform::files::replace(Path::new(from), Path::new(to))
+        .map_err(|error| crate::codex::wmi_escape::Raised(crate::evidence::os_class(&error)))
+}
+
+/// The measurement program's whole run (car-adv-bin's `codex-auto-resume-measure.exe`): its arguments after its name,
+/// `wmi_escape::role` over [`SystemRoleHands`], the exit code. An argument that is not Unicode cannot come from the
+/// chain (it builds every word from Rust strings) and ends the run as a missing one does.
+pub fn measure_program_main(arguments: Vec<std::ffi::OsString>) -> i32 {
+    let words: Option<Vec<String>> = arguments
+        .into_iter()
+        .map(|each| each.into_string().ok())
+        .collect();
+    match words {
+        Some(words) => crate::codex::wmi_escape::role(&mut SystemRoleHands, &words),
+        None => crate::codex::wmi_escape::ROLE_RAISED,
     }
 }
 

@@ -1,6 +1,9 @@
 //! `codex/wmi_escape`'s ops (seat adv72d): `wm.probe` (the chain over a scripted stand-in that logs every effect in the
 //! reference fake's words: nothing is started, opened or written), `wm.helper` (what the helper would hand `pwsh.run`),
-//! `wm.env` (the argument variables `pwsh` would set), `wm.record` (the heartbeat's record) and `wm.constants`.
+//! `wm.env` (the argument variables `pwsh` would set), `wm.record` (the heartbeat's record) and `wm.constants`; and
+//! seat mwhelper's: `wm.probe_role` (the chain on the Rust route, the same stand-in), `wm.role` (the measurement
+//! program's dispatcher and helper over stand-in hands that log `pwsh.run` and the sleeps, the heartbeat writing for real
+//! in the case's scratch folder through the product's own file calls) and `wm.role_constants`.
 
 use car_adv::codex::wmi_escape::{self, Chain, Facts, Handle, Raised};
 use car_adv::jsonx::object;
@@ -12,6 +15,7 @@ use crate::{Context, Failure, Out, arg, text};
 struct Fake {
     script: Script,
     calls: Vec<Value>,
+    route: wmi_escape::Route,
 }
 
 impl Fake {
@@ -36,6 +40,9 @@ fn text_of(value: &Value) -> Option<String> {
 }
 
 impl Chain for Fake {
+    fn route(&self) -> wmi_escape::Route {
+        self.route
+    }
     fn windows(&self) -> bool {
         true
     }
@@ -170,12 +177,132 @@ fn env_of(values: &Value) -> Out {
     ))
 }
 
+/// The roles' hands: `pwsh.run` and the sleeps logged in the reference fake's words, `process_context` and the pid as
+/// the world says, the heartbeat's record written and replaced for real through the product's own calls.
+struct RoleFake {
+    script: Script,
+    log: Vec<Value>,
+    context: (Option<bool>, Option<bool>),
+    pid: i64,
+}
+
+fn maybe_bool(value: Option<&Value>) -> Option<bool> {
+    match value {
+        Some(Value::Bool(flag)) => Some(*flag),
+        _ => None,
+    }
+}
+
+impl wmi_escape::RoleHands for RoleFake {
+    fn pwsh_run(
+        &mut self,
+        script: &str,
+        values: &[(String, String)],
+        timeout: f64,
+    ) -> Result<i32, Raised> {
+        let mut map = Map::new();
+        for (name, value) in values {
+            map.insert(name.as_str().into(), value.as_str().into());
+        }
+        self.log.push(Value::Array(vec![
+            "pwsh".into(),
+            script.into(),
+            Value::Object(map),
+            timeout.into(),
+        ]));
+        match self.script.answer("pwsh", 0.into()) {
+            Err(_) => Err(Raised("PowerShellError")),
+            Ok(Value::Str(word)) if word.as_str() == Some("timeout") => {
+                Err(Raised("TimeoutExpired"))
+            }
+            Ok(code) => Ok(int_of(&code) as i32),
+        }
+    }
+    fn sleep(&mut self, seconds: f64) {
+        self.log
+            .push(Value::Array(vec!["sleep".into(), seconds.into()]));
+    }
+    fn process_context(&mut self) -> (Option<bool>, Option<bool>) {
+        self.context
+    }
+    fn pid(&mut self) -> i64 {
+        self.pid
+    }
+    fn write_text(&mut self, path: &str, text: &str) -> Result<(), Raised> {
+        car_adv::product::measuring::role_write_text(path, text)
+    }
+    fn replace(&mut self, from: &str, to: &str) -> Result<(), Raised> {
+        car_adv::product::measuring::role_replace(from, to)
+    }
+}
+
+/// `wm.role(arguments, world)`: [`wmi_escape::role`] over [`RoleFake`]; the code, the log, the heartbeat's own raised
+/// class where it was the role run, and the tokens the helper's command line quotes.
+fn role_of(arguments: &Value, world: &Value) -> Out {
+    let Value::Array(list) = arguments else {
+        return Err(crate::bad());
+    };
+    let words: Vec<String> = list.iter().filter_map(text_of).collect();
+    let world_map = match world {
+        Value::Object(map) => map.clone(),
+        _ => Map::new(),
+    };
+    let context = match world_map.get("context") {
+        Some(Value::Object(found)) => (
+            maybe_bool(found.get("in_job")),
+            maybe_bool(found.get("kill_on_close")),
+        ),
+        _ => (None, None),
+    };
+    let mut fake = RoleFake {
+        script: Script::new(world),
+        log: Vec::new(),
+        context,
+        pid: world_map.get("pid").map_or(0, int_of),
+    };
+    // The heartbeat's class is asked of `heartbeat_main` itself (the role answers only its code); the real program's
+    // dispatch of the word is held by diffs_advmw's program cases.
+    let (code, raised) = match (words.first().map(String::as_str), words.get(1)) {
+        (Some(wmi_escape::HEARTBEAT_ROLE), Some(path)) => {
+            match wmi_escape::heartbeat_main(&mut fake, path) {
+                Ok(()) => (wmi_escape::ROLE_DONE, Value::Null),
+                Err(Raised(class)) => (wmi_escape::ROLE_RAISED, class.into()),
+            }
+        }
+        _ => (wmi_escape::role(&mut fake, &words), Value::Null),
+    };
+    let mut out = vec![
+        ("code", Value::from(code)),
+        ("log", Value::Array(fake.log)),
+        ("raised", raised),
+    ];
+    if words.first().map(String::as_str) == Some(wmi_escape::HELPER_ROLE)
+        && let (Some(workdir), Some(program)) = (words.get(1), words.get(2))
+    {
+        out.push((
+            "tokens",
+            Value::Array(
+                wmi_escape::role_heartbeat_tokens(program, workdir)
+                    .into_iter()
+                    .map(Value::from)
+                    .collect(),
+            ),
+        ));
+    }
+    Ok(object(out))
+}
+
 pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
     match op {
-        "wm.probe" => {
+        "wm.probe" | "wm.probe_role" => {
             let mut fake = Fake {
                 script: Script::new(arg(args, 0)),
                 calls: Vec::new(),
+                route: if op == "wm.probe" {
+                    wmi_escape::Route::Python
+                } else {
+                    wmi_escape::Route::Role
+                },
             };
             let done = wmi_escape::probe(&mut fake, &text(arg(args, 1))?);
             let calls = Value::Array(std::mem::take(&mut fake.calls));
@@ -206,6 +333,16 @@ pub fn run(_context: &Context, op: &str, args: &[Value]) -> Out {
             }
             Ok(Value::Array(log))
         }
+        "wm.role" => role_of(arg(args, 0), arg(args, 1)),
+        "wm.role_constants" => Ok(Value::Array(vec![
+            wmi_escape::ROLE_PROGRAM.into(),
+            wmi_escape::HELPER_ROLE.into(),
+            wmi_escape::HEARTBEAT_ROLE.into(),
+            wmi_escape::HEARTBEAT_FILE.into(),
+            wmi_escape::TEMPORARY_SUFFIX.into(),
+            wmi_escape::ROLE_DONE.into(),
+            wmi_escape::ROLE_RAISED.into(),
+        ])),
         "wm.env" => env_of(arg(args, 0)),
         "wm.record" => Ok(Value::from(wmi_escape::heartbeat_record(
             int_of(arg(args, 0)),
