@@ -166,7 +166,10 @@ mod tests {
     fn this_pc_s_codex_home_is_never_believed() {
         for home in real_homes() {
             let said = Value::Str(home.to_string_lossy().as_ref().into());
-            assert!(admit(&said, Path::new("C:\\"), &real_homes()).is_err(), "{home:?}");
+            assert!(
+                admit(&said, Path::new("C:\\"), &real_homes()).is_err(),
+                "{home:?}"
+            );
         }
     }
 
