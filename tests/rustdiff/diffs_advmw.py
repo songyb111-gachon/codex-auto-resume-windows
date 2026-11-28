@@ -192,6 +192,18 @@ def tree(root: Path) -> dict:
     return found
 
 
+def open_sharing_delete(path: Path) -> int:
+    """A read handle on `path` that shares read, write and delete (as Rust's std opens a file): the caller closes it."""
+    create = ctypes.WinDLL("kernel32", use_last_error=True).CreateFileW
+    create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                       wintypes.DWORD, wintypes.HANDLE]
+    create.restype = wintypes.HANDLE
+    handle = create(str(path), 0x80000000, 0x7, None, 3, 0x80, None)      # GENERIC_READ, share all, OPEN_EXISTING
+    if not handle or handle == wintypes.HANDLE(-1).value:
+        raise OSError("not opened: %s" % path)
+    return handle
+
+
 def unlock(root: Path) -> None:
     for path in root.rglob("*"):
         try:
@@ -246,6 +258,10 @@ class MwRoleDiff(advcodex.AdvCodexDiff):
             "record-is-a-folder": {"heartbeat.json/": None},
             "tmp-is-a-folder": {"heartbeat.json.tmp/": None},
             "read-only-record": {"heartbeat.json!": "old"},
+            # A reader that shares delete holds the record open while it is replaced, as the Rust harness's own poll of
+            # it would: os.replace's MoveFileExW alone refuses (PermissionError); std's rename would retry with POSIX
+            # semantics and replace it.
+            "held-by-a-reader": {"heartbeat.json@": "old"},
         }
         cases = []
         contexts = [{}, {"in_job": False, "kill_on_close": False}, {"in_job": True, "kill_on_close": True},
@@ -261,7 +277,16 @@ class MwRoleDiff(advcodex.AdvCodexDiff):
             number += 1
             cases.append(("fresh", "%d" % number, name, {"context": contexts[1], "pid": 7}))
 
+        held = []
+
+        def release():
+            while held:
+                _kernel().CloseHandle(held.pop())
+
+        self.addCleanup(release)
+
         def setup():
+            release()
             shutil.rmtree(root, ignore_errors=True) if not root.exists() else (unlock(root), shutil.rmtree(root))
             for layout, folder, name, _world in cases:
                 base = root / folder
@@ -271,6 +296,9 @@ class MwRoleDiff(advcodex.AdvCodexDiff):
                 for entry, content in layouts[layout].items():
                     if entry.endswith("/"):
                         (base / entry[:-1]).mkdir()
+                    elif entry.endswith("@"):
+                        (base / entry[:-1]).write_text(content, encoding="utf-8")
+                        held.append(open_sharing_delete(base / entry[:-1]))
                     elif entry.endswith("!"):
                         (base / entry[:-1]).write_text(content, encoding="utf-8")
                         os.chmod(base / entry[:-1], stat.S_IREAD)
@@ -283,10 +311,12 @@ class MwRoleDiff(advcodex.AdvCodexDiff):
         setup()
         want = ask_roles([["role", reference_argv(argv(folder, name)), world]
                           for _layout, folder, name, world in cases], profile)
+        release()
         want_files = tree(root)
         setup()
         got = advcodex.ask_rust({"world": {}, "cases": [["wm.role", argv(folder, name), world]
                                                         for _layout, folder, name, world in cases]}, profile)
+        release()
         got_files = tree(root)
         unlock(root)
         for index, (case, one, other) in enumerate(zip(cases, want, got)):
