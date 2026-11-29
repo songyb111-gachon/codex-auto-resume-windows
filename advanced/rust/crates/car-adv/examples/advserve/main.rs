@@ -30,6 +30,7 @@ mod ops_proxy4b4;
 mod ops_proxy5b;
 mod ops_proxy5b2;
 mod ops_proxy5f;
+mod ops_proxy5j;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -416,6 +417,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5b" => ops_proxy5b::call(line),
         // seat proxy5f: a shipped code's hook a test calls on the code (ops_proxy5f.rs)
         "p5f" => ops_proxy5f::call(line),
+        // seat proxy5j: car-adv's ledger and state on the test's own connection (ops_proxy5j.rs)
+        "p5j" => ops_proxy5j::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {

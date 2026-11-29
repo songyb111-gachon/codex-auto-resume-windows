@@ -16,6 +16,7 @@ import inspect
 import time
 
 from .pipe import PIPE, plain
+from . import proxy5j_ledger as _P5J
 
 # runtime._own: the optional hooks a code has only where its class defines them.
 OPTIONAL = ("bind", "rule_for", "taken", "carries", "not_taken", "holds", "watched_due", "words_sent",
@@ -133,6 +134,9 @@ class StateProxy(_Session):
 
         def call(*arguments, **keywords):
             import sqlite3
+            found = _P5J.state_on(self, name, arguments, keywords)           # seat proxy5j: car-adv's, on it
+            if found is not _P5J._UNSET:
+                return found
             if arguments and isinstance(arguments[0], sqlite3.Connection):
                 # A fixture writer on the test's own connection (`record_spend(connection, "main", ...)`): the
                 # reference's method, on that connection - the test's arrangement, not the subject.
@@ -553,8 +557,7 @@ class Runtime(_Session):
                      catalogs=str(self._catalogs.folder), view=arming.get("view") is not None,
                      measured=arming.get("measured") is not None, live=arming.get("live") is not None)
         self.arming = ArmingProxy(self)
-        from codex_auto_resume_advanced.ledger import ClaimLedger
-        self.ledger = ClaimLedger(self.state)
+        self.ledger = _P5J.LedgerProxy(self)          # seat proxy5j: car-adv's ClaimLedger on the connection handed
 
     # -------------------------------------------------------------- calls
     def _call(self, method, *arguments, view=None, **keywords):
@@ -673,8 +676,7 @@ class Runtime(_Session):
         inside its transaction) is asked which file it is - `PRAGMA database_list`, as the reference's `attach` asks
         it - and advserve runs car-adv's `Runtime::claim` on a connection of its own to that file (examples/advserve
         claim.rs): what it writes into the advanced file commits when it defers and is taken back when it holds."""
-        found = self._call("claim", _main_file(connection), record, now, sorted(plain(each) for each in carried))
-        return self._said(found)
+        return _P5J.claim(self, connection, record, now, carried)     # seat proxy5j: on the claim's own connection
 
     def run_measurement(self, measurement, thread=None, may_spend=False):
         """car-adv's (seat proxy4b3, proxy4b3_measure.py)."""

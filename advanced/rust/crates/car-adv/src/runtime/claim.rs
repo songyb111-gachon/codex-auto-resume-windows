@@ -1,6 +1,8 @@
 //! `Runtime.claim` (P11) and `Runtime.partition` (P12) (`runtime.py`).
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use car_machine::json::{Map, Value};
 use car_policy::plug::hands::workers;
@@ -23,6 +25,31 @@ fn connection_of(ledger: &mut dyn Ledger) -> Option<Connection> {
 
 /// One entry of `_acted` as words: (point, capability, word).
 pub type ActedEntry = (String, String, Option<String>);
+
+/// `self.ledger.claim(connection, record, now, acted, verified=..., unvouched=...)` where a test replaced the
+/// runtime's ledger's `claim` (`runtime.ledger.claim = holding_once`, test_advanced_subagent_told_at_send; a
+/// `patch.object(runtime.ledger, "claim", side_effect=...)`): the advanced proxy's test seam (seat proxy5j). The
+/// product installs none, and `claim` asks its own ledger.
+pub type ReplacedClaim =
+    dyn Fn(&Connection, &Value, f64, &Value, &Value, bool) -> crate::state::Result<Answer>;
+
+thread_local! {
+    static REPLACED_CLAIM: RefCell<Option<Rc<ReplacedClaim>>> = const { RefCell::new(None) };
+}
+
+/// `body` with the ledger's `claim` answered by `replaced` (the test seam above).
+pub fn with_replaced_claim<R>(replaced: Rc<ReplacedClaim>, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Rc<ReplacedClaim>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            REPLACED_CLAIM.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let before = REPLACED_CLAIM.with(|held| held.borrow_mut().replace(replaced));
+    let _restore = Restore(before);
+    body()
+}
 
 impl Runtime {
     /// `claim(connection, record, now, carried)`: P11 - the ledger, told which capabilities' answers this claim
@@ -110,18 +137,27 @@ impl Runtime {
                 .collect()
         };
         let unvouched = vouched.iter().any(|each| !carrying.contains(each));
+        let replaced = REPLACED_CLAIM.with(|held| held.borrow().clone());
         let answered = match &connection {
-            Some(connection) => self
-                .ledger()
-                .claim(
+            Some(connection) => match replaced {
+                Some(replaced) => replaced(
                     connection,
                     record,
                     now,
                     &Value::Object(acted_value.clone()),
                     &Value::Array(verified),
                     unvouched,
-                )
-                .map_err(|error| error.class()),
+                ),
+                None => self.ledger().claim(
+                    connection,
+                    record,
+                    now,
+                    &Value::Object(acted_value.clone()),
+                    &Value::Array(verified),
+                    unvouched,
+                ),
+            }
+            .map_err(|error| error.class()),
             None => Err("ProgrammingError"),
         };
         let held = match answered {

@@ -7,6 +7,9 @@
 //! `UnicodeEncodeError` - neither is an `sqlite3.Error`, so neither becomes the transaction's sentence - while a
 //! list or a dict is sqlite3's `ProgrammingError`, which is.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use car_machine::json::Value;
 use rusqlite::Connection;
 
@@ -36,21 +39,119 @@ fn checked(parameters: &[Value]) -> Result<()> {
     Ok(())
 }
 
+// ------------------------------------------------------------------ a connection run elsewhere (a test seam)
+
+/// What one statement run elsewhere gave back: its column names, its rows (values as `from_sql` reads them), the
+/// rows it changed and the last rowid inserted on that connection.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Ran {
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Value>>,
+    pub changes: u64,
+    pub rowid: i64,
+}
+
+/// A connection whose statements another runs - the advanced proxy's test seam (seat proxy5j): a test's own sqlite3
+/// connection in the test's process (core's claim's, a `sqlite3.connect` of its own), asked statement by statement,
+/// so car-adv's ledger and state read and write it inside the test's transaction. The product installs none, and
+/// every helper here then runs on `connection` itself.
+pub trait Elsewhere {
+    /// The statement run with `parameters` (already checked as Python checks them), stepped to its end.
+    fn run(&self, sql: &str, parameters: &[Value]) -> Result<Ran>;
+    /// Whether the connection is outside a transaction (`connection.is_autocommit()`; the reference reads
+    /// `getattr(connection, "in_transaction", True) is False`).
+    fn autocommit(&self) -> bool;
+}
+
+thread_local! {
+    /// The connections run elsewhere, by their SQLite handle, innermost last.
+    static ELSEWHERE: RefCell<Vec<(usize, Rc<dyn Elsewhere>)>> = const { RefCell::new(Vec::new()) };
+}
+
+fn handle_of(connection: &Connection) -> usize {
+    // SAFETY: the handle is only compared, never dereferenced or closed here.
+    unsafe { connection.handle() as usize }
+}
+
+/// `body` with every statement this module runs on `connection` (or on another `Connection` over its handle) run by
+/// `elsewhere` instead: the test seam above. Nothing of the product calls it.
+pub fn run_elsewhere<R>(
+    connection: &Connection,
+    elsewhere: Rc<dyn Elsewhere>,
+    body: impl FnOnce() -> R,
+) -> R {
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            ELSEWHERE.with(|all| {
+                all.borrow_mut().pop();
+            });
+        }
+    }
+    let key = handle_of(connection);
+    ELSEWHERE.with(|all| all.borrow_mut().push((key, elsewhere)));
+    let _leave = Leave;
+    body()
+}
+
+fn elsewhere(connection: &Connection) -> Option<Rc<dyn Elsewhere>> {
+    ELSEWHERE.with(|all| {
+        let all = all.borrow();
+        if all.is_empty() {
+            return None;
+        }
+        let key = handle_of(connection);
+        all.iter()
+            .rev()
+            .find(|(each, _)| *each == key)
+            .map(|(_, elsewhere)| elsewhere.clone())
+    })
+}
+
+/// `connection.is_autocommit()`, asked of the connection's other side where it runs elsewhere.
+pub fn autocommit(connection: &Connection) -> bool {
+    match elsewhere(connection) {
+        Some(elsewhere) => elsewhere.autocommit(),
+        None => connection.is_autocommit(),
+    }
+}
+
 /// `connection.execute(sql, parameters).rowcount`.
 pub fn exec(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<u64> {
     checked(parameters)?;
+    if let Some(elsewhere) = elsewhere(connection) {
+        return Ok(elsewhere.run(sql, parameters)?.changes);
+    }
     Ok(car_store::value::execute(connection, sql, parameters)?)
 }
 
 /// `connection.execute(sql, parameters).lastrowid` of an INSERT.
 pub fn insert(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<i64> {
-    exec(connection, sql, parameters)?;
+    checked(parameters)?;
+    if let Some(elsewhere) = elsewhere(connection) {
+        return Ok(elsewhere.run(sql, parameters)?.rowid);
+    }
+    car_store::value::execute(connection, sql, parameters)?;
     Ok(connection.last_insert_rowid())
 }
 
 /// `[dict(row) for row in connection.execute(sql, parameters)]`.
 pub fn all(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<Vec<Row>> {
     checked(parameters)?;
+    if let Some(elsewhere) = elsewhere(connection) {
+        let ran = elsewhere.run(sql, parameters)?;
+        return Ok(ran
+            .rows
+            .into_iter()
+            .map(|values| {
+                let mut row = Row::with_capacity(ran.columns.len());
+                for (name, value) in ran.columns.iter().zip(values) {
+                    row.insert(key(name), value);
+                }
+                row
+            })
+            .collect());
+    }
     Ok(car_store::value::rows(connection, sql, parameters)?)
 }
 
@@ -62,6 +163,9 @@ pub fn one(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<O
 /// Every row as its values in column order (a tuple row).
 pub fn tuples(connection: &Connection, sql: &str, parameters: &[Value]) -> Result<Vec<Vec<Value>>> {
     checked(parameters)?;
+    if let Some(elsewhere) = elsewhere(connection) {
+        return Ok(elsewhere.run(sql, parameters)?.rows);
+    }
     Ok(car_store::value::tuples(connection, sql, parameters)?)
 }
 
