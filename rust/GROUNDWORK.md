@@ -6474,3 +6474,113 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26`. Audit lines added (AUDIT-v0628.md):
 none - nothing odd of the reference was met; the differences found were the lane's (network_off) and the table's
 (courier.pythonorg).
+
+## Seat proxy5b3: the advanced proxy, completion part 5 continued again - the REST (branch `car-v0627-proxy5b`, 2026-11-29)
+
+From fddbebbfc (proxy5b2, GREEN 113). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **114 of 281** (+1: resident; network_off moved from the installed 3.14.7
+to the bundled 3.14.10). The owner's D8 decision (DECISIONS.md "Gate check 2 and the tag's edited tests") keeps
+python_deadlines, python_trickle, python_choice's picker part and courier_stream_headers retired: not worked on.
+
+### Step 1: the two loaded mail-time misses traced - the proxy's own time, not smtp::Timed (`676b73772`)
+
+* Method (scratchpad `car-v0627-proxy5b3-load.py` + `_runner.py`: each lane of mail_time and mail_tls_time in fresh
+  processes, every test timed, with advserve's start, the pipe's reads, getfqdn and the probe connection timed apart),
+  beside a build in a loop (`car-v0627-proxy5b3-buildloop.sh`: car-adv touched and rebuilt into a target folder of its
+  own on D:), while other seats built too.
+* The reference lane never missed a cut under that load: 0 of 26 runs of each test, the longest 1.9 s.
+* The Rust lane missed 3 of 8 - always the first proxied test of its process (mail_time's banner test; in a ledger run,
+  where each file has its own process, mail_tls_time's first one, the QUIT test - the two proxy5b2 saw fail). With
+  advserve started beforehand, car-adv's cut came at 0.98 to 1.02 s in every run under the same load: the time in all
+  (smtp::Timed's deadline) is the reference's. What the test's 3 s also timed, and no time in all did:
+  * advserve's own start at a test's first call: 1.6 to 3.7 s under load (16 MB exe). **`pipe.Pipe.warm`** starts it
+    and has a request of nothing (`close`, no sessions; not counted) answered as the edition's package loads
+    (`advproxy.patch`), before any test runs.
+  * the forwarder's `socket.getfqdn()` before the call (up to 1 s on a first lookup under load); smtplib asks it in
+    `SMTP.__init__` only once `connect` has read a 220. **car-adv's `smtp::open` now reads `wire.local_hostname()`
+    after the greeting** (a refusing or endless banner asks no name) - a port difference of order, fixed, with
+    smtp.rs's `the_name_is_asked_only_after_the_greeting` (fails before the fix: asked 1, wanted 0); advserve's
+    `AskedWire` asks the test's getfqdn then (`hostname`, once per call; proxy4b4_courier `_Asker`).
+* After: 10 of 10 runs of each lane under the build loop (Rust's longest 1.4 s), `ledger.py --run` of both files 5 of
+  5 GREEN under it. Trees without proxy5b's 07a7f5a55 (smtp::Timed) also miss for that older cause.
+
+### Step 2: network_off on the bundled 3.14.10 (`e0acaeaea`)
+
+* ledger.py `_pth_runtime`: for an INSTALLED file on an embeddable reference, both lanes run on a run-private copy of
+  the runtime folder (in the run's scratch folder) whose `python314._pth` adds the absolute `src` and `advanced/src` -
+  what PYTHONPATH gives an installed interpreter; the runtime's own folder is untouched, the lane guard as before, the
+  test not edited. An installed reference (`--reference-python system`) honours PYTHONPATH and runs as it is. proxy5b2's
+  `_twin` (`py -3.14`, an installed 3.14.7) is gone. test_advanced_resident joined INSTALLED (its NothingWhileOffTests'
+  second child imports the edition by PYTHONPATH).
+
+### Step 3: the resident (`b6a227133`) - test_advanced_resident GREEN, 32 of 32
+
+* `courier.resident.serve` forwarded (proxy5b3_resident `resident_serve`, advserve `p4b3` `resident.serve`): car-adv's
+  `serve` over the test's runtime, its server factory and sleep asked (`ServeAsker`), its `rounds`.
+* A `Roles`, `serve` or `courier.main --serve` handed no server runs **car-adv's own server**: ops_proxy4b3
+  `server_factory` - `api::start_on` on 127.0.0.1 alone at the port the test's runtime chose (as the reference's
+  `api.start` binds it), one asked for every network (`lan`) refused; it answers from `NoLayer` (every read and action
+  refuses) and `NoSecrets` (no token), as nothing can be asked from a server thread. `roles.server` (advserve
+  `resident.server`) is the test's object, or an `api.Running` of the reference's class made without its `__init__`
+  whose `server.server_address` is ("127.0.0.1", port) - a view, no handle: car-adv's `follow`/`close` close it.
+* `courier.main --serve` (ops_proxy5b2 `AskedWorld`, proxy5b_channels): the resident's mutex taken on the test's side
+  (its `mutex` seam, else the reference's `resident.mutex` - MutexTests' thread holds the same named mutex), its
+  `server=` asked, its `rounds`.
+* **car-adv test seams** (the product installs none): `courier::main::World::rounds` (default None, carried into
+  `serve`: the reference's `rounds` seam) and `courier::resident::Roles::server` (the reference's `roles.server`).
+* **A sleep that raises (`ff6b0546a`)**: car-adv's `serve` took a sleep that could not fail, so a test's raising
+  sleep was swallowed and the checks went on (mutation M5 hung the file instead of failing it). `serve`'s sleep now
+  answers Result: an Err closes the roles (the reference's `finally`) and `serve` answers Err, which `work` passes on
+  (main: EXIT_REFUSED, the reference's `except Exception`). **car-adv test seam `World::serve_sleep`** (default: the
+  product's `sleep`, which cannot fail); the forwarder raises the test's own exception again.
+* Kept edge, in no GREEN file: car-adv's own loopback server never answers a request from the test's layer or Secrets
+  (the GREEN tests only bind, reach and close it).
+
+### Not done (exactly what is left, in the brief's order)
+
+* 4: **telegram** (842 lines: `courier.telegram`'s Poller over the test's Bot opener and Layer, `registry.problems`),
+  **local_api** and **local_api_lan** (courier.api's Service and handler, courier.page, over the test's layer, Secrets
+  and clock, on the test's loopback port). They need car-adv's server threads to ask the test: an asked Layer and
+  backend whose questions are carried to the request's thread (a channel the advserve request loop pumps while the
+  test's `http.client` waits), or a server served on the request's thread for each of the test's connections. The
+  poller likewise runs on a thread of car-adv's own (proxy4b3 refuses a test's poller). Not started.
+* 5: **credentials** - `Secrets(registry, backend)` over an asked backend by target is easy (ops_proxy5b `Asked`), but
+  its Windows tests hand `WindowsCredentials(advapi32)` a ctypes stand-in (`pointer._obj`, `_CREDENTIAL`s): it needs
+  a seam in car-platform's credman (the standard workspace: check_rebuild holds every standard binary the same, so a
+  seam there must leave them byte for byte) whose CredWriteW / CredReadW / CredFree / CredDeleteW are asked, the
+  structures built on the test's side. Not started.
+
+### Mutation checks (scratchpad `car-v0627-proxy5b3-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 a Roles handed no server refused every server (car-adv's own loopback server never made) -> resident NOT GREEN
+* M2 `roles.server` never says what is served (`Roles::server` None) -> resident NOT GREEN
+* M3 `serve` never closes its roles on the way out -> resident NOT GREEN
+* M4 `main --serve` asks the short courier's mutex (`serve` false in AskedWorld's lock) -> resident NOT GREEN
+* M5 a watched local_api is served (`wanted`: Shadow as Armed) -> resident NOT GREEN (first run hung on the swallowed
+  sleep - the cause of `ff6b0546a`; after it, caught in its run)
+* M6 the test's server is never asked to close -> resident NOT GREEN
+* M7 the name read before the greeting (smtp::open as before step 1) -> smtp.rs `the_name_is_asked_only_after_the_greeting`
+  FAILED (asked 1, wanted 0); the advanced files catch it only under load
+* 7 of 7 caught; every source restored byte for byte (git status clean after each), advserve's debug build rebuilt (rc=0).
+
+### For later seats
+
+* A test's clock that bounds a call by a few seconds: advserve is started before the tests (`Pipe.warm`); time
+  nothing else of the proxy's inside the call (ask what the reference reads lazily - getfqdn - when car-adv reads it).
+* A test's child that finds the edition by PYTHONPATH: add the file to ledger.py `INSTALLED` (the ._pth copy).
+* A resident server a test does not hand: ops_proxy4b3 `server_factory` (loopback alone); its requests answer from
+  `NoLayer` until server threads can ask the test (local_api's need, above).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0   (at ff6b0546a)
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+check_rebuild, rediff_advproxy --build, rust/ fmt + deny, the four lane tests: running when this was written (the
+weekly limit near) - their results follow below, or are the next sitting's first step
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26`. Audit lines added (AUDIT-v0628.md):
+none - the loaded misses were the proxy's (advserve's start) and a port difference of order (the name before the
+greeting), fixed; nothing odd of the reference was met.
