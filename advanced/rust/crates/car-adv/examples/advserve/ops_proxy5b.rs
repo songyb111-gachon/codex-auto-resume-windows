@@ -219,6 +219,12 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             card_call(&method, line, &args)
         }
         each if each.starts_with("keep.") => keep_call(each, line, &args),
+        each if each.starts_with("channels.")
+            || each.starts_with("outbox.")
+            || each.starts_with("courier.") =>
+        {
+            crate::ops_proxy5b2::call(each, line, &args)
+        }
         other => Err(Fault::new("AttributeError", other)),
     }
 }

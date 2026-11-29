@@ -298,26 +298,27 @@ pub fn mail(
     };
     let (host, from, to) = (field("host"), field("from"), field("to"));
     let message = mime::flatten(&format!("{PRODUCT}: {event}"), &from, &to, text);
-    let mut kept: Option<smtp::Session> = None;
+    // `factory = smtp or _Clocked(whole)`: a test's smtplib stand-in (smtp::replaced), else the wire's byte session
+    let stand_in = smtp::stand_in();
+    let on_wire = smtp::OnWire { wire };
+    let factory: &dyn smtp::Factory = match &stand_in {
+        Some(found) => found.as_ref(),
+        None => &on_wire,
+    };
+    let mut server: Option<Box<dyn smtp::Client + '_>> = None;
     let done = (|| -> Result<(), smtp::Error> {
-        let session = if port == 465 {
-            smtp::open(wire, &host, 465, http::TIMEOUT, true)?
+        let server = if port == 465 {
+            server.insert(factory.open(&host, 465, http::TIMEOUT, true)?)
         } else {
-            let session = smtp::open(wire, &host, 587, http::TIMEOUT, false)?;
-            match session.starttls(wire, &host) {
-                Ok(session) => session,
-                Err((error, back)) => {
-                    kept = back;
-                    return Err(error);
-                }
-            }
+            let server = server.insert(factory.open(&host, 587, http::TIMEOUT, false)?);
+            server.starttls()?;
+            server
         };
-        let session = kept.insert(session);
-        session.login(&field("user"), &field("password"))?;
-        session.send_message(&from, &to, &message)
+        server.login(&field("user"), &field("password"))?;
+        server.send_message(&from, &to, &message)
     })();
-    if let Some(session) = kept {
-        session.quit();
+    if let Some(server) = server {
+        server.quit();
     }
     match done {
         Ok(()) => Ok("2xx"),

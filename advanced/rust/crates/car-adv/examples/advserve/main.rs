@@ -28,6 +28,7 @@ mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5b;
+mod ops_proxy5b2;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;

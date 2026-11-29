@@ -60,8 +60,9 @@ def _secrets_of(runtime, secrets):
     """`_secrets(runtime, secrets)`: the test's own, else its patch of keep.secrets_of, else an empty one here."""
     if secrets is not None:
         return secrets
+    import importlib
     from . import worlds
-    patched = worlds._patched(_module("courier.keep"), "secrets_of")
+    patched = worlds._patched(importlib.import_module(_PACKAGE + "courier.keep"), "secrets_of")
     if patched is None:
         return _EMPTY
     return patched(runtime.registry if runtime is not None else None)

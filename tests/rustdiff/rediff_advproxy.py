@@ -49,6 +49,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/courier/channels.py",
          "advanced/src/codex_auto_resume_advanced/courier/launch.py", "advanced/src/codex_auto_resume_advanced/courier/feed.py",
          "advanced/src/codex_auto_resume_advanced/engine/feed.py",
+         # seat proxy5b: the card, keep, the outbox, the courier's round and the credentials' error
+         "advanced/src/codex_auto_resume_advanced/control/courier.py",
+         "advanced/src/codex_auto_resume_advanced/courier/keep.py",
+         "advanced/src/codex_auto_resume_advanced/courier/outbox.py",
+         "advanced/src/codex_auto_resume_advanced/courier/__main__.py",
+         "advanced/src/codex_auto_resume_advanced/credentials.py",
          # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
          "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (

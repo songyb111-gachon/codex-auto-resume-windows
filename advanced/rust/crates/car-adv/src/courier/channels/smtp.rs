@@ -443,6 +443,121 @@ pub fn open(
     Ok(session)
 }
 
+// ------------------------------------------------------------------------------------------ smtplib's objects
+/// smtplib's `SMTP` / `SMTP_SSL` object as `channels.mail` drives it: STARTTLS, the sign-in, the one message, QUIT.
+pub trait Client {
+    /// `server.starttls(context=context)`.
+    fn starttls(&mut self) -> Result<(), Error>;
+    /// `server.login(user, password)`.
+    fn login(&mut self, user: &str, password: &str) -> Result<(), Error>;
+    /// `server.send_message(message)`: the message flattened (`mime::flatten`), from and to its own.
+    fn send_message(&mut self, from: &str, to: &str, message: &[u8]) -> Result<(), Error>;
+    /// `server.quit()`, whatever it raises swallowed.
+    fn quit(self: Box<Self>);
+}
+
+/// `factory.SMTP(host, port, timeout=)` / `factory.SMTP_SSL(host, port, timeout=, context=)`: `mail`'s `smtp=`.
+pub trait Factory {
+    fn open<'a>(
+        &'a self,
+        host: &str,
+        port: u16,
+        timeout: i64,
+        ssl: bool,
+    ) -> Result<Box<dyn Client + 'a>, Error>;
+}
+
+/// The byte session over a wire: smtplib's own objects (`_Clocked`'s), as `mail` makes them by default.
+pub struct OnWire<'a> {
+    pub wire: &'a dyn Wire,
+}
+
+struct WireClient<'a> {
+    wire: &'a dyn Wire,
+    host: String,
+    session: Option<Session>,
+}
+
+impl Factory for OnWire<'_> {
+    fn open<'a>(
+        &'a self,
+        host: &str,
+        port: u16,
+        timeout: i64,
+        ssl: bool,
+    ) -> Result<Box<dyn Client + 'a>, Error> {
+        let session = open(self.wire, host, port, timeout, ssl)?;
+        Ok(Box::new(WireClient {
+            wire: self.wire,
+            host: host.to_owned(),
+            session: Some(session),
+        }))
+    }
+}
+
+impl Client for WireClient<'_> {
+    fn starttls(&mut self) -> Result<(), Error> {
+        let Some(session) = self.session.take() else {
+            return Err(Error::Smtp);
+        };
+        match session.starttls(self.wire, &self.host) {
+            Ok(session) => {
+                self.session = Some(session);
+                Ok(())
+            }
+            // a failed handshake leaves no session to QUIT (smtplib's socket went with it)
+            Err((error, back)) => {
+                self.session = back;
+                Err(error)
+            }
+        }
+    }
+
+    fn login(&mut self, user: &str, password: &str) -> Result<(), Error> {
+        self.session
+            .as_mut()
+            .ok_or(Error::Smtp)?
+            .login(user, password)
+    }
+
+    fn send_message(&mut self, from: &str, to: &str, message: &[u8]) -> Result<(), Error> {
+        self.session
+            .as_mut()
+            .ok_or(Error::Smtp)?
+            .send_message(from, to, message)
+    }
+
+    fn quit(self: Box<Self>) {
+        if let Some(session) = self.session {
+            session.quit();
+        }
+    }
+}
+
+thread_local! {
+    /// A test's smtplib stand-in for the calls on this thread (`replaced`); the product installs none.
+    static REPLACED: std::cell::RefCell<Option<std::rc::Rc<dyn Factory>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Test seam (the product installs none): `body` run with `factory` as `mail`'s smtplib - a test's `smtp=` stand-in,
+/// asked at the session's level (connect, STARTTLS, sign-in, the message, QUIT) in place of the wire's byte session.
+pub fn replaced<R>(factory: std::rc::Rc<dyn Factory>, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<std::rc::Rc<dyn Factory>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            REPLACED.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let _restore = Restore(REPLACED.with(|held| held.borrow_mut().replace(factory)));
+    body()
+}
+
+/// The stand-in `replaced` holds on this thread, if any.
+pub fn stand_in() -> Option<std::rc::Rc<dyn Factory>> {
+    REPLACED.with(|held| held.borrow().clone())
+}
+
 // ------------------------------------------------------------------------------------------ the system's wire
 /// A TCP wire: every socket held by the time in all (`http._Whole(MAIL_SECONDS)`: when it is up, a read or a write
 /// waiting returns at once and every later one fails - the send ends as "timeout"), TLS by Schannel - or, for a test's

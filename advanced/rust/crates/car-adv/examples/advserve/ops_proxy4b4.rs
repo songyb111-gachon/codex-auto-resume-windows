@@ -79,7 +79,7 @@ fn number(value: &Value) -> Option<f64> {
     }
 }
 
-fn failure_value(failure: &Failure) -> Value {
+pub(crate) fn failure_value(failure: &Failure) -> Value {
     match failure {
         Failure::Failed { word, status } => object([
             ("failed", text(word)),
@@ -178,6 +178,18 @@ impl Opener for AskedOpener {
 /// The opener of a request a test handed none: the proxy never reaches the network (WinHTTP is car-adv's production
 /// opener, made by the courier's entry point alone).
 struct NoOpener;
+
+/// Seat proxy5b: the test's opener asked (`asker` the call's), for the courier's rounds (ops_proxy5b2.rs).
+pub(crate) fn asked_opener(asker: &Value) -> std::sync::Arc<dyn Opener> {
+    std::sync::Arc::new(AskedOpener {
+        asker: asker.clone(),
+    })
+}
+
+/// Seat proxy5b: no opener handed - refused, nothing reaches the network.
+pub(crate) fn no_opener() -> std::sync::Arc<dyn Opener> {
+    std::sync::Arc::new(NoOpener)
+}
 
 impl Opener for NoOpener {
     fn open(&self, _request: &Request, _most: usize) -> Result<Answer, Faulted> {

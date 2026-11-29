@@ -190,6 +190,9 @@ GREEN = {
     "test_advanced_courier_mail_tls_time.py": "proxy5b (car-adv's mail over the asked wire, the time in all the stream's own deadline from the call's start)",
     # proxy5b: the asked Secrets backend
     "test_advanced_courier_card.py": "proxy5b (control.courier and courier.keep car-adv's over the asked Secrets backend; start, run and the code asked)",
+    "test_advanced_courier_channels.py": "proxy5b (courier.channels lines/send/test/drain/pair, outbox and courier.main car-adv's: the asked Secrets, the asked opener, the smtplib stand-in asked at the session's level - car-adv's smtp::replaced)",
+    "test_advanced_courier_process.py": "proxy5b (courier.main and parse car-adv's over an asked World - the mutex, work as the test patched it; launch's spawn, argv and bootstrap are the Python bootstrap's, the reference's by the brief)",
+    "test_advanced_courier_start.py": "proxy5b (courier.main --check and parse car-adv's; the real command is the Python bootstrap's, run with -I)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -324,6 +327,7 @@ HANDED_NAMES = {
     "codex.lineage": {"Child"},
     # proxy5b: the class a test's Secrets raises, which car-adv's asked backend says back
     "credentials": {"SecretError"},
+    "courier.keep": {"NotSaved"},
 }
 
 
