@@ -455,7 +455,11 @@ impl Engine {
             return Ok(None);
         }
         // A look that could not be made is one that failed: the claim is handed back.
-        let problem = self.record_problem(record, app).unwrap_or(Some((
+        let looked = match self.record_problem_replaced.as_mut() {
+            Some(replaced) => replaced(record, app),
+            None => self.record_problem(record, app),
+        };
+        let problem = looked.unwrap_or(Some((
             RecordMove::Released,
             "submission_safe",
             "released_before_send",
@@ -469,6 +473,15 @@ impl Engine {
         self.log(Some(&thread), "plug_record_send_started", Value::Null);
         let words = Engine::record_words(record)?;
         Ok(Some((thread, words, self.now())))
+    }
+
+    /// `self._record_problem(record, app)` called by name (S4.2's scenario proxy): car-engine's own look.
+    pub fn record_problem_own(
+        &mut self,
+        record: &Map,
+        app: &Value,
+    ) -> Py<Option<(RecordMove, &'static str, &'static str)>> {
+        self.record_problem(record, app)
     }
 
     /// `_record_problem(record, app)`: the last look before the one send - (move, gate, reason) to tell, or None.

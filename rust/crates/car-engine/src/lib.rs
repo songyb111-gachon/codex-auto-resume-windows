@@ -148,6 +148,10 @@ pub struct Engine {
     pub(crate) skips_told: py::Kept<(String, String)>,
     pub(crate) passed_known: py::Kept<String>,
     pub(crate) seen_failed: Option<Value>,
+    /// A test seam (S4.2's scenario proxy, seat proxy5f2; the product sets none): the reference's private
+    /// `_record_problem(record, app)` as a test replaced it on the engine (`engine._record_problem = broken`),
+    /// asked in car-engine's own last look's place before the one send of a record of the plug's.
+    pub record_problem_replaced: Option<RecordProblem>,
     pub(crate) off_told: bool,
     pub(crate) passed_since: Option<f64>,
     pub(crate) unadmitted: HashMap<String, f64>,
@@ -292,6 +296,7 @@ impl Engine {
             pool: None,
             held_slot: None,
             pooling: false,
+            record_problem_replaced: None,
         }
     }
 
@@ -466,3 +471,11 @@ impl Engine {
             .collect())
     }
 }
+
+/// `_record_problem(record, app)` as a test replaced it: (move, gate, reason) to tell, None to send, Err its raise.
+pub type RecordProblem = Box<
+    dyn FnMut(
+        &Map,
+        &Value,
+    ) -> Py<Option<(car_policy::plug::RecordMove, &'static str, &'static str)>>,
+>;

@@ -1074,6 +1074,10 @@ fn sync(engine: &mut Engine, given: &Map) {
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
     }
+    // seat proxy5f2: a test's replacement of the reference's `_record_problem` on the engine, asked in its place
+    if let Some(value) = given.get("record_problem") {
+        engine.record_problem_replaced = truthy(value).then(|| Box::new(asked_record_problem) as _);
+    }
     if let Some(value) = given.get("once_words") {
         // As `Engine::new` holds what it is handed: a panic inside is the exception at that call (caught.rs).
         engine.once_words = truthy(value).then(|| {
@@ -1211,6 +1215,11 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             let (a, b) = engine.caps(relaxed.as_deref());
             result(Ok(Value::Array(vec![whole(a), whole(b)])))
         }
+        "record_problem" => result(
+            engine
+                .record_problem_own(&row(args, 0), args.get(1).unwrap_or(&Value::Null))
+                .map(record_problem_value),
+        ),
         "clear_usage_cache" => {
             engine.clear_usage_cache();
             result(Ok(Value::Null))
@@ -1308,4 +1317,35 @@ pub fn line(line: &str) -> Option<(Value, Value)> {
     }
     let value = answer(&method, &request);
     Some((id, object([("ok", Value::Bool(true)), ("value", value)])))
+}
+
+/// (move, gate, reason) as the pipe carries it, or None.
+fn record_problem_value(found: Option<(car_policy::plug::RecordMove, &str, &str)>) -> Value {
+    found.map_or(Value::Null, |(movement, gate, reason)| {
+        Value::Array(vec![s(movement.as_str()), s(gate), s(reason)])
+    })
+}
+
+/// The test's `_record_problem(record, app)` (engineproxy `engine.record_problem`): what it answered, or its raise.
+#[allow(clippy::type_complexity)]
+fn asked_record_problem(
+    record: &Map,
+    app: &Value,
+) -> Py<Option<(car_policy::plug::RecordMove, &'static str, &'static str)>> {
+    let found = ask(
+        "engine.record_problem",
+        vec![Value::Object(record.clone()), app.clone()],
+    )?;
+    match found {
+        Value::Null => Ok(None),
+        Value::Array(parts) if parts.len() == 3 => {
+            let movement = text(&parts[0])
+                .and_then(car_policy::plug::RecordMove::parse)
+                .ok_or("TypeError")?;
+            let gate = class(text(&parts[1]).ok_or("TypeError")?);
+            let reason = class(text(&parts[2]).ok_or("TypeError")?);
+            Ok(Some((movement, gate, reason)))
+        }
+        _ => Err("TypeError"),
+    }
 }
