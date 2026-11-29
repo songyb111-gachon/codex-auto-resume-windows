@@ -362,6 +362,8 @@ class AccountSwitchDiff(AdvUsageDiff):
             "last damaged, intent after": accounts({"raw": "not sealed"}, {"at": NOW + 5, "from": "a", "to": "b"}),
             "intent under way": accounts(None, {"at": NOW + 5, "from": "a", "to": "b", "step": "swap", "tries": 0}),
             "intent damaged": accounts({"at": NOW - 60}, {"raw": "not sealed"}),
+            "intent at a float": accounts({"at": NOW - 60}, {"at": NOW + 5.0, "from": "a", "to": "b"}),
+            "intent at a bool": accounts(None, {"at": True, "from": "a", "to": "b"}),
             "intent says damaged": accounts(None, {"damaged": True, "at": NOW + 5}),
             "intent damaged false": accounts(None, {"damaged": 0, "at": NOW + 5}),
             "intent a list": accounts({"at": NOW - 60}, [NOW + 5]),
