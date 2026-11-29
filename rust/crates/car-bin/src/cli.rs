@@ -1729,8 +1729,8 @@ pub fn edition_running(machine: &Machine) -> car_policy::plug::Edition {
 }
 
 /// `_note_edition_left(paths)`: the edition that RUNS (`edition.name().value`, `edition` here: [`edition_running`]) is
-/// written to `config\edition-left.txt` in text mode - `advanced\r\n` on Windows, `standard\r\n` for the standard
-/// edition - and the installer reads it: an advanced edition coming back over its own state keeps its capabilities, as
+/// written to `config\edition-left.txt` in text mode - the word and the line ending text mode gives on Windows
+/// (`\r\n`) - and the installer reads it: an advanced edition coming back over its own state keeps its capabilities, as
 /// an update does (K2); the standard edition's word, or no note, enters the advanced edition with every capability off.
 pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32, edition: &str) {
     let target = &paths.edition_left_file;
@@ -2170,7 +2170,7 @@ mod edition_note_tests {
         noted(&paths, "advanced");
         assert_eq!(
             std::fs::read(&paths.edition_left_file).expect("note"),
-            b"advanced\r\n"
+            format!("{}\r\n", car_policy::plug::Edition::Advanced.as_str()).as_bytes()
         );
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -2212,7 +2212,7 @@ mod edition_note_tests {
         let package = base
             .join("app")
             .join("src")
-            .join("codex_auto_resume_advanced");
+            .join(car_policy::plug::edition::ADVANCED_PACKAGE);
         std::fs::create_dir_all(&package).expect("package");
         let machine = |root: &Path| Machine {
             host: Arc::new(car_control::host::SystemHost::new(&root.to_string_lossy())),
