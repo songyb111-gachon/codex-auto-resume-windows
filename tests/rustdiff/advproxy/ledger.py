@@ -226,7 +226,6 @@ GREEN = {
     "test_advanced_page_runs.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_scheduled.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_usage.py": "page (the page's replies from car-adv through the Bridge)",
-    "test_advanced_python_card_reads.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_window_findings.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_probe_ended.py": "page (no advanced code: NO_CODE)",
     "test_advanced_busy_light.py": "page (no advanced code: NO_CODE)",
