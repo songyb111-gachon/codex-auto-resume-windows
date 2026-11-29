@@ -63,6 +63,9 @@ pub const ASKED: &[&str] = &[
     // seat proxy5a2: marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
     // patched one or its `_open`; the reference's default is guarded - never an engine outside the run)
     "marker_free_continuation",
+    // seat proxy5i: open_to_send's idle time, handler, app look, link and loaded look asked of the test (ops_proxy5i.rs
+    // `open_world`); a hand the test did not replace is never called and answers as the bare world
+    "open_to_send",
 ];
 
 /// The codes made here with hands that refuse.
@@ -86,7 +89,6 @@ pub const BARE: &[&str] = &[
     "silent_continuation",
     "codex_retry_settings",
     "steer_send",
-    "open_to_send",
     "codex_chat",
     "local_api_actions",
     "local_api_lan",

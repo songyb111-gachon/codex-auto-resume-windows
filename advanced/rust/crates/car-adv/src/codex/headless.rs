@@ -897,6 +897,18 @@ impl Channel for Spent {
     fn exit(&mut self) {}
 }
 
+/// The `config` every server `live_session` starts takes: HEADLESS_CONFIG, then the retry settings in force at `now`
+/// (this process's monotonic clock where None). A test seam too (seat proxy5i): the proxy's `live_session` asks it at
+/// the reference's clock.
+pub fn live_config(now: Option<f64>) -> Vec<(String, String)> {
+    let mut config: Vec<(String, String)> = HEADLESS_CONFIG
+        .iter()
+        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+        .collect();
+    config.extend(retry_settings(now));
+    config
+}
+
 /// `live_session(paths)`: a factory of live sessions against the Codex the watcher drives (`backend`), each restricted
 /// to the asking capability's methods, started with HEADLESS_CONFIG and the retry settings in force.
 pub fn live_session(
@@ -904,12 +916,7 @@ pub fn live_session(
 ) -> Opener {
     Box::new(move |capability: &str| {
         let made = backend().ok_or(())?;
-        let mut config: Vec<(String, String)> = HEADLESS_CONFIG
-            .iter()
-            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-            .collect();
-        config.extend(retry_settings(None));
-        super::session::Session::new(made, None, Some(capability), config)
+        super::session::Session::new(made, None, Some(capability), live_config(None))
             .map(|session| Box::new(session) as Box<dyn Channel>)
             .map_err(|_| ())
     })

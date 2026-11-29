@@ -29,6 +29,7 @@ mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5a;
 mod ops_proxy5a2;
+mod ops_proxy5i;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -299,6 +300,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 ops_proxy4a::forget(id);
                 ops_proxy5a::forget(id);
                 ops_proxy5a2::forget(id);
+                ops_proxy5i::forget(id);
             }
             Ok(Value::Null)
         }
@@ -425,6 +427,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b4" => ops_proxy4b4::call(line),
         "p5a" => ops_proxy5a::call(line),
         "p5a2" => ops_proxy5a2::call(line),
+        "p5i" => ops_proxy5i::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -881,6 +884,12 @@ fn runtime_call(
                         .unloaded(&record)
                         .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));
+                }
+                // seat proxy5i: a hook a test calls on the code by name (worlds.py RustCode SAID: reset_credit's schedule)
+                if let Some(found) =
+                    ops_proxy5i::code_call(code.as_mut(), word(&method).unwrap_or_default(), &arguments)
+                {
+                    return found;
                 }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {

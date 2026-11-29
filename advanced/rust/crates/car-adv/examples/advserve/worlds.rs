@@ -521,6 +521,14 @@ pub fn make(
                 crate::ops_proxy5a::run_world(session, &definition.id),
             ));
         }
+        // seat proxy5i: open_to_send's five hands asked of the test (ops_proxy5i.rs `open_world`): the reference
+        // module's as the test replaced them, one it did not replace answering as the bare world
+        "open_to_send" => {
+            return Some(car_adv::engine::opentarget::make_with(
+                paths,
+                crate::ops_proxy5i::open_world(session, &definition.id),
+            ));
+        }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
