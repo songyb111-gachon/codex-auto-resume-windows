@@ -7334,7 +7334,7 @@ row and a bad conversation on the running watcher: the old code answered the fou
   portfixa / the integration**: the hunks in courier/api.rs, engine/updatecheck.rs (thread_start only) and hook/handler.rs
   are re-indented by rustfmt around the thread start; portfixa edits courier/api.rs (a4) and updatecheck.rs (a2) - keep
   both sides' changes, and the starts as `car_machine::stack::try_spawn_deep` (test_rust_deep_threads says which).
-* **:138 a failed migration's Undo - NOT DONE in this seat** (the budget went to b6, b2 and :195; nothing of it is
+* **:138 a failed migration's Undo - NOT DONE in this seat; done in Seat migundo, below** (the budget went to b6, b2 and :195; nothing of it is
   half-written). What the reference does, found here: v0.6.26's own update never puts a version back (a failed setup
   ends "Nothing was removed"); its one put-back of the *state* for an older version is the bootstrap's pick
   (`scripts/bootstrap.ps1` `Convert-StateForOlder`): the installed, newer engine's `downgrade-state --to <3|4>
@@ -8061,3 +8061,77 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat migundo: a failed migration's Undo puts the Python version's state back (branch `car-v0627-migundo`, 2026-11-29)
+
+Portfixb's b3 :138, the three steps of its bullet. Everything is in build/rust_install/install.ps1 and its proofs; no Rust
+code changed (the conversion is the core's `downgrade-state`, car-bin cli.rs `cmd_downgrade_state` + car-store
+downgrade.rs, unchanged).
+
+* **Step 1, the state.** `Undo-Migration`, after `Wait-WatcherEnded` and before the trees change places, reads the Python
+  version from the tree aside (`Get-AppVersion -Root <the $Moved entry whose .to is $AppDir>.from`) and calls
+  `Convert-StateForPutBack`: no config\state.sqlite -> 'kept'; the schema from `$StateSchemaSince` through
+  `Get-SinceValue` (a version older than every row, v0.5.2-v0.5.7, is `$StateSchemaBefore` = 2: store.py SCHEMA_VERSION
+  at their tags, which the core's `--to 2` writes); 5 -> 'kept'; else `downgrade-state --to <n> --stop-watcher` of the new
+  core (still at `$Core`), its one `downgrade:` line read exactly as Convert-StateForOlder reads it (line count 1, code
+  0 + `converted` five numbers / code 0 + `nothing` / code 3 + `watcher-running`, else `failed`). A version that cannot
+  be read ('unread': no manifest, not a product version) is put back as before, with a [!] line. `failed` and
+  `watcher-running` (refused) keep the Rust version: `Complete-Migration` and 'kept-new', whose last word is the
+  existing one ("This version stays installed, but its setup did not complete..."), with its own [x] line first. The
+  copy of the state beside it is the core's (`state.v5-backup-<stamp>.sqlite`, downgrade.rs `VACUUM INTO`), as for the
+  bootstrap's pick. `$StateSchemaSince`, `$AdvancedStateSince` (the tag's name; the brief's `$AdvancedFormSince`),
+  `$AdvancedReadableFrom`, `$AdvancedMarkSince` and `Get-VersionParts` / `Compare-ProductVersion` / `Get-SinceValue`
+  are the tag's bootstrap.ps1 lines byte for byte (CopiedTablesTests holds them to `git show v0.6.26:scripts/bootstrap.ps1`).
+* **Step 1, the advanced form, and step 2, `--edition-from`.** Step 2's finding: the advanced Rust setup does change
+  config\advanced. `install --edition-from standard` -> car-bin cli.rs:1636-1637 `edition_changed` (:1588-1620) ->
+  `held.edition_changed(from)` -> car-adv plug.rs:333 -> arming.rs:1662 `edition_entered` -> `state.all_off(Actor::
+  EditionEntry, OffReason::EditionEntered, ..)`: every capability off (the standard plug's is a no-op, car-policy
+  plug/mod.rs:328; `forget_edition_left`, cli.rs:1639, only forgets config\edition-left.txt, which the Python
+  version's own `setup --keep-state` that Undo runs forgets again). And the advanced core opens the settings on form 9,
+  which an advanced Python version before v0.6.17 or below form 7 cannot read. So, in a migration whose archive is
+  the advanced edition, `Save-AdvancedState` copies config\advanced to `config\advanced.migrating` just before the
+  setup (or writes down that there was none; a link is never copied), and `Restore-AdvancedState`, once the Python
+  trees are back and before that version's setup runs, puts the copy back where the setup was given `--edition-from`
+  (`$script:MigrationEditionFrom`: a migration that is an edition change to advanced) or the version put back is
+  advanced on a form that is not 9 and does not read the mark (the bootstrap's `advanced-off` rule of
+  Get-VersionVerdict); what the Rust version left is kept beside it as `config\advanced.rust-<stamp>` (never deleted, as
+  the core keeps its state backups). Otherwise the copy goes. `Complete-Migration` removes the copy;
+  `Resolve-MigratingCopies` (a cut-off migration) puts `advanced.migrating` back beside a Python installation (the
+  current folder kept as `.rust-<stamp>`) and removes it beside a Rust one, as it does the root's `.migrating` files.
+* **Step 3, the proof.** tests/test_rust_install_undo_state.py (beside test_review9_install, its `setup-fails-after`
+  wrapper extended): the wrapper's `setup` raises the state through v0.6.26's own store (`Store(config,
+  migrate=True)`, the migration the core keeps) and opens an advanced state on form 9 (and turns its capability off
+  under `--edition-from`); its `downgrade-state` runs the REAL release core (rust/target/release/codex-auto-resume.exe,
+  scratch home only, CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE=1), or answers `failed` / `watcher-running`
+  for the two refusals. install_double's Python watcher takes CAR_DOUBLE_WATCHER_SCHEMA=N: over a state above N it ends
+  with 4 holding nothing (v0.6.10's EXIT_SCHEMA_NEWER). The states are written and read by the tags' own stores (v0.6.10:
+  schema 3, v0.6.15: schema 4, one waiting record each). UndoStateProofs (8): v0.6.10 and v0.6.15 homes get their
+  schema back, the record there and read by that tag's store, one `state.v5-backup-*` on schema 5 beside it, the put-back
+  watcher running; a failed and a refused conversion keep the Rust version (state left on 5); a v0.6.26 home asks no
+  conversion; a v0.6.16 advanced home gets its form-7 settings back byte for byte (the Rust one aside on 9); a v0.6.26
+  advanced home keeps what the Rust version wrote; a standard v0.6.26 entered as advanced gets its settings back (the
+  aside one with every capability off). CopiedTablesTests (2) and ConvertStateForPutBackTests (4: each version's schema
+  from 0.5.2 to 0.6.26, the line rule's 13 cases) run without a build. test_rust_install's function set names the six new
+  functions.
+* **Mutation checks** (scratchpad `car-v0627-migundo-mutate.py` and `-mutate4a.py`; each rule broken alone, the file put
+  back byte for byte): M1 skip the downgrade (`$converted = 'kept'`) -> the v0.6.10 and v0.6.15 proofs; M2 the wrong
+  schema row (v0.6.15's row 5) -> CopiedTablesTests + the v0.6.15 proof; M2b `-gt` for `-ge` in Get-SinceValue ->
+  ConvertStateForPutBackTests + the v0.6.15 proof; M3 `failed`/`watcher-running` ignored -> both kept-new proofs; M4a
+  the core's copy dropped (car-store downgrade.rs `VACUUM INTO`, release core rebuilt) -> the v0.6.10 proof ("0 != 1"
+  backups); M4b the advanced copy not taken -> the v0.6.16 proof; M5 Restore-AdvancedState not called -> the v0.6.16
+  and edition proofs; M6 `--edition-from` forgotten -> the edition proof; M7 always put back -> the form-9 proof. 9 of 9
+  caught; the release core rebuilt from the restored source.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_migundo.py --reference v0.6.26` (followed: scripts/bootstrap.ps1,
+  build/install/install.ps1, the store's schema/downgrade/session, the advanced state's schema; reruns DowngradeDiff and
+  test_rust_install_undo_state, test_review9_install, test_rust_install).
+* **For later seats / the integration**: a migration cut off at its setup (review 9 b3) converts nothing: the next
+  run either finds the Rust version (Complete-Migration's sweep) or a Python version Restore-InterruptedCopy put back,
+  whose own migration then raises and, on a failure, converts again. An Undo that ends 'partial' (a tree could not be
+  moved back) has already converted the state; the Rust version left in place opens it by migrating it up again (the
+  core's copy beside it holds the schema-5 one). The proof's `downgrade-state` is the real release core, so
+  test_rust_install_undo_state needs `cargo build --release` in rust/ (test_rust_install's SKIP covers it).
+* **Runs**: test_rust_install_undo_state + test_review9_install + test_rust_install, standard lane Ran 32 OK (1816 s),
+  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 32 OK (2049 s), detached; no skip.
+* **Gates** (both workspaces, no Rust source changed by this seat): fmt --check, clippy --locked --all-targets -D warnings,
+  test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0;
+  check_rebuild rc=0 (every standard binary the same, profile-path scan none); privacy_scan clean on every file touched.
