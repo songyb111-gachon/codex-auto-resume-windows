@@ -6392,3 +6392,152 @@ No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of 
 * A stand-in Scoped's handle read: a `standin.call("<handle>.<method>", ...)` branch where car-adv reads the state's,
   the Python side splitting the dotted name (keyword arguments mapped by name there: `meter.mark`, `runs.started`,
   `runs.owe`).
+
+## Seat proxy5g: the advanced proxy, completion part 5, the codes advserve withheld (branch `car-v0627-proxy5g`, 2026-11-29)
+
+From `d347db336` (seat proxy5a, 116 GREEN): proxy5a's group 4 moved here. Reference: the v0.6.26 tag's advanced tests,
+both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **123** (+7, this seat's
+seven, all of them: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check, update_check_log,
+narrowing_parts, chosen_restart). The other proxy5 seats' files are their own sections.
+
+Three of the seven (narrowing_parts, wake_times, weekly_sleep) already passed on both lanes at the base - hollow: the
+test called the reference's own `WakeForReset._anchor_due` and `UsageAnalytics`. They are GREEN now with those
+forwarded (each run makes `p5g` calls), and each goes red under a mutation below.
+
+### Refusing first, then asked (refused.rs, ops_proxy5g.rs)
+
+* **refused.rs**: wake_for_reset, idle_update_check, crash_restart and usage_analytics leave WITHHELD (only fleet_view,
+  power_after_tasks, push_notices, local_api, telegram_remote stay there). Their refusing hands, each a unit of its own
+  and proved by `the_withheld_codes_hands_refuse_and_reach_nothing`: `NoTimer` (no waitable timer: set and allowed
+  refused, nothing to cancel), `NoKernel`/`NoPower` (win/waketimer's kernel32 and powrprof: every call refused - car-adv's
+  WakeTimer over them sets nothing and is allowed nothing), `NoFlag` (no named event held, looked at or waited on),
+  `refused_start` (no thread: the target is dropped unrun), `refused_managed` (this user's registry never read),
+  `refused_notice`, `refused_homes`/`refused_source` (no Codex home of this PC named). The test scans the hands' source
+  for every Windows call, registry, starter and product default (SystemTimer, SystemEvents, managed_policy, thread_start,
+  WinRegistry, SystemStarter, SystemHands, run_check(, watched(, local_source(, codex_home(, std::thread::).
+  `refused::make` makes each of the four with every hand refused.
+* **ASKED** (ops_proxy5g.rs `wake_world`, `update_world`, `restart_world`, `analytics_world`, registered in worlds.rs
+  `make`): every hand asked of the test as the reference's code reads it off itself - `code._timer` (due, set, cancel,
+  allowed), `code._start`, `code._run`, `code._managed`, `code._installed`, `code._log`, `code._stop` (hold, signalled,
+  wait), `code._notify`, `code._homes`, `code._source`, `code._clock` - through `{"ask": "world", "seam": "p5g_<hand>"}`
+  (advproxy `proxy5g_worlds.py` SEAMS). A hand the test set none of answers `{"__unset__": true}` and car-adv falls back
+  to the refusing hand above; `the_asked_worlds_of_the_four_fall_back_to_the_refusing_hands` scans ops_proxy5g.rs for
+  car-adv's own defaults (none) and for each refused:: fallback (all there).
+* **A thread the reference starts** (wake's watch, the update check) is the test's `start(target)`: the target is kept
+  by number and handed the test as a callable that runs car-adv's back (`p5g` `target.run`, a nested request inside the
+  ask that handed it). No car-adv thread asks the test, so nothing joins wire.rs `beside()`.
+* run_check's hands (`p5g_exe`, `p5g_environ`, `p5g_popen`, `p5g_communicate`, `p5g_leave`): the test's patched
+  `pwsh.executable` (an unpatched one is no PowerShell here: worlds.py `_patched`), its `os.environ`, its patched
+  `subprocess.Popen` called as the reference calls it (an unpatched Popen - pipe.py's `_POPEN` - is "not started": no
+  process ever starts here); TimeoutExpired is "late" and the process is left to a daemon `communicate`, as the
+  reference leaves it. The `_run` seam: the code's `_run`, else the module's `run_check` as the test has it - a patch
+  called with `said` (the reference's `self._run is run_check` branch), the module's own (the forwarder): car-adv's
+  run_check over those hands.
+
+### Forwarded (advproxy `proxy5g_codes.py`; table.py rows)
+
+* `win.waketimer`: `WakeTimer(kernel=, power=)` car-adv's, its kernel32/powrprof calls made on the test's objects as the
+  reference makes them through ctypes (`c_longlong` byref for the due time, `SYSTEM_POWER_STATUS`, `POINTER(GUID)` for
+  the scheme, kept by number for its LocalFree, `GUID.of(uuid)` byref for the subgroup and setting); `filetime` car-adv's
+  `filetime_exact` (the reference's unbounded integer, not the c_longlong). `GUID`, `SYSTEM_POWER_STATUS` handed
+  (ledger HANDED_NAMES). The `win` package row is DATA (its docstring).
+* `engine.wake`: `WakeForReset._anchor_due(wake, now)` on a test's own object - car-adv's WakeForReset bound to its
+  `_scoped` through state::standin (`armed`, `options_of`, `stamped_of` asked); the value comes back as it was read (an
+  int stays an int). A test's own `WakeForReset(...)` raises TypeError (none of the 281 makes one). RustCode METHODS
+  `look` for wake_for_reset (advserve `code_call`, main.rs delegates to ops_proxy5g `code_call`).
+* `engine.updatecheck`: offer, said, english, encode, decode, script_of, run_check, IdleUpdateCheck (`bind`, `_check`,
+  `_line`, `offered`). `_log_line` and `_installed_version` stay core's: the seams call them where the test set no `_log`
+  / `_installed` (the watcher's logbook, config.version - what the reference's defaults are).
+* `engine.analytics`: `UsageAnalytics(paths, homes=, source=, clock=, local=)` car-adv's (`bind`, `ingest`, `tick`); its
+  Scoped's `analytics.on` / `analytics.files` asked of a stand-in.
+* crash_restart has no forwarder of its own: test_advanced_chosen_restart and test_advanced_supervise reach the
+  runtime's code through P13 (`plug.supervise`, the launcher's own).
+* `win.stopflag` (test_advanced_supervise, moved here from proxy5d on 2026-11-30): `StopFlag(paths, kernel=)` car-adv's,
+  named for the test's own state folder (car-adv `event_name`), its CreateEventW / OpenEventW / WaitForSingleObject /
+  CloseHandle made on the test's kernel (`p5g_events`); none handed: refused.rs's `NoEvents` (no named event made or
+  opened: hold false, no stop seen). `event_name` car-adv's.
+* `engine.supervise.view(runtime)` car-adv's (`supervise::view` over the runtime's own answer and its logs folder, core's
+  `codexstart._process_there` asked - a look at a pid, never a signal); `gave_up_notice` stays the reference's (core's
+  notifier: car-adv's is `no_notice` until the entry points hand it, S6.1/S7.3d).
+* Three proxy edits test_advanced_supervise needed (shared files, each commented "seat proxy5g"): runtime.py
+  StateProxy has `restart_noted`/`restarts_since` on its class, so `patch.object(type(runtime.state), ...)` finds them,
+  and proxy4b2_faults.py scans StateProxy for class faults; MadeScoped hands a handle (`scoped.restarts`) whose methods
+  go as their dotted names (`restarts.noted`); the runtime is opened with `live` asked whenever a view is handed, so a
+  later `arming._live = ...` is met (none set: the ask raises and car-adv reads no live view, the reference's `_live`
+  None).
+
+### car-adv test seams (product paths unchanged)
+
+* runtime/faults.rs: `class_raises(method)`; state/small.rs `restart_noted` / `restarts_since` consult it (a test's
+  class-level patch raises for the code's Scoped as for every caller; never in the product).
+* engine/wake.rs: `WakeForReset::anchor_due_now(now)` (the bound scope's `_anchor_due`, its value as read), `as_any`.
+* win/waketimer.rs: `filetime_exact(seconds)` (a decimal string of any size; OverflowError/ValueError as `round`).
+* engine/updatecheck.rs: `CheckHands`/`Checking` and `run_check_with(hands, ...)` - `run_check` is it over `SystemHands`
+  (car-platform's PowerShell, this process's environment, SystemStarter; a late child left to finish as before);
+  `CheckWith` and `IdleUpdateCheck::with_check(...)` (the whole check with `said` handed, asked where `run` would be);
+  `IdleUpdateCheck::line()`.
+* state/scoped.rs: `Handle::analytics_on()` (a stand-in asked `analytics.on`; else `is_on()`, as before) - analytics'
+  `ingest` reads it; `analytics_files` asks a stand-in `analytics.files`. `analytics.ingest` of a stand-in is NOT asked
+  (the state's `ingest_file` is): no test of the 281 binds a stand-in that reads rollouts - a seam left.
+
+### Where this seat stands (the weekly limit near, 2026-11-30)
+
+* Committed and checked: the seven files GREEN (`40ffa9b46`, `0eba74688`; gates and rediff above).
+* test_advanced_supervise (added 2026-11-30): its forwarders and the three proxy edits below are committed after a
+  release build; the `ledger.py --run test_advanced_supervise.py ...` run was going when this was written - its result,
+  the GREEN row (and test_advanced_supervise's ledger row), the gates again (clippy/test after the stopflag and
+  class_raises seams), a mutation of the stop flag (e.g. stopflag.rs `wait`'s millis), check_rebuild.sh and a rediff
+  of every GREEN file are what is left.
+
+### What still waits in this seat's families
+
+* Nothing of the seven. Seams left: a test's own `WakeForReset(...)` and `CrashRestart(...)` (none of the 281 makes
+  one); `StopFlag` (win.stopflag: test_advanced_supervise's, proxy5d's file) - crash_restart's asked world needs no
+  forwarder of it; a RustCode's `_local` for usage_analytics is read only where a test's own UsageAnalytics was handed
+  one (the runtime's code uses car-platform's clock); test_advanced_analytics (RUN_WAITS, S7.2e2's card) now meets
+  usage_analytics' asked code - its `_homes`/`_source` on the RustCode are asked, the card's private `_recent` is not.
+
+### Mutation checks (scratchpad `car-v0627-proxy5g-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 wake.rs: the lead a person chose ignored (always two minutes) -> test_advanced_wake NOT GREEN (SetTests)
+* M2 wake.rs: window_anchor's next look (ANCHOR_NEXT_LOOK) never woken for -> test_advanced_window_anchor_weekly_sleep
+  NOT GREEN (TheWakeIsToldTheNextLook)
+* M3 waketimer.rs: Allow wake timers read for mains whatever the power source -> test_advanced_wake NOT GREEN
+  (WakeTimerTests, over the test's kernel)
+* M4 updatecheck.rs: the install variables left in the check's environment -> test_advanced_idle_update_check NOT GREEN
+  (RunTests, over the test's Popen)
+* M5 updatecheck.rs: a check still running said in the Dashboard's whole sentence -> test_advanced_update_check_log NOT
+  GREEN (WhyTests)
+* M6 supervise.rs: a fourth restart in an hour -> test_advanced_chosen_restart NOT GREEN
+* M7 analytics.rs: rollouts read where MTOK failed -> test_advanced_narrowing_parts NOT GREEN (NarrowedRouteOnFailTests)
+* M8 wake.rs: a move Windows refused leaves the timer at the old time -> test_advanced_wake NOT GREEN (FailedMoveTests)
+* 8 of 8 caught; every source restored (git status clean), advserve rebuilt (rc=0).
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   (at 0eba74688) fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked
+                   --no-fail-fast rc=0 (refused.rs 10 ok, waketimer's filetime_exact ok); cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since d347db336: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+rediff_advproxy.py --reference v0.6.26 --build (at 0eba74688)
+                                                     scope changed: none; GREEN 122 of 123 - courier_mail_time's banner
+                                                     test (proxy4b4's) NOT GREEN, 22 s on the Rust lane, three times
+                                                     under quiet.sh and with proxy5a's own advserve too (built without
+                                                     this seat's changes): this PC's state at the time, not traced
+privacy_scan.py on every new file                    clean
+```
+
+No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of proxy5g's.
+
+### For later seats
+
+* A withheld code's way out: its refusing hands in refused.rs first (a unit each, a test that scans them), then an asked
+  world whose every hand answers `__unset__` where the test set none, falling back to those hands (ops_proxy5g.rs).
+* A thread the reference starts with a seam (`start(target)`): hand the test a callable that runs car-adv's target
+  back as a nested request (`target.run`); never a car-adv thread that asks the test.
+* advanced/rust/** is LF (.gitattributes): a Python edit in text mode on Windows writes CRLF, and refused.rs's source
+  scans (`find("\n}\n")` of worlds.rs) then fail - write bytes, or run `cargo fmt` (which rewrites only what it formats).

@@ -88,6 +88,56 @@ def filetime(epoch_seconds) -> int:
     return int(PIPE.request(0, "p5g", method="waketimer.filetime", seconds=float(epoch_seconds)))
 
 
+# ---------------------------------------------------------------- win.stopflag
+
+def event_name(paths) -> str:
+    """`event_name(paths)`: car-adv's name of the stop event of the state folder (core's StopEvent's)."""
+    return PIPE.request(0, "p5g", method="stopflag.event_name", state_dir=str(paths.state_dir))
+
+
+class StopFlag(_Asked):
+    """win/stopflag's StopFlag, car-adv's: its kernel32 calls made on the test's `kernel` (the name it is handed is the
+    test's own scratch state folder's); none handed: refused.rs's NoEvents - no named event is ever made or opened."""
+
+    def __init__(self, paths, *, kernel=None):
+        self._kernel_object = kernel
+        self._session = PIPE.session(self)
+        self._p5g("stopflag.new", state_dir=str(paths.state_dir), kernel=kernel is not None)
+
+    def hold(self) -> bool:
+        return self._p5g("stopflag.hold")
+
+    def signalled(self) -> bool:
+        return self._p5g("stopflag.signalled")
+
+    def wait(self, seconds) -> bool:
+        return self._p5g("stopflag.wait", seconds=float(seconds))
+
+    def release(self) -> None:
+        self._p5g("stopflag.release")
+
+
+# ---------------------------------------------------------------- engine.supervise
+
+class _Looks(_Asked):
+    def __init__(self):
+        self.paths = None
+        self._session = PIPE.session(self)
+
+
+def supervise_view(runtime) -> dict:
+    """`supervise.view(runtime)`: car-adv's over the runtime's own answer (crash_restart armed or not) and its logs
+    folder, core's `_process_there` asked (proxy5g_worlds.py p5g_process_there)."""
+    from codex_auto_resume_advanced.vocabulary import ArmingState
+    try:
+        armed = runtime.states().get("crash_restart") == ArmingState.ARMED
+        logs = os.fspath(runtime.paths.logs_dir)
+    except (OSError, ValueError, AttributeError):
+        return {}
+    looks = _Looks()
+    return PIPE.request(looks._session, "p5g", method="supervise.view", armed=armed, logs_dir=logs)
+
+
 # ---------------------------------------------------------------- engine.wake
 
 class _Standing(_Asked):

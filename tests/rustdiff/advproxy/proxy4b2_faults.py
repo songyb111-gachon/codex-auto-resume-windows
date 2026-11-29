@@ -16,7 +16,8 @@ def _raises(value) -> bool:
 
 def class_faults() -> list:
     from .runtime import FAULT_NAMES, AdvancedState
-    classes = [AdvancedState]
+    from .runtime import StateProxy
+    classes = [AdvancedState, StateProxy]       # seat proxy5g: the runtime's own state's class too
     reference = AdvancedState.__dict__.get("__advproxy_reference__")
     if reference is not None:
         classes.append(reference)

@@ -33,13 +33,14 @@ use car_adv::engine::analytics::{self, ProjectSource, UsageAnalytics};
 use car_adv::engine::supervise::{Bound, CrashRestart, Flag};
 use car_adv::engine::updatecheck::{self, Answered, CheckHands, Checking, IdleUpdateCheck};
 use car_adv::engine::wake::{Timer, WakeForReset};
+use car_adv::win::stopflag::{self, StopFlag};
 use car_adv::win::waketimer::{self, WakeTimer};
 use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::{LocalClock, Tm};
 use car_machine::pyval::truthy;
 use car_platform::wake::{
-    Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
+    Call, EventKernel, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
 };
 
 use crate::proxied::int;
@@ -380,6 +381,8 @@ pub fn forget(session: i64) {
     drop(gone);
     let gone = ANALYTICS.with(|held| held.borrow_mut().remove(&session));
     drop(gone);
+    let gone = FLAGS.with(|held| held.borrow_mut().remove(&session));
+    drop(gone);
 }
 
 /// `act(timer)` with the forwarder's timer taken out while its kernel is asked, then put back.
@@ -455,6 +458,130 @@ fn waketimer_call(name: &str, line: &Value) -> Result<Value, Fault> {
             "advproxy: no such waketimer method",
         )),
     }
+}
+
+// ------------------------------------------------------------------ win/stopflag over the test's kernel
+
+/// kernel32 as the test's `kernel` answers it (`p5g_events`): each call as the reference makes it through ctypes.
+struct AskedEvents {
+    hand: Hand,
+}
+
+impl AskedEvents {
+    fn call(&self, method: &str, args: Vec<Value>) -> Call<Value> {
+        let mut all = vec![text(method)];
+        all.extend(args);
+        self.hand.ask("p5g_events", all).map_err(|_| PlatformRaised)
+    }
+}
+
+impl EventKernel for AskedEvents {
+    fn create_event(&mut self, manual_reset: bool, initial: bool, name: &str) -> Call<Handle> {
+        self.call(
+            "create",
+            vec![Value::Bool(manual_reset), Value::Bool(initial), text(name)],
+        )
+        .map(|found| handle_of(&found))
+    }
+    fn open_event(&mut self, access: u32, inherit: bool, name: &str) -> Call<Handle> {
+        self.call(
+            "open",
+            vec![
+                Value::from(i64::from(access)),
+                Value::Bool(inherit),
+                text(name),
+            ],
+        )
+        .map(|found| handle_of(&found))
+    }
+    fn wait_for_single_object(&mut self, handle: Handle, millis: u32) -> Call<u32> {
+        let found = self.call(
+            "wait",
+            vec![Value::from(handle as i64), Value::from(i64::from(millis))],
+        )?;
+        // `== WAIT_OBJECT_0`: an answer that is no whole number is never 0
+        Ok(match found {
+            Value::Int(whole) => whole.as_i64().map_or(u32::MAX, |each| each as u32),
+            _ => u32::MAX,
+        })
+    }
+    fn close_handle(&mut self, handle: Handle) -> Call<bool> {
+        self.call("close", vec![Value::from(handle as i64)])
+            .map(|found| truthy(&found))
+    }
+}
+
+thread_local! {
+    static FLAGS: RefCell<HashMap<i64, StopFlag>> = RefCell::new(HashMap::new());
+}
+
+fn with_flag(session: i64, act: impl FnOnce(&mut StopFlag) -> Value) -> Result<Value, Fault> {
+    let mut flag = FLAGS
+        .with(|held| held.borrow_mut().remove(&session))
+        .ok_or_else(|| Fault::new("RuntimeError", "advproxy: no such stop flag"))?;
+    let found = act(&mut flag);
+    FLAGS.with(|held| held.borrow_mut().insert(session, flag));
+    Ok(found)
+}
+
+fn stopflag_call(name: &str, line: &Value) -> Result<Value, Fault> {
+    let session = session_of(line);
+    let state_dir = word(field(line, "state_dir"))
+        .unwrap_or_default()
+        .to_owned();
+    match name {
+        // `event_name(paths)`: core's StopEvent name of the state folder, car-adv's
+        "event_name" => stopflag::event_name(&state_dir)
+            .map(|named| text(&named))
+            .map_err(|_| Fault::class("AdapterError")),
+        // `StopFlag(paths, kernel=...)`: car-adv's, its calls asked of the test's kernel, or refused.rs's NoEvents
+        "new" => {
+            let kernel: Box<dyn EventKernel> = if matches!(field(line, "kernel"), Value::Bool(true))
+            {
+                Box::new(AskedEvents {
+                    hand: Hand::new(session, "stopflag"),
+                })
+            } else {
+                Box::new(refused::NoEvents)
+            };
+            let flag =
+                StopFlag::new(&state_dir, kernel).map_err(|_| Fault::class("AdapterError"))?;
+            FLAGS.with(|held| held.borrow_mut().insert(session, flag));
+            Ok(Value::Null)
+        }
+        "hold" => with_flag(session, |flag| Value::Bool(flag.hold())),
+        "signalled" => with_flag(session, |flag| Value::Bool(flag.signalled())),
+        "wait" => {
+            let seconds =
+                number(field(line, "seconds")).ok_or_else(|| Fault::class("TypeError"))?;
+            with_flag(session, |flag| Value::Bool(flag.wait(seconds)))
+        }
+        "release" => with_flag(session, |flag| {
+            flag.release();
+            Value::Null
+        }),
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such stopflag method",
+        )),
+    }
+}
+
+/// `supervise.view(runtime)`: car-adv's over what the runtime says (`armed`) and its logs folder, the process asked
+/// of the test (`p5g_process_there`: core's `codexstart._process_there` as the test has it).
+fn supervise_view(line: &Value) -> Result<Value, Fault> {
+    let hand = Hand::new(session_of(line), "crash_restart");
+    let armed = matches!(field(line, "armed"), Value::Bool(true));
+    let logs = word(field(line, "logs_dir")).unwrap_or_default().to_owned();
+    let there = |pid: i64| {
+        hand.ask("p5g_process_there", vec![Value::from(pid)])
+            .is_ok_and(|found| truthy(&found))
+    };
+    Ok(car_adv::engine::supervise::view(
+        armed,
+        Path::new(&logs),
+        &there,
+    ))
 }
 
 // ------------------------------------------------------------------ crash_restart
@@ -966,6 +1093,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         }
         Some(("waketimer", name)) => waketimer_call(name, line),
         Some(("wake", "anchor_due")) => anchor_due(line),
+        Some(("stopflag", name)) => stopflag_call(name, line),
+        Some(("supervise", "view")) => supervise_view(line),
         Some(("update", name)) => update_call(name, line),
         Some(("analytics", name)) => analytics_call(name, line),
         _ => Err(Fault::new("AttributeError", "advproxy: no such p5g method")),

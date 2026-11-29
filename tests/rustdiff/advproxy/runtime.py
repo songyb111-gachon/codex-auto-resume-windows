@@ -119,6 +119,14 @@ class StateProxy(_Session):
     def raised(self, reply):
         return self._owner.raised(reply)
 
+    # seat proxy5g: the methods a test patches on this class (`patch.object(type(runtime.state), "restart_noted",
+    # side_effect=...)`) exist on it; such a patch reaches car-adv's state as a class fault (proxy4b2_faults.py)
+    def restart_noted(self, *arguments, **keywords):
+        return self._call("restart_noted", *arguments, **keywords)
+
+    def restarts_since(self, *arguments, **keywords):
+        return self._call("restarts_since", *arguments, **keywords)
+
     def _call(self, name, *arguments, **keywords):
         opening = getattr(self._owner, "_opened_for", None)
         if opening is not None:
@@ -550,7 +558,10 @@ class Runtime(_Session):
         self._session = PIPE.session(self)
         PIPE.request(self._session, "open", kind="runtime", home=str(paths.home), definitions=definitions(registry),
                      catalogs=str(self._catalogs.folder), view=arming.get("view") is not None,
-                     measured=arming.get("measured") is not None, live=arming.get("live") is not None)
+                     measured=arming.get("measured") is not None,
+                     # seat proxy5g: with a view handed, live is asked too, so a test's later `arming._live = ...` is
+                     # met; none set, the ask raises and car-adv reads it as the reference's `_live` None (no live view)
+                     live=arming.get("live") is not None or arming.get("view") is not None)
         self.arming = ArmingProxy(self)
         from codex_auto_resume_advanced.ledger import ClaimLedger
         self.ledger = ClaimLedger(self.state)
@@ -742,6 +753,8 @@ class Runtime(_Session):
             found = (options.get("policy") or policy.read)()
             return _arg(found)
         if name in ("view", "live"):
+            if options.get(name) is None:
+                raise LookupError(name)          # seat proxy5g: no live view handed (the reference's `_live` None)
             return plain(options[name]())
         if name == "measured":
             # proxy4b: a test's replacement of `measured` on this runtime's Arming (`patch.object(runtime.arming,
@@ -863,6 +876,9 @@ class MadeScoped:
     def __getattr__(self, name):
         if name.startswith("_") or name not in _scoped_names(self._state, self.capability):
             raise AttributeError(name)
+        if _is_handle(name):
+            # seat proxy5g: a handle of the reference's Scoped (`scoped.restarts`): its methods by their dotted names
+            return _MadeHandle(self, name)
 
         def call(*arguments, **keywords):
             found = PIPE.request(self._state._session, "made_scoped", scoped=self._number,
@@ -875,6 +891,32 @@ class MadeScoped:
     def asked(self, name, arg=_DEFAULT):
         found = self._callables[name]
         return {"value": plain(found() if arg is _DEFAULT else found(arg))}
+
+
+def _is_handle(name) -> bool:
+    """Whether the reference's Scoped offers `name` as a handle (a property: `restarts`, `meter`, ...)."""
+    from codex_auto_resume_advanced.state import Scoped
+    return isinstance(inspect.getattr_static(Scoped, name, None), property)
+
+
+class _MadeHandle:
+    """A handle of a test's own `state.scoped(...)` (seat proxy5g): `handle.noted(...)` is car-adv's `restarts.noted`."""
+
+    def __init__(self, scoped, name):
+        self._scoped, self._name = scoped, name
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        scoped, dotted = self._scoped, "%s.%s" % (self._name, name)
+
+        def call(*arguments, **keywords):
+            found = PIPE.request(scoped._state._session, "made_scoped", scoped=scoped._number,
+                                 capability=scoped.capability, method=dotted, args=plain(list(arguments)),
+                                 kwargs=plain(keywords),
+                                 **{key: value is not None for key, value in scoped._callables.items()})
+            return _shaped(name, found)
+        return call
 
 
 class ScopedProxy:

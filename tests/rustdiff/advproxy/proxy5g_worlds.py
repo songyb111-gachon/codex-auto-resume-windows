@@ -278,11 +278,36 @@ def _power(runtime, capability, code, method, *arguments):
     raise AttributeError(method)
 
 
+# ---------------------------------------------------------------- win/stopflag over the test's kernel, the page's view
+
+def _events(runtime, capability, code, method, *arguments):
+    kernel = code._kernel_object
+    if method == "create":
+        manual, initial, name = arguments
+        return _handle(kernel.CreateEventW(None, manual, initial, name))
+    if method == "open":
+        access, inherit, name = arguments
+        return _handle(kernel.OpenEventW(access, inherit, name))
+    if method == "wait":
+        found = kernel.WaitForSingleObject(arguments[0], arguments[1])
+        return found if isinstance(found, int) and not isinstance(found, bool) else None
+    if method == "close":
+        return bool(kernel.CloseHandle(arguments[0]))
+    raise AttributeError(method)
+
+
+def _process_there(runtime, capability, code, pid):
+    """core's `codexstart._process_there(pid)` as the test has it (a look at a process, never a signal to one)."""
+    from codex_auto_resume.control import codexstart
+    return bool(codexstart._process_there(int(pid)))
+
+
 SEAMS = {"p5g_timer": _timer, "p5g_start": _start, "p5g_stop": _stop, "p5g_notify": _notify, "p5g_run": _run,
          "p5g_managed": _managed, "p5g_installed": _installed, "p5g_log": _log, "p5g_exe": _exe,
          "p5g_environ": _environ, "p5g_popen": _popen, "p5g_communicate": _communicate, "p5g_leave": _leave,
          "p5g_homes": _homes, "p5g_source": _source, "p5g_project": _project, "p5g_clock": _clock,
-         "p5g_local": _local, "p5g_kernel": _kernel, "p5g_power": _power}
+         "p5g_local": _local, "p5g_kernel": _kernel, "p5g_power": _power, "p5g_events": _events,
+         "p5g_process_there": _process_there}
 
 # The runtime's code's own methods a test calls (worlds.py RustCode METHODS; advserve `code_call`).
 METHODS = {"wake_for_reset": ("look",)}

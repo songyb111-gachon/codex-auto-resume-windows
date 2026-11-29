@@ -21,7 +21,7 @@ use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
 use car_platform::wake::{
-    Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
+    Call, EventKernel, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
 };
 
 /// How a shipped code is made under the proxy.
@@ -244,6 +244,25 @@ impl PowerSettings for NoPower {
         Err(PlatformRaised)
     }
     fn read_value_index(&mut self, _: bool, _: &Scheme, _: u128, _: u128) -> Call<(u32, u32)> {
+        Err(PlatformRaised)
+    }
+}
+
+/// win/stopflag's kernel32: no named event created, opened, waited on or closed - car-adv's StopFlag over it holds
+/// none and sees no stop (`hold` false, `signalled` false; `wait` lets its seconds pass, as with none held).
+pub struct NoEvents;
+
+impl EventKernel for NoEvents {
+    fn create_event(&mut self, _: bool, _: bool, _: &str) -> Call<Handle> {
+        Err(PlatformRaised)
+    }
+    fn open_event(&mut self, _: u32, _: bool, _: &str) -> Call<Handle> {
+        Err(PlatformRaised)
+    }
+    fn wait_for_single_object(&mut self, _: Handle, _: u32) -> Call<u32> {
+        Err(PlatformRaised)
+    }
+    fn close_handle(&mut self, _: Handle) -> Call<bool> {
         Err(PlatformRaised)
     }
 }
@@ -646,6 +665,15 @@ mod tests {
         assert!(kernel.set_waitable_timer(1, 0, 0, true).is_err());
         assert!(kernel.system_power_status().is_err());
         assert!(NoPower.active_scheme().is_err());
+        // win/stopflag over the refusing kernel: nothing held, no stop seen
+        let mut events = NoEvents;
+        assert!(events.create_event(true, false, "Local\\x").is_err());
+        assert!(events.open_event(0x0010_0000, false, "Local\\x").is_err());
+        let mut stop =
+            car_adv::win::stopflag::StopFlag::named("Local\\x".to_owned(), Box::new(NoEvents));
+        assert!(!stop.hold());
+        assert!(!stop.signalled());
+        assert!(!stop.wait(0.0));
         // car-adv's own WakeTimer over them sets nothing and is allowed nothing
         let mut wake =
             car_adv::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
@@ -730,6 +758,7 @@ mod tests {
             "refused::NoTimer",
             "refused::NoKernel",
             "refused::NoPower",
+            "refused::NoEvents",
             "refused::NoFlag",
             "refused::refused_start",
             "refused::refused_managed",
