@@ -6734,3 +6734,171 @@ the harness rebuilt each time; the others by reverse-applying the fix):
   were (stale pictures, not ours).
 * **Re-diff**: `python -X utf8 tests/rustdiff/rediff_portfixb.py --reference v0.6.26` (the followed files' `git diff
   --stat`, then the three diffs, the two guards, test_host_shell and the two Rust tests).
+
+## Seat stdfix: the standard review's findings at Integration 13 (branch `car-v0627-stdfix`, from portfixb's tip `cfd7e4b45`, 2026-11-29)
+
+REVIEW-std (gate check 7, part 2) F1, F2, F3, N2, N3, each reproduced against v0.6.26 on the bundled 3.14.10 (a diff or test
+failing on the old code), fixed, and caught by mutations. One commit per finding.
+
+| Finding | Commit | What is now true |
+|---|---|---|
+| F1 | `1d4d53dbc` | the host's surfaces' log lines reach the watcher's log through the core's `log` action |
+| F2 | `6c390bbe1` | HostMain.Note / Complain write launcher.log and errors.log as the tag's `_note` / `_complain` |
+| F3 | `a27e35f8d` | both Rust harnesses that run the watch loop refuse every power action before any App is made |
+| N2 | `20b9217e8` | the launcher's held word is a word by Python's letters (car-machine `pytext::is_alpha`) |
+| N3 | `66a48d06e` | the MCP launcher prints McpLauncher.cs's `error.Message` bytes; the launcher's start failures say `[WinError N] ...` |
+| ui2's tip item | `cb55144b5` | TipPlan.Anchor takes an empty box or point as none, as tip_anchor does (the coordinator's item) |
+| - | `261f5d35b` | `tests/rustdiff/rediff_stdfix.py` |
+| - | `9ceddb420` | rust/tools/check_groundwork.py counts the product's crate edges, not a crate's dev-dependencies (car-host's new test-only car-platform) |
+| (this) | - | this section |
+
+### F1: the surfaces' log
+
+* **The action** (both tables; tests/test_host_contract.py holds them equal, 15 now): car-host abi.rs `ActionKind::Log`
+  (`"log"`, field `line`), gui/ISurfaces.cs `HostActions.Log`. car-watcher api.rs `post_action("log")`: no home yet ->
+  `{"ok": false}`; else `Watcher::info(line)` (the Logbook's `[YYYY-mm-dd HH:MM:SS] <line>` + CRLF, a "\n" inside the
+  line CRLF too) and `{"ok": true}`; a line with a lone surrogate is answered ok and written nowhere.
+* **The wiring**: `HostMain.MakeSurfaces(home)` (Main's one construction) gives the surfaces `new HostLog(home, new
+  HostActionsPost()).Write`. HostLog queues the lines and drains them on ONE thread-pool worker at a time (the order the
+  surfaces said them; never the UI thread); a line the core does not take (not ok, an exception) is
+  `HostMain.Note(home, "watcher host: " + line)`; `HostLog.Unwritable` (an unpaired surrogate) drops a line before it
+  is queued (C#'s UTF-8 would otherwise send U+FFFD, which the reference never writes).
+* **The twins that hand their own Log** (REVIEW-std's hollow test; unchanged here, ui2 owns them): tests/rustdiff/hosticon.py
+  (`self.log`), HostProbe.cs's HostTray / HostMenu probes (S6.4d: "the host's own log lines go to the test's `log`"),
+  and tests/test_host_seams.py's `Posts` (an IHostActions of its own). They compare the TEXT of each Log call with the
+  reference's; the product's wiring of that text is now HostLogDiff's.
+* **The case through the product's wiring**: tests/rustdiff/HostShellProbe.cs (this seat's probe, compiled with every
+  file of gui/host.sources and `-main:CodexAutoResume.HostShellProbe`) `log <home> <job>`: HostMain.Load of its own
+  folder (the release car_core.dll copied beside it in `<home>\app\bin`), a line logged through MakeSurfaces BEFORE
+  car_start (-> launcher.log), car_start as Main makes it, "watcher started" waited for, the job's lines through a
+  second MakeSurfaces, a sentinel, car_stop, events pulled to "ended". show_tray off and HostSurfaces.Start never called:
+  nothing is drawn. `diffs_stdfix_host.HostLogDiff`: 11 texts (the review's "tray unavailable (OSError)", a card's, other
+  scripts, `%s` / `%(name)s`, empty, "\n", a lone "\r", "\v" / "\f", U+2028, spaces, a lone surrogate), each byte for byte
+  the record the tag's `logbook.setup_logging(path).info(text)` writes (time stamp masked), the surrogate's nowhere.
+* **Spot check of the C# Log texts against the reference's format strings** (five): each C# line is the format string with `TipCard.PythonName(exc)` where
+  the reference has `type(exc).__name__`: HostSurfaces.Start "tray unavailable (...)" = ui/tray/icon.py:202; CardStack.cs:212/225
+  "notification card unavailable (...)" = ui/card/stack.py:145/156; CardStack.cs:379 "notification card callback failed (...)"
+  = stack.py:263; PopupMessages.cs:35 "tray popup message failed (...)" = ui/popup/messages.py:77; PopupWindow.cs:1075/1084
+  "tray popup card window unavailable (CreateWindowExW)" / "(...)" = ui/popup/layers.py:398/403. All equal.
+
+### F2: Note and Complain
+
+HostMain.Note: `PythonText(bytes)` (CPython's `errors="replace"`: one U+FFFD per maximal invalid subpart - .NET's decoder
+gives another count for an encoded surrogate, `\xed\xa0\x80`, which HostNoteDiff caught), CRLF and lone CR to "\n",
+`SplitLines` (str.splitlines' breaks, no empty last line), the last 200 kept, the line added, the whole written with every
+"\n" as CRLF in strict UTF-8 (a lone surrogate in the text: the file left EMPTY, as write_text truncates and then
+raises). HostMain.Complain: errors.log appended with one CRLF line and nothing more (a lone surrogate: opened, nothing
+written). Main's load failure: Complain, then Note "watcher launcher: <reason>" (P6-DESIGN 1.6; test_host_shell's
+planted-DLL test reads both). `diffs_stdfix_host.HostNoteDiff`: 19 cases (no logs folder, the review's one CRLF line, LF,
+mixed and lone CR, every splitlines break, a BOM, invalid UTF-8, 199/200/201/260 lines, empty, breaks only, no final
+break, texts with breaks, other scripts, lone surrogates with and without files, a folder in the file's place) against the
+tag's `_note` / `_complain` loaded from `git show v0.6.26:scripts/watcher_launcher.py`.
+
+### F3: the power-action guard in the harnesses
+
+car-host tests/common/mod.rs `refuse_power_actions()` (CAR_NO_POWER_ACTION set, and `powerdown::refuse_power_actions()`),
+called first by `scratch()` - host_watcher.rs and panic_feature.rs (the panic test) are guarded through it; car-watcher
+tests/watcher_api.rs the same in its `scratch()`; car-watcher api.rs's unit test that builds App
+(`every_control_of_one_watcher_sees_the_one_plugs_state`) calls `refuse_power_actions()` first. Each harness has
+`this_harness_refuses_every_power_action`: it runs itself as a child with the variable removed, asserts the child starts
+unguarded, then runs the harness's setup and asserts `powerdown::refuses()` and the variable. Nothing arms or takes a
+power action. car-host gained the dev-dependency car-platform (a path; Cargo.lock one line). The grep of every other
+integration test of both workspaces that builds App or reaches `powerdown::act`: none (car-host abi_exports refuses before
+a start; car-platform golden.rs refuses first itself; car-control acting.rs only scans sources; advanced/rust's one
+integration test, car-adv review7_attach.rs, builds no App; car-adv-host's unit tests stop at a refused car_start).
+
+### N2: the held word
+
+car-adv's generated `str.isalpha` table (`alpha_gen.rs`, gen_advcodex.py) moved to car-machine (`src/alpha_gen.rs`,
+`pytext::is_alpha`): one table, no new one. car-adv's `codex::turns::is_alpha` (and fleet's `is_alnum` through it) call
+car-machine's; gen_advcodex.py writes the new path; diffs_unicode16's GENERATED lists it. car-watcher launcher.rs
+`why_held` asks `pytext::is_alpha(letters)`. `diffs_stdfix_launcher.HeldWordDiff`: 32 held words through
+diffs_watcher_launcher's own world (the review's five, then the empty word, underscores, Lt, Lm, Lo, Hangul, a math
+letter, a small roman numeral, a circled letter, a lone combining mark, a combining acute, a space, digits, ligatures, a
+ZWJ, 300 letters): equal files, 17 named by both.
+
+### N3: start failures
+
+* car-bin launcher.rs `start_failure(&SpawnError)`: .NET's `Win32Exception.Message` - 193 and 216 are
+  `INVALID_APPLICATION` (Process.Start's `SR.InvalidApplication`), another code Windows' message with trailing white
+  space and full stops off, "Unknown error (0x..)" where Windows has none, a non-OS error its own text. `say(text)` writes
+  both launcher lines as `Console.Error.WriteLine` did: car-platform's new `console::error_line` (the console's output code
+  page, the ANSI one with no console, 65001 as UTF-8; then CRLF; feature Win32_System_Console) - McpStartDiff found the
+  tag's line was CP949 + CRLF on this PC and Rust's UTF-8 + LF. On a real console std writes the characters.
+* car-watcher api.rs `python_os_error`: SystemLauncher's `start_child` and `relaunch` refusals are car-control
+  `os_error_text` (`[WinError N] <message>`), what `"%s" % exc` gives; launcher.rs:470 and the supervised start's complaint
+  read them.
+* Codes: v0.6.26's Popen and std's Command both get 216 for a text file named .exe, and .NET's 193/216 print one sentence:
+  nothing to match (AUDIT). KEPT DIFFERENT (AUDIT): .NET localises `SR.InvalidApplication` by its language pack; Rust
+  prints the neutral English sentence.
+* Proof: car-bin tests/table.rs `a_refused_start_is_printed_as_the_exceptions_message`; car-watcher api.rs
+  `a_refused_start_says_what_pythons_oserror_says`; `diffs_stdfix_launcher.McpStartDiff` (the tag's McpLauncher.cs +
+  RuntimeChoice.cs compiled with an invariant-UI-culture Main, against codex-auto-resume-mcp.exe: a text file as the
+  program, and the same with execute denied - exit code and stderr bytes equal) and
+  `test_pythons_oserror_for_the_same_refused_file`.
+
+### ui2's item: the tip card's anchor
+
+gui/TipPlan.cs `Anchor`: an empty icon rectangle, anchor point or pointer is none (`some(box)`: not null and not empty),
+as v0.6.26's `tip_anchor` tests `if icon` / `if spot` / `bool(spot and rect)`; the old code indexed it
+(IndexOutOfRangeException). tests/test_surface_parity.py's tip anchors gain six cases with empty boxes and points
+(reference against the C# probe). Host-only (TipPlan.cs is not on gui/window.sources).
+
+### Failing before, passing after
+
+Each old behaviour restored alone (the mutation runner below), or the first version of a fix:
+
+* F1: HostLogDiff with HostMain.MakeSurfaces' Log taken out (cfd7e4b45's wiring, `new HostSurfaces()`): FAILED (no record
+  in auto-resume.log); now OK (11 records).
+* F2: HostNoteDiff with Note/Complain writing LF (as cfd7e4b45's did) FAILED 16 cases, with Complain noting into launcher.log again (as cfd7e4b45's did) 8;
+  the first run of the new Note with .NET's own decoder failed "bytes that are not UTF-8" (hence PythonText); now OK (19).
+* F3: both `this_harness_refuses_every_power_action` with scratch()'s guard call taken out (cfd7e4b45's harnesses): FAILED
+  ("scratch() set no power-action guard"); now ok.
+* N2: HeldWordDiff with cfd7e4b45's `char::is_alphabetic` back: FAILED 7 words (the review's four among them); now OK, 32 words.
+* N3: McpStartDiff on the first fix (message right, std's `writeln!`) FAILED both cases (UTF-8 + LF against CP949 + CRLF);
+  cfd7e4b45's `{error:?}` cannot pass it; now OK. `a_refused_start_says_what_pythons_oserror_says` with cfd7e4b45's
+  `to_string()` back: FAILED; now ok.
+* ui2's tip item: test_surface_parity on cfd7e4b45's Anchor (the fix reverse-applied): FAILED (6 of 42 tip cases IndexOutOfRangeException); now OK
+  (21 tests).
+
+### Mutation checks
+
+Each alone, the file put back byte for byte (scratchpad `car-v0627-stdfix-mutate.py`):
+
+| Rule broken | Caught by |
+|---|---|
+| F1: the surfaces built with no Log | HostLogDiff |
+| F2: Note and Complain write LF | HostNoteDiff (16 cases) |
+| F2: launcher.log read with .NET's UTF-8 decoder | HostNoteDiff |
+| F2: U+2028 / U+2029 not line breaks | HostNoteDiff |
+| F2: Complain notes into launcher.log again | HostNoteDiff (8 cases) |
+| tip: an empty point taken as a point | test_surface_parity (2 tests) |
+| F3: car-watcher watcher_api's scratch() without the guard | `this_harness_refuses_every_power_action` |
+| F3: car-host common's scratch() without the guard | `this_harness_refuses_every_power_action` |
+| N3: the launcher's start failure as SpawnError's Display | `a_refused_start_says_what_pythons_oserror_says` |
+| N3: 216 given Windows' message, not Process.Start's | car-bin table `a_refused_start_is_printed_as_the_exceptions_message` |
+| N2: Rust's Alphabetic back in why_held (harness rebuilt) | HeldWordDiff (7 words) |
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `. tools/rustflags.sh`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE
+missing; v0.6.26 on the bundled 3.14.10; code at `261f5d35b` / `9ceddb420`)
+
+* rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny --locked check:
+  rc=0. advanced/rust: the same four, rc=0. check_groundwork: OK (17 standard crates, 3 advanced) after `9ceddb420`.
+  check_rebuild.sh HEAD: rc=0 (every binary the same, no profile path).
+* rediff_stdfix.py --reference v0.6.26: followed files unchanged; diffs pass (5 tests: HostLogDiff 11 records, HostNoteDiff
+  19 cases, HeldWordDiff 32 words, McpStartDiff 2 cases, the reference's OSError text); contract, host guard, watcher api,
+  refused start, launcher table pass.
+* test_host_contract, test_surface_parity (through gui_lock.sh, the old Anchor and the fixed): as above.
+* GUI set (each module alone through gui_lock.sh; the standard lane's host readers and portfixb's five advanced ones; scratchpad `car-v0627-stdfix-hostset.sh`, log `car-v0627-stdfix-final.log`, then make_gui twice per edition): RUNNING when this section was committed - test_consumer_fields, test_edition_build, test_edition_window, test_gui_v065_controls, test_installer_reopen_every_page rc=0; the rest are in the seat's return.
+
+### For the next seats
+
+* **ui2 / the integration**: HostProbe.cs and hosticon.py still hand the surfaces a Log of their own; a twin that wants the
+  product's wiring calls `HostMain.MakeSurfaces(home)` (HostShellProbe.cs shows how, with a core loaded).
+* **Integration 14**: the action table is 15 long (`log` last) - a branch that adds an action merges after it, and
+  test_host_contract's count and abi_exports' `ActionKind::ALL.len()` follow. car-adv's `alpha_gen.rs` is gone; a branch
+  that edits car-adv/src/codex/mod.rs keeps the `mod alpha_gen;` line out.
+* **Not done**: portfixb's b3 :138 (a failed migration's Undo) - LEFT, exactly as "Seat portfixb" writes it.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_stdfix.py --reference v0.6.26`.
