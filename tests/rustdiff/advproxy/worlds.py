@@ -470,3 +470,5 @@ SEAMS.update(_PROXY4B3_SEAMS)
 from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's: the courier's starts asked (p4b4_launch)
 from .proxy5f_codes import SEAMS as _PROXY5F_SEAMS  # noqa: E402 - seat proxy5f's: a hook patched with a function
 SEAMS.update(_PROXY5F_SEAMS)
+from .proxy5f_keepon import SEAMS as _PROXY5F2_SEAMS  # noqa: E402 - seat proxy5f2's: a replaced _send_again asked
+SEAMS.update(_PROXY5F2_SEAMS)

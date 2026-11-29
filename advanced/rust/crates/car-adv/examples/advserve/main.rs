@@ -718,13 +718,16 @@ fn runtime_call(
         "ask" => {
             let point = point_of(&c.need(Some(0), "point")?)?;
             let rest: Vec<&Value> = args.iter().skip(1).collect();
-            let said = shared.enter(|runtime| runtime.ask(point, &rest))?;
+            let said = ops_proxy5f::asking(line, session.id, || {
+                shared.enter(|runtime| runtime.ask(point, &rest))
+            })?;
             Ok(said_reply(session, said))
         }
         "start_route" => {
             let said = shared.enter(|runtime| runtime.start_route(&c.opt(Some(0), "request")))?;
             Ok(said_reply(session, said))
         }
+        "send_again" => ops_proxy5f::send_again(session, shared, args), // seat proxy5f2
         "start_held" => Ok(shared.enter(|runtime| runtime.start_held())),
         "supervise" => {
             let said = shared.enter(|runtime| runtime.supervise(&c.opt(Some(0), "facts")))?;
@@ -1076,6 +1079,7 @@ fn arming_call(
         "disarm" => engine.disarm(&c.need(Some(0), "capability")?, &c.need(None, "actor")?),
         "all_off" => engine.all_off(&c.need(None, "actor")?),
         "edition_entered" => int(engine.edition_entered()?),
+        "resender" => ops_proxy5f::resender(runtime, args)?, // seat proxy5f2
         "set_keep_on" => engine.set_keep_on(&KeepRequest {
             capability: c.need(Some(0), "capability")?,
             keep_on: c.need(Some(1), "keep_on")?,

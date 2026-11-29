@@ -599,7 +599,7 @@ class Runtime(_Session):
             self._backend = arguments[1]
             encoded[1] = {"__backend__": True}
         return self._said(PIPE.request(self._session, "runtime", method="ask", args=[plain(point)] + encoded,
-                                       kwargs={}, view=None))
+                                       kwargs={}, view=None, **_proxy5f_keepon().ask_fields(self)))
 
     def start_route(self, request):
         return self._said(self._call("start_route", request))
@@ -986,3 +986,12 @@ EDGES = {"hook_follow": _edge_hook_follow, "power_tasks_follow": _edge_power, "a
          "wording_problem": _edge_wording, "table_for": _edge_table, "checked_for": _edge_checked,
          "auto_check": _edge_auto_check, "default_view": _edge_view, "default_live_view": _edge_live,
          "wording_limit": _edge_limit, "wording_placeholders": _edge_placeholders}
+
+
+def _proxy5f_keepon():
+    """Seat proxy5f2: Keep on's Send again (proxy5f_keepon.py)."""
+    return __import__(__package__ + ".proxy5f_keepon", fromlist=["x"])
+
+
+Runtime._send_again = lambda self, record, states: _proxy5f_keepon().send_again(self, record, states)
+ArmingProxy.resender = lambda self, record, states: _proxy5f_keepon().resender(self, record, states)
