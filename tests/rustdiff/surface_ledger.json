@@ -2207,15 +2207,17 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "6 of 15 UI tests run on the host (6 routed: S6.4f's plan proxy 1, seat ui5's App route 3, seat ui6's presence and toast stand-ins 2); 9 are still on the Python UI (3 drawn, 6 window)",
-   "needs": "AppWiringTests' _start_tray, _notice_action and card-button log tests: routed to car-watcher's start_tray (the surfaces event the host builds the icon from) and its card press (surface::activate) through car-harness app.*; IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe: HostProbe.cs over TrayIcon's MakeCards and CardStack)",
+   "why": "8 of 15 UI tests run on the host (8 routed: S6.4f's plan proxy 1, seat ui5's App route 3, seat ui6's presence and toast stand-ins 2 and its start_tray and card-press routes 2); 7 are still on the Python UI (1 drawn, 6 window)",
+   "needs": "AppWiringTests.test_a_card_button_is_the_toast_button_done_in_process patches notifier.activate and notifier.deliver and calls the parts it was handed after the press has returned: car-watcher's press builds its Activation of borrowed closures for the one press (surface::activate_with), so no part outlives it to be handed to the test, and the proxy leaves a patched notifier.activate the reference's (seat ui6); a route needs Activation parts car-watcher keeps past the press. IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe: HostProbe.cs over TrayIcon's MakeCards and CardStack)",
    "host_tests": [
     "AppWiringTests.test_a_notification_switched_off_is_neither",
     "AppWiringTests.test_the_watcher_has_one_inbox_and_nothing_is_attached_until_the_icon_hosts_the_card",
     "AppWiringTests.test_the_watcher_takes_up_the_stored_theme_when_it_starts_and_when_it_reloads",
     "EntranceTests.test_restarting_begins_the_life_at_the_moment_given",
     "AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast",
-    "AppWiringTests.test_the_setting_off_or_no_icon_is_today_s_toast"
+    "AppWiringTests.test_the_setting_off_or_no_icon_is_today_s_toast",
+    "AppWiringTests.test_the_icon_is_given_the_inbox_the_button_handler_and_the_ending",
+    "AppWiringTests.test_a_card_button_leaves_its_line_in_the_watcher_s_log"
    ],
    "twins": {},
    "no_twin": {},
@@ -3364,7 +3366,7 @@
   "files": 85,
   "tests": 1983,
   "ui_tests": 975,
-  "on_host": 747,
+  "on_host": 749,
   "retired": 6,
   "by_status": {
    "host": 67,

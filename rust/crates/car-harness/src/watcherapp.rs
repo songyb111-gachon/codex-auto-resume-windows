@@ -1,5 +1,5 @@
 //! Seat ui5: car-watcher's own `App` over a test's scratch home (`app.new`, `app.refresh`, `app.engine`, `app.announce`,
-//! `app.inbox`, `app.close`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
+//! `app.inbox`, `app.close`; seat ui6: `app.start_tray`, `app.notice_action`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
 //! `CODEX_AR_CORE=rust` asks these instead of deciding itself.
 //!
 //! What is the watcher's here is car-watcher's, unchanged: `App::new` (the first read, the clamp, the stamp), the World
@@ -16,7 +16,7 @@ use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -29,9 +29,11 @@ use car_store::Store;
 use car_store::open::{AdapterError, Windows};
 use car_surface::seam::{NotRun, PowerShell};
 use car_watcher::app::{App, EngineMaker, Start};
+use car_watcher::dashboard::{OpenError, ValueError};
 use car_watcher::events::Events;
 use car_watcher::fail::{Failed, Res};
 use car_watcher::join::{Announce, Bound};
+use car_watcher::surface::Press;
 use car_watcher::watchloop::{TickEngine, World};
 
 use crate::object;
@@ -469,16 +471,7 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             };
             let identity = request.get("identity").cloned().unwrap_or(Value::Null);
             // Seat ui6: the test's presence and PowerShell in place of this PC's for this one announce.
-            let toasts = Arc::new(ToastShell {
-                available: matches!(request.get("powershell"), Some(Value::Bool(true))),
-                runs: Mutex::new(Vec::new()),
-            });
-            let presence = request.get("presence").cloned().unwrap_or(Value::Null);
-            car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
-                presence: Arc::new(move || Ok(presence.clone())),
-                powershell: Arc::clone(&toasts) as Arc<dyn PowerShell + Send + Sync>,
-                clock: TestClock::of(request.get("times")),
-            }));
+            let toasts = stand_in(request);
             let result = catch_unwind(AssertUnwindSafe(|| {
                 announce(&event, &detail, &|| identity.clone())
             }));
@@ -489,6 +482,88 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                     answer.insert("shown".into(), Value::Bool(shown));
                 }
                 Ok(Err(failure)) => return failed(&failure),
+                Err(_) => return raised("panic"),
+            }
+        }
+        "app.start_tray" => {
+            // Seat ui6: World::start_tray as the loop calls it; the host's answer to its `surfaces` event is the
+            // test's (asked back on the pipe from a thread of this step while start_tray waits for `tray_started`).
+            let events = Arc::clone(&held.events);
+            let stop = Arc::new(AtomicBool::new(false));
+            let stopping = Arc::clone(&stop);
+            let host = std::thread::spawn(move || {
+                let mut seen = Vec::new();
+                while !stopping.load(Ordering::SeqCst) {
+                    let Some(event) = events.next(Duration::from_millis(20)) else {
+                        continue;
+                    };
+                    let surfaces = matches!(&event, Value::Object(map)
+                        if map.get("kind") == Some(&Value::from("surfaces")));
+                    seen.push(event.clone());
+                    if surfaces {
+                        let started = crate::engine::ask("surfaces", vec![event]);
+                        events.tray_started(matches!(started, Ok(Value::Bool(true))));
+                        break;
+                    }
+                }
+                seen
+            });
+            let started = World::start_tray(&mut held.app);
+            stop.store(true, Ordering::SeqCst);
+            let seen = host.join().unwrap_or_default();
+            answer.insert("started".into(), Value::Bool(started));
+            answer.insert("seen".into(), Value::Array(seen));
+        }
+        "app.notice_action" => {
+            // Seat ui6: car-watcher's card press (surface::activate_with) with this App's events and paths; the log,
+            // the Dashboard's and the chat's openers are the test's (its log lines handed back, the openers asked
+            // back), and the presence, toast and clock of a notice the press announces are the test's, as at
+            // app.announce.
+            let uri = request.get("uri").cloned().unwrap_or(Value::Null);
+            let toasts = stand_in(request);
+            let lines = RefCell::new(Vec::new());
+            let opener = |name: &str, home: &Path, what: &str| -> Result<bool, OpenError> {
+                let asked = crate::engine::ask(
+                    name,
+                    vec![
+                        Value::from(home.to_string_lossy().as_ref()),
+                        Value::from(what),
+                    ],
+                );
+                match asked {
+                    Ok(Value::Bool(done)) => Ok(done),
+                    Ok(other) => Ok(car_machine::pyval::truthy(&other)),
+                    Err("ValueError") => Err(OpenError::Value(ValueError("asked back"))),
+                    Err(class) => Err(OpenError::Os(class)),
+                }
+            };
+            let control = car_control::Control::new(
+                held.app.paths.clone(),
+                Arc::clone(&held.host) as Arc<dyn Host>,
+                Arc::new(car_policy::plug::Guarded::null()),
+            );
+            let paths = held.app.paths.clone();
+            let result = {
+                let log = |line: &str| lines.borrow_mut().push(Value::from(line));
+                let open_dashboard = |home: &Path, page: &str| opener("open_dashboard", home, page);
+                let open_chat = |home: &Path, thread: &str| opener("open_chat", home, thread);
+                let press = Press {
+                    log: &log,
+                    events: &held.events,
+                    open_dashboard: &open_dashboard,
+                    open_chat: &open_chat,
+                };
+                catch_unwind(AssertUnwindSafe(|| {
+                    car_watcher::surface::activate_with(&press, &control, &paths, &uri)
+                }))
+            };
+            car_watcher::notices::stand_in(None);
+            answer.insert("runs".into(), toasts.runs());
+            answer.insert("lines".into(), Value::Array(lines.take()));
+            match result {
+                Ok(word) => {
+                    answer.insert("result".into(), Value::from(word.as_str()));
+                }
                 Err(_) => return raised("panic"),
             }
         }
@@ -525,10 +600,33 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
         _ => return raised("not_ported"),
     }
     let mut map = state(held);
+    // Events a step's own thread took off the queue (app.start_tray's `surfaces`, and any before it) come first.
+    if let Some(Value::Array(mut seen)) = answer.shift_remove("seen") {
+        if let Some(Value::Array(later)) = map.shift_remove("events") {
+            seen.extend(later);
+        }
+        map.insert("events".into(), Value::Array(seen));
+    }
     for (key, value) in answer {
         map.insert(key, value);
     }
     Value::Object(map)
+}
+
+/// Seat ui6: the test's presence, PowerShell and clock in place of this PC's (car-watcher notices.rs StandIn) until
+/// `stand_in(None)`; the PowerShell's runs are handed back with the reply.
+fn stand_in(request: &Map) -> Arc<ToastShell> {
+    let toasts = Arc::new(ToastShell {
+        available: matches!(request.get("powershell"), Some(Value::Bool(true))),
+        runs: Mutex::new(Vec::new()),
+    });
+    let presence = request.get("presence").cloned().unwrap_or(Value::Null);
+    car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
+        presence: Arc::new(move || Ok(presence.clone())),
+        powershell: Arc::clone(&toasts) as Arc<dyn PowerShell + Send + Sync>,
+        clock: TestClock::of(request.get("times")),
+    }));
+    toasts
 }
 
 /// `app.new`, `app.close` and the steps between: the reply's value.

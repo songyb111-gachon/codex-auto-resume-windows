@@ -57,7 +57,8 @@ def _mutated(name: str) -> bool:
     is handed the stored settings at every refresh; `gate` - the engine is built whatever car-watcher said; `theme` -
     the host is not told the settings; `shown` - an announce's answer flipped; `attached` - the inbox says attached.
     Seat ui6: `notoast` - the toasts car-watcher raised are not run on the test's PowerShell; `noticekey` - a taken
-    notice loses its key; `absent` - the test's presence says the session is locked; `clock` - the test's times are midnight."""
+    notice loses its key; `absent` - the test's presence says the session is locked; `clock` - the test's times are midnight;
+    `nostart` - the icon car-watcher started is not handed back; `nolog` - a press's log lines are not written."""
     return name in os.environ.get("CAR_APP_MUTATE", "").split(",")
 
 
@@ -87,17 +88,34 @@ class _Pipe:
             self.next_session += 1
             return self.next_session
 
-    def request(self, call, **fields):
+    def request(self, call, asks=None, **fields):
+        """One call; a question the harness asks back before its reply (`{"ask": name, "args": [...]}`, seat ui6) is
+        answered by `asks[name](*args)` - its value, or the class of what it raised, which is raised again here once the
+        reply has come."""
         with self.lock:
             process = self.start()
             self.next_id += 1
             message = dict(fields, id=self.next_id, call=call)
             process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
             process.stdin.flush()
-            line = process.stdout.readline()
-            if not line:
-                raise RuntimeError("car-harness ended (exit %s)" % process.poll())
-            reply = json.loads(line)["reply"]
+            failures = []
+            while True:
+                line = process.stdout.readline()
+                if not line:
+                    raise RuntimeError("car-harness ended (exit %s)" % process.poll())
+                parsed = json.loads(line)
+                if "ask" not in parsed:
+                    break
+                try:
+                    out = {"value": (asks or {})[parsed["ask"]](*parsed.get("args", []))}
+                except Exception as exc:
+                    failures.append(exc)
+                    out = {"raise": type(exc).__name__}
+                process.stdin.write((json.dumps(out, ensure_ascii=True) + "\n").encode("utf-8"))
+                process.stdin.flush()
+            reply = parsed["reply"]
+            if failures:
+                raise failures[0]
             if not reply.get("ok"):
                 raise RuntimeError("car-harness refused %s: %s" % (call, reply.get("error")))
             return reply.get("value")
@@ -274,11 +292,11 @@ def _make(Reference):
                     handed()
             return answer
 
-        def _rust_step(self, call, **fields):
+        def _rust_step(self, call, asks=None, **fields):
             held = self._read_managed()
             holding = _as_the_test_reads_it(self.paths.settings_file)
             with holding:
-                answer = PIPE.request(call, session=self._rust, managed=_managed(held), **fields)
+                answer = PIPE.request(call, asks=asks, session=self._rust, managed=_managed(held), **fields)
             answer["held"] = not isinstance(holding, nullcontext)
             if "raised" in answer and len(answer) == 1:
                 raise RuntimeError("car-watcher's App said %s at %s" % (answer["raised"], call))
@@ -311,11 +329,91 @@ def _make(Reference):
             self._settings_good = True
             return super().engine(store, dispatch_lock=dispatch_lock)
 
+        def _start_tray(self, stop):
+            """car-watcher's start_tray (seat ui6): whether the icon is wanted, and what its `surfaces` event carries; the
+            host's answer is the icon made here as the C# host makes it from that event (HostSurfaces.Start), with the
+            wires the host's own sources give it (`_host_wires`), its start() the answer car-watcher waits for."""
+            if getattr(self, "_rust", None) is None or os.name != "nt":
+                return super()._start_tray(stop)
+            made = []
+
+            def surfaces(event):
+                icon_tray = self._host_icon(event)
+                made.append(icon_tray)
+                return bool(icon_tray.start())
+
+            answer = self._rust_step("app.start_tray", asks={"surfaces": surfaces})
+            if _mutated("nostart") or not answer.get("started") or not made:
+                return None
+            self._tray = made[0]
+            return made[0]
+
+        def _host_icon(self, event):
+            """tray.Tray made as HostSurfaces.Start makes the TrayIcon: the icon, catalog, edition and demo name the event
+            carries, the days, the log, and the host's actions - the card stack's inbox (TrayIcon posts cards_attached),
+            its buttons (CardStack posts notice_action, which car-watcher's press answers: `_notice_action`) and its
+            ending (CardStack posts notice_complete: notifier.complete) - where the host's sources wire them; the rest of
+            the icon's actions as the reference's App hands them (the host posts each to the watcher)."""
+            from codex_auto_resume import config
+            from codex_auto_resume.control import Control
+            from codex_auto_resume.runtime.app import StopEvent
+            from codex_auto_resume.ui import tray
+            home = self.paths.home
+            wires = _host_wires()
+
+            def toggle(paused):
+                Control(self.paths, plug=self.plug).set_enabled(bool(paused))
+
+            icon = Path(event.get("icon") or (config.PROJECT_ROOT / "assets" / "codex-auto-resume.ico"))
+            try:
+                names = self.source()
+            except Exception:
+                names = None
+            kwargs = dict(icon_path=icon, strings=dict(event.get("strings") or {}), days=True,
+                          on_open=lambda: tray.open_dashboard(home), on_toggle=toggle,
+                          on_pending=lambda: tray.open_dashboard(home, "pending"),
+                          on_stop=lambda: StopEvent(str(self.paths.state_dir)).signal(),
+                          control=Control(self.paths, plug=self.plug), pending_source=names,
+                          on_dashboard=lambda row=None: tray.open_dashboard(home, "pending", row=row),
+                          log=self.logger.info, demo_name=event.get("demo"), on_demo=self._demo,
+                          edition=event.get("edition"))
+            if wires["inbox"]:
+                kwargs["inbox"] = self._inbox
+            if wires["action"]:
+                kwargs["on_notice_action"] = self._notice_action
+            if wires["complete"]:
+                kwargs["on_notice_complete"] = notifier.complete
+            return tray.Tray(**kwargs)
+
+        def _notice_action(self, uri):
+            """car-watcher's card press (seat ui6: surface::activate_with through car-harness app.notice_action): its one
+            word; its log lines go to this App's log, the Dashboard and a chat are opened by the test's tray.open_dashboard
+            and tray.open_chat (asked back), and a notice it announces meets the test's presence and PowerShell. A test
+            that patched notifier.activate holds the reference's own wiring of it, so it is the reference's (super)."""
+            if getattr(self, "_rust", None) is None or _patched("activate"):
+                return super()._notice_action(uri)
+            from codex_auto_resume import pwsh
+            from codex_auto_resume.ui import tray
+            asks = {"open_dashboard": lambda home, page: tray.open_dashboard(Path(home), page),
+                    "open_chat": lambda home, thread: tray.open_chat(Path(home), thread)}
+            answer = self._rust_step("app.notice_action", asks=asks, uri=uri, presence=_presence_of(notifier),
+                                     powershell=pwsh.executable() is not None, times=[])
+            _run_toasts(pwsh, answer)
+            lines = [] if _mutated("nolog") else answer.get("lines", [])
+            for line in lines:
+                self.logger.info(line)
+            return answer.get("result")
+
         def _notifier(self, source):
             if getattr(self, "_rust", None) is None:
                 return super()._notifier(source)
+            reference = super()._notifier(source)
 
             def announce(event, detail):
+                # A test that patched what car-watcher's announce replaces (the notice's building, its delivery, the
+                # toast above PowerShell) holds the reference's own wiring of it: that announce is the reference's.
+                if _patched("build", "deliver", "show_content", "show"):
+                    return reference(event, detail)
                 try:
                     identity = source.identity(detail.get("thread_id"))
                 except Exception:
@@ -330,16 +428,15 @@ def _make(Reference):
                                          powershell=pwsh.executable() is not None, times=_times_of(detail))
                 if "raised" in answer:
                     raise RuntimeError("car-watcher's announce raised %s" % answer["raised"])
-                runs = [] if _mutated("notoast") else list(answer.get("runs", []))
-                for script, values, timeout in runs:
-                    code = pwsh.run(script, dict(values), timeout=timeout)
-                    if code != 0:
-                        raise RuntimeError("the test's PowerShell answered %r where car-watcher's stand-in answered 0"
-                                           % (code,))
+                _run_toasts(pwsh, answer)
                 shown = bool(answer["shown"])
                 return (not shown) if _mutated("shown") else shown
             return announce
 
+    from codex_auto_resume import notify, pwsh
+    for name, held in (("activate", notifier), ("build", notifier), ("deliver", notifier), ("show_content", notify),
+                       ("show", notify), ("run", pwsh)):
+        _REFERENCE.setdefault(name, (held, getattr(held, name)))
     App.__name__ = App.__qualname__ = Reference.__name__
     App.__module__ = Reference.__module__
     return App
@@ -355,6 +452,42 @@ def _identity(identity):
     if fields:
         return {name: getattr(identity, name) for name in fields}
     return {name: value for name, value in vars(identity).items() if not name.startswith("_")}
+
+
+# The reference's own functions the routes replace or stand in for, as the modules held them when App was made.
+_REFERENCE = {}
+
+
+def _patched(*names) -> bool:
+    """Whether the test has put something of its own in place of any of these reference functions now."""
+    return any(getattr(_REFERENCE[name][0], name) is not _REFERENCE[name][1] for name in names if name in _REFERENCE)
+
+
+def _run_toasts(pwsh, answer):
+    """Each toast car-watcher raised through its stand-in PowerShell, run on the test's own `pwsh.run` - only where the
+    test stood one in: the real PowerShell is never started from here (the harness has none either; a test that reached
+    it would fail tests/no_real_toast.py's guard)."""
+    runs = [] if _mutated("notoast") or not _patched("run") else list(answer.get("runs", []))
+    for script, values, timeout in runs:
+        code = pwsh.run(script, dict(values), timeout=timeout)
+        if code != 0:
+            raise RuntimeError("the test's PowerShell answered %r where car-watcher's stand-in answered 0" % (code,))
+
+
+def _host_wires():
+    """Which of the card stack's three wires the C# host's sources make (seat ui6): the icon posting cards_attached once
+    it hosts the stack (TrayIcon.cs), a card's button posting notice_action and its end notice_complete (CardStack.cs).
+    CAR_APP_GUI_ROOT (mutation checks only) names a copy of gui/ to read instead."""
+    gui = Path(os.environ.get("CAR_APP_GUI_ROOT") or ROOT / "gui")
+
+    def posts(name, action):
+        try:
+            text = (gui / name).read_text(encoding="utf-8-sig")
+        except OSError:
+            return False
+        return ("Post(HostActions.%s," % action) in text
+    return {"inbox": posts("TrayIcon.cs", "CardsAttached"), "action": posts("CardStack.cs", "NoticeAction"),
+            "complete": posts("CardStack.cs", "NoticeComplete")}
 
 
 def _frozen(value):
