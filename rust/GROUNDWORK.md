@@ -8606,10 +8606,13 @@ check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 python (standard lane) test_tag_amendments test_rust_launcher_twins test_repo_hygiene test_listing_scan test_python315_encoding
                 test_privacy_bare_hosts test_privacy_claims test_durations_refresh: Ran 88 OK
 check_rebuild.sh, advanced in two folders (d02ebeb1a): rc=1 - the finding above
+check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc=0; standard with/without: 11 programs
+                the same (codex-auto-resume-mcp.exe 5a0f7821...); advanced: 5 the same (codex-auto-resume-hook.exe e3581be9...,
+                the same bytes as the two-folder run's first build); profile-path scan: none
+```
 
-**Left (if this seat is cut off)**: check_rebuild.sh's same-folder run on `e683dfb58` and its mutant (a dangling commit whose
+**Left (if this seat is cut off)**: check_rebuild.sh's mutant (the same-folder green run passed, above) - a dangling commit whose
 car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT` to the build's time and hook.rs prints it behind an env check; script
-`car-v0627-gate2twin-rebuild.sh` in the session scratchpad, its recipe here) were running: the green run must give rc=0
-(every advanced program the same, codex-auto-resume-hook.exe among them), the mutant rc=1 with
+`car-v0627-gate2twin-rebuild.sh` in the session scratchpad, its recipe here) was running: it must give rc=1 with
 codex-auto-resume-hook.exe DIFFERENT. Rerun: `CAR_REBUILD_DIR=/d/car-target/car-v0627-gate2twin/rebuild bash
 advanced/rust/tools/check_rebuild.sh HEAD` (about 55 minutes on a loaded PC). Everything else of the seat is done.
