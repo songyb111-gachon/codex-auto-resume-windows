@@ -8225,7 +8225,8 @@ each its own commit with a proof that fails before the fix.
   warnings, test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0.
   Standard lane (test_rust_instfix, test_rust_install, test_review9_install, test_rust_install_undo_state,
   test_no_console_windows): Ran 69, OK, no skip (3528 s, detached).
-* **Left when this was written** (a safe stop at the weekly limit): the advanced lane of the same five modules was
-  running; check_rebuild must be rerun with a POSIX scratch path (`CAR_REBUILD_DIR=/d/car-target/car-v0627-instfix/rebuild
-  bash advanced/rust/tools/check_rebuild.sh`: the first run gave it `D:\...`, which tar could not open, rc=2 before any
-  build).
+* **Advanced lane** (CODEX_AR_EDITION=advanced, advanced/src on the path, the same five modules): Ran 69, OK, no skip
+  (4990 s, detached). **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-instfix/rebuild, a POSIX path: the first
+  run's `D:\...` was refused by tar before any build) rc=0: every standard binary the same with and without advanced/,
+  codex-auto-resume-link.exe among them; profile-path scan none. Nothing of this seat is left undone but Integration 15's
+  items above.
