@@ -205,7 +205,7 @@ GREEN = {
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
     # proxy5f: reset_message's session and gate through the proxy (19 of 21 equal)
-    "test_advanced_reset_message.py": ("S4.2 proxy", "19 of 21 equal (proxy5f); SendTests' two broken_look tests replace core's private `Engine._record_problem` on the harness's engine - car-engine's pre-send look through tests/rustdiff/engineproxy.py, which has no such seam (AttributeError on the Rust lane)"),
+    "test_advanced_reset_message.py": ("S4.2 proxy", "20 of 21 equal (proxy5f2: a test's `Engine._record_problem` asked by car-engine through engineproxy.py, car-engine `Engine::record_problem_replaced`); SendTests.test_a_claim_whose_launch_never_began_is_handed_back_and_can_be_cancelled patches `state.record_moved` with a plain function that raises StateError - StateProxy.__setattr__ tells car-adv's faults only of a mock with a raising side_effect, so car-adv's `_record_moved` (runtime/moved.rs, which consults `faulted(\"record_moved\")`) writes the hand-back: the record goes waiting where the reference keeps it in_flight. Next: a function replacement asked at `faulted` with its arguments (or said as raising)"),
     "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
                                               "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
                                               "recorded_has_passed differs - trace it against the reference"),

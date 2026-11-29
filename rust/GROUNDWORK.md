@@ -6526,14 +6526,26 @@ with the worker's tracebacks)
   child process with the standard plug only - the reference's `plug.edition_changed` never crosses (ledger row:
   "integrated host").
 
+### Step 2: reset_message's pre-send look (`HEAD~1` of this section's commit)
+
+* **car-engine test seam** `Engine::record_problem_replaced: Option<RecordProblem>` (None in `Engine::new`, the product
+  sets none): asked in plugrecords.rs in `record_problem`'s place before a plug record's one send; `pub fn
+  record_problem_own` is car-engine's own look called by name. car-harness proxy.rs: `sync`'s `"record_problem": true`
+  sets it to an ask of `engine.record_problem` [record, app] (null, or [move, gate, reason]; a raise by class), call
+  `record_problem` answers the own look. engineproxy.py: `Engine._record_problem` (car-engine's, by proxy.call),
+  `_sync()` says replaced only while the engine's `_record_problem` is not its own bound method (the test puts `real`
+  back), `_asked` answers `engine.record_problem` with the test's function. tests/test_rustdiff_engineproxy_seams.py (4
+  tests, OK) holds the Python side; the reset_message file holds the whole.
+* reset_message **20 of 21**: test_a_look_that_raises_after_its_claim_hands_it_back_and_it_goes_once_later passes now.
+  The other broken_look test also patches `state.record_moved` with a PLAIN FUNCTION that raises StateError:
+  StateProxy.__setattr__ (runtime.py) tells car-adv's faults only of a mock whose side_effect raises, so car-adv's
+  `_record_moved` (runtime/moved.rs, which does consult `faulted("record_moved")`) writes the hand-back: `waiting` where
+  the reference keeps `in_flight`. Next: a function replacement of a state method asked at `faulted` with the call's
+  arguments (advserve ask -> the test's function; its StateError said back), or at least said as raising.
+
 ### Not done (in order)
 
-1. reset_message: the seam for core's `_record_problem` - planned, not written: car-engine `Engine::
-   record_problem_replaced: Option<RecordProblem>` (None in `new`), asked in plugrecords.rs where `record_problem` is
-   called before the send, `pub fn record_problem_own`; car-harness proxy.rs `sync` sets it from `"record_problem": true`
-   (ask `engine.record_problem` [record, app] -> null | [move, gate, reason], a raise by class) and `call`
-   "record_problem" -> `record_problem_own`; engineproxy.py `Engine._record_problem` (proxy.call), `_sync()` says
-   replaced only when `vars(self)["_record_problem"]` is not this engine's own bound method (the test restores `real`),
-   `_asked` "engine.record_problem". Plus a test that a planted replacement is asked. rust/ gates then apply.
+1. reset_message's last test: a plain-function replacement of `state.record_moved` reaching car-adv's faults (above).
 2. rows (the surfaces readers world), 3. steer_send, 4. fleet, 5. capability_pairs, 6. manual_switch after proxy5c.
-* Gates, mutation checks, check_groundwork, check_rebuild and the re-diff: not run yet this seat.
+* Gates (both workspaces: rust/ changed - car-engine, car-harness), mutation checks, check_rebuild and the re-diff:
+  not run yet this seat; car-harness and advserve build (release / debug) rc=0, cargo fmt --check clean in both.
