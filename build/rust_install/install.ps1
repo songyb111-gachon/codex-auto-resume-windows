@@ -1558,6 +1558,169 @@ function Restore-InterruptedCopy {
     return ,$claimed
 }
 
+# What a failed migration's put-back must know of the Python version it puts back (Undo-Migration): the state's schema
+# and the advanced settings' form each version reads. scripts/bootstrap.ps1's own tables at v0.6.26, copied as they are,
+# with the three functions that read them (Get-VersionParts, Compare-ProductVersion, Get-SinceValue):
+# tests/test_rust_install_undo_state.py holds each line to the tag's. The first row of each is v0.6.26's own, which the
+# Rust version keeps (D13): a state on schema 5, advanced settings on form 9.
+$StateSchemaSince = @(@('0.6.16-beta', 5), @('0.6.15', 4), @('0.6.15-beta', 5), @('0.6.11-beta', 4), @('0.6.0', 3))
+# Older than every row: v0.5.2 to v0.5.7, whose store is schema 2 (store.py SCHEMA_VERSION at each of their tags), which
+# the core's downgrade-state writes too (`--to 2`). The bootstrap offers none of them, so its table stops at v0.6.0.
+$StateSchemaBefore = 2
+$AdvancedStateSince = @(@('0.6.20-beta.3', 9), @('0.6.19-beta', 8), @('0.6.16-beta.4', 7), @('0.6.16-beta.3', 5), @('0.6.16-beta', 4),
+                        @('0.6.15', 3), @('0.6.15-beta', 4), @('0.6.14', 3), @('0.6.11-beta.2', 2), @('0.6.11-alpha', 1))
+$AdvancedReadableFrom = 7
+$AdvancedMarkSince = '0.6.17'
+
+function Get-VersionParts {
+    param([string]$Version)
+    # Get-PluginVersion's rule, with a ceiling on each number so it stays an integer.
+    if ($Version -cnotmatch '^([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})(?:-(alpha|beta)(?:\.([2-9]|[1-9][0-9]{1,2}))?)?\z') {
+        throw ('Not a version this product uses: ' + $Version)
+    }
+    # A fourth and a fifth part order the pre-releases just before their own release - the
+    # stage, then its number, where the plain word is the stage's first:
+    # 0.6.11-alpha < 0.6.11-alpha.2 < 0.6.11-beta < 0.6.11-beta.2 < 0.6.11.
+    $stage = 2
+    $number = 0
+    if ($Matches[4] -ceq 'alpha') { $stage = 0 }
+    elseif ($Matches[4] -ceq 'beta') { $stage = 1 }
+    if ($stage -lt 2) {
+        $number = 1
+        if ($Matches[5]) { $number = [int]$Matches[5] }
+    }
+    return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], $stage, $number)
+}
+
+function Compare-ProductVersion {
+    param([string]$Left, [string]$Right)
+    # -1, 0 or 1, as integers. Compared as text, '0.10.0' sorts before '0.9.0' and the tenth
+    # minor release of a line would look like a downgrade.
+    $a = Get-VersionParts $Left
+    $b = Get-VersionParts $Right
+    for ($i = 0; $i -lt 5; $i++) {
+        if ($a[$i] -lt $b[$i]) { return -1 }
+        if ($a[$i] -gt $b[$i]) { return 1 }
+    }
+    return 0
+}
+
+function Get-SinceValue {
+    # The value a table of (version, value) rows, newest first, gives $Version: the first row whose
+    # version it is at or past - or $null where it is older than all of them.
+    param([string]$Version, $Table)
+    foreach ($row in $Table) {
+        if ((Compare-ProductVersion -Left $Version -Right $row[0]) -ge 0) { return $row[1] }
+    }
+    return $null
+}
+
+function Convert-StateForPutBack {
+    <#
+        The state made readable for the Python version a failed migration puts back (-Version, read from its own
+        manifest in the tree set aside), while the new core is still in place and its watcher has ended. The new setup
+        opened the state (the core's `install` step, as v0.6.26's did), which raised an older schema to this version's
+        own; put back over it, a version on schema 4 or older refuses it (v0.6.10's watcher ends with 4,
+        EXIT_SCHEMA_NEWER) and recovers nothing. So the new core is asked what scripts/bootstrap.ps1's
+        Convert-StateForOlder asks an installed version before an older one is installed - `downgrade-state --to <that
+        version's schema> --stop-watcher`, which keeps a copy of the state as it was beside it
+        (state.v<n>-backup-<stamp>.sqlite) - and its one `downgrade:` line is read as that function reads it.
+        'kept' where nothing is to be converted (no state, or a version on this version's own schema), 'unread' where
+        the version cannot be read; else Convert-StateForOlder's answers: 'converted <five numbers>', 'nothing',
+        'watcher-running' (refused: a watcher holds the state) or 'failed' (anything else).
+    #>
+    param($Version)
+    $state = Join-Path (Join-Path $OwnedHome 'config') 'state.sqlite'
+    if (-not (Test-Path -LiteralPath $state -PathType Leaf)) { return 'kept' }
+    try { $schema = Get-SinceValue -Version ([string]$Version) -Table $StateSchemaSince }
+    catch { return 'unread' }
+    if ($null -eq $schema) { $schema = $StateSchemaBefore }
+    if ($schema -ge $StateSchemaSince[0][1]) { return 'kept' }
+    if (-not (Test-Path -LiteralPath $Core -PathType Leaf)) { return 'failed' }
+    $code = Invoke-Setup @('downgrade-state', '--to', [string]$schema, '--stop-watcher')
+    $lines = @($script:SetupLines | Where-Object { $_.StartsWith('downgrade: ', [StringComparison]::Ordinal) })
+    if ($lines.Count -ne 1) { return 'failed' }
+    $line = $lines[0]
+    if ($code -eq 0 -and $line -cmatch '^downgrade: converted ([0-9]{1,9}) ([0-9]{1,9}) ([0-9]{1,9}) ([0-9]{1,9}) ([01])\z') {
+        $numbers = @($Matches[1], $Matches[2], $Matches[3], $Matches[4], $Matches[5])
+        return ('converted ' + (@($numbers | ForEach-Object { [string][int]$_ }) -join ' '))
+    }
+    if ($code -eq 0 -and $line -ceq 'downgrade: nothing') { return 'nothing' }
+    if ($code -eq 3 -and $line -ceq 'downgrade: watcher-running') { return 'watcher-running' }
+    return 'failed'
+}
+
+function Save-AdvancedState {
+    <#
+        Before a migration's new setup runs, where the new version is the advanced edition: a copy of the advanced
+        settings' folder (config\advanced) beside it, `advanced.migrating`, for Undo-Migration to put back
+        (Restore-AdvancedState). That setup and the watcher it starts change them: the advanced core opens them on its
+        own form (9), which an advanced Python version before v0.6.17, or on a form below 7, cannot read (every
+        advanced feature is off there: the bootstrap's `advanced-off`), and entering the advanced edition from the
+        standard one (`--edition-from standard`) turns every advanced feature off (car-adv plug.rs edition_changed,
+        arming.rs edition_entered). Where there is no such folder, that is written down, and a folder the new version
+        makes there goes aside again. A link is never followed: nothing is copied, and nothing is put back.
+    #>
+    $script:AdvancedCopy = $null
+    $folder = Join-Path (Join-Path $OwnedHome 'config') 'advanced'
+    $copy = $folder + '.migrating'
+    if (Test-Path -LiteralPath $copy) { $null = Remove-OwnedItem $copy }
+    $item = Get-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
+    if (-not $item) { $script:AdvancedCopy = @{ Path = $folder; Copy = $null }; return }
+    if (-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+    try {
+        Copy-Item -LiteralPath $folder -Destination $copy -Recurse -Force -ErrorAction Stop
+        $script:AdvancedCopy = @{ Path = $folder; Copy = $copy }
+    } catch {
+        Warn ('Could not keep a copy of ' + $folder + ' to put back: ' + $_.Exception.Message)
+        if (Test-Path -LiteralPath $copy) { $null = Remove-OwnedItem $copy }
+    }
+}
+
+function Restore-AdvancedState {
+    <#
+        Undo-Migration's half for the advanced settings, once the Python trees are back (-Version, that version's own):
+        the copy Save-AdvancedState kept goes back where the new setup was told the edition changed (it turned every
+        advanced feature off), or where the version put back is an advanced one on an older form that does not read
+        the readable-from mark - scripts/bootstrap.ps1's rule for `advanced-off` (Get-VersionVerdict), from the same
+        tables. What the new version left there is kept beside it (`advanced.rust-<stamp>`), as the core keeps the state
+        it converts. Otherwise the copy goes, and the settings stay as the new version left them, which that version
+        reads.
+    #>
+    param($Version)
+    $kept = $script:AdvancedCopy
+    $script:AdvancedCopy = $null
+    if ($null -eq $kept) { return }
+    $back = [bool]$script:MigrationEditionFrom
+    if (-not $back -and (Get-Edition -Src (Join-Path $AppDir 'src')) -eq 'advanced') {
+        try {
+            $form = Get-SinceValue -Version ([string]$Version) -Table $AdvancedStateSince
+            $readsMark = (Compare-ProductVersion -Left ([string]$Version) -Right $AdvancedMarkSince) -ge 0 -and
+                         $form -ge $AdvancedReadableFrom
+            $back = $form -ne $AdvancedStateSince[0][1] -and -not $readsMark
+        } catch { $back = $false }
+    }
+    if (-not $back) {
+        if ($kept.Copy) { $null = Remove-OwnedItem $kept.Copy }
+        return
+    }
+    $changed = $false
+    try {
+        if (Test-Path -LiteralPath $kept.Path) {
+            Move-Item -LiteralPath $kept.Path -Destination ($kept.Path + '.rust-' + (Get-Date -Format 'yyyyMMddHHmmss')) -ErrorAction Stop
+            $changed = $true
+        }
+        if ($kept.Copy) {
+            Move-Item -LiteralPath $kept.Copy -Destination $kept.Path -ErrorAction Stop
+            $changed = $true
+        }
+    } catch {
+        Warn ('Could not put back ' + $kept.Path + ': ' + $_.Exception.Message)
+        return
+    }
+    if ($changed) { Ok 'Its advanced settings were put back as they were; what this version left of them is kept beside them' }
+}
+
 function Save-MigratedFile {
     <#
         Before a migration replaces a file at the root that the Python version had - the window, its icon, the kept
@@ -1592,7 +1755,10 @@ function Undo-Migration {
         its watcher, as its own setup always did. Returns what was done, for the last word: 'restored' (every tree
         back and its setup ran), 'unregistered' (every tree back, its setup did not complete), 'partial' (a tree
         could not be put back: this version left in place, the Python trees aside), 'kept-new' (the new watcher
-        did not end, so nothing was put back and the migration was finished instead).
+        did not end, or the state could not be converted for the Python version, so nothing was put back and the
+        migration was finished instead).
+        Before anything moves, the state is converted for the Python version's schema (Convert-StateForPutBack), and once
+        its trees are back, its advanced settings are put back where it could not read them (Restore-AdvancedState).
     #>
     param($Moved, [bool]$WasRunning)
     $script:PendingMigration = $null
@@ -1609,6 +1775,29 @@ function Undo-Migration {
         Write-Host '       would have left neither version whole, so this version stays installed.'
         Complete-Migration -Moved $Moved
         return 'kept-new'
+    }
+    # The state, for the Python version this puts back (portfixb :138): converted to that version's schema while this
+    # version's core is still in place and nothing has moved. Where it cannot be, nothing is put back either: that
+    # version would refuse the state this one left, and neither would recover anything, while this one is whole - so the
+    # migration is finished instead, as where its watcher does not end.
+    $pythonVersion = $null
+    foreach ($undo in $Moved) { if ([string]$undo.to -ieq [string]$AppDir) { $pythonVersion = Get-AppVersion -Root $undo.from } }
+    $converted = Convert-StateForPutBack -Version $pythonVersion
+    if ($converted -ceq 'watcher-running' -or $converted -ceq 'failed') {
+        if ($converted -ceq 'watcher-running') {
+            Fail 'A watcher held the state when it was to be converted for the Python version, so that version was not put back.'
+        } else {
+            Fail 'The state could not be converted for the Python version that was installed, so that version was not put back.'
+        }
+        Write-Host '       That version would have refused the state this one left, and neither would have recovered anything,'
+        Write-Host '       so this version stays installed, with the state as it left it.'
+        Complete-Migration -Moved $Moved
+        return 'kept-new'
+    }
+    if ($converted -ceq 'unread') {
+        Warn 'The Python version that was installed names no version this installer can read, so the state was not converted for it.'
+    } elseif ($converted -clike 'converted *') {
+        Ok ('The state was converted for v' + $pythonVersion + ', which is put back; a copy of it as it was is kept beside it')
     }
     # Then the trees change places by renames alone, all or nothing: each new tree aside first (`.old-<stamp>-new`,
     # which the next run's sweep takes), then each Python tree back. A rename either happens or does not, so a file
@@ -1644,6 +1833,7 @@ function Undo-Migration {
         return 'partial'
     }
     foreach ($new in $asideNew) { $null = Remove-OwnedItem $new.from }
+    Restore-AdvancedState -Version $pythonVersion
     foreach ($kept in @($script:MigrationKept)) {
         try { Move-Item -LiteralPath $kept.Copy -Destination $kept.Path -Force -ErrorAction Stop }
         catch { Warn ('Could not put back ' + $kept.Path + ': ' + $_.Exception.Message) }
@@ -1682,10 +1872,10 @@ function Undo-Migration {
 function Resolve-MigratingCopies {
     <#
         The `<name>.migrating` copies a migration that was cut short left (Save-MigratedFile: the window, its icon, the
-        kept uninstaller). Where the installation is a Python version (-PythonInstalled: the trees are its own again,
-        put back by Restore-InterruptedCopy or never replaced), each copy is that version's own file and goes back
-        over the one there; beside a Rust installation the copy is a leftover and is removed. Each one only inside the
-        verified root, as every other change here.
+        kept uninstaller), and of the advanced settings' folder (Save-AdvancedState). Where the installation is a
+        Python version (-PythonInstalled: the trees are its own again, put back by Restore-InterruptedCopy or never
+        replaced), each copy is that version's own file and goes back over the one there; beside a Rust installation
+        the copy is a leftover and is removed. Each one only inside the verified root, as every other change here.
     #>
     param([bool]$PythonInstalled)
     $copies = @(Get-ChildItem -LiteralPath $OwnedHome -File -Filter '*.migrating' -Force -ErrorAction SilentlyContinue)
@@ -1701,6 +1891,23 @@ function Resolve-MigratingCopies {
             } catch { Warn ('Could not put back ' + $target + ': ' + $_.Exception.Message) }
         } else {
             $null = Remove-OwnedItem $copy.FullName
+        }
+    }
+    # And the copy of the advanced settings' folder (Save-AdvancedState): beside a Python version it goes back, what is
+    # there now kept beside it as Restore-AdvancedState keeps it; beside a Rust installation it is a leftover.
+    $folder = Join-Path (Join-Path $OwnedHome 'config') 'advanced'
+    $kept = Get-Item -LiteralPath ($folder + '.migrating') -Force -ErrorAction SilentlyContinue
+    if ($kept -and $kept.PSIsContainer -and -not ($kept.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        if ($PythonInstalled) {
+            try {
+                if (Test-Path -LiteralPath $folder) {
+                    Move-Item -LiteralPath $folder -Destination ($folder + '.rust-' + (Get-Date -Format 'yyyyMMddHHmmss')) -ErrorAction Stop
+                }
+                Move-Item -LiteralPath $kept.FullName -Destination $folder -ErrorAction Stop
+                Ok ('Put back ' + $folder + ', which an interrupted update had changed')
+            } catch { Warn ('Could not put back ' + $folder + ': ' + $_.Exception.Message) }
+        } else {
+            $null = Remove-OwnedItem $kept.FullName
         }
     }
 }
@@ -1744,7 +1951,8 @@ function Complete-Migration {
     <#
         A migration whose new setup ran (PLAN 6.5): the Python version's trees, which this run set aside, go now, through
         the same set-aside path as every update's - a file a running program still holds stays under its `.old-` name
-        and the next run sweeps it - and so do the copies kept for Undo-Migration and the journal.
+        and the next run sweeps it - and so do the copies kept for Undo-Migration (the advanced settings' too) and the
+        journal.
     #>
     param($Moved)
     $script:PendingMigration = $null
@@ -1754,6 +1962,8 @@ function Complete-Migration {
     foreach ($kept in @($script:MigrationKept)) { $null = Remove-OwnedItem $kept.Copy }
     $script:MigrationKept = @()
     $script:MigrationAdded = @()
+    if ($null -ne $script:AdvancedCopy -and $script:AdvancedCopy.Copy) { $null = Remove-OwnedItem $script:AdvancedCopy.Copy }
+    $script:AdvancedCopy = $null
     if ($left -gt 0) { Step 'Part of the Python version is still in use; it is removed by the next update or repair' }
     else { Ok 'The Python runtime of the version this replaced was removed' }
 }
@@ -2229,6 +2439,10 @@ $script:MigrationKept = @()
 $script:MigrationAdded = @()
 # Set once a migration's copy is done, until Undo-Migration or Complete-Migration has run (the `finally` reads it).
 $script:PendingMigration = $null
+# A migration's copy of the advanced settings (Save-AdvancedState), and whether its setup was told the edition changed to
+# the advanced one, which turns every advanced feature off (Restore-AdvancedState reads both).
+$script:AdvancedCopy = $null
+$script:MigrationEditionFrom = $false
 try {
     $upgrade = Test-Path -LiteralPath $AppDir
 
@@ -2575,6 +2789,8 @@ try {
         $null = Install-KeptUninstaller -Source $PSCommandPath
     }
 
+    # The advanced settings as they are, before the new advanced setup may change them, for a put-back (Undo-Migration).
+    if ($fromPython -and $edition -eq 'advanced') { Save-AdvancedState }
     Step 'Setting up the watcher'
     # From here the new version's setup starts the watcher, and nothing else does.
     $script:WatcherStoppedForUpdate = $false
@@ -2608,6 +2824,7 @@ try {
         try { $leftBy = ([IO.File]::ReadAllText($leftItem.FullName)).Trim() } catch { $leftBy = $null }
     }
     if ($editionChange) { $setupArgs += @('--edition-from', $previousEdition) }
+    if ($fromPython -and $editionChange -and $edition -eq 'advanced') { $script:MigrationEditionFrom = $true }
     elseif (-not $upgrade -and $edition -eq 'advanced' -and $advancedLeft -and $leftBy -cne 'advanced') {
         $setupArgs += @('--edition-from', 'standard')
     }

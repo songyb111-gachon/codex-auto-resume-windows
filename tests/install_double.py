@@ -38,6 +38,8 @@ the tag (CAR_DOUBLE_REFERENCE, tests/released.py's package). Nothing real is tou
 
 CAR_DOUBLE_FAIL lists `role:command` pairs that end with 1 (a setup that does not complete). CAR_DOUBLE_RUN_NO_HOME=1
 makes the core register its Run value without --home: the shape the downgrade proof shows v0.6.26 would not know.
+CAR_DOUBLE_WATCHER_SCHEMA=N makes the Python watcher an older version's: it ends with 4, holding nothing, over a state
+whose schema is above N (v0.6.10's EXIT_SCHEMA_NEWER; tests/test_rust_install_undo_state.py).
 Each call is one JSON line in CAR_DOUBLE_LOG.
 
 Not a test module (no `test_` prefix), so discovery does not collect it.
@@ -314,12 +316,35 @@ def own_image(path: str):
     return (found.st_dev, found.st_ino)
 
 
+def schema_newer(home: Path):
+    """The state's schema where it is newer than CAR_DOUBLE_WATCHER_SCHEMA - the schema the Python version this home's
+    watcher stands in for reads (v0.6.10's 3, say) - else None. Unset, every state is read (v0.6.26's watcher, schema 5,
+    the newest there is)."""
+    own = os.environ.get("CAR_DOUBLE_WATCHER_SCHEMA", "")
+    state = home / "config" / "state.sqlite"
+    if not own or not state.is_file():
+        return None
+    import sqlite3
+    connection = sqlite3.connect("file:%s?mode=ro" % state.as_posix(), uri=True)
+    try:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        connection.close()
+    return version if version > int(own) else None
+
+
 def watch(words: list) -> int:
     flavour = words[words.index("--flavour") + 1] if "--flavour" in words else "python"
     home = Path(words[words.index("--home") + 1]).resolve() if "--home" in words else home_path()
     scratch = Path(environment("CAR_DOUBLE_SCRATCH")).resolve()
     if not inside(home, scratch):
         raise Refused("%s is outside the scratch folder" % home)
+    newer = schema_newer(home) if flavour == "python" else None
+    if newer is not None:
+        # An older Python watcher over a state a newer version wrote: v0.6.10's runtime/loop.py ends with
+        # EXIT_SCHEMA_NEWER (4), and nothing is recovered.
+        log("watch", words, flavour=flavour, home=str(home), outcome="schema newer", schema=newer)
+        return 4
     mutex_name, stop_name = names(home, flavour)
     mutex = _kernel.CreateMutexW(None, False, mutex_name)
     if not mutex:
