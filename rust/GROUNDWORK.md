@@ -6396,8 +6396,8 @@ No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of 
 ## Seat proxy5g: the advanced proxy, completion part 5, the codes advserve withheld (branch `car-v0627-proxy5g`, 2026-11-29)
 
 From `d347db336` (seat proxy5a, 116 GREEN): proxy5a's group 4 moved here. Reference: the v0.6.26 tag's advanced tests,
-both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **123** (+7, this seat's
-seven, all of them: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check, update_check_log,
+both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **124** (+8, this seat's
+eight, all of them: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check, update_check_log,
 narrowing_parts, chosen_restart). The other proxy5 seats' files are their own sections.
 
 Three of the seven (narrowing_parts, wake_times, weekly_sleep) already passed on both lanes at the base - hollow: the
@@ -6483,11 +6483,9 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 ### Where this seat stands (the weekly limit near, 2026-11-30)
 
 * Committed and checked: the seven files GREEN (`40ffa9b46`, `0eba74688`; gates and rediff above).
-* test_advanced_supervise (added 2026-11-30): its forwarders and the three proxy edits below are committed after a
-  release build; the `ledger.py --run test_advanced_supervise.py ...` run was going when this was written - its result,
-  the GREEN row (and test_advanced_supervise's ledger row), the gates again (clippy/test after the stopflag and
-  class_raises seams), a mutation of the stop flag (e.g. stopflag.rs `wait`'s millis), check_rebuild.sh and a rediff
-  of every GREEN file are what is left.
+* test_advanced_supervise (added 2026-11-30): GREEN (`ledger.py --run`: 27 tests, `p5g` 16, `made_scoped` 2), with
+  state_options and capacity (MadeScoped's users) still GREEN. Left: the gates again after the stopflag and
+  class_raises seams, a mutation of the stop flag, check_rebuild.sh, and a rediff of every GREEN file (124).
 
 ### What still waits in this seat's families
 

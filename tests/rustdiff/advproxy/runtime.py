@@ -876,7 +876,7 @@ class MadeScoped:
     def __getattr__(self, name):
         if name.startswith("_") or name not in _scoped_names(self._state, self.capability):
             raise AttributeError(name)
-        if _is_handle(name):
+        if _is_handle(self._state, self.capability, name):
             # seat proxy5g: a handle of the reference's Scoped (`scoped.restarts`): its methods by their dotted names
             return _MadeHandle(self, name)
 
@@ -893,10 +893,11 @@ class MadeScoped:
         return {"value": plain(found() if arg is _DEFAULT else found(arg))}
 
 
-def _is_handle(name) -> bool:
-    """Whether the reference's Scoped offers `name` as a handle (a property: `restarts`, `meter`, ...)."""
+def _is_handle(state, capability, name) -> bool:
+    """Whether the reference's Scoped offers `name` as a handle (`restarts`, `meter`, ...: a read that is no callable)."""
     from codex_auto_resume_advanced.state import Scoped
-    return isinstance(inspect.getattr_static(Scoped, name, None), property)
+    found = Scoped(state, capability)._reads.get(name)
+    return found is not None and not callable(found)
 
 
 class _MadeHandle:

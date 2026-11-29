@@ -209,6 +209,7 @@ GREEN = {
     "test_advanced_update_check_log.py": "proxy5g (idle_update_check car-adv's, its _log asked; said and run_check's reasons car-adv's; a test's own IdleUpdateCheck with the patched run_check asked)",
     "test_advanced_narrowing_parts.py": "proxy5g (a test's own UsageAnalytics car-adv's, its Scoped's analytics handle asked; usage_analytics' code asked)",
     "test_advanced_chosen_restart.py": "proxy5g (crash_restart car-adv's under the launcher's P13: the code's _stop and _notify asked)",
+    "test_advanced_supervise.py": "proxy5g (crash_restart car-adv's: _stop and _notify asked; win.stopflag's StopFlag over the test's kernel, event_name and supervise.view car-adv's; a class-level patch of restart_noted/restarts_since reaches car-adv's state)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
