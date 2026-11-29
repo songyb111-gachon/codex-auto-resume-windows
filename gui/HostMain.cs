@@ -9,7 +9,9 @@
 //      loaded. A load that fails leaves the launcher's trace (errors.log and launcher.log) and ends with 1;
 //   3. car_start({"argv", "home", "image"}): a reply whose "abi" is not 1, or that is not "ok", ends with 1 and one
 //      launcher.log line;
-//   4. the STA message loop (GetMessageW/TranslateMessage/DispatchMessageW, as the reference's icon thread runs it)
+//   4. the pump watches the file it was started from (HostImage, HostPump.cs): once nothing is there or another file
+//      is, the core is asked to stop, as on its stop event (AUDIT-v0628 :136);
+//   5. the STA message loop (GetMessageW/TranslateMessage/DispatchMessageW, as the reference's icon thread runs it)
 //      until the core's "ended", then the process ends with its exit_code. The pump (HostPump.cs) pulls the events on
 //      an MTA thread and posts one WM_APP message per event to a message-only window of this thread; the events are
 //      handed to the surfaces here, on the thread that owns every window.
@@ -81,7 +83,9 @@ namespace CodexAutoResume
                 return ExitError;
             }
             window = new HostWindow();
-            var pump = new HostPump(window.Handle);
+            var pump = new HostPump(window.Handle, image);
+            pump.MovedAside = () => Note(home, "watcher host: " + image +
+                                               " was moved aside or replaced; stopping as on the stop event");
             window.Pump = pump;
             window.Surfaces = new HostSurfaces();
             window.Ended = code => exitCode = code;

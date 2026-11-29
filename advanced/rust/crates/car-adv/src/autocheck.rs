@@ -1535,12 +1535,10 @@ pub fn tend(world: &World, paths: &car_config::Paths, clock: Clock) -> Result<bo
     let attempt = attempt(&key, tries, now);
     write(paths, &attempt).map_err(TendError::Write)?;
     let (world, paths) = (world.clone(), paths.clone());
-    let thread = std::thread::Builder::new()
-        .name("codex-auto-resume-autocheck".into())
-        .spawn(move || {
-            let _ = run_once(&world, &paths, &exe, &attempt, &clock);
-        })
-        .map_err(|_| TendError::Write(WriteError::Os))?;
+    let thread = car_machine::stack::try_spawn_deep("codex-auto-resume-autocheck", move || {
+        let _ = run_once(&world, &paths, &exe, &attempt, &clock);
+    })
+    .map_err(|_| TendError::Write(WriteError::Os))?;
     tended.running.insert(home, thread);
     Ok(true)
 }

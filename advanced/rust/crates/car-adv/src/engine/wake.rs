@@ -86,9 +86,7 @@ pub fn system_timer() -> Box<dyn Timer> {
 
 /// The product's start: a daemon thread named `wake-timer`.
 pub fn thread_start(target: Box<dyn FnOnce() + Send>) -> Result<(), Raised> {
-    std::thread::Builder::new()
-        .name("wake-timer".into())
-        .spawn(target)
+    car_machine::stack::try_spawn_deep("wake-timer", target)
         .map(|_| ())
         .map_err(|_| Raised::new("RuntimeError"))
 }

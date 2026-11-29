@@ -314,7 +314,11 @@ impl Joined {
             Value::from(car_engine::DELIVERY_TIMEOUT),
         );
         let environ = |name: &str| std::env::var(name).ok();
-        let language = car_words::interface::language(&environ, &Vec::new).to_owned();
+        let language = car_words::interface::language(
+            &environ,
+            &car_platform::languages::preferred_ui_languages,
+        )
+        .to_owned();
         Ok(Given {
             dispatch_lock: Some(Arc::clone(&self.dispatch_lock)),
             clock: Box::new(crate::clock::wall),
@@ -350,7 +354,8 @@ impl Joined {
             draw: Box::new(draw),
             local: bound.host.local_clock(),
             environ: Box::new(|name| std::env::var(name).ok()),
-            windows_languages: Box::new(Vec::new),
+            // `l10n._windows_preferred()`: the continuation's language where the setting is `system` (D12).
+            windows_languages: Box::new(car_platform::languages::preferred_ui_languages),
             os: Arc::new(car_control::host::PlatformOs),
         })
     }

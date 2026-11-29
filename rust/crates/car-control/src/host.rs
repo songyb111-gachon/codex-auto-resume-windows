@@ -384,12 +384,7 @@ impl Os for PlatformOs {
     }
 
     fn resolve(&self, text: &[u16]) -> Result<Vec<u16>, &'static str> {
-        match String::from_utf16(text) {
-            Ok(plain) => Ok(car_platform::paths::realpath(&plain)
-                .encode_utf16()
-                .collect()),
-            Err(_) => Ok(text.to_vec()),
-        }
+        car_platform::paths::resolve_wide(text)
     }
 
     fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
@@ -489,7 +484,7 @@ impl Host for SystemHost {
     }
 
     fn windows_languages(&self) -> Vec<String> {
-        Vec::new()
+        car_platform::languages::preferred_ui_languages()
     }
 
     fn watcher_running(&self, state_dir: &Path) -> Option<bool> {

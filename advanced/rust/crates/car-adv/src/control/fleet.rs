@@ -43,12 +43,10 @@ pub fn bounded<T: Send + 'static>(
         if free {
             let call = call.take().expect("started once");
             let send = send.clone();
-            let worker = std::thread::Builder::new()
-                .name("car-fleet-access".into())
-                .spawn(move || {
-                    let _ = send.send(call());
-                })
-                .map_err(|_| ())?;
+            let worker = car_machine::stack::try_spawn_deep("car-fleet-access", move || {
+                let _ = send.send(call());
+            })
+            .map_err(|_| ())?;
             *held = Some(worker);
             break;
         }

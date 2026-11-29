@@ -34,10 +34,13 @@ fn the_exports_drive_one_watcher_from_start_to_ended() {
             "kind", "icon", "strings", "settings", "edition", "demo", "locale", "letters"
         ]
     );
-    assert_eq!(text(surfaces, "locale"), "en");
+    // The catalog this PC's `system` choice speaks: Windows' preferred UI language first (car-platform `languages`, as
+    // v0.6.26's l10n), the scratch environment's LANG (en_US) only where Windows gives none.
+    let expected = car_watcher::surface::catalog();
+    assert_eq!(text(surfaces, "locale"), expected.locale);
     assert_eq!(
         text(surfaces, "letters"),
-        car_watcher::surface::letters_of("en")
+        car_watcher::surface::letters_of(&expected.locale)
     );
     assert_eq!(text(surfaces, "edition"), "standard");
     let snapshot = seen.last().expect("a snapshot");
@@ -89,13 +92,14 @@ fn the_exports_drive_one_watcher_from_start_to_ended() {
     // Dashboard beside this scratch home starts nothing either; the card stack attaches and detaches, and
     // `notice_complete` of an id the core never gave ends nothing.
     let answer = post(r#"{"action": "open_chat", "thread": "t"}"#);
-    assert_eq!(text(&answer, "error"), "not a conversation");
+    // the ValueError's class, as the reference's perform answers ("failed", type(exc).__name__)
+    assert_eq!(text(&answer, "error"), "ValueError");
     let answer =
         post(r#"{"action": "open_chat", "thread": "123e4567-e89b-12d3-a456-426614174000"}"#);
     assert_eq!(get(&answer, "ok"), &Value::Bool(false));
     assert_eq!(get(&answer, "error"), &Value::Null);
     let answer = post(r#"{"action": "open_dashboard", "page": "nowhere"}"#);
-    assert_eq!(text(&answer, "error"), "not a page of the window");
+    assert_eq!(text(&answer, "error"), "ValueError");
     assert_eq!(
         get(&post(r#"{"action": "cards_attached"}"#), "ok"),
         &Value::Bool(true)

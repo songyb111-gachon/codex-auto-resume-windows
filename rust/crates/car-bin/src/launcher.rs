@@ -11,7 +11,11 @@ use car_platform::spawn::{Spawn, Stream, SystemStarter};
 /// `CREATE_NO_WINDOW`.
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// `InstallHome()`: the configured installation, else the account's default.
+/// `InstallHome()`: the configured installation, else the account's default - `<profile>\.codex-auto-resume`, where the
+/// profile is `USERPROFILE`, else the account's profile folder as Windows gives it (`gui/McpLauncher.cs` asked
+/// `Environment.GetFolderPath(SpecialFolder.UserProfile)`; std's `home_dir` asks the same `GetUserProfileDirectoryW`,
+/// as the hook launcher does). Only where Windows gives none either is it the relative `.codex-auto-resume`, as
+/// `Path.Combine("", ...)` made it.
 pub fn install_home(env: &dyn Fn(&str) -> Option<String>) -> String {
     for name in ["CODEX_AUTO_RESUME_PLUGIN_HOME", "CODEX_AUTO_RESUME_HOME"] {
         if let Some(found) = env(name).filter(|each| !each.is_empty()) {
@@ -20,6 +24,7 @@ pub fn install_home(env: &dyn Fn(&str) -> Option<String>) -> String {
     }
     let profile = env("USERPROFILE")
         .filter(|each| !each.is_empty())
+        .or_else(|| std::env::home_dir().map(|found| found.to_string_lossy().into_owned()))
         .unwrap_or_default();
     PathBuf::from(profile)
         .join(".codex-auto-resume")

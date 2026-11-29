@@ -293,41 +293,39 @@ pub fn main(
     let found: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let (done2, claiming2, found2) = (Arc::clone(&done), Arc::clone(&claiming), Arc::clone(&found));
     let mut stdin = stdin;
-    let worker = std::thread::Builder::new()
-        .name("stop-hook".to_owned())
-        .spawn(move || {
-            let work = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let mut data = Vec::new();
-                let read = (&mut stdin)
-                    .take(MAX_INPUT as u64 + 1)
-                    .read_to_end(&mut data);
-                if read.is_err() {
-                    return;
-                }
-                let Some(picked) = read_input(&data) else {
-                    return;
-                };
-                let used = match (hands, home, hands_for) {
-                    (Some(hands), _, _) => Some(hands),
-                    (None, Some(home), Some(make)) if !home.is_empty() => make(&home),
-                    _ => None,
-                };
-                let Some(used) = used else {
-                    return;
-                };
-                if let Ok(Some(reason)) = decide(&picked, &*used, Some(started), Some(&claiming2)) {
-                    *found2
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(reason);
-                }
-            }));
-            let _ = work;
-            let (flag, cv) = &*done2;
-            *flag
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
-            cv.notify_all();
-        });
+    let worker = car_machine::stack::try_spawn_deep("stop-hook", move || {
+        let work = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut data = Vec::new();
+            let read = (&mut stdin)
+                .take(MAX_INPUT as u64 + 1)
+                .read_to_end(&mut data);
+            if read.is_err() {
+                return;
+            }
+            let Some(picked) = read_input(&data) else {
+                return;
+            };
+            let used = match (hands, home, hands_for) {
+                (Some(hands), _, _) => Some(hands),
+                (None, Some(home), Some(make)) if !home.is_empty() => make(&home),
+                _ => None,
+            };
+            let Some(used) = used else {
+                return;
+            };
+            if let Ok(Some(reason)) = decide(&picked, &*used, Some(started), Some(&claiming2)) {
+                *found2
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(reason);
+            }
+        }));
+        let _ = work;
+        let (flag, cv) = &*done2;
+        *flag
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+        cv.notify_all();
+    });
     if worker.is_err() {
         return 0;
     }

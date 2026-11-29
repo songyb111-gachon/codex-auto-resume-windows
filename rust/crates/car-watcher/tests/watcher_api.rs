@@ -89,6 +89,7 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     )
     .expect("started");
     let mut seen = Vec::new();
+    let mut refusals: Vec<Value> = Vec::new();
     let until = Instant::now() + Duration::from_secs(60);
     let mut stopped = false;
     while Instant::now() < until {
@@ -110,6 +111,29 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
             }
             "close" => {
                 watcher.post_action("closed", &Map::new());
+            }
+            "snapshot" if refusals.is_empty() => {
+                // A page or a row the window does not have: perform's ("failed", "ValueError") - the class, never the
+                // ValueError's message (ui/popup/model.py `perform`).
+                for (key, value) in [
+                    ("page", Value::from("nope")),
+                    (
+                        "row",
+                        Value::Array(vec![
+                            Value::from("message"),
+                            Value::from("not an id"),
+                            Value::from("not a uuid"),
+                        ]),
+                    ),
+                    ("row", Value::from("abc")),
+                ] {
+                    let mut fields = Map::new();
+                    fields.insert(key.into(), value);
+                    refusals.push(watcher.post_action("open_dashboard", &fields));
+                }
+                let mut fields = Map::new();
+                fields.insert("thread".into(), Value::from("not a uuid"));
+                refusals.push(watcher.post_action("open_chat", &fields));
             }
             _ => {}
         }
@@ -137,6 +161,13 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     assert_eq!(seen.last().map(String::as_str), Some("ended"), "{seen:?}");
     assert!(seen.contains(&"snapshot".to_owned()), "{seen:?}");
     assert!(seen.contains(&"close".to_owned()), "{seen:?}");
+    let refused = {
+        let mut map = Map::new();
+        map.insert("ok".into(), Value::Bool(false));
+        map.insert("error".into(), Value::from("ValueError"));
+        Value::Object(map)
+    };
+    assert_eq!(refusals, vec![refused; 4], "{refusals:?}");
     let log = std::fs::read_to_string(home.join("logs").join("auto-resume.log")).expect("log");
     assert!(log.contains("watcher started (pid"), "{log}");
     assert!(log.contains("stop requested; watcher exiting"), "{log}");

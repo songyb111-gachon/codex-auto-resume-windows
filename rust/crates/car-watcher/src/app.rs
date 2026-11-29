@@ -915,7 +915,10 @@ impl App {
                         Value::Bool(true)
                     );
                 let environ = |name: &str| std::env::var(name).ok();
-                let locale = car_words::interface::language(&environ, &Vec::new);
+                let locale = car_words::interface::language(
+                    &environ,
+                    &car_platform::languages::preferred_ui_languages,
+                );
                 let clock = car_platform::localclock::Crt;
                 let speech = car_surface::speech::Speech::new(locale, &clock);
                 let stay = Value::Array(

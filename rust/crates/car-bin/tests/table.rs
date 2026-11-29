@@ -80,6 +80,24 @@ fn the_launcher_starts_the_installation_s_core_with_its_home() {
 }
 
 #[test]
+fn without_userprofile_the_launcher_asks_windows_for_the_profile_folder() {
+    // gui/McpLauncher.cs (v0.6.26): USERPROFILE unset or empty -> Environment.GetFolderPath(UserProfile), never the
+    // relative `.codex-auto-resume` (AUDIT-v0628 :203).
+    let expected = std::env::home_dir()
+        .expect("an account has a profile folder")
+        .join(".codex-auto-resume");
+    for env in [
+        &(|_: &str| None) as &dyn Fn(&str) -> Option<String>,
+        &|name: &str| (name == "USERPROFILE").then(String::new),
+        &|name: &str| (name == "CODEX_AUTO_RESUME_PLUGIN_HOME").then(String::new),
+    ] {
+        let home = car_bin::launcher::install_home(env);
+        assert_eq!(home, expected.to_string_lossy());
+        assert!(std::path::Path::new(&home).is_absolute(), "{home}");
+    }
+}
+
+#[test]
 fn the_registrations_carry_the_home() {
     let home = r"C:\Users\ExampleUser\.codex-auto-resume";
     let run = car_bin::cli::watcher_command(home);

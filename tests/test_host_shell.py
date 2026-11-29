@@ -298,6 +298,43 @@ class ProcessTests(unittest.TestCase):
         self.assertEqual(ended(process), 0)
         self.assertIn("stop requested; watcher exiting", scratch.log())
 
+    def test_the_host_ends_once_its_program_is_moved_aside_or_replaced(self):
+        # The host's contract for P6 (AUDIT-v0628 :136; tests/install_double.py `own_image`): v0.6.26's installer run by
+        # hand moves app\ aside under a running host; the host ends as on its stop event, letting go of the mutex.
+        for how in ("folder moved aside", "program replaced"):
+            with self.subTest(how=how):
+                scratch = self.scratch(how.replace(" ", "-"))
+                process = scratch.host()
+                scratch.wait_for(STARTED)
+                time.sleep(0.5)
+                if how == "folder moved aside":
+                    (scratch.home / "app").rename(scratch.home / "app.old-20261128000000")
+                else:
+                    program = scratch.bin / "CodexAutoResume.exe"
+                    program.rename(scratch.bin / "CodexAutoResume.exe.old")
+                    program.write_bytes(b"MZ another program")
+                moved = time.monotonic()
+                self.assertEqual(ended(process, 60), 0)
+                self.assertLess(time.monotonic() - moved, 30)
+                self.assertIn("stop requested; watcher exiting", scratch.log())
+                self.assertIn("was moved aside or replaced; stopping as on the stop event", scratch.log("launcher.log"))
+                # The mutex is free: the next watcher (the reference's) takes it.
+                mark = len(scratch.log())
+                python = scratch.python()
+                scratch.wait_for(STARTED, mark)
+                scratch.stop()
+                self.assertEqual(ended(python), 0)
+
+    def test_a_host_whose_program_stays_runs_on(self):
+        scratch = self.scratch("stays")
+        process = scratch.host()
+        scratch.wait_for(STARTED)
+        time.sleep(3.0)
+        self.assertIsNone(process.poll(), "the host ended with its program in place")
+        scratch.stop()
+        self.assertEqual(ended(process), 0)
+        self.assertNotIn("moved aside or replaced", scratch.log("launcher.log"))
+
     def test_the_mutex_is_handed_over_between_the_python_watcher_and_the_host(self):
         scratch = self.scratch("handover")
         # (a) a v0.6.26 Python watcher holds the mutex: the host looks twice and exits 3 with the reference's line.

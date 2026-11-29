@@ -203,7 +203,7 @@ pub fn mcp(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn Read
     let finished = home.is_some().then(|| {
         let (told, heard) = std::sync::mpsc::channel::<()>();
         let starter = machine.control(paths);
-        std::thread::spawn(move || {
+        car_machine::stack::spawn_deep(move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 starter.start_for_codex(car_control::codexstart::CONFIRM_SECONDS);
             }));

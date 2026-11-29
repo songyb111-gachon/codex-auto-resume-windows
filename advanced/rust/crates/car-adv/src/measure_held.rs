@@ -446,16 +446,14 @@ fn add_all(ctx: &mut Context<'_>, threads: &[String], ids: &[String]) -> Arc<Vec
         let open = Arc::clone(&open);
         let accepted = Arc::clone(&accepted);
         let (thread, client_id) = (thread.clone(), ids[index].clone());
-        let spawned = std::thread::Builder::new()
-            .name("car-measure-mqp".into())
-            .spawn(move || {
-                let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    add_one(open(measurement), &thread, &client_id)
-                }))
-                .unwrap_or(false);
-                accepted[index].store(answer, Ordering::SeqCst);
-                let _ = tell.send(());
-            });
+        let spawned = car_machine::stack::try_spawn_deep("car-measure-mqp", move || {
+            let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                add_one(open(measurement), &thread, &client_id)
+            }))
+            .unwrap_or(false);
+            accepted[index].store(answer, Ordering::SeqCst);
+            let _ = tell.send(());
+        });
         done.push(spawned.ok().map(|_| heard));
     }
     let bound = ctx.timing.mqp_add;

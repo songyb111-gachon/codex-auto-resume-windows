@@ -141,14 +141,12 @@ impl<C> LaunchPool<C> {
         let response = Arc::new(Mutex::new(None));
         let answered = Arc::clone(&response);
         let open_store = Arc::clone(&self.open_store);
-        let thread = std::thread::Builder::new()
-            .name("launch".into())
-            .spawn(move || {
-                let found = work(&open_store, call, key);
-                if let Ok(mut slot) = answered.lock() {
-                    *slot = Some(found);
-                }
-            });
+        let thread = car_machine::stack::try_spawn_deep("launch", move || {
+            let found = work(&open_store, call, key);
+            if let Ok(mut slot) = answered.lock() {
+                *slot = Some(found);
+            }
+        });
         match thread {
             Ok(thread) => self.launches.push_back(Launch {
                 thread,

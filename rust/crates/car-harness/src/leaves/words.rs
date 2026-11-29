@@ -113,8 +113,49 @@ fn bidi_classes() -> String {
         .collect()
 }
 
+/// `l10n._windows_preferred()` over a stand-in for GetUserPreferredUILanguages (car-platform `languages`): `[first
+/// call succeeds, the size it gives, second call succeeds, the size it writes back, the UTF-16 units it writes]` - the
+/// units written into the buffer as far as it reaches. No call of this PC's is made.
+fn windows_preferred(a: &Args) -> Vec<String> {
+    let int = |at: usize| a.int(at).unwrap_or(0).clamp(0, i64::from(u32::MAX)) as u32;
+    let (first_ok, first_size, second_ok, written) = (a.flag(0), int(1), a.flag(2), int(3));
+    let units: Vec<u16> = match a.get(4) {
+        Value::Array(items) => items
+            .iter()
+            .map(|each| match each {
+                Value::Int(unit) => unit.as_i64().unwrap_or(0) as u16,
+                _ => 0,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let ask = |buffer: Option<&mut [u16]>, size: &mut u32| match buffer {
+        None => {
+            *size = first_size;
+            first_ok
+        }
+        Some(buffer) => {
+            for (slot, unit) in buffer.iter_mut().zip(&units) {
+                *slot = *unit;
+            }
+            *size = written;
+            second_ok
+        }
+    };
+    car_platform::languages::preferred_from(&ask)
+}
+
 pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
     Some(match name {
+        "platform.windows_preferred" => Ok(strings(windows_preferred(a))),
+        "platform.windows_preferred_choice" => {
+            let tags = windows_preferred(a);
+            let env = |_: &str| None;
+            Ok(Value::from(l10n::from_system(
+                &env as Environ,
+                &move || tags.clone(),
+            )))
+        }
         "words.catalog_text" => a.text(0).and_then(|locale| {
             l10n::SOURCES
                 .iter()

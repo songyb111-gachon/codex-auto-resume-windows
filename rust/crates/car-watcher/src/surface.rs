@@ -36,11 +36,12 @@ pub struct Catalog {
     pub letters: String,
 }
 
-/// `interface.catalog()` and its locale and letters. Windows' preferred UI languages are not in car-platform yet
-/// (GROUNDWORK, Integration 6): the environment's language is read, as the bridge's host reads it.
+/// `interface.catalog()` and its locale and letters, for the language a `system` choice resolves to: Windows' preferred
+/// UI languages (car-platform `languages`, as v0.6.26's `l10n._windows_preferred`), then the environment's.
 pub fn catalog() -> Catalog {
     let environ = |name: &str| std::env::var(name).ok();
-    let language = car_words::interface::language(&environ, &Vec::new);
+    let language =
+        car_words::interface::language(&environ, &car_platform::languages::preferred_ui_languages);
     let table = car_words::l10n::catalog(language);
     let mut strings = Map::new();
     for (key, value) in table.iter() {
@@ -372,7 +373,8 @@ pub fn activate(
     uri: &Value,
 ) -> String {
     let environ = |name: &str| std::env::var(name).ok();
-    let locale = car_words::interface::language(&environ, &Vec::new);
+    let locale =
+        car_words::interface::language(&environ, &car_platform::languages::preferred_ui_languages);
     let clock = car_platform::localclock::Crt;
     let speech = car_surface::speech::Speech::new(locale, &clock);
     let home = std::path::PathBuf::from(&paths.home);

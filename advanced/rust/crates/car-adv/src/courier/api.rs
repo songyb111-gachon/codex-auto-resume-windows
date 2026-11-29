@@ -905,31 +905,29 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
     let stop = Arc::new(AtomicBool::new(false));
     let slots = Arc::new(AtomicUsize::new(0));
     let watched = stop.clone();
-    let thread = std::thread::Builder::new()
-        .name("local-api".into())
-        .spawn(move || {
-            while !watched.load(Ordering::SeqCst) {
-                match listener.accept() {
-                    Ok((stream, _)) => {
-                        let _ = stream.set_nonblocking(false);
-                        if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
-                            slots.fetch_sub(1, Ordering::SeqCst);
-                            let _ = stream.shutdown(Shutdown::Write);
-                            continue;
-                        }
-                        let (service, gate, slots) = (service.clone(), gate.clone(), slots.clone());
-                        std::thread::spawn(move || {
-                            serve_one(&service, &gate, stream);
-                            slots.fetch_sub(1, Ordering::SeqCst);
-                        });
+    let thread = car_machine::stack::try_spawn_deep("local-api", move || {
+        while !watched.load(Ordering::SeqCst) {
+            match listener.accept() {
+                Ok((stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
+                        slots.fetch_sub(1, Ordering::SeqCst);
+                        let _ = stream.shutdown(Shutdown::Write);
+                        continue;
                     }
-                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                        std::thread::sleep(Duration::from_millis(20));
-                    }
-                    Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                    let (service, gate, slots) = (service.clone(), gate.clone(), slots.clone());
+                    car_machine::stack::spawn_deep(move || {
+                        serve_one(&service, &gate, stream);
+                        slots.fetch_sub(1, Ordering::SeqCst);
+                    });
                 }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(20)),
             }
-        })?;
+        }
+    })?;
     Ok(Running {
         port: bound,
         addresses: if lan { lan_addresses() } else { Vec::new() },

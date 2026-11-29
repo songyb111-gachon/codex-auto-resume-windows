@@ -442,7 +442,7 @@ impl Watcher {
                 // The stack's `stop`: what it never took ends as the toast, off this thread (`_complete(notice, False)`).
                 let waiting = self.events.detach_cards();
                 if !waiting.is_empty() {
-                    std::thread::spawn(move || {
+                    car_machine::stack::spawn_deep(move || {
                         for notice in waiting {
                             crate::notices::complete(&notice, &Value::Bool(false));
                         }
@@ -542,13 +542,10 @@ impl Watcher {
                     Err(refused) => {
                         let mut map = Map::new();
                         map.insert("ok".into(), Value::Bool(false));
-                        // A value refused says what was wrong; a start Windows refused, the OSError's class (the
-                        // reference's perform answers ("failed", its class)).
-                        let said = match refused {
-                            crate::dashboard::OpenError::Value(value) => value.0,
-                            crate::dashboard::OpenError::Os(class) => class,
-                        };
-                        map.insert("error".into(), Value::from(said));
+                        // The exception's class, whatever raised it: a value refused (ValueError) or a start Windows
+                        // refused (the OSError's class) - the reference's perform answers ("failed",
+                        // type(exc).__name__), never the message.
+                        map.insert("error".into(), Value::from(refused.class()));
                         Value::Object(map)
                     }
                 }

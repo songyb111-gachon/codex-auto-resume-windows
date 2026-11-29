@@ -186,15 +186,13 @@ impl Roles {
         if telegram && self.thread.is_none() {
             let stop = Stop::new();
             let (runtime, poller, held) = (self.runtime.clone(), self.poller.clone(), stop.clone());
-            self.thread = std::thread::Builder::new()
-                .name("telegram".into())
-                .spawn(move || {
-                    // D15: a panic ends the poll's thread alone; the next check starts it again.
-                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        poller(runtime, held)
-                    }));
-                })
-                .ok();
+            self.thread = car_machine::stack::try_spawn_deep("telegram", move || {
+                // D15: a panic ends the poll's thread alone; the next check starts it again.
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    poller(runtime, held)
+                }));
+            })
+            .ok();
             self.stop = Some(stop);
             self.counted(TELEGRAM, "started");
         }
