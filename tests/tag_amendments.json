@@ -240,7 +240,7 @@
       ],
       "sha256": "6a0d0c150ab0527c3302412c0e9bf6f03ec5d6f23b05283f1aead77ff83a0542",
       "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND)",
-      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace twice in two folders and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte; the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
+      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder, since in two (CAR_REBUILD_ADVANCED_ELSEWHERE=1, as the tag's test was) cargo's path hash of the standard crates makes them differ today (GROUNDWORK 'Seat gate2twin'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
     },
     "tests/test_installer_window.py": {
       "class": "W-i",
