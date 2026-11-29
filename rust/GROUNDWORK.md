@@ -6484,8 +6484,10 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 
 * Committed and checked: the seven files GREEN (`40ffa9b46`, `0eba74688`; gates and rediff above).
 * test_advanced_supervise (added 2026-11-30): GREEN (`ledger.py --run`: 27 tests, `p5g` 16, `made_scoped` 2), with
-  state_options and capacity (MadeScoped's users) still GREEN. Left: the gates again after the stopflag and
-  class_raises seams, a mutation of the stop flag, check_rebuild.sh, and a rediff of every GREEN file (124).
+  state_options, capacity, chosen_restart, narrowing_parts, keep_on_every and arming still GREEN. After the stopflag and
+  class_raises seams: advanced fmt/clippy rc=0, test rc=0 but for car-adv-bin's hook_launcher timing test (6.5 s under
+  the PC's load, nothing of this seat's; 3 of 3 alone pass); M9 caught. Left: check_rebuild.sh at the last commit and a
+  rediff of every GREEN file (124) after these edits.
 
 ### What still waits in this seat's families
 
@@ -6509,7 +6511,9 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 * M6 supervise.rs: a fourth restart in an hour -> test_advanced_chosen_restart NOT GREEN
 * M7 analytics.rs: rollouts read where MTOK failed -> test_advanced_narrowing_parts NOT GREEN (NarrowedRouteOnFailTests)
 * M8 wake.rs: a move Windows refused leaves the timer at the old time -> test_advanced_wake NOT GREEN (FailedMoveTests)
-* 8 of 8 caught; every source restored (git status clean), advserve rebuilt (rc=0).
+* M9 stopflag.rs: the delay waited in seconds, not milliseconds -> test_advanced_supervise NOT GREEN (StopFlagTests,
+  over the test's kernel; scratchpad `car-v0627-proxy5g-mutate9.py`)
+* 9 of 9 caught; every source restored (git status clean), advserve rebuilt (rc=0).
 
 ### Checks
 
