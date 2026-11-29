@@ -16,29 +16,55 @@ What the host did is delivered to the test's own objects as the reference would 
   `icon._dll` - the shell's answer to NIM_SETVERSION is asked of it (the ask-back), once per question;
 * each card's show (with the icon's box its reader gave, as a reader), hide and destroy, to the test's card in order;
 * a card the host makes is asked of the test's `tipcard.TipCard` (what the test patched there): what it returns is the card,
-  what it raises the host's making raising. What the host hands its own card (content, held, days) is not seen here: the
-  probe's MakeTip replaces the making whole.
+  what it raises the host's making raising. The host makes it through TrayIcon.MakeTipCard (seat ui4), so the test's class
+  is handed what the host handed: `days` as the host gave it, `held` the icon's own reading where the host gave its own
+  PopupHeld (`HostHeld`: the reference Tray's `_popup_held` bound to this icon, answered by the host's PopupHeld when
+  called), and `content` a function that answers the host's TipContent as it read at the end of the last question (the
+  parts as tooltip_parts holds them, the snapshot, the strings).
+
+Mutation checks (CAR_PLAN_MUTATE, never set otherwise): `tipdays` hands the card the other days, `tipheld` a held of no
+icon's, `tipcontent` the content with the edition's word dropped.
 
 `_tip`, `_version4` are read back after each question: None, False (broken) or the test's card object.
 """
 from __future__ import annotations
 
 import ctypes
+import os
 import time
 import unittest.mock
 
 import surfacehost
+from codex_auto_resume.ui import tray as tray_package
 from codex_auto_resume.ui.tray import icon as icon_module, tipcard
 from codex_auto_resume.ui.tray.win32 import NIM_SETVERSION, NOTIFYICONDATAW
 from codex_auto_resume.ui.tray.words import TIP_CHARS
 
 STEPPED = {"_version4", "_tip", "_popup", "_menu_drawn", "_taskbar_created", "_session_locked", "_session_away"}
+# The reference icon's own reading, as the reference hands it to its card (icon.py: TipCard(held=self._popup_held)).
+REFERENCE_HELD = tray_package.Tray._popup_held
+
+
+def _mutated(rule):
+    return rule in (os.environ.get("CAR_PLAN_MUTATE") or "").split(",")
+
+
+class HostHeld:
+    """The host icon's PopupHeld handed to its card, as the reference's bound `_popup_held` is: the same function on this
+    icon (`__func__`, `__self__`); called, the host's PopupHeld answers."""
+
+    def __init__(self, icon):
+        self.__func__, self.__self__ = REFERENCE_HELD, icon
+
+    def __call__(self):
+        return self.__self__._go(["popup_held"], keep=False)["results"][-1]
 
 
 class HostTipTray:
     def __init__(self, strings=None, edition=None, log=None, days=False, **unused):
         self.__dict__.update(strings=dict(strings or {}), edition=edition, log=log or (lambda *unused: None), days=days,
                              history=[], cards=[], versions=[], makes=[], made=[], delivered={"record": 0, "calls": {}},
+                             contents=[],
                              _hwnd=None, _version4=False, _tip=None, _popup=None, _menu_drawn=None, _taskbar_created=None,
                              _session_locked=False, _session_away=False, _pointer_on_icon=lambda: False, _now=time.time())
 
@@ -118,8 +144,14 @@ class HostTipTray:
                 continue
             if not isinstance(tipcard.TipCard, unittest.mock.Base):
                 raise AssertionError("the host made a card where the test gave its own card class none")
+            at = len(self.makes)
+            making = found["makings"][at]
+            held = HostHeld(self) if making["held"] == "popup_held" else (lambda: False)
+            if _mutated("tipheld"):
+                held = lambda: False                                  # noqa: E731
+            days = (not making["days"]) if _mutated("tipdays") else making["days"]
             try:
-                card = tipcard.TipCard(content=None, held=None, log=self.log, days=self.days)
+                card = tipcard.TipCard(content=lambda at=at: self._content(at), held=held, log=self.log, days=days)
             except Exception:
                 self.makes.append("raise")
                 continue
@@ -130,7 +162,15 @@ class HostTipTray:
             self._settle(found)
         return found
 
+    def _content(self, at):
+        parts, snapshot, strings = self.contents[at]
+        parts = dict(parts, line=[tuple(piece) for piece in parts["line"]])
+        if _mutated("tipcontent"):
+            parts["edition"] = None
+        return parts, snapshot, strings
+
     def _settle(self, found):
+        self.__dict__["contents"] = found["contents"]
         given = self.delivered
         for line in found["record"][given["record"]:]:
             parts = line.split(" ")

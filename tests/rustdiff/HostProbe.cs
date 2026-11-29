@@ -1887,7 +1887,10 @@ namespace CodexAutoResume
         /// not, or none), menu_drawn (shown or not, or none), taskbar (TaskbarCreated's number), session (locked, away),
         /// message (to the icon's Message, with that moment's clock and pointer), notify, set_version, show_tip, open_popup,
         /// tip_shows, shown. Answered: the record, every card's calls, how many it made, the card it holds (none, broken,
-        /// or its index), Version4, TipShows, the step results and its log.
+        /// or its index), Version4, TipShows, the step results and its log. The icon makes its card through MakeTipCard (seat
+        /// ui4: ShowTip's own making, as the live icon makes a TipCard): each making's `days` and whether its `held` was the
+        /// icon's own PopupHeld are answered in `makings`, and at the end of the run each made card's content as its
+        /// content() reads then (`contents`: the parts as tooltip_parts holds them, the snapshot and the strings).
         private static object TipIcon(Dictionary<string, object> call)
         {
             List<string> saved = SurfaceScreen.Probe;
@@ -1930,9 +1933,19 @@ namespace CodexAutoResume
                     }
                     return (bool)versions.Dequeue();
                 };
-                icon.MakeTip = () =>
+                var makings = new List<object>();
+                var contents = new List<Func<TipCard.Content>>();
+                icon.MakeTipCard = (content, held, log, days) =>
                 {
                     made++;
+                    Delegate own = held;
+                    makings.Add(new Dictionary<string, object>
+                    {
+                        { "days", days },
+                        { "held", own != null && own.Target == icon && own.Method.Name == "PopupHeld" ? "popup_held"
+                                  : own == null ? null : own.Method.Name },
+                    });
+                    contents.Add(content);
                     if (makes.Count == 0)
                     {
                         unanswered = true;
@@ -1987,6 +2000,7 @@ namespace CodexAutoResume
                     else if (what == "show_tip") Private(icon, "ShowTip", (long)(double)step[1]);
                     else if (what == "open_popup") Private(icon, "OpenPopup");
                     else if (what == "tip_shows") results.Add(icon.TipShows());
+                    else if (what == "popup_held") results.Add(icon.PopupHeld());
                     else if (what == "shown") results.Add(Plain(icon.Shown()));
                     else throw new ArgumentException("no tip_icon step " + what);
                 }
@@ -1996,8 +2010,15 @@ namespace CodexAutoResume
                 var cards = new List<object>();
                 foreach (KeyValuePair<int, RecordingTip> pair in given)
                     cards.Add(new List<object> { (double)pair.Key, (double)tips.IndexOf(pair.Value) });
+                var read = new List<object>();
+                foreach (Func<TipCard.Content> content in contents)
+                {
+                    TipCard.Content now = content();
+                    read.Add(new List<object> { now.Parts.ToJson(), Plain(now.Snapshot), Plain(now.Strings) });
+                }
                 return new Dictionary<string, object>
                 {
+                    { "makings", makings }, { "contents", read },
                     { "record", new List<object>(SurfaceScreen.Probe) }, { "calls", calls }, { "made", (double)made },
                     { "given", cards }, { "holds", holds }, { "version4", icon.Version4 }, { "tip_shows", icon.TipShows() },
                     { "results", results }, { "logs", logs }, { "unanswered", unanswered }, { "popup", popup.Calls },
@@ -2103,6 +2124,7 @@ namespace CodexAutoResume
         private static object HeldAnswer(Dictionary<string, object> call)
         {
             string op = (string)call["op"];
+            if (op.StartsWith("tip_")) return HeldTip(call);
             HeldPopup held;
             if (op == "new")
             {
@@ -2141,6 +2163,101 @@ namespace CodexAutoResume
             }
             if (op == "do") return HeldRun(held, which, call, null);
             throw new ArgumentException("no popup_live op " + op);
+        }
+
+        // ------------------------------------------------------------------ the icon's card, live (seat ui4)
+        /// A TipCard with its real window (gui/TipCard.cs: Create, Show, Hide, its own timers), kept on the held thread as
+        /// the popup's are, for tests/test_tray_tip_messages.py LiveCardTests' twin alone (test_host_tray_tip_messages.py):
+        /// the original makes the reference card's real window far off every screen, shows it without the foreground, pumps
+        /// and hides it - the same window rule (the test's far-off screen, SW_SHOWNOACTIVATE, destroyed in the test's own
+        /// teardown, inside gui_lock.sh, never a dialog). Its content and held are the test's, handed as each question comes
+        /// (`content`: the parts as tooltip_parts holds them, the snapshot, the strings, the locale and letters; `held`).
+        private sealed class LiveTip
+        {
+            internal TipCard Card;
+            internal TipCard.Content Content;
+            internal bool Held;
+            internal readonly List<object> Logs = new List<object>();
+        }
+
+        private static readonly Dictionary<long, LiveTip> liveTips = new Dictionary<long, LiveTip>();
+        private static long liveTipsMade;
+
+        private static object HeldTip(Dictionary<string, object> call)
+        {
+            string op = (string)call["op"];
+            LiveTip live;
+            long id;
+            if (op == "tip_new")
+            {
+                live = new LiveTip();
+                id = ++liveTipsMade;
+                LiveTip made = live;
+                live.Card = new TipCard(() => made.Content, () => made.Held, line => made.Logs.Add(line));
+                liveTips[id] = live;
+            }
+            else
+            {
+                id = (long)(double)call["id"];
+                if (!liveTips.TryGetValue(id, out live)) throw new ArgumentException("no tip " + id);
+            }
+            var given = SurfaceRender.Field(call, "content") as List<object>;
+            if (given != null)
+                live.Content = new TipCard.Content
+                {
+                    Parts = PartsOf((Dictionary<string, object>)given[0]), Snapshot = (Dictionary<string, object>)given[1],
+                    Strings = (Dictionary<string, object>)given[2], Locale = given[3] as string, Letters = given[4] as string,
+                };
+            if (SurfaceRender.Field(call, "held") is bool) live.Held = (bool)call["held"];
+            var steps = SurfaceRender.Field(call, "steps") as List<object>;
+            if (steps != null)
+                foreach (object each in steps)
+                {
+                    var step = (List<object>)each;
+                    string what = (string)step[0];
+                    if (what == "screen")
+                    {
+                        var screen = (Dictionary<string, object>)step[1];
+                        var fixedScreen = new TipCard.TipScreen
+                        {
+                            Box = screen["box"] == null ? null : IntsOf(screen["box"]), Work = IntsOf(screen["work"]),
+                            Monitor = IntsOf(screen["monitor"]), Dpi = (uint)(double)screen["dpi"],
+                        };
+                        live.Card.ScreenReader = (icon, point) => fixedScreen;
+                    }
+                    else if (what == "show") live.Card.Show(null, step[1] == null ? null : IntsOf(step[1]));
+                    else if (what == "hide") live.Card.Hide((bool)step[1]);
+                    else if (what == "pump") TipPump((double)step[1]);
+                    else if (what == "destroy")
+                    {
+                        live.Card.Dispose();
+                        liveTips.Remove(id);
+                    }
+                    else throw new ArgumentException("no tip_live step " + what);
+                }
+            TipCard card = live.Card;
+            return new Dictionary<string, object>
+            {
+                { "id", (double)id }, { "hwnd", (double)card.Hwnd.ToInt64() }, { "visible", card.Visible }, { "text", card.Text },
+                { "size", card.Plan == null ? null : Plain(card.Plan.Size) }, { "fade", card.Fade }, { "logs", live.Logs },
+            };
+        }
+
+        /// Windows' messages for the held thread for `seconds`, as the reference's test pumps its own: the card's own timers
+        /// (tick, watch, fade) are real here and come when Windows sends them.
+        private static void TipPump(double seconds)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            do
+            {
+                SurfaceNative.MSG message;
+                while (PeekMessageW(out message, IntPtr.Zero, 0, 0, 1))
+                {
+                    SurfaceNative.TranslateMessage(ref message);
+                    SurfaceNative.DispatchMessageW(ref message);
+                }
+                System.Threading.Thread.Sleep(2);
+            } while (clock.Elapsed.TotalSeconds < seconds);
         }
 
         /// The look the test's patched questions answer now (`look`), then `first` and each step with this popup's calls
