@@ -8193,3 +8193,85 @@ test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_re
   `engine::autoswitch::AutoSwitch::choose_now`. None is set or called by the product.
 * advserve installs a surfaces World (`ops_proxy5c::card_world`): the bare world but for the account card's hands while
   a `p5c card_account.*` call stands. A later seat that needs other World hands asked extends this one (OnceLock: one).
+
+## Seat proxy5c2: finishing proxy5c - the port gap, MALR's restart, Read usage and the security review (branch `car-v0627-proxy5c`, 2026-11-29)
+
+From proxy5c's `793e9c54f` (GREEN 116). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10 (`ledger.py
+--run`, debug advserve). GREEN after this seat: **120 of 281** (+4: usage_switch, account_restart, account_meters,
+autoswitch_security). Every one of proxy5c's 20 files is green but capability_pairs, which is proxy5f's (untouched).
+
+### 0. The port gap (fixed in car-adv's product code)
+
+* The reference's `usage._switched_at(paths)` (v0.6.26 `advanced/src/codex_auto_resume_advanced/engine/usage.py:140`):
+  `Profiles(paths.home)`'s `last_switch_at()` and the `at` of an `intent()` that is not damaged, `type(at) is int` only,
+  the larger, any raise None. Its one reader is `changed_at(paths, stamped_of, profiles=True)` (usage.py:174), read by
+  `of_account` (usage.py:189) - the wrap-up's look, the forced stop's `_mark` (usage.py:671), the pause's `holding`, the
+  stop's `_running` rows - and by `surfaces.meter_view` (through `of_account`). The meter's own `_changed_since` reads
+  `changed_at(..., profiles=False)` (the sealed file left unread every tick), so it is not a reader.
+* car-adv: `engine::usage::World::switched` was `|_| None` in `World::installed()` and no entry point installs a usage
+  World (S7.2d asked S7.3d to; it did not), so after account_auto_switch put another account in, car-adv's wrap-up told
+  the freed turns to wrap up, the stop marked and stopped on the old account's reading, and the meter's card kept its
+  warning. Now `engine::usage::switched_at(paths)` / `switched_in(profiles)` is the reference's function over
+  `state::seam::accounts::live_profiles(paths.home)` and the product World's default; every product reader
+  (`surfaces::current_windows`, the usage codes `make` builds, `product::edges`) gets it.
+* advserve's refusing usage world reads it too (`ops_proxy5c::switched_at`), only for a home of the run's temp tree and
+  none of this PC's real homes (`ops_proxy4b2::admit`; `real_homes` made `pub`); the pause's `_mark()` is reachable
+  through `code_call` (worlds.py RustCode METHODS, checked before the private-name rule).
+* The diff: `tests/rustdiff/diffs_advusage_codes.py` `AccountSwitchDiff` - advusage's world `accounts` writes the home's
+  `switch.last` / `switch.intent` sealed with the `SEALED:` stand-in on both sides (never DPAPI); the reference keeps its
+  own `_switched_at`, the probe uses the product World's default (`usage::World::installed().switched`). 17 saved-accounts
+  shapes for the forced stop (after, at and before the reading; a float, a bool, a string; damaged files; an intent
+  under way, one saying damaged, `damaged: 0`, a list; the later of both; nothing kept; no `at`; far ahead) and the
+  wrap-up after and before. Before the fix (mutation M1 below) it fails; after, OK.
+
+### 1-3. The files
+
+* **account_restart** (MalrTests): MALR's `codex_restart(home, read)` is car-adv's `measure::Seams::restart`, filled in
+  `ops_proxy4b2::seams` (proxy4b2's merged code, changed minimally: `restart_hand`) - an ask `p4b2` `restart` whose
+  `read` crosses back as the nested call `p4b2` `malr_read` with the ask's token, answered by the asking frame
+  (`ops_proxy5c::ask_serving_as`, `ask_serving` for any ask kind). proxy4b2_measure `_restart` hands the test's hand
+  `getattr(backend, "codex_home", None)` and a `read` that is that nested call.
+* **account_meters** (ReadNowBridgeTests): `control.autoswitch._READING` is `proxy5c_accounts.READING_VIEW`, a dict
+  that keeps what the reference's own `read` keeps and falls back to car-adv's memory for a home it never read (`p5c
+  card.reading` / `card.forget_reading`); Read usage's `read_all` patched by the test is asked where car-adv's job is
+  made (worlds seam `p5c_read_all`). **car-adv test seams** in `control::autoswitch`: `install_read_all`, `reading_of`,
+  `forget_reading` (the product installs and calls none).
+* **autoswitch_security**: a test's `patch.object(AutoSwitch, "waiting" | "_why_not" | "choose", ...)`,
+  `patch.object(swap, "recover" | "switch", ...)` and a stand-in store (`store=SimpleNamespace(directory=..., intent=...)`)
+  reach car-adv's look: **car-adv test seam** `engine::autoswitch::install_replaced` - each name the standing call says
+  it replaced (advproxy `AutoSwitch._replaced`: a class attribute whose `__qualname__` is not the class's own, a swap
+  function not `_own`, `store.intent` / `store.attempts` / `store.note_attempts` for a store that is not a forwarded
+  Profiles) is asked of the test's object with the look's arguments; the rest is car-adv's. `_not_finished`, `waiting`
+  and `_why_not` are forwarded (`AutoSwitch::not_finished_now`, `why_not_now`, test seams). `profiles.Locked` and
+  `ProfileError` are the reference's classes (ledger HANDED_NAMES).
+
+### Mutation checks (scratchpad `car-v0627-proxy5c2-mutate.py`: each alone, its debug build, restored)
+
+* M1 usage: the product World's switched answers None (the gap) -> AccountSwitchDiff FAILED (2 of 2)
+* M2 usage: a float switch time counts -> AccountSwitchDiff FAILED (after the two intent cases of `6bb648220`; it
+  passed before them - switch.last's time is already `whole()`d, only an intent's reaches the rule)
+* M3 usage: a switch under way is not read -> AccountSwitchDiff FAILED
+* M4 advserve: the refusing world reads no switch -> test_advanced_usage_switch NOT GREEN (meter_view)
+* M5 advserve: MALR's read never crosses back -> test_advanced_account_restart NOT GREEN (MalrTests)
+* M6 card: Read usage's memory reads nothing -> test_advanced_account_meters NOT GREEN (ReadNowBridgeTests)
+* M7 autoswitch: a replaced swap.switch is not asked -> test_advanced_autoswitch_security NOT GREEN
+* 7 of 7 caught; every source restored, advserve and advusage rebuilt (rc=0). AccountSwitchDiff unmutated: OK three
+  times (one earlier run cut by a shell timeout had printed one F before it was cut; not reproduced in three runs).
+
+### What is left (at the time of writing)
+
+* The gates of this sitting were running (advanced fmt and clippy rc=0); still to record: advanced `cargo test`, `cargo
+  deny`, rust fmt/deny, check_groundwork, check_rebuild, the lane/listing/hygiene/refguard tests, and
+  `rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green: 120). If cut off, rerun
+  `bash <scratchpad>/car-v0627-proxy5c2-gates.sh` (proxy5c's gates script, renamed) and the re-diff, detached.
+* capability_pairs is proxy5f's: not touched.
+* No AUDIT line added: nothing odd of the reference's was kept; the gap was car-adv's.
+
+### For later seats
+
+* `ops_proxy5c::ask_serving_as(kind, fields, serve)`: ask_serving for any ask kind (p4b2's MALR restart uses it).
+* car-adv test seams added: `control::autoswitch::{install_read_all, reading_of, forget_reading}`,
+  `engine::autoswitch::{install_replaced, AutoSwitch::not_finished_now, AutoSwitch::why_not_now}`. None is set or
+  called by the product. Product change: `engine::usage::{switched_at, switched_in}` and the World's default.
+* advusage's world `accounts` (saved accounts' files, stand-in seal) for any later diff of a reader of the saved
+  accounts' switch.
