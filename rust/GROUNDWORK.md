@@ -8169,11 +8169,20 @@ bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 ```
 
-* The first `cargo test` met this worktree's own copies of worlds.rs etc. written with CRLF (advanced/rust/** is
-  `eol=lf`): refused.rs's two source-reading tests find "
+* `cargo test --locked --no-fail-fast` (advanced): every test ok but car-adv-bin's
+  `hook_launcher::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read` (a < 6 s bound on
+  a `start /b ping` child) under the PC's load of five seats building; alone it passes (car-adv-bin untouched here).
+  The first run also met this worktree's own copies of worlds.rs and refused.rs written with CRLF (advanced/rust/** is
+  `eol=lf`): refused.rs's two source-reading tests look for "
 }
-" only in LF - the committed blobs were LF; the working
-  copies were put back to LF and the tests rerun (below).
+" - the committed blobs were LF; the working copies
+  were put back to LF and advserve's 14 tests pass.
+* `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (release advserve, bundled 3.14.10):
+  scope changed none; **GREEN 115 of 116**. The one: test_advanced_courier_mail_time's
+  `test_a_banner_that_never_ends_is_cut_at_the_time_in_all` (a < 3 s wall-clock bound over a trickled banner) - again
+  red once in a 17-file rerun under load, then **GREEN 2 of 2 alone** with this seat's pipe; not this seat's code (the
+  courier's mail; proxy5b's `07a7f5a55` makes the time in all the stream's own deadline). This seat's 14 files and
+  autoswitch_control, account_card_findings: **GREEN 16 of 16** on the release build.
 
 ### For later seats
 
