@@ -194,6 +194,7 @@ GREEN = {
     "test_advanced_compat_data.py": "proxy5d (compatdata car-adv's: validate, overlay, in_force over the test's documents and folders)",
     "test_advanced_measure_stage4.py": "proxy5d (codex.sessions Origins car-adv's over the test's home, a replaced _row asked; protocol.methods_for over the test's patched table; measure.run as proxy4b2's)",
     "test_advanced_conversations.py": "proxy5d (the conversations card car-adv's over the test's patched inuse.home, asked; codex.threads Threads forwarded, its statements data)",
+    "test_advanced_autocheck_grade.py": "proxy5d (autocheck's grade, settled and record car-adv's over the test's tables and paths; compatdata car-adv's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -298,6 +299,10 @@ RUN_WAITS = {
                                  "InvocationTests' two and VerdictBridgeTests' one run `measure`/`measure-verdict` from the "
                                  "bridge, where car-adv's surfaces World has no `measuring` under the proxy (the bare "
                                  "world: STATE_UNAVAILABLE) - an asked measuring built from the runtime's seams waits"),
+    "test_advanced_measure_mauto.py": ("S7.2c", "passes on both lanes, but ProbeEngineTests drive autocheck.probe_engine "
+                                       "(the reference's: codex.exe children through the test's patched "
+                                       "subprocess.run) - car-adv's probe needs an asked world of its children; "
+                                       "its MAUTO tests reach measure.run (p4b2)"),
     "test_advanced_stage4_routes.py": ("S7.2c", "passes on both lanes (proxy5d: EventsTests' Origins car-adv's); its "
                                        "HeadlessSettingsTests/RestoreTests reach codex.headless, forwarded by proxy5a's "
                                        "branch - GREEN once Integration 15 holds both rows (--run it there)"),

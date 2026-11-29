@@ -11,10 +11,12 @@
 //! (`READ_SECONDS`, `INTERRUPT_SECONDS`, `FRAMES_LIMIT`, `FRAME_LIMIT`) come with each call as the test has them patched
 //! (car-adv `ipc::tune`, put back after the call); `server_trusted`, where the test replaced it, is asked.
 //! * `compat.*` - car-adv's `compatdata` over the test's own documents and folders ([`compat`]).
+//! * `autocheck.*` - car-adv's grade and record over the test's tables and folders ([`autocheck`]).
 //! * `wmi.*` - car-adv's `codex::wmi_escape` roles and probe over asked hands, nothing started ([`wmi`]).
 //! * `sessions.*`, `conversation.view`, `threads.own` - car-adv's readers of the test's Codex home ([`reads`]);
 //!   `protocol.methods_for_row` - car-adv's rule over a test's patched row of CAPABILITY_METHODS.
 
+mod autocheck;
 mod compat;
 mod reads;
 mod wmi;
@@ -278,6 +280,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         "ipc.turn" => ok(text(turn(line, &args, &asker, trust_asked))),
         each if each.starts_with("compat.") => compat::call(&each["compat.".len()..], &args)?,
         each if each.starts_with("wmi.") => wmi::call(&each["wmi.".len()..], line, &args)?,
+        each if each.starts_with("autocheck.") => {
+            autocheck::call(&each["autocheck.".len()..], line, &args)?
+        }
         each if each.starts_with("sessions.") => {
             reads::sessions_call(&each["sessions.".len()..], line, &args)?
         }

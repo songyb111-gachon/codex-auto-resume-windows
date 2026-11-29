@@ -49,7 +49,9 @@ MODULES = {
         note='the package itself: nothing but its name'),
     'arming': _row('S7.1b', THROUGH, forwards={'standing': 'pure.standing', 'warnings_for': 'pure.warnings_for'},
         note="`Runtime.arming` is car-adv's `Arming` (ArmingProxy); `standing` and `warnings_for` are car-adv's (proxy2, advserve `op`); the other pure functions wait for their forwarder"),
-    'autocheck': _row('S7.2c'),
+    'autocheck': _row('S7.2c', forwards={name: 'proxy5d_autocheck.' + name for name in (
+        'settled', 'grade', '_attempt', 'due', '_path', 'read_record', 'results_for', 'diagnostics', '_write')},
+        note="proxy5d: car-adv's grade and record (advserve `p5d` autocheck.*) over the test's tables and its paths.advanced_dir; probe_engine, run_once, tend and the engine's children are the reference's until an asked world of the children (measure_mauto waits for it); CHECKS and the words are data"),
     'codex': _row('S7.2c', DATA,
         note="the package itself: its docstring and protocol's ADVANCED_METHODS, MEASUREMENT_METHODS, SessionRefused re-exported"),
     'codex.account': _row('S7.2b'),
