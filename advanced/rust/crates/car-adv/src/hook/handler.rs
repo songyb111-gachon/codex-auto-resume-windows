@@ -59,13 +59,38 @@ pub fn pick(document: &Value) -> Option<Map> {
     let Value::Object(found) = document else {
         return None;
     };
+    pick_from(&|key: &str| Ok(found.get(key).cloned())).ok()
+}
+
+/// `pick` over a document asked key by key: `get(key)` is `document[key] if key in document`, asked only for the
+/// allowed keys (`Err` with the class it raised). TEST SEAM (seat proxy5e): the product's `pick` asks its own map; the
+/// advanced proxy asks the test's document, which fails a read of any other key.
+pub fn pick_from(get: &dyn Fn(&str) -> Result<Option<Value>, String>) -> Result<Map, String> {
     let mut kept = Map::new();
     for key in allowed_keys(&FORMAT) {
-        if let Some(value) = found.get(key) {
-            kept.insert(Str::from(key), value.clone());
+        if let Some(value) = get(key)? {
+            kept.insert(Str::from(key), value);
         }
     }
-    Some(kept)
+    Ok(kept)
+}
+
+/// The handler's time limits (`BUDGET_SECONDS`, `CLAIM_MARGIN_SECONDS`, `COMMIT_GRACE_SECONDS`). TEST SEAM (seat
+/// proxy5e): the product uses [`Budget::HOOK`]; the advanced proxy hands the values a test has patched on the
+/// reference's module (read there at each call).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Budget {
+    pub budget: f64,
+    pub margin: f64,
+    pub grace: f64,
+}
+
+impl Budget {
+    pub const HOOK: Budget = Budget {
+        budget: BUDGET_SECONDS,
+        margin: CLAIM_MARGIN_SECONDS,
+        grace: COMMIT_GRACE_SECONDS,
+    };
 }
 
 /// `read_input(stream)` over the bytes it read: the one JSON object, as `pick` keeps it, or None: over MAX_INPUT bytes, not
@@ -76,7 +101,26 @@ pub fn read_input(data: &[u8]) -> Option<Map> {
     }
     let text = std::str::from_utf8(data).ok()?;
     let document = loads(text).ok()?;
-    pick(&document)
+    pick(&keep_allowed(document))
+}
+
+/// `json.loads(..., object_pairs_hook=_keep_allowed)`: every object of the document, at every depth and inside every
+/// list, as only the allowed keys of it - the rest dropped as it is parsed, not only the top level's.
+fn keep_allowed(value: Value) -> Value {
+    match value {
+        Value::Object(found) => {
+            let keep = allowed_keys(&FORMAT);
+            let mut kept = Map::new();
+            for (key, inner) in found {
+                if key.as_str().is_some_and(|key| keep.contains(&key)) {
+                    kept.insert(key, keep_allowed(inner));
+                }
+            }
+            Value::Object(kept)
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(keep_allowed).collect()),
+        other => other,
+    }
 }
 
 /// `stop_of(picked)`: (thread id, turn id or None) for a Stop the handler may look at, or None: another event, a stop that
@@ -177,6 +221,17 @@ pub fn decide(
     started: Option<f64>,
     claiming: Option<&AtomicBool>,
 ) -> Result<Option<String>, String> {
+    decide_within(picked, hands, started, claiming, Budget::HOOK)
+}
+
+/// `decide` within the limits handed in (test seam, [`Budget`]).
+pub fn decide_within(
+    picked: &Map,
+    hands: &dyn Hands,
+    started: Option<f64>,
+    claiming: Option<&AtomicBool>,
+    limits: Budget,
+) -> Result<Option<String>, String> {
     let started = started.unwrap_or_else(|| hands.clock());
     let Some((thread, turn)) = stop_of(picked) else {
         return Ok(None);
@@ -202,7 +257,7 @@ pub fn decide(
     }
     let reason = reason_for(&failure, &values, hands)?;
     let now = hands.clock();
-    if now - started > BUDGET_SECONDS - CLAIM_MARGIN_SECONDS {
+    if now - started > limits.budget - limits.margin {
         return Ok(None);
     }
     if let Some(claiming) = claiming {
@@ -281,6 +336,18 @@ pub fn main(
     hands: Option<Arc<dyn Hands>>,
     hands_for: Option<HandsFor>,
 ) -> i32 {
+    main_within(argv, stdin, stdout, hands, hands_for, Budget::HOOK)
+}
+
+/// `main` within the limits handed in (test seam, [`Budget`]).
+pub fn main_within(
+    argv: &[String],
+    stdin: Box<dyn Read + Send>,
+    stdout: &mut dyn Write,
+    hands: Option<Arc<dyn Hands>>,
+    hands_for: Option<HandsFor>,
+    limits: Budget,
+) -> i32 {
     let Some(home) = home_argument(argv) else {
         return 0;
     };
@@ -313,7 +380,7 @@ pub fn main(
             let Some(used) = used else {
                 return;
             };
-            if let Ok(Some(reason)) = decide(&picked, &*used, Some(started), Some(&claiming2)) {
+            if let Ok(Some(reason)) = decide_within(&picked, &*used, Some(started), Some(&claiming2), limits) {
                 *found2
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(reason);
@@ -343,7 +410,7 @@ pub fn main(
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *held
     };
-    if !wait(BUDGET_SECONDS) && (!claiming.load(Ordering::SeqCst) || !wait(COMMIT_GRACE_SECONDS)) {
+    if !wait(limits.budget) && (!claiming.load(Ordering::SeqCst) || !wait(limits.grace)) {
         let _ = begun;
         return 0;
     }

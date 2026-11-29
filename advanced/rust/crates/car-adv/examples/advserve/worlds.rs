@@ -494,6 +494,7 @@ pub fn make(
             ));
         }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
+        "stop_hook_continuation" => return Some(crate::ops_proxy5e_hook::stop_hook(paths, session)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
         "status_feed" => Box::new(car_adv::engine::feed::StatusFeed::new(

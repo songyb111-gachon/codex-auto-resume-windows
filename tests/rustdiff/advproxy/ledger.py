@@ -190,6 +190,8 @@ GREEN = {
     "test_advanced_report_records.py": "proxy5e (report.records.read car-adv's: the journal's bounds and the view as the test has them, a traced sqlite3.connect shown car-adv's own connections)",
     "test_advanced_report_document.py": "proxy5e (report.document assemble/check/check_login/encode car-adv's; MAX_BYTES as patched; the version and Windows build asked)",
     "test_advanced_own_report.py": "proxy5e (report.records.read car-adv's beside core's own report)",
+    "test_advanced_hook_input.py": "proxy5e (hook.handler car-adv's: the document asked key by key, the hands on the call's second pipe so the budget's answer crosses a held hand, the limits as patched; a port difference fixed: every nested object kept to the allowed keys)",
+    "test_advanced_hook_decl.py": "proxy5e (control.hookplugin and hook.format car-adv's, the test's WRITER/REMOVER asked; stop_hook_continuation's code asked its Codex home, its tick car-adv's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -340,6 +342,8 @@ HANDED_NAMES = {
     "report.records": {"ReadRefusal", "ReadRefused", "HistoryRead", "EngineSource"},
     "report.document": {"DocumentError", "DocumentRefusal", "DocumentRefused"},
     "report.github": {"Ready", "Sent", "Web", "ReportRefused", "GhTimeout", "GhSession"},
+    "hook.handler": {"Hands"},
+    "hook.format": {"HookFormat"},
 }
 
 

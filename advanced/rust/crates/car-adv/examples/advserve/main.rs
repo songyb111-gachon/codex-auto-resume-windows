@@ -29,6 +29,7 @@ mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5e;
 mod ops_proxy5e_github;
+mod ops_proxy5e_hook;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -855,6 +856,10 @@ fn runtime_call(
                             Fault::new("AttributeError", "no such method of this code")
                         })?;
                     return Ok(anchor.pending_seen().unwrap_or(Value::Null));
+                }
+                // seat proxy5e: stop_hook_continuation's P8 `tick(view)` as a test calls it on the code
+                if word(&method) == Some("tick") {
+                    return crate::ops_proxy5e_hook::tick(&mut **code, &view());
                 }
                 let stop = code
                     .as_any()

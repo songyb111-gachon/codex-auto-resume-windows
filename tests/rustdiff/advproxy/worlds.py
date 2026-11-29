@@ -54,7 +54,7 @@ class RustCode:
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    METHODS = {"usage_pause": ("notices", "holding", "holds"), "stop_hook_continuation": ("tick",)}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
@@ -462,3 +462,4 @@ SEAMS.update(_PROXY4B2_SEAMS)
 from .proxy4b3_worlds import SEAMS as _PROXY4B3_SEAMS  # noqa: E402 - seat proxy4b3's
 SEAMS.update(_PROXY4B3_SEAMS)
 from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's: the courier's starts asked (p4b4_launch)
+from . import proxy5e_hook as _proxy5e  # noqa: E402,F401 - seat proxy5e's: the stop hook's Codex home (p5e_hook_home)

@@ -55,6 +55,9 @@ pub const ASKED: &[&str] = &[
     // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
+    // seat proxy5e: the Codex home its declaration's upkeep writes into asked of the test (its `inuse.home`, inside the
+    // run's temp tree: ops_proxy5e_hook.rs `stop_hook`)
+    "stop_hook_continuation",
 ];
 
 /// The codes made here with hands that refuse.
@@ -87,7 +90,6 @@ pub const BARE: &[&str] = &[
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",
-    "stop_hook_continuation",
     "compat_report",
     "python_choice",
 ];

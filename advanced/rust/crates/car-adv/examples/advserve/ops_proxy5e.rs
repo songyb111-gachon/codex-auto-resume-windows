@@ -227,6 +227,13 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         "records.read" => records_read(line, &args),
         other if other.starts_with("document.") => document_call(other, line, &args),
         other if other.starts_with("github.") => crate::ops_proxy5e_github::call(other, line, &args),
+        other
+            if other.starts_with("format.")
+                || other.starts_with("handler.")
+                || other.starts_with("hookplugin.") =>
+        {
+            crate::ops_proxy5e_hook::call(other, line, &args)
+        }
         _ => Err(Fault::class("UnknownOp")),
     }?;
     if traced {
