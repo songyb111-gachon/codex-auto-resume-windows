@@ -8138,6 +8138,19 @@ stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait fo
 * `registry.problems` (test_advanced_report imports it): HANDED by table.py's note but not in HANDED_NAMES; the file
   waits for report.flow anyway.
 
+### Mutation checks (scratchpad `car-v0627-proxy5e-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 the ledger's reach read with the journal's own bounds, never the handed ones -> report_records NOT GREEN (RouteTests)
+* M2 the report's size limit never checked -> report_document NOT GREEN (SelfCheckTests)
+* M3 the spend ledger's reader also asks the journal's table -> report_records NOT GREEN (ReadOnlyTests: the traced
+  statements - the SQLite trace is not hollow)
+* M4 a usage limit is a failure a hook may continue -> hook_input NOT GREEN (DecisionTests)
+* M5b a declaration of another's command removed as ours -> hook_decl NOT GREEN
+* M6 the login's other letters never refused -> report_github NOT GREEN (CheckTests)
+* M7 a nested object of the hook's input kept whole (the fix undone) -> hook_input NOT GREEN (AllowListTests)
+* 7 of 7 caught. M5 (a declaration with one of our commands among foreign ones removed: `any` for `all`) SURVIVED the
+  files - none of hook_decl's trees mixes the two; diffs_advhook_plugin's mixed declarations hold it (S7.3c).
+
 ### For later seats
 
 * proxy5e_side.py is a general second pipe for asks car-adv makes on a thread of its own: make `Side({name: fn})`, send

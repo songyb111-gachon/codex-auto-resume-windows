@@ -173,7 +173,8 @@ pub fn ledger_within(
         } else {
             Value::Null
         };
-        let reach = evidence::ledger_reach(units, &oldest, &given, now, bounds.max_age, bounds.limit);
+        let reach =
+            evidence::ledger_reach(units, &oldest, &given, now, bounds.max_age, bounds.limit);
         Ok(Ok((found, paid, reach)))
     };
     match inside() {
@@ -344,7 +345,15 @@ pub fn read(
     now: f64,
     view: Option<&dyn WatcherView>,
 ) -> Result<Found, Refused> {
-    read_within(paths, world, codex_home, codex_version, now, view, Bounds::LEDGER)
+    read_within(
+        paths,
+        world,
+        codex_home,
+        codex_version,
+        now,
+        view,
+        Bounds::LEDGER,
+    )
 }
 
 /// `read` with the ledger's bounds handed in (test seam, [`Bounds`]).

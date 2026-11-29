@@ -71,7 +71,8 @@ impl Side {
         for (key, value) in fields {
             map.insert(Str::new(key), value);
         }
-        let text = to_string(&Value::Object(map), &Options::new()).map_err(|_| "ValueError".to_owned())?;
+        let text =
+            to_string(&Value::Object(map), &Options::new()).map_err(|_| "ValueError".to_owned())?;
         let mut held = self.io.lock().unwrap_or_else(PoisonError::into_inner);
         let Some((writer, reader)) = held.as_mut() else {
             return Err("OSError".to_owned());
@@ -110,7 +111,8 @@ impl Hands for SideHands {
     }
 
     fn latest(&self, thread: &str) -> Result<Value, String> {
-        self.side.ask("latest", vec![("thread", Value::from(thread))])
+        self.side
+            .ask("latest", vec![("thread", Value::from(thread))])
     }
 
     fn claim(
@@ -131,7 +133,9 @@ impl Hands for SideHands {
     }
 
     fn clock(&self) -> f64 {
-        self.side.ask("clock", vec![]).map_or(0.0, |found| float(&found))
+        self.side
+            .ask("clock", vec![])
+            .map_or(0.0, |found| float(&found))
     }
 
     fn variable(&self, name: &str) -> Option<String> {
@@ -144,7 +148,12 @@ impl Hands for SideHands {
     fn languages(&self) -> Vec<String> {
         self.side
             .ask("languages", vec![])
-            .map(|found| list(&found).iter().filter_map(|each| word(each).map(str::to_owned)).collect())
+            .map(|found| {
+                list(&found)
+                    .iter()
+                    .filter_map(|each| word(each).map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default()
     }
 }
@@ -170,7 +179,10 @@ fn kept(text: &str) -> &'static str {
 }
 
 fn words_of(value: &Value) -> &'static [&'static str] {
-    let all: Vec<&'static str> = list(value).iter().map(|each| kept(&text_of(each))).collect();
+    let all: Vec<&'static str> = list(value)
+        .iter()
+        .map(|each| kept(&text_of(each)))
+        .collect();
     Box::leak(all.into_boxed_slice())
 }
 
@@ -278,10 +290,21 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             &text_of(&arg(args, 0)),
             format_of(&arg(args, 1))?,
         )),
-        "format.commands_in" => Ok(format::commands_in(&arg(args, 0)).map_or(Value::Null, |found| {
-            Value::Array(found.iter().map(|each| Value::from(each.as_str())).collect())
-        })),
-        "format.answer" => Ok(format::answer(&text_of(&arg(args, 0)), format_of(&arg(args, 1))?)),
+        "format.commands_in" => Ok(format::commands_in(&arg(args, 0)).map_or(
+            Value::Null,
+            |found| {
+                Value::Array(
+                    found
+                        .iter()
+                        .map(|each| Value::from(each.as_str()))
+                        .collect(),
+                )
+            },
+        )),
+        "format.answer" => Ok(format::answer(
+            &text_of(&arg(args, 0)),
+            format_of(&arg(args, 1))?,
+        )),
         "handler.pick" => {
             let get = |key: &str| -> Result<Option<Value>, String> {
                 let found = ask(line, "get", vec![("key", Value::from(key))])
@@ -304,20 +327,27 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             let Value::Object(picked) = arg(args, 0) else {
                 return Ok(Value::Null);
             };
-            Ok(handler::stop_of(&picked).map_or(Value::Null, |(thread, turn)| {
-                Value::Array(vec![
-                    Value::from(thread.as_str()),
-                    turn.as_deref().map_or(Value::Null, Value::from),
-                ])
-            }))
+            Ok(
+                handler::stop_of(&picked).map_or(Value::Null, |(thread, turn)| {
+                    Value::Array(vec![
+                        Value::from(thread.as_str()),
+                        turn.as_deref().map_or(Value::Null, Value::from),
+                    ])
+                }),
+            )
         }
-        "handler.turn_key" => Ok(Value::from(handler::turn_key(&text_of(&arg(args, 0))).as_str())),
+        "handler.turn_key" => Ok(Value::from(
+            handler::turn_key(&text_of(&arg(args, 0))).as_str(),
+        )),
         "handler.decide" => {
             let side = Side::open(line).ok_or_else(|| Fault::class("OSError"))?;
             let hands = SideHands { side };
             let claiming = AtomicBool::new(false);
             let Value::Object(picked) = arg(args, 0) else {
-                return Ok(object([("reason", Value::Null), ("claiming", Value::Bool(false))]));
+                return Ok(object([
+                    ("reason", Value::Null),
+                    ("claiming", Value::Bool(false)),
+                ]));
             };
             let started = match arg(args, 1) {
                 Value::Null => None,
@@ -362,17 +392,31 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
                 ("code", Value::from(i64::from(code))),
                 (
                     "written",
-                    Value::Array(written.iter().map(|byte| Value::from(i64::from(*byte))).collect()),
+                    Value::Array(
+                        written
+                            .iter()
+                            .map(|byte| Value::from(i64::from(*byte)))
+                            .collect(),
+                    ),
                 ),
             ]))
         }
-        "hookplugin.launcher" => Ok(path_value(&hookplugin::launcher(&paths_for(&text_of(&arg(args, 0)))?))),
-        "hookplugin.target" => Ok(hookplugin::target(Path::new(&text_of(&arg(args, 0))), format_of(&arg(args, 1))?)
-            .map_or(Value::Null, |found| path_value(&found))),
+        "hookplugin.launcher" => Ok(path_value(&hookplugin::launcher(&paths_for(&text_of(
+            &arg(args, 0),
+        ))?))),
+        "hookplugin.target" => Ok(hookplugin::target(
+            Path::new(&text_of(&arg(args, 0))),
+            format_of(&arg(args, 1))?,
+        )
+        .map_or(Value::Null, |found| path_value(&found))),
         "hookplugin.present" => {
             let paths = paths_for(&text_of(&arg(args, 0)))?;
             let home = home_of(&arg(args, 1));
-            Ok(Value::Bool(hookplugin::present(&paths, home.as_deref(), format_of(&arg(args, 2))?)))
+            Ok(Value::Bool(hookplugin::present(
+                &paths,
+                home.as_deref(),
+                format_of(&arg(args, 2))?,
+            )))
         }
         "hookplugin.write" | "hookplugin.remove" | "hookplugin.follow" => {
             let paths = paths_for(&text_of(&arg(args, 0)))?;
@@ -423,7 +467,10 @@ impl std::io::Read for Unreadable {
 
 /// car-adv's `StopHook` with the Codex home its upkeep writes into asked of the test (worlds.py seam `p5e_hook_home`:
 /// the reference's `inuse.home(paths)`, inside the run's temp tree); none where it cannot be asked.
-pub fn stop_hook(paths: &car_config::Paths, session: i64) -> Option<Box<dyn car_adv::capabilities::Code>> {
+pub fn stop_hook(
+    paths: &car_config::Paths,
+    session: i64,
+) -> Option<Box<dyn car_adv::capabilities::Code>> {
     car_adv::capabilities::stophook::make_with(
         paths,
         Arc::new(move |paths: &car_config::Paths| {
@@ -443,7 +490,10 @@ pub fn stop_hook(paths: &car_config::Paths, session: i64) -> Option<Box<dyn car_
 }
 
 /// The code's P8 `tick(view)` as a test calls it on its RustCode (worlds.py METHODS): DEFER is None.
-pub fn tick(code: &mut dyn car_adv::capabilities::Code, view: &dyn car_policy::plug::View) -> Result<Value, Fault> {
+pub fn tick(
+    code: &mut dyn car_adv::capabilities::Code,
+    view: &dyn car_policy::plug::View,
+) -> Result<Value, Fault> {
     match code.tick(view) {
         Ok(car_adv::capabilities::Said::Defer) => Ok(Value::Null),
         Ok(_) => Ok(Value::Null),

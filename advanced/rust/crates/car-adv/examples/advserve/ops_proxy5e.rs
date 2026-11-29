@@ -156,10 +156,7 @@ fn records_read(line: &Value, args: &[Value]) -> Result<Value, Fault> {
         limit: integer(&arg(&bounds, 1)),
     };
     let kept = Kept::default();
-    let view = AskedView {
-        line,
-        kept: &kept,
-    };
+    let view = AskedView { line, kept: &kept };
     let unused = || None;
     let world = World {
         os: Arc::new(car_codex::system::PolicyOs),
@@ -193,10 +190,7 @@ fn document_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fa
         }
         "document.assemble" => {
             let kept = Kept::default();
-            let facts = AskedFacts {
-                line,
-                kept: &kept,
-            };
+            let facts = AskedFacts { line, kept: &kept };
             let version = optional_text(&arg(args, 2));
             let windows = optional_text(&arg(args, 3));
             let most = usize::try_from(integer(&arg(args, 5))).unwrap_or(0);
@@ -226,7 +220,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
     let found = match method.as_str() {
         "records.read" => records_read(line, &args),
         other if other.starts_with("document.") => document_call(other, line, &args),
-        other if other.starts_with("github.") => crate::ops_proxy5e_github::call(other, line, &args),
+        other if other.starts_with("github.") => {
+            crate::ops_proxy5e_github::call(other, line, &args)
+        }
         other
             if other.starts_with("format.")
                 || other.starts_with("handler.")
@@ -258,8 +254,10 @@ mod sqltrace {
 
     static ON: AtomicBool = AtomicBool::new(false);
     static REGISTERED: Once = Once::new();
-    /// (the connection's address, its file, read-only, its statements), in the order SQLite opened them.
-    static OPENED: Mutex<Vec<(usize, String, bool, Vec<String>)>> = Mutex::new(Vec::new());
+    /// One connection: its address, its file, whether it is read-only, its statements.
+    type Opened = (usize, String, bool, Vec<String>);
+    /// Every connection SQLite opened while tracing, in the order it opened them.
+    static OPENED: Mutex<Vec<Opened>> = Mutex::new(Vec::new());
 
     pub struct Tracing;
 

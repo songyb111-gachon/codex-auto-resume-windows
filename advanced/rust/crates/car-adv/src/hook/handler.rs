@@ -380,7 +380,9 @@ pub fn main_within(
             let Some(used) = used else {
                 return;
             };
-            if let Ok(Some(reason)) = decide_within(&picked, &*used, Some(started), Some(&claiming2), limits) {
+            if let Ok(Some(reason)) =
+                decide_within(&picked, &*used, Some(started), Some(&claiming2), limits)
+            {
                 *found2
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(reason);

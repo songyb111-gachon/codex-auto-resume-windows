@@ -56,7 +56,11 @@ fn gh_fault(error: GhError) -> Fault {
     }
 }
 
-fn ask(line: &Value, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, car_adv::capabilities::Raised> {
+fn ask(
+    line: &Value,
+    name: &str,
+    fields: Vec<(&str, Value)>,
+) -> Result<Value, car_adv::capabilities::Raised> {
     let mut all = vec![
         ("session", field(line, "asker").clone()),
         ("name", crate::wire::text(name)),
@@ -74,7 +78,12 @@ fn call_value(call: &Call) -> Value {
     object([
         (
             "argv",
-            Value::Array(call.argv.iter().map(|each| Value::from(each.as_str())).collect()),
+            Value::Array(
+                call.argv
+                    .iter()
+                    .map(|each| Value::from(each.as_str()))
+                    .collect(),
+            ),
         ),
         (
             "env",
@@ -82,7 +91,10 @@ fn call_value(call: &Call) -> Value {
                 call.env
                     .iter()
                     .map(|(name, value)| {
-                        Value::Array(vec![Value::from(name.as_str()), Value::from(value.as_str())])
+                        Value::Array(vec![
+                            Value::from(name.as_str()),
+                            Value::from(value.as_str()),
+                        ])
                     })
                     .collect(),
             ),
@@ -91,10 +103,18 @@ fn call_value(call: &Call) -> Value {
         (
             "stdin",
             call.stdin.as_ref().map_or(Value::Null, |bytes| {
-                Value::Array(bytes.iter().map(|byte| Value::from(i64::from(*byte))).collect())
+                Value::Array(
+                    bytes
+                        .iter()
+                        .map(|byte| Value::from(i64::from(*byte)))
+                        .collect(),
+                )
             }),
         ),
-        ("timeout", Value::from(i64::try_from(call.timeout).unwrap_or(i64::MAX))),
+        (
+            "timeout",
+            Value::from(i64::try_from(call.timeout).unwrap_or(i64::MAX)),
+        ),
         ("flags", Value::from(i64::from(call.flags))),
     ])
 }
@@ -197,8 +217,13 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             let path = text_of(&arg(args, 0));
             let unsafe_places: Vec<String> = list(&arg(args, 1)).iter().map(text_of).collect();
             let cwd = text_of(&arg(args, 2));
-            Ok(github::find_gh(&car_codex::system::PolicyOs, Some(&path), &unsafe_places, &cwd)
-                .map_or(Value::Null, |found| Value::from(found.as_str())))
+            Ok(github::find_gh(
+                &car_codex::system::PolicyOs,
+                Some(&path),
+                &unsafe_places,
+                &cwd,
+            )
+            .map_or(Value::Null, |found| Value::from(found.as_str())))
         }
         "github.environment" => {
             let mut map = Map::new();
@@ -207,7 +232,9 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             }
             Ok(Value::Object(map))
         }
-        "github.blob_sha" => Ok(Value::from(github::blob_sha(&bytes_of(&arg(args, 0))).as_str())),
+        "github.blob_sha" => Ok(Value::from(
+            github::blob_sha(&bytes_of(&arg(args, 0))).as_str(),
+        )),
         "github.run_process" => {
             let stdin = match arg(args, 3) {
                 Value::Null => None,
@@ -253,8 +280,12 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
             let asked = matches!(arg(args, 3), Value::Bool(true));
             let runner = runner_for(line, asked);
             let mut before = |written: &[Value]| -> Result<(), GhError> {
-                let found = ask(line, "before", vec![("written", Value::Array(written.to_vec()))])
-                    .map_err(|raised| GhError::Raised(raised.class))?;
+                let found = ask(
+                    line,
+                    "before",
+                    vec![("written", Value::Array(written.to_vec()))],
+                )
+                .map_err(|raised| GhError::Raised(raised.class))?;
                 if let Some(code) = word(field(&found, "refused")) {
                     return Err(match ReportRefusal::parse(code) {
                         Some(code) => GhError::Refused(code),
@@ -277,7 +308,11 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
                 runner.as_ref(),
                 &sleep,
             );
-            let _ = ask(line, "written", vec![("written", Value::Array(ready.written.clone()))]);
+            let _ = ask(
+                line,
+                "written",
+                vec![("written", Value::Array(ready.written.clone()))],
+            );
             sent.map(|url| Value::from(url.as_str())).map_err(gh_fault)
         }
         _ => Err(Fault::class("UnknownOp")),
