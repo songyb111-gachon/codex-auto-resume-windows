@@ -8242,13 +8242,30 @@ test_advanced_stage4_routes. Reference: the v0.6.26 tag's advanced tests on the 
 * M2 car-adv `runtime::measurement`: the live backend not handed to the record -> test_advanced_measure NOT GREEN
   (test_a_record_says_which_codex_it_measured)
 * M3 car-adv autocheck `probe_engine`: the two bare forms' answers swapped -> test_advanced_measure_mauto NOT GREEN
-* M4-M6: see below (the run was going on when the weekly limit neared)
+* M4 car-adv autocheck `probe_engine`: the scratch home left behind -> test_advanced_measure_mauto NOT GREEN
+* M5 car-adv autocheck `ask_engine`: the version the engine check left not read -> test_advanced_measure_mauto NOT GREEN
+* M6 ops_proxy5d2 `BridgeLive`: the backend a test stood in for not asked -> test_advanced_measure NOT GREEN
+* 6 of 6 caught by a GREEN file; every source restored byte for byte (git status clean after the run)
 
 ### Checks
 
-Not finished yet (the weekly limit neared): rust/ has nothing changed since 33a1900ea (fmt --check rc=0, cargo deny
-rc=0); advanced/rust clippy --locked --all-targets -D warnings rc=0 at 69c81227f. Left: advanced/rust fmt --check, test
---locked, deny; check_groundwork; check_rebuild; the four Python guard modules; rediff_advproxy --build.
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=101 only
+                   for car-adv-bin's hook_launcher held-pipe timing test (7.5 s / 8.5 s under the PC's load, untouched since
+                   33a1900ea); alone under quiet.sh on a quiet PC: 10 passed; cargo deny --locked check rc=0
+## rust            nothing of rust/ changed since 33a1900ea: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+privacy_scan.py on every new file                    clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 111 of 112 - courier_mail_time's banner
+                                                     test (proxy4b4's) takes 21-25 s against its 3 s on the Rust lane,
+                                                     alone and on a quiet PC too (3 runs); NOT traced: a base-build
+                                                     comparison (33a1900ea's advserve) was started and stopped unfinished
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (scope adds surfaces.py and
+codex/headless.py). Audit lines added (AUDIT-v0628.md): none.
 
 ### For later seats
 
@@ -8260,8 +8277,11 @@ rc=0); advanced/rust clippy --locked --all-targets -D warnings rc=0 at 69c81227f
 * run_once and tend (the watcher's run of the check) are still the reference's: `autocheck::stand_in` is the seam their
   forwarder needs too (their engine children through the same hands), plus an asked registry for `inuse.told`.
 
-### What is left (if this seat is cut here)
+### What is left
 
-* Finish the mutation run (M4 scratch home left behind, M5 engine version not read, M6 BridgeLive backend not asked):
-  `python -X utf8 <scratchpad>/car-v0627-proxy5d2-mutate.py M4 M5 M6` (it restores each file; check `git status`).
-* The gates above, then `rediff_advproxy.py --reference v0.6.26 --build` (car-harness.exe is built in rust/target).
+* test_advanced_courier_mail_time (GREEN since proxy4b4) differs on this branch's re-diff every time (21-25 s, not load):
+  trace it - first build 33a1900ea's advserve (`git checkout 33a1900ea -- advanced/rust`, build, `ledger.py --run`, then
+  `git checkout HEAD -- advanced/rust`) to tell this branch's change from the PC; nothing of this seat's touches the
+  courier, but that is a suspect, not a cause.
+* Integration 15: one surfaces world (`ops_proxy5d2::with_measuring(card_world())`), proxy5a's Follower `_restore` line,
+  then `ledger.py --run test_advanced_stage4_routes.py`.
