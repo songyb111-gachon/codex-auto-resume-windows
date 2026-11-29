@@ -6508,13 +6508,20 @@ python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 sta
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
 python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
-                                                     scope changed: none; RESULT_REDIFF
+                                                     scope changed: none; GREEN 119 of 120 - test_advanced_courier_mail_time
+                                                     NOT GREEN (below)
 run.py --reference v0.6.26 -k EngineTraceDiff -k EnginePlugDiff -k EnginePanicDiff (car-harness's guards changed)
-                                                     RESULT_ENGINE
+                                                     Ran 11, OK
 ```
 
-If this section still says RESULT_REDIFF / RESULT_ENGINE, the run was cut off (the weekly limit): what is left is
-exactly those two runs, then this block filled in.
+**test_advanced_courier_mail_time (proxy4b4's GREEN file) went red in the re-diff, and it is not this seat's change**:
+`test_a_banner_that_never_ends_is_cut_at_the_time_in_all` takes 22-23 s on the Rust lane (want < 3 s; the reference
+lane passes), five runs out of five on 2026-11-30 - and the same with this seat's Python reverse-applied to `d347db336`
+(`git diff d347db336 HEAD -- tests/rustdiff`, re-applied after) and seat proxy5a's release advserve (`618ce8ac4`, none
+of this seat's Rust): 21.7 s. It was green in proxy5a's re-diff on 2026-11-29. So a change of this PC between the two
+days, or of something both trees share, is the suspect; the cause is not traced (car-adv's mail over the asked wire not
+cutting at the patched MAIL_SECONDS = 1.0). Its GREEN row is left as proxy4b4 wrote it; the next seat or integration to
+run it should trace it before trusting either way.
 
 ### For later seats
 
