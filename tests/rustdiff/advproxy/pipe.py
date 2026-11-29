@@ -159,6 +159,8 @@ class Pipe:
                 # EMPTY_REFUSED), on every request; what car-adv set of them is put back from the reply
                 synced = __import__(__package__ + ".proxy5a_headless", fromlist=["x"])
                 fields = synced.with_module_values(fields, self.depth)
+                # seat proxy5h: the code methods a test replaced on their reference class (proxy5h_state.py)
+                fields = __import__(__package__ + ".proxy5h_state", fromlist=["x"]).with_methods(fields)
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
                 synced.from_reply(self.last)

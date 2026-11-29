@@ -151,6 +151,7 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
         return write_line(&answered(Err("RuntimeError")));
     };
     let mut entered = false;
+    let mut exited = false;
     let mut failed: Option<&'static str> = None;
     let taken = guards(&mut |permitted| {
         entered = true;
@@ -169,7 +170,9 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
             };
             let what = arguments.first().and_then(word).unwrap_or_default();
             if what == "guard_exit" {
-                let _ = write_line(&answered(Ok(Value::Null)));
+                // answered once core's guard is left (seat proxy5h): leaving it may ask the Python side (the store's
+                // `guard_exit`), which it answers while it waits for this callback's answer
+                exited = true;
                 return Value::Null;
             }
             let found = if what == "view" {
@@ -190,6 +193,11 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
     });
     if let Some(class) = failed {
         return Err(class);
+    }
+    if exited {
+        return write_line(&answered(
+            taken.map(|_| Value::Null).map_err(|_| "StoreError"),
+        ));
     }
     if !entered {
         // the guard could not be taken: the Python side's `with` raises, as the reference's guard does

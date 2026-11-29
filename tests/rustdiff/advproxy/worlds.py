@@ -63,7 +63,9 @@ class RustCode:
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
     # The hooks a test calls on the code by name, car-adv's (advserve `code_call`; seat proxy5a).
-    SAID = {"silent_continuation": ("delivery",)}
+    SAID = {"silent_continuation": ("delivery",),
+            # seat proxy5h: goal_continuation's P3 `gate(name, record, facts)` (advserve ops_proxy5h `code_call`)
+            "goal_continuation": ("gate",)}
 
 
 def _module(capability):
@@ -474,3 +476,6 @@ from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's
 from .proxy5a_runs import SEAMS as _PROXY5A_SEAMS, MODULES as _PROXY5A_MODULES  # noqa: E402 - seat proxy5a's: the run kinds' world
 SEAMS.update(_PROXY5A_SEAMS)
 MODULES.update(_PROXY5A_MODULES)
+from .proxy5h_power import SEAMS as _PROXY5H_SEAMS, MODULES as _PROXY5H_MODULES  # noqa: E402 - seat proxy5h's: power_after_tasks' world
+SEAMS.update(_PROXY5H_SEAMS)
+MODULES.update(_PROXY5H_MODULES)

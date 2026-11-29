@@ -1665,6 +1665,12 @@ impl WindowAnchor {
 
     /// `_stamp(key, value)`: Some(true) kept, Some(false) not kept (not on), None where the state could not be written.
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
+        if let Some(found) = self.replaced("_stamp", vec![key(option), Value::Int(value.into())]) {
+            return match found {
+                Ok(Value::Bool(kept)) => Some(kept),
+                _ => None,
+            };
+        }
         let bound = self.bound().ok()?;
         match bound.with(|scoped| scoped.stamp(&key(option), &Value::Int(value.into()))) {
             Some(Ok(kept)) => Some(kept),
@@ -1672,7 +1678,22 @@ impl WindowAnchor {
         }
     }
 
+    /// `WindowAnchor.<method>` as a test replaced it on the reference's class (test seam,
+    /// [`crate::capabilities::replaced`]): None where nothing replaced it, as in the product.
+    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Result<Value, Raised>> {
+        let on = |bound: Bound| bound.with(|scoped| scoped.on.is_some_and(|on| on()));
+        crate::capabilities::replaced::asked(
+            CAPABILITY,
+            method,
+            args,
+            self.bound().ok().and_then(on),
+        )
+    }
+
     fn unstamp(&self, option: OptionKey) {
+        if self.replaced("_unstamp", vec![key(option)]).is_some() {
+            return;
+        }
         if let Ok(bound) = self.bound() {
             let _ = bound.with(|scoped| scoped.unstamp(&key(option)));
         }

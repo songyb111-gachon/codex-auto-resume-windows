@@ -379,6 +379,26 @@ impl car_engine::Store for AskStore {
             vec![s(interruption_id), gates(vector), f(now), f(next_retry_at)],
         ))
     }
+    fn errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Py<bool>,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        // seat proxy5h: `with store.errand_guard(held=engine.errand_held) as permitted:` - entered on the Python side,
+        // which asks car-engine's `errand_held` back (`["errand_held"]`) only where the store permits and the test
+        // replaced nothing of it; `body` run here, then left.
+        let permitted = boolean(ask_with(
+            "store.errand_guard_enter",
+            Vec::new(),
+            &mut |arguments| match arguments.first().and_then(text) {
+                Some("errand_held") => held().map(Value::Bool),
+                _ => Err("TypeError"),
+            },
+        ))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        store("guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
+    }
     fn submission_guard(
         &self,
         interruption_id: &str,
@@ -1200,6 +1220,8 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "allowed" => result(engine.allowed(&row(args, 0)).map(Value::Bool)),
         "observing" => result(Ok(Value::Bool(engine.observing(&row(args, 0))))),
         "quiet_until" => result(engine.quiet_until(number(args.first())).map(opt_f)),
+        // seat proxy5h: what holds P8's errand beyond the store's guard (engineproxy `errand_held`)
+        "errand_held" => result(engine.errand_held().map(Value::Bool)),
         "delay_for" => result(Ok(engine.delay_for(
             args.first()
                 .and_then(|value| car_engine::py::int_of(value).ok())

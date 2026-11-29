@@ -513,6 +513,8 @@ pub fn make(
                 crate::ops_proxy5a::run_world(session, &definition.id),
             ));
         }
+        // seat proxy5h: core's records and the turn history asked of the test (ops_proxy5h.rs `power_code`)
+        "power_after_tasks" => crate::ops_proxy5h::power_code(paths, session, &definition.id),
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)

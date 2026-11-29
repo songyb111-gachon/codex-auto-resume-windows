@@ -13,6 +13,7 @@
 //! number), core's own backend handed back at P5, or one of the objects core carries out (a channel, a route, an
 //! errand, a start route; car-policy's traits). The runtime checks every answer as core would before it counts it.
 
+pub mod replaced;
 pub mod report;
 pub mod stophook;
 

@@ -152,11 +152,15 @@ class StateProxy(_Session):
             raises = isinstance(effect, BaseException) or (isinstance(effect, type)
                                                            and issubclass(effect, BaseException))
             self._owner._call("fault", FAULT_NAMES.get(name, name), raises)
+            from . import proxy5h_state          # seat proxy5h: a replacement car-adv's Scoped asks back
+            proxy5h_state.told(self, name, value, self._owner)
 
     def __delattr__(self, name):
         object.__delattr__(self, name)
         if not name.startswith("_") and self._owner_runtime() is not None:
             self._owner._call("fault", FAULT_NAMES.get(name, name), False)
+            from . import proxy5h_state
+            proxy5h_state.told(self, name, None, self._owner)
 
     def _owner_runtime(self):
         owner = self.__dict__.get("_owner")
@@ -701,17 +705,25 @@ class Runtime(_Session):
         if kind == "world":
             from . import worlds
             return worlds.answer(self, line)
+        if kind == "p5h_state":
+            from . import proxy5h_state        # seat proxy5h: a state method the test replaced, asked back
+            return proxy5h_state.answer(self, line)
+        if kind == "p5h_method":
+            from . import proxy5h_state        # seat proxy5h: a code method the test replaced on its class
+            return proxy5h_state.method_answer(self, line)
         if kind == "edge":
             return {"value": plain(EDGES[line["name"]](self, *(line.get("args") or [])))}
         if kind == "errand_guard":
             # core's errand guard as the test handed it to `run` (seat proxy4a): entered, then left after car-adv's body
             # A guard of core's engine through car-harness (engineproxy `_HarnessGuard`) is not entered from here: it
             # holds car-engine's guard under the store's lock while car-adv's body asks the test back, which deadlocked
-            # test_advanced_usagestop - it answers permitted as before (the integrated host's to enter).
+            # test_advanced_usagestop - seat proxy5h: it is entered now, as the reference's: car-harness's store has the
+            # errand guard (`store.errand_guard(held=engine.errand_held)` of the test's store, engineproxy
+            # "errand_guard_enter"), so Observe only and an administrator's disable hold car-adv's errand there too.
             stack = self.__dict__.setdefault("_guards_held", [])
             if line.get("method") == "enter":
                 held = self._guard() if self._guard is not None else None
-                if held is None or type(held).__name__ == "_HarnessGuard":
+                if held is None:
                     stack.append(None)
                     return True
                 stack.append(held)

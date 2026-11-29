@@ -60,6 +60,10 @@ pub const ASKED: &[&str] = &[
     "headless_run",
     "compact_continue",
     "model_fallback",
+    // seat proxy5h: core's records (the code's `_records`, else the module's `core_records` as patched) and the turn
+    // history (the code's `_turns`, else `PowerAfterTasks.turns` as patched, else the run's own Codex home) asked of the
+    // test (ops_proxy5h.rs `power_code`); no power action is ever taken here - P21 only answers whether tasks ended
+    "power_after_tasks",
 ];
 
 /// The codes made here with hands that refuse.
@@ -117,10 +121,6 @@ pub const WITHHELD: &[(&str, &str)] = &[
     (
         "fleet_view",
         "the Codex home of this PC's environment (guarded_homes)",
-    ),
-    (
-        "power_after_tasks",
-        "the Codex home in use and its turns (supervise::codex_home)",
     ),
     (
         "push_notices",

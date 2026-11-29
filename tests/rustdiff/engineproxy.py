@@ -369,6 +369,15 @@ class Engine:
         if method == "reserve_record":
             record, now, quiet_until = args
             return store.reserve_record(record, now, ledger=self.plug, quiet_until=quiet_until)
+        if method == "errand_guard_enter":
+            # seat proxy5h: P8's errand guard as the reference's engine hands it (`store.errand_guard(held=
+            # self.errand_held)`): this class's `errand_held` as the test has it - car-engine's own, asked back while
+            # car-harness waits, unless the test replaced it
+            own = getattr(type(self).errand_held, "__advproxy_own__", False)
+            held = store.errand_guard(held=(lambda: bool(self._callback(["errand_held"]))) if own else self.errand_held)
+            permitted = held.__enter__()
+            self._guards.append(held)
+            return permitted
         if method == "guard_exit":
             return self._guards.pop().__exit__(None, None, None)
         if method == "reserve_detailed":
@@ -599,6 +608,14 @@ class Engine:
 
     def quiet_until(self, now):
         return self._call("quiet_until", now)
+
+    def errand_held(self):
+        """car-engine's `errand_held()` (seat proxy5h): what P8's errand guard asks besides the store's own reading, as
+        the reference's `store.errand_guard(held=self.errand_held)` - a test's patch of it on this class is what that
+        guard meets (`_store_call` "errand_guard_enter")."""
+        return self._call("errand_held")
+
+    errand_held.__advproxy_own__ = True
 
     def delay_for(self, attempt):
         return self._call("delay_for", attempt)
