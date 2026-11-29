@@ -8536,3 +8536,121 @@ soak's owner: a self-check with `--sample-seconds 10` and events spaced for a 30
 * A capability whose `make` answers None (only a test's can): the reference keeps None as the code and its hook raises
   AttributeError ("a hook raised AttributeError"); car-adv's `code_of` answers TypeError and asks the `make` again at the
   next point. Left out of diffs_advmake (named in its docstring); AUDIT-v0628.md has the line.
+
+## Seat gate2ci: gate check 2 on CI, and the tag tests the workflow and build text keep unedited (branch `car-v0627-gate2ci`, 2026-11-29)
+
+Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (owner 2026-11-29).
+Nothing pushed; no GitHub Actions run (the main session pushes and watches CI after Integration 15).
+
+### The Rust-core lanes (rust.yml)
+
+No lane of test.yml ran anything with CODEX_AR_CORE=rust (TEST-EDITS "Lanes"). rust.yml gains three jobs, each with the
+public-repository guard (test_private_release):
+
+| job | what | expected time |
+|---|---|---|
+| `rust-build` | both workspaces `. tools/rustflags.sh release && cargo build --release --locked`, and `-p car-adv --example advserve`; the `.exe`/`.dll` of both `target/release` and advserve kept as the artifact `rust-release-build` | about 25 min cold (12 min here, this PC) |
+| `rust-core` (16 jobs) | edition standard and advanced, parts 1-8: the WHOLE standard suite (tests/) on the Rust build, `tests/rustdiff/rust_lanes.py --lane E --part K/8 --must-run tests/test_hook_launcher.py`; outcomes and seconds kept as `rust-outcomes-E-K` | 40-46 min a part (8636 s and 10062 s of Python seconds in 8 parts = 1080 s and 1258 s, times the 2.2 measured here) |
+| `rust-proxy` | the advanced half (P7 Q3 (c), the files left after D8): every GREEN file of advproxy/ledger.py on both lanes on the bundled 3.14.10 (`--proxy --reference-python bundled --report`), then test_advanced_page_standard with `--must-run` (its real-launcher check reads `rust/target/release/codex-auto-resume-mcp.exe`); the report kept as `rust-proxy-report` | about 30 min (102 files, 507 s a lane on Python) |
+
+`tests/rustdiff/rust_lanes.py` runs scripts/test_parts.py's own functions (deal, workers, annotations, outcomes, seconds) on a
+private copy of the module whose lane table is tests/ alone (the advanced lane = test.yml's advanced lane without its second
+suite, whose files are the proxy's), with CODEX_AR_CORE=rust, CAR_NO_REAL_ENGINE=1 and CAR_NO_POWER_ACTION=1 in every worker.
+`--must-run FILE`: refuses to start when the build the file reads is missing (MUST_RUN maps the hook launcher test to
+`advanced/rust/target/release/codex-auto-resume-hook.exe` and test_advanced_page_standard to the MCP launcher), and fails the
+part when that file's tests skip there. The lanes never write `python scripts/test_parts.py` or `unittest discover`: the tag's
+test_workflow_privilege holds the set of workflows that run the suite to release/sync-ko/test (the lanes still fetch the tags
+and leave no token, which tests/test_rust_lanes.py holds instead). Artifacts are `rust-*`, so durations.yml's `seconds-*`
+never merges a Rust lane into the Python tables.
+
+Measured here (the rust lane on this PC, non-GUI files only): test_control, test_control_v3, test_mcp, test_engine,
+test_recovery, test_hook_launcher, test_outcomes, test_store - 497 tests in 857 s (Python table: 383 s); test_hook_launcher's
+10 tests all RAN (BuiltTests too). Found on Rust (for the gate, not fixed here): test_control 3 FAIL + 1 ERROR
+(BridgeTests.test_a_dashboard_part_that_fails_costs_only_that_part, BridgeTests.test_internal_failure_leaks_neither_traceback_nor_path,
+StopWatcherTests.test_the_bridge_answers_with_ok_and_the_same_result, StartWatcherTests.test_the_bridge_exposes_it); and
+test_wire_goldens ENDS ITS WORKER on Rust: wiregolden's ProcessRefused (a BaseException) meets the engine proxy's
+`car-harness serve` start in checkup.engine_for, so every later file of that worker goes unrun - the first CI part that holds it
+will say "died". A run of a part with GUI modules was stopped at once here (it was not under gui_lock); the GUI half of the
+lanes has only CI's word.
+
+### test.yml and the private repository
+
+test.yml is v0.6.26's byte for byte again (no job guard); the private pre-release repository disables it in its settings (Q5,
+the main session with gh). tests/test_split_runs.py is the tag's text. test_private_release: test.yml is DISABLED, held to the
+tag's lines, and has no repository condition; rust.yml's every job keeps the guard.
+
+### Tag test files restored verbatim (each passes on the standard and advanced lanes)
+
+* tests/test_split_runs.py, tests/test_release_notes_bound.py (release.yml: `--output build/dist/release-notes.md --repository
+  "$env:REPOSITORY"`), tests/test_build_tooling_audit.py (the tag's `git fetch --no-tags origin main` and FETCH_HEAD; the job's
+  own `github.token` goes to that one command through GIT_CONFIG_COUNT/KEY_0/VALUE_0 as an `http.https://github.com/.extraheader`
+  basic header, masked, never on disk; `secrets.` stays out of the build job), tests/test_installer_v0623_audit.py
+  (scripts/bootstrap.ps1 reads `$older` as `(Test-Path variable:older) -and $older -ceq 'stopped'`; the product always sets it),
+  tests/test_setup.py, tests/test_legacy_bootstraps.py.
+* tests/test_convergence.py: the workflow lines are the tag's; its `test_the_mcp_launcher_honours_the_same_home_override` still
+  reads car-bin's launcher.rs (gui/McpLauncher.cs is gone, D18) - that hunk is the amendment list's (gate2twin).
+* The release's entry points: release.yml runs `python build/make_release.py --edition E --rust ...`,
+  `python build/edition_audit.py --rust ...` and `python build/legacy_bootstraps.py --rust ...`; `--rust` hands the rest of the
+  line to rust_release / rust_edition_audit / rust_legacy_bootstraps (each file's `rust()`); without it each is v0.6.26's
+  (test_release_rust_payload EntryPointTests). The amended test_tooling_round2's `rust_release.py --edition standard|advanced`
+  anchors are read from the step's comment, which names the module those lines run.
+
+### The stale launcher refused by provenance (TEST-EDITS W-d test_tooling_round2)
+
+build/rust_release.py `check_cargo_built(exe, workspace)`: the cargo dep-info record beside the binary (`<name>.d`) must be
+there, be that binary's, name only files of this tree (or of CARGO_HOME's registry), none gone, and none - nor the workspace's
+Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml - newer than the binary. `stage_edition` runs `check_launchers`
+first, before anything is staged, on what it takes from the workspaces' builds: the MCP launcher (both editions, when neither
+`launcher` nor `legacy` is given) and the hook launcher (advanced, when `bins` is not given; not packed yet, S7.3d's). The
+rebuild (e) runs the scratch tree's own rust_release, so its record is that tree's. Twin: tests/test_launcher_provenance.py
+(the tag's case: a source edited after the build is refused, the launcher named).
+
+### For the next seats
+
+* Integration 15: merge, then the main session's CI. Expect the rust-core lanes RED until the port's remaining rows are done:
+  the failures above are gate findings, not lane faults. The first run's `rust-outcomes-*` seconds give the next part count.
+* The proxy seats: rust-proxy runs `sorted(ledger.GREEN)`; a file enters the lane by entering GREEN.
+* S7.3d (packing the hook launcher): check_launchers already refuses a stale one for the advanced edition.
+* gate2twin's amendment list: test_convergence's launcher.rs hunk and test_tooling_round2 (now satisfied by the release.yml
+  comment's anchors) are its entries; test_build_tooling_audit, test_release_notes_bound, test_installer_v0623_audit,
+  test_setup, test_legacy_bootstraps and test_split_runs leave the list (tag text again).
+
+### The main session's two CI items for seat ui4 (2026-11-29, in ffa59f109)
+
+* test.yml: both jobs restore `rust/target/release/codex-auto-resume-mcp.exe` (and its .d) from actions/cache, keyed by
+  hashFiles of rust/Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml, tools/rustflags.sh and rust/crates/**,
+  and build only the launcher where the cache has none (`cargo build --release --locked -p car-bin --bin
+  codex-auto-resume-mcp` after `. tools/rustflags.sh release`; 5 min 20 s here; nothing in a tree without rust/). Chosen over
+  a whole-workspace build (the Python lanes read only the launcher) and over a shared build job (it would change the tag's
+  job shape). No step `if:` (the tag's test_split_runs lists them). test_private_release: test.yml is the tag's text plus
+  exactly these two steps in each job. On a commit that changes rust/, every job of the first run misses the cache and builds.
+* release.yml's reproducibility step wants exactly build/rust_release.py `GUI_EXECUTABLES` (`--gui-executables`):
+  build/CodexAutoResumeSettings.exe, build/CodexAutoResume.exe, build/codex-auto-resume-mcp.exe (ui4's placed launcher),
+  advanced/CodexAutoResumeSettings.exe. On this branch alone (no ui4) make_gui places no launcher, so the step would refuse
+  until Integration 15 merges ui4. tests/test_reproducible.py's count anchor (`-ne 3`; ui4 has `-ne 2`) is now the list's:
+  a conflict for Integration 15 to take as this branch's lines.
+
+### Checks run (this PC, standard lane, CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE=1)
+
+* test_split_runs, test_private_release, test_workflow_privilege, test_tooling_round2 (before the last edits): 165 tests, the
+  one FAIL was a release.yml comment naming persist-credentials (fixed).
+* test_rust_lanes, test_launcher_provenance, test_release_rust_payload, test_private_release, test_workflow_privilege,
+  test_split_runs, test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_legacy_bootstraps,
+  test_listing_scan, test_python315_encoding, test_rust_release: 348 tests in 7,674 s (a loaded PC), 2 FAIL: a
+  test_rust_lanes step-end anchor (fixed after) and test_rust_release BudgetTests.test_the_binaries_stay_inside_their_budget_
+  where_they_are_built (not this seat's: with real builds here the advanced binaries add 6.35 MiB against a 0.1 MiB budget
+  in tests/data/rust_release_budget.json; it skips without builds, which is how it passed before).
+* YAML: rust.yml, release.yml and test.yml load with PyYAML (Python 3.12's, which has it; the lanes' 3.13 does not here).
+
+### Left (the weekly limit came near; resume here)
+
+1. Rerun, one at a time: test_rust_lanes, test_launcher_provenance, test_release_rust_payload, test_private_release,
+   test_split_runs, test_workflow_privilege (standard lane); then through gui_lock.sh one by one: test_reproducible,
+   test_tooling_round2, test_build_tooling_audit, test_setup, test_edition_audit, test_repo_hygiene. The advanced lane
+   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests) for the restored tag files: test_build_tooling_audit,
+   test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_setup, test_legacy_bootstraps, test_split_runs.
+2. Mutations: `python scratchpad/car-v0627-gate2ci-mutate.py` (twelve: must-run skips, CODEX_AR_CORE, the advanced lane's
+   environment, a dropped part, the dropped --must-run, the provenance's time, record, tree, call and hook checks, --rust
+   handed on, the bootstrap's unguarded $older) - each must print CAUGHT.
+3. Gates in both workspaces (cargo fmt --check passed; clippy, test, deny not run - no Rust source changed), check_groundwork,
+   check_rebuild.

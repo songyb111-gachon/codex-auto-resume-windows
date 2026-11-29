@@ -55,6 +55,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -170,6 +171,93 @@ def build(edition: str) -> None:
                               errors="replace", creationflags=NO_WINDOW)
         if done.returncode != 0:
             raise SystemExit("cargo build in %s failed:\n%s" % (workspace, done.stderr[-3000:]))
+
+
+# The two launchers cargo builds since v0.6.27 (D18: car-bin's MCP launcher, in the standard workspace; P6 Q4: car-adv-bin's
+# hook launcher, in the advanced one), each by its workspace. v0.6.26 refused a launcher make_gui.ps1 had built before its
+# sources changed, by the stamp beside it (build/gui_stamp.py). A cargo build keeps that record itself: the dep-info file
+# beside each binary (`<name>.d`) names every source file the binary was compiled from. So a launcher taken from a
+# workspace's build is refused when that record is missing, is another binary's, names a file outside this tree (a build
+# of another checkout) or one that is gone, or when a file it names - or the workspace's manifest, lock, toolchain pin or
+# flags, which cargo builds by but does not list - changed after the launcher was built.
+HOOK_LAUNCHER = "codex-auto-resume-hook.exe"
+CARGO_LAUNCHERS = {make_release.MCP_EXE: "standard", HOOK_LAUNCHER: "advanced"}
+WORKSPACE_INPUTS = ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml")
+
+
+class NotThisTree(SystemExit):
+    """A launcher this tree's cargo build did not make, or made before its sources changed."""
+
+
+def dep_info(record: Path) -> tuple:
+    """(the binary a cargo dep-info file is for, [the files it names]): one Makefile rule, `target: file file ...`, a
+    space in a name written `\\ `. The drive's colon is followed by a backslash, never by a space."""
+    text = record.read_text(encoding="utf-8")
+    target, separator, files = text.partition(": ")
+    if not separator:
+        raise ValueError("not a dep-info file")
+    names = [each.replace("\\ ", " ") for each in re.findall(r"(?:\\ |[^ \r\n])+", files)]
+    return target.strip().replace("\\ ", " "), names
+
+
+def _same(one: Path, other: Path) -> bool:
+    return os.path.normcase(str(Path(one).resolve())) == os.path.normcase(str(Path(other).resolve()))
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    try:
+        Path(path).resolve().relative_to(Path(folder).resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def check_cargo_built(exe: Path, workspace: Path, root: Path | None = None) -> None:
+    """Stop, naming the launcher and how to build it, unless `workspace`'s cargo build of this tree (`root`) made it
+    from the sources as they are now. A dependency of the registry (CARGO_HOME) is cargo's to keep: it must be there."""
+    root = Path(root) if root is not None else ROOT
+    rebuild = "(%s: . tools/rustflags.sh release && cargo build --release --locked)" % workspace
+
+    def refuse(reason: str):
+        raise NotThisTree("%s is not this tree's cargo build: %s - build it again %s" % (exe, reason, rebuild))
+
+    if not Path(exe).is_file():
+        raise NotThisTree("missing %s - build it %s" % (exe, rebuild))
+    record = Path(exe).with_suffix(".d")
+    if not record.is_file():
+        refuse("there is no cargo record of what it was built from (%s)" % record.name)
+    try:
+        target, files = dep_info(record)
+    except (OSError, UnicodeError, ValueError):
+        refuse("its cargo record %s cannot be read" % record.name)
+    if not target or not _same(Path(target), exe):
+        refuse("its cargo record %s is another binary's (%s)" % (record.name, target))
+    if not files:
+        refuse("its cargo record %s names no source" % record.name)
+    built_at = Path(exe).stat().st_mtime
+    registry = Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+    inputs = [Path(each) for each in files] + [Path(workspace) / each for each in WORKSPACE_INPUTS
+                                               if (Path(workspace) / each).is_file()]
+    for path in inputs:
+        if not _inside(path, root):
+            if _inside(path, registry) and path.is_file():
+                continue
+            refuse("it was built from %s, which is not in this tree" % path)
+        if not path.is_file():
+            refuse("%s, which it was built from, is gone" % path)
+        if path.stat().st_mtime > built_at:
+            refuse("%s changed after it was built" % path)
+
+
+def check_launchers(edition: str, bins=None, legacy=None, launcher=None) -> None:
+    """The launchers of `edition`'s release, where they are taken from the workspaces' own builds (nothing given in their
+    place, as the release run gives nothing): the MCP launcher in both editions, from the standard workspace, and in the
+    advanced one the hook launcher its workspace builds beside the core (not packed yet - GROUNDWORK S6.2a's note for
+    S7.3d - so the day it is, no launcher of another tree or of an older source can be)."""
+    if launcher is None and legacy is None:
+        check_cargo_built(built("standard") / make_release.MCP_EXE, WORKSPACES["standard"])
+    if edition == "advanced" and bins is None:
+        check_cargo_built(built("advanced") / HOOK_LAUNCHER, WORKSPACES["advanced"])
 
 
 def copy(source: Path, stage: Path, entry: str) -> None:
@@ -330,6 +418,7 @@ def marker(edition: str, release: str) -> bytes:
 
 def stage_edition(stage: Path, edition: str, release: str, bins=None, legacy=None, window=None, launcher=None,
                   host=None) -> Path:
+    check_launchers(edition, bins, legacy, launcher)
     if stage.exists():
         shutil.rmtree(stage)
     stage.mkdir(parents=True)
