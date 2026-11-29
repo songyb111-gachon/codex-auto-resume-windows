@@ -151,6 +151,7 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
         return write_line(&answered(Err("RuntimeError")));
     };
     let mut entered = false;
+    let mut left = false;
     let mut failed: Option<&'static str> = None;
     let taken = guards(&mut |permitted| {
         entered = true;
@@ -169,7 +170,8 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
             };
             let what = arguments.first().and_then(word).unwrap_or_default();
             if what == "guard_exit" {
-                let _ = write_line(&answered(Ok(Value::Null)));
+                // answered once the guard is left (below): the store's own guard ends before the Python side goes on
+                left = true;
                 return Value::Null;
             }
             let found = if what == "view" {
@@ -190,6 +192,12 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
     });
     if let Some(class) = failed {
         return Err(class);
+    }
+    if left {
+        return write_line(&answered(match taken {
+            Ok(_) => Ok(Value::Null),
+            Err(_) => Err("StoreError"),
+        }));
     }
     if !entered {
         // the guard could not be taken: the Python side's `with` raises, as the reference's guard does

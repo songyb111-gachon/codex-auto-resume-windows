@@ -58,7 +58,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py",
+         # seat proxy5i: the retry settings and the held settings, open_to_send's world, the steer's constants
+         "advanced/src/codex_auto_resume_advanced/engine/retries.py",
+         "advanced/src/codex_auto_resume_advanced/codex/headless.py",
+         "advanced/src/codex_auto_resume_advanced/engine/opentarget.py",
+         "advanced/src/codex_auto_resume_advanced/engine/steer.py"]
 
 
 def main(argv=None) -> int:

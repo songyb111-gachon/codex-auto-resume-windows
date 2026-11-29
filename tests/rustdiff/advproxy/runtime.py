@@ -708,12 +708,21 @@ class Runtime(_Session):
             # A guard of core's engine through car-harness (engineproxy `_HarnessGuard`) is not entered from here: it
             # holds car-engine's guard under the store's lock while car-adv's body asks the test back, which deadlocked
             # test_advanced_usagestop - it answers permitted as before (the integrated host's to enter).
+            # Seat proxy5i: that guard is peeked instead - entered and left at once, its `permitted` (recovery on, not
+            # observe only, nothing the engine holds: store/plugclaims.errand_guard's read) the answer - so an
+            # Observe only or an administrator's disable set in the test's store refuses car-adv's write as the
+            # reference's guard does; only its lock is not held while car-adv's body runs (the integrated host's).
             stack = self.__dict__.setdefault("_guards_held", [])
             if line.get("method") == "enter":
                 held = self._guard() if self._guard is not None else None
-                if held is None or type(held).__name__ == "_HarnessGuard":
+                if held is None:
                     stack.append(None)
                     return True
+                if type(held).__name__ == "_HarnessGuard":
+                    stack.append(None)
+                    permitted = held.__enter__() is True      # a guard not taken raises here, as the reference's `with`
+                    held.__exit__(None, None, None)
+                    return permitted
                 stack.append(held)
                 return held.__enter__() is True
             held = stack.pop() if stack else None

@@ -390,6 +390,28 @@ impl car_engine::Store for AskStore {
         store("guard_exit", Vec::new())?;
         found.map_err(|_| "RuntimeError")
     }
+    /// `with store.errand_guard(held=engine.errand_held) as permitted:` (P8's errand, store/plugclaims.py) - entered on
+    /// the Python side, `body` run here, then left (as `submission_guard`). What the engine holds is read here first
+    /// and handed as it came out - a raise said by its class, raised where the store asks it (only when the store's
+    /// own consent permits, as the reference's `held()` is called).
+    fn errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Py<bool>,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        let held = match held() {
+            Ok(found) => Value::Bool(found),
+            Err(class) => {
+                let mut raised = Map::new();
+                raised.insert(Str::new("raised"), Value::from(class));
+                Value::Object(raised)
+            }
+        };
+        let permitted = boolean(store("errand_guard_enter", vec![held]))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        store("guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
+    }
     fn recent_claims(&self, thread_id: &str, since: f64) -> Py<Vec<Value>> {
         values(store("recent_claims", vec![s(thread_id), f(since)]))
     }

@@ -360,6 +360,19 @@ class Engine:
             permitted = held.__enter__()
             self._guards.append(held)
             return permitted
+        if method == "errand_guard_enter":
+            # seat proxy5i: P8's errand guard (car-harness proxy.rs `errand_guard`): what the engine holds read there
+            # first, asked here only where the store's own consent permits (as the reference calls `held()`)
+            found = args[0]
+
+            def held():
+                if isinstance(found, dict) and "raised" in found:
+                    raise self._exception(found["raised"])
+                return bool(found)
+            guard = store.errand_guard(held=held)
+            permitted = guard.__enter__()
+            self._guards.append(guard)
+            return permitted
         if method == "record_guard_enter":
             record, now = args
             held = store.record_guard(record, self.plug, now)

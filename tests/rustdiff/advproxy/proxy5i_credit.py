@@ -2,6 +2,8 @@
 
 * `SAID`: reset_credit's P7 `schedule(record, due)` as a test calls it on `runtime._code_of(...)` - car-adv's code's
   (advserve `code_call`, ops_proxy5i.rs), its answer said as the reference's (DEFER, Alternative.EARLY).
+* `SESSION_CLASSES`: reset_message's class, whose patched `_session` is the session its world opens (worlds.py
+  `_class_session`).
 * `EarlyReset(paths)`: proxy4a's forwarder, and what a test sets on the probe it reads back (`probe_at`, `released`,
   `reached`, `first_available_at`, `lifted_at`) set on car-adv's code (advserve `proxy4a` "set").
 """
@@ -11,6 +13,9 @@ from .pipe import PIPE, plain
 from .proxy4a_codes import ATTRIBUTES, EarlyReset as _EarlyReset
 
 SAID = {"reset_credit": ("schedule",)}
+# reset_message's `_session` a test patches on the class (test_advanced_reset_message's MessageCase): the session its
+# world opens, as reset_credit's (worlds.py SESSION_CLASSES)
+SESSION_CLASSES = {"reset_message": "ResetMessage"}
 
 
 class EarlyReset(_EarlyReset):

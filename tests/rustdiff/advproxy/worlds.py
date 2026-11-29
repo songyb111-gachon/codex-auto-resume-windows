@@ -546,3 +546,4 @@ from . import proxy5i_open as _proxy5i_open, proxy5i_credit as _proxy5i_credit  
 SEAMS.update(_proxy5i_open.SEAMS)
 MODULES["open_to_send"] = "engine.opentarget"
 RustCode.SAID.update(_proxy5i_credit.SAID)
+SESSION_CLASSES.update(_proxy5i_credit.SESSION_CLASSES)
