@@ -6894,7 +6894,7 @@ every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
   App's; `_inbox` is a notifier.Inbox subclass over App's inbox. A settings file the test made unreadable (patched
   Path.read_text) is held open with no sharing during the step, so car-watcher's own read meets a real sharing violation
   (PermissionError). Its harness runs with SystemRoot at an empty scratch folder: no PowerShell, so no toast can be raised.
-* **Rows**: test_settings_unreadable -> host (WatcherTests 3 routed, route shim); test_tray_cards +3 routed (AppWiringTests'
+* **Rows**: test_settings_unreadable -> host (WatcherTests 3 routed through the shim; its route field stays `plan`, the word a drawn row must carry); test_tray_cards +3 routed (AppWiringTests'
   inbox, notifications-off, theme; row stays pending). **host 67, pending 17, python-only 1, on_host 745** (739 before).
 * **Mutation checks** (shim, system Python, each alone): proxy rules `CAR_APP_MUTATE` adopt and applied (failed-read test),
   defaults (failed-read and extra-home tests), gate (no-engine test), attached (inbox test), shown (notifications-off test),
