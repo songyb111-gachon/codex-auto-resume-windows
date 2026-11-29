@@ -143,6 +143,7 @@ GREEN = {
     "test_advanced_page_images.py": "page (the page's replies from car-adv through the Bridge)",
     "test_advanced_page_mirrored.py": "page (the layout audit's data from car-adv through the Bridge)",
     "test_advanced_page_no_footer.py": "page (no advanced code: NO_CODE)",
+    "test_advanced_page_feed_refresh.py": "page (the listing from car-adv; core's tests folder on the lanes for its guiscan)",
     "test_advanced_page_layout_1.py": "page (every language at every scaling: the audit data from car-adv through the Bridge)",
     "test_advanced_page_layout_2.py": "page (every language at every scaling: the audit data from car-adv through the Bridge)",
     "test_advanced_page_layout_3.py": "page (every language at every scaling: the audit data from car-adv through the Bridge)",
