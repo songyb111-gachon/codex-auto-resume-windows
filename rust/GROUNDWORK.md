@@ -6526,7 +6526,7 @@ with the worker's tracebacks)
   child process with the standard plug only - the reference's `plug.edition_changed` never crosses (ledger row:
   "integrated host").
 
-### Step 2: reset_message's pre-send look (`HEAD~1` of this section's commit)
+### Step 2: reset_message's pre-send look (`d02eee9a2`, `cdfd559c4`)
 
 * **car-engine test seam** `Engine::record_problem_replaced: Option<RecordProblem>` (None in `Engine::new`, the product
   sets none): asked in plugrecords.rs in `record_problem`'s place before a plug record's one send; `pub fn
@@ -6543,9 +6543,48 @@ with the worker's tracebacks)
   the reference keeps `in_flight`. Next: a function replacement of a state method asked at `faulted` with the call's
   arguments (advserve ask -> the test's function; its StateError said back), or at least said as raising.
 
+### Mutation checks (scratchpad `p5f2/car-v0627-proxy5f-mutate.py`: each alone, debug advserve / debug car-harness, the test ids that hold it on the Rust lane, restored byte for byte)
+
+* M1 a test's replaced `_send_again` never asked (car-adv ask.rs) -> keep_on SendAgainTests' turned-off test red
+* M2 `resender` always None (ops_proxy5f) -> keep_on SendAgainSettingTests' policy test red
+* M3 the request's `send_again_replaced` ignored (ops_proxy5f::asking) -> keep_on SendAgainTests red
+* M4 car-engine ignores `record_problem_replaced` (plugrecords.rs) -> reset_message's look-that-raises test red
+* M5 the test's raise read as nothing to tell (car-harness proxy.rs `asked_record_problem`) -> the same test red
+* M6 engineproxy never says replaced (`_sync`) -> the same test red
+* 6 of 6 caught; baselines green before; git status clean after; both debug builds rebuilt (rc=0).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0 (car-engine, car-harness changed)
+## advanced/rust   fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=101: one test,
+                   car-adv-bin hook_launcher a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read
+                   (6.36 s / 6.82 s alone past its 6 s bound) - nothing of car-adv-bin or car-platform changed since
+                   7956e9382; proxy5f recorded the same test over its bound (6.42 s). Not this seat's; left for its owner.
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
+                                                     (wait_quiet.sh) Ran 36, OK
+privacy_scan.py on every file added                  clean
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope as proxy5f left it).
+Audit lines added (AUDIT-v0628.md): none - nothing of car-adv or car-engine differed from the reference here.
+
+### For later seats
+
+* A test that replaces a private method of the reference RUNTIME (`patch.object(runtime, "_x", ...)`): proxy5f_keepon's
+  pattern - the forwarded Runtime gets the method (car-adv's, by name), every request that reaches the point carries a
+  flag while `"_x" in vars(runtime)`, and car-adv asks the test's function through a thread-local seam held for that
+  request only (ask.rs `send_again_replaced`).
+* A test that replaces a private method of core's ENGINE (`h.engine._x = ...`): engineproxy's `_record_problem` pattern -
+  the method on engineproxy.Engine (car-engine's, by proxy.call), `_sync()` says replaced unless it is the engine's own
+  bound method, car-harness sets car-engine's `Option<Box<dyn FnMut>>` seam from the sync and asks `engine.<name>`.
+* Seams the product never sets: car-adv `runtime::ask::send_again_replaced`, car-engine
+  `Engine::record_problem_replaced`.
+
 ### Not done (in order)
 
 1. reset_message's last test: a plain-function replacement of `state.record_moved` reaching car-adv's faults (above).
 2. rows (the surfaces readers world), 3. steer_send, 4. fleet, 5. capability_pairs, 6. manual_switch after proxy5c.
-* Gates (both workspaces: rust/ changed - car-engine, car-harness), mutation checks, check_rebuild and the re-diff:
-  not run yet this seat; car-harness and advserve build (release / debug) rc=0, cargo fmt --check clean in both.
