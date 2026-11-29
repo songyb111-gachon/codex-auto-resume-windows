@@ -6231,8 +6231,11 @@ include_str! scans of refused.rs (`"
 * Checks after the merge and the feed (advanced/rust): fmt --check, clippy --locked --all-targets -D warnings, test
   --locked --no-fail-fast, cargo deny: rc=0; check_groundwork OK; check_rebuild rc=0 (every standard binary the same,
   profile-path scan none); test_rustdiff_advproxy_lane + listing_scan + repo_hygiene + refguard Ran 32 OK; release
-  advserve rebuilt, `ledger.py --run` feed, courier_http, mail_time GREEN; mail_tls_time GREEN once and NOT GREEN once
-  under load (its QUIT test: 1 s in all) - TLSRERUN.
+  advserve rebuilt, `ledger.py --run` feed, courier_http, mail_time GREEN; mail_tls_time NOT GREEN in about one run of three
+  (under quiet.sh 2 of 4; lanes.py shows the Rust lane alone failing `test_a_reply_that_never_ends_after_starttls_..`, 4
+  of 4 pass alone on the installed Python): it leaves GREEN for RUN_WAITS until traced - **GREEN 102** (proxy4b's 75 -
+  mail_tls_time + feed, proxy4a's 27). Trace first: the read after the cut on the STARTTLS path, and how long the probe
+  connection and the second EHLO take on the bundled lane.
 * Still left from the list: the asked Secrets backend (courier send/drain/pair, courier_card: car-adv `Secrets::new(
   registry, backend)` with a `credman::Backend` whose targets map back to (capability, name) of the test's Secrets),
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
