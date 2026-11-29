@@ -185,6 +185,8 @@ GREEN = {
     "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
                               "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
+    # seat proxy5a (completion part 5, the engine families)
+    "test_advanced_window_anchor.py": "proxy5a (window_anchor's asked world of proxy4a; the 'ready' file run)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -321,6 +323,8 @@ HANDED_NAMES = {
     # proxy4a2: the reference's exception and record types the forwarders raise and build
     "codex.turns": {"TurnsUnavailable", "Turn"},
     "codex.lineage": {"Child"},
+    # proxy5a: the reference's record types the tokens forwarder builds
+    "codex.tokens": {"Rollout", "Read"},
 }
 
 
