@@ -193,6 +193,13 @@ GREEN = {
     "test_advanced_courier_channels.py": "proxy5b (courier.channels lines/send/test/drain/pair, outbox and courier.main car-adv's: the asked Secrets, the asked opener, the smtplib stand-in asked at the session's level - car-adv's smtp::replaced)",
     "test_advanced_courier_process.py": "proxy5b (courier.main and parse car-adv's over an asked World - the mutex, work as the test patched it; launch's spawn, argv and bootstrap are the Python bootstrap's, the reference's by the brief)",
     "test_advanced_courier_start.py": "proxy5b (courier.main --check and parse car-adv's; the real command is the Python bootstrap's, run with -I)",
+    # proxy5b2 (bundled 3.14.10; network_off on the installed twin, INSTALLED)
+    "test_advanced_remote_setup_floor.py": "proxy5b2 (engine.remote's rules and a Resident the test made, car-adv's: its scope the test's own object, asked by name; running/launch asked)",
+    "test_advanced_two_residents.py": "proxy5b2 (the runtime's local_api and telegram_remote ASKED: code._running/_launch asked, code.tick car-adv's; pair_state car-adv's card)",
+    "test_advanced_remote_structure.py": "proxy5b2 (control.remote's pending, metrics, pause, cancel car-adv's over core's layer asked back)",
+    "test_advanced_push_events.py": "proxy5b2 (the runtime's push_notices ASKED: code._paused/_launch asked; event_of, picked, bit car-adv's)",
+    "test_advanced_keep_on_default.py": "proxy5b2 (the arming through RequireCase, car-adv's; courier.api and courier.telegram read for two constants alone, ROUTES and COMMANDS - data)",
+    "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the installed twin, INSTALLED: its child finds the edition by PYTHONPATH)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -228,9 +235,6 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
-    "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
-                                     "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
-                                     "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
     "test_advanced_chat_reset.py": ("S7.2e1", "control.chat.limit_full is forwarded (proxy4b); both tests stop at "
                                     "ChatCase.armed's `code.channel._open` - codex_chat (bare) needs an asked world "
@@ -293,6 +297,10 @@ RUN_WAITS = {
                                   "not traced"),
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
+    # proxy5b2's --run (bundled 3.14.10): passes on both lanes with no call to advserve
+    "test_advanced_courier_stream_headers.py": ("retired", "tests courier.http.stream, whose only caller is "
+                                                "courier.pythonorg (D8: retired with the Python picker): car-adv has "
+                                                "no stream, both lanes run the reference's (calls {})"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -309,6 +317,31 @@ NO_CODE = {
     "test_advanced_second_round_words.py": "the C# page's source and every catalog's words, read as data (proxy4b)",
     "test_advanced_rule_copies.py": "engine.anchor's two constants against the C# window's copy, read as text",
 }
+
+# Files whose test starts a child `sys.executable -c ...` that finds the edition by PYTHONPATH (seat proxy5b2): the
+# embeddable runtime ignores PYTHONPATH (its ._pth), so on it the child fails on both lanes - the runtime, not the
+# product (the product's children carry their import roots as arguments, launch.BOOTSTRAP). Both lanes of these run on
+# an installed interpreter of the reference's own minor version (the `py` launcher's, `_twin`); with none, not green.
+INSTALLED = {
+    "test_advanced_network_off.py": "its first test's child imports the edition through PYTHONPATH",
+}
+
+_TWIN = {}
+
+
+def _twin():
+    """An installed python.exe of the reference runtime's minor version (`py -3.14`), or None."""
+    if "exe" not in _TWIN:
+        minor = ".".join(refpython.version().split(".")[:2])
+        try:
+            done = subprocess.run(["py", "-" + minor, "-c", "import sys; print(sys.executable)"], capture_output=True,
+                                  text=True, creationflags=NO_WINDOW, timeout=60)
+            found = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
+        except (OSError, subprocess.SubprocessError):
+            found = None
+        _TWIN["exe"] = str(found) if found is not None and found.is_file()             and not refpython.ignores_environment(found) else None
+    return _TWIN["exe"]
+
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
 # imported by name is its own rule, not yet forwarded. ALL-CAPS names are constants and always data.
@@ -427,8 +460,11 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
+    which = _twin() if any(each in INSTALLED for each in files) else None
+    if which is None and any(each in INSTALLED for each in files):
+        return {}, {}
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
-                                            str(report), *files, paths=folders, guard=False),
+                                            str(report), *files, paths=folders, guard=False, which=which),
                    cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
     outcomes = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
     calls = {}

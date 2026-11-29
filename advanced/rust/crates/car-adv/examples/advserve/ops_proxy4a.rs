@@ -68,7 +68,7 @@ pub fn forget(session: i64) {
     drop(gone);
 }
 
-fn paths_for(home: &str) -> Result<Paths, Fault> {
+pub(crate) fn paths_for(home: &str) -> Result<Paths, Fault> {
     car_config::Paths::new(
         Some(home),
         home,
@@ -79,7 +79,7 @@ fn paths_for(home: &str) -> Result<Paths, Fault> {
 }
 
 /// A home no state can ever be made in: a folder under this program's own file, which cannot be created.
-fn nowhere() -> String {
+pub(crate) fn nowhere() -> String {
     std::env::current_exe()
         .unwrap_or_else(|_| PathBuf::from("advserve.exe"))
         .join("standin")
@@ -126,7 +126,7 @@ impl StandIn for AskStandIn {
     }
 }
 
-fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
+pub(crate) fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
     let asker = Arc::new(AskStandIn { session });
     let clock = asker.clone();
     let registry = Arc::new(Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?);

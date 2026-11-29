@@ -29,6 +29,7 @@ mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5b;
 mod ops_proxy5b2;
+mod ops_proxy5b3;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -287,6 +288,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                     .with(|bindings| bindings.borrow_mut().retain(|key, _| key.0 != id));
                 drop(gone);
                 ops_proxy4a::forget(id);
+                ops_proxy5b3::forget(id);
             }
             Ok(Value::Null)
         }
@@ -413,6 +415,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b4" => ops_proxy4b4::call(line),
         // seat proxy5b: the asked Secrets backend, the courier's card and keep (ops_proxy5b.rs)
         "p5b" => ops_proxy5b::call(line),
+        // seat proxy5b2: the Resident a test makes itself, engine/remote.py's rules (ops_proxy5b3.rs)
+        "p5b3" => ops_proxy5b3::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -835,6 +839,23 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
+                // seat proxy5b2: the resident's P8 / P22 as a test calls them on the code (`code.tick({})`)
+                if let Some(point @ ("tick" | "resident")) = word(&method) {
+                    let view = ProxyView {
+                        session: session.id,
+                        id: field(line, "view").clone(),
+                    };
+                    let found = with_view(field(line, "view").clone(), || {
+                        if point == "tick" {
+                            code.tick(&view)
+                        } else {
+                            code.resident(&view)
+                        }
+                    });
+                    return found
+                        .map(|said| said_reply(session, said))
+                        .map_err(|raised| Fault::class(&raised.class));
+                }
                 // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
                 if word(&method) == Some("holds") {
                     let record = match &arguments {

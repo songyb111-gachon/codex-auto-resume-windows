@@ -117,7 +117,7 @@ fn with_state<R>(
     }
 }
 
-fn runtime_of(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, Fault> {
+pub(crate) fn runtime_of(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, Fault> {
     match &session(line)?.kind {
         Kind::Runtime(shared) => Ok(shared.clone()),
         Kind::State(_) => Err(Fault::class("TypeError")),

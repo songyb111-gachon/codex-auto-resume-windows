@@ -54,6 +54,14 @@ pub fn rows(found: Value) -> Result<Vec<Row>> {
     }
 }
 
+/// A list (`journal_times()`, seat proxy5b2): its items as they came; anything else is what iterating it would meet.
+pub fn items(found: Value) -> Result<Vec<Value>> {
+    match found {
+        Value::Array(items) => Ok(items),
+        _ => Err(raised("TypeError")),
+    }
+}
+
 /// A truth value, as `if scoped.count(...)` reads it.
 pub fn truth(found: Value) -> bool {
     car_machine::pyval::truthy(&found)

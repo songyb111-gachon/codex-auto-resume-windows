@@ -49,12 +49,17 @@ class RustCode:
             return self._runtime._call("code_call", self.capability, name, [])
         if name.startswith("_"):
             return None
+        if name in self.POINTS.get(self.capability, {}):
+            # a hook a test calls on the code itself, car-adv's (seat proxy5b2: the resident's tick)
+            return self.POINTS[self.capability][name].__get__(self)
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    # {capability: {name: function(code, *arguments)}} the seats' own hooks of a code (proxy5b3_resident.py)
+    POINTS = {}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
@@ -462,3 +467,4 @@ SEAMS.update(_PROXY4B2_SEAMS)
 from .proxy4b3_worlds import SEAMS as _PROXY4B3_SEAMS  # noqa: E402 - seat proxy4b3's
 SEAMS.update(_PROXY4B3_SEAMS)
 from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's: the courier's starts asked (p4b4_launch)
+from . import proxy5b3_resident as _proxy5b3  # noqa: E402,F401 - seat proxy5b2's: the resident's hands (p5b3_*)
