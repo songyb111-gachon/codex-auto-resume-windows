@@ -32,6 +32,16 @@ import time
 import weakref
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_POPEN = subprocess.Popen
+
+
+def _lane_popen():
+    """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
+    subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
+    shim = sys.modules.get("rustdiff_shim")
+    return getattr(shim, "LANE_POPEN", None) or _POPEN
+
+
 ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = object()
 
@@ -80,7 +90,7 @@ class _Pipe:
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
-            self.process = subprocess.Popen([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT))
         return self.process
 

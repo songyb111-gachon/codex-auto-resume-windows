@@ -21,6 +21,17 @@ S7.2a3 (owner Q3 (c)): every `codex_auto_resume_advanced.*` module passes the sa
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
+Seat corefix: what the stub and the proxies start is the lane's, never the product's. Their own process start is
+`subprocess.Popen` as this file loads (`LANE_POPEN`, before any test runs), so a test that patches `subprocess.Popen` to
+refuse, count or stand in for the product's starts (wiregolden's ProcessRefused) patches the product's alone, as on the
+Python lane where the entry point, the engine and the popup are calls, not processes. And the stub runs on a machine
+of its own (`stub_environment`): a test's stand-ins for `winreg`, the toast, the shortcuts and the default homes are
+Python patches the Rust core cannot see, so where they would reach this PC the stub is given a private registry
+(car-platform `registry::private_for_this_process`), a refusing toast (car-platform `pwsh::NO_REAL_TOAST`, each
+refusal handed to tests/no_real_toast.py, which fails the test as it does on the Python lane), the Desktop's IPC
+refused, and scratch folders for the Codex home, the product's home, the roaming AppData and the Desktop, wherever
+the test has not named its own.
+
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
 finder (no test starts the product that way today). Self-contained: stdlib only, nothing else of rustdiff,
@@ -53,6 +64,14 @@ PLAN = ("codex_auto_resume.ui.tray.motion", "codex_auto_resume.ui.popup.motion",
         "codex_auto_resume.ui.popup.menuwindow", "codex_auto_resume.ui.tray.tipplan", "codex_auto_resume.ui.popup.menuplan")
 STDIN_ARGUMENT = "-"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# The lane's own process start (seat corefix), taken as this file loads - before any test - as advproxy/pipe.py takes
+# its own: the stub's and the proxies' servers are started with it, so a test's patch of subprocess.Popen is the
+# product's alone.
+LANE_POPEN = subprocess.Popen
+# The roaming AppData this process began with (this PC's own on a local run): where a test has not moved it, the stub
+# is given a scratch one, so a Start-menu shortcut it makes lands there.
+_APPDATA = os.environ.get("APPDATA", "")
+_MACHINE = {"folder": None, "toasts": 0}
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
 
 
@@ -92,14 +111,73 @@ def _write(stream, data: bytes) -> None:
         stream.write(data.decode("utf-8", "replace"))
 
 
+def _machine_folder() -> Path:
+    """The scratch folder of this process's stub runs, made once and removed as the process ends."""
+    if _MACHINE["folder"] is None:
+        import atexit
+        import shutil
+        import tempfile
+        folder = Path(tempfile.mkdtemp(prefix="car-shim-machine-"))
+        _MACHINE["folder"] = folder
+        atexit.register(shutil.rmtree, str(folder), True)
+    return _MACHINE["folder"]
+
+
+def stub_environment(arguments, environ=None) -> dict:
+    """The environment the stub runs in: the test's, with this PC's per-user state out of its reach (module docstring).
+    A value the test set itself is kept; only what would be this PC's own is replaced."""
+    environment = dict(os.environ if environ is None else environ)
+    folder = _machine_folder()
+    environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
+    environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
+    environment["CAR_NO_REAL_IPC"] = "1"
+    environment["CAR_NO_REAL_ENGINE"] = "1"
+    if not environment.get("CODEX_HOME"):
+        environment["CODEX_HOME"] = str(folder / "codex")
+    named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)
+    if not named and not environment.get("CODEX_AUTO_RESUME_HOME") and not environment.get("CODEX_AUTO_RESUME_PLUGIN_HOME"):
+        environment["CODEX_AUTO_RESUME_HOME"] = str(folder / "home")
+    if not environment.get("APPDATA") or environment.get("APPDATA") == _APPDATA:
+        environment["APPDATA"] = str(folder / "AppData" / "Roaming")
+    if not environment.get("CODEX_AUTO_RESUME_DESKTOP"):
+        environment["CODEX_AUTO_RESUME_DESKTOP"] = str(folder / "Desktop")
+    return environment
+
+
+def _refused_toasts() -> None:
+    """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
+    running test's (which then fails it, as a real toast reached from Python does)."""
+    record = _machine_folder() / "toasts.txt"
+    try:
+        count = len(record.read_text(encoding="utf-8").splitlines())
+    except OSError:
+        return
+    fresh, _MACHINE["toasts"] = count - _MACHINE["toasts"], count
+    guard = sys.modules.get("no_real_toast")
+    hits = getattr(guard, "_hits", None)
+    for _ in range(max(fresh, 0)):
+        if isinstance(hits, list):
+            hits.append({"where": None, "claimed": False})
+        else:
+            sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
+
+
+def run_stub(argv, stdin: bytes = b"") -> subprocess.CompletedProcess:
+    """One run of the stub, started by the lane's own Popen, in stub_environment."""
+    command = [str(executable()), *argv]
+    with LANE_POPEN(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW) as process:
+        out, err = process.communicate(stdin)
+    _refused_toasts()
+    return subprocess.CompletedProcess(command, process.returncode, out, err)
+
+
 def rust_main(entry: str, python_main):
     """The `main` a module of ENTRY_POINTS gets: the same signature, run as the Rust binary."""
     def main(argv=None) -> int:
         arguments = [str(argument) for argument in (sys.argv[1:] if argv is None else argv)]
         reads_stdin = entry == "mcp" or "serve" in arguments or STDIN_ARGUMENT in arguments
-        done = subprocess.run([str(executable()), entry, *arguments],
-                              input=_stdin_bytes() if reads_stdin else b"", capture_output=True,
-                              creationflags=NO_WINDOW)
+        done = run_stub([entry, *arguments], _stdin_bytes() if reads_stdin else b"")
         _write(sys.stdout, done.stdout)
         _write(sys.stderr, done.stderr)
         if entry == "bridge" and done.returncode == 2:
