@@ -2001,7 +2001,7 @@ if ($Uninstall) {
     # Refused only when neither core is there: an uninstall run from the archive (Uninstall.cmd) over an installation
     # whose program an earlier run already removed still has the payload's to ask (v0.6.18 audit, R3).
     if (-not (Test-Path -LiteralPath $verifier -PathType Leaf)) {
-        Warn 'No installed program found here, so nothing can be verified or removed.'
+        Warn 'No installed runtime found here, so nothing can be verified or removed.'
         Write-Host ('       Looked in ' + $InstallHome)
         exit 1
     }
@@ -2053,7 +2053,7 @@ if ($Uninstall) {
             exit 1
         }
     } else {
-        Warn 'No installed program found; skipping watcher removal.'
+        Warn 'No installed runtime found; skipping watcher removal.'
     }
     $codex = Get-CodexCli
     if ($codex) {
@@ -2101,7 +2101,7 @@ if ($Uninstall) {
     # runtime here used to make the requested retry fail at the initial runtime check,
     # while Codex still held a registration pointing at the deleted application.
     if ($script:Failed) {
-        Write-Host 'The installed program was kept so this uninstall can be retried.'
+        Write-Host 'The installed runtime was kept so this uninstall can be retried.'
         exit 1
     }
     # An open settings window locks its executable. Check these files while the
@@ -2112,7 +2112,7 @@ if ($Uninstall) {
         if ((Test-Path -LiteralPath $path) -and -not (Remove-OwnedItem $path)) {
             Fail 'A program file is still in use and could not be removed.'
             Write-Host '       Close Codex Auto Resume and run this uninstaller again.'
-            Write-Host 'The installed program was kept so this uninstall can be retried.'
+            Write-Host 'The installed runtime was kept so this uninstall can be retried.'
             exit 1
         }
     }
@@ -2182,7 +2182,7 @@ if ($Uninstall) {
         Write-Host '       Close the ChatGPT/Codex app and run this again. The watcher is'
         Write-Host '       already stopped and unregistered, so nothing is running now.'
         if ((Test-Path -LiteralPath $Core) -or (Test-Path -LiteralPath $Python)) {
-            Write-Host 'The installed program was kept so this uninstall can be retried.'
+            Write-Host 'The installed runtime was kept so this uninstall can be retried.'
         }
         exit 1
     }

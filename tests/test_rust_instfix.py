@@ -44,6 +44,9 @@ REFERENCE = "v0.6.26"
 RELEASE = ROOT / "rust" / "target" / "release"
 CORE = RELEASE / "codex-auto-resume.exe"
 STANDIN = RELEASE / "examples" / "standin_host.exe"
+# The link handler's windowless program, and a console stand-in for the core it starts (dev-only, never shipped).
+LINK = RELEASE / "codex-auto-resume-link.exe"
+STANDIN_CONSOLE = RELEASE / "examples" / "standin_console.exe"
 # The proof core (car-platform's proof-registry feature), in a target folder of its own.
 PROOF = ROOT / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
 PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume "
@@ -61,10 +64,10 @@ QUICK = 30
 
 
 def missing_build() -> str | None:
-    for path in (CORE, RELEASE / "python.exe", RELEASE / "pythonw.exe", STANDIN):
+    for path in (CORE, RELEASE / "python.exe", RELEASE / "pythonw.exe", STANDIN, LINK, STANDIN_CONSOLE):
         if not path.is_file():
-            return ("not built: %s (cargo build --release --locked, and --example standin_host -p car-platform, in rust/)"
-                    % path)
+            return ("not built: %s (cargo build --release --locked, and --example standin_host --example "
+                    "standin_console -p car-platform, in rust/)" % path)
     if not POWERSHELL.is_file():
         return "no Windows PowerShell"
     return None
@@ -273,6 +276,143 @@ class CallerPipeTests(unittest.TestCase):
                         % (took, done.stdout.decode("utf-8", "replace").strip()))
 
 
+def subsystem(path: Path) -> int:
+    """The PE image's subsystem: 2 a Windows (GUI) program, 3 a console one."""
+    data = path.read_bytes()
+    header = int.from_bytes(data[0x3C:0x40], "little")
+    return int.from_bytes(data[header + 0x5C:header + 0x5E], "little")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class LinkHandlerTests(unittest.TestCase):
+    """Note 3: the notification button's handler is a windowless program that starts the core with no window."""
+
+    def setUp(self):
+        reason = missing_build()
+        if reason:
+            self.skipTest(reason)
+
+    def test_the_link_program_is_a_windows_program_and_the_core_a_console_one(self):
+        self.assertEqual(subsystem(LINK), 2)
+        self.assertEqual(subsystem(CORE), 3)
+        self.assertEqual(subsystem(STANDIN_CONSOLE), 3)
+
+    def test_the_link_program_starts_the_core_beside_it_with_no_window_and_hands_back_its_code(self):
+        scratch = Scratch(self, "link")
+        bin_folder = scratch.home / "app" / "bin"
+        bin_folder.mkdir(parents=True)
+        shutil.copyfile(LINK, bin_folder / "codex-auto-resume-link.exe")
+        shutil.copyfile(STANDIN_CONSOLE, bin_folder / "codex-auto-resume.exe")
+        words = ["--home", str(scratch.home), "activate", "codex-auto-resume://open?x=1"]
+        # Started plainly, as the shell starts a handler: no flags of ours (a Windows program shows nothing itself).
+        done = subprocess.run([str(bin_folder / "codex-auto-resume-link.exe"), *words], env=scratch.env(),
+                              cwd=str(scratch.folder), capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        self.assertEqual(done.returncode, 7, "the core's code comes back")
+        records = [json.loads(line) for line in scratch.log.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["words"], words)
+        self.assertFalse(records[0]["visible"], "the core's console window would be on the screen")
+        # With no core beside it, nothing is started and it ends with 1.
+        (bin_folder / "codex-auto-resume.exe").unlink()
+        gone = subprocess.run([str(bin_folder / "codex-auto-resume-link.exe"), *words], env=scratch.env(),
+                              cwd=str(scratch.folder), capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        self.assertEqual(gone.returncode, 1)
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class HomeFallbackTests(unittest.TestCase):
+    """Note 1: with USERPROFILE unset, the home is under HOMEDRIVE + HOMEPATH, as `str(Path.home())` says."""
+
+    def setUp(self):
+        reason = missing_build()
+        if reason:
+            self.skipTest(reason)
+
+    def test_verify_home_names_the_same_home_as_the_tag(self):
+        scratch = Scratch(self, "homepath")
+        source = tag_source()
+        scripts = source.parent / "scripts"
+        scripts.mkdir(exist_ok=True)
+        (scripts / "plugin_setup.py").write_bytes(subprocess.run(
+            ["git", "-C", str(ROOT), "show", REFERENCE + ":scripts/plugin_setup.py"], capture_output=True, check=True,
+            creationflags=NO_WINDOW).stdout)
+        homepath, cwd = scratch.folder / "homepath", scratch.folder / "cwd"
+        homepath.mkdir()
+        cwd.mkdir()
+        drive, rest = os.path.splitdrive(str(homepath))
+        for profile in (None, ""):
+            env = scratch.env(HOMEDRIVE=drive, HOMEPATH=rest)
+            if profile is None:
+                env.pop("USERPROFILE")
+            else:
+                env["USERPROFILE"] = profile
+            tag = run([refpython.interpreter(), "-I", "-X", "utf8", scripts / "plugin_setup.py", "verify-home"], env,
+                      cwd)
+            rust = run([CORE, "verify-home"], env, cwd)
+            self.assertEqual(rust[:2], tag[:2], (profile, rust, tag))
+            if profile is None:
+                self.assertIn(str(homepath / ".codex-auto-resume"), tag[1])
+
+
+def uninstall_on_nothing(folder: Path, text: str) -> str:
+    """An installer's -Uninstall (test_rust_install's stand-ins, StrictMode 2.0) on a home with no program: what it
+    prints."""
+    import test_rust_install
+    root = folder / "root"
+    (root / "install").mkdir(parents=True)
+    script = root / "install" / "install.ps1"
+    script.write_bytes(test_rust_install.compose(text, "Local\\car-instfix-test-install-lock").encode("utf-8-sig"))
+    profile = folder / "profile"
+    home = profile / ".codex-auto-resume"
+    home.mkdir(parents=True)
+    registry = folder / "registry.json"
+    registry.write_text('{"run": null, "protocol": null, "entries": {}}', encoding="utf-8")
+    env = {name: value for name, value in os.environ.items() if not name.upper().startswith(("CODEX_", "CAR_", "PYTHON"))}
+    for name in ("USERPROFILE", "LOCALAPPDATA", "APPDATA", "TEMP", "TMP", "CODEX_HOME"):
+        env[name] = str(profile)
+    env.update({"CODEX_AUTO_RESUME_PLUGIN_HOME": str(home), "CAR_DOUBLE_REGISTRY": str(registry)})
+    done = subprocess.run([str(POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                           "-Command", "Set-StrictMode -Version 2.0; & '%s' -Uninstall -Silent; exit $LASTEXITCODE"
+                           % str(script).replace("'", "''")], capture_output=True, env=env, cwd=str(root),
+                          creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, timeout=300)
+    return "%d\n%s" % (done.returncode, done.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip())
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class UninstallWordsTests(unittest.TestCase):
+    """Note 2: the uninstaller's refusals are v0.6.26's words."""
+
+    TAG_WORDS = ("No installed runtime found here, so nothing can be verified or removed.",
+                 "No installed runtime found; skipping watcher removal.",
+                 "The installed runtime was kept so this uninstall can be retried.")
+
+    def test_each_uninstall_sentence_is_the_tags(self):
+        rust = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8-sig")
+        tag = subprocess.run(["git", "-C", str(ROOT), "show", REFERENCE + ":build/install/install.ps1"],
+                             capture_output=True, check=True, creationflags=NO_WINDOW).stdout.decode("utf-8-sig")
+        for sentence in self.TAG_WORDS:
+            self.assertIn(sentence, tag)
+            self.assertIn(sentence, rust)
+        for changed in ("No installed program found", "The installed program was kept"):
+            self.assertNotIn(changed, rust)
+
+    def test_an_uninstall_with_nothing_installed_says_what_the_tags_says(self):
+        if not POWERSHELL.is_file():
+            self.skipTest("no Windows PowerShell")
+        folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-uninstall-"))
+        self.addCleanup(shutil.rmtree, folder, True)
+        rust = uninstall_on_nothing(folder / "rust", (ROOT / "build" / "rust_install" / "install.ps1").read_bytes()
+                                    .decode("utf-8-sig"))
+        tag = uninstall_on_nothing(folder / "tag", subprocess.run(
+            ["git", "-C", str(ROOT), "show", REFERENCE + ":build/install/install.ps1"], capture_output=True,
+            check=True, creationflags=NO_WINDOW).stdout.decode("utf-8-sig"))
+        self.assertTrue(rust.startswith("1\n"), rust)
+        refusal = [line for line in tag.splitlines() if "No installed runtime found here" in line]
+        self.assertEqual(len(refusal), 1, tag)
+        self.assertIn(refusal[0], rust.splitlines())
+        self.assertEqual(rust.split("\n")[0], tag.split("\n")[0])
+
+
 def hive_value(hive: Path, subkey: str, name: str | None) -> str | None:
     """A REG_SZ value of the scratch hive, read as the proof core wrote it (RegLoadAppKey; never HKCU or HKLM). None
     where it is not there. No core may run meanwhile: an application hive is loaded by one process at a time."""
@@ -345,6 +485,9 @@ class ProofCoreTests(unittest.TestCase):
         bin_folder = stage / "payload" / "app" / "bin"
         shutil.copyfile(PROOF, bin_folder / "codex-auto-resume.exe")
         shutil.copyfile(STANDIN, bin_folder / "CodexAutoResume.exe")
+        # The link handler's windowless program, where the release is to ship it (note 3; rust_release.py's
+        # EDITION_BINARIES gains it in Integration 15).
+        shutil.copyfile(LINK, bin_folder / "codex-auto-resume-link.exe")
         hive = scratch.folder / "registry.hive"
         log = scratch.folder / "standin.log"
         # The stand-ins are the scratch's own: its clean-up stops them through the installed core.
@@ -371,12 +514,14 @@ class ProofCoreTests(unittest.TestCase):
         # What setup registered, in the scratch hive: the Rust installation's own values (PLAN 6.4).
         home = str(machine.home)
         core = str(machine.home / "app" / "bin" / "codex-auto-resume.exe")
+        link = str(machine.home / "app" / "bin" / "codex-auto-resume-link.exe")
         host = str(machine.home / "app" / "bin" / "CodexAutoResume.exe")
         self._stop(scratch)
         run_value = hive_value(hive, RUN_KEY, "CodexAutoResume")
         self.assertEqual(run_value, quoted(host, "--home", home, "run"))
+        # Note 3: the link handler is the windowless program, never the console core.
         self.assertEqual(hive_value(hive, PROTOCOL_COMMAND_KEY, None),
-                         quoted(core, "--home", home, "activate") + ' "%1"')
+                         quoted(link, "--home", home, "activate") + ' "%1"')
         # S2: the Dashboard's Start at sign-in, off and on again, writes the value setup wrote.
         env = machine.env(**extra)
         for enabled in ("false", "true"):

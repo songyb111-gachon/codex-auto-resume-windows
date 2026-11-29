@@ -75,10 +75,16 @@ pub fn runtime_home(machine: &Machine) -> String {
         let expanded = car_config::winpath::expanduser(&given, &env).unwrap_or(given);
         return resolve(&expanded);
     }
-    let profile = machine
-        .env("USERPROFILE")
-        .filter(|each| !each.is_empty())
-        .unwrap_or_default();
+    // `os.environ.get("USERPROFILE") or str(Path.home())`: where the variable is unset or empty, ntpath's `~` -
+    // USERPROFILE as it is, else HOMEDRIVE + HOMEPATH (review install2 note 1). Where neither is there the reference
+    // raises RuntimeError; this keeps the working folder (AUDIT-v0628).
+    let profile = match machine.env("USERPROFILE").filter(|each| !each.is_empty()) {
+        Some(profile) => profile,
+        None => {
+            let env = |name: &str| machine.env(name);
+            car_config::winpath::expanduser("~", &env).unwrap_or_default()
+        }
+    };
     resolve(&Path::new(&profile).join(RUNTIME_DIR_NAME).to_string_lossy())
 }
 
