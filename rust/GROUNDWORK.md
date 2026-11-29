@@ -6577,8 +6577,11 @@ python_deadlines, python_trickle, python_choice's picker part and courier_stream
 ## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
                    cargo deny --locked check rc=0   (at ff6b0546a)
 python -X utf8 rust/tools/check_groundwork.py        rc=0
-check_rebuild, rediff_advproxy --build, rust/ fmt + deny, the four lane tests: running when this was written (the
-weekly limit near) - their results follow below, or are the next sitting's first step
+## rust            nothing of rust/ but this file changed since fddbebbfc: fmt --check rc=0; cargo deny rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
+privacy_scan.py on every file changed                clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 114 of 114; every GREEN file green
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26`. Audit lines added (AUDIT-v0628.md):
