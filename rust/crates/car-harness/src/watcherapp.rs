@@ -148,6 +148,8 @@ impl Host for AppHost {
 }
 
 type Calls = Rc<RefCell<Vec<Value>>>;
+/// Each other home's engine: what it was handed, and whether it refuses.
+type HomeCalls = Vec<(Calls, Rc<Cell<bool>>)>;
 
 fn managed_value(managed: &Managed) -> Value {
     Value::Array(managed.codes().into_iter().map(Value::from).collect())
@@ -268,7 +270,7 @@ struct Held {
     woken: Arc<AtomicUsize>,
     /// The other homes a reload hands the policy to, and each one's engine's calls and refusal.
     homes: Homes,
-    home_calls: Vec<(Calls, Rc<Cell<bool>>)>,
+    home_calls: HomeCalls,
     store: Option<Store>,
 }
 
@@ -319,7 +321,7 @@ fn state(held: &Held) -> Map {
 }
 
 /// `app.new {homes: N}`: N other homes (at most three), each run's engine a recorder.
-fn other_homes(request: &Map) -> (Homes, Vec<(Calls, Rc<Cell<bool>>)>) {
+fn other_homes(request: &Map) -> (Homes, HomeCalls) {
     let count = match request.get("homes") {
         Some(Value::Int(number)) => number.as_i64().unwrap_or(0).clamp(0, 3),
         _ => 0,
