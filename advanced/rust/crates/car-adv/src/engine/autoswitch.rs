@@ -193,6 +193,21 @@ impl AutoSwitch {
         choose(&mut lock(&self.inner), now)
     }
 
+    /// `_not_finished(target)` (the advanced proxy's test seam, seat proxy5c2: the reference's private method a test
+    /// calls by name): one notice that a switch did not finish, keyed by its target.
+    pub fn not_finished_now(&self, target: &Value) {
+        not_finished(&mut lock(&self.inner), target);
+    }
+
+    /// `_why_not(view, rows)` (test seam, seat proxy5c2): the closed word that holds this look, or None.
+    pub fn why_not_now(
+        &self,
+        view: &dyn View,
+        rows: &[Value],
+    ) -> Result<Option<&'static str>, Fault> {
+        why_not(&mut lock(&self.inner), view, rows)
+    }
+
     /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
     pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
         schedule(&lock(&self.inner), scoped, record, eligible_at)
@@ -341,11 +356,14 @@ fn why_not(
 
 /// `_recent(now)`: the switch times within the last DAY seconds, or None where they were kept and cannot be read.
 fn recent(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec<i64>>, Fault> {
-    let kept = match inner.seams.store.attempts() {
+    let attempts = match replaced("store.attempts", &[]) {
+        Some(found) => found,
+        None => inner.seams.store.attempts().map_err(Fault::from),
+    };
+    let kept = match attempts {
         Ok(Value::Array(times)) => Some(times),
         Ok(_) => None,
-        Err(error) => {
-            let fault = Fault::from(error);
+        Err(fault) => {
             if fault.is_os() {
                 return Ok(None); // kept but unreadable: not "none made" (M4)
             }
@@ -403,6 +421,10 @@ fn recent(inner: &mut Inner, scoped: &Scoped<'_>, now: f64) -> Result<Option<Vec
 }
 
 fn keep(inner: &Inner, times: &[i64]) {
+    let kept: Vec<Value> = times.iter().map(|at| Value::from(*at)).collect();
+    if replaced("store.note_attempts", &[Value::Array(kept)]).is_some() {
+        return; // whatever it raised is let go, as the reference's `_keep` lets it go
+    }
     let _ = inner.seams.store.note_attempts(times);
 }
 
@@ -487,11 +509,50 @@ fn settled_word(inner: &mut Inner, scoped: &Scoped<'_>, settled: &str, intent: &
 }
 
 fn intent_of(inner: &Inner) -> Result<Value, Fault> {
+    if let Some(found) = replaced("store.intent", &[]) {
+        return found;
+    }
     Ok(inner.seams.store.intent()?)
+}
+
+/// **Test seam** (seat proxy5c2; the product installs none): a method of the reference's class (`waiting`,
+/// `why_not`, `choose`) or a `swap` function (`swap.recover`, `swap.switch`) a harness's test replaced, answered by
+/// name with the look's own arguments - None where it was not replaced, and car-adv's own runs. A store a test handed
+/// that is not saved accounts of its own (a stand-in object) is asked the same way: `store.intent`,
+/// `store.attempts`, `store.note_attempts`.
+pub type Replaced = Box<dyn Fn(&str, &[Value]) -> Option<Result<Value, Fault>> + Send + Sync>;
+
+static REPLACED: std::sync::OnceLock<Replaced> = std::sync::OnceLock::new();
+
+/// Install the test seam [`Replaced`], once (advserve).
+pub fn install_replaced(hook: Replaced) {
+    let _ = REPLACED.set(hook);
+}
+
+fn replaced(name: &str, args: &[Value]) -> Option<Result<Value, Fault>> {
+    REPLACED.get().and_then(|hook| hook(name, args))
+}
+
+/// A replaced swap function's word as the closed words hold it (an unknown word is kept as it was said).
+fn outcome_word(found: &Value) -> Option<&'static str> {
+    let Value::Str(word) = found else {
+        return None;
+    };
+    let word = word.as_str().unwrap_or_default();
+    Some(
+        swap::OUTCOMES
+            .iter()
+            .copied()
+            .find(|each| *each == word)
+            .unwrap_or_else(|| Box::leak(word.to_owned().into_boxed_str())),
+    )
 }
 
 /// `swap.recover(paths, store, home, read_real=, restart=_restart_now)`.
 fn recover_now(inner: &mut Inner, home: &std::path::Path) -> Result<Option<&'static str>, Fault> {
+    if let Some(found) = replaced("swap.recover", &[]) {
+        return Ok(outcome_word(&found?));
+    }
     let Seams {
         store,
         world,
@@ -543,8 +604,18 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
     if !matches!(intent_of(inner)?, Value::Null) {
         return Ok(()); // a switch not settled yet: no other
     }
-    let rows = waiting(view, now)?;
-    if why_not(inner, view, &rows)?.is_some() {
+    let rows = match replaced("waiting", &[Value::Float(now)]) {
+        Some(found) => match found? {
+            Value::Array(rows) => rows,
+            _ => return Err(Fault::new("TypeError", "the waiting rows")),
+        },
+        None => waiting(view, now)?,
+    };
+    let why = match replaced("why_not", &[Value::Array(rows.clone())]) {
+        Some(found) => !matches!(found?, Value::Null),
+        None => why_not(inner, view, &rows)?.is_some(),
+    };
+    if why {
         return Ok(());
     }
     let mut episode: Vec<Value> = Vec::new();
@@ -574,7 +645,10 @@ fn look(inner: &mut Inner, scoped: &Scoped<'_>, view: &dyn View, now: f64) -> Re
         }
         return Ok(());
     }
-    let target = choose(inner, now)?;
+    let target = match replaced("choose", &[Value::Float(now)]) {
+        Some(found) => Some(found?).filter(|found| !matches!(found, Value::Null)),
+        None => choose(inner, now)?,
+    };
     let Some(target) = target else {
         if inner.others == 0 {
             return Ok(()); // nothing saved but the account in use: nothing to be at a limit
@@ -626,6 +700,11 @@ fn put_in(
     manual: bool,
 ) -> Result<(&'static str, Vec<Value>), Fault> {
     let home = (inner.seams.home)()?;
+    if let Some(found) = replaced("swap.switch", &[target.clone(), Value::Float(now)]) {
+        let found = found?;
+        let outcome = outcome_word(&found).ok_or_else(|| Fault::new("TypeError", "an outcome"))?;
+        return Ok((outcome, Vec::new()));
+    }
     let mut closed: Vec<Value> = Vec::new();
     let Seams {
         store,
@@ -901,7 +980,7 @@ impl Code for AutoSwitch {
         if self.due(&binding).is_none() {
             return Some(Ok(Said::Defer));
         }
-        let pending = matches!(lock(&self.inner).seams.store.intent(), Ok(Value::Object(_)));
+        let pending = matches!(intent_of(&lock(&self.inner)), Ok(Value::Object(_)));
         if !pending {
             return Some(Ok(Said::Defer));
         }

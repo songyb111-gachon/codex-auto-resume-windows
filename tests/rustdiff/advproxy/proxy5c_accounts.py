@@ -555,6 +555,10 @@ class AutoSwitch(_World):
         self._session = PIPE.session(self)
         if isinstance(store, Profiles):
             directory = store.directory
+        elif store is not None:
+            # seat proxy5c2: a stand-in store of the test's own: its folder is what the look sweeps; what it keeps is
+            # asked of it (`_replaced`'s store.*)
+            directory = getattr(store, "directory", None)
         elif getattr(paths, "home", None) is not None:
             directory = Path(paths.home) / _module("profiles").FOLDER
         else:
@@ -564,7 +568,44 @@ class AutoSwitch(_World):
 
     def _p5c(self, method, *arguments, view=None):
         return PIPE.request(self._session, "p5c", method="autoswitch." + method, code=self._session,
-                            faults=_faults(), view=view, args=[plain(each) for each in arguments])
+                            faults=_faults(), view=view, replaced=self._replaced(),
+                            args=[plain(each) for each in arguments])
+
+    # seat proxy5c2: the methods of this class and the swap functions a test replaced (`patch.object(AutoSwitch,
+    # "waiting", ...)`, `patch.object(swap, "switch", ...)`): car-adv's look asks each of them here by name
+    _METHODS = {"waiting": "waiting", "_why_not": "why_not", "choose": "choose"}
+
+    def _replaced(self):
+        found = [name for attribute, name in self._METHODS.items()
+                 if getattr(getattr(type(self), attribute, None), "__qualname__", None) != "AutoSwitch." + attribute]
+        swap = _module("codex.swap")
+        found += ["swap." + name for name in ("recover", "switch") if not _own(swap, name)]
+        if self._saved is not None and not isinstance(self._saved, Profiles):
+            found += ["store.intent", "store.attempts", "store.note_attempts"]
+        return found
+
+    def _replacement(self, line):
+        method, args = line["method"], list(line.get("args") or [])
+        view = getattr(self, "_looking", None)
+        if method == "waiting":
+            return type(self).waiting(self, view, args[0])
+        if method == "why_not":
+            return type(self)._why_not(self, view, args[0])
+        if method == "choose":
+            return type(self).choose(self, self.store(), args[0])
+        if method == "store.intent":
+            return self.store().intent()
+        if method == "store.attempts":
+            return self.store().attempts()
+        if method == "store.note_attempts":
+            return self.store().note_attempts(args[0])
+        swap = _module("codex.swap")
+        if method == "swap.recover":
+            return swap.recover(self.paths, self.store(), self.home(), read_real=self._read_real, restart=None)
+        if method == "swap.switch":
+            return swap.switch(self.paths, self.store(), self.home(), args[0], restart=None,
+                               read_real=self._read_real, now=args[1])
+        raise AttributeError(method)
 
     def _view_id(self, view):
         number = len(self._views) + 1
@@ -581,6 +622,8 @@ class AutoSwitch(_World):
             found = found(*(line.get("args") or [])) if callable(found) else found
             return {"value": plain(found)}
         name = line["name"]
+        if name == "replaced":
+            return plain(self._replacement(line))
         if name in ("seal", "open", "clock", "lock", "unlock", "sweep", "unwind"):
             return self.store().answer(line)
         if name == "home":
@@ -616,8 +659,21 @@ class AutoSwitch(_World):
         return self._home
 
     def look(self, view, now):
-        self._p5c("look", now, view=self._view_id(view))
+        self._looking = view
+        try:
+            self._p5c("look", now, view=self._view_id(view))
+        finally:
+            self._looking = None
         return None
+
+    def waiting(self, view, now):
+        return self._p5c("waiting", now, view=self._view_id(view))
+
+    def _why_not(self, view, found):
+        return self._p5c("why_not", found, view=self._view_id(view))
+
+    def _not_finished(self, target):
+        self._p5c("not_finished", target)
 
     def settle(self):
         self._p5c("settle")

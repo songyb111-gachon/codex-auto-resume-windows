@@ -205,6 +205,7 @@ GREEN = {
     "test_advanced_usage_switch.py": "proxy5c2 (the port gap: car-adv's usage World `switched` is the product's `_switched_at` over the saved accounts; the pause's `_mark` through code_call)",
     "test_advanced_account_restart.py": "proxy5c2 (MALR's codex_restart(home, read) hand asked through p4b2, its read crossing back as `malr_read`)",
     "test_advanced_account_meters.py": "proxy5c2 (control.autoswitch._READING a view of car-adv's memory; Read usage's read_all asked of the test, car-adv test seam install_read_all)",
+    "test_advanced_autoswitch_security.py": "proxy5c2 (AutoSwitch's waiting, _why_not, choose and swap.recover/switch a test replaced, and a stand-in store's intent and attempts, asked by name: car-adv test seam autoswitch::install_replaced; _not_finished, waiting and _why_not forwarded)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -340,6 +341,8 @@ HANDED_NAMES = {
     # proxy4a2: the reference's exception and record types the forwarders raise and build
     "codex.turns": {"TurnsUnavailable", "Turn"},
     "codex.lineage": {"Child"},
+    # proxy5c2: the saved accounts' exceptions the forwarded Profiles raises are the reference's own classes
+    "profiles": {"Locked", "ProfileError"},
 }
 
 

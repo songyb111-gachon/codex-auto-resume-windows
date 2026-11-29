@@ -1080,6 +1080,55 @@ fn autoswitch_new(session: i64, line: &Value) -> Result<Value, Fault> {
     Ok(Value::Null)
 }
 
+thread_local! {
+    /// The calls of a test's AutoSwitch standing, innermost last: its session and the methods and swap functions the
+    /// test replaced (advproxy `AutoSwitch._replaced`).
+    static REPLACING: RefCell<Vec<(i64, Vec<String>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// What a test replaced on its AutoSwitch's class or in swap, while one of its calls stands.
+struct Replacing;
+
+impl Replacing {
+    fn enter(session: i64, line: &Value) -> Replacing {
+        let names = list(field(line, "replaced"))
+            .iter()
+            .filter_map(|name| word(name).map(str::to_owned))
+            .collect();
+        REPLACING.with(|stack| stack.borrow_mut().push((session, names)));
+        Replacing
+    }
+}
+
+impl Drop for Replacing {
+    fn drop(&mut self) {
+        REPLACING.with(|stack| stack.borrow_mut().pop());
+    }
+}
+
+/// car-adv's test seam `autoswitch::install_replaced`: a name the standing call's test replaced is asked of its
+/// AutoSwitch (`replaced`, with the look's arguments); any other is car-adv's own.
+fn replaced(name: &str, args: &[Value]) -> Option<Result<Value, AuthFault>> {
+    let session = REPLACING.with(|stack| {
+        stack
+            .borrow()
+            .last()
+            .filter(|(_, names)| names.iter().any(|each| each == name))
+            .map(|(session, _)| *session)
+    })?;
+    Some(
+        ask(
+            session,
+            "replaced",
+            vec![
+                ("method", text(name)),
+                ("args", Value::Array(args.to_vec())),
+            ],
+        )
+        .map_err(auth),
+    )
+}
+
 fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
     use car_adv::capabilities::Code;
     let session = integer(field(line, "code"));
@@ -1103,6 +1152,7 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
         session,
         id: field(line, "view").clone(),
     };
+    let _replaced = Replacing::enter(session, line);
     match method {
         "look" => {
             let now = float(&arg(args, 0));
@@ -1148,6 +1198,20 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
                 .map(|found| found.unwrap_or(Value::Null))
                 .map_err(fault)
         }
+        // seat proxy5c2: the reference's methods a test calls or patches by name
+        "not_finished" => {
+            switch.code.borrow().not_finished_now(&arg(args, 0));
+            Ok(Value::Null)
+        }
+        "waiting" => car_adv::engine::autoswitch::waiting(&view, float(&arg(args, 0)))
+            .map(Value::Array)
+            .map_err(fault),
+        "why_not" => switch
+            .code
+            .borrow()
+            .why_not_now(&view, &list(&arg(args, 0)))
+            .map(|found| found.map_or(Value::Null, text))
+            .map_err(fault),
         other => Err(Fault::new("AttributeError", other)),
     }
 }
@@ -1652,6 +1716,7 @@ fn read_all_of(paths: &car_config::Paths) -> Option<Option<String>> {
 pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
     car_adv::control::autoswitch::install_read_all(Box::new(read_all_of));
+    car_adv::engine::autoswitch::install_replaced(Box::new(replaced));
     // the account card's hands asked of the test while its call stands, the bare world's otherwise
     car_adv::surfaces::install_world(card_world());
     // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under
