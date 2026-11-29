@@ -10,7 +10,8 @@ connects nowhere), no courier process, no Credential Manager.
 
     courier.channels  lines, send, test, drain, pair    (car_adv::courier::channels; `mail` is proxy4b4's)
     courier.outbox    enqueue, refusals_today          (car_adv::courier::outbox)
-    courier.__main__  main                             (car_adv::courier::main::main_with; `--serve` refused here)
+    courier.__main__  main                             (car_adv::courier::main::main_with; `--serve` too, seat
+                                                        proxy5b3: the resident's mutex here, `server=` and `rounds`)
 """
 from __future__ import annotations
 
@@ -65,7 +66,7 @@ class _Asker(_courier._Asker):
         from .proxy4b4_courier import _Asker as OpenerAsker
         self.opened = OpenerAsker(opener)
         self.smtp, self.clock, self.sleep, self.seams = smtp, clock, sleep, seams or {}
-        self.server = self.context = self.lock = self.made = None
+        self.server = self.context = self.lock = self.made = self.serving = None
 
     def answer(self, line):
         name = line["name"]
@@ -80,6 +81,13 @@ class _Asker(_courier._Asker):
             return None
         if name in ("runtime", "paused", "lock", "unlock", "work"):
             return self._main(name, line)
+        if name in ("server", "close", "addresses"):
+            # `--serve`'s server factory, the test's (seat proxy5b3): asked with the runtime main made
+            if self.serving is None:
+                from .proxy5b3_resident import ServeAsker
+                self.serving = ServeAsker(None, self.seams.get("server"))
+            self.serving.runtime = self.runtime
+            return self.serving.answer(line)
         if name.startswith("secret.") or name in ("code", "start", "run"):
             return super().answer(line)
         return self.opened.answer(line)
@@ -147,7 +155,10 @@ class _Asker(_courier._Asker):
             return found if isinstance(found, bool) else None
         if name == "lock":
             paths = self._paths(line)
-            made = (seams.get("mutex") or _reference("courier.__main__", "mutex"))(paths)
+            # `--serve` takes the resident's own mutex (seat proxy5b3), as the reference's main does
+            default = _reference("courier.resident", "mutex") if line.get("serve") else _reference("courier.__main__",
+                                                                                                   "mutex")
+            made = (seams.get("mutex") or default)(paths)
             try:
                 made.__enter__()
             except Exception as error:     # noqa: BLE001 - the reference's `except Exception`
@@ -248,8 +259,10 @@ def main(argv=None, **seams) -> int:
     asker = _Asker(secrets, opener=seams.get("opener"), smtp=seams.get("smtp"), clock=seams.get("clock"),
                    sleep=seams.get("sleep"), seams=seams)
     try:
+        rounds = seams.get("rounds")
         return int(_call("courier.main", [str(each) for each in argv], asker=asker,
-                         opener=seams.get("opener") is not None, smtp=seams.get("smtp") is not None))
+                         opener=seams.get("opener") is not None, smtp=seams.get("smtp") is not None,
+                         server=seams.get("server") is not None, rounds=rounds if type(rounds) is int else None))
     finally:
         _close_made(asker, seams)
 

@@ -225,6 +225,11 @@ pub trait World {
     fn replaced_work(&self, _paths: &Paths, _found: &Found) -> Option<Result<i32, ()>> {
         None
     }
+    /// `--serve`'s `rounds` seam (a test's; the product's world answers None: the resident runs until nothing is
+    /// wanted).
+    fn rounds(&self) -> Option<usize> {
+        None
+    }
 }
 
 /// `check()`: every part a round can need is linked into this program; nothing is read or written.
@@ -272,7 +277,7 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
             world.server(),
             world.poller(),
             &sleep,
-            None,
+            world.rounds(),
         ));
     }
     let states = runtime.states()?;

@@ -295,6 +295,8 @@ thread_local! {
     static NOW: Cell<f64> = const { Cell::new(0.0) };
     /// The number the next Roles is kept by.
     static NEXT: Cell<i64> = const { Cell::new(0) };
+    /// What each Roles' factory made last, by the Roles' number (seat proxy5b3, `roles.server`).
+    static MADE: RefCell<HashMap<i64, MadeRecord>> = RefCell::new(HashMap::new());
 }
 
 /// The session's runtime as the courier reads it, with the test's patch of `runtime.states` (a raise) standing.
@@ -354,35 +356,149 @@ impl Served for AskedServed {
     }
 }
 
-/// `Roles(runtime, server=...)`: car-adv's, its server factory the test's (asked), or - none given - a refused one:
-/// the advanced proxy binds no port of this PC for a test that handed no server. No poller is run (a test's runs on
-/// car-adv's own thread, where nothing can be asked).
-fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
+/// What a resident's factory made last (seat proxy5b3): the test's server, by its number on the test's side, or
+/// car-adv's own on this PC's loopback, by its port - what `roles.server` reads.
+#[derive(Clone)]
+pub(crate) enum Made {
+    Asked(Value),
+    Own(i64),
+}
+
+/// The last server a factory made.
+pub(crate) type MadeRecord = std::sync::Arc<std::sync::Mutex<Option<Made>>>;
+
+/// core's control layer for car-adv's own loopback server (seat proxy5b3): nothing of it is asked from a server
+/// thread (only the request's own thread can ask the test), so every read and action refuses - a server a test
+/// started to see it bound, reached and closed.
+struct NoLayer;
+
+impl car_adv::control::remote::Layer for NoLayer {
+    fn pending_rows(&self) -> Result<Vec<Value>, car_adv::control::remote::Failed> {
+        Err(car_adv::control::remote::Failed::Raised(
+            "RuntimeError".into(),
+        ))
+    }
+    fn status_document(&self, _now: f64) -> Result<Value, car_adv::control::remote::Failed> {
+        Err(car_adv::control::remote::Failed::Raised(
+            "RuntimeError".into(),
+        ))
+    }
+    fn set_enabled(&self, _enabled: bool) -> Result<Value, car_adv::control::remote::Failed> {
+        Err(car_adv::control::remote::Failed::Raised(
+            "RuntimeError".into(),
+        ))
+    }
+    fn cancel_interruption(
+        &self,
+        _id: &Value,
+        _actor: &str,
+    ) -> Result<Value, car_adv::control::remote::Failed> {
+        Err(car_adv::control::remote::Failed::Raised(
+            "RuntimeError".into(),
+        ))
+    }
+    fn release_hold(
+        &self,
+        _id: &Value,
+        _thread: &Value,
+        _actor: &str,
+    ) -> Result<Value, car_adv::control::remote::Failed> {
+        Err(car_adv::control::remote::Failed::Raised(
+            "RuntimeError".into(),
+        ))
+    }
+    fn watcher_running(&self) -> Option<bool> {
+        None
+    }
+}
+
+/// No secret is kept for car-adv's own loopback server: the token reads as none (never Credential Manager).
+struct NoSecrets;
+
+impl car_platform::credman::Backend for NoSecrets {
+    fn read(&self, _target: &str) -> Result<Option<String>, car_platform::credman::CredError> {
+        Ok(None)
+    }
+    fn write(&self, _target: &str, _secret: &str) -> Result<(), car_platform::credman::CredError> {
+        Err(car_platform::credman::CredError("advproxy keeps no secret"))
+    }
+    fn delete(&self, _target: &str) -> Result<bool, car_platform::credman::CredError> {
+        Ok(false)
+    }
+}
+
+/// The resident's server factory (seat proxy5b3, for `Roles`, `serve` and `courier.main --serve`): the test's `server=`
+/// asked where it handed one; else car-adv's own `api::start_on` - on 127.0.0.1 alone, at the port the test's runtime
+/// chose (as the reference's `api.start` binds it); one asked for every network (`lan`) is refused: the advanced proxy
+/// binds nothing of this PC beyond its loopback.
+pub(crate) fn server_factory(
+    asker: Value,
+    given: bool,
+    record: MadeRecord,
+) -> car_adv::courier::resident::ServerFactory {
+    std::sync::Arc::new(move |runtime: &SharedRuntime, port: i64, lan: bool| {
+        if !given {
+            if lan {
+                return Err(());
+            }
+            let service = car_adv::courier::api::Service {
+                runtime: runtime.clone(),
+                port,
+                lan: false,
+                layer: std::sync::Arc::new(NoLayer),
+                backend: std::sync::Arc::new(NoSecrets),
+                clock: std::sync::Arc::new(|| {
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map_or(0.0, |since| since.as_secs_f64())
+                }),
+                page: std::sync::Arc::new(|| Err(())),
+            };
+            let running =
+                car_adv::courier::api::start_on(service, [127, 0, 0, 1], port).map_err(|_| ())?;
+            *record
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Made::Own(running.port));
+            return Ok(Box::new(running) as Box<dyn Served>);
+        }
+        let number = asked(
+            &asker,
+            "server",
+            vec![("port", Value::from(port)), ("lan", Value::Bool(lan))],
+        )
+        .map_err(|_| ())?;
+        *record
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Made::Asked(number.clone()));
+        Ok(Box::new(AskedServed {
+            asker: asker.clone(),
+            number,
+        }) as Box<dyn Served>)
+    })
+}
+
+/// The session's runtime as the resident reads it (the test's patch of `runtime.states` standing).
+fn courier_runtime(line: &Value) -> Result<SharedRuntime, crate::Fault> {
     let shared = match &crate::session(line)?.kind {
         crate::Kind::Runtime(shared) => shared.clone(),
         crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
     };
-    let runtime: SharedRuntime = std::sync::Arc::new(AskedRuntime {
+    Ok(std::sync::Arc::new(AskedRuntime {
         inner: SharedAdapter::new(shared),
-    });
-    let asker = field(line, "asker").clone();
-    let given = flag(line, "server");
-    let server: car_adv::courier::resident::ServerFactory =
-        std::sync::Arc::new(move |_runtime: &SharedRuntime, port: i64, lan: bool| {
-            if !given {
-                return Err(());
-            }
-            let number = asked(
-                &asker,
-                "server",
-                vec![("port", Value::from(port)), ("lan", Value::Bool(lan))],
-            )
-            .map_err(|_| ())?;
-            Ok(Box::new(AskedServed {
-                asker: asker.clone(),
-                number,
-            }) as Box<dyn Served>)
-        });
+    }))
+}
+
+/// `Roles(runtime, server=...)`: car-adv's, its server factory the test's (asked), or - none given - car-adv's own
+/// on this PC's loopback (`server_factory`, seat proxy5b3; refused before it). No poller is run (a test's runs on
+/// car-adv's own thread, where nothing can be asked).
+fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
+    let runtime = courier_runtime(line)?;
+    let record = MadeRecord::default();
+    let server = server_factory(
+        field(line, "asker").clone(),
+        flag(line, "server"),
+        record.clone(),
+    );
     let poller: car_adv::courier::resident::Poller =
         std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
     let mut roles = Roles::new(runtime, server, poller);
@@ -392,7 +508,61 @@ fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
         next.get()
     });
     ROLES.with(|all| all.borrow_mut().insert(number, roles));
+    MADE.with(|all| all.borrow_mut().insert(number, record));
     Ok(Value::from(number))
+}
+
+/// `roles.server` (seat proxy5b3): None while nothing is served; else `{"asked": n}` (the test's) or `{"port": p}`
+/// (car-adv's own on loopback).
+fn roles_server(line: &Value) -> Result<Value, crate::Fault> {
+    let number = match field(line, "roles") {
+        Value::Int(number) => number.as_i64().unwrap_or(0),
+        _ => 0,
+    };
+    let serving = ROLES
+        .with(|all| {
+            all.borrow()
+                .get(&number)
+                .map(|roles| roles.server().is_some())
+        })
+        .ok_or_else(|| crate::Fault::new("RuntimeError", "no such roles"))?;
+    if !serving {
+        return Ok(Value::Null);
+    }
+    let made = MADE.with(|all| {
+        all.borrow().get(&number).and_then(|record| {
+            record
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone()
+        })
+    });
+    Ok(match made {
+        Some(Made::Asked(found)) => crate::object([("asked", found)]),
+        Some(Made::Own(port)) => crate::object([("port", Value::from(port))]),
+        None => Value::Null,
+    })
+}
+
+/// `resident.serve(runtime, server=, sleep=, rounds=)` (seat proxy5b3): car-adv's `serve` over the session's runtime,
+/// the factory as `Roles`', the test's `sleep` asked (none: `time.sleep` on the test's side, as the reference's), its
+/// `rounds`. A test's poller is refused on the test's side.
+fn resident_serve(line: &Value) -> Result<Value, crate::Fault> {
+    let runtime = courier_runtime(line)?;
+    let asker = field(line, "asker").clone();
+    let server = server_factory(asker.clone(), flag(line, "server"), MadeRecord::default());
+    let poller: car_adv::courier::resident::Poller =
+        std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
+    let sleep = |seconds: f64| {
+        let _ = asked(&asker, "sleep", vec![("seconds", Value::Float(seconds))]);
+    };
+    let rounds = match field(line, "rounds") {
+        Value::Int(found) => found.as_i64().and_then(|found| usize::try_from(found).ok()),
+        _ => None,
+    };
+    Ok(Value::from(i64::from(car_adv::courier::resident::serve(
+        runtime, server, poller, &sleep, rounds,
+    ))))
 }
 
 /// `roles.follow()`, with the test's `_clock()` and its patch of `runtime.states` standing for this request.
@@ -418,6 +588,8 @@ pub fn call(line: &Value) -> Result<Value, crate::Fault> {
         "runtime.run_measurement" => run_measurement(line),
         "resident.roles" => roles_new(line),
         "resident.follow" => roles_follow(line),
+        "resident.server" => roles_server(line),
+        "resident.serve" => resident_serve(line),
         other => Err(crate::Fault::new("AttributeError", other)),
     }
 }

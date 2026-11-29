@@ -3,8 +3,14 @@ examples/advserve/ops_proxy4b3.rs): car-adv's `courier::resident::Roles` over th
 factory asked back here (each server it makes kept here, its `close` and `addresses` asked), the test's `_clock` read
 for each `follow`, and a test's patch of `runtime.states` with a raise standing for that `follow`.
 
-Withheld: a Roles a test hands no server is refused every server (the advanced proxy binds no port of this PC for it);
-a test's poller is not run (it would run on car-adv's own thread, where nothing can be asked) - NotImplementedError.
+A Roles a test hands no server runs car-adv's own (seat proxy5b3; refused before): `api::start_on` on 127.0.0.1 alone,
+at the port the test's runtime chose, as the reference's `api.start` binds it - one asked for every network is refused,
+nothing beyond this PC's loopback is bound. `roles.server` is the server it runs now: the test's own object, or for
+car-adv's an `api.Running` of the reference's class whose `server.server_address` says where it is bound (it is no
+handle: car-adv's server is closed by `follow` and `close`, as the reference's is).
+
+Withheld: a test's poller is not run (it would run on car-adv's own thread, where nothing can be asked) -
+NotImplementedError.
 """
 from __future__ import annotations
 
@@ -34,6 +40,17 @@ class Roles:
         self._roles = PIPE.request(runtime._session, "p4b3", method="resident.roles", asker=self._asker,
                                    server=server is not None)
 
+    @property
+    def server(self):
+        """What it serves now (seat proxy5b3): the test's server, car-adv's own as an `api.Running` view, or None."""
+        found = PIPE.request(self.runtime._session, "p4b3", method="resident.server", roles=self._roles,
+                             asker=self._asker)
+        if found is None:
+            return None
+        if "asked" in found:
+            return self._made[found["asked"]]
+        return own_running(found["port"])
+
     def follow(self) -> bool:
         return bool(PIPE.request(self.runtime._session, "p4b3", method="resident.follow", roles=self._roles,
                                  asker=self._asker, now=float(self._clock()),
@@ -60,3 +77,20 @@ class Roles:
 
     def raised(self, reply):
         return RuntimeError(reply.get("raised"))
+
+
+class _Bound:
+    """`Running.server` of car-adv's own server: where it is bound."""
+
+    def __init__(self, port):
+        self.server_address = ("127.0.0.1", port)
+
+
+def own_running(port):
+    """car-adv's own loopback server as the reference's `api.Running` reads (`isinstance`, `.server.server_address`,
+    `.port`, `.addresses`), made without its `__init__` (which would start a thread of this process)."""
+    import importlib
+    api = importlib.import_module("codex_auto_resume_advanced.courier.api")
+    made = object.__new__(api.Running)
+    made.server, made.thread, made.addresses = _Bound(port), None, []
+    return made

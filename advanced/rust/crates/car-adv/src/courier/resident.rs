@@ -277,6 +277,11 @@ impl Roles {
         self.counted(TELEGRAM, "stopped");
     }
 
+    /// `roles.server`: the server it runs now, if any.
+    pub fn server(&self) -> Option<&dyn Served> {
+        self.server.as_deref()
+    }
+
     /// `close()`.
     pub fn close(&mut self) {
         if self.server.is_some() {

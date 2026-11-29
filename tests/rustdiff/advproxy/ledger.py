@@ -200,6 +200,8 @@ GREEN = {
     "test_advanced_push_events.py": "proxy5b2 (the runtime's push_notices ASKED: code._paused/_launch asked; event_of, picked, bit car-adv's)",
     "test_advanced_keep_on_default.py": "proxy5b2 (the arming through RequireCase, car-adv's; courier.api and courier.telegram read for two constants alone, ROUTES and COMMANDS - data)",
     "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the bundled runtime's run-private copy whose ._pth names the lane's folders, INSTALLED - proxy5b3: its child finds the edition by PYTHONPATH)",
+    # proxy5b3 (bundled 3.14.10)
+    "test_advanced_resident.py": "proxy5b3 (courier.resident's serve and Roles car-adv's: the test's server asked, none handed car-adv's own on 127.0.0.1 alone - roles.server an api.Running view; courier.main --serve under the resident's mutex of the test's side, server= and rounds; INSTALLED for its child)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -327,6 +329,7 @@ NO_CODE = {
 # (`--reference-python system` or a path) honours PYTHONPATH and runs these as it is.
 INSTALLED = {
     "test_advanced_network_off.py": "its first test's child imports the edition through PYTHONPATH",
+    "test_advanced_resident.py": "NothingWhileOffTests' second test's child imports the edition through PYTHONPATH",
 }
 
 

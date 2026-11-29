@@ -13,6 +13,7 @@ The runtime's own local_api and telegram_remote codes ask the same of the test's
 (seams `p5b3_running`, `p5b3_launch`, registered in worlds.SEAMS below).
 
     engine.remote     setup_time, starts, stopped, Resident        (car_adv::engine::remote)
+    courier.resident  serve                                       (seat proxy5b3: car_adv::courier::resident::serve)
 """
 from __future__ import annotations
 
@@ -238,6 +239,53 @@ def _code_point(point):
         number = runtime._view_id(view)
         return runtime._said(runtime._call("code_call", code.capability, point, [], view=number), number)
     return method
+
+
+# ------------------------------------------------------------------ courier.resident.serve (seat proxy5b3)
+
+class ServeAsker:
+    """The test's side of a resident's life (`serve`, `courier.main --serve`): its server factory, the servers it made
+    (each `close` and `addresses` asked), its `sleep`."""
+
+    def __init__(self, runtime=None, server=None, sleep=None):
+        self.runtime, self.factory, self.sleep, self.made = runtime, server, sleep, {}
+
+    def answer(self, line):
+        name = line["name"]
+        if name == "sleep":
+            import time
+            (self.sleep or time.sleep)(line["seconds"])
+            return None
+        try:
+            if name == "server":
+                made = self.factory(self.runtime, line["port"], line["lan"])
+                number = len(self.made) + 1
+                self.made[number] = made
+                return {"value": number}
+            found = self.made[line["object"]]
+            if name == "close":
+                found.close()
+                return {"value": None}
+            if name == "addresses":
+                return {"value": plain(list(getattr(found, "addresses", None) or ()))}
+        except Exception as error:     # noqa: BLE001 - the test's raise, said to car-adv by class
+            return {"raised": type(error).__name__}
+        raise KeyError(name)
+
+    def raised(self, reply):
+        return RuntimeError(reply.get("raised"))
+
+
+def resident_serve(runtime, *, server=None, poller=None, sleep=None, rounds=None) -> int:
+    """car-adv's `serve` over the test's runtime: its server factory asked (none: car-adv's own on loopback, as Roles'),
+    its sleep asked, `rounds` as handed. A test's poller is not run (proxy4b3_resident.Roles)."""
+    if poller is not None:
+        raise NotImplementedError("advproxy: a test's poller runs on car-adv's own thread (proxy4b3_resident)")
+    asker = ServeAsker(runtime, server, sleep)
+    number = PIPE.session(asker)
+    return int(PIPE.request(runtime._session, "p4b3", method="resident.serve", asker=number,
+                            server=server is not None,
+                            rounds=rounds if type(rounds) is int else None))
 
 
 def _register():

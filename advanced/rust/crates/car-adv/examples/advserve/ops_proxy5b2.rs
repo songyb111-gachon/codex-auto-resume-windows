@@ -7,7 +7,8 @@
 //! * its smtplib stand-in (`smtp=`) - asked at the session's level (car-adv's `smtp::replaced`: connect, STARTTLS,
 //!   sign-in, the message, QUIT), the message car-adv flattened; none handed: a wire that connects nowhere;
 //! * `courier.main`'s seams - the runtime its factory makes (a runtime of this proxy's, by its session), the mutex,
-//!   `paused`, `clock`, `sleep`; `--serve` is refused here (its resident roles are seat-later's).
+//!   `paused`, `clock`, `sleep`; for `--serve` (seat proxy5b3) the resident's mutex of the test's side, its
+//!   `server=` asked (none: car-adv's own on loopback, ops_proxy4b3's `server_factory`) and its `rounds`.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -353,6 +354,13 @@ pub fn call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> 
                 opener,
                 catalogs,
                 local,
+                server: matches!(field(line, "server"), Value::Bool(true)),
+                rounds: match field(line, "rounds") {
+                    Value::Int(found) => {
+                        found.as_i64().and_then(|found| usize::try_from(found).ok())
+                    }
+                    _ => None,
+                },
             };
             Ok(with_smtp(line, || {
                 ok(Value::from(i64::from(car_adv::courier::main::main_with(
@@ -372,6 +380,9 @@ struct AskedWorld {
     opener: Arc<dyn Opener>,
     catalogs: car_adv::statement::Catalogs,
     local: car_platform::localclock::Crt,
+    /// `--serve`: whether the test handed `server=` (seat proxy5b3), and its `rounds`.
+    server: bool,
+    rounds: Option<usize>,
 }
 
 /// The mutex the test's seam made, entered: its `__exit__` asked when the round ends.
@@ -442,7 +453,11 @@ impl car_adv::courier::main::World for AskedWorld {
     }
 
     fn server(&self) -> car_adv::courier::resident::ServerFactory {
-        Arc::new(|_, _, _| Err(()))
+        crate::ops_proxy4b3::server_factory(self.asker.clone(), self.server, Default::default())
+    }
+
+    fn rounds(&self) -> Option<usize> {
+        self.rounds
     }
 
     fn poller(&self) -> car_adv::courier::resident::Poller {
@@ -454,10 +469,11 @@ impl car_adv::courier::main::World for AskedWorld {
         paths: &car_config::Paths,
         serve: bool,
     ) -> Result<Box<dyn std::any::Any>, &'static str> {
-        if serve {
-            return Err("refused");
-        }
-        match ask(&self.asker, "lock", vec![("home", text(&paths.home))]) {
+        match ask(
+            &self.asker,
+            "lock",
+            vec![("home", text(&paths.home)), ("serve", Value::Bool(serve))],
+        ) {
             Ok(found) => match word(&found) {
                 Some("mutex_busy") => Err("mutex_busy"),
                 Some(_) => Err("refused"),
