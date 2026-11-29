@@ -563,11 +563,19 @@ fn open(line: &Value) -> Result<Value, Fault> {
                             // a test's patch of the reference class's hook raises here too (hooked.rs)
                             return hooked::wrap(&definition.id, made);
                         }
-                        let answer = wire::ask(
+                        // A test's `make` that raised: its class (and the class it came from) said to car-adv's
+                        // runtime, which lets it out of `_code_of` and names it in the log (S7.3d2's make_raised),
+                        // as the reference's `definition.make(paths)` raising does - never a TypeError of no code.
+                        let answer = match wire::ask(
                             "make",
                             vec![("session", int(id)), ("capability", text(&definition.id))],
-                        )
-                        .ok()?;
+                        ) {
+                            Ok(answer) => answer,
+                            Err(raised) => {
+                                car_adv::runtime::make_raised(raised);
+                                return None;
+                            }
+                        };
                         if matches!(answer, Value::Null) {
                             return None;
                         }
