@@ -12,6 +12,12 @@
 //! **Nothing of this PC's is reached**: with no such request standing, the world's `measuring` is a runtime given no
 //! seam whose live builders all refuse (the backend raises AdapterError, as the reference's discovery under refguard
 //! does), so a bridge command answers STATE_UNAVAILABLE as with the bare world.
+//!
+//! * `autocheck.probe` - `autocheck.probe_engine(exe)` (MAUTO's), car-adv's on a scratch home car-adv makes and removes,
+//!   with the engine stood in for by the test's own hands, asked ([`AskedHands`], car-adv's test seam
+//!   `autocheck::stand_in`): the signature's answer, core's engine check and each child. **Nothing is started here**:
+//!   an engine check or a child the test did not replace is refused on its side (the engine not accepted; a child that
+//!   could not start), and the machine the probe reads is one with nothing on it ([`Nothing`]).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -230,7 +236,131 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             let args = crate::list(field(line, "args"));
             crate::runtime_call(&session, &shared, "surface", &args, &Map::new(), line)
         }
+        "autocheck.probe" => {
+            let exe = word(field(line, "exe")).ok_or_else(|| Fault::class("TypeError"))?;
+            let _standing = car_adv::autocheck::stand_in(std::rc::Rc::new(AskedHands {
+                asker: field(line, "asker").clone(),
+            }));
+            let world = car_adv::autocheck::World {
+                system: Arc::new(Nothing),
+                product_version: word(field(line, "product_version"))
+                    .unwrap_or("0.0.0")
+                    .to_owned(),
+            };
+            Ok(car_adv::autocheck::probe_engine(&world, exe))
+        }
         other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ autocheck.probe_engine's engine, asked
+
+/// The test's stand-ins for the probe's engine (advproxy `proxy5d2_autocheck._ProbeAsker`).
+struct AskedHands {
+    asker: Value,
+}
+
+/// A raise of the test's, as the probe meets it (its `except Exception` catches every class alike).
+const RAISED: &str = "Exception";
+
+impl car_adv::autocheck::Hands for AskedHands {
+    fn official(&self, exe: &str) -> Option<bool> {
+        match asked(&self.asker, "official", vec![("exe", text(exe))]) {
+            Ok(Value::Bool(official)) => Some(official),
+            _ => None,
+        }
+    }
+    fn compatible(&self, backend: &car_codex::transport::Backend) -> Result<Value, &'static str> {
+        asked(
+            &self.asker,
+            "compatible",
+            vec![
+                ("home", text(&backend.codex_home)),
+                ("exe", text(&backend.codex_exe)),
+            ],
+        )
+        .map_err(|_| RAISED)
+    }
+    fn child(
+        &self,
+        argv: &[String],
+        cwd: &std::path::Path,
+        env: &[(std::ffi::OsString, std::ffi::OsString)],
+        keep: bool,
+    ) -> Result<Option<(bool, String)>, &'static str> {
+        let env = env
+            .iter()
+            .map(|(name, value)| {
+                Value::Array(vec![
+                    text(&name.to_string_lossy()),
+                    text(&value.to_string_lossy()),
+                ])
+            })
+            .collect();
+        let found = asked(
+            &self.asker,
+            "child",
+            vec![
+                (
+                    "argv",
+                    Value::Array(argv.iter().map(|each| text(each)).collect()),
+                ),
+                ("cwd", text(&cwd.to_string_lossy())),
+                ("env", Value::Array(env)),
+                ("keep", Value::Bool(keep)),
+            ],
+        )
+        .map_err(|_| RAISED)?;
+        Ok(match found {
+            Value::Array(pair) => match (pair.first(), pair.get(1)) {
+                (Some(Value::Bool(passed)), Some(Value::Str(printed))) => {
+                    Some((*passed, printed.as_str().unwrap_or_default().to_owned()))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+    }
+}
+
+/// A machine with nothing on it: no environment, no process, no package, no signer (refused.rs's `Empty`).
+#[derive(Debug)]
+struct Nothing;
+
+impl car_codex::system::System for Nothing {
+    fn env(&self, _name: &str) -> Option<String> {
+        None
+    }
+    fn processes_named(
+        &self,
+        _names: &[&str],
+        _families: &[&str],
+    ) -> car_codex::errors::Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn resource_users(&self, _paths: &[String]) -> car_codex::errors::Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn process_identity(&self, _pid: &Value) -> car_codex::errors::Result<Value> {
+        Ok(Value::Null)
+    }
+    fn signer(&self, _path: &str) -> Result<String, Option<&'static str>> {
+        Err(None)
+    }
+    fn own_pid(&self) -> i64 {
+        1
+    }
+    fn monotonic(&self) -> f64 {
+        0.0
+    }
+    fn resolve(&self, text: &str) -> Option<String> {
+        Some(text.to_owned())
+    }
+    fn restart_manager_available(&self) -> bool {
+        false
+    }
+    fn package_roots(&self, _family: &str) -> car_codex::errors::Result<Vec<String>> {
+        Ok(Vec::new())
     }
 }
 
