@@ -59,6 +59,28 @@ fn hold() -> std::sync::MutexGuard<'static, Held> {
     HOLD.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// **Test seam** (seat proxy5c2; the product installs none): what Read usage's job ends with where a harness's test
+/// replaced the reference's `read_all` - asked where the job is made, on the request's thread; None runs car-adv's own
+/// [`read_all`] on the job's thread as ever. `Some(state)` is the state the job then keeps (`None` within: no word).
+pub type ReadAllOf = Box<dyn Fn(&Paths) -> Option<Option<String>> + Send + Sync>;
+
+static READ_ALL_OF: std::sync::OnceLock<ReadAllOf> = std::sync::OnceLock::new();
+
+/// Install the test seam [`ReadAllOf`], once (advserve).
+pub fn install_read_all(hook: ReadAllOf) {
+    let _ = READ_ALL_OF.set(hook);
+}
+
+/// **Test seam** (seat proxy5c2): `_READING.get(home)` as it stands - the reference's module memory a test reads.
+pub fn reading_of(home: &Path) -> Option<Reading> {
+    hold().reading.get(home).cloned()
+}
+
+/// **Test seam** (seat proxy5c2): `_READING.pop(home, None)`.
+pub fn forget_reading(home: &Path) -> Option<Reading> {
+    hold().reading.remove(home)
+}
+
 fn home_of(runtime: &Runtime) -> PathBuf {
     PathBuf::from(&runtime.paths.home)
 }
@@ -425,15 +447,25 @@ pub fn read(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
     let paths = runtime.paths.clone();
     let world = crate::surfaces::world();
     let reading_home = home.clone();
+    let handed = READ_ALL_OF.get().and_then(|hook| hook(&paths));
     let job = Box::new(move || {
-        let store = saved(&paths);
-        let read_real = || (world.account_read)(&paths);
-        let run = |store: &Profiles, profile_id: &str, now: i64| {
-            (world.accounts_read_one)(&paths, store, profile_id, now)
+        let ended = match handed {
+            Some(ended) => ended,
+            None => {
+                let store = saved(&paths);
+                let read_real = || (world.account_read)(&paths);
+                let run = |store: &Profiles, profile_id: &str, now: i64| {
+                    (world.accounts_read_one)(&paths, store, profile_id, now)
+                };
+                Some(
+                    read_all(&store, &reading_home, &run, &read_real, &wall)
+                        .unwrap_or(UNKNOWN)
+                        .to_owned(),
+                )
+            }
         };
-        let ended = read_all(&store, &reading_home, &run, &read_real, &wall).unwrap_or(UNKNOWN);
         if let Some(reading) = hold().reading.get_mut(&reading_home) {
-            reading.state = Some(ended.to_owned());
+            reading.state = ended;
         }
     });
     if !(crate::surfaces::world().spawn)(job) {

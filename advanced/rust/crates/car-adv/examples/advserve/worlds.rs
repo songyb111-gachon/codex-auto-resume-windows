@@ -427,7 +427,9 @@ pub fn refusing() -> usage::World {
         backend: Arc::new(|_: &Paths| Err(Raised::new("AdapterError"))),
         open: Arc::new(|_: &Paths, _: &str| Err(SessionError::Adapter("backend_unavailable"))),
         keys: Arc::new(String::new),
-        switched: Arc::new(|_: &Paths| None),
+        // car-adv's own `_switched_at` over the saved accounts of a home of the run's temp tree (proxy5c2); none read
+        // elsewhere
+        switched: Arc::new(crate::ops_proxy5c::switched_at),
         ipc: Arc::new(Refuse),
     }
 }

@@ -49,10 +49,19 @@ fn ask_serving(
     fields: Vec<(&str, Value)>,
     serve: &mut dyn FnMut(&Value) -> Option<Value>,
 ) -> Result<Value, Raised> {
+    let mut all = vec![("session", int(session)), ("name", text(name))];
+    all.extend(fields);
+    ask_serving_as("p5c", all, serve)
+}
+
+/// [`ask_serving`] for an ask of any kind (`{"ask": kind, ...fields}`): proxy5c2's MALR restart asks as `p4b2`.
+pub fn ask_serving_as(
+    kind: &str,
+    fields: Vec<(&str, Value)>,
+    serve: &mut dyn FnMut(&Value) -> Option<Value>,
+) -> Result<Value, Raised> {
     let mut map = Map::new();
-    map.insert(Str::new("ask"), text("p5c"));
-    map.insert(Str::new("session"), int(session));
-    map.insert(Str::new("name"), text(name));
+    map.insert(Str::new("ask"), text(kind));
     for (key, value) in fields {
         map.insert(Str::new(key), value);
     }
@@ -1277,6 +1286,26 @@ fn card_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
                 .collect::<Result<Vec<Map>, Fault>>()?;
             Ok(car_adv::control::autoswitch::in_use(&rows))
         }
+        // seat proxy5c2: `_READING.get(home)` / `_READING.pop(home, None)`, car-adv's memory (test seams)
+        "reading" | "forget_reading" => {
+            let home = PathBuf::from(word(&arg(args, 0)).unwrap_or_default());
+            let found = if method == "reading" {
+                car_adv::control::autoswitch::reading_of(&home)
+            } else {
+                car_adv::control::autoswitch::forget_reading(&home)
+            };
+            Ok(found.map_or(Value::Null, |reading| {
+                object([
+                    ("state", reading.state.as_deref().map_or(Value::Null, text)),
+                    ("done", int(reading.done)),
+                    ("of", reading.of.map_or(Value::Null, int)),
+                    (
+                        "failed",
+                        Value::Array(reading.failed.iter().map(|each| text(each)).collect()),
+                    ),
+                ])
+            }))
+        }
         other => Err(Fault::new("AttributeError", other)),
     }
 }
@@ -1586,9 +1615,43 @@ fn replace_fault() -> Option<std::io::Error> {
     })
 }
 
+/// The usage world's `switched` here (worlds::refusing): car-adv's own `_switched_at(paths)` - the saved accounts of
+/// `paths.home` through the product's host, sealed with the stand-in - for a home of the run's temp tree and none of
+/// this PC's real homes; None (nothing read) for any other.
+pub fn switched_at(paths: &car_config::Paths) -> Option<f64> {
+    crate::ops_proxy4b2::admit(
+        &text(&paths.home),
+        &std::env::temp_dir(),
+        &crate::ops_proxy4b2::real_homes(),
+    )
+    .ok()?;
+    car_adv::engine::usage::switched_at(paths)
+}
+
+/// Read usage's `read_all` as the test has it (seat proxy5c2, car-adv's test seam `install_read_all`): the request's
+/// runtime asked (worlds seam `p5c_read_all`); unpatched, no request, or not asked: None - car-adv's own.
+fn read_all_of(paths: &car_config::Paths) -> Option<Option<String>> {
+    let session = crate::ops_proxy4b::current()?;
+    let found = wire::ask(
+        "world",
+        vec![
+            ("session", session),
+            ("capability", text(car_adv::control::autoswitch::CAPABILITY)),
+            ("seam", text("p5c_read_all")),
+            ("args", Value::Array(vec![text(&paths.home)])),
+        ],
+    )
+    .ok()?;
+    match field(&found, "patched") {
+        Value::Bool(true) => Some(word(field(&found, "ended")).map(str::to_owned)),
+        _ => None,
+    }
+}
+
 /// What advserve installs at its start (main).
 pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
+    car_adv::control::autoswitch::install_read_all(Box::new(read_all_of));
     // the account card's hands asked of the test while its call stands, the bare world's otherwise
     car_adv::surfaces::install_world(card_world());
     // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under

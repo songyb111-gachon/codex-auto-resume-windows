@@ -6,9 +6,9 @@ record's `recorded_at`, and the module's timing constants as the test patched th
 Restart Manager's lock holders, the process inventory) are the reference's functions as the test stands, asked only on
 a scratch path; a backend's Codex home outside the scratch tree is refused before anything runs.
 
-Not forwarded (they stay the reference's): `complete`, the private helpers a test calls by name (one it patches is
-asked back: proxy4b3_helpers), and the `codex_restart` hand (MALR: its `read` callback would have to cross back into
-car-adv while the hand runs).
+Not forwarded (they stay the reference's): `complete` and the private helpers a test calls by name (one it patches is
+asked back: proxy4b3_helpers). The `codex_restart` hand (MALR) is asked as `restart` (seat proxy5c2): its `read`
+callback crosses back into car-adv as the nested call `p4b2` `malr_read` with the ask's token, served by the asking frame.
 """
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ class _Asker:
         self.cli, self.ipc, self.hands = cli, ipc, hands
         self.objects, self.entered = {}, {}
         self.thrown = {}
+        self.number = None
 
     # -------------------------------------------------- the answers
     def answer(self, line):
@@ -122,6 +123,15 @@ class _Asker:
             args = [Path(args[0]) if isinstance(args[0], str) else args[0],
                     tuple(args[1]) if isinstance(args[1], list) else args[1]]
         return self.hands[name](*args)
+
+    def _restart(self, line):
+        # seat proxy5c2: MALR's `ctx._hand("codex_restart", getattr(ctx.backend, "codex_home", None), read)`; `read()` is
+        # car-adv's probe read, asked back with this ask's token
+        number, token = self.number, line["token"]
+
+        def read():
+            return PIPE.request(number, "p4b2", method="malr_read", token=token)
+        return self.hands["codex_restart"](getattr(self.backend, "codex_home", None), read)
 
     def _app_identity(self, line):
         return self.backend.app_identity()
@@ -225,6 +235,7 @@ def measure_run(measurement, *, session_factory=None, launcher=None, backend=Non
         windows = "%d.%d.%d" % (running.major, running.minor, running.build)
     asker = _Asker(clock, session_factory, launcher, backend, cli, ipc, hands)
     number = PIPE.session(asker)
+    asker.number = number
     timing = {field: getattr(module, name) for field, name in TIMING.items() if hasattr(module, name)}
     found = PIPE.request(
         number, "p4b2", method="measure.run", asker=number, measurement=str(measurement),
@@ -234,6 +245,7 @@ def measure_run(measurement, *, session_factory=None, launcher=None, backend=Non
         launcher=launcher is not None, ipc=ipc is not None, cli=cli is not None,
         hands=[name for name, hand in hands.items() if isinstance(name, str) and callable(hand)
                and name != "codex_restart"],
+        restart_hand=callable(hands.get("codex_restart")),
         backend=_backend(backend), versions=plain(dict(versions)) if versions else None,
         directory=str(directory), thread=plain(thread), thread_given=thread is not None,
         may_spend=bool(may_spend), timing=timing,

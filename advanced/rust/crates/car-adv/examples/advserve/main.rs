@@ -878,6 +878,13 @@ fn runtime_call(
                         .with(|inner| inner.core.holding())
                         .map(Value::Bool)
                         .map_err(|raised| Fault::class(&raised.class)),
+                    // seat proxy5c2: the pause's P8 `_mark()` as a test calls it on the code
+                    "_mark" => Ok(Value::Array(
+                        stop.with(|inner| inner.core.mark())
+                            .into_iter()
+                            .map(Value::Object)
+                            .collect(),
+                    )),
                     other => Err(Fault::new("AttributeError", other)),
                 }
             })

@@ -104,7 +104,7 @@ MODULES = {
     'control.analytics': _row('S7.3a', forwards={'view': 's73a.analytics_view', 'save_csv': 's73a.analytics_save_csv'},
         note="a card function a test calls by name is asked as its bridge command (s73a.py); one handed a seam of the test's own is the reference's"),
     'control.autoswitch': _row('S7.3a', forwards={'view': 's73a.accounts_view', 'save': 's73a.accounts_save', 'delete': 's73a.accounts_delete',
-                                                  '_in_use': 'proxy5c_accounts.card_in_use'},
+                                                  '_in_use': 'proxy5c_accounts.card_in_use', '_READING': 'proxy5c_accounts.READING_VIEW'},
         note="a card function a test calls by name is asked as its bridge command (s73a.py); one handed a seam of the test's own is the reference's"),
     'control.chat': _row('S7.3a', forwards={'limit_full': 'proxy4b_cards.chat_limit_full'},
         note="proxy4b: `limit_full` is car-adv's (advserve `p4b`)"),

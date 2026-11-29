@@ -748,6 +748,60 @@ def card_in_use(rows):
     return _call("card.in_use", rows)
 
 
+class _ReadingView(dict):
+    """`control.autoswitch._READING` (seat proxy5c2): Read usage's memory per installation home. What the reference's
+    own `read` keeps (a test that hands its own store or start) is kept here as the reference keeps it; a home it never
+    read is car-adv's - the bridge's `advanced-accounts-read` reads and its job ends there (advserve `p5c`
+    card.reading, car-adv's test seam `reading_of`). `pop` lets go of both."""
+
+    def _rust(self, home):
+        return _call("card.reading", str(home))
+
+    def __getitem__(self, home):
+        if dict.__contains__(self, home):
+            return dict.__getitem__(self, home)
+        found = self._rust(home)
+        if found is None:
+            raise KeyError(home)
+        return found
+
+    def get(self, home, default=None):
+        try:
+            return self[home]
+        except KeyError:
+            return default
+
+    def __contains__(self, home):
+        return dict.__contains__(self, home) or self._rust(home) is not None
+
+    def pop(self, home, *default):
+        rust = _call("card.forget_reading", str(home))
+        if dict.__contains__(self, home):
+            return dict.pop(self, home)
+        if rust is not None:
+            return rust
+        if default:
+            return default[0]
+        raise KeyError(home)
+
+
+READING_VIEW = _ReadingView()
+
+
+def _read_all(runtime, capability, code, home):
+    """Read usage's `read_all` as the test has it, for car-adv's job (its test seam `install_read_all`): unpatched -
+    {"patched": False}, car-adv's own reads; patched, the test's own run with the reference's arguments and what it
+    ended with (a raise is UNKNOWN, as the reference's thread keeps it)."""
+    accounts = _module("control.autoswitch")
+    if _own(accounts, "read_all"):
+        return {"patched": False}
+    try:
+        ended = accounts.read_all(runtime.paths, accounts._saved(runtime), Path(home))
+    except Exception:
+        ended = accounts.UNKNOWN
+    return {"patched": True, "ended": ended if isinstance(ended, str) else None}
+
+
 # ------------------------------------------------------------------ account_switch's asked world (worlds.py SEAMS)
 
 def _set(code, name):
@@ -797,6 +851,7 @@ def _register():
     worlds.SEAMS.setdefault("p5c_account_secrets", _account_secrets)
     worlds.SEAMS.setdefault("p5c_account_hold", _account_hold)
     worlds.SEAMS.setdefault("p5c_account_ours", _account_ours)
+    worlds.SEAMS.setdefault("p5c_read_all", _read_all)
 
 
 _register()

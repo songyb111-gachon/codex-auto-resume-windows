@@ -47,14 +47,15 @@ class RustCode:
         if name in self.PRIVATE.get(self.capability, ()):
             # the reference's private memory a test reads (seat proxy4a2): car-adv's test seam, read at each look
             return self._runtime._call("code_call", self.capability, name, [])
-        if name.startswith("_"):
-            return None
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
+        if name.startswith("_"):
+            return None
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    # seat proxy5c2: the pause's private `_mark()` a test calls (test_advanced_usage_switch), listed so it is no None
+    METHODS = {"usage_pause": ("notices", "holding", "holds", "_mark")}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}

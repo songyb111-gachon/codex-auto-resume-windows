@@ -201,6 +201,10 @@ GREEN = {
     "test_advanced_failed_measurement_words.py": "proxy5c (control.account's view car-adv's, its reader asked)",
     "test_advanced_account_switch.py": "proxy5c (control.account's switch car-adv's: the test's start, run and reader asked; its job crosses back when the test runs it)",
     "test_advanced_autoswitch.py": "proxy5c (AutoSwitch car-adv's; account_switch's code asked - HoldTests' code._ours)",
+    # proxy5c2 (finishing proxy5c)
+    "test_advanced_usage_switch.py": "proxy5c2 (the port gap: car-adv's usage World `switched` is the product's `_switched_at` over the saved accounts; the pause's `_mark` through code_call)",
+    "test_advanced_account_restart.py": "proxy5c2 (MALR's codex_restart(home, read) hand asked through p4b2, its read crossing back as `malr_read`)",
+    "test_advanced_account_meters.py": "proxy5c2 (control.autoswitch._READING a view of car-adv's memory; Read usage's read_all asked of the test, car-adv test seam install_read_all)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -303,19 +307,6 @@ RUN_WAITS = {
                                   "not traced"),
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
-    # proxy5c's --run (debug advserve, bundled 3.14.10)
-    "test_advanced_usage_switch.py": ("S7.2d", "8 of 10 equal (proxy5c: the switch.last record car-adv's); TheOtherStagesLeaveItToo's "
-                                      "forced-stop and meter_view tests read the switch through car-adv's usage World `switched`, "
-                                      "which no entry point fills (usage::World::bare's None, advserve's refusing world): the "
-                                      "reference's `_switched_at(paths)` over the saved accounts has no Rust reader yet"),
-    "test_advanced_account_restart.py": ("S7.4", "25 of 30 equal (proxy5c: codex.restart, control.account car-adv's); MalrTests' "
-                                         "five drive MALR's `codex_restart(home, read)` hand, which advserve's p4b2 does not fill "
-                                         "(car-adv measure::Seams::restart): its `read` must cross back to the run's closure"),
-    "test_advanced_account_meters.py": ("S7.3a", "19 of 20 equal (proxy5c: Profiles, swap, AutoSwitch car-adv's; the pipe let go while "
-                                        "the test answers, so a probe thread of its own reaches car-adv); ReadNowBridgeTests."
-                                        "test_the_bridge_answers_it_with_no_arguments reads the reference card's `_READING` "
-                                        "and patches its `read_all` while car-adv's bridge reads its own (control::autoswitch's "
-                                        "reading memory and read_all are not asked of the test)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
