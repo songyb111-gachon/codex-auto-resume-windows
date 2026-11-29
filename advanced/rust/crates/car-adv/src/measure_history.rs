@@ -72,7 +72,7 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
     let Some(home) = ctx.home_text() else {
         return Ok((None, false, false));
     };
-    let Some(found) = ctx.turns_of(&home).latest(&thread_text(ctx))? else {
+    let Some(found) = ctx.latest_of(&home, &thread_text(ctx))? else {
         return Ok((None, false, false));
     };
     let kinds: Vec<&str> = found
@@ -100,7 +100,7 @@ fn turn_in_history(ctx: &Context<'_>, turn_id: Option<&str>) -> bool {
     let (Some(home), Some(turn_id)) = (ctx.home_text(), turn_id) else {
         return false;
     };
-    matches!(ctx.turns_of(&home).latest(&thread_text(ctx)), Ok(Some(latest)) if latest.turn_id == turn_id)
+    matches!(ctx.latest_of(&home, &thread_text(ctx)), Ok(Some(latest)) if latest.turn_id == turn_id)
 }
 
 /// `_turns_after(home, thread, first)`: 0 where none or it cannot be read.
@@ -175,7 +175,7 @@ pub(super) fn me(ctx: &mut Context<'_>) -> Res<Found> {
             observed(vec![("history_read", Value::Bool(false))]),
         );
     };
-    let Ok(found) = ctx.turns_of(&home).latest(&thread_text(ctx)) else {
+    let Ok(found) = ctx.latest_of(&home, &thread_text(ctx)) else {
         return blocked(
             "the turn history could not be read",
             observed(vec![("history_read", Value::Bool(false))]),

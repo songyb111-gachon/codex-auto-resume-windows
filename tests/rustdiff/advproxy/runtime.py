@@ -457,8 +457,9 @@ class _Catalogs:
         for old in Path(self.folder).glob("*"):
             if old.is_file():
                 old.unlink()
+        from .proxy5f_harness import place      # seat proxy5f: a link, not a fresh copy to scan
         for each in Path(catalogs.directory).glob("*.json"):
-            shutil.copyfile(each, Path(self.folder) / each.name)
+            place(each, Path(self.folder) / each.name)
 
 
 class _RustThing:

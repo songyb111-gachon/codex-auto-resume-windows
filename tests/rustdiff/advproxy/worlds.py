@@ -51,6 +51,9 @@ class RustCode:
             return None
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
+        hooked = __import__(__package__ + ".proxy5f_codes", fromlist=["x"]).hook(self, name)   # seat proxy5f
+        if hooked is not None:
+            return hooked
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
@@ -207,6 +210,9 @@ def _open(runtime, capability, code, named):
     from codex_auto_resume_advanced.codex import protocol
     # seat proxy4a2: usage_meter's own `_session()` where the test set one (the reference's `_read`)
     own = _set(code, "_session") if capability == "usage_meter" else None
+    # seat proxy5f: reset_message's `_session()` - the class's as a test replaced it, else its `_open` (proxy5f_codes)
+    if own is None and capability == "reset_message":
+        own = __import__(__package__ + ".proxy5f_codes", fromlist=["x"]).reset_message_session(runtime, code)
     if own is not None:
         try:
             return _keep(runtime, own())
