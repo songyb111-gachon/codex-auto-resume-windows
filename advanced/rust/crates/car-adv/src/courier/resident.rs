@@ -293,14 +293,15 @@ impl Roles {
     }
 }
 
-/// `serve(runtime, server=, poller=, sleep=, rounds=)`: the resident's life; its exit code.
+/// `serve(runtime, server=, poller=, sleep=, rounds=)`: the resident's life; its exit code. A `sleep` that fails is
+/// the reference's raise out of `serve`: the roles closed (its `finally`), then `Err` (seat proxy5b3).
 pub fn serve(
     runtime: SharedRuntime,
     server: ServerFactory,
     poller: Poller,
-    sleep: &dyn Fn(f64),
+    sleep: &dyn Fn(f64) -> Result<(), ()>,
     rounds: Option<usize>,
-) -> i32 {
+) -> Result<i32, ()> {
     let mut roles = Roles::new(runtime, server, poller);
     let mut count = 0;
     while roles.follow() {
@@ -308,8 +309,11 @@ pub fn serve(
         if rounds.is_some_and(|rounds| count >= rounds) {
             break;
         }
-        sleep(CHECK);
+        if sleep(CHECK).is_err() {
+            roles.close();
+            return Err(());
+        }
     }
     roles.close();
-    EXIT_DONE
+    Ok(EXIT_DONE)
 }

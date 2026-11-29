@@ -460,6 +460,16 @@ impl car_adv::courier::main::World for AskedWorld {
         self.rounds
     }
 
+    fn serve_sleep(&self, seconds: f64) -> Result<(), ()> {
+        ask(
+            &self.asker,
+            "sleep",
+            vec![("seconds", Value::Float(seconds))],
+        )
+        .map(|_| ())
+        .map_err(|_| ())
+    }
+
     fn poller(&self) -> car_adv::courier::resident::Poller {
         Arc::new(|_, _| {})
     }

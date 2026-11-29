@@ -230,6 +230,12 @@ pub trait World {
     fn rounds(&self) -> Option<usize> {
         None
     }
+    /// `--serve`'s sleep between its checks: `Err` where it raised (a test's seam; the product's world sleeps, which
+    /// cannot fail) - the reference's raise out of `serve`, which `main` answers EXIT_REFUSED.
+    fn serve_sleep(&self, seconds: f64) -> Result<(), ()> {
+        self.sleep(seconds);
+        Ok(())
+    }
 }
 
 /// `check()`: every part a round can need is linked into this program; nothing is read or written.
@@ -271,14 +277,14 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
     use crate::vocabulary::ArmingState;
     let runtime = world.runtime(paths)?;
     if found.mode == "serve" {
-        let sleep = |seconds: f64| world.sleep(seconds);
-        return Ok(crate::courier::resident::serve(
+        let sleep = |seconds: f64| world.serve_sleep(seconds);
+        return crate::courier::resident::serve(
             runtime,
             world.server(),
             world.poller(),
             &sleep,
             world.rounds(),
-        ));
+        );
     }
     let states = runtime.states()?;
     let has_push = runtime.registry().get(PUSH).is_some();

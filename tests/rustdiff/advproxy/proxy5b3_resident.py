@@ -248,13 +248,17 @@ class ServeAsker:
     (each `close` and `addresses` asked), its `sleep`."""
 
     def __init__(self, runtime=None, server=None, sleep=None):
-        self.runtime, self.factory, self.sleep, self.made = runtime, server, sleep, {}
+        self.runtime, self.factory, self.sleep, self.made, self.kept = runtime, server, sleep, {}, None
 
     def answer(self, line):
         name = line["name"]
         if name == "sleep":
             import time
-            (self.sleep or time.sleep)(line["seconds"])
+            try:
+                (self.sleep or time.sleep)(line["seconds"])
+            except BaseException as error:     # noqa: BLE001 - raised out of serve again, the very object
+                self.kept = error
+                raise
             return None
         try:
             if name == "server":
@@ -283,9 +287,14 @@ def resident_serve(runtime, *, server=None, poller=None, sleep=None, rounds=None
         raise NotImplementedError("advproxy: a test's poller runs on car-adv's own thread (proxy4b3_resident)")
     asker = ServeAsker(runtime, server, sleep)
     number = PIPE.session(asker)
-    return int(PIPE.request(runtime._session, "p4b3", method="resident.serve", asker=number,
-                            server=server is not None,
-                            rounds=rounds if type(rounds) is int else None))
+    try:
+        return int(PIPE.request(runtime._session, "p4b3", method="resident.serve", asker=number,
+                                server=server is not None,
+                                rounds=rounds if type(rounds) is int else None))
+    except Exception:
+        if asker.kept is not None:
+            raise asker.kept from None      # the test's sleep raised: out of serve, its roles closed
+        raise
 
 
 def _register():

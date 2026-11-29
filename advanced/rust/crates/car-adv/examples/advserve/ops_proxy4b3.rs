@@ -553,16 +553,19 @@ fn resident_serve(line: &Value) -> Result<Value, crate::Fault> {
     let server = server_factory(asker.clone(), flag(line, "server"), MadeRecord::default());
     let poller: car_adv::courier::resident::Poller =
         std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
+    // the test's sleep raising is the reference's raise out of serve: its roles closed, the raise said by class
     let sleep = |seconds: f64| {
-        let _ = asked(&asker, "sleep", vec![("seconds", Value::Float(seconds))]);
+        asked(&asker, "sleep", vec![("seconds", Value::Float(seconds))])
+            .map(|_| ())
+            .map_err(|_| ())
     };
     let rounds = match field(line, "rounds") {
         Value::Int(found) => found.as_i64().and_then(|found| usize::try_from(found).ok()),
         _ => None,
     };
-    Ok(Value::from(i64::from(car_adv::courier::resident::serve(
-        runtime, server, poller, &sleep, rounds,
-    ))))
+    car_adv::courier::resident::serve(runtime, server, poller, &sleep, rounds)
+        .map(|code| Value::from(i64::from(code)))
+        .map_err(|()| crate::Fault::new("RuntimeError", "the test's sleep raised"))
 }
 
 /// `roles.follow()`, with the test's `_clock()` and its patch of `runtime.states` standing for this request.
