@@ -8673,9 +8673,8 @@ whole is the reproduction above (`1d66d523e`: all five advanced programs differe
 * tests/tag_amendments.json's test_hook_launcher twin line still says the two-folder build "makes them differ today": it is
   a frozen entry (not edited here); after this merges, the integration updates it on purpose (the comparison now holds in
   three folders) - its digest is the list's own.
-* rust.yml's `check_rebuild.sh HEAD` keeps the same-folder default; CAR_REBUILD_ADVANCED_ELSEWHERE=1 there adds two advanced
-  release builds (about 2 x 15 min here) and would keep this from coming back unseen - a `.github` change, the integration's
-  call.
+* rust.yml runs check_rebuild with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (the main session's decision 2026-11-30); the
+  workflow line itself is Integration 15's to write.
 * The task's step 4 is NOT done here: build/rust_release.py has other writers on this base (car-v0627-corefix and
   car-v0627-gate2ci, `ffa59f109` and `854ad0ed5`, +104 lines). For Integration 15: `collect_binaries`' `wanted` lists neither
   `payload/app/mcp/codex-auto-resume-mcp.exe` (console, subsystem 3; collect_window copies it afterwards) nor
@@ -8686,10 +8685,15 @@ whole is the reproduction above (`1d66d523e`: all five advanced programs differe
 * Lesson: bash reads a script while it runs - repro1 lost its final comparison (`third: unbound variable`) because
   check_rebuild.sh was edited under it; the proof ran a copy from the scratchpad.
 
-**Gates** (2026-11-30): advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0, `cargo test -p
-car-adv-bin --test metaseed` 7 ok; check_groundwork.py OK (17 + 3 crates); profile_scan --self-test 14 planted cases OK;
-rediff_reprofix (without --rebuild) clean; privacy_scan clean on every added file. NOT run by this seat: the full `cargo
-test`, `cargo deny` of either workspace, rust/'s clippy and test (rust/ changed only tools/rustflags.sh, no code), and the
-standard-lane Python modules test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims
-test_tag_amendments test_rust_launcher_twins test_release_rust_payload test_edition_audit (a first run hit its 20-minute
-`timeout` beside the proof build; a detached rerun, log `car-v0627-reprofix-py2.log`, was running at handback).
+**Gates** (2026-11-30, from `d3e680d90`):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0 (metaseed 7 ok); cargo deny --locked check rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates); profile_scan --self-test: 14 planted cases
+python (standard lane) test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_tag_amendments
+                test_rust_launcher_twins test_release_rust_payload test_edition_audit: Ran 113 OK (skipped=3: VersionResourceTests,
+                no codex-auto-resume-mcp.exe in rust/target)
+check_rebuild.sh, ELSEWHERE=1 (7e0204451): rc=0 - the proof above
+rediff_reprofix.py --reference v0.6.26 (without --rebuild): clean; privacy_scan: clean on every added file
+```
