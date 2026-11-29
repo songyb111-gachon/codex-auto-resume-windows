@@ -8268,10 +8268,18 @@ bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 ```
 
-### What is left (at the time of writing)
+### The re-diff
 
-* `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green: 120) was
-  running when this was written; its result follows below if this seat finished it. If cut off, rerun it detached.
+* `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (release advserve, bundled 3.14.10):
+  scope changed none; **GREEN 119 of 120**. This seat's 18 files and autoswitch_control, account_card_findings: all
+  GREEN. The one: test_advanced_courier_mail_time's `test_a_banner_that_never_ends_is_cut_at_the_time_in_all` (a < 3 s
+  bound; it took 25.5 s), red again alone twice here on the release build and once on the debug lane - not a load flake
+  this time. Nothing of this seat touches the courier (`git diff 793e9c54f..HEAD`: no courier file, no pipe.py);
+  proxy5b's `676b73772` ("The courier's mail names this PC after the greeting as smtplib does ... both mail-time files
+  hold under load") is the fix, on car-v0627-proxy5b, for Integration 15 to merge.
+
+### What is left
+
 * capability_pairs is proxy5f's: not touched.
 * No AUDIT line added: nothing odd of the reference's was kept; the gap was car-adv's.
 
