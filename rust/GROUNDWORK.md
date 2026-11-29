@@ -8648,11 +8648,15 @@ c3452e4d33a99fa4, the exe 15,303 bytes apart; with the wrapper below, the same b
 | **The proof**: CAR_REBUILD_ADVANCED_ELSEWHERE=1 builds the advanced workspace in twice/ and in a deeper `elsewhere/a-much-longer-folder/than-the-first/checkout` and compares each to with/; the profile scan takes every checkout folder's own path (both slashes) as a needle (4 new planted cases) | `advanced/rust/tools/check_rebuild.sh`, `advanced/rust/tools/profile_scan.py` |
 | Re-check | `python -X utf8 tests/rustdiff/rediff_reprofix.py --reference v0.6.26 [--rebuild]` |
 
-**3. Proof: NOT YET READ.** `CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh HEAD` at `7e0204451` (a copy of the script
-from the scratchpad, scratch `D:\car-target\car-v0627-reprofixebuild`, log `car-v0627-reprofix-proof1.log`) was still
-building when the seat handed back (standard with/ and without/ built). Its verdict (rc=0 wanted: 11 standard the same
-with their digests above, 5 advanced the same in twice/ and in the deeper folder, scan none) is the next seat's or the
-integration's to read and to write here.
+**3. Proof: rc=0.** `CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh HEAD` at `7e0204451` (a copy of the script
+from the scratchpad, scratch `D:\car-target\car-v0627-reprofix\rebuild`, log `car-v0627-reprofix-proof1.log`): standard with
+and without the advanced tree, 11 the same, every digest the one the reproduction had (the standard bytes did not move:
+codex-auto-resume-mcp.exe `5a0f7821...`, car_core.dll `9d627922...`, codex-auto-resume.exe `f236b6d4...`,
+codex-auto-resume-setup.exe `d766ec09...`); advanced, with/ against twice/ and against
+`elsewhere/a-much-longer-folder/than-the-first/checkout`: all five the same - car_core.dll `a4809cb7...`,
+codex-auto-resume-hook.exe `31fb8492...`, codex-auto-resume-measure.exe `97a0cd42...`, codex-auto-resume-setup.exe
+`514144d3...`, codex-auto-resume.exe `db9b9dca...`; profile-path scan (every checkout folder's path a needle): none in any
+.exe, .dll or .pdb.
 
 **Mutation checks**: unit (each one rule of the wrapper broken, `cargo test -p car-adv-bin --test metaseed`, file
 restored; `car-v0627-reprofix-mutants.py`, scratch): U1 a crate outside the root never rewritten (3 tests fail), U2 a
