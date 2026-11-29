@@ -6,6 +6,7 @@
 //! a junction is (`AUDIT-v0628.md` has the line - std's `FileType` calls a junction a link, so the walk asks
 //! car-platform's reparse tag).
 
+use std::cell::RefCell;
 use std::io::{Read as _, Seek, SeekFrom};
 use std::path::Path;
 
@@ -75,6 +76,20 @@ fn get<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
     }
 }
 
+/// A replaced `Origins._row(thread_id)` (the reference reads it from the class at each call, so a test's
+/// `patch.object(Origins, "_row", ...)` is what every read meets): a test seam of the advanced proxy (seat proxy5d),
+/// handed the home and the id. Nothing in the product sets one ([`replace_row`]), so every read is [`Origins`]' own.
+pub type ReplacedRow = Box<dyn Fn(&str, &Value) -> Read<Option<Map>>>;
+
+thread_local! {
+    static REPLACED_ROW: RefCell<Option<ReplacedRow>> = const { RefCell::new(None) };
+}
+
+/// From now on `_row` is `found` on this thread (None: the module's own); the one before, for the caller to put back.
+pub fn replace_row(found: Option<ReplacedRow>) -> Option<ReplacedRow> {
+    REPLACED_ROW.with(|held| std::mem::replace(&mut *held.borrow_mut(), found))
+}
+
 /// The conversations of the Codex home `home`, as MO, MC2, MTOK and MGAVE read them.
 pub struct Origins {
     pub home: String,
@@ -97,6 +112,14 @@ fn name_of(path: &str) -> String {
 
 impl Origins {
     fn row(&self, thread_id: &Value) -> Read<Option<Map>> {
+        let replaced = REPLACED_ROW.with(|held| {
+            held.borrow()
+                .as_ref()
+                .map(|replaced| replaced(&self.home, thread_id))
+        });
+        if let Some(found) = replaced {
+            return found;
+        }
         if !ids::is_uuid(thread_id) {
             return Err(unavailable("not a conversation"));
         }

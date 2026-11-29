@@ -185,6 +185,15 @@ GREEN = {
     "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
                               "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
+    # proxy5d (completion part 5, the S7.2c files): codex.ipc, compatdata, codex.wmi_escape, codex.sessions, codex.conversation,
+    # codex.threads, autocheck and win.stopflag forwarded through advserve's `p5d` (ops_proxy5d.rs, advproxy/proxy5d_*.py)
+    "test_advanced_ipc.py": "proxy5d (codex.ipc's Channel, stop/start/steer car-adv's over the test's scratch pipe, its own channel and gate asked, its patched limits)",
+    "test_advanced_ipc_server.py": "proxy5d (codex.ipc Channel at SECURITY_IDENTIFICATION and server_trusted car-platform's; a replaced server_trusted asked)",
+    "test_advanced_ipc_steer.py": "proxy5d (codex.ipc steer_turn car-adv's over the test's scratch pipe and gate)",
+    "test_advanced_start_unconfirmed.py": "proxy5d (codex.ipc start_turn car-adv's over a fake app's pipe; the usage family's world as before)",
+    "test_advanced_compat_data.py": "proxy5d (compatdata car-adv's: validate, overlay, in_force over the test's documents and folders)",
+    "test_advanced_measure_stage4.py": "proxy5d (codex.sessions Origins car-adv's over the test's home, a replaced _row asked; protocol.methods_for over the test's patched table; measure.run as proxy4b2's)",
+    "test_advanced_conversations.py": "proxy5d (the conversations card car-adv's over the test's patched inuse.home, asked; codex.threads Threads forwarded, its statements data)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -205,8 +214,6 @@ RUN_WAITS = {
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
-    "test_advanced_conversations.py": ("S7.2c", "6 of 12 differ with the card's forwarder off too: they patch "
-                                       "codex.inuse.home and read codex.threads, which wait for their rows"),
     "test_advanced_analytics.py": ("S7.2e2", "17 of 23 equal; the six AggregationTests patch the card's _homes, "
                                    "_source and _recent (the reference's card answers them) over engine.analytics and "
                                    "codex.tokens, which wait for their rows"),
@@ -253,12 +260,6 @@ RUN_WAITS = {
                                     "not traced"),
     "test_advanced_chat_paused_queue.py": ("S7.2e1", "this seat's survey: both ChatInPausedQueueTests differ - not "
                                            "traced"),
-    "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
-                             "THROUGH reaches only the worlds' seams - its forwarder waits"),
-    "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
-    "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
-    "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
-                                           "reference: codex.ipc's forwarder waits"),
     "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
                                          "engine.markerfree's channel with the cases of test_advanced_goal and "
                                          "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
@@ -291,6 +292,15 @@ RUN_WAITS = {
                                         "P13 reaches no code; a refusing world for StopFlag first"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
+    # proxy5d's --run (bundled 3.14.10)
+    "test_advanced_measure.py": ("S7.3d", "84 of 87 equal (proxy5d: wmi_escape's roles and probe car-adv's, the probes' cli "
+                                 "asked with the reference's tuple, methods_for_capability over the test's table); "
+                                 "InvocationTests' two and VerdictBridgeTests' one run `measure`/`measure-verdict` from the "
+                                 "bridge, where car-adv's surfaces World has no `measuring` under the proxy (the bare "
+                                 "world: STATE_UNAVAILABLE) - an asked measuring built from the runtime's seams waits"),
+    "test_advanced_stage4_routes.py": ("S7.2c", "passes on both lanes (proxy5d: EventsTests' Origins car-adv's); its "
+                                       "HeadlessSettingsTests/RestoreTests reach codex.headless, forwarded by proxy5a's "
+                                       "branch - GREEN once Integration 15 holds both rows (--run it there)"),
 }
 
 # Files that reach no advanced code at all - catalogs' files read as data, core's own words - and so prove nothing of

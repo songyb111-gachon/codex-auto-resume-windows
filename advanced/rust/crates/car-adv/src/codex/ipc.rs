@@ -9,6 +9,7 @@
 //! name is a parameter: None is the Desktop's own, which a test never names (car-platform refuses it under test and
 //! where `CAR_NO_REAL_IPC` is set).
 
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use car_machine::json::{Map, Options, Str, Value, to_string};
@@ -21,6 +22,58 @@ pub const INTERRUPT_SECONDS: f64 = 30.0;
 pub const FRAMES_LIMIT: usize = 200;
 pub const FRAME_LIMIT: usize = 8 * 1024 * 1024;
 pub const CLIENT_TYPE: &str = "codex-auto-resume";
+
+/// The module's limits as a test has them patched (`patch.object(ipc, "READ_SECONDS", 1.0)`): a test seam of the
+/// advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
+/// product sets it ([`tune`]), so every use is the constant above there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tuned {
+    pub read_seconds: f64,
+    pub interrupt_seconds: f64,
+    /// `FRAMES_LIMIT` (`range(FRAMES_LIMIT + 1)`: a negative one reads nothing).
+    pub frames_limit: i64,
+    pub frame_limit: i64,
+}
+
+impl Tuned {
+    pub const SHIPPED: Tuned = Tuned {
+        read_seconds: READ_SECONDS,
+        interrupt_seconds: INTERRUPT_SECONDS,
+        frames_limit: FRAMES_LIMIT as i64,
+        frame_limit: FRAME_LIMIT as i64,
+    };
+}
+
+static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
+
+/// From now on these limits (None: the shipped ones); the ones before, for the caller to put back.
+pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
+    std::mem::replace(
+        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
+        found,
+    )
+}
+
+/// The limits in force.
+pub fn tuned() -> Tuned {
+    TUNED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap_or(Tuned::SHIPPED)
+}
+
+/// `time.monotonic() + seconds` as a deadline: a wait of none or less is one already past.
+fn deadline_after(seconds: f64) -> Instant {
+    let now = Instant::now();
+    Duration::try_from_secs_f64(seconds)
+        .ok()
+        .and_then(|wait| now.checked_add(wait))
+        .unwrap_or(if seconds > 0.0 {
+            now + Duration::from_secs(86_400 * 365)
+        } else {
+            now
+        })
+}
 
 /// What came of one request: the closed words the journal keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,6 +195,14 @@ pub trait Gate {
     fn exit(&mut self) -> Result<(), GateRaised>;
 }
 
+/// What a request is written to and read from: the pipe's [`Channel`], or a test's own channel (`write`, `read`,
+/// `close` - the reference's duck type, the advanced proxy's asked one).
+pub trait Wire {
+    fn write(&mut self, message: &Value) -> Result<(), Fail>;
+    fn read(&mut self, seconds: f64) -> Result<Map, Fail>;
+    fn close(&mut self);
+}
+
 /// One connection to the pipe.
 pub struct Channel {
     pipe: Pipe,
@@ -152,6 +213,17 @@ impl Channel {
     pub fn open(name: Option<&str>) -> Result<Channel, Fail> {
         Ok(Channel {
             pipe: ipc_pipe::open(name.unwrap_or(PIPE))?,
+        })
+    }
+
+    /// `Channel(name)` with the server's check as the caller has it (`server_trusted` read at the call: the advanced
+    /// proxy's seam for a test's replacement of it).
+    pub fn open_trusting(
+        name: Option<&str>,
+        trusted: &mut dyn FnMut(Option<u32>) -> bool,
+    ) -> Result<Channel, Fail> {
+        Ok(Channel {
+            pipe: ipc_pipe::open_with(name.unwrap_or(PIPE), trusted)?,
         })
     }
 
@@ -174,7 +246,7 @@ impl Channel {
         let mut frame = (data.len() as u32).to_le_bytes().to_vec();
         frame.extend_from_slice(data.as_bytes());
         let length = frame.len();
-        if self.pipe.io(Way::Write, &mut frame, READ_SECONDS)? != length {
+        if self.pipe.io(Way::Write, &mut frame, tuned().read_seconds)? != length {
             return Err(Fail::Word(Stop::Broken));
         }
         Ok(())
@@ -184,7 +256,7 @@ impl Channel {
     pub fn read(&mut self, seconds: f64) -> Result<Map, Fail> {
         let head = self.exactly(4, seconds)?;
         let size = u32::from_le_bytes([head[0], head[1], head[2], head[3]]) as usize;
-        if !(0 < size && size <= FRAME_LIMIT) {
+        if !(0 < size && size as i64 <= tuned().frame_limit) {
             return Err(Fail::Word(Stop::Broken));
         }
         let body = self.exactly(size, seconds)?;
@@ -202,6 +274,18 @@ impl Channel {
     }
 }
 
+impl Wire for Channel {
+    fn write(&mut self, message: &Value) -> Result<(), Fail> {
+        Channel::write(self, message)
+    }
+    fn read(&mut self, seconds: f64) -> Result<Map, Fail> {
+        Channel::read(self, seconds)
+    }
+    fn close(&mut self) {
+        Channel::close(self);
+    }
+}
+
 fn get<'a>(map: &'a Map, key: &str) -> &'a Value {
     static NULL: Value = Value::Null;
     map.get(key).unwrap_or(&NULL)
@@ -211,7 +295,7 @@ fn get<'a>(map: &'a Map, key: &str) -> &'a Value {
 /// deadline from its writing.
 #[allow(clippy::too_many_arguments)]
 fn request(
-    channel: &mut Channel,
+    channel: &mut dyn Wire,
     client: &Value,
     method: &str,
     shape: (i64, Value),
@@ -247,9 +331,9 @@ fn request(
             inner?;
         }
     }
-    let deadline = Instant::now() + Duration::from_secs_f64(seconds.unwrap_or(READ_SECONDS));
+    let deadline = deadline_after(seconds.unwrap_or(tuned().read_seconds));
     let key = Value::from(key.as_str());
-    for _ in 0..=FRAMES_LIMIT {
+    for _ in 0..tuned().frames_limit.saturating_add(1).max(0) {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             break;
@@ -305,7 +389,7 @@ pub fn stopped(answer: &Map, turn_id: &Value) -> Stop {
 
 /// `(hello.get("result") or {}).get("clientId")` and the owner after it: the client and the owner, or the word.
 fn hello_and_owner(
-    channel: &mut Channel,
+    channel: &mut dyn Wire,
     thread_id: &Value,
     ids: &mut dyn FnMut() -> String,
 ) -> Result<Result<(Value, Value), Stop>, Fail> {
@@ -379,8 +463,20 @@ pub fn stop_turn(
         Ok(channel) => channel,
         Err(word) => return word,
     };
+    stop_turn_on(&mut channel, thread_id, turn_id, gate, ids)
+}
+
+/// `stop_turn(thread_id, turn_id, channel=channel, gate)` on a channel already open (the reference's seam): the
+/// channel is closed at the end, as the reference's `finally` closes it.
+pub fn stop_turn_on(
+    channel: &mut dyn Wire,
+    thread_id: &Value,
+    turn_id: &Value,
+    gate: Option<&mut dyn Gate>,
+    ids: &mut dyn FnMut() -> String,
+) -> &'static str {
     let done = (|| -> Result<&'static str, Fail> {
-        let (client, owner) = match hello_and_owner(&mut channel, thread_id, ids)? {
+        let (client, owner) = match hello_and_owner(channel, thread_id, ids)? {
             Ok(found) => found,
             Err(word) => return Ok(word.as_str()),
         };
@@ -388,13 +484,13 @@ pub fn stop_turn(
         let shape =
             request_shape("thread-follower-interrupt-turn", expecting).ok_or(Fail::Raised)?;
         match request(
-            &mut channel,
+            channel,
             &client,
             "thread-follower-interrupt-turn",
             shape,
             &[("thread", thread_id.clone()), ("turn", turn_id.clone())],
             Some(&owner),
-            Some(INTERRUPT_SECONDS),
+            Some(tuned().interrupt_seconds),
             gate,
             ids,
         ) {
@@ -419,15 +515,26 @@ pub fn start_turn(
         Ok(channel) => channel,
         Err(word) => return word,
     };
+    start_turn_on(&mut channel, thread_id, text, gate, ids)
+}
+
+/// `start_turn(thread_id, text, channel=channel, gate)` on a channel already open, closed at the end.
+pub fn start_turn_on(
+    channel: &mut dyn Wire,
+    thread_id: &Value,
+    text: &Value,
+    gate: Option<&mut dyn Gate>,
+    ids: &mut dyn FnMut() -> String,
+) -> &'static str {
     let done = (|| -> Result<&'static str, Fail> {
-        let (client, owner) = match hello_and_owner(&mut channel, thread_id, ids)? {
+        let (client, owner) = match hello_and_owner(channel, thread_id, ids)? {
             Ok(found) => found,
             Err(word) => return Ok(word.as_str()),
         };
         let shape = request_shape("thread-follower-start-turn", false).ok_or(Fail::Raised)?;
         let message = Value::from(ids());
         match request(
-            &mut channel,
+            channel,
             &client,
             "thread-follower-start-turn",
             shape,
@@ -464,8 +571,20 @@ pub fn steer_turn(
         Ok(channel) => channel,
         Err(word) => return word,
     };
+    steer_turn_on(&mut channel, thread_id, text, message, gate, ids)
+}
+
+/// `steer_turn(thread_id, text, message=message, channel=channel, gate)` on a channel already open, closed at the end.
+pub fn steer_turn_on(
+    channel: &mut dyn Wire,
+    thread_id: &Value,
+    text: &Value,
+    message: &Value,
+    gate: Option<&mut dyn Gate>,
+    ids: &mut dyn FnMut() -> String,
+) -> &'static str {
     let done = (|| -> Result<&'static str, Fail> {
-        let (client, owner) = match hello_and_owner(&mut channel, thread_id, ids)? {
+        let (client, owner) = match hello_and_owner(channel, thread_id, ids)? {
             Ok(found) => found,
             Err(word) => return Ok(word.as_str()),
         };
@@ -476,7 +595,7 @@ pub fn steer_turn(
             Value::from(ids())
         };
         match request(
-            &mut channel,
+            channel,
             &client,
             "thread-follower-steer-turn",
             shape,

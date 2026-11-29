@@ -434,3 +434,33 @@ pub fn methods_for_capability(capability: &str) -> BTreeSet<&'static str> {
     allowed.insert("initialized");
     allowed
 }
+
+/// [`methods_for`] over a row a caller holds (`set(row) - FORBIDDEN_METHODS`, then `initialize`): the advanced proxy's
+/// seam for a test's patched `MEASUREMENT_METHODS` (seat proxy5d). The product reads its own table ([`methods_for`]).
+pub fn methods_for_declared(row: &[String]) -> BTreeSet<String> {
+    let mut allowed: BTreeSet<String> = row
+        .iter()
+        .filter(|method| !FORBIDDEN_METHODS.contains(&method.as_str()))
+        .cloned()
+        .collect();
+    allowed.insert("initialize".to_owned());
+    allowed.insert("initialized".to_owned());
+    allowed
+}
+
+/// [`methods_for_capability`] over a row a caller holds (`set(row) & MEASURED_METHODS - FORBIDDEN_METHODS`, then
+/// `initialize`): the advanced proxy's seam for a test's patched `CAPABILITY_METHODS` (seat proxy5d) - the rule is this
+/// one, the row the test's. The product reads its own table ([`methods_for_capability`]).
+pub fn methods_for_row(row: &[String]) -> BTreeSet<String> {
+    let measured = measured_methods();
+    let mut allowed: BTreeSet<String> = row
+        .iter()
+        .filter(|method| {
+            measured.contains(method.as_str()) && !FORBIDDEN_METHODS.contains(&method.as_str())
+        })
+        .cloned()
+        .collect();
+    allowed.insert("initialize".to_owned());
+    allowed.insert("initialized".to_owned());
+    allowed
+}
