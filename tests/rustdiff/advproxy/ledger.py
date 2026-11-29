@@ -195,6 +195,9 @@ GREEN = {
     "test_advanced_measure_stage4.py": "proxy5d (codex.sessions Origins car-adv's over the test's home, a replaced _row asked; protocol.methods_for over the test's patched table; measure.run as proxy4b2's)",
     "test_advanced_conversations.py": "proxy5d (the conversations card car-adv's over the test's patched inuse.home, asked; codex.threads Threads forwarded, its statements data)",
     "test_advanced_autocheck_grade.py": "proxy5d (autocheck's grade, settled and record car-adv's over the test's tables and paths; compatdata car-adv's)",
+    # proxy5d2 (completion part 5 continued): the bridge's measure/measure-verdict over the runtime's seams (advserve `p5d2`,
+    # ops_proxy5d2.rs, advproxy/proxy5d2_*.py)
+    "test_advanced_measure.py": "proxy5d2 (the bridge's measure and measure-verdict car-adv's: the surfaces world's measuring over the runtime's given seams, asked; the live backend and session factory a test stood in for built over its stand-ins; proxy5d's wmi_escape and the probes' cli)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -294,11 +297,6 @@ RUN_WAITS = {
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
     # proxy5d's --run (bundled 3.14.10)
-    "test_advanced_measure.py": ("S7.3d", "84 of 87 equal (proxy5d: wmi_escape's roles and probe car-adv's, the probes' cli "
-                                 "asked with the reference's tuple, methods_for_capability over the test's table); "
-                                 "InvocationTests' two and VerdictBridgeTests' one run `measure`/`measure-verdict` from the "
-                                 "bridge, where car-adv's surfaces World has no `measuring` under the proxy (the bare "
-                                 "world: STATE_UNAVAILABLE) - an asked measuring built from the runtime's seams waits"),
     "test_advanced_measure_mauto.py": ("S7.2c", "passes on both lanes, but ProbeEngineTests drive autocheck.probe_engine "
                                        "(the reference's: codex.exe children through the test's patched "
                                        "subprocess.run) - car-adv's probe needs an asked world of its children; "

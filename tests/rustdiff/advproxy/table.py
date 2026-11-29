@@ -290,8 +290,8 @@ MODULES = {
         note="`Catalogs` (and the package's CATALOGS) car-adv's statement::Catalogs (proxy3, advserve `op` statement.*); "
              "the catalogs' folder handed to car-adv as before; the module's key functions are the reference's"),
     'surfaces': _row('S7.3a', forwards={
-        'answer': 's73a.answer',
-        'bridge': 's73a.bridge',
+        'answer': 'proxy5d2_measure.answer',  # proxy5d2: measure/measure-verdict over the runtime's seams; s73a's else
+        'bridge': 'proxy5d2_measure.bridge',
         'mcp': 's73a.mcp',
         'rows': 's73a.rows',
         'badge': 's73a.badge',
@@ -305,7 +305,7 @@ MODULES = {
         'feed_view': 's73a.feed_view',
         'fleet_view': 's73a.fleet_view',
         'runs': 's73a.runs',
-    }, note="P10 on car-adv (`car_adv::surfaces`, advserve's `surface` call; s73a.py); every bridge command answered (S7.3a2)"),
+    }, note="P10 on car-adv (`car_adv::surfaces`, advserve's `surface` call; s73a.py); every bridge command answered (S7.3a2); proxy5d2: `measure` and `measure-verdict` with the surfaces' world's `measuring` over the seams the runtime was given, asked (advserve `p5d2`, proxy5d2_measure.py)"),
     'vocabulary': _row('S7.1b', DATA,
         note='closed words only'),
     'watchlog': _row('S7.1'),

@@ -28,6 +28,7 @@ mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5d;
+mod ops_proxy5d2;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -206,6 +207,7 @@ fn main() {
     ops_proxy4b2::install();
     ops_proxy4b3::install();
     ops_proxy4b4::install();
+    ops_proxy5d2::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -412,6 +414,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b3" => ops_proxy4b3::call(line),
         "p4b4" => ops_proxy4b4::call(line),
         "p5d" => ops_proxy5d::call(line),
+        "p5d2" => ops_proxy5d2::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
