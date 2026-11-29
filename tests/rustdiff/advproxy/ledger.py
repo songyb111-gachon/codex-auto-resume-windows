@@ -195,6 +195,12 @@ GREEN = {
     "test_advanced_autoswitch_quiet_wait.py": "proxy5c (AutoSwitch car-adv's, the test's `_restart` and `_read_real` set after it was made, asked at each use; codex.restart forwarded)",
     "test_advanced_autoswitch_verified_later.py": "proxy5c (AutoSwitch car-adv's; control.autoswitch._in_use car-adv's; engine.usage's changed_at over the forwarded Profiles)",
     "test_advanced_page_account_meters.py": "proxy5c (the card's meters words over profiles.Profiles car-adv's)",
+    "test_advanced_page_account_switch.py": "proxy5c (no advanced code: NO_CODE - the C# card's source and swap's, the engine's and Refusal's closed words, read as data)",
+    "test_advanced_account.py": "proxy5c (account_switch's code asked: the test's code._read, _secrets, _hold, _ours - none of its own refuses; codex.account's pure readings car-adv's)",
+    "test_advanced_account_narrowing.py": "proxy5c (control.account car-adv's: the card's offered/view over the test's reader, asked while its call stands)",
+    "test_advanced_failed_measurement_words.py": "proxy5c (control.account's view car-adv's, its reader asked)",
+    "test_advanced_account_switch.py": "proxy5c (control.account's switch car-adv's: the test's start, run and reader asked; its job crosses back when the test runs it)",
+    "test_advanced_autoswitch.py": "proxy5c (AutoSwitch car-adv's; account_switch's code asked - HoldTests' code._ours)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -297,6 +303,19 @@ RUN_WAITS = {
                                   "not traced"),
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
+    # proxy5c's --run (debug advserve, bundled 3.14.10)
+    "test_advanced_usage_switch.py": ("S7.2d", "8 of 10 equal (proxy5c: the switch.last record car-adv's); TheOtherStagesLeaveItToo's "
+                                      "forced-stop and meter_view tests read the switch through car-adv's usage World `switched`, "
+                                      "which no entry point fills (usage::World::bare's None, advserve's refusing world): the "
+                                      "reference's `_switched_at(paths)` over the saved accounts has no Rust reader yet"),
+    "test_advanced_account_restart.py": ("S7.4", "25 of 30 equal (proxy5c: codex.restart, control.account car-adv's); MalrTests' "
+                                         "five drive MALR's `codex_restart(home, read)` hand, which advserve's p4b2 does not fill "
+                                         "(car-adv measure::Seams::restart): its `read` must cross back to the run's closure"),
+    "test_advanced_account_meters.py": ("S7.3a", "19 of 20 equal (proxy5c: Profiles, swap, AutoSwitch car-adv's; the pipe let go while "
+                                        "the test answers, so a probe thread of its own reaches car-adv); ReadNowBridgeTests."
+                                        "test_the_bridge_answers_it_with_no_arguments reads the reference card's `_READING` "
+                                        "and patches its `read_all` while car-adv's bridge reads its own (control::autoswitch's "
+                                        "reading memory and read_all are not asked of the test)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -312,6 +331,7 @@ NO_CODE = {
     "test_advanced_statement_stopped_route.py": "the catalogs' stopped-route words, read as data",
     "test_advanced_second_round_words.py": "the C# page's source and every catalog's words, read as data (proxy4b)",
     "test_advanced_rule_copies.py": "engine.anchor's two constants against the C# window's copy, read as text",
+    "test_advanced_page_account_switch.py": "the C# accounts card's source and swap's, the engine's and Refusal's closed words, read as data (proxy5c)",
 }
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module

@@ -173,10 +173,22 @@ class Pipe:
             try:
                 if owner is None:
                     raise RuntimeError("no such session")
-                answer = {"answer": owner.answer(line)}
+                answer = {"answer": self._answer_let_go(owner, line)}
             except BaseException as error:     # noqa: BLE001 - every raise is the test's answer, said by class
                 answer = raised_answer(error)
             self.write(answer)
+
+    def _answer_let_go(self, owner, line):
+        """`owner.answer(line)` with the pipe let go meanwhile (seat proxy5c), taken again before the answer is written:
+        a test's answer may wait for a thread of its own that calls car-adv in the meantime (a probe of the saved
+        accounts' lock started from a session_for, another switch started from a restart's hands). That call is a
+        request advserve reads while it waits for this answer - nested, as any - and ends before this answer is
+        written, since writing it needs the pipe back."""
+        state = self.lock._release_save()
+        try:
+            return owner.answer(line)
+        finally:
+            self.lock._acquire_restore(state)
 
 
 # The opening's statements a test may patch in `state.session` to cut a run short (car-adv `state::builds`).

@@ -1556,6 +1556,16 @@ pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
     // the account card's hands asked of the test while its call stands, the bare world's otherwise
     car_adv::surfaces::install_world(card_world());
+    // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under
+    // the product's label - what a test's Profiles with no seal of its own seals with here - never with DPAPI
+    car_adv::state::seam::accounts::install_seal(Box::new(|data, sealing| {
+        let entropy = bytes_value(car_adv::win::dpapi::ENTROPY);
+        let method = if sealing { "protect" } else { "unprotect" };
+        dpapi_call(method, &[bytes_value(data), entropy])
+            .ok()
+            .and_then(|found| value_bytes(&found))
+            .ok_or_else(|| Failure("DpapiError".into()))
+    }));
 }
 
 // ------------------------------------------------------------------ the call
