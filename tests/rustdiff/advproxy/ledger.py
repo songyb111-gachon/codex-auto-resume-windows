@@ -346,8 +346,15 @@ def blocking(imports: set) -> dict:
     return found
 
 
+# The tag's files this tree retired with the Python version card (D8, the owner's Q1 (a); S7.3d2 deleted them from
+# advanced/tests): they test what the Rust edition does not have, so they have no row (Integration 14).
+# tests/test_rustdiff_advproxy_retired.py holds the list to the files the tree no longer has.
+RETIRED_D8 = ("test_advanced_python_card_reads.py", "test_advanced_python_choice.py", "test_advanced_python_deadlines.py",
+              "test_advanced_python_retire.py", "test_advanced_python_sweep_later.py", "test_advanced_python_trickle.py")
+
+
 def rows(tag: str) -> list:
-    ledger = {row["file"]: row for row in advledger.ledger(tag)}
+    ledger = {row["file"]: row for row in advledger.ledger(tag) if row["file"] not in RETIRED_D8}
     tests = advledger.files(tag)
     known = set(table.MODULES)
     out = []
