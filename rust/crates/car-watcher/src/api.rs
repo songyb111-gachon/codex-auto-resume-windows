@@ -136,18 +136,14 @@ struct SystemLauncher {
     popup: crate::surface::Popup,
 }
 
-struct Process(std::process::Child);
+struct Process(car_platform::spawn::Detached);
 
 impl Child for Process {
     fn pid(&self) -> u32 {
         self.0.id()
     }
     fn wait(&mut self) -> i32 {
-        self.0
-            .wait()
-            .ok()
-            .and_then(|status| status.code())
-            .unwrap_or(crate::watchloop::EXIT_ERROR)
+        self.0.wait().unwrap_or(crate::watchloop::EXIT_ERROR)
     }
 }
 
@@ -285,7 +281,7 @@ impl LauncherWorld for SystemLauncher {
             car_platform::spawn::Stream::Null,
         );
         car_platform::spawn::SystemStarter
-            .start_guarded(&spawn, cfg!(test))
+            .start_detached(&spawn, cfg!(test))
             .map(|child| Box::new(Process(child)) as Box<dyn Child>)
             .map_err(|error| error.to_string())
     }
@@ -304,7 +300,7 @@ impl LauncherWorld for SystemLauncher {
                 car_platform::spawn::Stream::Null,
             );
         car_platform::spawn::SystemStarter
-            .start_guarded(&spawn, cfg!(test))
+            .start_detached(&spawn, cfg!(test))
             .map(|_| ())
             .map_err(|error| error.to_string())
     }

@@ -370,7 +370,7 @@ pub fn facts_value(facts: &crate::codex::wmi_escape::Facts) -> Value {
 /// (MW: not started), as the reference where no windowless interpreter is.
 pub struct SystemChain {
     program: PathBuf,
-    children: BTreeMap<i64, std::process::Child>,
+    children: BTreeMap<i64, car_platform::spawn::Detached>,
 }
 
 /// The installation's windowless measurement program: `<project_root>\bin\codex-auto-resume-measure.exe`, beside the
@@ -455,8 +455,10 @@ impl crate::codex::wmi_escape::Chain for SystemChain {
             Stream::Null,
             Stream::Null,
         );
+        // Detached: the helper inherits only its three NUL streams, never its caller's pipes (seat instfix's audit of
+        // every start that outlives its caller; the reference's Popen(close_fds=True)).
         let child = SystemStarter
-            .start(&spawn)
+            .start_detached(&spawn, cfg!(test))
             .map_err(|_| crate::codex::wmi_escape::Raised("OSError"))?;
         let pid = i64::from(child.id());
         self.children.insert(pid, child);

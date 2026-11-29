@@ -378,7 +378,9 @@ fn open_dashboard() {
     let spawn = Spawn::new([dashboard.to_string_lossy().into_owned()])
         .with_env(env)
         .with_cwd(home);
-    let _ = SystemStarter.start(&spawn);
+    // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
+    // audit of every start that outlives its caller).
+    let _ = SystemStarter.start_detached(&spawn, false);
 }
 
 /// One line to stderr, or nothing where it cannot be written: never a panic.

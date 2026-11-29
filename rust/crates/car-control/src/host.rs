@@ -711,7 +711,8 @@ impl Host for SystemHost {
             .with_flags(flags)
             .with_streams(Stream::Null, Stream::Null, Stream::Null)
             .with_cwd(cwd);
-        match SystemStarter.start_guarded(&request, cfg!(test)) {
+        // Detached: the child inherits only its three NUL streams, never this process's caller's pipes (B1).
+        match SystemStarter.start_detached(&request, cfg!(test)) {
             Ok(child) => Ok(Box::new(Started(child))),
             Err(car_platform::spawn::SpawnError::Os(error)) => {
                 Err(Raised::new("OSError", os_error_text(&error)))
@@ -774,7 +775,7 @@ impl Host for SystemHost {
 }
 
 /// A process `SystemHost::launch` started.
-struct Started(std::process::Child);
+struct Started(car_platform::spawn::Detached);
 
 impl Launched for Started {
     fn pid(&self) -> u32 {
@@ -783,7 +784,7 @@ impl Launched for Started {
 
     fn poll(&mut self) -> Option<i64> {
         match self.0.try_wait() {
-            Ok(Some(status)) => Some(i64::from(status.code().unwrap_or(-1))),
+            Ok(Some(code)) => Some(i64::from(code)),
             _ => None,
         }
     }

@@ -256,13 +256,7 @@ impl SystemStarter {
             )
         };
         if let Err(error) = made {
-            let code = error.code().0 as u32;
-            let refused = if code & 0xFFFF_0000 == 0x8007_0000 {
-                std::io::Error::from_raw_os_error((code & 0xFFFF) as i32)
-            } else {
-                std::io::Error::other(error.message())
-            };
-            return Err(SpawnError::Os(refused));
+            return Err(SpawnError::Os(os_refusal(&error)));
         }
         // SAFETY: the two handles CreateProcessW gave, closed once each; nothing waits on the child.
         unsafe {
@@ -270,6 +264,302 @@ impl SystemStarter {
             let _ = CloseHandle(started.hProcess);
         }
         Ok(started.dwProcessId)
+    }
+
+    /// `subprocess.Popen(argv, cwd=..., env=..., close_fds=True, creationflags=..., stdin=DEVNULL, stdout=DEVNULL,
+    /// stderr=DEVNULL)`, as the reference starts every process that outlives its caller (the watcher from setup, the
+    /// Dashboard's Start and the start with Codex; the launcher's child and its relaunch): `CreateProcessW` with no
+    /// application name and the whole list as `list2cmdline` writes it, `STARTF_USESTDHANDLES` with the three
+    /// streams on NUL - three inheritable duplicates of one NUL handle, as `Popen._make_inheritable` makes them - and
+    /// `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only those three, so the child inherits **nothing else** this
+    /// process holds: not the pipes its own caller handed it (review install2 B1: an installer reading this
+    /// process's output would otherwise wait until the child ends). The request's environment where it has one
+    /// (sorted without regard to case, as Windows asks), else this process's; its flags (with `CREATE_NO_WINDOW`)
+    /// and working folder. A request whose streams are not all NUL is refused: a stream this process reads is not a
+    /// detached start. The real-engine guard is [`SystemStarter::start_guarded`]'s.
+    pub fn start_detached(&self, spawn: &Spawn, test: bool) -> Result<Detached, SpawnError> {
+        use windows::Win32::Foundation::{
+            CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, GENERIC_READ, GENERIC_WRITE,
+            HANDLE,
+        };
+        use windows::Win32::Security::SECURITY_ATTRIBUTES;
+        use windows::Win32::Storage::FileSystem::{
+            CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        };
+        use windows::Win32::System::Threading::{
+            CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
+            EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, InitializeProcThreadAttributeList,
+            LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+            PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
+            STARTUPINFOW, UpdateProcThreadAttribute,
+        };
+        use windows::core::{PCWSTR, PWSTR, w};
+        if spawn.argv.is_empty() {
+            return Err(SpawnError::Os(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "no program",
+            )));
+        }
+        if [spawn.stdin, spawn.stdout, spawn.stderr] != [Stream::Null; 3] {
+            return Err(SpawnError::Os(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "a detached start has its three streams on NUL",
+            )));
+        }
+        let on = test || cfg!(test) || crate::realengine::switched();
+        if crate::realengine::start_refused(on, &spawn.argv) {
+            return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
+        }
+        let mut line: Vec<u16> = list2cmdline(&spawn.argv).encode_utf16().collect();
+        line.push(0);
+        let folder: Option<Vec<u16>> = spawn.cwd.as_ref().map(|cwd| {
+            use std::os::windows::ffi::OsStrExt;
+            cwd.as_os_str().encode_wide().chain([0]).collect()
+        });
+        let block = spawn.env.as_deref().map(environment_block);
+        let mut flags = spawn.flags() | EXTENDED_STARTUPINFO_PRESENT.0;
+        if block.is_some() {
+            flags |= CREATE_UNICODE_ENVIRONMENT.0;
+        }
+        // NUL, opened once (`os.open(os.devnull, os.O_RDWR)`) and handed down as three inheritable duplicates.
+        let plain = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: std::ptr::null_mut(),
+            bInheritHandle: false.into(),
+        };
+        // SAFETY: a NUL-terminated name and attributes that live across the call; the handle is closed below.
+        let nul = unsafe {
+            CreateFileW(
+                w!("NUL"),
+                GENERIC_READ.0 | GENERIC_WRITE.0,
+                FILE_SHARE_READ | FILE_SHARE_WRITE,
+                Some(&plain),
+                OPEN_EXISTING,
+                FILE_ATTRIBUTE_NORMAL,
+                None,
+            )
+        }
+        .map_err(|error| SpawnError::Os(os_refusal(&error)))?;
+        let mut streams = [HANDLE::default(); 3];
+        let mut duplicated = Ok(());
+        for slot in &mut streams {
+            // SAFETY: this process's own NUL handle duplicated into this process; each copy is closed below.
+            duplicated = unsafe {
+                DuplicateHandle(
+                    GetCurrentProcess(),
+                    nul,
+                    GetCurrentProcess(),
+                    slot,
+                    0,
+                    true,
+                    DUPLICATE_SAME_ACCESS,
+                )
+            };
+            if duplicated.is_err() {
+                break;
+            }
+        }
+        let close_streams = |streams: &[HANDLE; 3]| {
+            // SAFETY: handles this function opened, each closed once; an empty slot is skipped.
+            unsafe {
+                for each in streams.iter().filter(|each| !each.is_invalid()) {
+                    let _ = CloseHandle(*each);
+                }
+                let _ = CloseHandle(nul);
+            }
+        };
+        if let Err(error) = duplicated {
+            close_streams(&streams);
+            return Err(SpawnError::Os(os_refusal(&error)));
+        }
+        // The attribute list: its size asked first (the call that asks fails by design), then made in a buffer of
+        // pointers (aligned as the list must be).
+        let mut size = 0usize;
+        // SAFETY: a size query; nothing is written but `size`.
+        let _ = unsafe { InitializeProcThreadAttributeList(None, 1, None, &mut size) };
+        let mut buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>()).max(1)];
+        let list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
+        // SAFETY: `buffer` holds at least `size` bytes and outlives the list, which is deleted below.
+        if let Err(error) =
+            unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size) }
+        {
+            close_streams(&streams);
+            return Err(SpawnError::Os(os_refusal(&error)));
+        }
+        // SAFETY: the handle array outlives the list (CreateProcessW reads it); its size is the array's.
+        let listed = unsafe {
+            UpdateProcThreadAttribute(
+                list,
+                0,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+                Some(streams.as_ptr().cast()),
+                std::mem::size_of_val(&streams),
+                None,
+                None,
+            )
+        };
+        let made = listed.and_then(|()| {
+            let startup = STARTUPINFOEXW {
+                StartupInfo: STARTUPINFOW {
+                    cb: std::mem::size_of::<STARTUPINFOEXW>() as u32,
+                    dwFlags: STARTF_USESTDHANDLES,
+                    hStdInput: streams[0],
+                    hStdOutput: streams[1],
+                    hStdError: streams[2],
+                    ..Default::default()
+                },
+                lpAttributeList: list,
+            };
+            let mut started = PROCESS_INFORMATION::default();
+            LAST_FLAGS.store(flags, Ordering::SeqCst);
+            // SAFETY: every buffer handed over lives across the call and is NUL-terminated (the environment block
+            // twice); `line` is writable, as CreateProcessW asks; `startup` is a STARTUPINFOEXW, as
+            // EXTENDED_STARTUPINFO_PRESENT says; `started` is written by the call.
+            unsafe {
+                CreateProcessW(
+                    PCWSTR::null(),
+                    Some(PWSTR(line.as_mut_ptr())),
+                    None,
+                    None,
+                    true,
+                    PROCESS_CREATION_FLAGS(flags),
+                    block.as_ref().map(|block| block.as_ptr().cast()),
+                    folder
+                        .as_ref()
+                        .map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
+                    (&raw const startup).cast(),
+                    &mut started,
+                )
+            }
+            .map(|()| started)
+        });
+        // SAFETY: the list initialised above, deleted once; `buffer` is dropped after it.
+        unsafe { DeleteProcThreadAttributeList(list) };
+        drop(buffer);
+        close_streams(&streams);
+        let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
+        // SAFETY: the thread handle CreateProcessW gave, closed once; the process handle is owned from here on.
+        let process = unsafe {
+            use std::os::windows::io::FromRawHandle;
+            let _ = CloseHandle(started.hThread);
+            std::os::windows::io::OwnedHandle::from_raw_handle(started.hProcess.0)
+        };
+        Ok(Detached {
+            process,
+            pid: started.dwProcessId,
+        })
+    }
+}
+
+/// What Windows refused, as an `OSError` carries it: a Win32 error's own code, else the text.
+fn os_refusal(error: &windows::core::Error) -> std::io::Error {
+    let code = error.code().0 as u32;
+    if code & 0xFFFF_0000 == 0x8007_0000 {
+        std::io::Error::from_raw_os_error((code & 0xFFFF) as i32)
+    } else {
+        std::io::Error::other(error.message())
+    }
+}
+
+/// A Unicode environment block: `NAME=value` each ended by a NUL, sorted by name without regard to case (as Windows
+/// asks, and as `_winapi.CreateProcess` writes it), a later name of the same spelling in another case replacing the
+/// earlier; the block ended by one more NUL.
+pub fn environment_block(env: &[(OsString, OsString)]) -> Vec<u16> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut kept: Vec<(Vec<u16>, &OsString, &OsString)> = Vec::new();
+    for (name, value) in env {
+        let key: Vec<u16> = name
+            .encode_wide()
+            .map(|unit| {
+                if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) {
+                    unit - 32
+                } else {
+                    unit
+                }
+            })
+            .collect();
+        match kept.iter_mut().find(|(each, _, _)| *each == key) {
+            Some(found) => *found = (key, name, value),
+            None => kept.push((key, name, value)),
+        }
+    }
+    kept.sort_by(|left, right| left.0.cmp(&right.0));
+    let mut block = Vec::new();
+    for (_, name, value) in kept {
+        block.extend(name.encode_wide());
+        block.push(u16::from(b'='));
+        block.extend(value.encode_wide());
+        block.push(0);
+    }
+    if block.is_empty() {
+        block.push(0);
+    }
+    block.push(0);
+    block
+}
+
+/// A process [`SystemStarter::start_detached`] started, with no stream of it held: what `subprocess.Popen` gives its
+/// caller of such a child - its id, whether it has ended (`poll`), a wait and a kill.
+#[derive(Debug)]
+pub struct Detached {
+    process: std::os::windows::io::OwnedHandle,
+    pid: u32,
+}
+
+impl Detached {
+    /// `Popen.pid`.
+    pub fn id(&self) -> u32 {
+        self.pid
+    }
+
+    fn raw(&self) -> windows::Win32::Foundation::HANDLE {
+        use std::os::windows::io::AsRawHandle;
+        windows::Win32::Foundation::HANDLE(self.process.as_raw_handle())
+    }
+
+    fn code(&self) -> std::io::Result<i32> {
+        let mut code = 0u32;
+        // SAFETY: the process handle this value owns; `code` is written by the call.
+        unsafe { windows::Win32::System::Threading::GetExitCodeProcess(self.raw(), &mut code) }
+            .map_err(|error| os_refusal(&error))?;
+        Ok(code as i32)
+    }
+
+    /// `Popen.poll()`: the exit code once it has ended, None while it runs.
+    pub fn try_wait(&mut self) -> std::io::Result<Option<i32>> {
+        use windows::Win32::Foundation::WAIT_OBJECT_0;
+        // SAFETY: the process handle this value owns.
+        let answer =
+            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), 0) };
+        if answer == WAIT_OBJECT_0 {
+            return self.code().map(Some);
+        }
+        Ok(None)
+    }
+
+    /// `Popen.wait()`: its exit code, once it has ended.
+    pub fn wait(&mut self) -> std::io::Result<i32> {
+        use windows::Win32::Foundation::WAIT_OBJECT_0;
+        // SAFETY: the process handle this value owns.
+        let answer =
+            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), u32::MAX) };
+        if answer != WAIT_OBJECT_0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        self.code()
+    }
+
+    /// `Popen.kill()`.
+    pub fn kill(&mut self) -> std::io::Result<()> {
+        // SAFETY: the process handle this value owns.
+        unsafe { windows::Win32::System::Threading::TerminateProcess(self.raw(), 1) }
+            .map_err(|error| os_refusal(&error))
+    }
+}
+
+impl std::os::windows::io::AsRawHandle for Detached {
+    fn as_raw_handle(&self) -> std::os::windows::io::RawHandle {
+        self.process.as_raw_handle()
     }
 }
 
