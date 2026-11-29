@@ -8178,3 +8178,90 @@ compat/model.py). Audit lines added (AUDIT-v0628.md): none - every difference me
   `wmi_escape::tune`) - the pattern for any other module's limits.
 * A table a test `patch.dict`s (protocol's): hand the row, keep the rule car-adv's (`methods_for_row`).
 * What is left of this seat's 13, exactly: measure (3 bridge tests: the surfaces World's `measuring`), chat (codex_chat's asked channel world), supervise (StopFlag's refusing then asked world, crash_restart's code), measure_mauto (an asked world of autocheck's children for probe_engine), stage4_routes (an Integration 15 `--run` with proxy5a's headless row). Not done: Origins' own `_row` forwarder method raises NotImplementedError if a test calls it directly (none does).
+
+## Seat proxy5d2: the advanced proxy, completion part 5 continued - measure, measure_mauto, stage4_routes (branch `car-v0627-proxy5d2`, 2026-11-29)
+
+From `33a1900ea` (seat proxy5d: 110 GREEN). This seat's three files: test_advanced_measure, test_advanced_measure_mauto,
+test_advanced_stage4_routes. Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10. GREEN after this seat:
+**112 of 281** (+2 on this branch; stage4_routes counts at Integration 15, below).
+
+### What is built (advserve `ops_proxy5d2.rs`, call `p5d2`; advproxy `proxy5d2_*.py`; one line each in main.rs, table.py)
+
+* **The bridge's `measure` / `measure-verdict`** (`proxy5d2_measure.py`, now `surfaces.answer` and `surfaces.bridge` in
+  table.py; every other command and surface is still s73a's): for a runtime of car-adv's the request goes as `p5d2`
+  `surface` with the fields of proxy4b3's `run_measurement` (`proxy4b3_measure.measuring_fields`, extracted, unchanged
+  for run_measurement). advserve builds the runtime's `Measuring` as ops_proxy4b3 builds it (`ops_proxy4b3::measuring_of`,
+  extracted) and lets it stand for the request (`STANDING`); then it answers through main.rs's own `runtime_call`
+  `surface`. The surfaces' world advserve installs (`ops_proxy5d2::install`: `with_measuring(World::bare())`) has a
+  `measuring` that takes the standing `Measuring` once - else a runtime given no seam whose live builders all refuse
+  (STATE_UNAVAILABLE, as the bare world).
+  The live builders stay ops_proxy4b3's (refused), but for two a test stood in for itself (`BridgeLive`): the live
+  backend where the test replaced `measure.live_backend`, `inuse.backend`, or both `config.discover_codex_exe` and
+  `transport.Backend` (built on the test's side, `measure.live_backend(paths)`, then read as a given backend is,
+  `ops_proxy4b2::backend` made `pub(crate)`); the live session factory where it replaced `measure.live_session_factory`
+  or `measure.Session` (`measure.live_session_factory(paths, backend)` on the test's side, its opens asked as a given
+  factory's, `ops_proxy4b2::asked_factory`). Never this PC's discovery, never a real session.
+* **`autocheck.probe_engine`** (`proxy5d2_autocheck.py`, table.py's autocheck row): car-adv's `probe_engine` on its own
+  scratch home (made and removed by car-adv) with the engine stood in for by the test's hands, asked (`AskedHands`):
+  the signature's answer (a replaced `pairing.official_engine`; unreplaced: car-adv's own over `Nothing`, a machine with
+  no package root and no signer), core's engine check (a replaced `transport.Backend._compatible`, called on the
+  reference's Backend for car-adv's scratch home; unreplaced: refused, the engine not accepted), each child (a replaced
+  `subprocess.run`, called with `_child`'s or `_bare_schema`'s keywords; unreplaced: a child that could not start).
+  **Nothing is started through the proxy.**
+* **car-adv test seam** (the product sets none): `autocheck::Hands` and `autocheck::stand_in` (a thread's stand-ins
+  for the probe's engine: `official`, `compatible`, `child`). With them, `ask_engine` and `probe_engine` take the
+  engine's version from the hands' `compatible` (as the reference's `safe_version(backend.engine_version)` reads it),
+  `_child`'s text as the stand-in answered it (no second decoding), and a raise the reference's `_child` /
+  `_bare_schema` do not catch ends the probe's `try` where the reference's does (`child` and `bare_schema` now answer
+  `Result`; without hands they are as before, `run_child` over car-platform's starter).
+* Edits in other seats' files (named for Integration 15): ops_proxy4b3 (`measuring_of` extracted from
+  `run_measurement`), ops_proxy4b2 (`backend` pub(crate), `asked_factory`), proxy4b3_measure.py (`measuring_fields`
+  extracted from `run_measurement`), table.py's surfaces and autocheck rows.
+* **One surfaces world**: car-adv's `surfaces::install_world` keeps the first. proxy5c installs `card_world()`
+  (ops_proxy5c.rs); at Integration 15 advserve must install ONE world: `ops_proxy5d2::with_measuring(card_world())` -
+  call it from ops_proxy5c's `install` (or drop one of the two `install_world` calls). Two calls leave the second
+  world unused, silently: test_advanced_measure goes red (or proxy5c's account files do).
+
+### Files (`ledger.py --run`, bundled 3.14.10)
+
+* **GREEN (2)**: measure (87, p5d2 10, p5d 144, p4b2 121), measure_mauto (15, p5d2 6, p4b2 7). autocheck (44) and
+  autocheck_grade (41) stay GREEN with probe_engine forwarded.
+* **stage4_routes**: RUN_WAITS "--run at Integration 15" - GREEN on a scratch merge of car-v0627-proxy5a
+  and this branch (tests 6, p5d 6, p5d2 2; the throwaway branch deleted, nothing of it committed here) once proxy5a's
+  `Follower` takes this seat's restore: `_restore = staticmethod(proxy5d2_headless.restore)` (one line in
+  proxy5a_headless.py's class; `headless.restore`, `proxy5d2_headless.py`: car-adv's `codex::headless::restore` over the
+  test's session, each `call` asked). Without that line RestoreTests differ (the forwarder has no `_restore`).
+  On that scratch merge test_advanced_headless_run (proxy5a's) differed only because this worktree had no
+  rust/target/release/car-harness.exe (core's engine proxy: FileNotFoundError at its start) - built since.
+
+### Mutation checks
+
+(scratchpad `car-v0627-proxy5d2-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 ops_proxy5d2 `with_measuring`: the standing Measuring never taken -> test_advanced_measure NOT GREEN
+* M2 car-adv `runtime::measurement`: the live backend not handed to the record -> test_advanced_measure NOT GREEN
+  (test_a_record_says_which_codex_it_measured)
+* M3 car-adv autocheck `probe_engine`: the two bare forms' answers swapped -> test_advanced_measure_mauto NOT GREEN
+* M4-M6: see below (the run was going on when the weekly limit neared)
+
+### Checks
+
+Not finished yet (the weekly limit neared): rust/ has nothing changed since 33a1900ea (fmt --check rc=0, cargo deny
+rc=0); advanced/rust clippy --locked --all-targets -D warnings rc=0 at 69c81227f. Left: advanced/rust fmt --check, test
+--locked, deny; check_groundwork; check_rebuild; the four Python guard modules; rediff_advproxy --build.
+
+### For later seats
+
+* A surface command that needs the runtime's own seams: let a `Measuring`-like value stand for the request in advserve
+  and have the installed world's hand take it (`STANDING`, `with_measuring`) - the world itself is installed once.
+* A Python module function a test stands in for by class or method (`transport.Backend._compatible`, `measure.Session`):
+  `worlds._patched` treats any class as replaced; compare `__module__` and `__qualname__` (proxy5d2_*.py `_own`,
+  `_replaced`).
+* run_once and tend (the watcher's run of the check) are still the reference's: `autocheck::stand_in` is the seam their
+  forwarder needs too (their engine children through the same hands), plus an asked registry for `inuse.told`.
+
+### What is left (if this seat is cut here)
+
+* Finish the mutation run (M4 scratch home left behind, M5 engine version not read, M6 BridgeLive backend not asked):
+  `python -X utf8 <scratchpad>/car-v0627-proxy5d2-mutate.py M4 M5 M6` (it restores each file; check `git status`).
+* The gates above, then `rediff_advproxy.py --reference v0.6.26 --build` (car-harness.exe is built in rust/target).

@@ -62,7 +62,9 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          # seat proxy5d: the S7.2c modules forwarded (proxy5d_*.py) and what their tests stand on
          "advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
              "compatdata", "autocheck", "codex/sessions", "codex/conversation", "codex/threads", "codex/wmi_escape")] + [
-         "advanced/tests/fakeipc.py", "src/codex_auto_resume/compat/model.py"]
+         "advanced/tests/fakeipc.py", "src/codex_auto_resume/compat/model.py",
+         # seat proxy5d2: the bridge's measurement commands, the probe's engine, headless' restore
+         "advanced/src/codex_auto_resume_advanced/surfaces.py", "advanced/src/codex_auto_resume_advanced/codex/headless.py"]
 
 
 def main(argv=None) -> int:
