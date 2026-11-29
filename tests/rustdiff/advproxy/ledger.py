@@ -210,6 +210,7 @@ GREEN = {
     "test_advanced_narrowing_parts.py": "proxy5g (a test's own UsageAnalytics car-adv's, its Scoped's analytics handle asked; usage_analytics' code asked)",
     "test_advanced_chosen_restart.py": "proxy5g (crash_restart car-adv's under the launcher's P13: the code's _stop and _notify asked)",
     "test_advanced_supervise.py": "proxy5g (crash_restart car-adv's: _stop and _notify asked; win.stopflag's StopFlag over the test's kernel, event_name and supervise.view car-adv's; a class-level patch of restart_noted/restarts_since reaches car-adv's state)",
+    "test_advanced_analytics.py": "proxy5g (usage_analytics car-adv's: the code's _homes, _source and _local asked, the rollouts read by car-adv's codex::tokens, tokens.PASS_BYTES as patched asked at each pass; the card's patched reads the reference's, s73a)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -232,9 +233,6 @@ RUN_WAITS = {
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
     "test_advanced_conversations.py": ("S7.2c", "6 of 12 differ with the card's forwarder off too: they patch "
                                        "codex.inuse.home and read codex.threads, which wait for their rows"),
-    "test_advanced_analytics.py": ("S7.2e2", "17 of 23 equal; the six AggregationTests patch the card's _homes, "
-                                   "_source and _recent (the reference's card answers them) over engine.analytics and "
-                                   "codex.tokens, which wait for their rows"),
     "test_advanced_power_tasks.py": ("S7.2e2", "23 of 24 equal; AnswerTests.test_only_an_armed_capability_is_asked_and_"
                                      "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "

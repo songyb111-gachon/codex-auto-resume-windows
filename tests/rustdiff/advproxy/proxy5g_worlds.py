@@ -211,6 +211,11 @@ def _project(runtime, capability, code, number, thread):
     return plain(_kept(runtime, "_p5g_sources")[number].project_key(thread))
 
 
+def _pass_bytes(runtime, capability, code):
+    """codex.tokens' PASS_BYTES as the test has it now (a `mock.patch.object(tokens, "PASS_BYTES", ...)`)."""
+    return sys.modules["codex_auto_resume_advanced.codex.tokens"].PASS_BYTES
+
+
 def _clock(runtime, capability, code):
     clock = _set(code, "_clock")
     if clock is None:
@@ -219,7 +224,10 @@ def _clock(runtime, capability, code):
 
 
 def _local(runtime, capability, code, seconds):
-    found = _set(code, "_local")(seconds)
+    local = _set(code, "_local")
+    if local is None:
+        return UNSET                            # car-platform's local clock, the reference's time.localtime
+    found = local(seconds)
     return [found.tm_year, found.tm_mon, found.tm_mday, found.tm_hour, found.tm_min, found.tm_sec, found.tm_wday]
 
 
@@ -305,7 +313,7 @@ def _process_there(runtime, capability, code, pid):
 SEAMS = {"p5g_timer": _timer, "p5g_start": _start, "p5g_stop": _stop, "p5g_notify": _notify, "p5g_run": _run,
          "p5g_managed": _managed, "p5g_installed": _installed, "p5g_log": _log, "p5g_exe": _exe,
          "p5g_environ": _environ, "p5g_popen": _popen, "p5g_communicate": _communicate, "p5g_leave": _leave,
-         "p5g_homes": _homes, "p5g_source": _source, "p5g_project": _project, "p5g_clock": _clock,
+         "p5g_homes": _homes, "p5g_source": _source, "p5g_project": _project, "p5g_clock": _clock, "p5g_pass_bytes": _pass_bytes,
          "p5g_local": _local, "p5g_kernel": _kernel, "p5g_power": _power, "p5g_events": _events,
          "p5g_process_there": _process_there}
 

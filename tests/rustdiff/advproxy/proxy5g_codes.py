@@ -266,7 +266,7 @@ class UsageAnalytics(_Asked):
             if value is not None:
                 self.__dict__[name] = value
         self._session = PIPE.session(self)
-        self._p5g("analytics.new", home=_home(paths), local=local is not None)
+        self._p5g("analytics.new", home=_home(paths))
 
     def bind(self, scoped):
         self._standin = scoped

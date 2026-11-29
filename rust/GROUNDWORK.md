@@ -6396,7 +6396,7 @@ No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of 
 ## Seat proxy5g: the advanced proxy, completion part 5, the codes advserve withheld (branch `car-v0627-proxy5g`, 2026-11-29)
 
 From `d347db336` (seat proxy5a, 116 GREEN): proxy5a's group 4 moved here. Reference: the v0.6.26 tag's advanced tests,
-both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **124** (+8, this seat's
+both lanes on the bundled 3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **125** (+9, this seat's
 eight, all of them: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check, update_check_log,
 narrowing_parts, chosen_restart). The other proxy5 seats' files are their own sections.
 
@@ -6486,8 +6486,13 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 * test_advanced_supervise (added 2026-11-30): GREEN (`ledger.py --run`: 27 tests, `p5g` 16, `made_scoped` 2), with
   state_options, capacity, chosen_restart, narrowing_parts, keep_on_every and arming still GREEN. After the stopflag and
   class_raises seams: advanced fmt/clippy rc=0, test rc=0 but for car-adv-bin's hook_launcher timing test (6.5 s under
-  the PC's load, nothing of this seat's; 3 of 3 alone pass); M9 caught. Left: check_rebuild.sh at the last commit and a
-  rediff of every GREEN file (124) after these edits.
+  the PC's load, nothing of this seat's; 3 of 3 alone pass); M9 caught. check_rebuild.sh at `004f34827`: rc=0, every
+  standard binary the same, profile-path scan none. rediff_advproxy.py --build at `004f34827`: GREEN 123 of 124, the one
+  courier_mail_time again (above: not this seat's).
+* test_advanced_analytics (added 2026-11-30, traced by proxy5h): GREEN (23 tests, with narrowing_parts and pace). What it
+  needed beyond narrowing_parts: the runtime's code's `_local` asked at each read (a test sets it after making the code;
+  none set: car-platform's clock), and `tokens.PASS_BYTES` as the test patched it asked at each pass (`p5g_pass_bytes`,
+  car-adv test seam `UsageAnalytics::with_pass_bytes`); M10 caught. GREEN is **125** with it.
 
 ### What still waits in this seat's families
 
@@ -6513,7 +6518,9 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
 * M8 wake.rs: a move Windows refused leaves the timer at the old time -> test_advanced_wake NOT GREEN (FailedMoveTests)
 * M9 stopflag.rs: the delay waited in seconds, not milliseconds -> test_advanced_supervise NOT GREEN (StopFlagTests,
   over the test's kernel; scratchpad `car-v0627-proxy5g-mutate9.py`)
-* 9 of 9 caught; every source restored (git status clean), advserve rebuilt (rc=0).
+* M10 analytics.rs: a pass reads the whole PASS_BYTES whatever the module says -> test_advanced_analytics NOT GREEN
+  (IngestTests; scratchpad `car-v0627-proxy5g-mutate10.py`)
+* 10 of 10 caught; every source restored (git status clean), advserve rebuilt (rc=0).
 
 ### Checks
 

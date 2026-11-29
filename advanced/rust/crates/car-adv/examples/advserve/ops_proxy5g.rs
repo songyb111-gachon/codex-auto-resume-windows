@@ -910,7 +910,8 @@ impl ProjectSource for AskedSource {
     }
 }
 
-/// `code._local(seconds)` asked (`p5g_local`): its struct_time's fields.
+/// `code._local(seconds)` asked (`p5g_local`) at each read: its struct_time's fields; none set, car-platform's local
+/// clock (the reference's default, `time.localtime`).
 struct AskedLocal {
     hand: Hand,
 }
@@ -921,6 +922,9 @@ impl LocalClock for AskedLocal {
             .hand
             .ask("p5g_local", vec![Value::Float(seconds)])
             .map_err(|raised| leak(&raised.class))?;
+        if unset(&found) {
+            return car_platform::localclock::Crt.localtime(seconds);
+        }
         let parts = list(&found);
         let at = |index: usize| match parts.get(index) {
             Some(Value::Int(number)) => number.as_i64().ok_or("OverflowError"),
@@ -939,33 +943,6 @@ impl LocalClock for AskedLocal {
 
     fn mktime(
         &self,
-        _: i64,
-        _: i64,
-        _: i64,
-        _: i64,
-        _: i64,
-        _: i64,
-    ) -> car_machine::pyval::Py<f64> {
-        Err("AttributeError")
-    }
-}
-
-/// The local clock: the test's `_local` where it set one, else car-platform's (the reference's `time.localtime`).
-struct EitherLocal {
-    asked: AskedLocal,
-    own: bool,
-}
-
-impl LocalClock for EitherLocal {
-    fn localtime(&self, seconds: f64) -> car_machine::pyval::Py<Tm> {
-        if self.own {
-            self.asked.localtime(seconds)
-        } else {
-            car_platform::localclock::Crt.localtime(seconds)
-        }
-    }
-    fn mktime(
-        &self,
         year: i64,
         mon: i64,
         mday: i64,
@@ -973,18 +950,16 @@ impl LocalClock for EitherLocal {
         min: i64,
         sec: i64,
     ) -> car_machine::pyval::Py<f64> {
-        if self.own {
-            self.asked.mktime(year, mon, mday, hour, min, sec)
-        } else {
-            car_platform::localclock::Crt.mktime(year, mon, mday, hour, min, sec)
-        }
+        // `read` reads the local day only; a test's `local` is `time.gmtime`-shaped and has no mktime
+        car_platform::localclock::Crt.mktime(year, mon, mday, hour, min, sec)
     }
 }
 
-fn analytics_code(hand: Hand, local_set: bool) -> UsageAnalytics {
+fn analytics_code(hand: Hand) -> UsageAnalytics {
     let homes = hand.clone();
     let source = hand.clone();
     let clock = hand.clone();
+    let bytes = hand.clone();
     UsageAnalytics::new(
         Box::new(move || {
             let found = homes.ask("p5g_homes", Vec::new())?;
@@ -1012,17 +987,21 @@ fn analytics_code(hand: Hand, local_set: bool) -> UsageAnalytics {
             Ok(found) => number(&found).unwrap_or(f64::NAN),
             Err(_) => f64::NAN,
         }),
-        Box::new(EitherLocal {
-            asked: AskedLocal { hand },
-            own: local_set,
-        }),
+        Box::new(AskedLocal { hand }),
         Arc::new(car_codex::system::PolicyOs),
     )
+    // the module's PASS_BYTES as the test has it at each pass (`p5g_pass_bytes`)
+    .with_pass_bytes(Box::new(move || {
+        match bytes.ask("p5g_pass_bytes", Vec::new()) {
+            Ok(Value::Int(found)) => found.as_i64().unwrap_or(car_adv::codex::tokens::PASS_BYTES),
+            _ => car_adv::codex::tokens::PASS_BYTES,
+        }
+    }))
 }
 
 /// usage_analytics' code with its homes, source and clocks asked of the test.
 pub fn analytics_world(_paths: &Paths, session: i64, capability: &str) -> Box<dyn Code> {
-    Box::new(analytics_code(Hand::new(session, capability), false))
+    Box::new(analytics_code(Hand::new(session, capability)))
 }
 
 fn with_analytics(session: i64) -> Result<UsageAnalytics, Fault> {
@@ -1036,8 +1015,7 @@ fn analytics_call(name: &str, line: &Value) -> Result<Value, Fault> {
     match name {
         // `UsageAnalytics(paths, homes=..., source=..., clock=..., local=...)`: each hand the test handed asked
         "new" => {
-            let local = matches!(field(line, "local"), Value::Bool(true));
-            let code = analytics_code(Hand::new(session, "usage_analytics"), local);
+            let code = analytics_code(Hand::new(session, "usage_analytics"));
             ANALYTICS.with(|held| held.borrow_mut().insert(session, code));
             Ok(Value::Null)
         }
