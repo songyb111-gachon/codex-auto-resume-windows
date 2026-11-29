@@ -8135,3 +8135,97 @@ downgrade.rs, unchanged).
 * **Gates** (both workspaces, no Rust source changed by this seat): fmt --check, clippy --locked --all-targets -D warnings,
   test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0;
   check_rebuild rc=0 (every standard binary the same, profile-path scan none); privacy_scan clean on every file touched.
+
+## Seat instfix: review install2's findings fixed (branch `car-v0627-instfix`, from migundo `a227bb65c`, 2026-11-29)
+
+Gate check 7, part 4: every finding of outputs/plans/v0627-rust/REVIEW-install2.md fixed and re-checked against the real core,
+each its own commit with a proof that fails before the fix.
+
+* **B1 (`8f1f7038a`): a detached start hands the child only its three NUL streams.** car-platform spawn.rs
+  `SystemStarter::start_detached` is `subprocess.Popen(..., close_fds=True, stdin/stdout/stderr=DEVNULL)`:
+  `CreateProcessW` with no application name (the line `list2cmdline` writes), `STARTF_USESTDHANDLES` on three inheritable
+  duplicates of one NUL handle (`Popen._make_inheritable`), `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only those three,
+  the request's environment as a Unicode block sorted without regard to case (a later name in another case replaces the
+  earlier), its flags with `CREATE_NO_WINDOW`, its folder; a request whose streams are not all NUL is refused
+  (InvalidInput). It answers `spawn::Detached` (id, try_wait, wait, kill, AsRawHandle; an OwnedHandle, Send). The audit of
+  every start that outlives its caller - now detached: `SystemHost::launch` (setup's start, the Dashboard's Start, the
+  start with Codex), car-watcher api.rs `start_child` and `relaunch`, car-bin's `open_dashboard` (the setup program's
+  last step), the advanced `SystemChain::spawn` (the measure program's helper); already so: the Dashboard's start
+  (`start_inheriting_nothing`); kept: car-legacy's relay (it stands in for the process its starter started, which
+  inherited the same handles in v0.6.26), the courier (suspended into a KILL_ON_JOB_CLOSE job, it ends with its
+  parent); the link handler is note 3's new program, detached too. The piped and waited starts keep std's inheritance
+  (AUDIT-v0628: a later car-platform seat). Proofs: `rust/crates/car-platform/tests/detached.rs` (a binary of its own,
+  one test: a pipe whose write end the child would inherit has no writer while the child runs, std's start the control;
+  the child's streams are NUL, FILE_TYPE_CHAR; the environment, the folder, wait, kill, the refusals),
+  `rust/crates/car-control/tests/launch_detached.rs` (this binary as the parent: a caller reading it to its end returns
+  when it ends, not when the watcher it launched does).
+* **B2 (`c5c6ab37c`): a Rust installation's watcher is its host.** car-control lifecycle.rs `launch_watcher`: where
+  `<home>\app\bin\CodexAutoResume.exe` is there, it is launched as setup launches it (`--home <home> run`, DETACHED plus
+  the caller's flags); a watcher-launcher.py a Python version left beside it is not the installed watcher; without a host
+  the reference's refusals stand in its order. car-platform startup.rs `HOST_PROGRAM`, `host_program`, `host_argv`,
+  `host_command` are the one spelling (cli::watcher_command and setup's start use them). Proofs:
+  `rust/crates/car-control/tests/rust_watcher.rs` (a recording host; start_watcher's JSON is v0.6.26's for a watcher that
+  exited; the start with Codex with CREATE_BREAKAWAY_FROM_JOB; the refusals with nothing there and with only a launcher),
+  `tests/test_rust_instfix.py` StartWatcherTests against the real release core: `bridge start-watcher` on a Rust home and
+  v0.6.26's controlcli on a v0.6.26 home (its watcher-launcher.py takes the tag's mutex) answer the same, running and
+  already running; with no watcher both refuse alike.
+* **S1 (`a5c3d09bb`): setup's start leaves `CODEX_AUTO_RESUME_PROGRESS_LINES` behind.** `Host::launch_without(argv, cwd,
+  flags, removed)` (default: `launch`; SystemHost leaves the name out whatever its case; WatcherHost forwards), used by
+  setup.rs `start_watcher` with cli::PROGRESS_LINES. The tag strips no other variable on that path. Proof: launch_detached.rs
+  (`setups_launch_leaves_the_progress_lines_request_behind_and_hands_on_the_rest`), and the H1 proof under install.ps1.
+* **S2 (`fd5d777f1`): the Dashboard's Start at sign-in writes setup's value** in a home with the host
+  (`host_command`); off removes only this installation's own value. Proof: rust_watcher.rs through car-platform's
+  FakeRegistry (the real writer's rules), read back; and the H1 proof's bridge `startup` off/on in the scratch hive.
+* **H1 (`c9f5016cd`): the real core's setup under install.ps1.** car-platform feature `proof-registry` (Cargo.toml):
+  `WinRegistry::current_user()` is the scratch hive `CAR_PROOF_REGISTRY_HIVE` names (RegLoadAppKey, both roots, loaded
+  once, never closed: the process's end unloads it); with none, a null root that refuses every call. It compiles only with
+  `CAR_PROOF_REGISTRY_BUILD=1` (a const assert) and carries `registry::proof::MARK` ("car-proof-registry-build"). Build:
+  `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume --features
+  car-platform/proof-registry --target-dir target/proofreg` (in rust/, after `. tools/rustflags.sh release`), never into
+  target/release. ProofCoreTests: the mark is in the proof core and not in the release core; with no hive `startup` is
+  refused; install.ps1 staged by test_rust_install's `rust_stage` (its stand-ins, the stub replaced by the proof core, the
+  host by `standin_host`, the link program added) installs with the setup window's progress request: it returns while the
+  watcher runs, one watcher started, no progress request in it, the hive's Run value and link handler are the Rust ones,
+  and the bridge's `startup` off and on writes setup's value again.
+* **Notes (`5eb3d9f0d`).** 1: setup.rs `runtime_home` takes ntpath's `~` (USERPROFILE, else HOMEDRIVE + HOMEPATH) where
+  USERPROFILE is unset or empty (HomeFallbackTests: `verify-home` names the tag's home, both cases; AUDIT: the
+  RuntimeError edge). 2: the uninstaller's three refusals are the tag's words again (UninstallWordsTests: the sentences,
+  and both installers' `-Uninstall` on an empty home print the tag's refusal and exit 1; AUDIT: the install refusal kept).
+  3: `app\bin\codex-auto-resume-link.exe` (car-bin src/bin/link.rs, `link_main`; Windows subsystem): the core beside it
+  with its words, NUL streams, no window, waited, its code (1 where there is no core); cli::protocol_command names it
+  where it is in the installation, else the core as before (LinkHandlerTests: subsystems 2 and 3; started plainly, the
+  console stand-in `standin_console` reports no visible console window and its code 7 comes back). 4 (S3 of review 1,
+  the schema put-back) is migundo's, done before this seat. 5 and 6 are Integration 14's files (below).
+* **Stand-ins** (dev-only examples of car-platform, never shipped): `standin_host` (Windows subsystem: takes the watcher
+  mutex and stop event of `<home>\config` by car-platform's rule, records its words, folder and progress request to
+  CAR_STANDIN_LOG, stays CAR_STANDIN_LIFETIME seconds or until stopped - the real core's `stop` ends it), `standin_console`
+  (console subsystem: records its words and whether its console window is visible, ends with 7).
+* **Mutation checks** (each alone, restored byte for byte): M1 the handle list left off the start (`lpAttributeList` null)
+  -> detached.rs and launch_detached.rs fail (the caller read 8.7 s); M2 the host branch of launch_watcher off ->
+  rust_watcher.rs' two start tests; M3 launch_without hands the environment whole -> launch_detached's progress test
+  ("progress=1"); M4 the S2 branch off -> rust_watcher.rs' sign-in test (python_launcher's refusal); M5 setup's
+  launch_without given another name (the proof core rebuilt) -> ProofCoreTests' install ('1' is not None); M6 one uninstall refusal back to
+  "No installed program found here" -> both UninstallWordsTests; M7 link_main answering 0 for the core's code (link program
+  rebuilt) -> LinkHandlerTests (0 != 7); M8 runtime_home's fallback back to the working folder (core rebuilt) ->
+  HomeFallbackTests (cwd for homepath). 8 of 8 caught.
+* **For Integration 15 (its files, not touched here):** (a) rust_release.py ships `codex-auto-resume-link.exe` in
+  payload/app/bin of both archives (built in the standard workspace, as the MCP launcher; subsystem 2 in
+  `collect_binaries`' `wanted`), and the edition audit's binary lists learn it; until then setup names the console core,
+  as before. (b) `collect_binaries` refuses a binary carrying `car-proof-registry-build` (registry::proof::MARK), as it
+  refuses the test forward. (c) rust_legacy_bootstraps (c) still runs the stub core, not the archive's: the archive's
+  real core cannot run the bootstraps' setup lines without writing HKCU; the release run could build the proof core
+  beside the archive and run (c)'s lines through it into a scratch hive (ProofCoreTests is the shape). (d) review
+  install2 note 5: release.yml's archive check lists the Rust payload (`payload/app/bin/codex-auto-resume.exe`,
+  `CodexAutoResume.exe`, `car_core.dll`, `setup-handover.json`, the link program). (e) note 6: `--check-budget` weighs the
+  app from the archives in `--output`, not from the tree.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_instfix.py --reference v0.6.26` (followed: plugin_setup.py,
+  control/watcher.py, controlcli.py, startup.py, v0.6.26's install.ps1; builds the release workspace, the three examples
+  and the proof core, runs the three Rust proofs, test_rust_instfix and test_rust_install).
+* **Gates** (both workspaces, after the last source commit `5eb3d9f0d`): fmt --check, clippy --locked --all-targets -D
+  warnings, test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0.
+  Standard lane (test_rust_instfix, test_rust_install, test_review9_install, test_rust_install_undo_state,
+  test_no_console_windows): Ran 69, OK, no skip (3528 s, detached).
+* **Left when this was written** (a safe stop at the weekly limit): the advanced lane of the same five modules was
+  running; check_rebuild must be rerun with a POSIX scratch path (`CAR_REBUILD_DIR=/d/car-target/car-v0627-instfix/rebuild
+  bash advanced/rust/tools/check_rebuild.sh`: the first run gave it `D:\...`, which tar could not open, rc=2 before any
+  build).
