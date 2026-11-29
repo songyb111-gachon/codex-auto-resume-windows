@@ -241,6 +241,9 @@ def _mutated(op, fields, found):
         found = "top" if found != "top" else "bottom"
     elif rule == "glide" and op in ("glide_amount", "next_glides"):
         found = [found[0] + 0.01, found[1]] if op == "glide_amount" else found[:-1]
+    elif rule == "wellhalf" and op == "well_coverage":
+        # seat ui4: a well shaded at half its depth everywhere (the inset model the dark card's test reads row by row)
+        found["coverage"] = [level // 2 for level in found["coverage"]]
     elif rule == "mask" and op in ("lift_coverage", "well_coverage"):
         found["coverage"] = [255 - level if index == len(found["coverage"]) // 2 else level
                              for index, level in enumerate(found["coverage"])]
@@ -1327,7 +1330,17 @@ class _HostIconFrames:
             row = 4 * self.size
             self.ground = bytes(max(0, level - 40) if index % 4 != 3 and index // row >= self.size * 0.7 else level
                                 for index, level in enumerate(self.ground))
+        elif rule == "flicker":
+            # seat ui4: a host whose raster is not the same from one making to the next (every second frames made has
+            # its first pixel one level lighter), the one defect an ordinary icon's two makings can show
+            _HostIconFrames.made += 1
+            if _HostIconFrames.made % 2 == 0:
+                self.ground = bytes([min(255, self.ground[0] + 1)]) + self.ground[1:]
+        elif rule == "budgetzero":
+            self.budget = -1.0                      # seat ui4: a host's budget below anything a build costs
         self._count, self._heads, self._cache = int(found["count"]), None, {}
+
+    made = 0
 
     @property
     def heads(self):
@@ -1345,6 +1358,8 @@ class _HostIconFrames:
     def compose(self, position, head) -> bytes:
         key = (int(position) % self._count, tuple(head))
         rule = os.environ.get("CAR_PLAN_MUTATE")
+        if rule == "composefail":
+            raise HostRefused("icon_frames_compose", "seat ui4: the host's frame refused")
         found = ask("icon_frames_compose", frames=self.handle, position=int(position) + (1 if rule == "turnpos" else 0),
                     head=[int(part) for part in head])
         if rule == "kept":

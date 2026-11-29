@@ -551,7 +551,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "17 of 31 UI tests run on the host (17 routed, 0 twinned, 0 no_twin; S6.4f3 added 7); 14 are still on the Python UI",
+   "why": "19 of 31 UI tests run on the host (18 routed, 1 twinned, 0 no_twin; S6.4f3 added 7; seat ui4 added 2); 12 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "PopupSceneTests.test_a_language_whose_words_leave_too_little_room_shows_no_scene",
@@ -570,13 +570,18 @@
     "PopupSceneTests.test_every_scene_draws",
     "PopupSceneTests.test_mirrored_the_scene_stands_at_the_other_side",
     "PopupSceneTests.test_the_day_is_the_header_past_the_words_and_touches_nothing_below",
-    "PopupSceneTests.test_the_main_piece_is_whole_in_its_room"
+    "PopupSceneTests.test_the_main_piece_is_whole_in_its_room",
+    "IconTests.test_an_ordinary_icon_is_the_icon_it_always_was"
    ],
-   "twins": {},
+   "twins": {
+    "PopupSceneTests.test_no_light_is_a_flat_disc": "test_host_days_scene.py::PopupSceneOnHostTests.test_no_light_is_a_flat_disc"
+   },
    "no_twin": {},
    "port": [
-    "tests/rustdiff/planproxy.py"
-   ]
+    "tests/rustdiff/planproxy.py",
+    "tests/test_host_days_scene.py"
+   ],
+   "note": "Seat ui4: the ordinary icon killed by `flicker` (a raster not the same from one making to the next), the flat disc twinned over SurfaceDays.SceneFrame (PlanProbe `scene_frame`, `scenelit`)."
   },
   "test_gui_v0623_surfaces.py": {
    "holds": "v0.6.23: the special days on the other surfaces (by the owner's word). Nothing here reads today's date.",
@@ -2239,7 +2244,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "48 of 73 UI tests run on the host (37 routed, 10 twinned, 1 no_twin; S6.4f3 added 1); 25 are still on the Python UI",
+   "why": "51 of 73 UI tests run on the host (40 routed, 10 twinned, 1 no_twin; S6.4f3 added 1; seat ui4 added 3); 22 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "StateTests.test_every_snapshot_the_tick_can_produce",
@@ -2278,7 +2283,10 @@
     "FrameTests.test_composed_frames_are_kept_and_the_store_is_bounded",
     "FrameTests.test_every_position_moves_only_the_head_and_goes_once_round",
     "FrameTests.test_nothing_is_drawn_on_top_of_the_mark",
-    "FrameTests.test_the_head_in_its_place_in_the_accent_is_the_ico_s_own_image"
+    "FrameTests.test_the_head_in_its_place_in_the_accent_is_the_ico_s_own_image",
+    "BudgetTests.test_every_icon_size_is_built_well_inside_its_budget",
+    "SwapTests.test_the_first_frame_replaces_the_ico_and_keeps_it",
+    "SwapTests.test_five_hundred_frames_hold_two_icons_at_most_and_leak_nothing"
    ],
    "twins": {
     "PlacementTests.test_a_registry_that_cannot_be_read_leaves_the_rule_as_it_was": "test_host_tray_place.py::PlacementTests.test_a_registry_that_cannot_be_read_leaves_the_rule_as_it_was",
@@ -2299,7 +2307,8 @@
     "tests/test_host_tray_place.py",
     "tests/rustdiff/surfaceproxy.py",
     "tests/rustdiff/planproxy.py"
-   ]
+   ],
+   "note": "Seat ui4: the budget test killed by `budgetzero`, the first frame and the five hundred by `composefail`; SwapTests' unchanged frame counts the Python icon's swaps on its own frame keys, which no host answer reaches (a refused frame ends the motion and swaps once, as it asserts)."
   },
   "test_tray_menu_drawn.py": {
    "holds": "The icon's right-click menu, drawn in the product's design (v0.6.20).",
@@ -2780,7 +2789,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "18 of 42 UI tests run on the host (18 routed, 0 twinned, 0 no_twin; S6.4f3 added 3); 24 are still on the Python UI",
+   "why": "19 of 42 UI tests run on the host (19 routed, 0 twinned, 0 no_twin; S6.4f3 added 3; seat ui4 added 1); 23 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "DarkElevationTests.test_along_its_right_and_bottom_a_dark_lift_is_brand_s_model",
@@ -2800,13 +2809,15 @@
     "ThemeResolutionTests.test_the_choices_are_the_setting_s_choices",
     "DarkRendererTests.test_flipping_the_theme_all_day_holds_no_more_images",
     "DarkRendererTests.test_the_ground_and_every_shadow_image_are_kept_by_theme",
-    "DarkRendererTests.test_one_mask_in_two_themes_is_two_images"
+    "DarkRendererTests.test_one_mask_in_two_themes_is_two_images",
+    "DarkElevationTests.test_the_dark_card_s_top_light_and_the_dark_well_are_brand_s_inset_model"
    ],
    "twins": {},
    "no_twin": {},
    "port": [
     "tests/rustdiff/planproxy.py"
-   ]
+   ],
+   "note": "Seat ui4: the dark inset model killed by `wellhalf` (the well's coverage at half its depth)."
   },
   "test_tray_reuses_window.py": {
    "holds": "The icon reuses the settings window that is open (v0.6.20, issue #55).",
@@ -2949,9 +2960,9 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "14 of 17 UI tests are held by a twin (tests/test_host_tray_tip_messages.py); 3 are still on the Python UI: ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says (it reads what the card is made with: the host's ShowTip makes new TipCard(TipContent, PopupHeld, Log, Days) itself, and the probe's MakeTip replaces that making whole) and LiveCardTests 2 (the real card shown far off the screen: gui/TipCard.cs calls ShowWindow and user32's timers directly)",
-   "needs": "Seat ui3: tip_steps now records the card's ShowWindow, SetTimer and KillTimer (SurfaceScreen.Probe) and HostTip makes them of the test's user32, so a show-and-hide run can be counted. Still needed: ShowTests' first rest reads what the card is made with, and gui/TrayIcon.cs ShowTip makes `new TipCard(TipContent, PopupHeld, Log, Days)` itself - a MakeTip seam taking the content, held and days (gui/, not a test seat's to edit); LiveCardTests show the real card far off the screen (a live window: the main session's to allow, or the same through tip_steps with OnScreen true under SurfaceScreen.Probe once TipCard.Show can run in the probe)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [],
    "twins": {
     "ShowTests.test_the_pointer_resting_shows_the_card_at_the_shells_anchor": "test_host_tray_tip_messages.py::ShowOnHostTests.test_the_pointer_resting_shows_the_card_at_the_shells_anchor",
@@ -2967,13 +2978,17 @@
     "SilentShellTests.test_a_resting_pointer_brings_windows_tooltip_back_after_two_silent_visits": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_resting_pointer_brings_windows_tooltip_back_after_two_silent_visits",
     "SilentShellTests.test_a_pointer_that_only_passed_by_is_not_a_silent_visit": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_pointer_that_only_passed_by_is_not_a_silent_visit",
     "SilentShellTests.test_a_slow_drift_before_the_word_switches_nothing_off_for_good": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_slow_drift_before_the_word_switches_nothing_off_for_good",
-    "SilentShellTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once"
+    "SilentShellTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once",
+    "ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says": "test_host_tray_tip_messages.py::ShowOnHostTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says",
+    "LiveCardTests.test_it_shows_without_the_foreground_and_lets_every_click_through": "test_host_tray_tip_messages.py::LiveCardOnHostTests.test_it_shows_without_the_foreground_and_lets_every_click_through",
+    "LiveCardTests.test_as_the_pointer_leaves_it_fades_and_is_gone": "test_host_tray_tip_messages.py::LiveCardOnHostTests.test_as_the_pointer_leaves_it_fades_and_is_gone"
    },
    "no_twin": {},
    "port": [
     "tests/test_host_tray_tip_messages.py",
     "tests/rustdiff/hosttipicon.py",
-    "tests/rustdiff/HostProbe.cs"
+    "tests/rustdiff/HostProbe.cs",
+    "tests/rustdiff/hostlivetip.py"
    ]
   },
   "test_tray_tip_shape.py": {
@@ -3337,11 +3352,11 @@
   "files": 85,
   "tests": 1983,
   "ui_tests": 975,
-  "on_host": 730,
+  "on_host": 739,
   "retired": 6,
   "by_status": {
-   "host": 65,
-   "pending": 19,
+   "host": 66,
+   "pending": 18,
    "python-only": 1
   },
   "by_kind": {
