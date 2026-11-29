@@ -38,7 +38,9 @@ use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_machine::localclock::{LocalClock, Tm};
 use car_machine::pyval::truthy;
-use car_platform::wake::{Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel};
+use car_platform::wake::{
+    Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
+};
 
 use crate::proxied::int;
 use crate::refused;
@@ -270,7 +272,13 @@ impl TimerKernel for AskedKernel {
         self.call("create", vec![Value::from(i64::from(access))])
             .map(|found| handle_of(&found))
     }
-    fn set_waitable_timer(&mut self, handle: Handle, due: i64, period: i32, resume: bool) -> Call<bool> {
+    fn set_waitable_timer(
+        &mut self,
+        handle: Handle,
+        due: i64,
+        period: i32,
+        resume: bool,
+    ) -> Call<bool> {
         self.call(
             "set",
             vec![
@@ -331,7 +339,13 @@ impl PowerSettings for AskedPower {
         };
         Ok((code, scheme))
     }
-    fn read_value_index(&mut self, dc: bool, scheme: &Scheme, subgroup: u128, setting: u128) -> Call<(u32, u32)> {
+    fn read_value_index(
+        &mut self,
+        dc: bool,
+        scheme: &Scheme,
+        subgroup: u128,
+        setting: u128,
+    ) -> Call<(u32, u32)> {
         let found = self
             .hand
             .ask(
@@ -387,26 +401,36 @@ fn waketimer_call(name: &str, line: &Value) -> Result<Value, Fault> {
     match name {
         // `WakeTimer(kernel=..., power=...)`: car-adv's, each one the test handed asked, the other refused
         "new" => {
-            let kernel: Box<dyn TimerKernel> = if matches!(field(line, "kernel"), Value::Bool(true)) {
+            let kernel: Box<dyn TimerKernel> = if matches!(field(line, "kernel"), Value::Bool(true))
+            {
                 Box::new(AskedKernel {
                     hand: Hand::new(session, "waketimer"),
                 })
             } else {
                 Box::new(refused::NoKernel)
             };
-            let power: Box<dyn PowerSettings> = if matches!(field(line, "power"), Value::Bool(true)) {
+            let power: Box<dyn PowerSettings> = if matches!(field(line, "power"), Value::Bool(true))
+            {
                 Box::new(AskedPower {
                     hand: Hand::new(session, "waketimer"),
                 })
             } else {
                 Box::new(refused::NoPower)
             };
-            TIMERS.with(|held| held.borrow_mut().insert(session, WakeTimer::new(kernel, power)));
+            TIMERS.with(|held| {
+                held.borrow_mut()
+                    .insert(session, WakeTimer::new(kernel, power))
+            });
             Ok(Value::Null)
         }
         "set" => {
-            let at = number(&list(field(line, "args")).first().cloned().unwrap_or(Value::Null))
-                .ok_or_else(|| Fault::class("TypeError"))?;
+            let at = number(
+                &list(field(line, "args"))
+                    .first()
+                    .cloned()
+                    .unwrap_or(Value::Null),
+            )
+            .ok_or_else(|| Fault::class("TypeError"))?;
             with_timer(session, |timer| Value::Bool(timer.set(at)))
         }
         "cancel" => with_timer(session, |timer| Value::Bool(timer.cancel())),
@@ -426,7 +450,10 @@ fn waketimer_call(name: &str, line: &Value) -> Result<Value, Fault> {
             }
         }
         "due" => with_timer(session, |timer| due_value(timer.due)),
-        _ => Err(Fault::new("AttributeError", "advproxy: no such waketimer method")),
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such waketimer method",
+        )),
     }
 }
 
@@ -511,7 +538,10 @@ impl Checking for AskedChecking {
     fn communicate(&mut self, seconds: f64) -> Result<(Value, Vec<u8>), Option<Raised>> {
         let found = self
             .hand
-            .ask("p5g_communicate", vec![int(self.number), Value::Float(seconds)])
+            .ask(
+                "p5g_communicate",
+                vec![int(self.number), Value::Float(seconds)],
+            )
             .map_err(Some)?;
         if matches!(field(&found, "late"), Value::Bool(true)) {
             return Err(None);
@@ -542,7 +572,11 @@ impl CheckHands for AskedHands {
             })
             .collect())
     }
-    fn start(&self, argv: &[String], environment: Vec<(OsString, OsString)>) -> Result<Box<dyn Checking>, Option<Raised>> {
+    fn start(
+        &self,
+        argv: &[String],
+        environment: Vec<(OsString, OsString)>,
+    ) -> Result<Box<dyn Checking>, Option<Raised>> {
         let found = self
             .hand
             .ask(
@@ -603,20 +637,25 @@ fn answered_out(answered: &Answered) -> Value {
 /// The check as `_check` makes it (`p5g_run`): the test's `_run`, or the module's `run_check` as the test has it - a
 /// patch of it called with `said`, else car-adv's over the test's hands.
 fn asked_check(hand: Hand) -> updatecheck::CheckWith {
-    Box::new(move |script: &Path, home: &str, said: &mut Vec<&'static str>| {
-        let found = hand.ask(
-            "p5g_run",
-            vec![text(&script.to_string_lossy()), text(home)],
-        )?;
-        if matches!(field(&found, "own"), Value::Bool(true)) {
-            let hands = AskedHands { hand: hand.clone() };
-            return updatecheck::run_check_with(&hands, script, home, updatecheck::CHECK_SECONDS, said);
-        }
-        for each in list(field(&found, "said")) {
-            said.push(reason(&each));
-        }
-        answered_of(field(&found, "answered"))
-    })
+    Box::new(
+        move |script: &Path, home: &str, said: &mut Vec<&'static str>| {
+            let found = hand.ask("p5g_run", vec![text(&script.to_string_lossy()), text(home)])?;
+            if matches!(field(&found, "own"), Value::Bool(true)) {
+                let hands = AskedHands { hand: hand.clone() };
+                return updatecheck::run_check_with(
+                    &hands,
+                    script,
+                    home,
+                    updatecheck::CHECK_SECONDS,
+                    said,
+                );
+            }
+            for each in list(field(&found, "said")) {
+                said.push(reason(&each));
+            }
+            answered_of(field(&found, "answered"))
+        },
+    )
 }
 
 fn update_code(paths: &Paths, hand: Hand) -> IdleUpdateCheck {
@@ -661,19 +700,27 @@ fn update_call(name: &str, line: &Value) -> Result<Value, Fault> {
     let args = list(field(line, "args"));
     let at = |index: usize| args.get(index).cloned().unwrap_or(Value::Null);
     match name {
-        "offer" => Ok(offered(updatecheck::offer(&at(0), word(&at(1)).unwrap_or_default()))),
+        "offer" => Ok(offered(updatecheck::offer(
+            &at(0),
+            word(&at(1)).unwrap_or_default(),
+        ))),
         "said" => {
             let answered = answered_of(&at(0)).map_err(fault)?;
             let why = word(&at(1)).map(|each| reason(&text(each)));
             Ok(text(&updatecheck::said(&answered, why)))
         }
-        "english" => Ok(text(&updatecheck::english(word(&at(0)).unwrap_or_default()))),
+        "english" => Ok(text(&updatecheck::english(
+            word(&at(0)).unwrap_or_default(),
+        ))),
         "encode" => Ok(updatecheck::encode(&at(0)).map_or(Value::Null, Value::from)),
         "decode" => Ok(offered(updatecheck::decode(&at(0)))),
-        "script_of" => Ok(text(&updatecheck::script_of(&paths_of(line)?).to_string_lossy())),
+        "script_of" => Ok(text(
+            &updatecheck::script_of(&paths_of(line)?).to_string_lossy(),
+        )),
         // `run_check(script, home, seconds, said)` over the test's hands: what it answered, and why it did not
         "run_check" => {
-            let seconds = number(field(line, "seconds")).ok_or_else(|| Fault::class("TypeError"))?;
+            let seconds =
+                number(field(line, "seconds")).ok_or_else(|| Fault::class("TypeError"))?;
             let mut said = Vec::new();
             let hands = AskedHands {
                 hand: Hand::new(session, "idle_update_check"),
@@ -714,7 +761,10 @@ fn update_call(name: &str, line: &Value) -> Result<Value, Fault> {
             .line()
             .map_or(Value::Null, |line| text(&line))),
         "offered" => Ok(offered(with_update(session)?.offered())),
-        _ => Err(Fault::new("AttributeError", "advproxy: no such update method")),
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such update method",
+        )),
     }
 }
 
@@ -760,7 +810,15 @@ impl LocalClock for AskedLocal {
         })
     }
 
-    fn mktime(&self, _: i64, _: i64, _: i64, _: i64, _: i64, _: i64) -> car_machine::pyval::Py<f64> {
+    fn mktime(
+        &self,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+        _: i64,
+    ) -> car_machine::pyval::Py<f64> {
         Err("AttributeError")
     }
 }
@@ -779,7 +837,15 @@ impl LocalClock for EitherLocal {
             car_platform::localclock::Crt.localtime(seconds)
         }
     }
-    fn mktime(&self, year: i64, mon: i64, mday: i64, hour: i64, min: i64, sec: i64) -> car_machine::pyval::Py<f64> {
+    fn mktime(
+        &self,
+        year: i64,
+        mon: i64,
+        mday: i64,
+        hour: i64,
+        min: i64,
+        sec: i64,
+    ) -> car_machine::pyval::Py<f64> {
         if self.own {
             self.asked.mktime(year, mon, mday, hour, min, sec)
         } else {
@@ -861,7 +927,10 @@ fn analytics_call(name: &str, line: &Value) -> Result<Value, Fault> {
             Said::Defer => Ok(one("defer", Value::Bool(true))),
             _ => Ok(one("errand", Value::Bool(true))),
         },
-        _ => Err(Fault::new("AttributeError", "advproxy: no such analytics method")),
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such analytics method",
+        )),
     }
 }
 
@@ -877,7 +946,10 @@ fn anchor_due(line: &Value) -> Result<Value, Fault> {
         Some(Box::new(refused::NoTimer)),
         Some(Box::new(refused::refused_start)),
     );
-    code.bind_to(Bound::of(crate::ops_proxy4a::standin_binding(session, "wake_for_reset")?));
+    code.bind_to(Bound::of(crate::ops_proxy4a::standin_binding(
+        session,
+        "wake_for_reset",
+    )?));
     Ok(code.anchor_due_now(now).unwrap_or(Value::Null))
 }
 
@@ -886,7 +958,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
     match method.split_once('.') {
         Some(("target", "run")) => Ok(run_target(whole(field(line, "number")))),
         Some(("waketimer", "filetime")) => {
-            let seconds = number(field(line, "seconds")).ok_or_else(|| Fault::class("TypeError"))?;
+            let seconds =
+                number(field(line, "seconds")).ok_or_else(|| Fault::class("TypeError"))?;
             waketimer::filetime_exact(seconds)
                 .map(|digits| text(&digits))
                 .map_err(Fault::class)

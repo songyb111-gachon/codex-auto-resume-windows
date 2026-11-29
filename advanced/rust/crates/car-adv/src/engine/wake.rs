@@ -291,11 +291,14 @@ impl WakeForReset {
                 _ => None,
             })
             .filter(|(at, _)| *at > now)
-            .fold(None, |least: Option<(f64, Value)>, (at, value)| match least {
-                // every one is above `now`, so none is a NaN: the first of the least stays
-                Some(least) if at >= least.0 => Some(least),
-                _ => Some((at, value)),
-            })
+            .fold(
+                None,
+                |least: Option<(f64, Value)>, (at, value)| match least {
+                    // every one is above `now`, so none is a NaN: the first of the least stays
+                    Some(least) if at >= least.0 => Some(least),
+                    _ => Some((at, value)),
+                },
+            )
     }
 
     /// `lead()`: the minutes chosen, as a number of minutes (1, 2 or 5; 2 by default).

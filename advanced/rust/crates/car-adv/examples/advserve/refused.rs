@@ -17,12 +17,12 @@ use car_adv::engine::supervise::{CrashRestart, Flag};
 use car_adv::engine::updatecheck::IdleUpdateCheck;
 use car_adv::engine::wake::{Timer, WakeForReset};
 use car_adv::engine::{account as watch, autoswitch};
-use car_platform::wake::{
-    Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
-};
 use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
+use car_platform::wake::{
+    Call, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
+};
 
 /// How a shipped code is made under the proxy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -161,9 +161,11 @@ pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
         ))),
         "idle_update_check" => Some(Box::new(IdleUpdateCheck::with_check(
             paths.clone(),
-            Box::new(|_script: &Path, _home: &str, _said: &mut Vec<&'static str>| {
-                Err(car_adv::capabilities::Raised::new("OSError"))
-            }),
+            Box::new(
+                |_script: &Path, _home: &str, _said: &mut Vec<&'static str>| {
+                    Err(car_adv::capabilities::Raised::new("OSError"))
+                },
+            ),
             Box::new(refused_managed),
             Box::new(refused_start),
             Box::new(|| Ok(Value::Null)),
@@ -262,7 +264,9 @@ impl Flag for NoFlag {
 }
 
 /// A thread start refused: no watch, no check runs on a thread of advserve's.
-pub fn refused_start(_target: Box<dyn FnOnce() + Send>) -> Result<(), car_adv::capabilities::Raised> {
+pub fn refused_start(
+    _target: Box<dyn FnOnce() + Send>,
+) -> Result<(), car_adv::capabilities::Raised> {
     Err(refused_raise("RuntimeError"))
 }
 
@@ -643,7 +647,8 @@ mod tests {
         assert!(kernel.system_power_status().is_err());
         assert!(NoPower.active_scheme().is_err());
         // car-adv's own WakeTimer over them sets nothing and is allowed nothing
-        let mut wake = car_adv::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
+        let mut wake =
+            car_adv::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
         assert!(!wake.set(1.0));
         assert!(!wake.allowed());
         assert!(wake.due.is_none());
@@ -656,7 +661,10 @@ mod tests {
         let target: Box<dyn FnOnce() + Send> =
             Box::new(move || running.store(true, std::sync::atomic::Ordering::SeqCst));
         assert!(refused_start(target).is_err());
-        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst), "the refused start ran its target");
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "the refused start ran its target"
+        );
         assert!(refused_managed().is_err());
         assert!(!refused_notice(&paths()).expect("no notice"));
         assert!(refused_homes().is_err());
@@ -684,7 +692,10 @@ mod tests {
             "codex_home(",
             "std::thread::",
         ] {
-            assert!(!source[start..end].contains(reach), "a refusing hand reaches {reach}");
+            assert!(
+                !source[start..end].contains(reach),
+                "a refusing hand reaches {reach}"
+            );
         }
     }
 
@@ -725,7 +736,10 @@ mod tests {
             "refused::refused_notice",
             "refused::refused_homes",
         ] {
-            assert!(source.contains(refusing), "an asked world never falls back to {refusing}");
+            assert!(
+                source.contains(refusing),
+                "an asked world never falls back to {refusing}"
+            );
         }
     }
 

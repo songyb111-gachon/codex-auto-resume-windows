@@ -47,9 +47,9 @@ pub fn filetime(epoch_seconds: f64) -> Option<i64> {
     wrapped_ticks(epoch_seconds).map(|ticks| ticks.wrapping_add(EPOCH_AS_FILETIME))
 }
 
-/// `filetime(epoch_seconds)` as the reference's function answers it, a Python integer of any size: `EPOCH_AS_FILETIME
-/// + int(round(seconds * 10_000_000))`, in decimal digits (test seam, seat proxy5g: the advanced proxy hands a test the
-/// function's own value; the timer itself passes [`filetime`], the c_longlong). `round` of an infinity raises
+/// `filetime(epoch_seconds)` as the reference's function answers it, a Python integer of any size, in decimal digits:
+/// the epoch's FILETIME plus `int(round(seconds * 10_000_000))` (test seam, seat proxy5g: the advanced proxy hands a
+/// test the function's own value; the timer itself passes [`filetime`], the c_longlong). `round` of an infinity raises
 /// OverflowError, of a NaN ValueError.
 pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
     let ticks = (epoch_seconds * 10_000_000.0).round_ties_even();
@@ -82,7 +82,11 @@ pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
     }
     // the epoch added (ticks > 0) or taken away from the magnitude (ticks < 0)
     let epoch = EPOCH_AS_FILETIME as u64;
-    let epoch_limbs = [epoch % 1_000_000_000, (epoch / 1_000_000_000) % 1_000_000_000, epoch / 1_000_000_000_000_000_000];
+    let epoch_limbs = [
+        epoch % 1_000_000_000,
+        (epoch / 1_000_000_000) % 1_000_000_000,
+        epoch / 1_000_000_000_000_000_000,
+    ];
     if ticks > 0.0 {
         let mut carry = 0u64;
         for (index, limb) in limbs.iter_mut().enumerate() {
@@ -109,7 +113,11 @@ pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
     while limbs.len() > 1 && limbs.last() == Some(&0) {
         limbs.pop();
     }
-    let mut digits = if ticks < 0.0 { String::from("-") } else { String::new() };
+    let mut digits = if ticks < 0.0 {
+        String::from("-")
+    } else {
+        String::new()
+    };
     let mut parts = limbs.iter().rev();
     if let Some(first) = parts.next() {
         digits.push_str(&first.to_string());
@@ -222,7 +230,10 @@ mod tests {
         assert_eq!(filetime_exact(0.0).as_deref(), Ok("116444736000000000"));
         assert_eq!(filetime_exact(1.5).as_deref(), Ok("116444736015000000"));
         assert_eq!(filetime_exact(-1.0).as_deref(), Ok("116444735990000000"));
-        assert_eq!(filetime_exact(1e20).as_deref(), Ok("1000000000116444749287555072"));
+        assert_eq!(
+            filetime_exact(1e20).as_deref(),
+            Ok("1000000000116444749287555072")
+        );
         assert_eq!(filetime_exact(f64::INFINITY), Err("OverflowError"));
         assert_eq!(filetime_exact(f64::NAN), Err("ValueError"));
         // 2**80 seconds: the double nearest 2**80 * 1e7, exactly, plus the epoch (Python's own integers)
