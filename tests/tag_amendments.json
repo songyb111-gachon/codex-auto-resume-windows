@@ -285,7 +285,7 @@
       ],
       "sha256": "406d293ce3fabba1c590865ec5c4e1db5c54a7e681863900bc2f5c77df554228",
       "keeps": "the Python and PowerShell starts keep the option first, and the runtime tests are the tag's; the window starts no interpreter at all (stronger than the tag's six C# start sites)",
-      "twin": "rust/crates/car-legacy/tests/no_interpreter.rs: every line car-legacy accepts is handed to a Rust program in app\\bin, never an interpreter, and an option-first line hands on exactly what its line without the option does; every Rust start of an interpreter the core still makes puts NO_REMOTE_DEBUG right after it"
+      "twin": "rust/crates/car-legacy/tests/no_interpreter.rs: every line car-legacy accepts is handed to a Rust program in app\\bin, never an interpreter, and an option-first line hands on exactly what its line without the option does; tests/test_rust_launcher_twins.py: every Rust start of an interpreter the core still makes puts NO_REMOTE_DEBUG right after it, and the sign-in value keeps the released form"
     },
     "tests/test_repo_hygiene.py": {
       "class": "S",
@@ -307,7 +307,7 @@
       ],
       "sha256": "41cfe8316bfcdfaade1f3e56f807889454bf79ba817f0cc4a522c45de15914da",
       "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
-      "twin": "rust/crates/car-bin/build.rs + tests/mcp_launcher_image.rs and tests/test_rust_launcher_twins.py: car-bin's codex-auto-resume-mcp.exe carries the manifest's version fields and 'Codex Auto Resume MCP launcher', read from the built exe; its stamp (a stale launcher refused) is seat gate2ci's"
+      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",

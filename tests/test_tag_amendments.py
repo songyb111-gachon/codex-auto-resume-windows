@@ -181,6 +181,16 @@ class ShapeTests(unittest.TestCase):
                 with self.subTest(path):
                     self.assertGreater(len(entry.get("twin", "")), 20, "a W-d file names its Rust twin, or 'none: ...'")
 
+    def test_every_twin_named_is_there(self):
+        """A twin is a file of the repository's: one that was renamed or deleted fails here, not silently."""
+        named = 0
+        for path, entry in self.listing["amended"].items():
+            for twin in re.findall(r"\b(?:rust|advanced|tests)/[\w./-]+\.(?:rs|py|sh)\b", entry.get("twin", "")):
+                with self.subTest(path=path, twin=twin):
+                    self.assertTrue((ROOT / twin).is_file(), twin)
+                    named += 1
+        self.assertGreaterEqual(named, 7)
+
     def test_the_files_other_seats_restore_are_expected_byte_equal_to_the_tag(self):
         """gate2ci's workflow-shape files and test_advanced_page_standard are not amendments: they return to the tag's
         text, so they are in 'restored' alone - and nothing else is."""
