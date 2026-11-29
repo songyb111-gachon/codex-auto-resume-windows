@@ -1,5 +1,5 @@
-"""Review install2's findings, proved against the REAL Rust core (seat instfix): B1, B2 (and, with the proof core, S1,
-S2 and H1 below).
+"""Review install2's findings, proved against the REAL Rust core (seat instfix): B1, B2, and with the proof core S1, S2
+and H1.
 
 * B2: in a Rust installation (the real core at app\\bin, car-legacy at runtime\\, P6's host stood in at app\\bin by
   car-platform's dev-only `standin_host` example, which takes the watcher mutex by car-platform's own rule), the
@@ -9,6 +9,12 @@ S2 and H1 below).
 * B1: the host the core starts holds none of its caller's pipes: a Python caller reading the core's two streams, and
   Windows PowerShell 5.1's `& $Core ... | ForEach-Object` (install.ps1's Invoke-Setup), return when the core ends,
   not when the host does.
+
+* H1 (with S1 and S2): the proof core - the real codex-auto-resume.exe built with car-platform's `proof-registry`
+  feature into rust/target/proofreg, whose registry is the scratch hive CAR_PROOF_REGISTRY_HIVE names and never HKCU
+  or HKLM - runs `setup` under build/rust_install/install.ps1 as the release stages it (test_rust_install's stage and
+  stand-ins, the stub core replaced by the proof core): the install returns while the watcher runs, the watcher it
+  starts has no progress-lines request, and the sign-in value setup writes is the one the bridge's `startup` writes.
 
 Scratch homes, profiles and Codex homes only (the environment's USERPROFILE, LOCALAPPDATA, APPDATA, TEMP and
 CODEX_HOME are the scratch's); CAR_NO_REAL_ENGINE=1 and the engine's path nowhere (refguard); no registry is read or
@@ -38,6 +44,13 @@ REFERENCE = "v0.6.26"
 RELEASE = ROOT / "rust" / "target" / "release"
 CORE = RELEASE / "codex-auto-resume.exe"
 STANDIN = RELEASE / "examples" / "standin_host.exe"
+# The proof core (car-platform's proof-registry feature), in a target folder of its own.
+PROOF = ROOT / "rust" / "target" / "proofreg" / "release" / "codex-auto-resume.exe"
+PROOF_BUILD = ("CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume "
+               "--features car-platform/proof-registry --target-dir target/proofreg (in rust/)")
+MARK = b"car-proof-registry-build"
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+PROTOCOL_COMMAND_KEY = r"Software\Classes\codex-auto-resume\shell\open\command"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
 # How long a stand-in watcher stays unless asked to stop: far longer than a start takes, so a caller held by it is seen
@@ -258,6 +271,131 @@ class CallerPipeTests(unittest.TestCase):
         self.assertEqual(len(scratch.starts()), 1)
         self.assertLess(took, QUICK, "PowerShell returned after %.1f s (%s): the host held its pipe"
                         % (took, done.stdout.decode("utf-8", "replace").strip()))
+
+
+def hive_value(hive: Path, subkey: str, name: str | None) -> str | None:
+    """A REG_SZ value of the scratch hive, read as the proof core wrote it (RegLoadAppKey; never HKCU or HKLM). None
+    where it is not there. No core may run meanwhile: an application hive is loaded by one process at a time."""
+    import ctypes
+    from ctypes import wintypes
+    advapi = ctypes.WinDLL("advapi32")
+    advapi.RegLoadAppKeyW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_void_p), wintypes.DWORD,
+                                      wintypes.DWORD, wintypes.DWORD]
+    advapi.RegGetValueW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD,
+                                    ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
+    advapi.RegCloseKey.argtypes = [ctypes.c_void_p]
+    key = ctypes.c_void_p()
+    code = advapi.RegLoadAppKeyW(str(hive), ctypes.byref(key), 0x20019, 0, 0)
+    if code:
+        raise OSError("the hive did not load: %d" % code)
+    try:
+        size = wintypes.DWORD(0)
+        code = advapi.RegGetValueW(key, subkey, name, 0x2, None, None, ctypes.byref(size))
+        if code == 2:
+            return None
+        if code:
+            raise OSError("the value could not be read: %d" % code)
+        buffer = ctypes.create_unicode_buffer(size.value // 2 + 1)
+        code = advapi.RegGetValueW(key, subkey, name, 0x2, None, buffer, ctypes.byref(size))
+        if code:
+            raise OSError("the value could not be read: %d" % code)
+        return buffer.value
+    finally:
+        advapi.RegCloseKey(key)
+
+
+def quoted(*words: str) -> str:
+    return " ".join('"%s"' % word for word in words)
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class ProofCoreTests(unittest.TestCase):
+    """H1: the real core's `setup` and `start_watcher` under the installer, its registry a scratch hive (S1, S2)."""
+
+    def setUp(self):
+        reason = missing_build()
+        if reason:
+            self.skipTest(reason)
+        if not PROOF.is_file():
+            self.skipTest("not built: %s (%s)" % (PROOF, PROOF_BUILD))
+        import test_rust_install
+        reason = test_rust_install.missing_build()
+        if reason:
+            self.skipTest(reason)
+        self.installs = test_rust_install
+
+    def test_the_proof_core_is_marked_and_the_release_core_is_not(self):
+        self.assertIn(MARK, PROOF.read_bytes())
+        self.assertNotIn(MARK, CORE.read_bytes())
+        # With no hive named, the proof core's registry refuses every call: `startup` cannot write, and nothing
+        # reached HKCU (whose value, if any, is never read here).
+        scratch = Scratch(self, "nohive")
+        scratch.rust_home()
+        shutil.copyfile(PROOF, scratch.home / "app" / "bin" / "codex-auto-resume.exe")
+        code, out, _ = run([scratch.home / "app" / "bin" / "codex-auto-resume.exe", "bridge", "--home", scratch.home,
+                            "startup", '{"enabled": true}'], scratch.env(), scratch.home)
+        self.assertEqual(code, 1, out)
+        self.assertFalse(json.loads(out)["ok"])
+
+    def test_install_ps1_runs_the_real_setup_and_returns_while_the_watcher_runs(self):
+        scratch = Scratch(self, "install")
+        installs = self.installs
+        machine = installs.Scratch(scratch.folder / "pc")
+        stage = installs.rust_stage(scratch.folder / "stage", "standard", machine.lock)
+        bin_folder = stage / "payload" / "app" / "bin"
+        shutil.copyfile(PROOF, bin_folder / "codex-auto-resume.exe")
+        shutil.copyfile(STANDIN, bin_folder / "CodexAutoResume.exe")
+        hive = scratch.folder / "registry.hive"
+        log = scratch.folder / "standin.log"
+        # The stand-ins are the scratch's own: its clean-up stops them through the installed core.
+        scratch.home, scratch.profile, scratch.log = machine.home, machine.profile, log
+        extra = {"CAR_PROOF_REGISTRY_HIVE": str(hive), "CAR_STANDIN_LOG": str(log),
+                 "CAR_STANDIN_LIFETIME": str(STAYS * 3), "CAR_NO_REAL_ENGINE": "1",
+                 refguard.ENGINE_VARIABLE: refguard.NO_CODEX,
+                 # The setup window's request: install.ps1 hands it to setup alone.
+                 "CODEX_AUTO_RESUME_PROGRESS_LINES": "1"}
+        started = time.monotonic()
+        done = machine.install(stage, **extra)
+        took = time.monotonic() - started
+        said = (done.stdout or "") + (done.stderr or "")
+        self.assertEqual(done.returncode, 0, said[-4000:])
+        starts = scratch.starts()
+        self.assertEqual(len(starts), 1, said[-3000:])
+        self.assertEqual(starts[0]["words"], ["--home", str(machine.home), "run"])
+        self.assertTrue(starts[0]["mutex"])
+        # S1: the watcher never gets the setup window's request; setup itself did (its lines were counted).
+        self.assertIsNone(starts[0]["progress_lines"])
+        self.assertTrue(pid_alive(starts[0]["pid"]), "the watcher still runs")
+        # B1 under the installer: it returned long before the watcher would have let its pipe go.
+        self.assertLess(took, STAYS * 2, "install.ps1 returned after %.1f s" % took)
+        # What setup registered, in the scratch hive: the Rust installation's own values (PLAN 6.4).
+        home = str(machine.home)
+        core = str(machine.home / "app" / "bin" / "codex-auto-resume.exe")
+        host = str(machine.home / "app" / "bin" / "CodexAutoResume.exe")
+        self._stop(scratch)
+        run_value = hive_value(hive, RUN_KEY, "CodexAutoResume")
+        self.assertEqual(run_value, quoted(host, "--home", home, "run"))
+        self.assertEqual(hive_value(hive, PROTOCOL_COMMAND_KEY, None),
+                         quoted(core, "--home", home, "activate") + ' "%1"')
+        # S2: the Dashboard's Start at sign-in, off and on again, writes the value setup wrote.
+        env = machine.env(**extra)
+        for enabled in ("false", "true"):
+            code, out, err = run([core, "bridge", "--home", home, "startup", '{"enabled": %s}' % enabled], env,
+                                 machine.home)
+            self.assertEqual((code, json.loads(out)), (0, {"ok": True, "startup_enabled": enabled == "true"}),
+                             err[-2000:])
+            if enabled == "false":
+                self.assertIsNone(hive_value(hive, RUN_KEY, "CodexAutoResume"))
+        self.assertEqual(hive_value(hive, RUN_KEY, "CodexAutoResume"), run_value)
+
+    def _stop(self, scratch: Scratch) -> None:
+        """The watcher asked to stop by the installed core, and ended, before the hive is read."""
+        core = scratch.home / "app" / "bin" / "codex-auto-resume.exe"
+        run([core, "stop"], scratch.env(), scratch.folder, timeout=120)
+        for record in scratch.starts():
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline and pid_alive(record["pid"]):
+                time.sleep(0.25)
 
 
 if __name__ == "__main__":
