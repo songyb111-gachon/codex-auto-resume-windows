@@ -16,6 +16,7 @@ Python 3.14.10 (`refpython.py`, below).
 | ledger | `LEDGER` | tests that fail on Rust only for reading a Python internal, each with its reason; only shrinks; empty (S4.2: the 15 frozen modules need no entry) |
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
+| soak | `soak.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`rust/GROUNDWORK.md`, "Soak") |
 
 ## The entry point
 

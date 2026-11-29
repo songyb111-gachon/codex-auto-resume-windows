@@ -1,0 +1,1016 @@
+"""The soak (gate check 6, DECISIONS.md "When the port may go to dev and main"): a watcher on a scratch home for hours, a
+scripted day of Codex events, its private commit sampled every minute, a verdict.
+
+    python -X utf8 tests/rustdiff/soak.py --engine rust   --hours 24 --report-dir <folder outside the repository>
+    python -X utf8 tests/rustdiff/soak.py --engine python --hours 1  --report-dir <folder>
+    python -X utf8 tests/rustdiff/soak.py --engine rust   --hours 0.08 --report-dir <folder>      (the five-minute self-check)
+
+What it starts, all on a scratch tree under %TEMP% (never the real install, Codex home, registry, Start menu or watcher):
+
+* the watcher: `--engine rust` is the C# host `CodexAutoResume.exe` (gui/host.sources, built here by csc as
+  tests/test_host_shell.py builds it) beside this tree's `car_core.dll` (rust/target/release); `--engine python` is the
+  v0.6.26 product (this tree's `src` is the tag's: `git diff v0.6.26 HEAD -- src` is empty) on the bundled Python 3.14.10
+  (tests/rustdiff/refpython.py), with no reference guard - the soak is no reference run, its process lookups are the
+  point, and they find only the stand-in processes below because ProgramW6432 and LOCALAPPDATA name the scratch tree;
+* the Codex stand-in (tests/rustdiff/SoakWorld.cs, compiled by csc): `ChatGPT.exe`, the app's main, in the scratch
+  WindowsApps folder, whose child `codex.exe serve` holds the Codex home's databases and the writer locks of the
+  conversations that are loaded; and the engine `codex.exe` at the scratch official location, which answers
+  `--version`, `queue --help`, `queue --thread T --message=M` and `app-server --stdio`;
+* the driver, which is this process: Codex's databases (tests/codexsim.py's `CodexHome`, the real tables), the queue
+  Codex keeps and the turns the app starts from it, the usage the app server reports.
+
+The scripted day. One day is 24 slots of `--slot-seconds` (150 s: a day in an hour, and the 24-hour soak is 24 days);
+the slot's event is `DAY[slot]`. Time is compressed by data and by cadence, not by a clock: the product has no test
+clock a running watcher can be given (the `clock=` of `Engine`, `Waking` and the Backend are in-process, a harness's;
+`CODEX_AUTO_RESUME_*` has no time variable), so a usage reset hint is a few seconds ahead (`RESET_AHEAD`), the engine's
+own grace (60 s) and polls (30 s) are real, and a sleep cannot be made on a PC that is in use: its marker is the
+wake event, which is what a wake from sleep sets (runtime/waking.py `_heard`) and Retry now signals.
+
+  usage_limit     a usage-limit failure: waits for its reset, is sent ONE continuation, Codex starts the turn, recovered
+  transient       a server-overloaded failure: recovered the same way, after the transient ladder's first wait
+  unauthorized, bad_request, other_error, new_conversation
+                  nothing may happen: no record, no send
+  settings        the continuation style is flipped in settings.json, then a usage-limit failure: the one continuation's
+                  length is the new style's (the setting was adopted before the send)
+  wake            the wake event is set: a tick runs within seconds although the poll is 30 s
+  app_cycle       the app closes, a usage-limit failure falls due while it is closed (no send), the app opens, recovered
+
+Every event is answered by the state file (interruptions, watcher_status), the Codex queue the stand-in kept, or both;
+an event with no answer by its deadline, a second send for one conversation, or a send where none is right fails.
+
+The report (JSON and text) holds counts, kinds, times and numbers, no conversation id, no text and no path of a person.
+Verdict: no crash, memory flat (`memory_rule`), every event answered. The processes it started are ended by pid.
+"""
+from __future__ import annotations
+
+import argparse
+import ctypes
+from ctypes import wintypes
+import json
+import os
+from pathlib import Path
+import random
+import shutil
+import signal
+import sqlite3
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+GUI = ROOT / "gui"
+CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+for _folder in (str(HERE), str(ROOT / "tests")):
+    if _folder not in sys.path:
+        sys.path.insert(0, _folder)
+
+# --------------------------------------------------------------------------------------------- the script
+
+SLOT_SECONDS = 150.0
+# A usage reset hint this far ahead of the failure: far enough that the watcher sees the failure first.
+RESET_AHEAD = 12
+# The app's own work: from the queued item to the started turn, and the turn's length.
+START_AFTER = 3.0
+TURN_SECONDS = 4.0
+# How long an answer may take, from the event: a poll (30 s), the reset's grace (60 s), the send, the watch, the settle.
+ANSWER_SECONDS = 300.0
+# How long "nothing happens" is watched before it is believed: two polls and a margin.
+SILENCE_SECONDS = 80.0
+# The wake event must be answered by a tick this soon.
+WAKE_SECONDS = 12.0
+
+# One day: slot -> event. 14 recoveries, 5 silences, 2 settings, 2 wakes, 2 app cycles (a settings and an app cycle each
+# also recover one conversation).
+DAY = ["usage_limit", "new_conversation", "transient", "usage_limit", "unauthorized", "settings",
+       "usage_limit", "bad_request", "wake", "usage_limit", "app_cycle", "transient",
+       "usage_limit", "new_conversation", "settings", "usage_limit", "wake", "usage_limit",
+       "transient", "app_cycle", "usage_limit", "other_error", "usage_limit", "new_conversation"]
+# The compact script of a run too short for a day (the self-check): offset seconds, event.
+COMPACT = [(3, "usage_limit"), (10, "new_conversation"), (16, "unauthorized"), (24, "wake"), (30, "settings"),
+           (44, "transient"), (100, "app_cycle")]
+# The self-check must end ANSWER time after its last event: a run shorter than this takes the compact script.
+COMPACT_BELOW_SECONDS = 1200.0
+
+RECOVERIES = {"usage_limit", "transient", "settings", "app_cycle"}
+SILENCES = {"new_conversation", "unauthorized", "bad_request", "other_error"}
+STYLES = ("minimal", "detailed", "standard")
+
+
+class Event:
+    def __init__(self, index: int, at: float, kind: str):
+        self.index, self.at, self.kind = index, at, kind
+        self.fired_at = None
+        self.thread = None
+        self.answered_at = None
+        self.failed = None
+        self.detail = {}
+
+    @property
+    def done(self) -> bool:
+        return self.answered_at is not None or self.failed is not None
+
+    def view(self, origin: float) -> dict:
+        return {"index": self.index, "kind": self.kind, "planned_s": round(self.at, 1),
+                "fired_s": None if self.fired_at is None else round(self.fired_at - origin, 1),
+                "answered_s": None if self.answered_at is None else round(self.answered_at - origin, 1),
+                "answer_seconds": (None if self.answered_at is None or self.fired_at is None
+                                   else round(self.answered_at - self.fired_at, 1)),
+                "ok": self.answered_at is not None and self.failed is None, "failed": self.failed,
+                "detail": self.detail}
+
+
+def build_script(hours: float, slot_seconds: float = SLOT_SECONDS, drain: float = ANSWER_SECONDS) -> list:
+    """The events of a run of `hours`: whole days of 24 slots, the last event early enough to be answered; or the compact
+    script where the run is shorter than COMPACT_BELOW_SECONDS. Pure: the same arguments, the same script."""
+    total = hours * 3600.0
+    if total < COMPACT_BELOW_SECONDS:
+        return [Event(number, float(at), kind) for number, (at, kind) in enumerate(COMPACT) if at + 130 <= total]
+    events, number, slot = [], 0, 0
+    while True:
+        at = 20.0 + slot * slot_seconds
+        if at + drain > total:
+            break
+        events.append(Event(number, at, DAY[slot % len(DAY)]))
+        number, slot = number + 1, slot + 1
+    return events
+
+
+# ------------------------------------------------------------------------------------ the verdict, pure
+
+
+def median(values) -> float:
+    return float(statistics.median(values)) if values else 0.0
+
+
+def windows(total_seconds: float) -> tuple:
+    """(warmup, width): the reference window is [warmup, warmup + width], the last one [total - width, total].
+    For 24 hours: the second hour and the last hour. Shorter runs scale the same way (a twelfth of the run is the warmup,
+    at most an hour; a window is a third of what is left, at most an hour)."""
+    warmup = min(3600.0, total_seconds / 12.0)
+    width = min(3600.0, (total_seconds - warmup) / 3.0)
+    return warmup, width
+
+
+# The rule, and where its number comes from (rust/GROUNDWORK.md "Soak"): the last window's median private commit is at most
+# the reference window's median times (1 + MEMORY_PERCENT / 100) plus MEMORY_SLACK_BYTES; the handle and thread counts'
+# maxima in the last window at most the reference window's plus HANDLE_SLACK / THREAD_SLACK.
+MEMORY_PERCENT = 10.0
+MEMORY_SLACK_BYTES = 1 << 20
+HANDLE_SLACK = 25
+THREAD_SLACK = 8
+
+
+def memory_verdict(samples: list, total_seconds: float) -> dict:
+    """Is the memory flat? `samples`: dicts with t (seconds since the start), private, handles, threads."""
+    warmup, width = windows(total_seconds)
+    first = [s for s in samples if warmup <= s["t"] <= warmup + width]
+    last = [s for s in samples if total_seconds - width <= s["t"] <= total_seconds + 1]
+    verdict = {"rule": ("median private commit over [%.0f s, %.0f s] (the reference window) against [%.0f s, %.0f s] (the "
+                        "last): at most +%.0f%% and +%d bytes; handles +%d and threads +%d at the maxima"
+                        % (warmup, warmup + width, total_seconds - width, total_seconds, MEMORY_PERCENT,
+                           MEMORY_SLACK_BYTES, HANDLE_SLACK, THREAD_SLACK)),
+               "reference_samples": len(first), "last_samples": len(last)}
+    if len(first) < 3 or len(last) < 3:
+        verdict.update(flat=False, why="too few samples in a window (%d, %d)" % (len(first), len(last)))
+        return verdict
+    a, b = median([s["private"] for s in first]), median([s["private"] for s in last])
+    handles = (max(s["handles"] for s in first), max(s["handles"] for s in last))
+    threads = (max(s["threads"] for s in first), max(s["threads"] for s in last))
+    verdict.update(reference_median_private=a, last_median_private=b, ratio=round(b / a, 4) if a else None,
+                   reference_max_handles=handles[0], last_max_handles=handles[1],
+                   reference_max_threads=threads[0], last_max_threads=threads[1],
+                   slope_bytes_per_day=slope(samples, warmup))
+    reasons = []
+    if b > a * (1 + MEMORY_PERCENT / 100.0) + MEMORY_SLACK_BYTES:
+        reasons.append("private commit rose from %.1f to %.1f MiB" % (a / 1048576, b / 1048576))
+    if handles[1] > handles[0] + HANDLE_SLACK:
+        reasons.append("handles rose from %d to %d" % handles)
+    if threads[1] > threads[0] + THREAD_SLACK:
+        reasons.append("threads rose from %d to %d" % threads)
+    verdict.update(flat=not reasons, why="; ".join(reasons) or "flat")
+    return verdict
+
+
+def slope(samples: list, after: float):
+    """Least-squares slope of private commit over the samples after `after`, in bytes per day (reported, not a gate)."""
+    points = [(s["t"], s["private"]) for s in samples if s["t"] >= after]
+    if len(points) < 3:
+        return None
+    mean_t = sum(t for t, _ in points) / len(points)
+    mean_p = sum(p for _, p in points) / len(points)
+    spread = sum((t - mean_t) ** 2 for t, _ in points)
+    return round(sum((t - mean_t) * (p - mean_p) for t, p in points) / spread * 86400.0) if spread else None
+
+
+def verdict_of(events: list, samples: list, crash, total_seconds: float, duplicates: list) -> dict:
+    memory = memory_verdict(samples, total_seconds)
+    unanswered = [event for event in events if event.answered_at is None or event.failed is not None]
+    answered = {"events": len(events), "answered": len(events) - len(unanswered),
+                "failed": [{"index": e.index, "kind": e.kind, "why": e.failed or "no answer"} for e in unanswered],
+                "duplicate_sends": duplicates}
+    passed = crash is None and memory["flat"] and not unanswered and not duplicates
+    return {"passed": passed, "no_crash": crash is None, "crash": crash, "memory": memory, "answers": answered}
+
+
+# ---------------------------------------------------------------------------------- Win32, on a process of ours
+
+
+class _Counters(ctypes.Structure):
+    _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t), ("PrivateUsage", ctypes.c_size_t)]
+
+
+class _Entry(ctypes.Structure):
+    _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD),
+                ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+
+def _kernel():
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    k.GetProcessHandleCount.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    k.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+    k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Entry)]
+    k.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Entry)]
+    return k
+
+
+def _seconds(filetime) -> float:
+    return ((filetime.dwHighDateTime << 32) | filetime.dwLowDateTime) / 1e7
+
+
+def sample_process(pid: int) -> dict | None:
+    """The numbers of process `pid`, which the caller started: private commit and working set (bytes), open handles,
+    threads, CPU seconds, and the file names of its child processes (no path, no command line). None where the process
+    cannot be opened or is gone. Nothing of any other process is read: the snapshot's other rows are skipped."""
+    k = _kernel()
+    handle = k.OpenProcess(0x1000 | 0x0010, False, pid)      # QUERY_LIMITED_INFORMATION | VM_READ
+    if not handle:
+        return None
+    try:
+        counters = _Counters()
+        counters.cb = ctypes.sizeof(counters)
+        if not k.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            return None
+        count = wintypes.DWORD()
+        k.GetProcessHandleCount(handle, ctypes.byref(count))
+        created, ended, kernel, user = (wintypes.FILETIME() for _ in range(4))
+        k.GetProcessTimes(handle, ctypes.byref(created), ctypes.byref(ended), ctypes.byref(kernel), ctypes.byref(user))
+        if ended.dwLowDateTime or ended.dwHighDateTime:
+            return None
+        threads, children = None, []
+        snapshot = k.CreateToolhelp32Snapshot(0x2, 0)
+        if snapshot not in (None, -1, ctypes.c_void_p(-1).value):
+            try:
+                entry = _Entry()
+                entry.dwSize = ctypes.sizeof(entry)
+                more = k.Process32FirstW(snapshot, ctypes.byref(entry))
+                while more:
+                    if entry.th32ProcessID == pid:
+                        threads = entry.cntThreads
+                    elif entry.th32ParentProcessID == pid:
+                        children.append(entry.szExeFile)
+                    more = k.Process32NextW(snapshot, ctypes.byref(entry))
+            finally:
+                k.CloseHandle(snapshot)
+        return {"private": int(counters.PrivateUsage), "working_set": int(counters.WorkingSetSize),
+                "handles": int(count.value), "threads": threads, "cpu_seconds": round(_seconds(kernel) + _seconds(user), 2),
+                "children": sorted(children)}
+    finally:
+        k.CloseHandle(handle)
+
+
+# --------------------------------------------------------------------------------------------- the world
+
+
+def long_path(path) -> Path:
+    return Path(os.path.realpath(str(path)))
+
+
+def compile_world(folder: Path) -> Path:
+    """SoakWorld.cs as a console program, compiled by the in-box csc."""
+    exe = folder / "SoakWorld.exe"
+    done = subprocess.run([str(CSC), "-nologo", "-target:exe", "-platform:x64", "-optimize+", "-warnaserror",
+                           "-out:" + str(exe), str(HERE / "SoakWorld.cs")],
+                          capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
+    if done.returncode != 0:
+        raise RuntimeError("SoakWorld.cs did not compile:\n" + done.stdout + done.stderr)
+    return exe
+
+
+def host_sources() -> list:
+    names, found = [], False
+    for line in (GUI / "host.sources").read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line and not line.startswith("["):
+            names.append(line)
+    return names
+
+
+def compile_host(folder: Path) -> Path:
+    """CodexAutoResume.exe from gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it."""
+    exe = folder / "CodexAutoResume.exe"
+    done = subprocess.run([str(CSC), "-nologo", "-target:winexe", "-platform:x64", "-optimize+", "-warnaserror",
+                           "-reference:System.dll", "-reference:System.Drawing.dll", "-out:" + str(exe),
+                           "-win32manifest:" + str(GUI / "host.manifest")] + [str(ROOT / name) for name in host_sources()],
+                          capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
+    if done.returncode != 0:
+        raise RuntimeError("the host did not compile:\n" + done.stdout + done.stderr)
+    return exe
+
+
+PUBLISHER = "2p2nqsd0c76g0"
+
+
+class World:
+    """The scratch PC: profile, local app data, a Codex home with the real tables, the Codex stand-in, an installation."""
+
+    def __init__(self, base: Path, engine: str, core_dir: Path, src: Path | None):
+        self.base, self.engine, self.core_dir = base, engine, core_dir
+        self.home = base / "install home"
+        self.codex_home = base / "codex"
+        self.local = base / "local"
+        self.program = base / "program"
+        self.driver = base / "driver"
+        self.outbox = self.driver / "outbox"
+        # The product's own Python: this tree's src (the v0.6.26 tag's), or a tag's, taken out of git (--reference).
+        self.src = Path(src) if src else ROOT / "src"
+        self.started = []                 # (name, Popen) of every process this world started: ended by pid at the end
+        self.watcher = None
+        self.app_main = None
+        self.server_pid = None
+        for folder in (self.home / "config", self.home / "logs", self.codex_home, self.local, self.program,
+                       self.driver, self.outbox, base / "profile"):
+            folder.mkdir(parents=True, exist_ok=True)
+        self.engine_exe = self.local / "OpenAI" / "Codex" / "bin" / "5ca1ab1e" / "codex.exe"
+        self.app_exe = (self.program / "WindowsApps" / ("OpenAI.Codex_26.1.0.0_x64__" + PUBLISHER) / "app" / "ChatGPT.exe")
+        self.settings_file = self.home / "config" / "settings.json"
+        self.style = "standard"
+        self.write_settings()
+
+    # -- the stand-in programs
+    def install_stand_ins(self, world_exe: Path) -> None:
+        for exe, lines in ((self.engine_exe, ["version=0.153.4", "world=%s" % self.driver, "outbox=%s" % self.outbox]),
+                           (self.app_exe, ["engine=%s" % self.engine_exe, "world=%s" % self.driver])):
+            exe.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(world_exe, exe)
+            (exe.parent / "soakworld.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def environment(self) -> dict:
+        env = {key: value for key, value in os.environ.items()
+               if not key.upper().startswith(("CODEX_AUTO_RESUME", "CAR_CORE", "CODEX_HOME"))}
+        base = self.base
+        env.update(USERPROFILE=str(base / "profile"), HOME=str(base / "profile"), LOCALAPPDATA=str(self.local),
+                   APPDATA=str(self.local), CODEX_HOME=str(self.codex_home), ProgramW6432=str(self.program),
+                   CODEX_AUTO_RESUME_HOME=str(self.home), CODEX_AUTO_RESUME_CODEX_EXE=str(self.engine_exe),
+                   # The core's real-engine guard: nothing of this PC's installed Codex is found, listed or started.
+                   CAR_NO_REAL_ENGINE="1", PYTHONPATH=str(self.src))
+        return env
+
+    def write_settings(self, style: str | None = None) -> None:
+        if style is not None:
+            self.style = style
+        values = {"show_tray": False, "notifications": False, "notification_card": False,
+                  "continuation_style": self.style}
+        temporary = self.settings_file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(values), encoding="utf-8")
+        os.replace(temporary, self.settings_file)
+
+    # -- the app
+    def app_open(self) -> bool:
+        stop = self.driver / "app.stop"
+        stop.unlink(missing_ok=True)
+        (self.driver / "server.pid").unlink(missing_ok=True)
+        self.app_main = subprocess.Popen([str(self.app_exe)], cwd=str(self.app_exe.parent), env=self.environment(),
+                                         creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+        self.started.append(("app main", self.app_main))
+        until = time.monotonic() + 20
+        while time.monotonic() < until:
+            pid = self.read_server_pid()
+            if pid:
+                self.server_pid = pid
+                return True
+            time.sleep(0.1)
+        return False
+
+    def read_server_pid(self):
+        try:
+            return int((self.driver / "server.pid").read_text(encoding="ascii").strip())
+        except (OSError, ValueError):
+            return None
+
+    def app_close(self) -> None:
+        """The app closes: the stop file, and the two processes it started by pid if they do not end."""
+        (self.driver / "app.stop").write_text("stop", encoding="ascii")
+        main = self.app_main
+        if main is not None:
+            try:
+                main.wait(timeout=15)
+            except subprocess.TimeoutExpired:
+                main.kill()
+                main.wait()
+        self.end_server()
+        self.app_main = None
+
+    def end_server(self) -> None:
+        pid, self.server_pid = self.server_pid, None
+        if not pid:
+            return
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and sample_process(pid) is not None:
+            time.sleep(0.2)
+        if sample_process(pid) is not None:
+            # a process this world's own app main started (its pid was written by it), still ours to end
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, creationflags=NO_WINDOW)
+
+    # -- the watcher
+    def watcher_command(self) -> list:
+        if self.engine == "rust":
+            return [str(self.home / "app" / "bin" / "CodexAutoResume.exe"), "--home", str(self.home), "run"]
+        # The bundled runtime ignores PYTHONPATH (its ._pth file isolates it), so the product's folder goes on sys.path in
+        # the program text. No reference guard (refguard.py): this is a product run on a scratch tree, not a reference, and
+        # what it looks up is the scratch tree's own stand-in processes (ProgramW6432 and LOCALAPPDATA name it).
+        from refpython import interpreter
+        runner = ("import runpy, sys\nsys.path[:0] = [%r]\nsys.argv[:] = ['codex_auto_resume'] + sys.argv[1:]\n"
+                  "runpy.run_module('codex_auto_resume.cli', run_name='__main__', alter_sys=True)" % str(self.src))
+        return [str(interpreter("bundled")), "-X", "utf8", "-c", runner, "--home", str(self.home), "--quiet", "run"]
+
+    def install_rust(self, host: Path) -> None:
+        bin_folder = self.home / "app" / "bin"
+        bin_folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(host, bin_folder / "CodexAutoResume.exe")
+        shutil.copyfile(self.core_dir / "car_core.dll", bin_folder / "car_core.dll")
+        (self.home / "runtime.json").write_text(json.dumps({"home": str(self.home)}), encoding="utf-8")
+
+    def start_watcher(self) -> subprocess.Popen:
+        self.watcher = subprocess.Popen(self.watcher_command(), cwd=str(self.base), env=self.environment(),
+                                        creationflags=NO_WINDOW, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                        stderr=subprocess.DEVNULL)
+        self.started.append(("watcher", self.watcher))
+        return self.watcher
+
+    def helper(self, code: str, *arguments) -> subprocess.CompletedProcess:
+        """A short run of the product's own named-event code on this scratch profile, on the bundled runtime (the events'
+        names are made from the profile's folder, and the product is the one that made them)."""
+        from refpython import interpreter
+        return subprocess.run([str(interpreter("bundled")), "-X", "utf8", "-c",
+                               "import sys; sys.path.insert(0, sys.argv[1])\n" + code, str(self.src), *map(str, arguments)],
+                              env=self.environment(), capture_output=True, timeout=60, creationflags=NO_WINDOW)
+
+    def signal_stop(self) -> None:
+        self.helper("from codex_auto_resume.win.sync import StopEvent; StopEvent(sys.argv[2]).signal()",
+                    self.home / "config")
+
+    def signal_wake(self) -> bool:
+        done = self.helper("from codex_auto_resume.win.sync import WakeEvent; "
+                           "sys.exit(0 if WakeEvent(sys.argv[2]).signal() else 1)", self.home / "config")
+        return done.returncode == 0
+
+    def end_all(self) -> list:
+        """Every process this world started, by pid; what could not be ended is named."""
+        left = []
+        self.end_server()
+        for name, process in reversed(self.started):
+            if process.poll() is None:
+                process.kill()
+                try:
+                    process.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    left.append((name, process.pid))
+        return left
+
+
+# ----------------------------------------------------------------------------------------- the Codex driver
+
+
+class Codex:
+    """Codex's side of the scratch home: the real tables (tests/codexsim.py), the queue, the turns the app starts."""
+
+    def __init__(self, world: World, fault: str | None = None):
+        from codexsim import CodexHome
+        self.world, self.fault = world, fault
+        self.home = CodexHome(world.codex_home)
+        self.home.clock = time.time
+        self.requests = []               # (monotonic, thread, length) of every continuation the engine queued
+        self.deletes = 0
+        self.pending = []                # (due, thread, turn) the app is to start / finish
+        self.usage_flips = []            # (when, "ok") the usage the app server reports
+        self.loaded = []
+        self.write_usage(None)
+        (world.codex_home / "thread-writer-locks").mkdir(exist_ok=True)
+
+    # -- the app server's own answers
+    def write_usage(self, reset) -> None:
+        """account/rateLimits/read: a window used up until `reset`, or room to spare."""
+        used, resets = (100, int(reset)) if reset else (12, int(time.time()) + 3600)
+        windows_ = {slot: {"usedPercent": used if slot == "primary" else 8, "windowDurationMins": 300 if slot == "primary" else 10080,
+                           "resetsAt": resets} for slot in ("primary", "secondary")}
+        text = json.dumps({"rateLimitsByLimitId": {"codex": dict(windows_)}})
+        path = self.world.driver / "usage.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, path)
+
+    def load(self, thread: str) -> None:
+        self.loaded.append(thread)
+        (self.world.driver / "loaded.txt").write_text("\n".join(self.loaded) + "\n", encoding="ascii")
+
+    # -- turns
+    def usage_failure(self, thread: str, reset_ahead: int) -> None:
+        now = int(time.time())
+        self.home.fail_usage(thread, completed=now, reset=now + reset_ahead)
+        self.home.set_turn(thread, self.home.turns(thread)[-1]["turn_id"], started_at=now - 20)
+        self.write_usage(now + reset_ahead)
+        self.usage_flips.append((time.time() + reset_ahead + 1, None))
+        self.load(thread)
+
+    def error_failure(self, thread: str, code: str) -> None:
+        now = int(time.time())
+        turn = self.home.fail_transient(thread, completed=now, code=code)
+        self.home.set_turn(thread, turn, started_at=now - 20)
+        self.load(thread)
+
+    def new_conversation(self, thread: str) -> None:
+        now = int(time.time())
+        turn = self.home.add_turn(thread, status="completed", completed=now)
+        self.home.set_turn(thread, turn, started_at=now - 20)
+        self.load(thread)
+
+    # -- the queue
+    def serve_requests(self) -> int:
+        """Codex's queue: each request file the stand-in `codex.exe queue` wrote is a message to queue; the app starts a turn
+        from it a few seconds later. Returns how many were taken."""
+        taken = 0
+        for path in sorted(self.world.outbox.glob("*.req")):
+            try:
+                request = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            ack = path.with_suffix(".ack")
+            if request.get("op") == "queue" and self.fault == "queue-fails":
+                # --fault queue-fails: Codex's queue refuses every message; nothing is queued, the engine's send fails.
+                self.requests.append((time.monotonic(), request["thread"], 0))
+                ack.write_text("exit:1", encoding="ascii")
+            elif request.get("op") == "queue":
+                text = path.with_suffix(".msg").read_text(encoding="utf-8")
+                payload = {"UserInput": {"content": [{"type": "text", "text": text}], "client_id": str(uuid.uuid4())}}
+                with self.home._db("queue_1.sqlite") as db:
+                    order = db.execute("SELECT coalesce(max(queue_order), 0) + 1 FROM queued_items").fetchone()[0]
+                    db.execute("INSERT INTO queued_items (id, thread_id, payload_json, queue_order) VALUES (?,?,?,?)",
+                               (request["id"], request["thread"], json.dumps(payload), order))
+                self.requests.append((time.monotonic(), request["thread"], len(text)))
+                self.pending.append((time.time() + START_AFTER, request["thread"], None))
+                ack.write_text("ok", encoding="ascii")
+            elif request.get("op") == "delete":
+                self.deletes += 1
+                done = self.home.remove_queued(request["queued"])
+                ack.write_text("deleted" if done else "gone", encoding="ascii")
+            path.unlink(missing_ok=True)
+            path.with_suffix(".msg").unlink(missing_ok=True)
+            taken += 1
+        return taken
+
+    def advance(self) -> None:
+        """The app's own work that is due: start a turn from the head of a queue, finish a running one; the usage reset."""
+        now = time.time()
+        for item in list(self.pending):
+            due, thread, turn = item
+            if due > now:
+                continue
+            self.pending.remove(item)
+            if turn is None:
+                started = self.home.dispatch(thread, status="inProgress", progress=True)
+                if started is not None:
+                    self.home.set_turn(thread, started, started_at=int(now))
+                    self.pending.append((now + TURN_SECONDS, thread, started))
+            else:
+                with self.home._db("thread_history_1.sqlite") as db:
+                    row = db.execute("SELECT item_id FROM thread_items WHERE thread_id=? AND turn_id=? AND "
+                                     "item_type='agentMessage'", (thread, turn)).fetchone()
+                self.home.set_turn(thread, turn, status="completed", completed_at=int(now),
+                                   final_agent_item_id=row[0] if row else None)
+                self.home.catch_up(thread)
+        for flip in list(self.usage_flips):
+            if flip[0] <= now:
+                self.usage_flips.remove(flip)
+                if not self.usage_flips:
+                    self.write_usage(None)
+
+    def sends_for(self, thread: str) -> list:
+        return [entry for entry in self.requests if entry[1] == thread]
+
+
+# ---------------------------------------------------------------------------------------------- what is read
+
+
+class State:
+    """What the watcher left in its own state file (read-only, one short connection each time)."""
+
+    def __init__(self, world: World):
+        self.path = world.home / "config" / "state.sqlite"
+
+    def _query(self, sql: str, arguments=()):
+        try:
+            connection = sqlite3.connect("file:%s?mode=ro" % self.path.as_posix(), uri=True, timeout=20)
+        except sqlite3.Error:
+            return []
+        try:
+            connection.row_factory = sqlite3.Row
+            return [dict(row) for row in connection.execute(sql, arguments)]
+        except sqlite3.Error:
+            return []
+        finally:
+            connection.close()
+
+    def records(self) -> dict:
+        return {row["thread_id"]: row for row in self._query(
+            "SELECT thread_id, state, retry_count, attempt_count, queue_id, recovery_attempts FROM interruptions")}
+
+    def beat(self):
+        """The watcher's last heartbeat: when, and its own number for its private memory."""
+        rows = self._query("SELECT * FROM watcher_status")
+        if not rows:
+            return None
+        row = rows[0]
+        return {"at": row.get("last_tick_at"), "pid": row.get("pid"), "memory_peak": row.get("memory_peak"),
+                "ok": row.get("last_tick_ok"), "engine_state": row.get("engine_state")}
+
+
+# --------------------------------------------------------------------------------------------- the run
+
+
+class Soak:
+    def __init__(self, options):
+        self.options = options
+        self.total = options.hours * 3600.0
+        self.events = build_script(options.hours, options.slot_seconds, options.drain)
+        self.samples = []
+        self.crash = None
+        self.log_lines = []
+        self.style_lengths = {}
+        self.later = []                  # (monotonic due, callable)
+
+    def say(self, text: str) -> None:
+        line = "[%7.1f s] %s" % (time.monotonic() - self.origin, text)
+        print(line, flush=True)
+        self.log_lines.append(line)
+
+    # -- setup
+    def setup(self) -> None:
+        options = self.options
+        base = long_path(tempfile.mkdtemp(prefix="car-soak-", dir=options.work))
+        self.base = base
+        core_dir = Path(options.core_dir)
+        if options.engine == "rust":
+            for need in ("car_core.dll",):
+                if not (core_dir / need).is_file():
+                    raise SystemExit("no %s in %s: build it with `cargo build --release --locked` in rust/" % (need, core_dir))
+        tools = base / "tools"
+        tools.mkdir()
+        src = None
+        if options.reference:
+            import released
+            src = released.package(options.reference)
+        self.world = World(base, options.engine, core_dir, src)
+        self.world.install_stand_ins(compile_world(tools))
+        if options.engine == "rust":
+            self.world.install_rust(compile_host(tools))
+        # The state is made with the product's own store (this tree's src, the tag's): the Rust watcher opens the same file.
+        sys.path.insert(0, str(self.world.src))
+        # The state, as the product makes it, enabled now: failures before this are never taken up.
+        from codex_auto_resume.store import Store
+        store = Store(self.world.home / "config", migrate=True)
+        store.set_enabled(True, time.time())
+        store.close()
+        self.codex = Codex(self.world, options.fault)
+        self.state = State(self.world)
+
+    # -- the events
+    def new_thread(self) -> str:
+        return str(uuid.uuid4())
+
+    def fire(self, event: Event) -> None:
+        now = time.monotonic()
+        event.fired_at = now
+        kind, codex = event.kind, self.codex
+        event.thread = self.new_thread()
+        if kind == "usage_limit":
+            codex.usage_failure(event.thread, RESET_AHEAD)
+        elif kind == "transient":
+            codex.error_failure(event.thread, "serverOverloaded")
+        elif kind == "unauthorized":
+            codex.error_failure(event.thread, "unauthorized")
+        elif kind == "bad_request":
+            codex.error_failure(event.thread, "badRequest")
+        elif kind == "other_error":
+            codex.error_failure(event.thread, "other")
+        elif kind == "new_conversation":
+            codex.new_conversation(event.thread)
+        elif kind == "settings":
+            current = self.world.style
+            style = STYLES[(STYLES.index(current) + 1) % len(STYLES)]
+            self.world.write_settings(style)
+            event.detail["style"] = style
+            self.later.append((now + 8.0, lambda e=event: self.settings_failure(e)))
+            event.thread = None
+        elif kind == "wake":
+            event.detail["beat_before"] = (self.state.beat() or {}).get("at")
+            event.detail["signalled"] = self.world.signal_wake()
+            event.thread = None
+        elif kind == "app_cycle":
+            self.world.app_close()
+            event.detail["closed"] = True
+            self.later.append((now + 6.0, lambda e=event: self.app_cycle_failure(e)))
+            self.later.append((now + 6.0 + RESET_AHEAD + 60 + 30, lambda e=event: self.app_cycle_open(e)))
+            event.thread = None
+        self.say("event %d %s fired" % (event.index, kind))
+
+    def settings_failure(self, event: Event) -> None:
+        event.thread = self.new_thread()
+        self.codex.usage_failure(event.thread, RESET_AHEAD)
+
+    def app_cycle_failure(self, event: Event) -> None:
+        event.thread = self.new_thread()
+        self.codex.usage_failure(event.thread, RESET_AHEAD)
+
+    def app_cycle_open(self, event: Event) -> None:
+        event.detail["sends_while_closed"] = len(self.codex.sends_for(event.thread)) if event.thread else 0
+        event.detail["opened"] = self.world.app_open()
+        event.opened_at = time.monotonic()
+        self.say("event %d: the app opened" % event.index)
+
+    def check(self, event: Event, now: float, records: dict) -> None:
+        """Answers one fired event, or fails it, or leaves it waiting."""
+        kind, age = event.kind, now - event.fired_at
+        if kind in SILENCES:
+            if age < SILENCE_SECONDS:
+                return
+            sends = self.codex.sends_for(event.thread)
+            if event.thread in records or sends:
+                event.failed = "acted on a conversation nothing was due on (record %s, %d sends)" % (
+                    records.get(event.thread, {}).get("state"), len(sends))
+            else:
+                event.answered_at = now
+            return
+        if kind == "wake":
+            beat = (self.state.beat() or {}).get("at")
+            before = event.detail.get("beat_before")
+            if not event.detail.get("signalled"):
+                event.failed = "the wake event was not there to signal"
+            elif beat is not None and before is not None and beat > before:
+                event.answered_at = now
+                event.detail["tick_after_seconds"] = round(age, 1)
+            elif age > WAKE_SECONDS:
+                event.failed = "no tick within %d s of the wake event" % WAKE_SECONDS
+            return
+        # the recoveries
+        thread = event.thread
+        if thread is None:
+            if age > ANSWER_SECONDS:
+                event.failed = "its failure was never made"
+            return
+        sends = self.codex.sends_for(thread)
+        if len(sends) > 1:
+            event.failed = "%d continuations were sent for one failure" % len(sends)
+            return
+        record = records.get(thread)
+        if record is not None and record["state"] == "recovered" and len(sends) == 1:
+            if kind == "app_cycle":
+                opened = getattr(event, "opened_at", None)
+                if event.detail.get("sends_while_closed"):
+                    event.failed = "a continuation was sent while the app was closed"
+                    return
+                if opened is None or sends[0][0] < opened:
+                    event.failed = "the continuation did not wait for the app"
+                    return
+            if kind == "settings":
+                style, length = event.detail["style"], sends[0][2]
+                known = self.style_lengths.setdefault(style, length)
+                event.detail["length"] = length
+                if known != length:
+                    event.failed = "the %s style's continuation was %d long, then %d" % (style, known, length)
+                    return
+                if (len(self.style_lengths) > 1 and len(set(self.style_lengths.values())) == 1):
+                    event.failed = "the style change did not reach the continuation (all styles %d long)" % length
+                    return
+            event.answered_at = now
+            event.detail["sends"] = 1
+            return
+        if record is not None and record["state"] in ("failed", "terminal_failure", "cancelled", "stopped_by_user",
+                                                      "completed_no_progress", "retry_budget_exhausted",
+                                                      "recovery_turn_failed", "no_progress_exhausted"):
+            event.failed = "ended %s" % record["state"]
+            return
+        if age > ANSWER_SECONDS + (150 if kind == "app_cycle" else 0):
+            event.failed = "no answer (record %s, %d sends)" % (record["state"] if record else None, len(sends))
+
+    # -- the run
+    def sample(self, t: float) -> None:
+        watcher = self.world.watcher
+        taken = sample_process(watcher.pid)
+        if taken is None:
+            return
+        taken["t"] = round(t, 1)
+        taken["children"] = taken["children"]
+        self.samples.append(taken)
+        self.say("sample: private %.1f MiB, working set %.1f MiB, %d handles, %s threads, cpu %.1f s, children %s" % (
+            taken["private"] / 1048576, taken["working_set"] / 1048576, taken["handles"], taken["threads"],
+            taken["cpu_seconds"], ",".join(taken["children"]) or "-"))
+
+    def run(self) -> dict:
+        options = self.options
+        self.origin = time.monotonic()
+        self.setup()
+        self.origin = time.monotonic()
+        self.say("scratch world ready; %d events planned over %.0f s; engine %s" % (len(self.events), self.total, options.engine))
+        left = []
+        try:
+            if not self.world.app_open():
+                raise RuntimeError("the stand-in app did not start")
+            watcher = self.world.start_watcher()
+            self.say("watcher started (pid %d)" % watcher.pid)
+            self.wait_for_start()
+            self.origin = time.monotonic()      # t = 0: the watcher says it started
+            next_sample = time.monotonic() + options.sample_seconds
+            pending = list(self.events)
+            end = self.origin + self.total
+            hard_end = end + options.drain
+            while True:
+                now = time.monotonic()
+                t = now - self.origin
+                if options.fault == "crash" and t >= 40 and watcher.poll() is None:
+                    # --fault crash: the watcher is killed by its pid, as a crash is seen from outside.
+                    watcher.kill()
+                    watcher.wait()
+                if watcher.poll() is not None:
+                    self.crash = {"at_seconds": round(t, 1), "exit_code": watcher.returncode}
+                    self.say("the watcher ended by itself, exit %s" % watcher.returncode)
+                    break
+                self.codex.serve_requests()
+                self.codex.advance()
+                while pending and pending[0].at <= t:
+                    self.fire(pending.pop(0))
+                for due, call in list(self.later):
+                    if due <= now:
+                        self.later.remove((due, call))
+                        call()
+                if now >= next_sample:
+                    self.sample(t)
+                    next_sample += options.sample_seconds
+                records = self.state.records()
+                for event in self.events:
+                    if event.fired_at is not None and not event.done:
+                        self.check(event, now, records)
+                if now >= end and all(e.done for e in self.events if e.fired_at is not None) and not pending and not self.later:
+                    break
+                if now >= hard_end:
+                    break
+                time.sleep(0.4)
+            self.sample(time.monotonic() - self.origin)
+            if self.crash is None:
+                self.stop_watcher()
+        finally:
+            left = self.world.end_all()
+        return self.report(left)
+
+    def wait_for_start(self) -> None:
+        log = self.world.home / "logs" / "auto-resume.log"
+        until = time.monotonic() + 90
+        while time.monotonic() < until:
+            if log.is_file() and "watcher started" in log.read_text(encoding="utf-8", errors="replace"):
+                return
+            if self.world.watcher.poll() is not None:
+                return
+            time.sleep(0.3)
+
+    def stop_watcher(self) -> None:
+        watcher = self.world.watcher
+        self.world.signal_stop()
+        try:
+            code = watcher.wait(timeout=90)
+            self.say("the watcher stopped by the stop event, exit %s" % code)
+            self.stop_code = code
+        except subprocess.TimeoutExpired:
+            self.say("the watcher did not stop by the stop event in 90 s: ended by pid")
+            self.stop_code = None
+
+    def report(self, left: list) -> dict:
+        duplicates = []
+        for event in self.events:
+            if event.thread and event.kind in RECOVERIES and len(self.codex.sends_for(event.thread)) > 1:
+                duplicates.append(event.index)
+        for event in self.events:
+            if event.fired_at is None:
+                event.failed = "never fired (the run ended first)"
+        # the memory rule is judged over the run's own length
+        total = max(self.total, self.samples[-1]["t"] if self.samples else self.total)
+        verdict = verdict_of(self.events, self.samples, self.crash, self.total, duplicates)
+        verdict["stopped_by_event"] = getattr(self, "stop_code", None) == 0
+        verdict["left_running"] = [{"name": name, "pid": pid} for name, pid in left]
+        children = sorted({name for s in self.samples for name in s["children"]})
+        report = {"engine": self.options.engine, "reference": self.options.reference or "this tree's src",
+                  "fault": self.options.fault,
+                  "hours": self.options.hours, "slot_seconds": self.options.slot_seconds,
+                  "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - (time.monotonic() - self.origin))),
+                  "verdict": verdict, "child_processes_seen": children,
+                  "queue": {"continuations_sent": len(self.codex.requests), "deletes": self.codex.deletes},
+                  "events": [event.view(self.origin) for event in self.events],
+                  "samples": self.samples, "log": self.log_lines[-400:]}
+        return report
+
+
+def text_report(report: dict) -> str:
+    verdict, memory, answers = report["verdict"], report["verdict"]["memory"], report["verdict"]["answers"]
+    samples = report["samples"]
+    lines = ["soak: %s watcher, %.2f h, %s" % (report["engine"], report["hours"], "PASSED" if verdict["passed"] else "FAILED"),
+             "no crash: %s%s" % (verdict["no_crash"], "" if verdict["crash"] is None else " (%s)" % verdict["crash"]),
+             "memory flat: %s (%s)" % (memory["flat"], memory["why"]),
+             "  rule: %s" % memory["rule"]]
+    if "reference_median_private" in memory:
+        lines.append("  private commit medians: %.1f MiB then %.1f MiB (ratio %s); handles max %s then %s; threads max %s then %s; "
+                     "slope %s bytes/day (reported)" % (
+                         memory["reference_median_private"] / 1048576, memory["last_median_private"] / 1048576, memory["ratio"],
+                         memory["reference_max_handles"], memory["last_max_handles"], memory["reference_max_threads"],
+                         memory["last_max_threads"], memory["slope_bytes_per_day"]))
+    lines.append("events answered: %d of %d%s" % (answers["answered"], answers["events"],
+                                                  "" if not answers["failed"] else "; failed: %s" % json.dumps(answers["failed"])))
+    if answers["duplicate_sends"]:
+        lines.append("duplicate sends for events %s" % answers["duplicate_sends"])
+    if samples:
+        first, last = samples[0], samples[-1]
+        lines.append("samples: %d; first private %.1f MiB, %d handles, %s threads; last %.1f MiB, %d handles, %s threads; "
+                     "cpu %.1f s" % (len(samples), first["private"] / 1048576, first["handles"], first["threads"],
+                                     last["private"] / 1048576, last["handles"], last["threads"], last["cpu_seconds"]))
+    lines.append("continuations sent: %d; queue deletes: %d; child processes seen: %s" % (
+        report["queue"]["continuations_sent"], report["queue"]["deletes"], ", ".join(report["child_processes_seen"]) or "none"))
+    if verdict.get("left_running"):
+        lines.append("STILL RUNNING: %s" % verdict["left_running"])
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="the watcher's soak on a scratch home (tests/rustdiff/soak.py)")
+    parser.add_argument("--engine", choices=("rust", "python"), default="rust")
+    parser.add_argument("--hours", type=float, default=1.0)
+    parser.add_argument("--slot-seconds", type=float, default=SLOT_SECONDS)
+    parser.add_argument("--sample-seconds", type=float, default=60.0)
+    parser.add_argument("--drain", type=float, default=ANSWER_SECONDS, help="seconds after the run for the last answers")
+    parser.add_argument("--reference", metavar="TAG", default=None,
+                        help="the Python product of this tag, taken out of git (default: this tree's src, the v0.6.26 tag's)")
+    parser.add_argument("--core-dir", default=str(ROOT / "rust" / "target" / "release"))
+    parser.add_argument("--work", default=None, help="where the scratch tree is made (default: the system's temporary folder)")
+    parser.add_argument("--report-dir", required=True, help="a folder outside the repository")
+    parser.add_argument("--keep", action="store_true", help="keep the scratch tree")
+    parser.add_argument("--fault", choices=("crash", "queue-fails"), default=None,
+                        help="prove the verdict catches a fault: crash (the watcher is killed at 40 s) or queue-fails (every "
+                             "continuation is refused by Codex's queue)")
+    options = parser.parse_args(argv)
+    report_dir = Path(options.report_dir).resolve()
+    try:
+        report_dir.relative_to(ROOT)
+        raise SystemExit("the report folder is inside the repository")
+    except ValueError:
+        pass
+    report_dir.mkdir(parents=True, exist_ok=True)
+    soak = Soak(options)
+    ended = []
+
+    def interrupted(*_):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGBREAK, interrupted) if hasattr(signal, "SIGBREAK") else None
+    try:
+        report = soak.run()
+    except KeyboardInterrupt:
+        print("interrupted: the processes it started were ended by pid", flush=True)
+        return 130
+    finally:
+        base = getattr(soak, "base", None)
+        if base is not None and not options.keep:
+            shutil.rmtree(base, ignore_errors=True)
+    name = "soak-%s-%sh-%s" % (options.engine, ("%g" % options.hours).replace(".", "_"), time.strftime("%Y%m%d-%H%M%S"))
+    (report_dir / (name + ".json")).write_text(json.dumps(report, indent=1), encoding="utf-8")
+    text = text_report(report)
+    (report_dir / (name + ".txt")).write_text(text, encoding="utf-8")
+    print(text, flush=True)
+    return 0 if report["verdict"]["passed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
