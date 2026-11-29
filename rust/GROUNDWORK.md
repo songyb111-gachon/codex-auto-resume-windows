@@ -8061,3 +8061,120 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat proxy5d: the advanced proxy, completion part 5 - the S7.2c files (branch `car-v0627-proxy5d`, 2026-11-29)
+
+From `8f97dfcda` (car-v0627-rust, Integration 14 in progress: 102 GREEN at cb2b4542d). This seat's 13 files (every file
+labelled S7.2c, moved from proxy5a): ipc, ipc_server, ipc_steer, start_unconfirmed, measure_stage4, stage4_routes,
+autocheck_grade, compat_data, measure_mauto, measure, chat, conversations, supervise. Reference: the v0.6.26 tag's
+advanced tests on the bundled 3.14.10. GREEN after this seat: **110 of 281** (+8 on this branch).
+
+### What is built (advserve `ops_proxy5d.rs` + `ops_proxy5d/`, call `p5d`; advproxy `proxy5d_*.py`; one line each in main.rs, table.py)
+
+* **codex.ipc** (`proxy5d_ipc.py`): `Channel`, `server_trusted`, `stop_turn`, `start_turn`, `steer_turn` are car-adv's.
+  A test's `ipc.Channel(name)` is car-adv's `Channel`, kept in advserve by the forwarder's session (closed by the pipe's
+  `close` too: `ops_proxy5d::forget`); a channel of the test's own (`_Channel`, steer_send's) is **asked** (`AskedWire`:
+  its `write`, `read`, `close` - a read that is no dict is the reference's AttributeError, a close that raises is let out
+  as the reference's `finally` lets it); the gate is asked (`gate()`'s `__enter__`/`__exit__`, HELD handed to
+  `__exit__`). **Safety**: advserve opens a pipe only where its name is a test's scratch pipe (`\\.\pipe\car-test-...`,
+  the fixtures' uuid names made in the run, no `codex-ipc` in it, no further separator) - the Desktop's pipe and every
+  other name are NO_PIPE before anything is called (`scratch_pipe`, held by advserve's test
+  `only_a_tests_own_scratch_pipe_is_ever_opened`). The usage family's world reaches the forwarded functions through
+  the module (worlds.py `_turn`), so an unpatched stop there now meets this refusal, not the reference's real pipe.
+* **car-adv test seams** (the product sets none): `codex::ipc::tune`/`tuned` (READ_SECONDS, INTERRUPT_SECONDS,
+  FRAMES_LIMIT, FRAME_LIMIT as the test has them patched, put back after each call; a deadline of none or less is one
+  past - `deadline_after`), the `Wire` trait and `stop_turn_on`/`start_turn_on`/`steer_turn_on` (the reference's
+  `channel=` seam; `stop_turn`/`start_turn`/`steer_turn` open and call them, unchanged), `Channel::open_trusting` over
+  car-platform's new `ipc_pipe::open_with(name, trusted)` (`open` is `open_with(name, server_trusted)`: the reference reads
+  `server_trusted` at each opening, so a test's replacement is asked); `codex::sessions::replace_row` (a test's
+  `patch.object(Origins, "_row", ...)`, asked at each read); `codex::wmi_escape::tune` (the four waits),
+  `python_helper_main` and `python_role` (the reference route's `_helper_main` and `_role`'s dispatch, as `helper_plan`
+  already was); `codex::protocol::methods_for_row` / `methods_for_declared` (the rules over a test's patched row of
+  CAPABILITY_METHODS / MEASUREMENT_METHODS).
+* **compatdata** (`proxy5d_compat.py`): validate, adopt, in_force, overlay, table_for, summary, dumps, slug,
+  evidence_path, this_product car-adv's; a document and a table cross as the reference's dicts; `product=None` is
+  car-adv's reading of the lane's `codex_auto_resume.__version__`; `decode`'s rule kept (text is its UTF-8, other types
+  not_json).
+* **codex.sessions / conversation / threads** (`proxy5d_sessions.py`, `proxy5d_reads.py`): `Origins`, `Conversation`,
+  `Threads` over the test's own Codex home (the real one refused first, proxy4a_turns' `_home_of`).
+* **codex.wmi_escape** (`proxy5d_wmi.py`): `_heartbeat_main`, `_helper_main`, `_role`, `probe` car-adv's over asked
+  hands - the test's patched `pwsh.run` (unpatched: PowerShellError, no PowerShell, worlds' `_patched` rule),
+  `kernel.process_context()`, `os.getpid()`, the patched `startup.python_launcher`. **Nothing is started**: the probe's
+  chain never makes the job object (it ends as where CreateJobObject failed), spawns nothing, asks no WMI.
+* **autocheck** (`proxy5d_autocheck.py`, `ops_proxy5d/autocheck.rs`): settled, grade, _attempt, due, _path,
+  read_record, results_for, diagnostics, _write car-adv's. probe_engine, run_once, tend stay the reference's (they start
+  codex.exe children: an asked world of the children waits).
+* Fixes in other seats' forwarders (one line each, named for Integration 15): proxy4b2_measure's asked `cli` hands the
+  reference's tuple (`self._cli(tuple(arguments))`); proxy4a_pure's `protocol_methods_for` and
+  `protocol_methods_for_capability` read the test's table as it stands and hand the row to car-adv's rule (p5d).
+
+### Files (`ledger.py --run`, bundled 3.14.10)
+
+* **GREEN (8)**: ipc (tests 11, p5d 50), ipc_server (3, p5d 6), ipc_steer (6, p5d 27), start_unconfirmed (2, p5d 4 beside
+  the usage family's calls), compat_data (18, p5d 70), measure_stage4 (23, p5d 38, p4b2 34), conversations (12: the card
+  car-adv's over the test's patched `inuse.home`, asked by proxy4b2's world; Threads forwarded), autocheck_grade (41, p5d
+  159). test_advanced_autocheck (GREEN before) stays green with autocheck's names forwarded (44, p5d 153).
+* **stage4_routes**: passes on both lanes (EventsTests through car-adv's Origins and a replaced `_row`); its headless
+  tests reach `codex.headless`, which proxy5a's branch forwards - RUN_WAITS until Integration 15 holds both rows, then
+  `--run` it.
+* **measure_mauto**: passes on both lanes, but ProbeEngineTests drive `autocheck.probe_engine` - the reference's, over the
+  test's patched `subprocess.run` and `Backend._compatible`: car-adv's probe needs an asked world of the engine's
+  children (car-adv `autocheck::World` spawns them itself, `run_child`) - RUN_WAITS.
+* **measure**: 84 of 87 equal (WmiEscapeTests green on car-adv's roles; the read-only probes after proxy4b2's tuple fix;
+  AllowListTests after methods_for_capability reads the test's table). InvocationTests' two and VerdictBridgeTests' one
+  run `measure` / `measure-verdict` from the bridge: car-adv's `surfaces::world().measuring` is None under the proxy (the
+  bare world: STATE_UNAVAILABLE). Next: install a surfaces World in advserve whose `measuring` asks the request's runtime
+  for its seams and builds a `Measuring` as ops_proxy4b3 `run_measurement` does (its `seams`, `AskedLive`, `AskedStand`
+  made `pub(crate)`) - every other hand of the World kept bare.
+* **chat**: not reached this sitting. `Conversation` is car-adv's (ReaderTests); SendTests/RecoveryTests/NoticeTests set
+  `code.channel._open` on codex_chat's code, which advserve makes bare (refused.rs): an asked world for the chat
+  channel's session (`_open`) is what unlocks it (it also unlocks chat_reset, chat_pause, chat_paused_queue).
+* **supervise**: not reached. crash_restart is WITHHELD (refused.rs: named events). First a refusing world for
+  `win.stopflag.StopFlag` (no event outside the run is ever created: hold/signalled/wait answered as none held), then an
+  asked one whose event names are run-private (the test's `kernel=` fake asked; `event_name(paths)` over the test's
+  scratch state folder), and a forwarder for engine.supervise's view / gave_up_notice.
+
+### Mutation checks (scratchpad `car-v0627-proxy5d-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 ipc `stopped`: any named turn counted as the stop -> test_advanced_ipc NOT GREEN
+* M2 ipc `start_turn_on`: a start written with no answer said as no_answer -> test_advanced_start_unconfirmed NOT GREEN
+* M3 car-platform `open_with`: the caller's server check ignored -> test_advanced_ipc_server never ends (its FakeApp's
+  cleanup waits on the channel advserve kept open): not green. Its run's processes (the bundled python worker and its
+  debug advserve.exe, started 14:55-14:56) are still there - this seat may not stop them; they hold the worktree's debug
+  advserve.exe, so the later checks built beside it in `D:\car-target\car-v0627-proxy5d\advserve-mutation`
+* M4 compatdata `overlay`: a fail in the build's table no longer wins -> test_advanced_compat_data NOT GREEN
+* M5 sessions `events_since`: a half-written last line read as complete -> measure_stage4 stays GREEN (no half line
+  there: not held by a GREEN file); M5c the same against stage4_routes -> NOT GREEN (EventsTests)
+* M5b sessions `newest_event`: the oldest line read as the newest -> test_advanced_measure_stage4 NOT GREEN
+* M6 ipc: a patched READ_SECONDS not read for the deadline -> test_advanced_ipc NOT GREEN (DeadlineTests)
+* 7 of 8 caught by a GREEN file (M5 by a passing non-GREEN one); every source restored byte for byte. Under M1 the
+  debug build's DeadlineTests trickle test differed too: that test is timing-sensitive on a debug advserve.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (advserve's tests: only_a_tests_own_scratch_pipe_is_ever_opened new); cargo deny --locked check rc=0
+                   (built in D:\car-target\car-v0627-proxy5d\advserve-mutation: the worktree's debug advserve.exe is held)
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (car-platform's
+                   ipc_pipe::open_with)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+privacy_scan.py on every new file                    clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 109 of 110 - courier_mail_time's banner
+                                                     test (proxy4b4's, nothing of this seat's) differed under the PC's
+                                                     load; rerun alone under quiet.sh twice: GREEN 2 of 2
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds compatdata.py,
+autocheck.py, codex/sessions.py, conversation.py, threads.py, wmi_escape.py, advanced/tests/fakeipc.py and core's
+compat/model.py). Audit lines added (AUDIT-v0628.md): none - every difference met was a forwarder's, none car-adv's.
+
+### For later seats
+
+* A test's scratch pipe through the proxy: only `\\.\pipe\car-test-...` names open (ops_proxy5d `scratch_pipe`); a fake
+  channel object is asked (`AskedWire`). A module constant a test patches is handed per call (`ipc::tune`,
+  `wmi_escape::tune`) - the pattern for any other module's limits.
+* A table a test `patch.dict`s (protocol's): hand the row, keep the rule car-adv's (`methods_for_row`).
+* What is left of this seat's 13, exactly: measure (3 bridge tests: the surfaces World's `measuring`), chat (codex_chat's asked channel world), supervise (StopFlag's refusing then asked world, crash_restart's code), measure_mauto (an asked world of autocheck's children for probe_engine), stage4_routes (an Integration 15 `--run` with proxy5a's headless row). Not done: Origins' own `_row` forwarder method raises NotImplementedError if a test calls it directly (none does).
