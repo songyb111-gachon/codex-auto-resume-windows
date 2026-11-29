@@ -254,11 +254,29 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
-               "rust.yml", "sync-ko.yml", "test.yml"]
+               "rust.yml", "sync-ko.yml"]
+    # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
+    # the tag's edited tests", Q5: the main session disables it with gh when that repository is made), so the file keeps
+    # v0.6.26's shape and the tag's tests/test_split_runs.py reads it unedited.
+    DISABLED = ["test.yml"]
+    TAG = "v0.6.26"
 
     def test_every_workflow_is_either_the_release_or_guarded(self):
         found = sorted(path.name for path in WORKFLOWS.glob("*.y*ml"))
-        self.assertEqual(found, sorted(self.GUARDED + ["release.yml"]), "a new workflow is decided here: guarded, or the release")
+        self.assertEqual(found, sorted(self.GUARDED + self.DISABLED + ["release.yml"]),
+                         "a new workflow is decided here: guarded, disabled in the private repository, or the release")
+
+    def test_the_workflow_the_private_repository_disables_is_the_tags_byte_for_byte(self):
+        for name in self.DISABLED:
+            with self.subTest(workflow=name):
+                tag = subprocess.run(["git", "show", "%s:.github/workflows/%s" % (self.TAG, name)], cwd=str(ROOT),
+                                     capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if tag.returncode != 0:
+                    self.fail("%s is not here (CI fetches the tags, fetch-depth: 0)" % self.TAG)
+                self.assertEqual((WORKFLOWS / name).read_text(encoding="utf-8").splitlines(),
+                                 tag.stdout.decode("utf-8").splitlines())
+                for job, block in _jobs(name).items():
+                    self.assertNotIn("github.repository", _condition(block) or "", "%s's %s" % (name, job))
 
     def test_every_job_of_every_other_workflow_does_nothing_outside_the_public_repository(self):
         for name in self.GUARDED:
@@ -289,8 +307,9 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         # test.yml and rust.yml are the public repository's CI. The owner, 2026-11-28 (DECISIONS.md "Audit draft
         # answers and the private release run"): release.yml's suite runs in the public repository only, and a private
         # run builds and checks without it - by the repository's own `private`, as the attestation reads it, never by
-        # a slug (tests/test_release_rust_payload.py evaluates both conditions).
-        for name in ("test.yml", "rust.yml"):
+        # a slug (tests/test_release_rust_payload.py evaluates both conditions). test.yml is off in the private
+        # repository's settings (DISABLED above); rust.yml's every job carries the guard.
+        for name in ("rust.yml",):
             for job, block in _jobs(name).items():
                 with self.subTest(workflow=name, job=job):
                     self.assertIn(GUARD, _condition(block))

@@ -26,9 +26,6 @@ concurrency:
 
 jobs:
   test:
-    # Only in the public repository: the pre-releases of v0.6.27 are built in a private one, whose own run of release.yml
-    # runs the suite before it builds, and this matrix would only spend that repository's minutes a second time.
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     # This tool targets Windows only, so CI runs on Windows only.
     runs-on: windows-latest
     # A hung part is stopped here, not at the six-hour default: healthy parts take 65-67 minutes, once 85-92.
@@ -241,7 +238,7 @@ jobs:
     # fails on main and in the release - which is how docs/GUIDE.ko.md got there on 2026-10-02. This
     # job finds it before the promotion does. One lane, in the release's parts on the release's
     # Python, and not on main or a pull request into it, whose tree already is main's.
-    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && github.ref != 'refs/heads/main' && github.base_ref != 'main'
+    if: github.ref != 'refs/heads/main' && github.base_ref != 'main'
     runs-on: windows-latest
     timeout-minutes: 150
     strategy:
