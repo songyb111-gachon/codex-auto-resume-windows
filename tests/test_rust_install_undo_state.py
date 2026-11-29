@@ -22,8 +22,8 @@ Nothing here shows a window, touches the real install, its registry values or it
 """
 from __future__ import annotations
 
+from contextlib import closing
 import json
-import os
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -50,8 +50,13 @@ home = install_double.home_path()
 config = home / "config"
 if words[:1] == ["setup"]:
     # What the Rust setup does to the two states before it fails. Its `install` step opens the state, which raises an
-    # older schema to 5: here v0.6.26's own store, whose migration the core keeps (D13).
-    if (config / "state.sqlite").is_file():
+    # older schema to 5: here v0.6.26's own store, whose migration the core keeps (D13). A state on 5 is left alone.
+    state = config / "state.sqlite"
+    db = sqlite3.connect(state) if state.is_file() else None
+    older = db is not None and db.execute("PRAGMA user_version").fetchone()[0] < 5
+    if db is not None:
+        db.close()
+    if older:
         sys.path.insert(0, os.environ["CAR_DOUBLE_REFERENCE"])
         from codex_auto_resume.store import Store
         with Store(config, migrate=True):
@@ -174,7 +179,14 @@ class UndoStateProofs(unittest.TestCase):
     def downgrades(self) -> list:
         return self.calls.read_text(encoding="utf-8").splitlines() if self.calls.is_file() else []
 
+    def assert_setup_ran(self, done) -> None:
+        """The Rust setup was reached and failed as the wrapper makes it fail - not the wrapper's own error."""
+        self.assertTrue([call for call in self.scratch.calls("core") if call.startswith("setup --keep-state")],
+                        self.said(done))
+        self.assertIn("error: the state could not be prepared", done.stdout, self.said(done))
+
     def assert_python_back(self, done) -> None:
+        self.assert_setup_ran(done)
         home = self.scratch.home
         self.assertTrue((home / "app" / "src" / "codex_auto_resume" / "__init__.py").is_file(), self.said(done))
         self.assertFalse((home / "app" / "bin").exists())
@@ -182,6 +194,7 @@ class UndoStateProofs(unittest.TestCase):
                          "the put-back watcher is not running:\n" + self.said(done))
 
     def assert_rust_kept(self, done) -> None:
+        self.assert_setup_ran(done)
         home = self.scratch.home
         self.assertTrue((home / "app" / "bin" / "codex-auto-resume.exe").is_file(), self.said(done))
         self.assertFalse((home / "app" / "src" / "codex_auto_resume" / "__init__.py").exists(), self.said(done))
@@ -285,7 +298,7 @@ class UndoStateProofs(unittest.TestCase):
         done = self.scratch.install(rust, "-Silent", **self.core())
         self.assertEqual(done.returncode, 1, self.said(done))
         self.assertNotIn("Its advanced settings were put back", done.stdout)
-        with sqlite3.connect(self.config / "advanced" / "advanced.sqlite") as db:
+        with closing(sqlite3.connect(self.config / "advanced" / "advanced.sqlite")) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM opened_by_rust").fetchone()[0], 1)
         self.assertEqual(sorted(self.config.glob("advanced.rust-*")), [])
         self.assertEqual(self.leftovers(), [])
@@ -304,7 +317,7 @@ class UndoStateProofs(unittest.TestCase):
         self.assertEqual(folder_bytes(self.config / "advanced"), before, self.said(done))
         aside = sorted(self.config.glob("advanced.rust-*"))
         self.assertEqual(len(aside), 1)
-        with sqlite3.connect(aside[0] / "advanced.sqlite") as db:
+        with closing(sqlite3.connect(aside[0] / "advanced.sqlite")) as db:
             self.assertEqual(db.execute("SELECT armed FROM capabilities").fetchall(), [(0,)])
         self.assertEqual(self.leftovers(), [])
         self.assertFalse((self.scratch.home / "app" / "src" / "codex_auto_resume_advanced").exists())
