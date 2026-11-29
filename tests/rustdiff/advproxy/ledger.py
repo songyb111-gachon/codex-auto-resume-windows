@@ -193,13 +193,13 @@ GREEN = {
     "test_advanced_courier_channels.py": "proxy5b (courier.channels lines/send/test/drain/pair, outbox and courier.main car-adv's: the asked Secrets, the asked opener, the smtplib stand-in asked at the session's level - car-adv's smtp::replaced)",
     "test_advanced_courier_process.py": "proxy5b (courier.main and parse car-adv's over an asked World - the mutex, work as the test patched it; launch's spawn, argv and bootstrap are the Python bootstrap's, the reference's by the brief)",
     "test_advanced_courier_start.py": "proxy5b (courier.main --check and parse car-adv's; the real command is the Python bootstrap's, run with -I)",
-    # proxy5b2 (bundled 3.14.10; network_off on the installed twin, INSTALLED)
+    # proxy5b2 (bundled 3.14.10; network_off on a run-private copy of it, INSTALLED - proxy5b3)
     "test_advanced_remote_setup_floor.py": "proxy5b2 (engine.remote's rules and a Resident the test made, car-adv's: its scope the test's own object, asked by name; running/launch asked)",
     "test_advanced_two_residents.py": "proxy5b2 (the runtime's local_api and telegram_remote ASKED: code._running/_launch asked, code.tick car-adv's; pair_state car-adv's card)",
     "test_advanced_remote_structure.py": "proxy5b2 (control.remote's pending, metrics, pause, cancel car-adv's over core's layer asked back)",
     "test_advanced_push_events.py": "proxy5b2 (the runtime's push_notices ASKED: code._paused/_launch asked; event_of, picked, bit car-adv's)",
     "test_advanced_keep_on_default.py": "proxy5b2 (the arming through RequireCase, car-adv's; courier.api and courier.telegram read for two constants alone, ROUTES and COMMANDS - data)",
-    "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the installed twin, INSTALLED: its child finds the edition by PYTHONPATH)",
+    "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the bundled runtime's run-private copy whose ._pth names the lane's folders, INSTALLED - proxy5b3: its child finds the edition by PYTHONPATH)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -320,27 +320,31 @@ NO_CODE = {
 
 # Files whose test starts a child `sys.executable -c ...` that finds the edition by PYTHONPATH (seat proxy5b2): the
 # embeddable runtime ignores PYTHONPATH (its ._pth), so on it the child fails on both lanes - the runtime, not the
-# product (the product's children carry their import roots as arguments, launch.BOOTSTRAP). Both lanes of these run on
-# an installed interpreter of the reference's own minor version (the `py` launcher's, `_twin`); with none, not green.
+# product (the product's children carry their import roots as arguments, launch.BOOTSTRAP). Seat proxy5b3: both lanes
+# of these run on a run-private copy of the reference's own runtime (`_pth_runtime`, made in the run's scratch folder),
+# whose ._pth names the lane's folders as well - the bundled 3.14.10 still, what every other GREEN file runs on, where
+# proxy5b2 took an installed twin of the same minor version (`py -3.14`, 3.14.7 here). An installed reference
+# (`--reference-python system` or a path) honours PYTHONPATH and runs these as it is.
 INSTALLED = {
     "test_advanced_network_off.py": "its first test's child imports the edition through PYTHONPATH",
 }
 
-_TWIN = {}
 
-
-def _twin():
-    """An installed python.exe of the reference runtime's minor version (`py -3.14`), or None."""
-    if "exe" not in _TWIN:
-        minor = ".".join(refpython.version().split(".")[:2])
-        try:
-            done = subprocess.run(["py", "-" + minor, "-c", "import sys; print(sys.executable)"], capture_output=True,
-                                  text=True, creationflags=NO_WINDOW, timeout=60)
-            found = Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else None
-        except (OSError, subprocess.SubprocessError):
-            found = None
-        _TWIN["exe"] = str(found) if found is not None and found.is_file()             and not refpython.ignores_environment(found) else None
-    return _TWIN["exe"]
+def _pth_runtime(scratch: Path, folders) -> str | None:
+    """None when the reference's runtime honours PYTHONPATH; else the python.exe of a copy of its folder in `scratch`
+    whose python3XX._pth adds `folders` (absolute) after its own lines: what PYTHONPATH gives an installed interpreter.
+    The copy goes with the run's scratch folder; the runtime's own folder is not touched."""
+    exe = refpython.interpreter()
+    if not refpython.ignores_environment(exe):
+        return None
+    import shutil
+    copy = Path(scratch) / "runtime-pth"
+    shutil.copytree(exe.parent, copy)
+    for pth in copy.glob("python*._pth"):
+        lines = pth.read_text(encoding="utf-8").splitlines()
+        lines += [str(Path(each).resolve()) for each in folders]
+        pth.write_text("".join(each + "\n" for each in lines), encoding="utf-8")
+    return str(copy / "python.exe")
 
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
@@ -460,9 +464,9 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
-    which = _twin() if any(each in INSTALLED for each in files) else None
-    if which is None and any(each in INSTALLED for each in files):
-        return {}, {}
+    # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (seat proxy5b3, INSTALLED)
+    which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
+                         [ROOT / "src", ROOT / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
                                             str(report), *files, paths=folders, guard=False, which=which),
                    cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
