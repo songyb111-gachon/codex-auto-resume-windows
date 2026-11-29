@@ -105,12 +105,13 @@ pub fn word(value: &Value) -> Option<&str> {
 
 // ------------------------------------------------------------------ asks from a thread of car-adv's own (seat proxy5a)
 //
-// car-adv's headless follower follows a turn on a thread of its own and calls the session it was handed - a test's
-// fake app server - from there. The pipe is one line each way, read and written by this process's main thread: an ask
-// made on the follower's thread waits in WORKERS until the main thread asks it, which it does as each request of the test
-// begins and before its reply is written (`serve_workers`), and while car-adv's own waits on the main thread are given
-// to it (`headless::set_waiter`). The test answers it inside whatever call it is making then, on its own thread, as it
-// answers every ask - a thread of car-adv's never writes to the pipe.
+// car-adv's headless follower follows a turn on a thread of its own (`car-headless`) and calls the session it was
+// handed - a test's fake app server - from there, while the test's thread goes on with its own calls. The pipe is one
+// line each way, read and written by this process's main thread: an ask made on the follower's thread waits in WORKERS
+// until the main thread asks it, which it does as each request of the test begins and before its reply is written
+// (`serve_workers`), and while car-adv's own waits on the main thread are handed to it (`headless::set_waiter`). The
+// test answers it inside whatever call it is making then, on its own thread, as it answers every ask. A thread whose
+// caller waits for it (`spawn_deep`'s) asks on the pipe itself, as before.
 
 type Pending = (Value, mpsc::Sender<Result<Value, Raised>>);
 
