@@ -8536,3 +8536,31 @@ soak's owner: a self-check with `--sample-seconds 10` and events spaced for a 30
 * A capability whose `make` answers None (only a test's can): the reference keeps None as the code and its hook raises
   AttributeError ("a hook raised AttributeError"); car-adv's `code_of` answers TypeError and asks the `make` again at the
   next point. Left out of diffs_advmake (named in its docstring); AUDIT-v0628.md has the line.
+
+### Full checks so far, and exactly what is left (written at the weekly limit's warning, 2026-11-30)
+
+```
+disk free before                                     C: 96 GB, D: holds the targets
+## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
+## advanced/rust   fmt --check, clippy, cargo deny: rc=0; test --locked --no-fail-fast: 1 FAIL in parallel - car-adv-bin
+                   hook_launcher's held-pipe test (its 6 s bound under the workspace's parallel load); alone 3 of 3 OK
+                   (10 passed each); no source of it changed here
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0
+make_gui.ps1 standard x2, advanced x2 (fresh folders) byte-identical: host 135a0d154dc5... (portfixb's HostPump),
+                                                     window b01ffeb481e4..., advanced window 7edee4f85f18...
+```
+
+Left, in this order (the chain `scratchpad/car-v0627-rust-i14/full.sh`, steps by name; run detached, one at a time):
+1. `ONLY="rundiff frozen ledger pack release ui"`: run.py --build --reference v0.6.26 --reference-python bundled -v (expect no
+   red; rerun the whole run after any fix), the 15 frozen modules (test_parts --worker, Python lane then CODEX_AR_CORE=rust;
+   `frozen.py`), `advproxy/ledger.py --run` (102 GREEN expected, + the 4 ready files), rust_release.py --build --setup both
+   editions, rust_edition_audit --dist build/dist/rust --version 0.6.27-alpha --setups, --check-budget (the advanced binaries
+   now carry car-adv in car_core.dll and the measure program: the 0.1 MiB "advanced extra" may need its margin rule),
+   test_rust_release + test_rust_install both lanes, rediff_ui_tests.py (gui_lock.sh) and rediff_host_surface.py.
+2. `ONLY=guiset`: every `grep -l guiscan tests/test_*.py` module and tests/test_host_*.py, both lanes, through gui_lock.sh.
+3. The Python guard modules after the last commit (test_host_shell, test_host_contract, test_guiscan, test_private_release,
+   test_rustdiff_soak (SelfCheck red above), test_rustdiff_advproxy_lane, test_rustdiff_advproxy_retired, test_rustdiff_private_temp,
+   test_surface_ledger, test_host_look_scans, test_rust_windows_languages, test_rust_deep_threads, test_rustdiff_refguard,
+   test_repo_hygiene, test_listing_scan, test_privacy_claims), and the advanced lane's test_advanced_rust_placement + stack.
+4. This section's checks block filled in; seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d.
