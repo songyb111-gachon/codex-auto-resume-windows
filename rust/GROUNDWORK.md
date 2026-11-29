@@ -6921,3 +6921,113 @@ clippy --locked --all-targets -D warnings, cargo test --locked -p car-harness -p
 --locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without advanced/, no
 profile path). advanced/rust unchanged. AUDIT-v0628: one line (the refresh gaps above). privacy_scan clean on every changed file.
 The re-diff command is `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
+
+## Seat ui6: test_tray_cards on car-watcher's route and the host's windows (branch `car-v0627-ui3`, from ui5 `4b23d055e`, 2026-11-30)
+
+Writes `rust/crates/car-watcher/src/notices.rs` (a test seam), `surface.rs` (`activate` split), `app.rs` (the announce's
+clock only; refresh_settings and Homes untouched, watchfix's), `rust/crates/car-harness/src/watcherapp.rs`, `main.rs`
+(serve), `tests/rustdiff/appproxy.py`, `HostProbe.cs`, the new `tests/rustdiff/hostcardwire.py` and
+`tests/test_host_tray_cards.py`, `tests/rustdiff/surface_ledger.json` and this section. No gui/ file changed (four were
+broken for mutation checks and put back from a copy). Nothing pushed, no picture made; the windows shown are the
+originals' own: IconHostTests' twins add the host's real icon to the notification area exactly as the originals add the
+reference's, removed in their teardown, under gui_lock.sh; every card window stays unshown (probe mode). Every run kept
+`CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
+
+### 1. The card-or-toast route with the test's presence and toast (AppWiringTests 2 -> host)
+
+* **car-watcher notices.rs `StandIn`** (`#[doc(hidden)]`, a test seam the product never installs; `stand_in(Some/None)`,
+  process-wide): `presence` (`notifier._presence()`), `powershell` (car-surface's PowerShell seam: `pwsh.executable` and
+  `pwsh.run`) and `clock` (`notify._local_time`). With none set, `presence()`, the toast and `local_clock()` are this PC's
+  (car-platform presence, SystemPowerShell, Crt) exactly as before. App's announce, `watcher_notice` and the card press
+  now take their clock from `notices::local_clock()` (Crt unless a stand-in): the one edit in app.rs.
+* **car-harness `app.announce`** installs the test's for the one announce: the presence the proxy read from the test's
+  `notifier._presence()`, a PowerShell that is `available` where the test's `pwsh.executable()` finds one and records each
+  run (answering 0, what the test's stub answers), and a TestClock answering the hours and minutes the test's
+  `notify._local_time` says for each moment the detail names (Crt for every other moment and field). The runs come back as
+  `runs` ([script, values, timeout]) and appproxy makes each on the test's own `pwsh.run` - only where the test stood one in
+  (the real PowerShell is never started from here; a test reaching it fails tests/no_real_toast.py anyway). A taken card
+  comes back as the reference's notifier.Notice (actions and content frozen to tuples).
+* **The language**: car-watcher on this branch hands every `system` choice an empty Windows list (portfixb's car-platform
+  reader comes with Integration 14, AUDIT-v0628's 2026-11-28 line), so on this Korean PC the card spoke English where the
+  reference spoke Korean. appproxy starts its harness with CODEX_AUTO_RESUME_LANG set to the test process's first Windows UI
+  language where the environment names none (`_windows_language`): only the first counts either way (l10n.from_system), so
+  it answers as that reader will. **For Integration 14 / 15**: once car-watcher reads Windows' languages itself, this
+  override is redundant (harmless; drop it when convenient).
+* **Patched reference functions**: a test that patched what the route replaces (`notifier.build`, `notifier.deliver`,
+  `notify.show_content`, `notify.show`) holds the reference's own wiring, so its announce is the reference's (`_patched`);
+  test_notice_click's AppTests are such tests and stay the reference's (uncounted), as before ui5.
+
+### 2. start_tray and the card press (AppWiringTests 2 -> host; 1 stays)
+
+* **car-watcher surface.rs**: `activate(watcher, ...)` is now `activate_with(&Press{log, events, open_dashboard,
+  open_chat}, ...)`, the watcher's own parts handed by `activate` (same calls, same order: no change for the product).
+* **car-harness**: serve locks stdout per reply (not for the whole loop), so a thread of a step can ask back on the pipe.
+  `app.start_tray` runs World::start_tray; a thread of the step takes the events App queues, and at its `surfaces` asks the
+  proxy (`{"ask": "surfaces"}`) and answers `tray_started` with what the test's icon's start() said; the events it took are
+  reported first. `app.notice_action {uri}` runs `activate_with` on this App's paths and events (a car-control Control over
+  the AppHost, the test's managed keys), its log lines handed back, `open_dashboard`/`open_chat` asked back (the test's
+  `tray.open_dashboard`/`tray.open_chat`), the notices it announces under the same stand-ins as app.announce.
+* **appproxy**: `_start_tray(stop)` asks app.start_tray and, at `surfaces`, makes the test's `tray.Tray` as HostSurfaces.Start
+  makes the TrayIcon from that event (icon, catalog, edition, demo name, days, the log) with the three card wires only where
+  gui/'s sources post them (`_host_wires`: TrayIcon.cs `Post(HostActions.CardsAttached,` -> `inbox`; CardStack.cs
+  `NoticeAction,` -> `on_notice_action` = the routed `_notice_action`; `NoticeComplete,` -> `on_notice_complete` =
+  notifier.complete); the icon's other actions as the reference's App hands them (the host posts each to the watcher;
+  test_tray_reuses_window's toggle still reaches the control layer). `_notice_action(uri)` asks app.notice_action, unless
+  the test patched notifier.activate (then the reference's, as test_notice_click's face test and AppWiringTests'
+  in-process button test need).
+* **Stays pending: AppWiringTests.test_a_card_button_is_the_toast_button_done_in_process.** It patches notifier.activate and
+  notifier.deliver and calls the parts it was handed (open_dashboard, announce) after the press has returned. car-watcher's
+  press builds its Activation from closures borrowed for that one press, so there is no part that outlives it to hand the
+  test; a route needs Activation parts car-watcher keeps past the press (a product change, not a seam).
+
+### 3. Window parts (IconHostTests 3 + EntranceTests 2 -> twins; 1 stays)
+
+* **HostProbe.cs `icon_live`** (S6.4d6's real icon) takes `inbox` (TrayIcon.Inbox) and `cards_raise` (MakeCards throwing an
+  exception the host names by that Python class: OSError only), records the icon's posts (LockedActions; post work run
+  within the step, TrayIcon.IsPost) and answers `cards` and `posted` beside `logs`. **`card_entrance`**: CardStack in probe
+  mode, the test's place and look, its clock answered in order from a list, one notice shown; answers since, phase, seen,
+  the pushed key (NoticeCard's private `pushed`, by reflection) and how often the clock was asked. **`card_surface`**: the
+  card's own CardSurface over a CardLayer of the test's size, GdipGetCompositingQuality read back from GDI+ itself.
+* **tests/rustdiff/hostcardwire.py**: HostCardTray (HostLiveTray with the inbox: the host's `cards_attached` attaches the test's
+  inbox, `cards_detached` detaches it, its log lines go to the test's log; a CardStack the test patched in is made and asked
+  to create here, and the host refuses with its class), HostEntranceStack (the test's clock drawn as it answers, up to 64),
+  HostSurface (the host's quality handed to the test's own `card_win32._dll("gdiplus")`). Twins in
+  tests/test_host_tray_cards.py: IconHostOnHostTests 3, EntranceOnHostTests 2 (the inherited tests that are not twins are
+  set to None there).
+* **Stays pending: IconHostTests.test_a_card_is_drawn_in_the_theme_and_motion_stored_now.** It patches tray_popup's Windows
+  probes and notice_presence.battery_saver; TrayIcon.CardLook asks Windows itself (CardStack.Look: SurfaceTheme
+  AppsUseLightTheme/HighContrast/ReducedMotion/TextScale, TrayPlace.BatterySaver are static calls with no seam). A twin needs
+  those five made seams in gui/SurfaceTheme.cs and gui/TrayPlace.cs (and the GUI set run), then the stored half handed as
+  the watcher's `settings` event (SurfaceTheme.AdoptSettings).
+
+Ledger: test_tray_cards 13 of 15 on the host (8 routed, 5 twins), still pending with the two above: **host 67, pending 17,
+python-only 1, on_host 754** (745 before). Nothing lowered; the pending ceiling is the integration's.
+
+### Mutation checks (each alone, a fresh process)
+Logs `scratchpad/car-v0627-ui3-ui6-mut-*.log`, `-srcmut-*.log`, `-twmut-*.log`; every rule failed its target and nothing else
+it ran over; the clean pass after each batch was OK.
+* Proxy rules (`CAR_APP_MUTATE`, shim): `notoast` (the toasts not run on the test's PowerShell) fails the setting-off test
+  (both subtests); `noticekey`, `absent` (the test's presence says locked) and `clock` (the test's times midnight) fail the
+  card-hosted test; `nostart` fails the icon-wiring test, `nolog` the card-log test; `CAR_APP_GUI_ROOT` (a copy of gui/
+  with one post renamed) fails the icon-wiring test for each of NoticeComplete, NoticeAction and CardsAttached.
+* Rust source (car-watcher, each rebuilt into the release harness and put back from a copy): `card_setting` always true
+  (`cardsetting`) fails the setting-off test; Route::deliver handing no inbox (`noinbox`) the card-hosted test;
+  start_tray's show_tray check inverted (`notray`) the icon-wiring test; the press's log not forwarded (`nolog`) the
+  card-log test.
+* Twin rules (`CAR_CARDWIRE_MUTATE`, gui_lock.sh): `noattach`, `nodetach` fail the with-inbox test; `nolog` the refused-stack
+  test; `since` the entrance test; `quality` the blending test. gui/ source (each put back from a copy): CardStack.Show
+  restarting the motion at 0 (`src-restart`) fails the entrance test; CardSurface asking quality 2 (`src-quality`) the
+  blending test; HostCards' `if (!Inbox)` inverted (`src-inbox`) all three IconHost twins; the log line's words changed
+  (`src-unavailable`) the refused-stack test.
+
+### Checks (seat ui6)
+(this paragraph is completed after the last run)
+
+### For the next seats
+
+* The harness's serve no longer holds stdout for the whole loop: any thread may now `engine::ask` while the main thread is
+  inside a step (only while it is; the main thread must not be reading stdin).
+* `notices::stand_in` is process-wide: a harness verb that sets it must clear it before it returns (both verbs do, also on a
+  panic).
+* appproxy leaves a call the reference's wherever the test patched the reference function the route replaces (`_patched`);
+  a new route should do the same rather than ignore the test's patch.
