@@ -17,13 +17,32 @@ use std::sync::Arc;
 
 use car_config::Paths;
 
+use car_platform::random::RandomError;
+
 use crate::surfaces::World;
 
-/// `secrets.randbelow(n)`: uniform in `0..n` from Windows' random source (rejection, as CPython's `_randbelow`); None
-/// where no random bytes can be had.
-pub fn randbelow(n: u64) -> Option<u64> {
+/// `os.urandom(count)`: the source `secrets` draws from. A test replaces it with one that refuses.
+pub type Source<'a> = dyn Fn(usize) -> Result<Vec<u8>, RandomError> + 'a;
+
+fn system(count: usize) -> Result<Vec<u8>, RandomError> {
+    car_platform::random::bytes(count)
+}
+
+/// What `secrets` does where the random source refuses: `os.urandom` raises OSError, out of the card's call (the plug's
+/// hook then fails, as a Python hook that raised - `Guarded` catches it, D15). Never an empty code or token, which
+/// would be kept as the pairing's or the local API's secret.
+fn raised<T>(drawn: Result<T, RandomError>) -> T {
+    match drawn {
+        Ok(found) => found,
+        Err(error) => panic!("OSError: {error}"),
+    }
+}
+
+/// `secrets.randbelow(n)` over `source`: uniform in `0..n` (rejection, as CPython's `_randbelow`); Ok(None) where `n`
+/// is 0, Err where the source refuses.
+pub fn randbelow_from(source: &Source, n: u64) -> Result<Option<u64>, RandomError> {
     if n == 0 {
-        return None;
+        return Ok(None);
     }
     let bits = 64 - (n - 1).leading_zeros().min(63);
     let mask = if bits >= 64 {
@@ -32,24 +51,42 @@ pub fn randbelow(n: u64) -> Option<u64> {
         (1u64 << bits) - 1
     };
     loop {
-        let bytes = car_platform::random::bytes(8).ok()?;
+        let bytes = source(8)?;
         let mut word = [0u8; 8];
         word.copy_from_slice(&bytes);
         let candidate = u64::from_le_bytes(word) & mask;
         if candidate < n {
-            return Some(candidate);
+            return Ok(Some(candidate));
         }
     }
 }
 
-/// `"%06d" % secrets.randbelow(10 ** 6)`: the one-time pairing code.
-pub fn pairing_code() -> String {
-    randbelow(1_000_000).map_or_else(String::new, |code| format!("{code:06}"))
+/// `secrets.randbelow(n)`: uniform in `0..n` from Windows' random source; None where `n` is 0. Raises (panics, as
+/// [`raised`] says) where the source refuses.
+pub fn randbelow(n: u64) -> Option<u64> {
+    raised(randbelow_from(&system, n))
 }
 
-/// `secrets.token_urlsafe(count)`: `count` random bytes in URL-safe base64, no padding.
+/// `"%06d" % secrets.randbelow(10 ** 6)` over `source`.
+pub fn pairing_code_from(source: &Source) -> Result<String, RandomError> {
+    let code = randbelow_from(source, 1_000_000)?.unwrap_or_default();
+    Ok(format!("{code:06}"))
+}
+
+/// `"%06d" % secrets.randbelow(10 ** 6)`: the one-time pairing code; raises where the random source refuses.
+pub fn pairing_code() -> String {
+    raised(pairing_code_from(&system))
+}
+
+/// `secrets.token_urlsafe(count)` over `source`.
+pub fn token_urlsafe_from(source: &Source, count: usize) -> Result<String, RandomError> {
+    Ok(urlsafe(&source(count)?))
+}
+
+/// `secrets.token_urlsafe(count)`: `count` random bytes in URL-safe base64, no padding; raises where the random source
+/// refuses.
 pub fn token_urlsafe(count: usize) -> String {
-    car_platform::random::bytes(count).map_or_else(|_| String::new(), |bytes| urlsafe(&bytes))
+    raised(token_urlsafe_from(&system, count))
 }
 
 /// base64 with `-` and `_`, the padding stripped (`base64.urlsafe_b64encode(...).rstrip(b"=")`).
@@ -270,5 +307,49 @@ mod tests {
         assert_eq!(randbelow(1), Some(0));
         assert_eq!(randbelow(0), None);
         assert!(randbelow(3).is_some_and(|found| found < 3));
+    }
+
+    fn refusing(_count: usize) -> Result<Vec<u8>, RandomError> {
+        Err(RandomError(-1073741823))
+    }
+
+    /// Windows' random source refusing is `os.urandom` raising OSError: the pairing code and the local API's token are
+    /// never answered empty (an empty token would be kept as the API's secret).
+    #[test]
+    fn a_random_source_that_refuses_is_a_raise_never_an_empty_code_or_token() {
+        assert!(randbelow_from(&refusing, 1_000_000).is_err());
+        assert!(pairing_code_from(&refusing).is_err());
+        assert!(token_urlsafe_from(&refusing, 32).is_err());
+        assert_eq!(randbelow_from(&refusing, 0), Ok(None)); // n of 0 asks the source nothing
+        let raised_by = |draw: &dyn Fn() -> String| {
+            let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(draw));
+            caught
+                .expect_err("it raises")
+                .downcast_ref::<String>()
+                .cloned()
+        };
+        let message = raised_by(&|| raised(pairing_code_from(&refusing)));
+        assert!(message.is_some_and(|text| text.starts_with("OSError: ")));
+        assert!(raised_by(&|| raised(token_urlsafe_from(&refusing, 32))).is_some());
+    }
+
+    #[test]
+    fn the_codes_are_drawn_by_rejection_and_the_token_is_the_bytes_it_was_given() {
+        use std::cell::RefCell;
+        let words = RefCell::new(vec![1_000_000u64, 999_999, 123_456].into_iter());
+        let source = |count: usize| -> Result<Vec<u8>, RandomError> {
+            assert_eq!(count, 8);
+            Ok(words
+                .borrow_mut()
+                .next()
+                .unwrap_or(0)
+                .to_le_bytes()
+                .to_vec())
+        };
+        // 1_000_000 is not below 10**6: drawn again; 999_999 is.
+        assert_eq!(pairing_code_from(&source).as_deref(), Ok("999999"));
+        assert_eq!(pairing_code_from(&source).as_deref(), Ok("123456"));
+        let bytes = |count: usize| -> Result<Vec<u8>, RandomError> { Ok(vec![0xfb; count]) };
+        assert_eq!(token_urlsafe_from(&bytes, 3).as_deref(), Ok("-_v7"));
     }
 }
