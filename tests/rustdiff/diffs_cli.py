@@ -58,7 +58,7 @@ def chained(*tunes):
 
 
 class CliBase(ActingBase):
-    def run_cli(self, argv, *, kind="acts", world=None, tune=None, mode="dispatch", label="", stdin=b""):
+    def run_cli(self, argv, *, kind="acts", world=None, tune=None, mode="dispatch", label="", stdin=b"", tree=None):
         ran = []
         for side in ("reference", "rust"):
             workspace = self.workspace(kind, tune)
@@ -72,9 +72,9 @@ class CliBase(ActingBase):
             asked = [each(workspace) if callable(each) else each for each in argv]
             home = workspace / "home"
             if side == "reference":
-                code, out, err, calls = cw.run_reference(home, asked_world, asked, mode=mode, stdin=stdin)
+                code, out, err, calls = cw.run_reference(home, asked_world, asked, mode=mode, stdin=stdin, tree=tree)
             else:
-                code, out, err, calls = cw.run_rust(self.harness, home, asked_world, asked, mode=mode, stdin=stdin)
+                code, out, err, calls = cw.run_rust(self.harness, home, asked_world, asked, mode=mode, stdin=stdin, tree=tree)
             files = {name: data for name, data in bw.files_of(workspace).items() if not name.startswith("profile/")}
             ran.append((code, out, err, files, aw.state_dump(home), cw.normal_calls(calls)))
         (code, out, err, files, state, calls), (code2, out2, err2, files2, state2, calls2) = ran
