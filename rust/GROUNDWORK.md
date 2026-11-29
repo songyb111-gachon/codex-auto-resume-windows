@@ -8061,3 +8061,82 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+
+## Seat adv2fix: REVIEW-adv2's finding P1 and its observations (branch `car-v0627-adv2fix`, 2026-11-29)
+
+From `8f97dfcda` (Integration 14 in progress). Reference: the v0.6.26 tag on the bundled 3.14.10. Task: REVIEW-adv2.md (outside the
+repo): P1 (parity + hollow) and the section "Observations read, not reproduced".
+
+### What is done
+
+* **P1, the account read that raises** (`advanced/rust/crates/car-adv/src/codex/swap.rs`): `swap::Reading` (`Fn() -> Result<Value,
+  Fault>`), `swap::switch_reading` and `swap::read_answer_reading` are NEW; `switch` and `read_answer` keep their signatures and
+  call them with a read that is always Ok (proxy5c adds to this file: no public signature changed). A raise out of the read
+  leaves exactly where the tag's leaves: before the restart (outside the intent's `try`, nothing begun), after it
+  (`read_answer`: at once, no further read, no 10 s pause), and inside the restart's `between` (the restart swallows it, as
+  the tag's does). An OSError-class raise is `except OSError`'s (FAILED) and any other class leaves; the `finally` ends the
+  intent (`store.end()`), so no VERIFY intent is left. `product/measuring.rs` `account_swap` no longer reads the failure as the
+  unknown account: the hand's read goes through `Carried` (the raised value kept, carried out as raised - an AdapterError keeps
+  its code), `swap::switch_reading` is called for the switch and the switch back, and the hand answers None (`_hand`).
+* **The hollow part** (`tests/rustdiff/diffs_advaccount_swap.py`, `diffs_advaccount_pure.py`; `examples/advaccount`):
+  `SwitchDiff.test_switch_with_a_read_that_raises` (38 cases: AdapterError, RuntimeError, OSError, ValueError and the bare
+  `raise`, each as the first read, the read after the restart, the second and third try of `read_answer`, the read inside
+  `between` (file changed under the app), `between` run by the switch itself (`not_running`), and the second switch's
+  after-read; plus a held store, `now=None` and a restart that is HELD), and six raising readers added to the `read_answer`
+  cases (`SwapPureDiff.test_other_engines`: 177 cases now). advaccount's Rust side gained `raising_reader`: a scripted
+  `raise` is a `Fault` out of the read, used by `sw.switch` and `sw.read_answer` only (the other ops - `recover`,
+  `save_current`, `ac.read` - keep the null-mapping reader: their products' reads never raise).
+* **Red before, green after**: the cases were committed first (`971400133`) and run on `8f97dfcda`'s Rust: log
+  `car-v0627-adv2fix-red.log` (scratchpad) - `test_other_engines` case 159 `error missing in rust` (reference AdapterError,
+  Rust `ok null`) and `test_switch_with_a_read_that_raises` case 0 `reference "AdapterError", rust "AttributeError"` (the
+  repro's own answers); the same cases are green on the fix.
+* **Observations** (`product/surfaces.rs`, `product/measuring.rs`):
+  - `pairing_code` / `token_urlsafe` / `randbelow` now raise where the random source refuses: `pairing_code_over(source)`,
+    `token_urlsafe_over(source, count)` panic with `OSError: ...` (the plug's `Guarded` catches it as a hook that raised, D15:
+    the same way `credentials.rs`'s `Tokens` raise); `*_from(source)` answer `Result` for a test; the local API's token is never
+    an empty string kept as the secret. Tests: a source that refuses, and the rejection loop over scripted words.
+  - `busy_on`: `LocalSource::new` failing now leaves the hand (None), as the tag's `LocalSource(Path(home))` outside `busy` does.
+  - `anchor_request`: `folder_is_empty` raises (FileNotFoundError, PermissionError, NotADirectoryError, OSError) where
+    `folder.iterdir()` does; the hand answers None. Unit-tested on a scratch folder (gone, empty, with a file, a file).
+  - `run_engine` (the scratch-CLI and anchor hands): past the limit the child is killed, waited for, and its readers joined
+    without a limit, as `subprocess.run`'s `communicate()` on Windows. NOT shown by a test: a program the child started
+    never held std's pipe in any case measured here (`cmd /c ping`, `cmd /c start /b ping`: ping outlived the kill, the pipe
+    reached EOF at once; Python's Popen holds it for the whole run) - the code is the one join, the test shows the limit
+    and the normal answer.
+* **Left, each with its reason (REVIEW-adv2's list, no code change)**:
+  - `wake_after_with` (negative bound, above 4294967 s, NaN): MWAKE hands only `_MWAKE_SECONDS`=180 and `_MWAKE_BOUND`=900
+    (`measure.py:1872-1873`, the one call at :2256); no other caller exists, so neither case is reachable.
+  - `report_config`'s mutex when `home_identity()` fails: unreachable where USERPROFILE is set, and `Paths::new` needs it to be
+    built at all (the hand is made from the same `Paths`).
+  - `Runtime::borrowed` waiting in 1 ms steps for a code in a call on another thread: no code of car-adv calls another
+    capability's code (REVIEW-adv2 read this; not reachable today); Python would interleave the two.
+  - The two hollow-ish test names (`every_live_arm_makes_its_code_without_reaching_this_pc`, advserve's `the_asked_start_...`):
+    tests of other seats, honest in what they assert; advserve is not mine to touch.
+  - `ipv4_addresses`' `WSAStartup` per call without `WSACleanup`: a reference count only, no behaviour.
+
+### Mutation checks (each failed its test or diff; every source restored byte for byte, tree clean)
+
+| # | mutation | caught by |
+|---|---|---|
+| A | `read_answer_reading` swallows the raise (`unwrap_or(Null)`) | both diffs: `test_other_engines` case 159, `test_switch_with_a_read_that_raises` (Rust `unverified`) |
+| B | the intent not ended where the switch raised (`store.end()` only on Ok) | the raising-read diff: `prod/accounts/switch.intent` left in the files |
+| C | the read inside `between` swallowed | the raising-read diff: reference `failed`, Rust `changed_under` |
+| D | advaccount's reader hands a scripted raise as null | both diffs red again (the hollow part) |
+| E | the first (before) read swallowed | the raising-read diff: reference AdapterError, Rust AttributeError |
+| F | `Carried::out` never gives the read's raise back | `a_read_that_raised_leaves_the_switch_as_it_was_raised` |
+| G | the pairing code answered empty (`unwrap_or_default`) | `a_random_source_that_refuses_is_a_raise_never_an_empty_code_or_token` |
+| H | the token answered empty | the same test |
+| I | a folder that cannot be listed answered `false` | `the_anchor_folder_that_cannot_be_listed_...` |
+
+### The re-diff
+
+`python -X utf8 tests/rustdiff/rediff_adv2fix.py --reference v0.6.26` (follows `codex/swap.py`, `measure.py`, `codex/restart.py`;
+runs `-k diffs_advaccount_swap -k test_other_engines` on the bundled Python). Audit lines added (AUDIT-v0628.md): 2.
+
+### For later seats
+
+* A read that can raise goes through `swap::switch_reading` / `read_answer_reading`; the infallible `switch` / `read_answer`
+  stay for the product's own `account::read`, which never fails. `recover` still takes the infallible read (the tag's `_recover`
+  reads unguarded too, but MSWAP never calls it; a raising read there is the same one-line change if a seat needs it).
+* A new advaccount op whose product read can raise uses `raising_reader`, not `reader`.
