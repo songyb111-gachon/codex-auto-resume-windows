@@ -79,6 +79,17 @@ pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>>;
 }
 
+/// What a reload hands the new policy on to (`refresh_settings(engine)` with an engine, runtime/app.py:402-449): the
+/// default home's engine, the state it was built on (`engine.store`, where Observe only and the administrator's
+/// pause are written), and the other homes' engines (`self._homes`, made as the loop starts; None before that).
+pub struct Reload<'a> {
+    pub engine: &'a mut dyn TickEngine,
+    /// `engine.store`: always the loop's store in the product; None only where a harness hands an engine that was
+    /// built on no state (seat ui5's App route), and then nothing is written.
+    pub store: Option<&'a Store>,
+    pub homes: Option<&'a mut Homes>,
+}
+
 /// What `App` hands the loop: every call it makes of `self`.
 pub trait World: crate::homes::HomesApp {
     // ---------------------------------------------------------------- the named objects (win/sync.py, HomeLock)
@@ -117,7 +128,9 @@ pub trait World: crate::homes::HomesApp {
     /// `self.engine(store)`: raises `Unreadable` while the settings file cannot be read.
     fn engine(&mut self, store: &Rc<Store>) -> Res<Box<dyn TickEngine>>;
     fn compatibility_tick(&mut self);
-    fn refresh_settings(&mut self, engine: Option<&mut Box<dyn TickEngine>>);
+    /// `refresh_settings(engine)`: the settings edited while running adopted; with an engine, the policy handed to
+    /// it and to every other home's, and Observe only and the administrator's pause written into its state.
+    fn refresh_settings(&mut self, engine: Option<Reload<'_>>);
     fn engine_state(&self) -> String;
     fn managed(&self) -> car_policy::settings::managed::Managed;
     /// `getattr(self, "_settings_good", True) is not False`.
@@ -659,8 +672,12 @@ fn tick_body(
         let built = guarded(|| world.engine(store));
         world.compatibility_tick();
         *engine = Some(built?);
-    } else {
-        world.refresh_settings(engine.as_mut());
+    } else if let Some(held) = engine.as_mut() {
+        world.refresh_settings(Some(Reload {
+            engine: &mut **held,
+            store: Some(store.as_ref()),
+            homes: Some(&mut state.homes),
+        }));
         world.compatibility_tick();
     }
     let settings = store.settings()?;

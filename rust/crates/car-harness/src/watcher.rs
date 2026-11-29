@@ -23,7 +23,7 @@ use car_watcher::fail::{Failed, Res};
 use car_watcher::health::{Health, OwnProcess};
 use car_watcher::homes::{HeldLock, HomeBackend, HomesApp};
 use car_watcher::waking::{Listener, PowerPort, Waking};
-use car_watcher::watchloop::{Adapter, Fired, Loop, TickEngine, World, run};
+use car_watcher::watchloop::{Adapter, Fired, Loop, Reload, TickEngine, World, run};
 
 use crate::object;
 
@@ -456,7 +456,7 @@ impl World for ScriptWorld {
     fn compatibility_tick(&mut self) {
         call(&self.calls, vec!["compat".into()]);
     }
-    fn refresh_settings(&mut self, _engine: Option<&mut Box<dyn TickEngine>>) {
+    fn refresh_settings(&mut self, _engine: Option<Reload<'_>>) {
         call(&self.calls, vec!["refresh".into()]);
     }
     fn engine_state(&self) -> String {
