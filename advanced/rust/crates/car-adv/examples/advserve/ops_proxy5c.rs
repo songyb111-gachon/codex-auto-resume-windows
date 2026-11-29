@@ -1,0 +1,1191 @@
+//! advserve's calls of seat proxy5c (proxy completion part 5, the accounts and the auto-switch): the saved accounts
+//! (`profiles.Profiles`), Codex's sign-in file (`codex/authfile.py`), the switch (`codex/swap.py`) and the account's
+//! pure readings (`codex/account.py`) as car-adv's, every hand of the test's asked back (advproxy
+//! `proxy5c_accounts.py` forwards them). Call `p5c` with `method` the function's dotted name.
+//!
+//! What crosses: a `Profiles` the test made is a session of the test's (its number is `store`); car-adv's
+//! [`Profiles`] over it has a [`Host`] whose seal, opening, lock, private access list, sweep and put-back are asked of
+//! that object (its `seal=`, `open_=`, `lock=`, `clock=` - or, where the test handed none, the reference's own
+//! defaults as the test has them patched: the seal is then the harness's stand-in of win/dpapi, never DPAPI). A switch's
+//! world (the process rows, the app servers this process holds, whether the app runs, the clock and the sleep of the
+//! waits, the private access list) is asked of the call's own asker, answered only by the test's patch of the
+//! reference's seam (`swap._inventory`, `swap._app_running`, `authfile._PRIVATE`): unpatched, no process row is read,
+//! the app counts as running and no access list is changed outside the run's temp tree. A `restart` the test handed
+//! is asked with `between` crossing back to car-adv here ([`ask_serving`]); none handed is refused (HELD: nothing is
+//! closed), as is a `read_real` or a `session_for` the test did not hand - no real Codex, app or sign-in file.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use car_adv::capabilities::Raised;
+use car_adv::codex::account::{self, Opener, Session as CodexSession};
+use car_adv::codex::authfile::{self, Fault as AuthFault, Scratch};
+use car_adv::codex::swap;
+use car_adv::profiles::{self, Profiles, bytes_value, value_bytes};
+use car_adv::state::seam::Tokens;
+use car_adv::state::seam::accounts::{Failure, Host};
+use car_machine::json::{Map, Str, Value};
+
+use crate::proxied::int;
+use crate::wire::{self, field, text, word};
+use crate::{Fault, float, integer, list, object};
+
+// ------------------------------------------------------------------ asking the test
+
+/// `{"ask": "p5c", "session", "name", ...fields}` and the test's answer.
+fn ask(session: i64, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, Raised> {
+    let mut all = vec![("session", int(session)), ("name", text(name))];
+    all.extend(fields);
+    wire::ask("p5c", all)
+}
+
+/// [`ask`], with the test's nested calls offered to `serve` first: a call it answers (a `between` handed to the test's
+/// restart, which only this frame holds) is answered here, every other one as advserve answers any (`handle`).
+fn ask_serving(
+    session: i64,
+    name: &str,
+    fields: Vec<(&str, Value)>,
+    serve: &mut dyn FnMut(&Value) -> Option<Value>,
+) -> Result<Value, Raised> {
+    let mut map = Map::new();
+    map.insert(Str::new("ask"), text("p5c"));
+    map.insert(Str::new("session"), int(session));
+    map.insert(Str::new("name"), text(name));
+    for (key, value) in fields {
+        map.insert(Str::new(key), value);
+    }
+    wire::write(&Value::Object(map));
+    loop {
+        let Some(line) = wire::read() else {
+            std::process::exit(0);
+        };
+        if !matches!(field(&line, "call"), Value::Null) {
+            let reply = match serve(&line) {
+                Some(reply) => reply,
+                None => crate::handle(&line),
+            };
+            wire::write(&reply);
+            continue;
+        }
+        if let Value::Object(map) = &line {
+            if let Some(answer) = map.get("answer") {
+                return Ok(answer.clone());
+            }
+            if let Some(class) = map.get("raise") {
+                return Err(Raised {
+                    class: word(class).unwrap_or("Exception").to_owned(),
+                    cause: word(field(&line, "cause")).map(str::to_owned),
+                    at: word(field(&line, "at")).map(str::to_owned),
+                });
+            }
+        }
+    }
+}
+
+/// The reply line advserve writes for request `line`: its value, or the class it raised.
+fn reply_of(line: &Value, outcome: Result<Value, AuthFault>) -> Value {
+    let reply = match outcome {
+        Ok(value) => object([("ok", value)]),
+        Err(fault) => object([
+            ("raised", text(&fault.class)),
+            ("message", text(&fault.message)),
+            ("word", Value::Null),
+        ]),
+    };
+    object([("id", field(line, "id").clone()), ("reply", reply)])
+}
+
+fn auth(raised: Raised) -> AuthFault {
+    AuthFault::new(&raised.class, "")
+}
+
+fn fault(fault: AuthFault) -> Fault {
+    Fault::new(&fault.class, &fault.message)
+}
+
+fn profile_fault(error: profiles::ProfileError) -> Fault {
+    Fault::new(error.class, &error.message)
+}
+
+fn path_of(value: &Value) -> Option<PathBuf> {
+    word(value).map(PathBuf::from)
+}
+
+fn path_text(path: &Path) -> Value {
+    text(&path.to_string_lossy())
+}
+
+fn truthy(value: &Value) -> bool {
+    car_machine::pyval::truthy(value)
+}
+
+fn arg(args: &[Value], at: usize) -> Value {
+    args.get(at).cloned().unwrap_or(Value::Null)
+}
+
+/// The bytes a test handed (a list of numbers), or the AuthFileError the reference's `check` raises for anything else.
+fn data_of(value: &Value) -> Result<Vec<u8>, AuthFault> {
+    value_bytes(value).ok_or_else(|| AuthFault::auth("not a sign-in file's size"))
+}
+
+fn bytes_or_none(value: Option<Vec<u8>>) -> Value {
+    value.map_or(Value::Null, |data| bytes_value(&data))
+}
+
+// ------------------------------------------------------------------ the saved accounts' host, asked
+
+/// The saved accounts' hands of one `Profiles` the test made (its session `session`).
+struct AskHost {
+    session: i64,
+}
+
+/// A lock the test's `lock` handed out (its number on the test's side): let go as this drops.
+struct AskHeld {
+    session: i64,
+    number: Value,
+}
+
+impl Drop for AskHeld {
+    fn drop(&mut self) {
+        let _ = ask(self.session, "unlock", vec![("held", self.number.clone())]);
+    }
+}
+
+/// Whether the folder is the run's own: the test answers `own` only for a folder under its temp tree.
+fn own_private(answer: &Value, directory: &Path) -> bool {
+    if truthy(field(answer, "own")) {
+        return authfile::private_dacl(directory);
+    }
+    truthy(field(answer, "value"))
+}
+
+impl Host for AskHost {
+    fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure> {
+        let found = ask(self.session, "seal", vec![("data", bytes_value(data))])
+            .map_err(|raised| Failure(raised.class))?;
+        value_bytes(&found).ok_or_else(|| Failure("TypeError".into()))
+    }
+    fn open(&self, blob: &[u8]) -> Result<Vec<u8>, Failure> {
+        let found = ask(self.session, "open", vec![("data", bytes_value(blob))])
+            .map_err(|raised| Failure(raised.class))?;
+        value_bytes(&found).ok_or_else(|| Failure("TypeError".into()))
+    }
+    fn lock(&self, directory: &Path, seconds: f64) -> Result<Box<dyn std::any::Any>, Failure> {
+        let number = ask(
+            self.session,
+            "lock",
+            vec![
+                ("directory", path_text(directory)),
+                ("seconds", Value::Float(seconds)),
+            ],
+        )
+        .map_err(|raised| Failure(raised.class))?;
+        Ok(Box::new(AskHeld {
+            session: self.session,
+            number,
+        }))
+    }
+    fn private(&self, directory: &Path) {
+        if let Ok(answer) = ask(
+            self.session,
+            "private",
+            vec![("directory", path_text(directory))],
+        ) {
+            own_private(&answer, directory);
+        }
+    }
+    fn sweep(&self, directory: &Path, codex_home: Option<&Path>) {
+        let answer = ask(
+            self.session,
+            "sweep",
+            vec![
+                ("directory", path_text(directory)),
+                ("codex_home", codex_home.map_or(Value::Null, path_text)),
+            ],
+        );
+        if answer.is_ok_and(|answer| truthy(field(&answer, "own"))) {
+            authfile::sweep(
+                directory,
+                codex_home,
+                car_adv::state::session::wall_clock(),
+                0.0,
+            );
+        }
+    }
+    fn unwind(&self, _intent: &Value, codex_home: Option<&Path>) -> bool {
+        ask(
+            self.session,
+            "unwind",
+            vec![("codex_home", codex_home.map_or(Value::Null, path_text))],
+        )
+        .is_ok_and(|answer| truthy(&answer))
+    }
+    fn token(&self, count: usize) -> String {
+        car_adv::credentials::SystemTokens.hex(count)
+    }
+}
+
+/// One `Profiles` the test made: its folder and its asked host.
+struct Kept {
+    directory: PathBuf,
+    host: Arc<AskHost>,
+}
+
+thread_local! {
+    static STORES: RefCell<HashMap<i64, Kept>> = RefCell::new(HashMap::new());
+    static SCRATCHES: RefCell<HashMap<i64, Scratch>> = RefCell::new(HashMap::new());
+    static HELD: RefCell<HashMap<i64, Box<dyn std::any::Any>>> = RefCell::new(HashMap::new());
+    static NEXT: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+/// The forwarder of `session` is gone (the pipe's `close`).
+pub fn forget(session: i64) {
+    let gone = STORES.with(|stores| stores.borrow_mut().remove(&session));
+    drop(gone);
+    let gone = SCRATCHES.with(|scratches| scratches.borrow_mut().remove(&session));
+    drop(gone);
+    let gone = SWITCHES.with(|switches| switches.borrow_mut().remove(&session));
+    drop(gone);
+}
+
+/// car-adv's `Profiles` over the test's object numbered `session`: its folder, its asked host, its clock asked.
+fn store_of(session: i64) -> Result<Profiles, Fault> {
+    STORES.with(|stores| {
+        stores.borrow().get(&session).map(|kept| Profiles {
+            directory: kept.directory.clone(),
+            host: kept.host.clone(),
+            clock: Box::new(move || {
+                ask(session, "clock", vec![])
+                    .map(|found| float(&found))
+                    .unwrap_or(0.0)
+            }),
+        })
+    })
+    .ok_or_else(|| Fault::new("TypeError", "advproxy: not a forwarded Profiles"))
+}
+
+fn store(line: &Value) -> Result<Profiles, Fault> {
+    store_of(integer(field(line, "store")))
+}
+
+fn map_value(map: car_machine::json::Map) -> Value {
+    Value::Object(map)
+}
+
+fn fields_of(value: &Value) -> Vec<(String, Value)> {
+    match value {
+        Value::Object(map) => map
+            .iter()
+            .map(|(key, item)| (key.as_str().unwrap_or_default().to_owned(), item.clone()))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn profiles_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    if method == "new" {
+        let session = integer(field(line, "store"));
+        let home = path_of(&arg(args, 0)).unwrap_or_default();
+        STORES.with(|stores| {
+            stores.borrow_mut().insert(
+                session,
+                Kept {
+                    directory: home.join(profiles::FOLDER),
+                    host: Arc::new(AskHost { session }),
+                },
+            )
+        });
+        return Ok(Value::Null);
+    }
+    let store = store(line)?;
+    let failed = profile_fault;
+    match method {
+        "lock" => {
+            let held = store
+                .host
+                .lock(&store.directory, float(&arg(args, 0)))
+                .map_err(|_| Fault::new("Locked", "the saved accounts are held"))?;
+            let number = NEXT.with(|next| {
+                next.set(next.get() + 1);
+                next.get()
+            });
+            HELD.with(|kept| kept.borrow_mut().insert(number, held));
+            Ok(int(number))
+        }
+        "unlock" => {
+            let gone = HELD.with(|kept| kept.borrow_mut().remove(&integer(&arg(args, 0))));
+            drop(gone);
+            Ok(Value::Null)
+        }
+        "ids" => Ok(Value::Array(
+            store.ids().iter().map(|id| text(id)).collect(),
+        )),
+        "get" => store.get(&arg(args, 0)).map(map_value).map_err(failed),
+        "find" => store
+            .find(&arg(args, 0))
+            .map(|found| found.map_or(Value::Null, |id| text(&id)))
+            .map_err(failed),
+        "save" => {
+            let data = data_of(&arg(args, 0)).map_err(fault)?;
+            store
+                .save(&data, &arg(args, 1), &arg(args, 2))
+                .map(|id| text(&id))
+                .map_err(failed)
+        }
+        "update" => store
+            .update(&arg(args, 0), &fields_of(&arg(args, 1)))
+            .map(|()| Value::Null)
+            .map_err(failed),
+        "delete" => Ok(Value::Bool(store.delete(&arg(args, 0)))),
+        "delete_all" => store
+            .delete_all(path_of(&arg(args, 0)).as_deref())
+            .map(int)
+            .map_err(failed),
+        "state" => {
+            let found = match arg(args, 0) {
+                Value::Object(map) => map,
+                _ => return Err(Fault::new("AttributeError", "get")),
+            };
+            let now = match arg(args, 1) {
+                Value::Null => None,
+                other => Some(float(&other)),
+            };
+            Ok(text(store.state(&found, now)))
+        }
+        "view" => store
+            .view()
+            .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
+            .map_err(failed),
+        "read_now_at" => store.read_now_at().map_err(failed),
+        "note_read_now" => store
+            .note_read_now(float(&arg(args, 0)))
+            .map(|()| Value::Null)
+            .map_err(failed),
+        "intent" => store.intent().map_err(failed),
+        "begin" => store
+            .begin(
+                &arg(args, 0),
+                &arg(args, 1),
+                &arg(args, 2),
+                &arg(args, 3),
+                &arg(args, 4),
+                &arg(args, 5),
+                &arg(args, 6),
+            )
+            .map(|()| Value::Null)
+            .map_err(failed),
+        "end" => {
+            store.end();
+            Ok(Value::Null)
+        }
+        "last_switch_at" => store.last_switch_at().map_err(failed),
+        "attempts" => store.attempts().map_err(failed),
+        "note_attempts" => {
+            let times: Vec<i64> = list(&arg(args, 0)).iter().map(integer).collect();
+            store
+                .note_attempts(&times)
+                .map(|()| Value::Null)
+                .map_err(failed)
+        }
+        "mark_switched" => {
+            let email = word(&arg(args, 0)).unwrap_or_default().to_owned();
+            store
+                .mark_switched(&email)
+                .map(|()| Value::Null)
+                .map_err(failed)
+        }
+        "switched_to" => store
+            .switched_to(&arg(args, 0), &arg(args, 1))
+            .map(Value::Bool)
+            .map_err(failed),
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ the call's own world, asked
+
+/// A machine that answers nothing of this PC: core's pairing rules read the run's own environment only.
+#[derive(Debug)]
+struct Quiet;
+
+impl car_codex::system::System for Quiet {
+    fn env(&self, name: &str) -> Option<String> {
+        std::env::var(name).ok()
+    }
+    fn processes_named(
+        &self,
+        _names: &[&str],
+        _families: &[&str],
+    ) -> car_codex::errors::Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn resource_users(&self, _paths: &[String]) -> car_codex::errors::Result<Vec<Value>> {
+        Ok(Vec::new())
+    }
+    fn process_identity(&self, _pid: &Value) -> car_codex::errors::Result<Value> {
+        Ok(Value::Null)
+    }
+    fn signer(&self, _path: &str) -> Result<String, Option<&'static str>> {
+        Err(None)
+    }
+    fn own_pid(&self) -> i64 {
+        i64::from(std::process::id())
+    }
+    fn monotonic(&self) -> f64 {
+        0.0
+    }
+    fn resolve(&self, text: &str) -> Option<String> {
+        Some(text.to_owned())
+    }
+    fn restart_manager_available(&self) -> bool {
+        false
+    }
+    fn package_roots(&self, _family: &str) -> car_codex::errors::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+/// The seams of one call, asked of its asker `session`.
+struct Asked {
+    session: i64,
+}
+
+impl Asked {
+    fn private(&self, directory: &Path) -> bool {
+        ask(
+            self.session,
+            "private",
+            vec![("directory", path_text(directory))],
+        )
+        .is_ok_and(|answer| own_private(&answer, directory))
+    }
+    fn inventory(&self) -> Option<Vec<Value>> {
+        match ask(self.session, "inventory", vec![]) {
+            Ok(Value::Array(rows)) => Some(rows),
+            _ => None,
+        }
+    }
+    fn own(&self) -> Vec<Value> {
+        ask(self.session, "own", vec![])
+            .map(|found| list(&found))
+            .unwrap_or_default()
+    }
+    fn app_running(&self) -> Option<bool> {
+        match ask(self.session, "app_running", vec![]) {
+            Ok(Value::Bool(running)) => Some(running),
+            _ => None,
+        }
+    }
+    fn clock(&self) -> f64 {
+        ask(self.session, "monotonic", vec![])
+            .map(|found| float(&found))
+            .unwrap_or(0.0)
+    }
+    fn sleep(&self, seconds: f64) {
+        let _ = ask(self.session, "sleep", vec![("seconds", Value::Float(seconds))]);
+    }
+}
+
+fn pause(seconds: f64) {
+    std::thread::sleep(std::time::Duration::from_secs_f64(seconds.max(0.0)));
+}
+
+/// The world of `asked`: random names of the system's, the rest asked.
+macro_rules! world_of {
+    ($asked:expr, $world:ident) => {
+        let private = |directory: &Path| $asked.private(directory);
+        let inventory = || $asked.inventory();
+        let own = || $asked.own();
+        let app_running = || $asked.app_running();
+        let clock = || $asked.clock();
+        let sleep = |seconds: f64| $asked.sleep(seconds);
+        let $world = swap::World {
+            tokens: &car_adv::credentials::SystemTokens,
+            private: &private,
+            pause: &pause,
+            inventory: &inventory,
+            own: &own,
+            system: &Quiet,
+            app_running: &app_running,
+            clock: &clock,
+            sleep: &sleep,
+        };
+    };
+}
+
+/// `session_for(home)` asked of the test: a session it opened, called and closed on its side; none handed refuses
+/// (no Codex is started here).
+struct AskOpener {
+    session: i64,
+    handed: bool,
+}
+
+struct AskSession {
+    session: i64,
+    number: Value,
+}
+
+impl CodexSession for AskSession {
+    fn call(&mut self, method: &str, params: Value) -> Result<Value, AuthFault> {
+        ask(
+            self.session,
+            "call",
+            vec![
+                ("number", self.number.clone()),
+                ("method", text(method)),
+                ("params", params),
+            ],
+        )
+        .map_err(auth)
+    }
+}
+
+impl Drop for AskSession {
+    fn drop(&mut self) {
+        let _ = ask(self.session, "exit", vec![("number", self.number.clone())]);
+    }
+}
+
+impl Opener for AskOpener {
+    fn open(&self, home: Option<&Path>) -> Result<Box<dyn CodexSession + '_>, AuthFault> {
+        if !self.handed {
+            return Err(AuthFault::new("OSError", "advproxy starts no Codex"));
+        }
+        let number = ask(
+            self.session,
+            "open",
+            vec![("home", home.map_or(Value::Null, path_text))],
+        )
+        .map_err(auth)?;
+        Ok(Box::new(AskSession {
+            session: self.session,
+            number,
+        }))
+    }
+}
+
+/// `read_real()` asked of the test; none handed reads nothing (`account.parse(None)`: no answer).
+fn read_real_of(session: i64, handed: bool) -> impl Fn() -> Value {
+    move || {
+        if !handed {
+            return account::parse(&Value::Null);
+        }
+        ask(session, "read_real", vec![]).unwrap_or_else(|_| account::parse(&Value::Null))
+    }
+}
+
+/// The test's `restart(between)`, asked: `between` crosses back here as the nested call `p5c` `between` with this
+/// ask's token. None handed is HELD (Ok(None)): nothing is closed.
+fn restart_of(
+    session: i64,
+    handed: bool,
+) -> impl FnMut(&mut dyn FnMut() -> Result<(), AuthFault>) -> Result<Option<(Value, Value)>, AuthFault>
+{
+    move |between| {
+        if !handed {
+            return Ok(None);
+        }
+        let token = NEXT.with(|next| {
+            next.set(next.get() + 1);
+            next.get()
+        });
+        let mut serve = |line: &Value| -> Option<Value> {
+            let ours = word(field(line, "call")) == Some("p5c")
+                && word(field(line, "method")) == Some("between")
+                && integer(field(line, "token")) == token;
+            ours.then(|| {
+                let _faulted = Faulted::enter(line);
+                reply_of(line, between().map(|()| Value::Null))
+            })
+        };
+        let found = ask_serving(session, "restart", vec![("token", int(token))], &mut serve)
+            .map_err(auth)?;
+        match found {
+            Value::Array(pair) if pair.len() == 2 => Ok(Some((pair[0].clone(), pair[1].clone()))),
+            Value::Null => Ok(None),
+            _ => Err(AuthFault::new("TypeError", "cannot unpack")),
+        }
+    }
+}
+
+fn handed(line: &Value, name: &str) -> bool {
+    truthy(field(field(line, "handed"), name))
+}
+
+fn now_of(value: &Value) -> Option<f64> {
+    match value {
+        Value::Null => None,
+        other => Some(float(other)),
+    }
+}
+
+fn swap_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    let session = integer(field(line, "asker"));
+    let asked = Asked { session };
+    world_of!(asked, world);
+    match method {
+        "read_profile" => {
+            let store = store(line)?;
+            let opener = AskOpener {
+                session,
+                handed: handed(line, "session_for"),
+            };
+            swap::read_profile(&world, &store, &arg(args, 0), &opener, now_of(&arg(args, 1)))
+                .map(map_value)
+                .map_err(fault)
+        }
+        "switch" => {
+            let store = store(line)?;
+            let home = path_of(&arg(args, 0)).unwrap_or_default();
+            let mut restart = restart_of(session, handed(line, "restart"));
+            let read_real = read_real_of(session, handed(line, "read_real"));
+            swap::switch(
+                &world,
+                &store,
+                &home,
+                &arg(args, 1),
+                &mut restart,
+                &read_real,
+                now_of(&arg(args, 2)),
+            )
+            .map(text)
+            .map_err(fault)
+        }
+        "recover" => {
+            let store = store(line)?;
+            let home = path_of(&arg(args, 0)).unwrap_or_default();
+            let mut restart = restart_of(session, true);
+            let read_real = read_real_of(session, handed(line, "read_real"));
+            let hand: Option<&mut swap::Restart> = if handed(line, "restart") {
+                Some(&mut restart)
+            } else {
+                None
+            };
+            swap::recover(&world, &store, &home, &read_real, hand)
+                .map(|found| found.map_or(Value::Null, text))
+                .map_err(fault)
+        }
+        "unwind" => {
+            let store = store(line)?;
+            let home = path_of(&arg(args, 0));
+            swap::unwind(&world, &store, home.as_deref())
+                .map(Value::Bool)
+                .map_err(fault)
+        }
+        "save_current" => {
+            let store = store(line)?;
+            let home = path_of(&arg(args, 0)).unwrap_or_default();
+            let read_real = read_real_of(session, handed(line, "read_real"));
+            swap::save_current(&store, &home, &read_real)
+                .map(|found| found.map_or(Value::Null, |id| text(&id)))
+                .map_err(fault)
+        }
+        "has_room" => Ok(Value::Bool(swap::has_room(&arg(args, 0)))),
+        "engines_gone" => swap::engines_gone(&world, float(&arg(args, 0)))
+            .map(Value::Bool)
+            .map_err(fault),
+        "read_answer" => {
+            let read_real = read_real_of(session, true);
+            swap::read_answer(
+                &world,
+                &read_real,
+                usize::try_from(integer(&arg(args, 0))).unwrap_or(0),
+            )
+            .map_err(fault)
+        }
+        "known" => swap::known(&arg(args, 0)).map(Value::Bool).map_err(fault),
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ codex/authfile.py
+
+fn authfile_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    let session = integer(field(line, "asker"));
+    let asked = Asked { session };
+    let path = |at: usize| path_of(&arg(args, at)).unwrap_or_default();
+    match method {
+        "store_mode" => authfile::store_mode(&path(0))
+            .map(|found| found.map_or(Value::Null, text))
+            .map_err(fault),
+        "usable" => authfile::usable(&path(0)).map(text).map_err(fault),
+        "check" => data_of(&arg(args, 0))
+            .and_then(|data| authfile::check(&data))
+            .map(|data| bytes_value(&data))
+            .map_err(fault),
+        "read" => authfile::read(&path(0))
+            .map(|data| bytes_value(&data))
+            .map_err(fault),
+        "write_atomic" => {
+            let data = value_bytes(&arg(args, 1))
+                .ok_or_else(|| Fault::new("TypeError", "a bytes-like object is required"))?;
+            authfile::write_atomic(&path(0), &data, &car_adv::credentials::SystemTokens)
+                .map(|()| Value::Null)
+                .map_err(fault)
+        }
+        "replace" => {
+            let data = data_of(&arg(args, 1)).map_err(fault)?;
+            authfile::replace(&path(0), &data, &car_adv::credentials::SystemTokens)
+                .map(|()| Value::Null)
+                .map_err(fault)
+        }
+        "own_folder" => authfile::own_folder(&path(0), &|directory| asked.private(directory))
+            .map(|()| Value::Null)
+            .map_err(fault),
+        "confined" => Ok(Value::Bool(authfile::confined(&path(0)))),
+        "remove_tree" => Ok(Value::Bool(authfile::remove_tree(&path(0)))),
+        "sweep" => {
+            let codex_home = path_of(&arg(args, 1));
+            let now = match arg(args, 2) {
+                Value::Null => car_adv::state::session::wall_clock(),
+                other => float(&other),
+            };
+            let (removed, failed) =
+                authfile::sweep(&path(0), codex_home.as_deref(), now, float(&arg(args, 3)));
+            Ok(Value::Array(vec![int(removed), int(failed)]))
+        }
+        "scratch.enter" => {
+            let number = integer(field(line, "scratch"));
+            let data = match arg(args, 1) {
+                Value::Null => None,
+                other => Some(data_of(&other).map_err(fault)?),
+            };
+            let mut scratch = Scratch::new(&path(0), data);
+            let entered = scratch.enter(&car_adv::credentials::SystemTokens, &|directory| {
+                asked.private(directory)
+            });
+            let at = scratch.path.clone();
+            SCRATCHES.with(|scratches| scratches.borrow_mut().insert(number, scratch));
+            entered.map_err(fault)?;
+            Ok(at.as_deref().map_or(Value::Null, path_text))
+        }
+        "scratch.exit" => {
+            let number = integer(field(line, "scratch"));
+            let Some(mut scratch) =
+                SCRATCHES.with(|scratches| scratches.borrow_mut().remove(&number))
+            else {
+                return Err(Fault::new("AttributeError", "__exit__"));
+            };
+            let outcome = scratch.exit(&pause);
+            let after = bytes_or_none(scratch.after.clone());
+            let removed = scratch.removed.map_or(Value::Null, Value::Bool);
+            outcome.map_err(fault)?;
+            Ok(object([("after", after), ("removed", removed)]))
+        }
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ codex/account.py (its pure readings)
+
+fn account_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
+    match method {
+        "parse" => Ok(account::parse(&arg(args, 0))),
+        "identity" => account::identity(&arg(args, 0))
+            .map(|found| found.unwrap_or(Value::Null))
+            .map_err(fault),
+        "digest" => account::digest(&arg(args, 0), &arg(args, 1))
+            .map(|found| text(&found))
+            .map_err(fault),
+        "mask" => Ok(account::mask(&arg(args, 0))),
+        "plan_word" => Ok(account::plan_word(&arg(args, 0))),
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ win/dpapi.py: the harness's stand-in
+
+/// The stand-in's mark: what it seals starts with this, then the label's tag.
+const SEALED: &[u8] = b"advproxy-standin-seal:";
+
+fn keystream(entropy: &[u8], length: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(length + 32);
+    let mut counter: u64 = 0;
+    while out.len() < length {
+        let mut block = entropy.to_vec();
+        block.extend_from_slice(&counter.to_le_bytes());
+        out.extend_from_slice(&car_machine::hash::sha256(&block));
+        counter += 1;
+    }
+    out.truncate(length);
+    out
+}
+
+fn tag(entropy: &[u8]) -> Vec<u8> {
+    car_machine::hash::hex(&car_machine::hash::sha256(entropy))[..16]
+        .as_bytes()
+        .to_vec()
+}
+
+/// `protect(data)` / `unprotect(blob)` as the harness's stand-in, with the label the test's `dpapi.ENTROPY` is: never
+/// DPAPI. A blob opens only for the label it was made with; anything else is DpapiError, as Windows refuses it.
+fn dpapi_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
+    let data =
+        value_bytes(&arg(args, 0)).ok_or_else(|| Fault::new("TypeError", "bytes"))?;
+    let entropy = value_bytes(&arg(args, 1)).unwrap_or_default();
+    let mark = tag(&entropy);
+    match method {
+        "protect" => {
+            let mut blob = SEALED.to_vec();
+            blob.extend_from_slice(&mark);
+            let stream = keystream(&entropy, data.len());
+            blob.extend(data.iter().zip(stream).map(|(byte, key)| byte ^ key));
+            Ok(bytes_value(&blob))
+        }
+        "unprotect" => {
+            let head = SEALED.len() + mark.len();
+            if data.len() < head || &data[..SEALED.len()] != SEALED || data[SEALED.len()..head] != mark {
+                return Err(Fault::new("DpapiError", "CryptUnprotectData refused"));
+            }
+            let body = &data[head..];
+            let stream = keystream(&entropy, body.len());
+            Ok(bytes_value(
+                &body.iter().zip(stream).map(|(byte, key)| byte ^ key).collect::<Vec<u8>>(),
+            ))
+        }
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ engine/autoswitch.py: AutoSwitch
+
+/// The world of one `AutoSwitch` the test made, asked of it (its session) at each use.
+struct AskWorldly {
+    private: Box<dyn Fn(&Path) -> bool + Send + Sync>,
+    inventory: Box<dyn Fn() -> Option<Vec<Value>> + Send + Sync>,
+    own: Box<dyn Fn() -> Vec<Value> + Send + Sync>,
+    app_running: Box<dyn Fn() -> Option<bool> + Send + Sync>,
+    clock: Box<dyn Fn() -> f64 + Send + Sync>,
+    sleep: Box<dyn Fn(f64) + Send + Sync>,
+}
+
+impl AskWorldly {
+    fn new(session: i64) -> AskWorldly {
+        AskWorldly {
+            private: Box::new(move |directory| Asked { session }.private(directory)),
+            inventory: Box::new(move || Asked { session }.inventory()),
+            own: Box::new(move || Asked { session }.own()),
+            app_running: Box::new(move || Asked { session }.app_running()),
+            clock: Box::new(move || Asked { session }.clock()),
+            sleep: Box::new(move |seconds| Asked { session }.sleep(seconds)),
+        }
+    }
+}
+
+impl car_adv::engine::autoswitch::Worldly for AskWorldly {
+    fn world(&self) -> swap::World<'_> {
+        swap::World {
+            tokens: &car_adv::credentials::SystemTokens,
+            private: self.private.as_ref(),
+            pause: &pause,
+            inventory: self.inventory.as_ref(),
+            own: self.own.as_ref(),
+            system: &Quiet,
+            app_running: self.app_running.as_ref(),
+            clock: self.clock.as_ref(),
+            sleep: self.sleep.as_ref(),
+        }
+    }
+}
+
+/// The test's own `Scoped` (`code.bind(scoped)`, or `code._scoped = ...`), asked by method name at each read.
+struct AskStandIn {
+    session: i64,
+}
+
+impl car_adv::state::standin::StandIn for AskStandIn {
+    fn call(&self, method: &str, args: Vec<Value>) -> car_adv::state::Result<Value> {
+        wire::ask(
+            "standin",
+            vec![
+                ("session", int(self.session)),
+                ("method", text(method)),
+                ("args", Value::Array(args)),
+            ],
+        )
+        .map_err(|raised| car_adv::state::standin::raised(&raised.class))
+    }
+}
+
+/// A home no state can ever be made in: a folder under this program's own file, which cannot be created.
+fn nowhere() -> String {
+    std::env::current_exe()
+        .unwrap_or_else(|_| PathBuf::from("advserve.exe"))
+        .join("standin")
+        .to_string_lossy()
+        .into_owned()
+}
+
+fn nowhere_paths() -> Result<car_config::Paths, Fault> {
+    let home = nowhere();
+    car_config::Paths::new(
+        Some(&home),
+        &home,
+        &|_| None,
+        car_config::Os::here(false, Arc::new(crate::Links)),
+    )
+    .map_err(Fault::class)
+}
+
+/// The binding of the code `session`: a `Scoped` over a state never opened, every read asked of the test's object.
+fn standin_binding(session: i64) -> Result<car_adv::capabilities::Binding, Fault> {
+    use car_adv::state::scoped::Scoped;
+    use car_adv::state::standin::StandIn;
+    let asker = Arc::new(AskStandIn { session });
+    let clock = asker.clone();
+    let registry = Arc::new(
+        car_adv::registry::Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?,
+    );
+    let mut state = car_adv::state::AdvancedState::new(
+        nowhere_paths()?,
+        registry,
+        Box::new(move || match clock.call("now", Vec::new()) {
+            Ok(Value::Int(whole)) => whole.as_i64().map_or(f64::NAN, |each| each as f64),
+            Ok(Value::Float(each)) => each,
+            _ => f64::NAN,
+        }),
+        Arc::new(car_adv::credentials::SystemTokens),
+    );
+    state.standin = Some(asker);
+    let state = Arc::new(state);
+    let capability = text(swap::CAPABILITY);
+    Ok(car_adv::capabilities::Binding::scope(
+        swap::CAPABILITY,
+        Arc::new(move |act: &mut dyn FnMut(&Scoped<'_>)| {
+            act(&Scoped {
+                state: &state,
+                capability: capability.clone(),
+                on: None,
+                verdict: None,
+                armed: None,
+            });
+            true
+        }),
+    ))
+}
+
+struct Switch {
+    code: RefCell<car_adv::engine::autoswitch::AutoSwitch>,
+    binding: car_adv::capabilities::Binding,
+}
+
+thread_local! {
+    static SWITCHES: RefCell<HashMap<i64, std::rc::Rc<Switch>>> = RefCell::new(HashMap::new());
+}
+
+fn switch_of(session: i64) -> Result<std::rc::Rc<Switch>, Fault> {
+    SWITCHES
+        .with(|switches| switches.borrow().get(&session).cloned())
+        .ok_or_else(|| Fault::new("RuntimeError", "no such code"))
+}
+
+fn spoke(found: car_adv::capabilities::Spoke) -> Result<Value, Fault> {
+    use car_adv::capabilities::Said;
+    match found {
+        Ok(Said::Defer) => Ok(object([("defer", Value::Bool(true))])),
+        Ok(Said::Word(word)) => Ok(object([("word", text(word.as_str()))])),
+        Ok(Said::Value(value)) => Ok(object([("value", value)])),
+        Ok(Said::Errand(_)) => Ok(object([("errand", Value::Bool(true))])),
+        Ok(_) => Ok(object([("value", Value::Null)])),
+        Err(raised) => Err(Fault::class(&raised.class)),
+    }
+}
+
+fn scoped_or(found: Option<Result<Value, AuthFault>>) -> Result<Value, Fault> {
+    found.unwrap_or(Ok(Value::Null)).map_err(fault)
+}
+
+fn autoswitch_new(session: i64, line: &Value) -> Result<Value, Fault> {
+    use car_adv::capabilities::Code;
+    use car_adv::engine::autoswitch::{AutoSwitch, Hands, Seams};
+    let directory = path_of(field(line, "directory")).unwrap_or_default();
+    let host = Arc::new(AskHost { session });
+    let seams = Seams {
+        store: Profiles {
+            directory,
+            host,
+            clock: Box::new(move || {
+                ask(session, "clock", vec![])
+                    .map(|found| float(&found))
+                    .unwrap_or(0.0)
+            }),
+        },
+        home: Box::new(move || {
+            let found = ask(session, "home", vec![]).map_err(auth)?;
+            path_of(&found).ok_or_else(|| AuthFault::new("TypeError", "a Codex home"))
+        }),
+        session_for: Box::new(AskOpener {
+            session,
+            handed: true,
+        }),
+        read_real: Box::new(read_real_of(session, true)),
+        world: Box::new(AskWorldly::new(session)),
+        hands: Hands {
+            restart: Some(Box::new(restart_of(session, true))),
+            idle: Box::new(move || ask(session, "idle", vec![]).unwrap_or(Value::Null)),
+            busy: Box::new(move || {
+                ask(session, "busy", vec![])
+                    .map(|found| truthy(&found))
+                    .map_err(auth)
+            }),
+            paths: nowhere_paths()?,
+        },
+    };
+    let mut code = AutoSwitch::new(seams);
+    let binding = standin_binding(session)?;
+    let _ = code.bind(binding.again());
+    SWITCHES.with(|switches| {
+        switches.borrow_mut().insert(
+            session,
+            std::rc::Rc::new(Switch {
+                code: RefCell::new(code),
+                binding,
+            }),
+        )
+    });
+    Ok(Value::Null)
+}
+
+fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    use car_adv::capabilities::Code;
+    let session = integer(field(line, "code"));
+    if method == "new" {
+        return autoswitch_new(session, line);
+    }
+    if method == "best" {
+        let candidates: Vec<(Value, Value, Value)> = list(&arg(args, 0))
+            .iter()
+            .map(|each| {
+                let parts = list(each);
+                (arg(&parts, 0), arg(&parts, 1), arg(&parts, 2))
+            })
+            .collect();
+        return car_adv::engine::autoswitch::best(&candidates)
+            .map(|found| found.unwrap_or(Value::Null))
+            .map_err(fault);
+    }
+    let switch = switch_of(session)?;
+    let view = crate::proxied::ProxyView {
+        session,
+        id: field(line, "view").clone(),
+    };
+    match method {
+        "look" => {
+            let now = float(&arg(args, 0));
+            let code = switch.code.borrow();
+            scoped_or(
+                switch
+                    .binding
+                    .with(|scoped| code.look(scoped, &view, now).map(|()| Value::Null)),
+            )
+        }
+        "settle" => {
+            let code = switch.code.borrow();
+            scoped_or(
+                switch
+                    .binding
+                    .with(|scoped| code.settle(scoped).map(|()| Value::Null)),
+            )
+        }
+        "schedule" => {
+            let code = switch.code.borrow();
+            match switch
+                .binding
+                .with(|scoped| code.schedule_in(scoped, &arg(args, 0), &arg(args, 1)))
+            {
+                Some(found) => spoke(found),
+                None => Ok(object([("defer", Value::Bool(true))])),
+            }
+        }
+        "tend" => {
+            let found = switch.code.borrow_mut().tend(&view);
+            spoke(found.unwrap_or(Ok(car_adv::capabilities::Said::Defer)))
+        }
+        "notice" => Ok(switch.code.borrow().notice_view()),
+        "put_in" => {
+            let code = switch.code.borrow();
+            code.put_in(&arg(args, 0), float(&arg(args, 1)), truthy(&arg(args, 2)))
+                .map(|(outcome, closed)| Value::Array(vec![text(outcome), Value::Array(closed)]))
+                .map_err(fault)
+        }
+        "choose" => {
+            let code = switch.code.borrow();
+            code.choose_now(float(&arg(args, 0)))
+                .map(|found| found.unwrap_or(Value::Null))
+                .map_err(fault)
+        }
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ what the test patched to raise
+
+thread_local! {
+    /// What `os.replace` raises while the request being answered says the test patched it (`faults.replace`):
+    /// innermost request last.
+    static FAULTS: RefCell<Vec<Value>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The request `line`'s faults stand while this lives.
+struct Faulted;
+
+impl Faulted {
+    fn enter(line: &Value) -> Faulted {
+        FAULTS.with(|faults| faults.borrow_mut().push(field(line, "faults").clone()));
+        Faulted
+    }
+}
+
+impl Drop for Faulted {
+    fn drop(&mut self) {
+        FAULTS.with(|faults| {
+            faults.borrow_mut().pop();
+        });
+    }
+}
+
+/// The patched `os.replace`'s raise, as an operating system error of its errno where it has one.
+fn replace_fault() -> Option<std::io::Error> {
+    let found = FAULTS.with(|faults| faults.borrow().last().cloned())?;
+    let replace = field(&found, "replace");
+    if matches!(replace, Value::Null) {
+        return None;
+    }
+    let message = word(field(replace, "message")).unwrap_or_default().to_owned();
+    Some(match field(replace, "errno") {
+        Value::Int(errno) => {
+            let kind = match errno.as_i64() {
+                Some(13) => std::io::ErrorKind::PermissionDenied,
+                Some(2) => std::io::ErrorKind::NotFound,
+                _ => std::io::ErrorKind::Other,
+            };
+            std::io::Error::new(kind, message)
+        }
+        _ => std::io::Error::other(message),
+    })
+}
+
+/// What advserve installs at its start (main).
+pub fn install() {
+    authfile::install_replace_fault(Box::new(replace_fault));
+}
+
+// ------------------------------------------------------------------ the call
+
+pub fn call(line: &Value) -> Result<Value, Fault> {
+    let _faulted = Faulted::enter(line);
+    let method = word(field(line, "method")).unwrap_or_default().to_owned();
+    let args = list(field(line, "args"));
+    let (family, name) = method.split_once('.').unwrap_or((method.as_str(), ""));
+    match family {
+        "profiles" => profiles_call(name, line, &args),
+        "swap" => swap_call(name, line, &args),
+        "authfile" => authfile_call(name, line, &args),
+        "account" => account_call(name, &args),
+        "dpapi" => dpapi_call(name, &args),
+        "autoswitch" => autoswitch_call(name, line, &args),
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}

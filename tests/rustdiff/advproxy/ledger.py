@@ -185,6 +185,12 @@ GREEN = {
     "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
                               "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
+    # proxy5c (completion part 5, the accounts and the auto-switch): the saved accounts, the sign-in file and the switch
+    # car-adv's through advserve's `p5c` (ops_proxy5c.rs, advproxy/proxy5c_accounts.py), every hand asked of the test
+    "test_advanced_autoswitch_profiles.py": "proxy5c (profiles.Profiles over an asked Host; codex.authfile; win.dpapi's stand-in seal keyed by the test's ENTROPY; os.replace's patched raise through authfile::install_replace_fault)",
+    "test_advanced_autoswitch_swap.py": "proxy5c (swap.read_profile, switch, recover over an asked World: the test's patched _inventory, _clock, _sleep; its session_for, restart with `between` crossing back, read_real)",
+    "test_advanced_autoswitch_unknown_read.py": "proxy5c (swap.switch/recover, account.parse car-adv's)",
+    "test_advanced_autoswitch_delete_pending.py": "proxy5c (Profiles.delete_all's put-back through swap.unwind; the test's patched _app_running and _PRIVATE; the card's delete the reference's over the test's own store)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -214,8 +220,6 @@ RUN_WAITS = {
                                      "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
                                        "switch the Rust bridge reaches through surfaces::World (the bare world here)"),
-    "test_advanced_autoswitch_delete_pending.py": ("S7.2b", "reaches no advserve call: codex.swap and profiles' own "
-                                                   "functions wait for their rows"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "

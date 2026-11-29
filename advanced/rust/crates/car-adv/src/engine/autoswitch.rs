@@ -187,6 +187,12 @@ impl AutoSwitch {
         put_in(&mut lock(&self.inner), target, now, manual)
     }
 
+    /// `choose(store, now)` (the advanced proxy's test seam, seat proxy5c: the reference's method a test calls by name):
+    /// the saved account to switch to, or None; `others` kept as the look keeps it.
+    pub fn choose_now(&self, now: f64) -> Result<Option<Value>, Fault> {
+        choose(&mut lock(&self.inner), now)
+    }
+
     /// `schedule(record, eligible_at)` on this capability's own `Scoped`.
     pub fn schedule_in(&self, scoped: &Scoped<'_>, record: &Value, eligible_at: &Value) -> Spoke {
         schedule(&lock(&self.inner), scoped, record, eligible_at)

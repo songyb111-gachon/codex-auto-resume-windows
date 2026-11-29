@@ -135,7 +135,7 @@ pub fn write_atomic(host: &dyn Host, path: &Path, data: &[u8]) -> Result<(), Fai
         handle.sync_all()?;
         drop(handle);
         // `os.replace(temporary, path)`: MoveFileExW alone (car-platform), never std's POSIX retry.
-        car_platform::files::replace(&temporary, path)
+        crate::codex::authfile::replace_file(&temporary, path)
     })();
     let _ = std::fs::remove_file(&temporary);
     outcome.map_err(|error| Failure(error.to_string()))
