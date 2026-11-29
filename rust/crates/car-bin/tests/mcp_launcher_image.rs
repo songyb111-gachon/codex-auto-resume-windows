@@ -156,8 +156,10 @@ fn node(data: &[u8], at: usize) -> Node<'_> {
 
 fn text(value: &[u8]) -> String {
     let units: Vec<u16> = value
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes(*pair))
         .take_while(|unit| *unit != 0)
         .collect();
     String::from_utf16(&units).expect("UTF-16 text")
@@ -179,8 +181,10 @@ fn version_of(data: &[u8]) -> Option<Version> {
     );
     let fixed = root
         .value
-        .chunks_exact(4)
-        .map(|word| u32::from_le_bytes([word[0], word[1], word[2], word[3]]))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|word| u32::from_le_bytes(*word))
         .collect();
     let mut strings = BTreeMap::new();
     let mut translation = Vec::new();
