@@ -102,6 +102,15 @@ MCP_LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 # Every executable of the payload that cargo builds (the window is the C# one).
 RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
               + (MCP_LAUNCHER,))
+# What build/make_gui.ps1's two runs leave for the release, each by the name release.yml's reproducibility step knows it
+# by (`<folder>/<file>`: the two windows share a file name), and where the archive ships it: the standard window, the
+# watcher host and car-bin's MCP launcher (placed by the standard run from the standard workspace's build, never
+# compiled: seat ui4) in build/, the advanced window in build/advanced/. The one list of them: the step reads it
+# (`--gui-executables`) and wants exactly these, built twice to the same bytes.
+GUI_EXECUTABLES = {"build/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE,
+                   "build/" + HOST_EXE: HOST,
+                   "build/" + make_release.MCP_EXE: MCP_LAUNCHER,
+                   "advanced/" + make_release.GUI_EXE: "payload/" + make_release.GUI_EXE}
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
@@ -423,7 +432,13 @@ def main(argv=None) -> int:
                         help="also build the one-file Setup exe around the archive (build/make_setup.py's)")
     parser.add_argument("--check-budget", action="store_true",
                         help="build nothing; hold both archives in --output to tests/data/rust_release_budget.json")
+    parser.add_argument("--gui-executables", action="store_true",
+                        help="build nothing; print what make_gui.ps1 leaves for the release (GUI_EXECUTABLES), one a line")
     args = parser.parse_args(argv)
+    if args.gui_executables:
+        for name in GUI_EXECUTABLES:
+            print(name)
+        return 0
     release = args.version or version()
     if args.check_budget:
         found = budget_findings(Path(args.output) / archive_name("standard", release),

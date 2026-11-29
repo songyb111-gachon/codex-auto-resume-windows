@@ -6,6 +6,10 @@ release, --locked), packs both editions with build/rust_release.py and their one
 tests/data/rust_release_budget.json, and proves them with build/rust_edition_audit.py ((e)'s rebuild and (h) included) and
 build/rust_legacy_bootstraps.py. The archives keep the names, folder and sidecars the publish job reads.
 
+The commands stay v0.6.26's (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): make_release.py,
+edition_audit.py and legacy_bootstraps.py, each with --rust, which hands the rest of its line to the rust_*.py module beside
+it; without --rust each is what it was (EntryPointTests).
+
 The owner's decision of 2026-11-28 (plans/v0627-rust/DECISIONS.md, "Audit draft answers and the private release run"): in
 the private repository that builds the v0.6.27 pre-releases, the release run does not repeat the suite - the public
 repository's CI runs it on the same commit - and builds and checks only; in the public repository (the final) the suite's
@@ -16,6 +20,7 @@ Nothing here runs a workflow, builds Rust or reaches the network.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -100,17 +105,23 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
             with self.subTest(step=name):
                 step = _step(self.build, name)
                 self.assertIn("VERSION: ${{ steps.version.outputs.version }}", step)
-                self.assertIn('run: python build/rust_release.py --edition %s --version "$env:VERSION" '
+                self.assertIn('run: python build/make_release.py --edition %s --rust --version "$env:VERSION" '
                               '--output build/dist --setup\n' % edition, step)
 
     def test_the_python_archive_is_neither_built_nor_audited_here(self):
+        # Every run of the three v0.6.26 commands is the Rust payload's (--rust); the size budget is rust_release.py's own.
         for script in ("make_release", "edition_audit", "legacy_bootstraps"):
             with self.subTest(script=script):
-                self.assertNotRegex(self.text, r"python build/%s\.py" % script)
+                runs = re.findall(r"(?m)^\s+run: python build/%s\.py(.*)$" % script, self.text)
+                self.assertEqual(len(runs), 2 if script == "make_release" else 1, runs)
+                for rest in runs:
+                    self.assertIn(" --rust ", rest + " ")
+        self.assertEqual(re.findall(r"python build/rust_[a-z_]+\.py[^\n]*", self.text),
+                         ['python build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist'])
 
     def test_the_audit_is_the_rust_payloads_with_its_rebuild_and_the_setup_programs(self):
         step = _step(self.build, "Prove the standard archive holds none of the advanced edition")
-        self.assertIn('run: python build/rust_edition_audit.py --dist build/dist --version "$env:VERSION" '
+        self.assertIn('run: python build/edition_audit.py --rust --dist build/dist --version "$env:VERSION" '
                       '--rebuild --setups\n', step)
 
     def test_both_archives_are_held_to_their_budget_in_the_build_job(self):
@@ -120,7 +131,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
 
     def test_every_published_bootstrap_is_held_to_the_rust_archives(self):
         step = _step(self.build, "Check every published bootstrap takes the archive")
-        self.assertIn('run: python build/rust_legacy_bootstraps.py --dist build/dist --version "$env:VERSION" '
+        self.assertIn('run: python build/legacy_bootstraps.py --rust --dist build/dist --version "$env:VERSION" '
                       '--ref v0.6.26\n', step)
 
     def test_the_steps_come_in_the_order_each_needs(self):
@@ -142,9 +153,75 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
             "- name: Keep the archives even when nothing is published")]
         self.assertEqual(order, sorted(order))
 
-    def test_the_reproducibility_step_counts_the_watcher_host(self):
+    def test_the_reproducibility_step_wants_the_one_list_of_what_make_gui_leaves(self):
         step = _step(self.build, "Check the executables are reproducible")
-        self.assertIn("if ($first.Count -ne 3)", step)
+        self.assertIn("$wanted = @(python build/rust_release.py --gui-executables | Sort-Object)\n"
+                      "          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n", step)
+        self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", step)
+        self.assertNotRegex(step, r"\$first\.Count -ne \d")
+
+
+class GuiExecutablesTests(unittest.TestCase):
+    """The executables make_gui.ps1 leaves for the release, from one place (rust_release.GUI_EXECUTABLES), and the
+    release's reproducibility step holding the build folders to exactly those, run as the runner runs it."""
+
+    def test_each_is_one_the_archive_ships(self):
+        self.assertEqual(sorted(rust_release.GUI_EXECUTABLES), sorted([
+            "build/CodexAutoResumeSettings.exe", "build/CodexAutoResume.exe", "build/codex-auto-resume-mcp.exe",
+            "advanced/CodexAutoResumeSettings.exe"]))
+        shipped = {"payload/" + make_release.GUI_EXE, rust_release.HOST, rust_release.MCP_LAUNCHER}
+        self.assertEqual(set(rust_release.GUI_EXECUTABLES.values()), shipped)
+        for name in rust_release.GUI_EXECUTABLES:
+            with self.subTest(name=name):
+                self.assertEqual(name.split("/")[-1], rust_release.GUI_EXECUTABLES[name].split("/")[-1])
+
+    def test_the_command_prints_the_list_and_builds_nothing(self):
+        import contextlib
+        import io
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            self.assertEqual(rust_release.main(["--gui-executables"]), 0)
+        self.assertEqual(printed.getvalue().splitlines(), list(rust_release.GUI_EXECUTABLES))
+
+    def _run_step(self, files):
+        import shutil
+        import subprocess
+        shell = shutil.which("pwsh") or shutil.which("powershell")
+        if not shell:
+            self.skipTest("no PowerShell on this machine")
+        script = _step(_jobs()["build"], "Check the executables are reproducible")
+        body = script.split("run: |\n", 1)[1]
+        lines = [line[10:] if line.startswith("          ") else line for line in body.split("\n")]
+        with tempfile.TemporaryDirectory() as scratch:
+            work = Path(scratch)
+            (work / "build" / "advanced").mkdir(parents=True)
+            (work / "build" / "rust_release.py").write_text(
+                "for name in %r:\n    print(name)\n" % (list(rust_release.GUI_EXECUTABLES),), encoding="utf-8")
+            (work / "build" / "make_gui.ps1").write_text("Write-Output 'built'\n", encoding="utf-8")
+            for name in files:
+                folder = work / "build" / ("advanced" if name.startswith("advanced/") else "")
+                (folder / name.split("/")[-1]).write_bytes(b"MZ " + name.encode("ascii"))
+            (work / "step.ps1").write_text("$ErrorActionPreference = 'stop'\n" + "\n".join(lines) + "\n",
+                                           encoding="utf-8")
+            env = dict(os.environ)
+            env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
+            done = subprocess.run([shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
+                                   "step.ps1"], cwd=work, env=env, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return done.returncode, done.stdout + done.stderr
+
+    def test_the_step_passes_on_exactly_the_list(self):
+        code, output = self._run_step(list(rust_release.GUI_EXECUTABLES))
+        self.assertEqual(code, 0, output)
+        self.assertEqual(output.count(" reproducible: "), len(rust_release.GUI_EXECUTABLES), output)
+
+    def test_the_step_refuses_one_missing_or_one_more(self):
+        names = list(rust_release.GUI_EXECUTABLES)
+        for files in (names[:-1], [each for each in names if "mcp" not in each], names + ["build/stray.exe"]):
+            with self.subTest(files=files):
+                code, output = self._run_step(files)
+                self.assertNotEqual(code, 0, output)
+                self.assertIn("--gui-executables lists", output)
 
     def test_the_builder_writes_what_the_later_steps_and_the_publish_job_read(self):
         # build/dist under the bootstraps' names, with a .sha256 beside each archive and setup program: what
@@ -223,6 +300,46 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
                 self.assertNotIn("private", _step(build, name))
                 self.assertNotRegex(_step(build, name), r"(?m)^        if:")
         self.assertIn("(Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()", build)
+
+
+class EntryPointTests(unittest.TestCase):
+    """make_release.py, edition_audit.py and legacy_bootstraps.py with --rust run the rust_*.py module beside them on the
+    rest of the line; without it, each is v0.6.26's."""
+
+    PAIRS = (("make_release", "rust_release"), ("edition_audit", "rust_edition_audit"),
+             ("legacy_bootstraps", "rust_legacy_bootstraps"))
+
+    def _module(self, name):
+        import importlib
+        return importlib.import_module(name)
+
+    def test_with_rust_the_rest_of_the_line_goes_to_the_rust_module(self):
+        import unittest.mock
+        for entry, payload in self.PAIRS:
+            with self.subTest(entry=entry):
+                called = []
+                with unittest.mock.patch.object(self._module(payload), "main",
+                                                side_effect=lambda argv: called.append(argv) or 7):
+                    code = self._module(entry).main(["--edition", "advanced", "--rust", "--version", "1.2.3", "--setup"])
+                self.assertEqual(code, 7)
+                self.assertEqual(called, [["--edition", "advanced", "--version", "1.2.3", "--setup"]])
+
+    def test_without_rust_the_rust_module_is_not_run_and_the_line_is_read_as_before(self):
+        import contextlib
+        import io
+        import unittest.mock
+        for entry, payload in self.PAIRS:
+            with self.subTest(entry=entry):
+                with unittest.mock.patch.object(self._module(payload), "main") as rust:
+                    with self.assertRaises(SystemExit) as refused, contextlib.redirect_stderr(io.StringIO()):
+                        self._module(entry).main(["--version", "1.2.3"])     # an argument v0.6.26's parser did not take
+                rust.assert_not_called()
+                self.assertEqual(refused.exception.code, 2)
+
+    def test_the_flag_is_one_word_in_all_three(self):
+        for entry, _ in self.PAIRS:
+            with self.subTest(entry=entry):
+                self.assertEqual(self._module(entry).RUST, "--rust")
 
 
 class ConditionReaderTests(unittest.TestCase):

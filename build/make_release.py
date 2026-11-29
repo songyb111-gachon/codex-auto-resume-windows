@@ -638,7 +638,26 @@ def write_sidecar(target: Path) -> str:
     return digest
 
 
+# v0.6.27 (gate check 2, DECISIONS.md "Gate check 2 and the tag's edited tests"): this file stays the release workflow's
+# command, as v0.6.26's tests read release.yml. With --rust the line is the Rust payload's: the edition's Rust-shaped
+# archive (and with --setup its one-file setup program), handed the rest of the line as it is (build/rust_release.py).
+# Without --rust nothing here changed.
+RUST = "--rust"
+
+
+def rust(argv: list) -> int:
+    """The Rust payload's step: build/rust_release.py's main, given `argv` without --rust."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import rust_release
+    return rust_release.main([each for each in argv if each != RUST])
+
+
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if RUST in argv:
+        return rust(argv)
     parser = argparse.ArgumentParser(description="Build the Windows release archive.")
     parser.add_argument("--output", default=str(OUT))
     parser.add_argument("--edition", choices=EDITIONS, default="standard",
