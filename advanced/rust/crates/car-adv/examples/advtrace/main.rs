@@ -1,7 +1,8 @@
 //! `advtrace` (seat S7.2a): car-adv's runtime over a scripted capability, for `tests/rustdiff/diffs_advplug.py`.
 //!
 //! One request on stdin - `{"scenario": ..., "home": <scratch folder>, "catalogs": <the folder the reference wrote>}` -
-//! one answer on stdout: `{"results": [{"ok": ...} | {"error": class}, ...], "asked": [[capability, hook], ...]}`, the
+//! one answer on stdout: `{"results": [{"ok": ...} | {"error": class}, ...], "asked": [[capability, hook], ...]}` (and
+//! `"said"`: the watcher's log lines, seat proxy5h2), the
 //! same shape `advplug.REFERENCE` prints. Every home is the caller's scratch folder; nothing else is read or written.
 
 #[path = "../advprobe/defs.rs"]
@@ -239,6 +240,8 @@ fn main() {
         car_config::Os::here(false, Arc::new(NoLinks)),
     )
     .expect("paths");
+    // the watcher's log lines the runtime wrote (`_said_raised`), in order (seat proxy5h2)
+    let logged: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let options = {
         let clock = clock.clone();
         Options {
@@ -265,7 +268,15 @@ fn main() {
                 },
             ),
             tokens: Arc::new(Counter(Mutex::new(0))),
-            log: None,
+            log: {
+                let logged = logged.clone();
+                Some(Arc::new(move |line: &str| {
+                    logged
+                        .lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(text(line));
+                }))
+            },
             auto_check: None,
         }
     };
@@ -450,6 +461,11 @@ fn main() {
     let mut answer = Map::new();
     answer.insert("results".into(), Value::Array(results));
     answer.insert("asked".into(), Value::Array(asked));
+    let logged = logged
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    answer.insert("said".into(), Value::Array(logged));
     let written =
         car_machine::json::to_string(&Value::Object(answer), &car_machine::json::Options::wire())
             .expect("json");

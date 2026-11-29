@@ -153,7 +153,7 @@ struct MessageErrand {
 impl Errand for MessageErrand {
     fn run(&self, view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
         let inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.look(view).map_err(|_| HookFailed)
+        inner.look(view).map_err(crate::capabilities::errand_failed)
     }
 }
 

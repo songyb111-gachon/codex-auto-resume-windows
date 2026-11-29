@@ -419,7 +419,7 @@ impl Errand for AnalyticsErrand {
         self.0
             .ingest()
             .map(|()| Value::Null)
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

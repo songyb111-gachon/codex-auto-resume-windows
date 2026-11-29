@@ -2,7 +2,8 @@
 //! `proxy5h_*.py`.
 //!
 //! * [`code_call`] - a hook a test calls by name on the runtime's code (worlds.py RustCode `SAID`): goal_continuation's
-//!   P3 `gate(name, record, facts)`, its answer said as the reference's (DEFER or the word).
+//!   P3 `gate(name, record, facts)`, its answer said as the reference's (DEFER or the word); and (seat proxy5h2)
+//!   window_anchor's `_scoped` the test set to None (`WindowAnchor::unbind`).
 //! * [`power_code`] - power_after_tasks' code with its world asked of the test (refused.rs ASKED): core's records are the
 //!   code's `_records()` the test set, else the module's `core_records(paths)` as the test patched it (the reference
 //!   resolves the name at each call); the turn history is the code's `_turns`, else `PowerAfterTasks.turns(code)` as the
@@ -51,6 +52,17 @@ pub fn code_call(
             code.gate(&arg(arguments, 0), &arg(arguments, 1), &arg(arguments, 2))
                 .map(crate::ops_proxy4a::said)
                 .map_err(|raised| Fault::class(&raised.class)),
+        ),
+        // seat proxy5h2: the test's `code._scoped = None` (worlds.py RustCode `UNBINDS`) - window_anchor's state gone,
+        // its next read raises AttributeError (car-adv test seam `WindowAnchor::unbind`)
+        "_scoped" => Some(
+            code.as_any()
+                .and_then(|any| any.downcast_mut::<car_adv::engine::anchor::WindowAnchor>())
+                .map(|anchor| {
+                    anchor.unbind();
+                    Value::Null
+                })
+                .ok_or_else(|| Fault::new("AttributeError", "no such method of this code")),
         ),
         _ => None,
     }

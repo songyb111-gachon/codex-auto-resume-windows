@@ -205,6 +205,8 @@ GREEN = {
     "test_advanced_power_tasks.py": "proxy5h (power_after_tasks ASKED: core's records and the turn history asked of the test, ops_proxy5h.rs power_code)",
     "test_advanced_usagestop.py": "proxy5h (core's errand guard entered through car-harness's store - Observe only and an administrator's disable hold the stop and the start; engineproxy errand_held)",
     "test_advanced_window_anchor_retry.py": "proxy5h (a state method and WindowAnchor's _stamp replaced by the test reach car-adv: test seams state::asked, capabilities::replaced)",
+    # seat proxy5h2
+    "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the owner 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -280,10 +282,6 @@ RUN_WAITS = {
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
     # seat proxy5h's traces (debug advserve, bundled 3.14.10)
-    "test_advanced_window_anchor_state.py": ("S7.2e2", "7 of 8 equal (proxy5h: BusyStateTests through the replaced state "
-                                             "methods); SaidTests' log line names the reference's Python frames "
-                                             "(`AttributeError at anchor.py:N look`) after `code._scoped = None` - "
-                                             "car-adv's Raised.at names none: a decision, not a proxy gap"),
     "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal; PaidTests: car-harness's AskBackend hands no worker send "
                                   "(car-engine pools only then: delivery.rs `pooled`), so CONCURRENCY is never carried - "
                                   "portfixa's a5 is car-engine's real Transport and does not close it; a worker send "

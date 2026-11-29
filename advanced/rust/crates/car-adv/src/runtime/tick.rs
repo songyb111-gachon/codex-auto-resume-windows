@@ -22,8 +22,11 @@ impl Errand for Errands {
     fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
         for (capability, errand) in &self.errands {
             // Run outside the runtime's lock: an errand waits on Codex, and the runtime's other callers need not wait.
+            let _ = crate::capabilities::errand_raised();
             let asked =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| errand.run(view, guards)));
+            // what it raised, where it said (`errand_failed`): the reference's log names the errand's own class
+            let raised = crate::capabilities::errand_raised();
             let Some(shared) = self.runtime.upgrade() else {
                 continue;
             };
@@ -34,7 +37,8 @@ impl Errand for Errands {
                 let asked = match asked {
                     Ok(Ok(asked)) => asked,
                     _ => {
-                        runtime.tripped(definition, None, &Raised::new("Exception"));
+                        let raised = raised.unwrap_or_else(|| Raised::new("Exception"));
+                        runtime.tripped(definition, None, &raised);
                         return;
                     }
                 };

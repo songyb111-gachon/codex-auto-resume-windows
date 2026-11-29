@@ -57,6 +57,12 @@ class RustCode:
             return lambda *arguments: _said(self._runtime._call("code_call", self.capability, name, list(arguments)))
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
+    def __setattr__(self, name, value):
+        object.__setattr__(self, name, value)
+        if value is None and name in self.UNBINDS.get(self.capability, ()):
+            # seat proxy5h2: a fault of the capability's own (`code._scoped = None`), car-adv's code unbound too
+            self._runtime._call("code_call", self.capability, name, [None])
+
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     METHODS = {"usage_pause": ("notices", "holding", "holds")}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
@@ -66,6 +72,8 @@ class RustCode:
     SAID = {"silent_continuation": ("delivery",),
             # seat proxy5h: goal_continuation's P3 `gate(name, record, facts)` (advserve ops_proxy5h `code_call`)
             "goal_continuation": ("gate",)}
+    # The state a test takes from a code (`code._scoped = None`), car-adv's too (advserve ops_proxy5h `code_call`).
+    UNBINDS = {"window_anchor": ("_scoped",)}
 
 
 def _module(capability):

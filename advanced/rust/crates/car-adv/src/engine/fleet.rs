@@ -1116,7 +1116,7 @@ impl Errand for FleetErrand {
         self.code
             .begin(self.now, self.alias.clone(), self.folder.clone())
             .map(|()| Value::Null)
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

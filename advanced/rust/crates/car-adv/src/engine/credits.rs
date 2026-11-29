@@ -195,7 +195,9 @@ struct CreditErrand {
 impl Errand for CreditErrand {
     fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.look(view, guards).map_err(|_| HookFailed)
+        inner
+            .look(view, guards)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

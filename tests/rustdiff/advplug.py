@@ -166,6 +166,14 @@ catalogs = statement.Catalogs(directory)
 view = {"status": "ok", "engine": {"found": True, "version": "0.155.0"},
         "capabilities": {"not_loaded_recovery": {"state": scenario.get("compat_state", "COMPATIBLE"),
                                                  "reason": "local_checks_passed"}}}
+import logging
+from codex_auto_resume.logbook import LOGGER_NAME
+said_lines = []
+class Said(logging.Handler):
+    def emit(self, record):
+        said_lines.append(record.getMessage())
+logging.getLogger(LOGGER_NAME).addHandler(Said(logging.INFO))
+logging.getLogger(LOGGER_NAME).setLevel(logging.INFO)
 runtime = Runtime(config.Paths(home), registry=Registry(definitions), clock=lambda: clock[0],
                   policy=lambda: policy.NONE, view=lambda: view, measured=lambda: {}, catalogs=catalogs)
 
@@ -251,7 +259,8 @@ for step in scenario["steps"]:
     except Exception as error:
         results.append({"error": type(error).__name__})
 runtime.state.close()
-sys.stdout.write(json.dumps({"results": results, "asked": asked}, ensure_ascii=False, allow_nan=False))
+sys.stdout.write(json.dumps({"results": results, "asked": asked, "said": said_lines}, ensure_ascii=False,
+                            allow_nan=False))
 '''
 
 

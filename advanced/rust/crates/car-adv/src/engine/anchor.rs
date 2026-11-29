@@ -1653,10 +1653,21 @@ impl WindowAnchor {
         Some(Value::Object(map))
     }
 
+    /// The state it was bound to; AttributeError (where its caller asked: `Raised::here`) where none is, as the
+    /// reference's `self._scoped.<read>` raises on None.
+    #[track_caller]
     fn bound(&self) -> Answer<Bound> {
-        lock(&self.inner.bound)
-            .clone()
-            .ok_or_else(|| Raised::new("AttributeError"))
+        let bound = lock(&self.inner.bound).clone();
+        match bound {
+            Some(bound) => Ok(bound),
+            None => Err(Raised::here("AttributeError")),
+        }
+    }
+
+    /// **Test seam** (seat proxy5h2; the product never calls it): the reference's `code._scoped = None` - a fault of
+    /// the capability's own, its state gone, so its next read raises AttributeError as the reference's does.
+    pub fn unbind(&self) {
+        *lock(&self.inner.bound) = None;
     }
 
     fn stamped(&self, option: OptionKey) -> Answer<Value> {
@@ -1709,6 +1720,7 @@ impl WindowAnchor {
         let _ = (self.inner.log)(&format!("{LOG_PREFIX}{line}"));
     }
 
+    #[track_caller]
     fn now(&self) -> Answer<f64> {
         self.bound()?.now()
     }
@@ -2598,7 +2610,7 @@ impl Errand for AnchorErrand {
         self.0
             .look(view, guards)
             .map(|()| Value::Null)
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 
