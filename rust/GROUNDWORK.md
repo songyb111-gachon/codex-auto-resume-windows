@@ -6634,3 +6634,108 @@ test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; pr
 * **Not routed at all**: test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (the watcher's adopted settings,
   `app.App.refresh_settings`, and the cards' wiring: the Rust watcher's, not the plan proxy's), test_usage_surfaces 3, the
   theme readers (kept Python's by S6.4f2's reason), test_screenshots 34 (the pictures' pass).
+
+## Seat ui3: ui2's pending rows, the sweep's survivors and the window parts (branch `car-v0627-ui3`, from ui2 `01e9dac90`, 2026-11-29)
+
+Writes only `tests/` (tests/rustdiff/HostProbe.cs, PlanProbe.cs, planproxy.py, hostpopup.py, hosttip.py, surfaceproxy.py,
+surface_ledger.json; tests/test_host_tipcard.py, test_host_row_menu.py, test_host_tray_open_popup.py, test_host_tray_story.py,
+test_host_look_scans.py) and this section; nothing in `gui/`, `src/`, `build/`, `rust/` (but this file) or `advanced/` changed;
+no window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
+`CAR_NO_REAL_ENGINE=1`.
+
+### 1. The 69 candidates: the rest of the rule list (scratchpad `car-v0627-ui3-sweep.py` / `.sh`, `-confirm.sh`, `-runner.py`)
+
+The sweep runs each module's candidates in ONE process through gui_lock.sh: a pass with no rule (all must pass), then each
+`CAR_PLAN_MUTATE` rule whose ops the test routes (ui2's report.jsonl), over the tests still alive only (planproxy reads the
+variable at every call; the elevation masks, the card corners and the host images are cleared between passes), the first rule a
+test fails kept, then a last pass with no rule (none failed there: no rule left anything behind). Each kill of a row this seat
+moves was then confirmed in a fresh process, one (rule, tests) at a time (`ui3sweep/confirm2.txt`).
+**60 of the 69 die** (each with the first rule it failed): test_popup_card_still 11 (alpha 6, holes, ink, stillink,
+stillsize, halohole), test_tray_popup 11 (pixels 6, leak 2, animates, lines, step), test_popup_row_menu_drawn 8
+(RightToLeftSubmenuTests' inherited tests, scene - not ledger tests: the ledger counts a class's own methods), test_tray_popup_depth 7
+(ink 2, pixels, shadow 3, tileground), test_popup_opening_motion 5 (open 3, pixels 2), test_gui_v0623_surfaces 5 (pixels,
+turnpos, nosweep, sweeptint, sweepreach), test_tray_popup_designs 4 (animates, ink, pixels 2), test_gui_v0623_days 3 (pixels 2,
+scenegone), test_tray_popup_v064 2 (pixels), test_popup_access 2 (drop, spill; textshort too), test_motion_popup 1 (glide),
+test_notice_card 1 (leak). Confirmed alone: every kill of the nine rows moved below (`ui3sweep/confirm-*.json`).
+
+**9 survive, and why**: test_glyph_coverage's panel stack (message_face only adds one face before Segoe UI, which has every
+character itself: no answer of the host's can fail it); test_gui_v0623_days' ordinary icon (two IconFrames asked the same
+way - look None both times - so only a host answering differently call to call would fail it) and its flat disc (it asserts
+brand.scene_frame, the Python brand; its class's renderer is all that is routed - a twin over SurfaceDays.SceneFrame through a
+PlanProbe op would hold it); RightToLeftSubmenuTests' inherited greyed-submenu test (not a ledger test); test_tray_icon_motion's
+BudgetTests 1 and SwapTests 3 (they count the Python icon's HICON swaps and its clock; the host's frames are bytes they never
+compare: their host is the icon window's, icon_steps); test_tray_popup_v064's dark inset model (mask survives: the test reads
+the well's recipe, not its coverage).
+
+New rules (`CAR_PLAN_MUTATE`, mutation checks only): planproxy - stillink, canvasink, stilllight, stillsize (one of two host
+pictures broken, the S6.4f2/f3 survivors), hcdropall, halohole (a breath's band left see-through), nosweep, sweeptint,
+sweepreach (the sweep), spill, textshort (a layout's edges), animates, tileground, mixed, facelength, lines, facecolours (ops
+no rule reached); surfaceproxy - readingcopy, readingold; hostpopup - trackagain, trackzero; hosttip - tiphidetwice;
+test_host_tray_open_popup - popupagain, popupholds, popupmade, unfailed; test_host_tray_story - constantdown (beside S6.4f2's
+constant); test_host_look_scans - CAR_SCAN_ROOT, a copy of the tree with one key changed.
+
+### 2. Window parts on HostProbe.cs
+
+* **Windows' own row menu runs in the probe** (`popup_steps`): S6.3e's SurfaceScreen seams (CreatePopupMenu, AppendMenuW,
+  TrackPopupMenu, DestroyMenu) are records under SurfaceScreen.Probe, so the WindowsMenuReached stop is gone from popup_steps
+  (row_menu_class keeps it). TrackPopupMenu is answered by `track_answers` (SurfaceScreen.MenuChoice); a tracking past them,
+  or one while a row menu's opening is unanswered, stops the run (`stopped`, `track_unanswered`) so the test can be asked and
+  the run made again. Menus are numbered from 0x3E0 every run (SurfaceScreen.NextMenu saved and put back), and the painted
+  plan is a step (`painted`), so a later paint changes only what follows it. hostpopup.HostPopup makes each recorded call
+  of the test's own user32 (`popup.window._dll`), the record's menu handles mapped to the test's own, TrackPopupMenu asked of
+  it once as the host tracked. Twins: ParityTests' choice, FallbackTests' three, and tests/test_postpone_and_tiers.py's Win32
+  half (PostponeWindowsMenuOnHostTests in test_host_row_menu.py).
+* **The tip card's hides are counted** (`tip_steps`): SurfaceScreen.Probe set (the window named "tip"), every ShowWindow,
+  SetTimer and KillTimer a record; hosttip.HostTip makes each of the test's user32 once, in order. Twins: CardStateTests'
+  hide at once and the backstop's hide.
+* **The icon keeps its popup** (`icon_steps`): `popup_there` (the popup the icon made before), `popup_breaks` (its Show
+  throws, as a window Windows refused), the `popup_for_click` step, and `popup_made`, `popup_there`, `popup_failed` back.
+  test_host_tray_open_popup.py's OpensHostTray (OfferedHostTray: IHostActions where the reference had a control layer)
+  makes the test's FakePopup where the host made its popup and every call of it the host made; the host's popup is given
+  the icon's Actions, Log and Worker (read from TrayIcon.PopupForClick). Twins: OpensTests' six.
+* **The motion picture's timers**: PlanProbe `constant` answers `frame_ms` (PopupWindow.FrameMs); MotionPopupPlanOnHostTests
+  (test_host_tray_story.py) runs PopupPlanTests' two timer tests with the Python window's FRAME_MS and the popup's
+  GLIDE_FRAME_MS the host's (the plans are the committed files and read neither).
+* **The plug's key** (test_usage_surfaces KeyTests): a scan twin in test_host_look_scans.py, gui/TrayWords.cs `Extra` and
+  car-surface's `popup::model::EXTRA` against domain/plug's EXTRA. PopupTests' two run through car-surface's newest_reading,
+  which now hands back the watcher's own reading object where Rust chose it (the reference returns that very object).
+
+### 3. Rows moved, and what stays pending
+
+**Rows moved to host (9)**: test_popup_card_still (11 routed), test_popup_opening_motion (5 routed), test_motion_popup (1
+routed + 2 twins), test_popup_access (2 routed), test_tray_tipcard (2 twins), test_popup_row_menu_drawn (4 twins),
+test_postpone_and_tiers (1 twin), test_tray_open_popup (6 twins), test_usage_surfaces (2 routed + 1 scan twin): **host 65,
+pending 19, python-only 1, on_host 730** (693 before). The pending ceiling in tests/test_surface_ledger.py is left at 36 for
+the integration to lower.
+
+**Twin mutation checks** (fresh processes, `ui3sweep/confirm-*.json`; every new twin fails at least one): CardStateOnHostTests'
+two hide counts tiphidetwice; FallbackOnHostTests' three trackagain (nothing-to-draw also trackzero); ParityOnHostTests' choice
+and PostponeWindowsMenuOnHostTests trackzero; MotionPopupPlanOnHostTests' press test constant and constantdown, its frame
+test constantdown; OpensOnHostTests popupagain (3), popupholds (the break), popupmade (4, the no-control one among them),
+unfailed (the failure seen); test_usage_surfaces PopupTests readingcopy (the watcher's own) and readingold (the meter's);
+KeyOnHostTests with the icon's key changed in a copy of the tree, and with car-surface's.
+
+**Still pending, and what they need** (their rows' `needs` say it): test_tray_tip_messages 3 (ShowTests' first rest needs a
+MakeTip seam in gui/TrayIcon.cs ShowTip, which makes `new TipCard(...)` itself - gui/ is not a test seat's; LiveCardTests 2
+show the real card far off the screen); test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (app.App - the
+watcher's settings refresh and its cards' wiring - is the Rust watcher's, and no shim route reaches codex_auto_resume.app yet;
+engineproxy routes Engine only); test_screenshots stays the pictures' pass.
+
+**Checks** (system Python 3.13 through gui_lock.sh; the shim with `CODEX_AR_CORE=rust` for ledger files, none for the twins):
+test_host_tipcard Ran 5 OK, test_host_row_menu Ran 31 OK, test_host_tray_story Ran 8 OK, test_host_tray_open_popup Ran 11 OK,
+test_host_look_scans Ran 3 OK, test_usage_surfaces (shim) Ran 10 OK; the guard modules test_surface_ledger, test_host_look_scans, test_host_shell,
+test_host_contract, test_guiscan Ran 42 OK (3 skips, theirs, none over what this seat changed); `rediff_ui_tests.py --reference v0.6.26`
+(gui_lock.sh, detached; shim asserted): **450 ledger tests on the host through the shim pass** (Ran 454 with the askback), the ledger
+and the host twins Ran 257 OK, exit 0; check_groundwork OK; privacy_scan clean on every changed file. No Rust, advanced or gui/ file
+changed, so the Rust gates and check_rebuild are the integration's (as ui2's). The re-diff command is `python -X utf8
+tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`: it reads the rows' host_tests and every twin's home, so this seat's are in it.
+No AUDIT-v0628 line: nothing odd of the reference was found (the reference hands back the watcher's own reading object; the proxy
+now does the same).
+
+### For the next seats
+
+* A sweep's kill is believed only once a fresh process confirms it; an in-process sweep's survivor may still die alone.
+* run_detached.sh starts the run in a bash under PowerShell: `taskkill /T` on its pid stops the runner but not the loop it
+  started (msys children are not Windows children). Stop a detached loop by its command line (Win32_Process), and never
+  start a second run before the first is gone (this seat's first confirm batch ran beside its second for ten minutes).
+* Write list files for bash with `newline="\n"`: a CRLF line's last word keeps its `\r` (unittest then loads no test).
