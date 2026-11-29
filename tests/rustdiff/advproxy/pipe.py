@@ -103,6 +103,24 @@ class Pipe:
         # Every call made, by its kind: what the ledger reads to tell a file that reached car-adv from one that did not
         # (CODEX_AR_ADVPROXY_COUNT names a file each process appends its counts to as it ends).
         self.counts = {}
+        self.warmed = False
+
+    def warm(self):
+        """advserve started, and a request of nothing answered, as the edition's package loads - before any test runs
+        (seat proxy5b3). Its start is the proxy's, which the reference lane does not have: started at a test's first
+        call, it was timed by that test - 1.6 to 3.7 s under other seats' builds, where a test bounds a send of the
+        courier by 3 s (test_advanced_courier_mail_time's first test, mail_tls_time's QUIT one). Not counted as a call;
+        an advserve that is not built or will not start is left to the first call to say."""
+        if self.warmed:
+            return
+        self.warmed = True
+        try:
+            with self.lock:
+                self.next_id += 1
+                self.write({"id": self.next_id, "call": "close", "session": 0, "sessions": []})
+                self.pump()
+        except (Exited, OSError, ValueError):
+            pass
 
     def start(self):
         if self.process is None or self.process.poll() is not None:

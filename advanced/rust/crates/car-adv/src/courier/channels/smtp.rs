@@ -431,7 +431,7 @@ pub fn open(
     };
     let mut session = Session {
         stream: BufReader::new(stream),
-        local_hostname: wire.local_hostname(),
+        local_hostname: String::new(),
         esmtp: None,
         helo_done: false,
         challenges: 0,
@@ -440,6 +440,9 @@ pub fn open(
     if code != 220 {
         return Err(Error::Response(code));
     }
+    // smtplib's `__init__` names this PC (`socket.getfqdn()`) after `connect` read the 220, never before it: a banner
+    // that never ends, or one that refuses, asks no name (seat proxy5b3)
+    session.local_hostname = wire.local_hostname();
     Ok(session)
 }
 
@@ -709,6 +712,12 @@ mod tests {
     fn answer(mut client: TcpStream, slow: &str) {
         let mut reader = BufReader::new(client.try_clone().unwrap());
         let mut tls = false;
+        if slow == "refuse" {
+            // a greeting that refuses: smtplib's SMTPConnectError, raised before it names this PC
+            let _ = client.write_all(b"554 not here\r\n");
+            std::thread::sleep(Duration::from_millis(200));
+            return;
+        }
         let _ = client.write_all(b"220 hello\r\n");
         if slow == "silent" {
             // the greeting, then nothing for 12 s - past smtplib's own timeout of 10 s a read
@@ -825,5 +834,56 @@ mod tests {
             assert_eq!(said.ok(), Some("2xx"));
             assert!(took < Duration::from_secs(3), "{took:?}");
         }
+    }
+
+    /// The wire's `local_hostname` asked, counted: car-adv's TcpWire under it.
+    struct Named {
+        inner: TcpWire,
+        asked: std::sync::atomic::AtomicUsize,
+    }
+
+    impl Wire for Named {
+        fn connect(&self, host: &str, port: u16, timeout: i64) -> std::io::Result<Box<dyn Stream>> {
+            self.inner.connect(host, port, timeout)
+        }
+        fn secure(
+            &self,
+            stream: Box<dyn Stream>,
+            host: &str,
+        ) -> Result<Box<dyn Stream>, Handshake> {
+            self.inner.secure(stream, host)
+        }
+        fn local_hostname(&self) -> String {
+            self.asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.local_hostname()
+        }
+    }
+
+    fn named_on(
+        slow: &'static str,
+    ) -> (Result<&'static str, crate::courier::http::Failure>, usize) {
+        let port = serve(slow);
+        let wire = Named {
+            inner: TcpWire::new("pc.example.test".into(), Some(port), Duration::from_secs(1)),
+            asked: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let said = crate::courier::channels::mail(&settings(), "test", "words", &wire);
+        (said, wire.asked.load(std::sync::atomic::Ordering::SeqCst))
+    }
+
+    /// smtplib names this PC (`socket.getfqdn()`, slow on some networks) only once `connect` has read a 220: a
+    /// greeting that refuses asks no name (fails with the name read as the session is made, before the greeting).
+    #[test]
+    fn the_name_is_asked_only_after_the_greeting() {
+        let (said, asked) = named_on("refuse");
+        assert_eq!(
+            said.err()
+                .and_then(|failure| failure.word().map(str::to_owned)),
+            Some("4xx".to_owned())
+        );
+        assert_eq!(asked, 0);
+        let (said, asked) = named_on("quit");
+        assert_eq!(said.ok(), Some("2xx"));
+        assert!(asked >= 1, "{asked}");
     }
 }
