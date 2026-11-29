@@ -6476,3 +6476,64 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
 control/resets.py and core's l10n.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv differed from the
 reference here; the slow lane and the unadopted rules were the harness's.
+
+## Seat proxy5f2: finishing proxy5f's files (branch `car-v0627-proxy5f`, 2026-11-29/30)
+
+From `7956e9382` (proxy5f, GREEN 112). The five P11-host files moved to seat proxy5j and are untouched here. GREEN after
+this seat so far: **112** (no file added yet). Written down early: the weekly limit was near (98 %).
+
+### Survey of the Rust lane (release advserve, bundled 3.14.10; scratchpad `p5f2/car-v0627-proxy5f-one.py`, one lane
+with the worker's tracebacks)
+
+* keep_on 25 of 28 -> **27 of 28** after step 1 below.
+* steer_send: nearly every SteerCase test raises `ConfigError: no Codex home` - car-adv's `control::steer::request`
+  reads `codex_home(runtime)` (the lane's default home is refused by ops_proxy4b2's seam, as it must be) and its own
+  `latest_status`; the engine's steer_send is made bare (`SteerWorld::bare`). RequestTests' two-thread test then HANGS
+  (the run was stopped after 22 min; kill only your own pids). Needs: an asked `SteerWorld` in worlds.rs (`latest_status`,
+  `latest_started`, `holders`, `held_by_app` of `engine.steer` as patched; the steer through `steer_engine.ipc.steer_turn`
+  with core's guard as usagestop's `guarded`/`Given` gate), a car-adv test seam for `control::steer::latest_status`
+  asked before `codex_home` where the test patched `control.steer.latest_status`, and table rows for control.steer /
+  engine.steer (THROUGH); `registry.problems` stays the reference's (test_advanced_hidden's precedent).
+* fleet: all 66 FleetCase tests error at `runtime._code_of(FLEET_VIEW)` (TypeError: fleet_view is WITHHELD in
+  refused.rs - guarded_homes). Needs an asked FleetView (`code._status`, `code._spawn` as the test set them - its
+  `inline(run)` calls back into car-adv's pass; guarded homes from the test's patched `config.codex_home` /
+  `inuse.home`), and forwarders of engine.fleet's ~20 functions the test calls by name (folder_problem, read_peers,
+  write, shown, stand, waiting, ignored, document, alias_valid, bounded, seen_path, read_seen, remove_old_name,
+  off_note, wrote) plus the private `_linked`, `_thread`, `_read_one`, `_status_now` it patches; control.fleet view/save.
+* capability_pairs: 42 of its tests differ (12 FAIL, 30 ERROR) across WakeBesideAnchor, WakeBesideTheResetCapabilities,
+  AccountBesideResetsAndPause, AnchorBesideAccountSwitch, GoalBesideQueueForOpen, OpenToSendBesideHeadlessRun,
+  OpenToSendBesideQueueForOpen, ParallelBesideMarkerFree - each a pair of capabilities' worlds; the largest of the four.
+* reset_message 19 of 21: the two `broken_look` tests (step 2 below, not done).
+* rows 17 of 19: KindTests.test_the_status_carries_them_under_the_editions_key (`KeyError: 'kinds'`: car-adv's
+  `surfaces::rows` reads its own listed records and LocalSource, never the test's patched `surfaces._listed` /
+  `_source`) and CompactingTests.test_once_compacted_and_continued_it_is_not (0 sends, 1 wanted - not traced).
+* manual_switch 16 of 17: test_the_bridge_command's patched `control.autoswitch._saved` (the test's Profiles) -
+  car-adv's `switch` holds the concrete `profiles::Profiles` of the home (option_invalid). proxy5c rebuilt Profiles over
+  an asked Host on its own branch (5 000+ lines of car-adv); a second Host here would collide at the integration, so
+  this waits for proxy5c's to be merged: then a request-scoped replacement of `saved(paths)` over that Host.
+
+### Step 1: keep_on (`cbd9dad17`, `89df1431d`)
+
+* advserve `arming` method `resender` (car-adv `Arming::resender`), runtime method `send_again` (car-adv
+  `Runtime::send_again`, made `pub`), Python `ArmingProxy.resender` / `Runtime._send_again` (advproxy proxy5f_keepon.py,
+  two lines in runtime.py).
+* **car-adv test seam** `runtime::ask::send_again_replaced(f, body)` (thread-local; the product installs none): `ask`
+  at P7 calls the test's function in `send_again`'s place. A test's `patch.object(runtime, "_send_again", ...)` makes
+  every `ask` carry `send_again_replaced` (proxy5f_keepon.ask_fields); advserve `ops_proxy5f::asking` asks world seam
+  `p5f2_send_again`, which calls the test's mock with {capability: ArmingState} - the mock may call the original back
+  (nested) and change the state between, as the reference's.
+* ReinstallTests stays red: `cli.main(["install", "--edition-from", "standard"])` is car-core-stub's `cmd_install` in a
+  child process with the standard plug only - the reference's `plug.edition_changed` never crosses (ledger row:
+  "integrated host").
+
+### Not done (in order)
+
+1. reset_message: the seam for core's `_record_problem` - planned, not written: car-engine `Engine::
+   record_problem_replaced: Option<RecordProblem>` (None in `new`), asked in plugrecords.rs where `record_problem` is
+   called before the send, `pub fn record_problem_own`; car-harness proxy.rs `sync` sets it from `"record_problem": true`
+   (ask `engine.record_problem` [record, app] -> null | [move, gate, reason], a raise by class) and `call`
+   "record_problem" -> `record_problem_own`; engineproxy.py `Engine._record_problem` (proxy.call), `_sync()` says
+   replaced only when `vars(self)["_record_problem"]` is not this engine's own bound method (the test restores `real`),
+   `_asked` "engine.record_problem". Plus a test that a planted replacement is asked. rust/ gates then apply.
+2. rows (the surfaces readers world), 3. steer_send, 4. fleet, 5. capability_pairs, 6. manual_switch after proxy5c.
+* Gates, mutation checks, check_groundwork, check_rebuild and the re-diff: not run yet this seat.
