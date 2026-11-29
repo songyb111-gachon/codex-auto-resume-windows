@@ -6739,3 +6739,131 @@ now does the same).
   started (msys children are not Windows children). Stop a detached loop by its command line (Win32_Process), and never
   start a second run before the first is gone (this seat's first confirm batch ran beside its second for ten minutes).
 * Write list files for bash with `newline="\n"`: a CRLF line's last word keeps its `\r` (unittest then loads no test).
+
+## Seat ui4: the launcher make_gui places, the tip card's making and live window, the sweep's survivors (branch `car-v0627-ui3`, from ui3 `1cbc0415d`, 2026-11-29)
+
+Writes `build/make_gui.ps1`, `build/edition_audit.py`, `build/rust_edition_audit.py`, `tests/` (test_edition_build.py,
+test_edition_window.py, test_reproducible.py, rustdiff/HostProbe.cs, PlanProbe.cs, planproxy.py, hosttipicon.py, the new
+rustdiff/hostlivetip.py, test_host_tray_tip_messages.py, the new test_host_days_scene.py, rustdiff/surface_ledger.json) and this
+section. No gui/*.cs file changed (the MakeTipCard seam the ui3 row asked for was already in gui/TrayIcon.cs, S6.3e's
+d1ac4d50e, the live icon's `MakeLiveTip`; gui/TrayIcon.cs was edited only for two source mutations and restored from a copy).
+Nothing pushed; no picture made; the one window shown is LiveCardTests' twin's TipCard at the test's own far-off coordinates
+(-31000, ...), SW_SHOWNOACTIVATE, destroyed in its teardown, under gui_lock.sh (the screen witness saw nothing on the screen).
+Every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
+
+### 0. test_advanced_page_standard green on both lanes, unedited
+
+* **build/make_gui.ps1**: the standard run places car-bin's `codex-auto-resume-mcp.exe` from the standard workspace's release
+  build (`rust\target\release`, the bytes rust_release.py and make_release.py pack) at `$Out\codex-auto-resume-mcp.exe`, where
+  v0.6.26's standard run compiled its C# one; the advanced run places none (one launcher for both editions, D18). Missing, it is
+  built as `rust_release.build()` builds it (`. tools/rustflags.sh release && cargo build --release --locked`, two jobs unless
+  CARGO_BUILD_JOBS says otherwise; Git's bash, never the Windows folder's WSL bash.exe). `-RustWorkspace` names a workspace;
+  by default `$Root\rust`, then the current folder's `rust\` (the build tests copy a scratch root of the window's sources alone
+  and run from the worktree), and with neither a line says no launcher was placed (make_release/rust_release refuse a missing
+  launcher themselves). Placed, never compiled: `Build -Name` is still the window's and the host's only.
+* **The edition audit**: with the real Rust launcher, (d) found four advanced literals in it - `address`, `capacity`,
+  `interrupted`, `requires` - every one inside Rust std's own messages ("address in use", "capacity overflow", "operation
+  interrupted", "... requires write or append access"; the page seat's AdvancedWatch/AdvancedPowerTasks/AdvancedReport/
+  AdvancedExamples brought those literals in). rust_edition_audit.py already leaves plain lowercase words out of every Rust
+  binary (`plain_word`); edition_audit.check_executables now applies the same rule to the launcher entry
+  (`RUST_BUILT_EXECUTABLES`), one function for both (`rust_edition_audit.plain_word = audit.plain_word`). The C# window is read
+  for every literal as before.
+* Tests that pinned "no launcher" (v0.6.27 edits, not v0.6.26's): test_edition_build's launcher test (compiles none, places
+  cargo's in a standard block of its own), test_edition_window's standard folder listing, test_reproducible's folder (the
+  placed launcher is rust/target/release's byte for byte).
+* Checks: test_advanced_page_standard (advanced lane, Python core and CODEX_AR_CORE=rust, gui_lock.sh) Ran 2 OK each;
+  test_edition_build 20 OK, test_edition_window 11 OK, test_reproducible 28 OK, test_edition_audit + test_rust_release 62 OK
+  (1 skip, theirs); make_gui standard + advanced twice on a scratch root: the four executables byte-identical, the launcher =
+  rust/target/release's; the launcher deleted, make_gui built it again to the same bytes; from a folder with no workspace, no
+  launcher and rc 0 (scratchpad `car-v0627-ui3-ui4-makegui-check.py`).
+* **For the main session**: the Python test lanes on CI build no Rust, so a make_gui test there builds the standard workspace
+  once per lane (minutes; the tests' make_gui timeout is 900 s). rust.yml builds both workspaces before make_gui already.
+  release.yml's reproducibility step still expects two executables (it found three since the host); it now finds four.
+
+### 1. test_tray_tip_messages: the last three, on the host (row -> host, 17 of 17)
+
+* **First rest** (`ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says`): HostProbe `tip_icon` makes the card
+  through TrayIcon.MakeTipCard (ShowTip's own making; MakeTip is no longer set), answering each making's `days` and whether its
+  `held` was the icon's own PopupHeld (`makings`), and each made card's content as it reads at the end of the run (`contents`:
+  Parts.ToJson, the snapshot, the strings). hosttipicon.HostTipTray hands the test's card class `days` as the host gave it,
+  `held` = `HostHeld` (the reference Tray's `_popup_held` as `__func__`, this icon as `__self__`; called, the host's PopupHeld
+  answers - a new `popup_held` step), `content` = the host's TipContent.
+* **LiveCardTests 2**: HostProbe `popup_live` ops `tip_new`/`tip_do` keep a real TipCard on the held thread (OnScreen true, its
+  own timers); tests/rustdiff/hostlivetip.py's HostLiveTip stands in for `tipcard.TipCard` during the twin's setUp, reads the
+  test's patched `tipcard.tip_screen` at show and hands it as the card's ScreenReader, hands content (with popup.locale_of and
+  fonts._letters, as the core does) and held at each question, and answers hwnd, visible, text, `_plan["size"]`, `_fade`; the
+  original's `_pump` pumps the host's thread (`pump`). The test's own user32 reads the host's window by its handle.
+* Mutation checks (fresh processes, gui_lock.sh; `scratchpad/ui4/mut-*.json`): first rest - tipheld (error: no `__func__`),
+  tipdays, tipcontent (edition dropped); and in gui/TrayIcon.cs itself, ShowTip handing `() => false` for PopupHeld and `!Days`
+  (`src-held`, `src-days`, the file restored); LiveCardTests - tipnoscreen (work one pixel higher) and tipfadeon fail the show
+  test, tipslow (a tenth of the pump) fails the fade test.
+* test_host_tray_tip_messages Ran 17 OK (the 14 earlier twins unchanged on MakeTipCard).
+
+### 2. test_settings_unreadable 3 and test_tray_cards AppWiringTests 8: not routed
+
+Not done (the seat's context went to steps 0, 1 and 3; nothing half-made is left in the tree). What each needs, read from the
+tests and from rust/crates/car-watcher/src/app.rs:
+
+* **test_settings_unreadable WatcherTests 3** drive `codex_auto_resume.app.App` itself: `App(paths, codex_home=, enable_logging=False)`
+  over a scratch home, `refresh_settings(engine)` with a SimpleNamespace engine (`store`, `apply_policy(values, keys)`
+  recorded), `engine(store)` with `backend`/`source` patched (asked: `Built` raised through it), `runtime_homes.Homes(instance).sync`,
+  `instance.settings` read back, and the settings file made unreadable by patching `pathlib.Path.read_text` for its path.
+  car-watcher's App has `refresh_settings` only as the private `WatchWorld` step (app.rs:567, `fn refresh_settings(&mut self,
+  engine: Option<&mut Box<dyn TickEngine>>)`, no answer), so a route needs, in Rust: a car-harness verb that makes App on the
+  scratch paths, answers `refresh_settings` as the Python does (true when a new read was adopted, false when kept), hands the
+  policy it would apply to the test (a stand-in TickEngine that records `apply_policy` and asks the test's engine back), takes
+  "the settings file is unreadable now" as an input (the route checks the test's patched `Path.read_text` on that path before each
+  question - the Rust side reads the file itself, so the patch would not reach it), and reports `settings`; and `engine(store)` as
+  a question whose `backend`/`source` are asked back (Unreadable raised as `settings.Unreadable`). The store is the test's own
+  SQLite file in the scratch state folder, which car-store reads at the same path. In Python: `tests/rustdiff/appproxy.py`
+  installed by shim.py for `codex_auto_resume.app` under CODEX_AR_CORE=rust (engineproxy is the model: engineproxy routes Engine only).
+* **test_tray_cards AppWiringTests 8** need the same App route plus the cards' wiring: the watcher's inbox and `_notifier`,
+  and the icon hosting the card (`App._tray`, the C# icon's MakeCards). The Rust watcher hands cards to the host through
+  car-host's surfaces; a route that asks car-watcher's App for the cards it posts (its inbox) and the C# TrayIcon for the card
+  it hosts (HostProbe `icon_steps` with MakeCards recorded) would hold them. IconHostTests 4 and EntranceTests 2 are window
+  parts (S6.4d's probe), so the row stays pending even with AppWiringTests routed.
+
+### 3. The nine survivors
+
+Six now fail a rule (fresh processes through gui_lock.sh on the shim, `scratchpad/ui4/shim-*.json`; the no-rule pass first):
+test_gui_v0623_days' ordinary icon `flicker` (planproxy: every second IconFrames made has its first pixel one level lighter -
+the only defect two identical makings can show); its flat disc by a twin (tests/test_host_days_scene.py: the original's body
+with brand.scene_frame the host's SurfaceDays.SceneFrame through PlanProbe `scene_frame`; `scenelit` makes the circles a tenth
+less opaque; a second test holds the host's shapes to brand's); test_tray_icon_motion's budget test `budgetzero` (the host's
+budget below any cost: build_icon_frames answers None), SwapTests' first frame and five hundred frames `composefail` (the host
+refusing a frame: the motion falls back to the .ico); test_tray_popup_v064's dark inset model `wellhalf` (the well's coverage
+at half depth, which the test reads row by row; `mask` flipped only the middle element).
+
+Three stay, with the exact reason:
+* test_glyph_coverage's panel stack: the stack is the panel's CSS list with `system-ui` first and Segoe UI after it; the host's
+  only answer is message_face, which takes the first place, and Segoe UI (with its font links) has every character of every
+  catalog, so whatever face the host names - or none - the stack still reaches every character. Only the machine's fonts
+  (the test's own GDI lookup) could fail it; no host answer can.
+* SwapTests' unchanged frame: it counts the Python icon's swaps on its own frame keys (position, head) - equal keys skip the
+  compose; a refused frame (composefail) ends the motion after one swap, which is what it asserts. No host answer reaches it.
+* RightToLeftSubmenuTests' inherited greyed-submenu test: not a ledger test (the ledger counts a class's own methods); its own
+  class's (SubmenuTests) one was killed by ui3's sweep.
+
+Ledger (`tests/rustdiff/surface_ledger.json`): test_tray_tip_messages -> host; test_gui_v0623_days +2 (one routed, one twin),
+test_tray_icon_motion +3 routed, test_tray_popup_v064 +1 routed: **host 66, pending 18, python-only 1, on_host 739** (730
+before). The pending ceiling in tests/test_surface_ledger.py is left at 36 for the integration to lower.
+
+**Checks** (system Python 3.13 through gui_lock.sh; the shim with `CODEX_AR_CORE=rust` for ledger files, none for the twins):
+test_host_tray_tip_messages Ran 17 OK, test_host_days_scene Ran 2 OK; every mutation above failed its target and nothing else it
+was run over; the guard modules test_surface_ledger, test_host_look_scans, test_host_shell, test_host_contract, test_guiscan (and
+test_host_tray_tip_messages again) Ran 59 OK; `rediff_ui_tests.py --reference v0.6.26` (gui_lock.sh, detached; shim asserted):
+**455 ledger tests on the host through the shim pass** (Ran 459 with the askback; 450 before), the ledger and the host twins
+Ran 262 OK (257 before), exit 0; check_groundwork OK; privacy_scan clean on every changed and added file. No Rust or
+advanced/ file changed, so the cargo gates and check_rebuild are the integration's (as ui2's and ui3's). The re-diff command is
+`python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26` (it reads the rows' host_tests and every twin's home).
+AUDIT-v0628: one line (the page seat's test_advanced_page_standard line resolved, and the launcher's std words).
+
+One fix on the way: the first guard run failed test_surface_ledger's "every file that imports the UI has a row" - the twin
+module imported `codex_auto_resume.ui.tray.tipcard` itself; it reaches it through hostlivetip now (twins never import the UI).
+
+### For the next seats
+
+* make_gui now needs the standard workspace's release launcher (or builds it); a test that copies make_gui into a scratch
+  root must run from the worktree root (the fallback) or pass `-RustWorkspace`.
+* HostProbe `tip_icon` makes cards through MakeTipCard only; a twin that wants the MakeTip seam must set it itself.
+* The held thread now keeps tips beside popups (`liveTips`); `tip_do` with `["destroy"]` removes one.
