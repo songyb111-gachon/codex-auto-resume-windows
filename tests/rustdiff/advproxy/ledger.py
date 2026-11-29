@@ -188,6 +188,8 @@ GREEN = {
     # proxy5b: the flake traced - a port difference (the timer's shutdown waited for the read in progress), fixed in
     # car-adv's smtp::TcpWire (a deadline the stream keeps); 10 of 10 ledger runs green after
     "test_advanced_courier_mail_tls_time.py": "proxy5b (car-adv's mail over the asked wire, the time in all the stream's own deadline from the call's start)",
+    # proxy5b: the asked Secrets backend
+    "test_advanced_courier_card.py": "proxy5b (control.courier and courier.keep car-adv's over the asked Secrets backend; start, run and the code asked)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -320,6 +322,8 @@ HANDED_NAMES = {
     # proxy4a2: the reference's exception and record types the forwarders raise and build
     "codex.turns": {"TurnsUnavailable", "Turn"},
     "codex.lineage": {"Child"},
+    # proxy5b: the class a test's Secrets raises, which car-adv's asked backend says back
+    "credentials": {"SecretError"},
 }
 
 

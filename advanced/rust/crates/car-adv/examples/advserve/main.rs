@@ -27,6 +27,7 @@ mod ops_proxy4b;
 mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
+mod ops_proxy5b;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -409,6 +410,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b2" => ops_proxy4b2::call(line),
         "p4b3" => ops_proxy4b3::call(line),
         "p4b4" => ops_proxy4b4::call(line),
+        // seat proxy5b: the asked Secrets backend, the courier's card and keep (ops_proxy5b.rs)
+        "p5b" => ops_proxy5b::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
