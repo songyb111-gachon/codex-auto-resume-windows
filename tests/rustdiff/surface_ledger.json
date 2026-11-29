@@ -2207,13 +2207,15 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "4 of 15 UI tests run on the host (4 routed: S6.4f's plan proxy 1, seat ui5's App route 3); 11 are still on the Python UI (5 drawn, 6 window)",
-   "needs": "S6.4f's plan proxy (tests/rustdiff/planproxy.py) routes what is left by adding an op: the icon's raster frames (build_icon_frames/IconFrames: IconMark.Samples/Pixel), the fonts' faces and candidates (font_faces, font_candidates, message_face: a `lacks` ask-back and Windows' own face), the card's corner_coverage (no C# counterpart found), the popup's and card's pixels as the host draws them (SurfaceRenderServe draw/pixels/card_still) where a test hands a plan to Python's draw; window parts by the probe (S6.4d's route). the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON Seat ui5: AppWiringTests' inbox, notifications-off and theme tests run on car-watcher's App (tests/rustdiff/appproxy.py, car-harness app.*); the other five need what is not the App's settings: the card-or-toast route with the test's presence and a toast it can read (car-watcher notices.rs fixes car-platform's presence and PowerShell's toast: a stand-in seam there; the route already posts the card to car-watcher's inbox, where a Notice conversion would compare it), and _start_tray/_notice_action are the host's and car-watcher api.rs Watcher's (the `surfaces` event, the `notice_action` action), not App's; IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe)",
+   "why": "6 of 15 UI tests run on the host (6 routed: S6.4f's plan proxy 1, seat ui5's App route 3, seat ui6's presence and toast stand-ins 2); 9 are still on the Python UI (3 drawn, 6 window)",
+   "needs": "AppWiringTests' _start_tray, _notice_action and card-button log tests: routed to car-watcher's start_tray (the surfaces event the host builds the icon from) and its card press (surface::activate) through car-harness app.*; IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe: HostProbe.cs over TrayIcon's MakeCards and CardStack)",
    "host_tests": [
     "AppWiringTests.test_a_notification_switched_off_is_neither",
     "AppWiringTests.test_the_watcher_has_one_inbox_and_nothing_is_attached_until_the_icon_hosts_the_card",
     "AppWiringTests.test_the_watcher_takes_up_the_stored_theme_when_it_starts_and_when_it_reloads",
-    "EntranceTests.test_restarting_begins_the_life_at_the_moment_given"
+    "EntranceTests.test_restarting_begins_the_life_at_the_moment_given",
+    "AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast",
+    "AppWiringTests.test_the_setting_off_or_no_icon_is_today_s_toast"
    ],
    "twins": {},
    "no_twin": {},
@@ -3362,7 +3364,7 @@
   "files": 85,
   "tests": 1983,
   "ui_tests": 975,
-  "on_host": 745,
+  "on_host": 747,
   "retired": 6,
   "by_status": {
    "host": 67,

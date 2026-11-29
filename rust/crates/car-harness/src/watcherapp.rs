@@ -22,10 +22,12 @@ use std::time::Duration;
 
 use car_control::host::{Boot, Host, SystemHost};
 use car_machine::json::{Map, Value};
+use car_machine::localclock::{LocalClock, Tm};
 use car_policy::settings::managed::Managed;
 use car_policy::settings::os::Os;
 use car_store::Store;
 use car_store::open::{AdapterError, Windows};
+use car_surface::seam::{NotRun, PowerShell};
 use car_watcher::app::{App, EngineMaker, Start};
 use car_watcher::events::Events;
 use car_watcher::fail::{Failed, Res};
@@ -219,6 +221,101 @@ impl EngineMaker for Maker {
     }
 }
 
+/// The toast's PowerShell as the test has it (seat ui6): `available` is the test's `pwsh.executable() is not None`;
+/// every run is recorded, answered 0 (the exit code the test's own stub answers), and handed back for the proxy to
+/// make on the test's `pwsh.run`.
+struct ToastShell {
+    available: bool,
+    runs: Mutex<Vec<Value>>,
+}
+
+impl ToastShell {
+    fn runs(&self) -> Value {
+        Value::Array(std::mem::take(
+            &mut *self.runs.lock().unwrap_or_else(PoisonError::into_inner),
+        ))
+    }
+}
+
+impl PowerShell for ToastShell {
+    fn available(&self) -> bool {
+        self.available
+    }
+    fn run(&self, script: &str, values: &[(&str, &str)], timeout: Duration) -> Result<i32, NotRun> {
+        let mut named = Map::new();
+        for (name, value) in values {
+            named.insert((*name).into(), Value::from(*value));
+        }
+        self.runs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(Value::Array(vec![
+                Value::from(script),
+                Value::Object(named),
+                Value::Float(timeout.as_secs_f64()),
+            ]));
+        Ok(0)
+    }
+}
+
+/// `notify._local_time` as the test has it (seat ui6): for each moment the proxy asked it about, the hour and minute
+/// it said; every other moment, and every other field, this PC's clock (car-platform's Crt).
+struct TestClock(Vec<(f64, i64, i64)>);
+
+impl TestClock {
+    fn of(times: Option<&Value>) -> Option<Arc<dyn LocalClock + Send + Sync>> {
+        let Some(Value::Array(times)) = times else {
+            return None;
+        };
+        let mut said = Vec::new();
+        for each in times {
+            let Value::Array(pair) = each else { continue };
+            let (Some(when), Some(Value::Str(text))) = (pair.first(), pair.get(1)) else {
+                continue;
+            };
+            let when = match when {
+                Value::Float(x) => *x,
+                Value::Int(int) => int.as_i64().map_or(f64::NAN, |whole| whole as f64),
+                _ => continue,
+            };
+            let digits: String = text
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .filter(|c| c.is_ascii_digit() || *c == ':')
+                .collect();
+            if let Some((hour, minute)) = digits.split_once(':')
+                && let (Ok(hour), Ok(minute)) = (hour.parse(), minute.parse())
+            {
+                said.push((when, hour, minute));
+            }
+        }
+        Some(Arc::new(TestClock(said)))
+    }
+}
+
+impl LocalClock for TestClock {
+    fn localtime(&self, seconds: f64) -> car_machine::pyval::Py<Tm> {
+        let mut tm = car_platform::localclock::Crt.localtime(seconds)?;
+        if let Some((_, hour, minute)) = self.0.iter().find(|(when, _, _)| *when == seconds) {
+            tm.hour = *hour;
+            tm.min = *minute;
+        }
+        Ok(tm)
+    }
+    fn mktime(
+        &self,
+        year: i64,
+        mon: i64,
+        mday: i64,
+        hour: i64,
+        min: i64,
+        sec: i64,
+    ) -> car_machine::pyval::Py<f64> {
+        car_platform::localclock::Crt.mktime(year, mon, mday, hour, min, sec)
+    }
+}
+
 struct Held {
     app: App,
     host: Arc<AppHost>,
@@ -371,11 +468,28 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                 _ => Map::new(),
             };
             let identity = request.get("identity").cloned().unwrap_or(Value::Null);
-            match announce(&event, &detail, &|| identity.clone()) {
-                Ok(shown) => {
+            // Seat ui6: the test's presence and PowerShell in place of this PC's for this one announce.
+            let toasts = Arc::new(ToastShell {
+                available: matches!(request.get("powershell"), Some(Value::Bool(true))),
+                runs: Mutex::new(Vec::new()),
+            });
+            let presence = request.get("presence").cloned().unwrap_or(Value::Null);
+            car_watcher::notices::stand_in(Some(car_watcher::notices::StandIn {
+                presence: Arc::new(move || Ok(presence.clone())),
+                powershell: Arc::clone(&toasts) as Arc<dyn PowerShell + Send + Sync>,
+                clock: TestClock::of(request.get("times")),
+            }));
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                announce(&event, &detail, &|| identity.clone())
+            }));
+            car_watcher::notices::stand_in(None);
+            answer.insert("runs".into(), toasts.runs());
+            match result {
+                Ok(Ok(shown)) => {
                     answer.insert("shown".into(), Value::Bool(shown));
                 }
-                Err(failure) => return failed(&failure),
+                Ok(Err(failure)) => return failed(&failure),
+                Err(_) => return raised("panic"),
             }
         }
         "app.inbox" => {

@@ -55,7 +55,9 @@ def _mutated(name: str) -> bool:
     """CAR_APP_MUTATE (mutation checks only): one rule of what car-watcher answered, broken on the way back.
     `defaults` - a step made while the file could not be read hands back the defaults; `adopt` - every refresh says it adopted; `applied` - the engine
     is handed the stored settings at every refresh; `gate` - the engine is built whatever car-watcher said; `theme` -
-    the host is not told the settings; `shown` - an announce's answer flipped; `attached` - the inbox says attached."""
+    the host is not told the settings; `shown` - an announce's answer flipped; `attached` - the inbox says attached.
+    Seat ui6: `notoast` - the toasts car-watcher raised are not run on the test's PowerShell; `noticekey` - a taken
+    notice loses its key; `absent` - the test's presence says the session is locked; `clock` - the test's times are midnight."""
     return name in os.environ.get("CAR_APP_MUTATE", "").split(",")
 
 
@@ -74,6 +76,7 @@ class _Pipe:
                 (self.folder / "LocalAppData").mkdir()
             environment = dict(os.environ, SystemRoot=str(self.folder / "SystemRoot"),
                                LOCALAPPDATA=str(self.folder / "LocalAppData"), CAR_NO_REAL_ENGINE="1")
+            environment.update(_windows_language())
             self.process = subprocess.Popen([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                             stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT),
                                             env=environment)
@@ -115,6 +118,21 @@ class _Pipe:
                 self.process.kill()
         if self.folder is not None:
             shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _windows_language() -> dict:
+    """Seat ui6: the Windows user's most preferred UI language, as the test's process reads it, handed to the harness as
+    the language override where the test's environment names none. car-watcher here asks no Windows reader yet (it hands
+    every `system` choice an empty list; car-v0627-portfixb's car-platform reader comes with Integration 14), and only
+    the first language counts either way (l10n.from_system), so the override answers as that reader will."""
+    from codex_auto_resume import l10n
+    if (os.environ.get(l10n.ENV_LANG) or "").strip():
+        return {}
+    try:
+        tags = l10n._windows_preferred()
+    except Exception:
+        tags = []
+    return {l10n.ENV_LANG: tags[0]} if tags else {}
 
 
 PIPE = _Pipe()
@@ -199,11 +217,11 @@ def _make(Reference):
             return bool(self._ask("attached")["attached"]) or _mutated("attached")
 
         def take(self) -> list:
-            return list(self._ask("take")["notices"])
+            return [_notice(notifier, each) for each in self._ask("take")["notices"]]
 
         def detach(self) -> list:
             self._handed = None
-            return list(self._ask("detach")["notices"])
+            return [_notice(notifier, each) for each in self._ask("detach")["notices"]]
 
         def post(self, notice) -> bool:
             raise NotImplementedError("a notice of the test's own is not posted to car-watcher's inbox")
@@ -302,10 +320,22 @@ def _make(Reference):
                     identity = source.identity(detail.get("thread_id"))
                 except Exception:
                     identity = None
+                # Seat ui6: the test's presence and PowerShell stand in for this PC's (car-watcher notices.rs
+                # StandIn): what `notifier._presence()` answers as the test has it, and whether `pwsh.executable()`
+                # finds one; each toast car-watcher raised is then run on the test's own `pwsh.run`.
+                from codex_auto_resume import pwsh
+                presence = _presence_of(notifier)
                 answer = self._rust_step("app.announce", event=event, detail=dict(detail),
-                                         identity=_identity(identity))
+                                         identity=_identity(identity), presence=presence,
+                                         powershell=pwsh.executable() is not None, times=_times_of(detail))
                 if "raised" in answer:
                     raise RuntimeError("car-watcher's announce raised %s" % answer["raised"])
+                runs = [] if _mutated("notoast") else list(answer.get("runs", []))
+                for script, values, timeout in runs:
+                    code = pwsh.run(script, dict(values), timeout=timeout)
+                    if code != 0:
+                        raise RuntimeError("the test's PowerShell answered %r where car-watcher's stand-in answered 0"
+                                           % (code,))
                 shown = bool(answer["shown"])
                 return (not shown) if _mutated("shown") else shown
             return announce
@@ -325,3 +355,49 @@ def _identity(identity):
     if fields:
         return {name: getattr(identity, name) for name in fields}
     return {name: value for name, value in vars(identity).items() if not name.startswith("_")}
+
+
+def _frozen(value):
+    """A JSON list as the reference's frozen notice holds it: a tuple, all the way down."""
+    if isinstance(value, list):
+        return tuple(_frozen(each) for each in value)
+    return value
+
+
+def _notice(notifier, value):
+    """A notice car-watcher's inbox handed back (car-surface `Notice::to_value`) as the reference's notifier.Notice
+    (seat ui6): its actions and content tuples of pairs, as `build` freezes them."""
+    fields = dict(value)
+    for name in ("actions", "content"):
+        fields[name] = _frozen(fields.get(name, []))
+    if _mutated("noticekey"):
+        fields["key"] = None
+    return notifier.Notice(**fields)
+
+
+def _presence_of(notifier):
+    """`notifier._presence()` as the test has it (it patches it), read once for the announce: its answers, or None
+    where it raised (the reference's `deliver` reads a raising probe as no answers)."""
+    try:
+        answers = dict(notifier._presence() or {})
+    except Exception:
+        return None
+    if _mutated("absent"):
+        answers["session_locked"] = True
+    return answers
+
+
+def _times_of(detail):
+    """`notify._local_time(when)` as the test has it (it patches it) for every moment the detail names, as
+    [when, text] pairs: car-watcher's notice speaks those hours and minutes (car-harness TestClock)."""
+    from codex_auto_resume import notify
+    said = []
+    for value in dict(detail).values():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            try:
+                said.append([value, str(notify._local_time(value))])
+            except Exception:
+                continue
+    if _mutated("clock"):
+        said = [[when, "00:00"] for when, _text in said]
+    return said

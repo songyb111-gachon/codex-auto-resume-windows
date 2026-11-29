@@ -922,8 +922,8 @@ impl App {
                     );
                 let environ = |name: &str| std::env::var(name).ok();
                 let locale = car_words::interface::language(&environ, &Vec::new);
-                let clock = car_platform::localclock::Crt;
-                let speech = car_surface::speech::Speech::new(locale, &clock);
+                let clock = crate::notices::local_clock();
+                let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
                 let stay = Value::Array(
                     car_policy::settings::notice_kinds::chosen(&values)
                         .into_iter()

@@ -9,18 +9,57 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use car_machine::json::{Map, Value};
+use car_machine::localclock::LocalClock;
 use car_store::Store;
 use car_surface::notice_inbox::Inbox;
 use car_surface::notifier::Notice;
-use car_surface::seam::Raised;
+use car_surface::seam::{PowerShell, Raised};
 
 use crate::app::Probe;
 use crate::events::Events;
 use crate::fail::{Failed, Res};
 use crate::toasts::Toasts;
 
+/// A test's stand-ins for this PC's presence probes and its toast's PowerShell (seat ui6: car-harness's `app.announce`
+/// only). The product never installs one: with none, `presence` and every toast are this PC's own.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct StandIn {
+    /// `notifier._presence()` as the test has it.
+    pub presence: Arc<dyn Fn() -> Result<Value, Raised> + Send + Sync>,
+    /// `pwsh.executable()` and `pwsh.run` as the test has them.
+    pub powershell: Arc<dyn PowerShell + Send + Sync>,
+    /// `notify._local_time` as the test has it (it patches it), where it differs from this PC's clock.
+    pub clock: Option<Arc<dyn LocalClock + Send + Sync>>,
+}
+
+static STAND_IN: Mutex<Option<StandIn>> = Mutex::new(None);
+
+/// Puts `seam` in place of this PC's presence and toast until the next call (None: this PC's own again).
+#[doc(hidden)]
+pub fn stand_in(seam: Option<StandIn>) {
+    *STAND_IN.lock().unwrap_or_else(PoisonError::into_inner) = seam;
+}
+
+fn standing() -> Option<StandIn> {
+    STAND_IN
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// The local clock a notice's words are spoken with (`notify._local_time`): this PC's, or a test's stand-in.
+pub fn local_clock() -> Arc<dyn LocalClock + Send + Sync> {
+    standing()
+        .and_then(|seam| seam.clock)
+        .unwrap_or_else(|| Arc::new(car_platform::localclock::Crt))
+}
+
 /// `notifier._presence()`: `notice_presence.snapshot(notify.aumid())`, each answer an int, a bool or None.
 pub fn presence() -> Result<Value, Raised> {
+    if let Some(seam) = standing() {
+        return (seam.presence)();
+    }
     let found = car_platform::presence::snapshot(Some(car_surface::notify::aumid()));
     let int = |answer: Option<i32>| answer.map_or(Value::Null, |n| Value::from(i64::from(n)));
     let flag = |answer: Option<bool>| answer.map_or(Value::Null, Value::Bool);
@@ -36,6 +75,9 @@ pub fn presence() -> Result<Value, Raised> {
 
 /// `notify.show_content(content, silent)` through this PC's PowerShell.
 fn show(content: &Map, silent: bool) -> car_machine::pyval::Py<bool> {
+    if let Some(seam) = standing() {
+        return car_surface::notify::show_content(seam.powershell.as_ref(), content, silent);
+    }
     let shell = car_surface::seam::SystemPowerShell::system();
     car_surface::notify::show_content(&shell, content, silent)
 }
@@ -121,8 +163,8 @@ impl Route {
         }
         let environ = |name: &str| std::env::var(name).ok();
         let locale = car_words::interface::language(&environ, &Vec::new);
-        let clock = car_platform::localclock::Crt;
-        let speech = car_surface::speech::Speech::new(locale, &clock);
+        let clock = local_clock();
+        let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
         let stay = Value::Array(
             car_policy::settings::notice_kinds::chosen(&values)
                 .into_iter()
