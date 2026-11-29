@@ -305,7 +305,7 @@ RUN_WAITS = {
                                "JobTests, ComposeTests and StalenessTests pass on both lanes alike; MadeTests fails on both "
                                "lanes - all 16 pictures' recorded inputs name a file of this tree that moved since they "
                                "were made (the main session's pictures to remake; never here) - and on the Rust lane the "
-                               "six Korean ones also read advanced-words/advanced-statement in English: car-adv's surfaces "
+                               "five Korean ones also read advanced-words/advanced-statement in English: car-adv's surfaces "
                                "resolve the locale 'system' from advserve's own CODEX_AUTO_RESUME_LANG (std::env), never "
                                "the test process's, which read_answers sets - a proxy world to hand (the test's language "
                                "per request), not a port difference"),
@@ -321,7 +321,12 @@ RUN_WAITS = {
                                        "it with the test's exact call on the lane - `[sys.executable, \"-c\", ...]` with the "
                                        "lane's environment never loads the shim, on the bundled 3.14.10 nor on an installed "
                                        "Python, since only the worker installs it and the child's path holds src and "
-                                       "advanced/src alone; its run_process is the reference's)"),
+                                       "advanced/src alone; its run_process is the reference's). The other one waits for the integrated host too "
+                                       "(proxy5e2): its processes are started by the test's subprocess.Popen and its job failures "
+                                       "are the reference module's _job/_kernel, both in the test process - car-adv starts gh with "
+                                       "car-platform's starter as a std::process::Child, which no process the test started can be, "
+                                       "and a seam that let the test's Popen start car-adv's gh would leave its pipes, its wait and "
+                                       "its time limit in the test process: the reference's own run_process, hollow"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }

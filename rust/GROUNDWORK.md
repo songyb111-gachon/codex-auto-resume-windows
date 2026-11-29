@@ -8181,3 +8181,72 @@ the Stop hook, control/hookplugin.py, engine/hookclaims.py and core's ownreport)
   `side.ask(name, fields)` from any thread; the answers must not call advserve back.
 * The SQLite trace (ops_proxy5e.rs `sqltrace`) can serve any file whose test traces `sqlite3.connect`
   (test_advanced_ledger's BothTablesTests): send `trace=True` with the request and replay `__p5e_traced__`.
+
+## Seat proxy5e2: the advanced proxy, completion part 5 continued - report.flow (branch `car-v0627-proxy5e`, 2026-11-29)
+
+Continues seat proxy5e in its worktree, from `7c62f636f`. **GREEN +1** (test_advanced_report: 108). test_advanced_shots
+and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (below).
+
+### What is built
+
+* **wire.rs** (shared): proxy5a's queue for the asks of car-adv's own threads (`06f185e1e`, taken byte for byte from
+  `car-v0627-proxy5a`), with ONE name added to `beside()`: `compat-report`, report::flow `start`'s job thread (its
+  command's caller waits only until the job takes the mutex). main.rs gets proxy5a's `wire::mark_main()` and the two
+  `wire::serve_workers()` of `handle` (the same lines as proxy5a's, so Integration 15 merges them as one). The job
+  threads' runtime asks (car-adv's `Shared`: policy, states, note, trip, the view) queue and are asked as the test's next
+  request begins or ends - the test's `Flow.wait` polls `job`, so they are answered within 10 ms.
+* **advserve `ops_proxy5e_flow.rs`, advproxy `proxy5e_flow.py`**: `flow.Flow(paths, runner=, find_gh=, mutex=, sleep=,
+  clock=, product_version=, windows=, codex_home=, view=)` builds car-adv's `report::flow::Flow` in advserve (`p5e`
+  `flow.new`); every hand - and every default the reference reads at the time (`time.time()`, `config.version()`, the
+  document module's `windows_version`, `inuse.home(paths)` inside the run's temp tree, the records module's
+  `watcher_view`, the github module's `find_gh`) - is asked on **the flow's own second pipe** (proxy5e_side.py), so a
+  job's gh that holds (MutexTests' gate) and the test's next bridge command cross as the reference's threads do. The
+  home's mutex is car-platform's `KeptMutex`, named by `report::seam::mutex_name` for the test's `Path.home()` (asked
+  once as the flow is made: advserve's own USERPROFILE is the lane's, the test's is reportfixtures'), so the test's HOLDER
+  child makes car-adv busy and its death is told as abandoned. runtime.py `_make` answers `{"flow": session}` for such a
+  code and advserve's maker hands car-adv's runtime a `ReportCode` of that flow (`ops_proxy5e_flow::code_of`), which
+  surfaces' `report()` downcast finds. `job` is car-adv's; `wait` is the reference's loop over it, read here.
+* **The shipped make** (compat_report, `report.make(paths)`: build/advanced_shots.py's seed) is ASKED now (refused.rs):
+  its hands are the same defaults asked of the test's runtime as the world `p5e_flow` (main pipe, queued from the job
+  thread).
+* **gh never runs**: a runner the test handed is asked; the reference's own `run_process` answers as a gh that cannot be
+  started (OSError) - under the proxy no process is started for a flow.
+* **car-adv test seam** (`report::flow::Config.patched`, product `None`): a test's replacement of a reference function
+  the flow calls, asked by name where the flow calls it (`"publish"`), `Some(class)` its raise (StoppedTests'
+  `mock.patch.object(github, "publish", side_effect=KeyError(...))`). `product::worlds::report_config` and advreport's
+  ops_flow hand None.
+* The Side's answers may call advserve back (StoppedTests' `change()` disarms through the runtime from the side
+  thread) where the test's main thread does not hold the pipe across the side's wait: the flow's `wait` polls, so the
+  side's request goes in between.
+
+### What waits (exactly)
+
+* **test_advanced_report**: GREEN; DefinitionTests' `registry.problems` is the reference's, as proxy2 left it for every
+  file (test_advanced_hidden is GREEN with it too) - forwarding it turned six GREEN files red (proxy2). The ledger's
+  static column still names it ("waits for S7.1b registry.problems") until that row changes.
+* **test_advanced_shots** (RUN_WAITS "pictures"): NeedsTests, SeedTests (the shipped report written and checked to the
+  web on car-adv's flow), JobTests, ComposeTests and StalenessTests pass on both lanes alike. MadeTests fails on both
+  lanes: all 16 pictures' recorded inputs name a file of this tree that moved since they were made (the main session's
+  pictures to remake). On the Rust lane five of the Korean pictures (each one drawn with the advanced page) also read advanced-words/advanced-statement in English:
+  car-adv's `surfaces::locale` resolves `system` from advserve's own `CODEX_AUTO_RESUME_LANG` (std::env), never the
+  test process's (read_answers sets it) - a proxy world to hand (the test's language per request, e.g. a pipe field
+  advserve sets for the call), not a port difference. Traced with a dump of both lanes' `advanced-words` for ko
+  (scratchpad `car-v0627-proxy5e2-words.py`): `locale` 'ko' on the reference, 'en' on Rust, argument `{"locale":
+  "system"}`.
+* **test_advanced_report_github** (RUN_WAITS S7.3d), both JobTests for the integrated host:
+  `test_a_process_still_running_when_its_starter_ends_is_ended_with_it` - run as the test runs it on the lane
+  (scratchpad `car-v0627-proxy5e2-childprobe.py`: the worker's shim installed, `[sys.executable, "-c", ...]` with the
+  lane's environment): the child never loads the shim, on the bundled 3.14.10 nor on an installed 3.13 (only the worker
+  installs it; the child's path is src and advanced/src), and its run_process is the reference's.
+  `test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed`: its process is started by the test's
+  `subprocess.Popen` and its job failures are the reference module's `_job`/`_kernel`, all in the test process;
+  car-adv starts gh with car-platform's starter as a `std::process::Child`, which no process the test started can be,
+  and a starter seam that let the test's Popen start car-adv's gh would leave the pipes, the wait and the time limit in
+  the test process - the reference's own run_process, a hollow green. Not built.
+
+### For later seats
+
+* A thread of car-adv's that asks the test while its caller has gone on (a job, a follower) is named in wire.rs
+  `beside()`; its asks are answered at the next request, so the test must be calling advserve (a poll) meanwhile.
+* `ops_proxy5e_flow::Ask` (a closure over a Side or a world) is the pattern for a car-adv object whose many hands are
+  the test's: one Python `_Hands.answer(name, line)` serves both the test's own object and the shipped make's world.
