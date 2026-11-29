@@ -6479,60 +6479,64 @@ reference here; the slow lane and the unadopted rules were the harness's.
 
 ## Seat proxy5j: the advanced proxy, completion part 5 - the five P11-host files (branch `car-v0627-proxy5j`, 2026-11-30)
 
-From `7956e9382` (proxy5f, GREEN 112). Files: hook_claim, ledger, once_more, state, subagent_told_at_send. IN PROGRESS
-(a save point at the weekly limit): nothing of this seat is GREEN yet; every step below builds (release and debug).
+From `7956e9382` (proxy5f, GREEN 112). Files: hook_claim, ledger, once_more, state, subagent_told_at_send. Reference:
+the v0.6.26 tag's advanced tests on the bundled 3.14.10, under proxy4a2's lane guard. GREEN after this seat: **115 of
+281** (+3: subagent_told_at_send, once_more, state); ledger 28 of 29 (S4.2's engine proxy), hook_claim 15 of 15 but not
+green (the reference's engine.hookclaims).
 
-### Traced at the start (Rust lane, bundled 3.14.10, release advserve of 7956e9382)
+### Traced at the start (Rust lane, release advserve of 7956e9382)
 
 * subagent_told_at_send 0 of 1: `runtime.ledger.claim = holding_once` never asked (car-adv's Runtime::claim asks its own).
 * once_more 13 of 14: OnlyOnceTests' `code.schedule` of once_more_when_unsure not forwarded; its ledger claims passed
   only because `runtime.ledger` was the REFERENCE's ClaimLedger over the state proxy (hollow).
-* state 63 of 63 - but AttachTests/RecordTests passed on the REFERENCE's attach/claim_record (StateProxy ran a
-  connection-first call as "the test's arrangement"): hollow, not green.
-* ledger 24 of 29: BothTablesTests' trace test (no ATTACH on core's connection: P11 ran on advserve's own connection to
-  the file), NothingOnTests (the file not attached to core's connection), SpendTests' ledger_that_breaks
-  (`patch.object(runtime.ledger, "claim", side_effect=...)` never asked), SpendTests' held_claim
-  (`engine.presend_problem = lambda` on core's ENGINE PROXY - S4.2's tests/rustdiff/engineproxy.py + car-harness
-  proxy.rs have no asked presend look; the same gap as reset_message's `_record_problem`), SubmissionUnknownTests'
-  write_failed (`state.move = move`, a function that raises once, never asked by car-adv's Arming).
-* hook_claim 14 of 15: `code.gate` of stop_hook_continuation not forwarded; and its six ClaimTests/CoreHoldsTests drive
-  the REFERENCE's engine.hookclaims (table WAITS, S7.3c) - green on that would be hollow. Forwarding it needs asked
-  seams for control.managed_policy, quiet.quiet_until and ledger.held_by_records (OwnPacedTests patches it), and a
-  reverse-asked connection for the test's recording function that calls the reference's held_by_records.
+* state 63 of 63 - but AttachTests/RecordTests passed on the REFERENCE's attach/claim_record (StateProxy ran every
+  connection-first call as "the test's arrangement"): hollow.
+* ledger 24 of 29: the trace test (no ATTACH on core's connection: proxy3's P11 ran on advserve's own connection to the
+  file), NothingOnTests (the file never attached to core's connection), ledger_that_breaks (`patch.object(runtime.ledger,
+  "claim", side_effect=...)` never asked), held_claim (`engine.presend_problem = lambda` on core's ENGINE proxy), and
+  SubmissionUnknownTests' write_failed (`state.move = move`, a function that raises once, never asked by car-adv).
+* hook_claim 14 of 15: `code.gate` of stop_hook_continuation not forwarded.
 
-### Done so far (built, not yet proved green)
+### Step 1: the test's own connection, asked statement by statement
 
-* **car-adv test seam `state::sql::run_elsewhere` / `Elsewhere` / `Ran` / `sql::autocommit`**: every statement car-adv's
-  sql helpers run on a connection whose handle is registered is run by the Elsewhere instead (exec/insert/all/tuples;
-  records.rs's `is_autocommit` now `sql::autocommit`). The product registers none.
-* **car-adv test seam `runtime::claim::with_replaced_claim` / `ReplacedClaim`**: Runtime::claim asks a replaced ledger
-  claim in its own ledger's place. The product installs none.
-* **car-adv test seam `runtime::faults::install_replaced` / `Faults::replace`**: Faulted::move_to asks a state `move`
-  a test replaced with a function (keywords by the reference's names, None ones left out). Not yet wired in advserve.
-* advserve `ops_proxy5j.rs` (call `p5j`, `owner` = the runtime/state session, `session` = the asked connection):
-  `runtime.claim`, `ledger.claim`, `ledger.record`, `state.on` (attach, claim_record, record_spend, claim_time,
-  counts) on an in-memory stand-in whose statements are asked (`{"ask": "sql"}`, `sql_autocommit`, `ledger_claim`).
-* advproxy `proxy5j_ledger.py`: `Asked` (the test's connection as a pipe session; sqlite3 classes raised back as
-  sqlite3's), `claim` (runtime.py's Runtime.claim now calls it - the proxy3 file route of claim.rs is no longer used by
-  it), `LedgerProxy` (runtime.ledger), `state_on` (StateProxy's connection-first calls); HOOKS for once_more's schedule
-  and the Stop hook's gate added to proxy5f_codes.HOOKS from this module. A trace of the asked statements under
-  P5J_TRACE=<file> (temporary, to take out before the last commit).
+* **car-adv test seam `state::sql::run_elsewhere` (`Elsewhere`, `Ran`, `sql::autocommit`)**: every statement car-adv's
+  sql helpers (exec, insert, all, tuples - every SQL of the ledger and the state goes through them) run on a connection
+  whose SQLite handle is registered is run by the Elsewhere instead; records.rs's one `is_autocommit()` is
+  `sql::autocommit`. The product registers none.
+* advserve `ops_proxy5j.rs` (call `p5j`; `owner` the runtime's or state's session, `session` the asked connection's): an
+  in-memory stand-in whose statements are asked (`{"ask": "sql"}`: statement and parameters as car-adv binds them;
+  columns, rows, rows changed, last rowid, or sqlite3's class back - IntegrityError a constraint, ProgrammingError a
+  binding, any other OperationalError, as `errors::sqlite_class` reads them; `sql_autocommit` is the reference's
+  `getattr(connection, "in_transaction", True) is False`). Methods: `runtime.claim` (P11), `ledger.claim`,
+  `ledger.record`, `state.on` (attach, claim_record, record_spend, claim_time, counts).
+* advproxy `proxy5j_ledger.py`: `Asked` (the test's connection as a pipe session of its own; core's `_Rows` - rows read
+  out whole, no cursor - name their columns by sqlite3.Row's keys), `claim` (runtime.py's `Runtime.claim` now: P11 on the
+  claim's own connection, under core's authorizer and savepoint, committed or taken back with core's claim - proxy3's
+  file route in claim.rs is no longer reached), `LedgerProxy` (runtime.ledger; the reference's static helpers kept),
+  `state_on` (StateProxy's connection-first calls of ON_CONNECTION; any other stays the reference's fixture writer).
+* Differs by construction (kept, said here): a write's `changes` on core's `_Rows` is 0 (it has no rowcount; nothing of
+  car-adv's ledger reads it); sqlite3's DatabaseError (core's authorizer's refusal) comes back as OperationalError.
 
-### Where it stands (the next step)
+### Step 2: what a test replaces
 
-* First run on the asked route: subagent_told and once_more's sends went RED (the claim always holds). The trace shows
-  only `PRAGMA database_list` asked, once per claim, and nothing after it: car-adv's `attach` reads the answer and does
-  not go on - the likely cause is the rows' shape (`PRAGMA database_list` rows through `sql::tuples` take `row[1]`;
-  check the answer's rows, and whether `self.open`/`opened(.., false)` in AdvancedState::attach returns early because
-  the runtime's state file is not open yet - the reference's `_open(create=False)`). Trace with P5J_TRACE and
-  CODEX_AR_ADVSERVE_STDERR, fix, then run the five files, then every P11 GREEN file of proxy3 (go_on_series,
-  prompt_command_line, self_check_handed, empty_response_own, usagestop_hold_ends, usagestop_carry_other_window,
-  admission, prompt_queue, prompt_edit, queue_held, go_on_window, prompt_clear) and the files whose tests call
-  `state.record_spend(connection, ...)` (analytics, arming, capability_pairs, goal, goal_verified_resets, keep_on,
-  marker_free, schema_v8, state_options, state_v4) - they now reach car-adv's on the asked connection.
-* Then: wire `state.move` replaced (a line in StateProxy.__setattr__ -> p5j `state.replaced`, advserve installs the
-  asker once in `main`, asking `{"ask": "p5j_move"}` of the current session; one line in Runtime.answer for p5j asks).
-* hook_claim: forward engine.hookclaims (above) or leave it in RUN_WAITS with that reason. ledger's held_claim test
-  waits for an asked presend look in core's engine proxy (S4.2).
-* Scratch runner: `C:/Users/songy/AppData/Local/Temp/claude/5f5ef43e7a2f824d/de5767de-1e6c-40ef-8e47-b4f53e4235b4/scratchpad/car-v0627-proxy5j-lane.py rust|python|rustdebug <files>`
-  (one lane with the worker's output). Builds: release advserve ~13 min (CARGO_INCREMENTAL=0), debug ~9 min.
+* **car-adv test seam `runtime::claim::with_replaced_claim` (`ReplacedClaim`)**: Runtime::claim asks a replaced ledger
+  claim in its own ledger's place (`{"ask": "ledger_claim"}`: record, now, acted {capability: words}, verified,
+  unvouched - the test's function called as the reference's Runtime.claim calls its ledger; its original is car-adv's
+  LedgerProxy.claim, a nested call). A raise comes back by class (HOLD where the claim carries an answer, else raised).
+* **car-adv test seam `runtime::faults::install_replaced` + `Faults::replace`**: Faulted::move_to asks a state `move` a
+  test replaced with a function (`{"ask": "p5j_replaced"}` of the request's runtime, the reference's keywords, None ones
+  left out); its tuple is the move's, StaleGeneration Stale, any other raise a refusal of the state. advserve installs it
+  once (`ops_proxy5j::install`); StateProxy's __setattr__/__delattr__ tell it (one line each), Runtime.answer one line.
+* proxy5f_codes.HOOKS learns once_more_when_unsure's `schedule` and stop_hook_continuation's `gate` (from proxy5j_ledger).
+
+### What still waits (each row in ledger.py says it)
+
+* ledger (28 of 29, RUN_WAITS "S4.2 proxy"): SpendTests' held_claim sets `engine.presend_problem = lambda` on core's
+  engine; car-engine's pre-send look through engineproxy.py/car-harness proxy.rs asks no replaced look - the same gap as
+  reset_message's `_record_problem`: core's engine proxy needs an asked pre-send look.
+* hook_claim (15 of 15, RUN_WAITS "S7.3c"): the six ClaimTests/CoreHoldsTests drive the reference's engine.hookclaims.
+  Forward it to car-adv's engine::hookclaims with asked seams for control.managed_policy and quiet.quiet_until, a replaced
+  ledger.held_by_records (OwnPacedTests' recording function calls the reference's on the hook's own connection: a
+  reverse-asked connection advserve serves), and spent_on on the test's connection (step 1's route).
+
+### Checks: pending (proved so far on the debug advserve only: the five files run on the Rust lane alone)

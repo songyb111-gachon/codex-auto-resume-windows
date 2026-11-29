@@ -199,19 +199,23 @@ GREEN = {
     "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
     "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
+    # proxy5j: car-adv's ledger and state on the test's own connection, asked statement by statement (proxy5j_ledger)
+    "test_advanced_subagent_told_at_send.py": "proxy5j (a replaced runtime.ledger.claim asked by car-adv's Runtime::claim: runtime::claim::with_replaced_claim; P11 on core's own connection)",
+    "test_advanced_once_more.py": "proxy5j (runtime.ledger car-adv's ClaimLedger on the test's connection: state::sql::run_elsewhere; once_more's schedule asked: proxy5f_codes.HOOKS)",
+    "test_advanced_state.py": "proxy5j (attach and claim_record car-adv's on the test's own connection: state::sql::run_elsewhere, sql::autocommit)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
+    # proxy5j: the P11-host files that are not green
+    "test_advanced_ledger.py": ("S4.2 proxy", "28 of 29 equal (proxy5j: P11 on core's own connection, the replaced ledger claim, a state move replaced with a function all asked); SpendTests.test_a_held_claim_spends_nothing_and_a_released_claim_gives_nothing_back sets `engine.presend_problem = lambda ...` on core's engine - car-engine's pre-send look through tests/rustdiff/engineproxy.py and car-harness proxy.rs, which ask no replaced look (the send goes)"),
+    "test_advanced_hook_claim.py": ("S7.3c", "15 of 15 pass (proxy5j: P11 on core's connection, the Stop hook's gate asked), but NOT green: the six ClaimTests/CoreHoldsTests drive the reference's engine.hookclaims (table WAITS). Forwarding it to car-adv's engine::hookclaims needs asked seams for control.managed_policy and quiet.quiet_until (CoreHoldsTests patch them), for ledger.held_by_records (OwnPacedTests replaces it with a recording function that calls the reference's on the hook's connection: a reverse-asked connection), and spent_on on the test's connection (proxy5j's asked route)"),
     # proxy5f: reset_message's session and gate through the proxy (19 of 21 equal)
     "test_advanced_reset_message.py": ("S4.2 proxy", "19 of 21 equal (proxy5f); SendTests' two broken_look tests replace core's private `Engine._record_problem` on the harness's engine - car-engine's pre-send look through tests/rustdiff/engineproxy.py, which has no such seam (AttributeError on the Rust lane)"),
     "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
                                               "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
                                               "recorded_has_passed differs - trace it against the reference"),
-    "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
-    "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
-    "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
     "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
@@ -232,9 +236,6 @@ RUN_WAITS = {
     "test_advanced_autoswitch_delete_pending.py": ("S7.2b", "reaches no advserve call: codex.swap and profiles' own "
                                                    "functions wait for their rows"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
-    "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
-                                               "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
-                                               "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
     "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
                                      "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
                                      "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
@@ -246,9 +247,6 @@ RUN_WAITS = {
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
     # proxy4a's --run (bundled 3.14.10)
-    "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
-                                   "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
-                                   "file to the test's own connection (`state.attach`), which advserve cannot hold"),
     "test_advanced_window_anchor_state.py": ("S7.2e2", "4 of 8 equal through window_anchor's asked world (proxy4a); "
                                              "BusyStateTests patch runtime.state's stamped/stamp/unstamp to raise "
                                              "(car-adv's code reads its own Scoped, not the proxy's methods: `faults` "

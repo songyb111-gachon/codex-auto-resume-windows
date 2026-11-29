@@ -246,7 +246,7 @@ MODULES = {
     'images': _row('S7.1', forwards={'kind': 'proxy4b_cards.images_kind'},
         note="proxy4b: `kind` is car-adv's (advserve `p4b`); the copies' own functions are reached through car-adv's prompts; the constants are data"),
     'ledger': _row('S7.1a', THROUGH,
-        note="`Runtime.ledger` is the reference's ClaimLedger over the forwarded state; P11 (`claim`) runs on core's own connection and is not forwarded"),
+        note="proxy5j: `Runtime.ledger` is car-adv's ClaimLedger (proxy5j_ledger.LedgerProxy) and P11 (`Runtime.claim`) car-adv's, both on the connection handed, asked statement by statement; the module's own functions are the reference's"),
     'measure': _row('S7.4', forwards={'run': 'proxy4b2_measure.measure_run'},
         note="proxy4b2: `run` is car-adv's (advserve `p4b2`), every hand, session, clock and sleep asked of the test; complete and the private helpers stay the reference's"),
     'measured': _row('S7.1b', DATA,
