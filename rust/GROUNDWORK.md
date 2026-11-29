@@ -6597,3 +6597,15 @@ were not forwarded); paced_expiry 2/4, open_target 15/21, reset_credit 18/22, re
   CoreGuardTests observe-only test passes with the guard fix, the administrator's-disable one still differs (proxy5h's).
 * Port difference noted, not changed: car-adv's `continued::handed` reads a missing thread_id/ordinal as None where the
   reference raises KeyError (no product row lacks them).
+
+### Seat proxy5i: the mutation checks (after the handback; scratchpad `car-v0627-proxy5i-mutate.py`, debug advserve)
+
+* Baseline (unmutated debug build): ceilings_raised, empty_response, limits_v0623, open_target, reset_credit, retry_route
+  GREEN. I1 retries fits (openai_base_url) -> retry_route NOT GREEN; I2 LOOK_SECONDS ignored -> retry_route NOT GREEN;
+  I4 handed's ordinal lost -> empty_response NOT GREEN; I5 next_slot past its occurrences -> limits_v0623 NOT GREEN;
+  I6 hourly_bound one higher -> ceilings_raised NOT GREEN; I7 EARLY_FOR ignored -> reset_credit NOT GREEN; I8
+  not_taken releases nothing -> reset_credit NOT GREEN.
+* **I3 not caught**: opentarget.rs's idle comparison removed (`idle.is_none() || ...` only) left test_advanced_open_target
+  GREEN. Not traced: RuleTests' idle test either reaches that rule elsewhere or the asked idle world never decides it -
+  the next seat traces it before calling open_target's GREEN proved for the idle rule. 7 of 8 caught; sources restored
+  (git status clean), the debug build rebuilt (rc=0).
