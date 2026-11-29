@@ -206,6 +206,7 @@ GREEN = {
     "test_advanced_usagestop.py": "proxy5h (core's errand guard entered through car-harness's store - Observe only and an administrator's disable hold the stop and the start; engineproxy errand_held)",
     "test_advanced_window_anchor_retry.py": "proxy5h (a state method and WindowAnchor's _stamp replaced by the test reach car-adv: test seams state::asked, capabilities::replaced)",
     # seat proxy5h2
+    "test_advanced_parallel.py": "proxy5h2 (P12's pooled sends: car-harness's backend hands car-engine a worker send and its engine a store opener, each worker's asks answered on a Python thread of its own - workers.rs, engineworkers.py)",
     "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the owner 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
 }
 
@@ -282,10 +283,6 @@ RUN_WAITS = {
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
     # seat proxy5h's traces (debug advserve, bundled 3.14.10)
-    "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal; PaidTests: car-harness's AskBackend hands no worker send "
-                                  "(car-engine pools only then: delivery.rs `pooled`), so CONCURRENCY is never carried - "
-                                  "portfixa's a5 is car-engine's real Transport and does not close it; a worker send "
-                                  "over the one-threaded pipe waits for car-harness"),
     "test_advanced_analytics.py": ("S7.2e2", "6 of 23 equal (proxy5h; the row said 17 from `differ[:6]`): every "
                                    "AnalyticsCase test errors at `_code_of(USAGE_ANALYTICS)` - usage_analytics is "
                                    "WITHHELD; its refusing and asked world is seat proxy5g's (UsageAnalytics)"),

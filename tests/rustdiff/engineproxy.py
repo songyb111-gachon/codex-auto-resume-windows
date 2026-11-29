@@ -77,6 +77,8 @@ class _Pipe:
     def __init__(self):
         self.lock, self.process, self.next_session, self.next_id, self.depth = threading.RLock(), None, 0, 0, 0
         self.gone = []
+        # seat proxy5h2: P12's workers write beside the tick (one line at a time), each engine by its session
+        self.write_lock, self.engines, self.workers = threading.Lock(), weakref.WeakValueDictionary(), {}
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
@@ -91,8 +93,9 @@ class _Pipe:
 
     def write(self, message):
         process = self.start()
-        process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
-        process.stdin.flush()
+        with self.write_lock:
+            process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
+            process.stdin.flush()
 
     def read(self):
         line = self.process.stdout.readline()
@@ -120,6 +123,19 @@ class _Pipe:
 
 
 PIPE = _Pipe()
+
+
+def _workers():
+    """engineworkers.py (seat proxy5h2), loaded by path once, as shim.py loads this module."""
+    found = sys.modules.get("rustdiff_engineworkers")
+    if found is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rustdiff_engineworkers",
+                                                      Path(__file__).resolve().with_name("engineworkers.py"))
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["rustdiff_engineworkers"] = found
+        spec.loader.exec_module(found)
+    return found
 
 
 class _Exited(RuntimeError):
@@ -199,6 +215,7 @@ class Engine:
         self.detection_failed, self.handed_waits = None, {}
         set_(self, "options", {})
         set_(self, "_session", PIPE.session())
+        PIPE.engines[self._session] = self
         weakref.finalize(self, PIPE.let_go, self._session)
         given = dict(options or {})
         set_(self, "_plug_objects", {})
@@ -217,6 +234,10 @@ class Engine:
         """Read car-harness until a reply or a callback's answer, answering every question it asks meanwhile."""
         while True:
             message = PIPE.read()
+            if "worker" in message:
+                # seat proxy5h2: a P12 worker's ask, answered on that worker's own thread (engineworkers.py)
+                _workers().route(sys.modules[__name__], PIPE, message)
+                continue
             if "ask" in message:
                 PIPE.write(self._answer(message["ask"], message.get("args") or []))
                 continue
@@ -251,7 +272,7 @@ class Engine:
 
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
-                "home_key": self.home_key}
+                "home_key": self.home_key, "open_store": self.open_store is not None}
 
     def _mirror(self, state):
         if not isinstance(state, dict):

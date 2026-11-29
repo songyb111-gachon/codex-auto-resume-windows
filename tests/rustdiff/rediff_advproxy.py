@@ -58,7 +58,10 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py",
+         # seat proxy5h2: P12's pool the engine proxy's workers send through (diffs_engine_pool.py)
+         "src/codex_auto_resume/engine/launches.py", "src/codex_auto_resume/engine/delivery.py",
+         "src/codex_auto_resume/engine/dispatch.py"]
 
 
 def main(argv=None) -> int:

@@ -22,6 +22,7 @@ pub mod registry;
 pub mod store;
 pub mod surface;
 pub mod watcher;
+pub mod workers;
 
 use car_machine::json::{Map, Value};
 

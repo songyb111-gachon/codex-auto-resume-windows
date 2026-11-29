@@ -107,8 +107,8 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
 }
 
 fn serve() -> i32 {
-    let mut stdout = std::io::stdout().lock();
-    // One line at a time, stdin locked only while a line is read: an engine step asks back on the same pipe.
+    // One line at a time: an engine step asks back on the same pipe, and a P12 worker writes its own asks beside the
+    // tick thread's (seat proxy5h2), so stdout is locked for one reply at a time, never across the loop.
     while let Some(line) = car_harness::engine::read_line() {
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
@@ -145,6 +145,7 @@ fn serve() -> i32 {
         let text = to_string(&envelope, &Options::wire())
             .or_else(|_| to_string(&envelope, &Options::new()))
             .unwrap_or_else(|_| "{\"id\": null, \"reply\": {\"ok\": false}}".into());
+        let mut stdout = std::io::stdout().lock();
         if writeln!(stdout, "{text}")
             .and_then(|_| stdout.flush())
             .is_err()

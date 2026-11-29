@@ -21,7 +21,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,6 +57,16 @@ fn class(name: &str) -> &'static str {
     }
 }
 
+/// [`class`], for the P12 workers' answers (`workers.rs`).
+pub(crate) fn class_word(name: &str) -> &'static str {
+    class(name)
+}
+
+/// One line on stdout, for a P12 worker's ask (`workers.rs`): under stdout's lock, beside the tick thread's lines.
+pub(crate) fn write_worker_line(value: &Value) -> Py<()> {
+    write_line(value)
+}
+
 fn write_line(value: &Value) -> Py<()> {
     let text = to_string(value, &car_machine::json::Options::wire())
         .or_else(|_| to_string(value, &car_machine::json::Options::new()))
@@ -71,14 +81,10 @@ fn write_line(value: &Value) -> Py<()> {
 /// first one's send waits): it is answered here, nested, and the wait goes on.
 fn read_value() -> Py<Map> {
     loop {
-        let mut line = String::new();
-        let read = std::io::stdin()
-            .lock()
-            .read_line(&mut line)
-            .map_err(|_| "OSError")?;
-        if read == 0 {
+        // every line but a P12 worker's answer (seat proxy5h2: one reader of stdin, `workers.rs`)
+        let Some(line) = crate::workers::next_line() else {
             return Err("OSError");
-        }
+        };
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
             continue;
@@ -833,6 +839,11 @@ impl Backend for AskBackend {
             Err(raised) => Some(Err(raised)),
         }
     }
+    /// P12 (seat proxy5h2): the test's backend's send from a worker of car-engine's pool, asked on that worker's own
+    /// Python thread with the worker's own store's launch guard (`workers.rs`), as the reference's workers send.
+    fn worker_send(&self) -> Option<car_engine::seam::WorkerSend> {
+        Some(crate::workers::send())
+    }
 }
 
 // ------------------------------------------------------------------ the words for this time, the local clock
@@ -1021,6 +1032,14 @@ fn options_map(options: &Options) -> Value {
 }
 
 fn open(request: &Map) -> Engine {
+    let mut engine = made(request);
+    // P12 (seat proxy5h2): what opens a worker's store - the test's `engine.open_store()`, asked of the Python side
+    // while `sync` says the engine has one (`open_store`)
+    engine.set_opener(crate::workers::opener(session_of(request)));
+    engine
+}
+
+fn made(request: &Map) -> Engine {
     let options = match request.get("options") {
         Some(Value::Object(options)) => options.clone(),
         _ => Map::new(),
@@ -1093,6 +1112,10 @@ fn sync(engine: &mut Engine, given: &Map) {
     }
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
+    }
+    // seat proxy5h2: whether the test's engine has an `open_store` (P12's workers), as the reference reads it each tick
+    if let Some(value) = given.get("open_store") {
+        engine.open_store = truthy(value);
     }
     if let Some(value) = given.get("once_words") {
         // As `Engine::new` holds what it is handed: a panic inside is the exception at that call (caught.rs).
