@@ -191,7 +191,7 @@ class EditionLeftProofs(unittest.TestCase):
         return done
 
     def test_the_note_the_core_used_to_write_makes_the_reinstall_start_every_capability_off(self):
-        """What an advanced uninstall left before this seat (`standard\r\n`): the installer enters the edition from the
+        r"""What an advanced uninstall left before this seat (`standard\r\n`): the installer enters the edition from the
         standard one, as it does where no note was written (an uninstall by an older version)."""
         self.reinstalled_over(b"standard\r\n")
         self.assertEqual(self.setup_calls()[-1], "setup --edition-from standard", self.setup_calls())
