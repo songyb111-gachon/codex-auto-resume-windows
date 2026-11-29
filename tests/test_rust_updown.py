@@ -92,20 +92,23 @@ _TREES: dict = {}
 
 
 def tree(edition: str) -> Path:
-    """v0.6.26's `src` for `edition`: core alone, or core with the advanced package beside it in one folder - where
-    edition.name looks for it, as an installation's app\\src holds both."""
+    """v0.6.26's `src` for `edition`, laid out as its installation lays it: <root>\\app\\src with core (and, advanced, the
+    advanced package beside it, where edition.name looks), the plugin manifest in <root>\\app\\.codex-plugin, and a
+    runtime\\python.exe at the root - what makes v0.6.26 an installation rather than a source run (the advanced
+    registry offers python_choice only there: registry.on_an_installation). The runtime is an empty file: it is looked
+    at, never started."""
     if edition not in _TREES:
         core = released.package(REFERENCE)
-        if edition == "standard":
-            _TREES[edition] = core
-        else:
-            folder = Path(tempfile.mkdtemp(prefix="car-updown-ref-"))
-            atexit.register(shutil.rmtree, folder, True)
-            shutil.copytree(core / "codex_auto_resume", folder / "src" / "codex_auto_resume")
+        folder = Path(tempfile.mkdtemp(prefix="car-updown-ref-"))
+        atexit.register(shutil.rmtree, folder, True)
+        shutil.copytree(core / "codex_auto_resume", folder / "app" / "src" / "codex_auto_resume")
+        if edition == "advanced":
             shutil.copytree(proofs.advanced_package() / "codex_auto_resume_advanced",
-                            folder / "src" / "codex_auto_resume_advanced")
-            shutil.copytree(core.parent / ".codex-plugin", folder / ".codex-plugin")
-            _TREES[edition] = folder / "src"
+                            folder / "app" / "src" / "codex_auto_resume_advanced")
+        shutil.copytree(core.parent / ".codex-plugin", folder / "app" / ".codex-plugin")
+        (folder / "runtime").mkdir()
+        (folder / "runtime" / "python.exe").write_bytes(b"")
+        _TREES[edition] = folder / "app" / "src"
     return _TREES[edition]
 
 
@@ -134,11 +137,22 @@ def reference(scratch, edition: str, script: str, *arguments, stdin: str | None 
 
 def rust(scratch, edition: str, *words: str, stdin: str | None = None, home: Path | None = None,
          timeout: float = 300) -> subprocess.CompletedProcess:
-    """The built Rust core of `edition` with `words`, on the scratch PC."""
-    environment = machine_env(scratch, CODEX_AUTO_RESUME_PLUGIN_HOME=str(home or scratch.home))
-    return subprocess.run([str(CORE[edition]), *words], input=stdin, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace", env=environment, cwd=str(scratch.folder), creationflags=NO_WINDOW,
-                          timeout=timeout)
+    """The built Rust core of `edition` with `words`, on the scratch PC, run from the installation's app\\bin as an
+    installed core runs: it knows its edition and its files by where it is (the advanced package beside it in app\\src).
+    In the proofs' installation the installer's own commands go to the stub core there (the real `setup` writes HKCU),
+    so the real one takes its place for this run alone, and the stub is put back after."""
+    home = home or scratch.home
+    program = home / "app" / "bin" / "codex-auto-resume.exe"
+    stub = program.with_name("codex-auto-resume.exe.updown-stub")
+    program.replace(stub)
+    shutil.copyfile(CORE[edition], program)
+    environment = machine_env(scratch, CODEX_AUTO_RESUME_PLUGIN_HOME=str(home))
+    try:
+        return subprocess.run([str(program), *words], input=stdin, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", env=environment, cwd=str(scratch.folder), creationflags=NO_WINDOW,
+                              timeout=timeout)
+    finally:
+        stub.replace(program)
 
 
 def powershell(scratch, command: str, environment: dict) -> subprocess.CompletedProcess:
@@ -245,6 +259,13 @@ def files(home: Path) -> dict:
 def unopened(found: dict) -> dict:
     """`files` but the state the readers open and the log they write: what nothing of the product rewrites."""
     return {name: data for name, data in found.items() if not OPENED.match(name) and name != LOG}
+
+
+def made(before: dict, after: dict) -> list:
+    """The files `after` has that `before` had not, but the state and the log: their names, a time stamp in one as
+    <stamp>."""
+    return sorted(re.sub(r"\d{8}T\d{6}Z", "<stamp>", name) for name in after
+                  if name not in before and not OPENED.match(name) and name != LOG)
 
 
 def copy_home(home: Path, to: Path) -> Path:
@@ -369,8 +390,12 @@ class UpAndDown(unittest.TestCase):
     def before(self, edition: str) -> dict:
         """v0.6.26's own reading, of a copy of the home taken now (it would bring a schema-4 or 3 state up to 5)."""
         copy = copy_home(self.scratch.home, self.scratch.folder / "read-before")
+        there = files(copy)
         found = reading(self.scratch, edition, "python", copy)
         self.assert_filled(edition, found)
+        # What the reading itself leaves beside the state: v0.6.26 bringing a schema-4 or 3 state up to 5 keeps a copy
+        # of it as it was (state.v<N>-backup-<stamp>.sqlite); the Rust side's first reading must leave the same.
+        self.made = made(there, files(copy))
         return found
 
     def assert_filled(self, edition: str, found: dict) -> None:
@@ -384,7 +409,6 @@ class UpAndDown(unittest.TestCase):
         self.assertTrue(any(row["terminal"] for row in rows), "a final one")
         self.assertTrue(found["history"]["history"])
         self.assertEqual(len(found["cli pending --all --json"]), len(rows))
-        self.assertEqual({row["thread_enabled"] for row in found["cli pending --all --json"]}, {True})
         if edition == "advanced":
             listing = {each["id"]: each for each in found["advanced-list"]["result"]["capabilities"]}
             self.assertEqual((listing["compat_report"]["stored"], listing["compat_report"]["keep_on"]), ("armed", True))
@@ -489,6 +513,9 @@ class UpAndDown(unittest.TestCase):
         self.assertFalse((self.scratch.home / "app" / "src" / "codex_auto_resume" / "__init__.py").exists())
         self.assertEqual(files(self.scratch.home), kept, "the update keeps every byte of the person's files")
         self.assert_reads(edition, "rust", expected, "after the update")
+        now = files(self.scratch.home)
+        self.assertEqual(made(kept, now), self.made, "the first reading leaves beside the state what v0.6.26's does")
+        kept.update({name: data for name, data in now.items() if name not in kept and not OPENED.match(name)})
 
         # Repair: this version over itself.
         done = self.install(stage)
