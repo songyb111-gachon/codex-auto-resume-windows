@@ -190,7 +190,13 @@ namespace CodexAutoResume
             public bool Attention() { Calls.Add("attention"); return false; }
             public void OnSelect(bool keyboard) { Calls.Add(keyboard ? "on_select keyboard" : "on_select"); }
             public void OnDoubleClick() { Calls.Add("on_double_click"); }
-            public void Show() { Calls.Add("show"); }
+            /// Seat ui3: a popup that breaks as it is shown (the test's FakePopup with `breaks`), as a window Windows refused.
+            internal bool Breaks;
+            public void Show()
+            {
+                Calls.Add("show");
+                if (Breaks) throw new InvalidOperationException("CreateWindowExW");
+            }
             public void Hide() { Calls.Add("hide"); }
             public void Destroy() { Calls.Add("destroy"); }
             public void SetStrings(Dictionary<string, object> strings, string locale, string letters) { Calls.Add("set_strings"); }
@@ -273,8 +279,8 @@ namespace CodexAutoResume
             public void Destroy() { Destroyed++; }
         }
 
-        /// Thrown where the popup reaches Windows' own row menu: PopupWindow.ContextMenu calls user32 for it directly, not
-        /// through SurfaceScreen, so the probe never lets it run (it stops at ThemeMenu, the first thing that half does).
+        /// Thrown where the popup reaches Windows' own row menu in row_menu_class (it stops at ThemeMenu, the first thing that
+        /// half does), and where popup_steps stops a run at a TrackPopupMenu it has no answer for yet (seat ui3).
         private sealed class WindowsMenuReached : Exception
         {
         }
@@ -288,12 +294,19 @@ namespace CodexAutoResume
         /// step: visible, focus, row_menu (the test set `_row_menu`), context (ContextMenu with an lparam), message (to the
         /// window procedure), hide, destroy, choose (a command in an opening's chooser), leave (an opening's click-away).
         /// After each step: how many actions were posted, the menu's closes and destroys, how often the popup hid (its
-        /// TimerTick killed), Visible and its row menu. Where Windows' own menu would open, the run stops (`windows`).
+        /// TimerTick killed), Visible and its row menu. Seat ui3: where Windows' own menu opens it runs too, every call of
+        /// it a line of the record (S6.3e's SurfaceScreen seams: CreatePopupMenu, AppendMenuW, TrackPopupMenu, DestroyMenu),
+        /// TrackPopupMenu answered in order by `track_answers` (the command the test's user32 chose); a menu tracked past
+        /// them, or one tracked while a row menu's opening is unanswered, stops the run there (`stopped`; `track_unanswered`
+        /// when it was the tracking), so the test's user32 can be asked and the run made again. `windows` is never true now.
         private static object PopupSteps(Dictionary<string, object> call)
         {
             List<string> saved = SurfaceScreen.Probe;
             Func<IntPtr, string> savedName = SurfaceScreen.Name;
+            Func<IntPtr, int> savedChoice = SurfaceScreen.MenuChoice;
+            long savedMenu = SurfaceScreen.NextMenu;
             SurfaceScreen.Probe = new List<string>();
+            SurfaceScreen.NextMenu = 0x3E0;          // every run of a history numbers its menus the same (seat ui3)
             IntPtr own = SurfaceNative.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             if (own == IntPtr.Zero) throw new InvalidOperationException("CreateWindowExW");
             var popup = new PopupWindow((Dictionary<string, object>)call["strings"], SurfaceRender.Field(call, "locale") as string);
@@ -308,37 +321,29 @@ namespace CodexAutoResume
                     Handle = SurfaceRender.Field(call, "menu_hwnd") is double ? new IntPtr((long)(double)call["menu_hwnd"]) : IntPtr.Zero,
                 };
                 int made = 0;
+                bool stopped = false, trackUnanswered = false;
+                var tracks = new Queue<object>(SurfaceRender.Field(call, "track_answers") as List<object> ?? new List<object>());
                 SurfaceScreen.Name = hwnd => hwnd == own ? "popup" : savedName(hwnd);
+                SurfaceScreen.MenuChoice = tracked =>
+                {
+                    if (menu.Unanswered) throw new WindowsMenuReached();
+                    if (tracks.Count == 0)
+                    {
+                        trackUnanswered = true;
+                        throw new WindowsMenuReached();
+                    }
+                    object chosen = tracks.Dequeue();
+                    return chosen is double ? (int)(double)chosen : 0;
+                };
                 popup.Hwnd = own;
                 popup.Actions = actions;
                 popup.Worker = work => work();
-                popup.Log = line =>
-                {
-                    if (windows) throw new WindowsMenuReached();
-                    logs.Add(line);
-                };
-                popup.ThemeMenu = () =>
-                {
-                    windows = true;
-                    throw new WindowsMenuReached();
-                };
+                popup.Log = line => logs.Add(line);
                 if (Flag(call, "make_menu")) popup.MakeMenu = () => { made++; return menu; };
                 popup.Snapshot((Dictionary<string, object>)call["core"]);
                 popup.View();
                 var painted = SurfaceRender.Field(call, "painted") as Dictionary<string, object>;
-                if (painted != null)
-                {
-                    var plan = new SurfacePlan { Rows = new List<KeyValuePair<object, int[]>>() };
-                    foreach (object each in (List<object>)painted["rows"])
-                    {
-                        var row = (List<object>)each;
-                        var rect = (List<object>)row[1];
-                        plan.Rows.Add(new KeyValuePair<object, int[]>(row[0], new[] { (int)(double)rect[0], (int)(double)rect[1],
-                                                                                         (int)(double)rect[2], (int)(double)rect[3] }));
-                    }
-                    if (painted["rtl"] is bool) plan.Rtl = (bool)painted["rtl"];
-                    popup.PaintedPlan = plan;
-                }
+                if (painted != null) popup.PaintedPlan = PaintedOf(painted);
                 System.Reflection.FieldInfo rowMenu = typeof(PopupWindow).GetField("rowMenu", System.Reflection.BindingFlags.Instance
                                                                                     | System.Reflection.BindingFlags.NonPublic);
                 var after = new List<object>();
@@ -366,6 +371,7 @@ namespace CodexAutoResume
                             }
                         }
                         else if (what == "message") popup.Message((int)(double)step[1], (long)(double)step[2], (long)(double)step[3]);
+                        else if (what == "painted") popup.PaintedPlan = PaintedOf(step[1] as Dictionary<string, object>);
                         else if (what == "hide") popup.Hide();
                         else if (what == "destroy") popup.Dispose();
                         else if (what == "choose") menu.Runs[(int)(double)step[1]]((int)(double)step[2]);
@@ -374,7 +380,7 @@ namespace CodexAutoResume
                     }
                     catch (WindowsMenuReached)
                     {
-                        windows = true;
+                        stopped = true;
                     }
                     int hid = 0;
                     for (int at = recorded; at < SurfaceScreen.Probe.Count; at++)
@@ -386,12 +392,13 @@ namespace CodexAutoResume
                         { "hid", (double)hid }, { "visible", popup.Visible }, { "opens", (double)menu.Opens.Count }, { "made", (double)made },
                         { "logs", (double)logs.Count }, { "row_menu", state == null ? "none" : state is bool ? "broken" : "there" },
                     });
-                    if (windows) break;
+                    if (stopped) break;
                 }
                 return new Dictionary<string, object>
                 {
                     { "steps", after }, { "posted", actions.Posted }, { "logs", logs }, { "opens", menu.Opens },
-                    { "unanswered", menu.Unanswered }, { "windows", windows }, { "record", new List<object>(SurfaceScreen.Probe) },
+                    { "unanswered", menu.Unanswered }, { "windows", windows }, { "stopped", stopped },
+                    { "track_unanswered", trackUnanswered }, { "record", new List<object>(SurfaceScreen.Probe) },
                 };
             }
             finally
@@ -400,7 +407,25 @@ namespace CodexAutoResume
                 SurfaceNative.DestroyWindow(own);
                 SurfaceScreen.Probe = saved;
                 SurfaceScreen.Name = savedName;
+                SurfaceScreen.MenuChoice = savedChoice;
+                SurfaceScreen.NextMenu = savedMenu;
             }
+        }
+
+        /// What the test painted (`_painted_plan`: its rows and rtl) as the popup's plan; null for none (seat ui3: a step too).
+        private static SurfacePlan PaintedOf(Dictionary<string, object> painted)
+        {
+            if (painted == null) return null;
+            var plan = new SurfacePlan { Rows = new List<KeyValuePair<object, int[]>>() };
+            foreach (object each in (List<object>)painted["rows"])
+            {
+                var row = (List<object>)each;
+                var rect = (List<object>)row[1];
+                plan.Rows.Add(new KeyValuePair<object, int[]>(row[0], new[] { (int)(double)rect[0], (int)(double)rect[1],
+                                                                                 (int)(double)rect[2], (int)(double)rect[3] }));
+            }
+            if (painted["rtl"] is bool) plan.Rtl = (bool)painted["rtl"];
+            return plan;
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -518,11 +543,17 @@ namespace CodexAutoResume
         /// set `_fade` to none), plan (its scale and size), screen (the icon's box), origin, hide (at once or not), message
         /// (to its window procedure). A step that lets it fade or not says so (`moves`: Reduce motion off or on), and a
         /// message carries the pointer and the clock the test's patched tip_pointer and time.monotonic answer then. After
-        /// each step: Visible and its fade.
+        /// each step: Visible and its fade. Seat ui3: every call the card makes of Windows through SurfaceScreen (its
+        /// ShowWindow, SetTimer, KillTimer, what it tells a screen reader) is a line of `record` (SurfaceScreen.Probe, its
+        /// window named "tip"), none made; each step's `record` is how long the record was after it.
         private static object TipSteps(Dictionary<string, object> call)
         {
+            List<string> saved = SurfaceScreen.Probe;
+            Func<IntPtr, string> savedName = SurfaceScreen.Name;
             IntPtr own = SurfaceNative.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             if (own == IntPtr.Zero) throw new InvalidOperationException("CreateWindowExW");
+            SurfaceScreen.Probe = new List<string>();
+            SurfaceScreen.Name = hwnd => hwnd == own ? "tip" : savedName(hwnd);
             var logs = new List<object>();
             var tip = new TipCard(() => null, null, line => logs.Add(line)) { Hwnd = own, OnScreen = false, Contrast = false };
             try
@@ -562,14 +593,18 @@ namespace CodexAutoResume
                                                         new IntPtr((long)(double)step[3]) });
                     }
                     else throw new ArgumentException("no tip step " + what);
-                    after.Add(new Dictionary<string, object> { { "visible", tip.Visible }, { "fade", tip.Fade } });
+                    after.Add(new Dictionary<string, object> { { "visible", tip.Visible }, { "fade", tip.Fade },
+                                                               { "record", (double)SurfaceScreen.Probe.Count } });
                 }
-                return new Dictionary<string, object> { { "steps", after }, { "logs", logs } };
+                return new Dictionary<string, object> { { "steps", after }, { "logs", logs },
+                                                        { "record", new List<object>(SurfaceScreen.Probe) } };
             }
             finally
             {
                 tip.Dispose();
                 SurfaceNative.DestroyWindow(own);
+                SurfaceScreen.Probe = saved;
+                SurfaceScreen.Name = savedName;
             }
         }
 
@@ -825,7 +860,8 @@ namespace CodexAutoResume
         /// its posts recorded by the core's stand-in on the calling thread, given the state the test set (`snapshot`,
         /// `strings`, `failed`, `unconfirmed`, `last_tip`, whether a control layer is there and whether the menu offers what
         /// is waiting), then each step: update, refresh, select, failure_seen, unseen (the icon's own question of the core,
-        /// whether the failure it would show is unseen), act (a menu command chosen). Whether a failure is unseen is the
+        /// whether the failure it would show is unseen), act (a menu command chosen), popup_for_click (seat ui3: the
+        /// click's popup made or not; `popup_there` a popup it made before, `popup_breaks` one whose Show throws). Whether a failure is unseen is the
         /// core's answer: `answers` are given in order (true, false, or "raise"); a question past them is answered "no" and
         /// reported `unanswered`, with the marks it was asked about, so the test's control layer can be asked and the run
         /// made again (the ask-back of surfaceproxy.py's perform).
@@ -840,7 +876,8 @@ namespace CodexAutoResume
                 bool unanswered = false;
                 object askedWith = null;
                 RecordingActions actions = Flag(call, "actions") ? new RecordingActions { Raises = (List<object>)call["raises"] } : null;
-                var popup = new RecordingPopup();
+                var popup = new RecordingPopup { Breaks = Flag(call, "popup_breaks") };
+                int popupsMade = 0;
                 var menu = new RecordingMenu { Answers = new Queue<object>((List<object>)SurfaceRender.Field(call, "menu_answers") ?? new List<object>()) };
                 int menusMade = 0;
                 Func<Dictionary<string, object>, bool> core = shown =>
@@ -858,7 +895,8 @@ namespace CodexAutoResume
                 var icon = new TrayIcon
                 {
                     Hwnd = new IntPtr(12345), Actions = actions, Pending = Flag(call, "pending"), Log = line => logs.Add(line),
-                    Worker = work => work(), Now = () => (double)call["now"], FailureUnseen = core, MakePopup = () => popup,
+                    Worker = work => work(), Now = () => (double)call["now"], FailureUnseen = core,
+                    MakePopup = () => { popupsMade++; return popup; },
                     Strings = new Dictionary<string, object>((Dictionary<string, object>)call["strings"]),
                     Failed = Flag(call, "failed"), Unconfirmed = Flag(call, "unconfirmed"), LastTip = SurfaceRender.Field(call, "last_tip") as string,
                 };
@@ -867,6 +905,7 @@ namespace CodexAutoResume
                 icon.MenuTheming = false;
                 icon.MenuBroken = Flag(call, "menu_broken");
                 icon.PopupFailed = Flag(call, "popup_failed");
+                if (Flag(call, "popup_there")) icon.Popup = popup;       // seat ui3: a popup the icon made before
                 if (Flag(call, "menu_present")) icon.MenuDrawn = menu;
                 icon.MakeMenu = () => { menusMade++; return menu; };
                 icon.NativeChoice = SurfaceRender.Field(call, "native_choice") is double ? (int)(double)call["native_choice"] : 0;
@@ -889,6 +928,7 @@ namespace CodexAutoResume
                     else if (what == "drop_menu") Private(icon, "DropMenu");
                     else if (what == "popup_can_open") results.Add(icon.PopupCanOpen());
                     else if (what == "power_armed") results.Add(Private(icon, "Armed"));
+                    else if (what == "popup_for_click") results.Add(Private(icon, "PopupForClick") != null);
                     else throw new ArgumentException("no step " + what);
                 }
                 return new Dictionary<string, object>
@@ -899,6 +939,7 @@ namespace CodexAutoResume
                     { "unanswered", unanswered }, { "asked_with", askedWith }, { "popup", popup.Calls },
                     { "menu_opens", menu.Opens }, { "menu_unanswered", menu.Unanswered }, { "menu_made", (double)menusMade },
                     { "menu_destroyed", (double)menu.Destroyed }, { "menu_broken", icon.MenuBroken }, { "menu_there", icon.MenuDrawn != null },
+                    { "popup_made", (double)popupsMade }, { "popup_there", icon.Popup != null }, { "popup_failed", icon.PopupFailed },
                 };
             }
             finally

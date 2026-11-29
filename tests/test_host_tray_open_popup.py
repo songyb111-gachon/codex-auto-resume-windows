@@ -12,7 +12,15 @@ Twins of tests/test_tray_open_popup.py:
   reference called is an action posted through it - so the reference's icon with no control layer is the host's with no
   IHostActions (OfferedHostTray), and that one offers no popup (TrayIcon.PopupCanOpen: Actions != null && !PopupFailed).
 
-Not here: OpensTests (6) open the popup the left click opens and hand it the Dashboard opener - the opener is seat S6.4e's.
+* OpensTests (seat ui3): the originals' bodies through `super()`, the icon OpensHostTray - HostTray carrying the popup the
+  host's icon made from one step to the next (`icon_steps` `popup_there`) and whether it breaks as it is shown (the test's
+  FakePopup's `breaks`: the RecordingPopup's Show throws). Where the host made its popup (`popup_made`, as
+  TrayIcon.PopupForClick makes it) the test's `popup.Popup` (FakePopup) is made with what the reference's click hands it,
+  and every call the host made of its popup (show, on_select, hide, destroy) is made of that object; the host's popup is
+  given the icon's own IHostActions, its log and its worker (read from TrayIcon.PopupForClick: the reference's control
+  layer and Dashboard opener are both that one IHostActions on the host). CAR_PLAN_MUTATE (the mutation checks only):
+  popupagain makes each call of the popup twice, popupholds never breaks it, popupmade makes one where the host made none,
+  unfailed hands the host an icon with no failure shown.
 
 Nothing is shown: the icon has no window and no shell icon, the drawn menu is the test's own object, and Windows' menu is
 recorded, never made.
@@ -21,6 +29,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import sys
 import unittest
 import unittest.mock
@@ -104,6 +113,82 @@ class OfferedOnHostTests(original.OfferedTests):
 
     def test_not_without_a_control_layer_or_after_the_popup_broke(self):
         super().test_not_without_a_control_layer_or_after_the_popup_broke()
+
+
+class OpensHostTray(OfferedHostTray):
+    """The host's icon with IHostActions where the reference had a control layer (OfferedHostTray), and the popup the
+    host's icon made kept from one step to the next (seat ui3)."""
+
+    def __init__(self, on_dashboard=None, pending_source=None, **given):
+        super().__init__(**given)
+        self.on_dashboard, self.pending_source = on_dashboard, pending_source
+        self._popup, self._popup_failed = None, False
+
+    def _state(self):
+        rule = os.environ.get("CAR_PLAN_MUTATE")
+        state = dict(super()._state(), popup_there=self._popup is not None,
+                     popup_breaks=bool(getattr(self._popup, "breaks", False)) and rule != "popupholds")
+        if rule == "unfailed":
+            state["failed"] = False         # the mutation checks: the icon shows no failure to the host
+        return state
+
+    def _popup_for_click(self):
+        self._step([["popup_for_click"]])
+        return self._popup
+
+    def _settle(self, found, state, menu):
+        found = super()._settle(found, state, menu)
+        made = int(found["popup_made"]) or (1 if os.environ.get("CAR_PLAN_MUTATE") == "popupmade" else 0)
+        for unused in range(made):
+            self._popup = original.popup.Popup(control=self.control, source=self.pending_source, strings=dict(self.strings),
+                                               on_dashboard=self.on_dashboard, log=self.log)
+        times = 2 if os.environ.get("CAR_PLAN_MUTATE") == "popupagain" else 1
+        popup = self._popup
+        for name in found["popup"] if popup is not None else ():
+            for unused in range(times):
+                try:
+                    if name.startswith("on_select"):
+                        popup.on_select(keyboard=name.endswith("keyboard"))
+                    elif name in ("show", "hide", "destroy"):
+                        getattr(popup, name)()
+                except OSError:
+                    pass                    # the host's popup broke as it was shown: the host's own handling is above
+        if found["popup_failed"]:
+            self._popup_failed = True
+        if not found["popup_there"]:
+            self._popup = None
+        return found
+
+
+@ON_HOST
+class OpensOnHostTests(original.OpensTests):
+    def setUp(self):
+        patcher = unittest.mock.patch.object(original, "tray", TrayOnHost(original.tray, OpensHostTray))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        super().setUp()
+
+    def test_choosing_it_opens_the_popup_the_left_click_opens(self):
+        source = (ROOT / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
+        made = re.search(r"private ITrayPopup PopupForClick\(\).*?return Popup;", source, re.S)
+        self.assertIsNotNone(made, "the host's icon makes the click's popup")
+        self.assertIn("Log = Log, Actions = Actions, Worker = Worker", made.group(0))
+        super().test_choosing_it_opens_the_popup_the_left_click_opens()
+
+    def test_made_by_the_click_it_is_shown_again_never_toggled_closed(self):
+        super().test_made_by_the_click_it_is_shown_again_never_toggled_closed()
+
+    def test_from_the_drawn_menu_and_from_windows_menu(self):
+        super().test_from_the_drawn_menu_and_from_windows_menu()
+
+    def test_what_the_icon_shows_is_seen_as_a_click_sees_it(self):
+        super().test_what_the_icon_shows_is_seen_as_a_click_sees_it()
+
+    def test_a_popup_that_breaks_is_given_up_as_the_clicks_is(self):
+        super().test_a_popup_that_breaks_is_given_up_as_the_clicks_is()
+
+    def test_without_a_control_layer_nothing_is_made(self):
+        super().test_without_a_control_layer_nothing_is_made()
 
 
 if __name__ == "__main__":

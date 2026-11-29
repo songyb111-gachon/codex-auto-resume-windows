@@ -20,11 +20,16 @@ between calls), so what the test sees is the host's state after its own handling
   reference's replaced hide would not have made them);
 * `visible` and `_row_menu` (the object, None, or False once broken) after the last step; the host's log lines to `log`.
 
-Where the host would open Windows' own row menu the probe stops (PopupWindow.ContextMenu calls user32 for it directly, not
-through SurfaceScreen, so it cannot run unrecorded) and this object fails: those tests wait for that half to be probe-safe.
+Windows' own row menu (seat ui3): where the host opens it, it runs in the probe as every other call does, through S6.3e's
+SurfaceScreen seams - CreatePopupMenu, AppendMenuW, TrackPopupMenu, PostMessageW(WM_NULL), DestroyMenu are lines of the
+record, none made - and each is made of the test's own user32 (`popup.window._dll("user32")`, which the test stood in for)
+as the reference's popup makes it; TrackPopupMenu's answer is the test's user32's (asked once, as the host tracked the menu:
+the run stops there, the answer is kept in `track_answers` and the run made again). CAR_PLAN_MUTATE=trackagain (the
+mutation checks only) tracks each menu of the test's twice, =trackzero hands the host no choice.
 """
 from __future__ import annotations
 
+import os
 import time
 
 import surfacehost
@@ -75,7 +80,9 @@ class HostPopup:
     def __init__(self, strings=None, make_menu=None, log=None, **unused):
         self.__dict__.update(strings=dict(strings or {}), make_menu=make_menu, log=log or (lambda *unused: None),
                              model=CoreModel(strings), hwnd=None, history=[], menu_answers=[], made=[], given=None,
-                             delivered={"posted": 0, "closed": 0, "destroyed": 0, "logs": 0},
+                             track_answers=[],
+                             delivered={"posted": 0, "closed": 0, "destroyed": 0, "logs": 0, "record": 0, "tracks": 0,
+                                        "menus": {}},
                              _painted_plan=None, _row_menu=None, visible=False, focus=None)
         self.__dict__["_run"] = lambda action: None
         self.__dict__["_update"] = lambda *unused: None
@@ -94,6 +101,9 @@ class HostPopup:
             else:
                 self.__dict__["given"] = value
                 self.history.append(["row_menu", "there"])
+        elif name == "_painted_plan":            # seat ui3: a step, so a later paint changes only what follows it
+            self.history.append(["painted", None if value is None else {
+                "rows": [[key, list(rect)] for key, rect in value.get("rows") or ()], "rtl": value.get("rtl")}])
         self.__dict__[name] = value
 
     def _replaced(self, name):
@@ -124,14 +134,11 @@ class HostPopup:
         return self.made[-1] if self.made else self.given
 
     def _ask(self):
-        painted = self._painted_plan
         menu = self._object()
         return surfacehost.SERVE.ask(
-            "popup_steps", strings=self.strings, core=self._core(),
-            painted=None if painted is None else {"rows": [[key, list(rect)] for key, rect in painted.get("rows") or ()],
-                                                  "rtl": painted.get("rtl")},
+            "popup_steps", strings=self.strings, core=self._core(), painted=None,
             make_menu=self.make_menu is not None, menu_hwnd=getattr(menu, "hwnd", None),
-            menu_answers=self.menu_answers, steps=self.history)
+            menu_answers=self.menu_answers, track_answers=self.track_answers, steps=self.history)
 
     def _go(self, step):
         self.history.append(step)
@@ -141,6 +148,9 @@ class HostPopup:
             while len(self.made) < int(last["made"]):
                 self.made.append(self.make_menu())
             if not found["unanswered"] or len(found["opens"]) <= len(self.menu_answers):
+                if found.get("track_unanswered"):
+                    self._windows_menu(found["record"], stopped=True)
+                    continue
                 break
             index = len(self.menu_answers)
             opening = found["opens"][index]
@@ -155,12 +165,56 @@ class HostPopup:
             except Exception:
                 answer = "raise"
             self.menu_answers.append(answer)
-        if found["windows"]:
-            raise AssertionError("the host's popup went to Windows' own row menu, which PopupWindow.ContextMenu shows by "
-                                 "calling user32 directly; the probe does not run it")
+        if found["windows"] or found.get("stopped"):
+            raise AssertionError("the host's popup stopped at a menu it was not answered for")
         if len(found["steps"]) != len(self.history):
             raise AssertionError("the host's popup stopped before the last step")
+        self._windows_menu(found["record"])
         self._settle(found, step)
+
+    def _windows_menu(self, record, stopped=False):
+        """Windows' own row menu as the host made it (the record's lines past those made already), made of the test's
+        user32; a TrackPopupMenu past the answers kept is asked of it, its answer kept. A run stopped at a tracking is made
+        of up to that line only (what follows it there is the stop's, not the menu's)."""
+        from codex_auto_resume.ui.popup import window
+        user32 = window._dll("user32")
+        given = self.delivered
+        lines = record[given["record"]:]
+        if stopped:
+            last = max(at for at, line in enumerate(lines) if line.startswith("TrackPopupMenu "))
+            lines = lines[:last + 1]
+        given["record"] += len(lines)
+
+        menus = given["menus"]
+
+        def handle(name):
+            """A window or menu of the record as the test knows it: the popup's its hwnd, a menu the test's own handle."""
+            if name == "popup":
+                return self.hwnd
+            if not name.startswith("0x"):
+                return int(name)                  # a command's id
+            return menus.get(int(name, 16), int(name, 16))
+        for line in lines:
+            name, _, rest = line.partition(" ")
+            if name == "CreatePopupMenu":
+                menus[int(rest, 16)] = user32.CreatePopupMenu()
+            elif name == "AppendMenuW":
+                menu, flags, item, text = rest.split(" ", 3)
+                user32.AppendMenuW(handle(menu), int(flags), handle(item),
+                                   None if text == "None" else text.replace("\\n", "\n"))
+            elif name == "TrackPopupMenu":
+                menu, flags, x, y, owner = rest.split(" ")
+                times = 2 if os.environ.get("CAR_PLAN_MUTATE") == "trackagain" else 1
+                for unused in range(times):
+                    chosen = user32.TrackPopupMenu(handle(menu), int(flags), int(x), int(y), 0, handle(owner), None)
+                if given["tracks"] >= len(self.track_answers):
+                    zero = os.environ.get("CAR_PLAN_MUTATE") == "trackzero"     # the mutation checks: nothing chosen
+                    self.track_answers.append(0 if zero else int(chosen or 0))
+                given["tracks"] += 1
+            elif name == "PostMessageW" and rest.split(" ")[1:] == ["0", "0", "0"]:
+                user32.PostMessageW(handle(rest.split(" ")[0]), 0, 0, 0)
+            elif name == "DestroyMenu":
+                user32.DestroyMenu(handle(rest))
 
     def _settle(self, found, step):
         last, given = found["steps"][-1], self.delivered

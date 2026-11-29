@@ -11,6 +11,10 @@ And twin of DrawnTests' hover-card placement (S6.4f3): the card the picture show
 (planproxy.HostTipRenderer over gui/SurfaceDrawn.cs TipLayout), placed by gui/TipCard.cs TipPlace and held to
 gui/TipPlan.cs TipGap, standing where the Python's TipRenderer, tip_place and TIP_GAP stood for the length of the test.
 
+And (seat ui3) twin of tests/test_motion_popup.py PopupPlanTests' two that hold the popup's motion picture to the popup's
+frame timer (`FRAME_MS` of the Python window: gui/PopupWindow.cs FrameMs on the host) and its one-shot glide frame (`GLIDE_FRAME_MS`):
+their own bodies, with both constants the host's for the length of the test (PlanProbe `constant`).
+
 No window is made: the probe answers constants and lays the card out in memory.
 """
 from __future__ import annotations
@@ -28,12 +32,15 @@ for _path in (str(ROOT / "src"), str(ROOT / "tests"), str(ROOT / "tests" / "rust
 
 import planproxy  # noqa: E402
 import test_motion_tray_story as original  # noqa: E402  (a module name: its classes are not collected here)
+import test_motion_popup as motion_popup  # noqa: E402  (the same)
 
 
 def host_glide_frame_ms() -> int:
     found = planproxy.PROBE.ask("constant", name="glide_frame_ms")
     if os.environ.get("CAR_PLAN_MUTATE") == "constant":     # the mutation check: a host one millisecond off
         found += 1
+    elif os.environ.get("CAR_PLAN_MUTATE") == "constantdown":   # (ui3) and one the other way
+        found -= 1
     return int(found)
 
 
@@ -99,6 +106,40 @@ for _twin, _first in ((StoryOnHostTests, original.StoryTests), (DrawnOnHostTests
         if _name not in _twin.__dict__:
             setattr(_twin, _name, None)
 del _twin, _first, _name
+
+
+def host_frame_ms() -> int:
+    """The popup's frame timer on the host: gui/PopupWindow.cs FrameMs (PlanProbe `constant`)."""
+    found = planproxy.PROBE.ask("constant", name="frame_ms")
+    if os.environ.get("CAR_PLAN_MUTATE") == "constant":
+        found += 1
+    elif os.environ.get("CAR_PLAN_MUTATE") == "constantdown":
+        found -= 1
+    return int(found)
+
+
+@unittest.skipUnless(os.name == "nt" and planproxy.CSC.is_file(), "the host's surfaces need the in-box C# compiler")
+class MotionPopupPlanOnHostTests(unittest.TestCase):
+    """Seat ui3: PopupPlanTests' two timer tests, their own bodies, with the Python window's FRAME_MS and the popup's
+    GLIDE_FRAME_MS the host's own for the length of each (the plans themselves are the committed files: nothing of them
+    reads either constant)."""
+
+    def setUp(self):
+        from codex_auto_resume.ui.popup import motion, window
+        for target, name, value in ((window, "FRAME_MS", host_frame_ms()), (motion, "GLIDE_FRAME_MS", host_glide_frame_ms())):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_press_waits_then_the_answer_glides_the_switch_for_brand_s_transition_time(self):
+        motion_popup.PopupPlanTests.test_a_press_waits_then_the_answer_glides_the_switch_for_brand_s_transition_time(self)
+
+    def test_a_frame_is_held_for_the_popup_s_own_timer_and_the_pointer_s_own_while_it_moves_or_clicks(self):
+        motion_popup.PopupPlanTests.test_a_frame_is_held_for_the_popup_s_own_timer_and_the_pointer_s_own_while_it_moves_or_clicks(self)
+
+    def test_the_constants_are_the_host_s(self):
+        from codex_auto_resume.ui.popup import motion, window
+        self.assertEqual((window.FRAME_MS, motion.GLIDE_FRAME_MS), (host_frame_ms(), host_glide_frame_ms()))
 
 
 if __name__ == "__main__":

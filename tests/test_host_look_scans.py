@@ -11,15 +11,21 @@ The day on the notification card: the original reads ui/tray/cards.py (the icon 
 the date, `days`) and ui/card/card.py (the card takes it only out of High Contrast and in a design other than Classic).
 Here the host's: TrayIcon.CardLook (gui/TrayIcon.cs) and NoticeCard's constructor (gui/CardWindow.cs).
 
-Pure Python, stdlib only; it reads the host's sources and runs nothing.
+Seat ui3: the key a plug adds its words under (tests/test_usage_surfaces.py KeyTests): the original reads the Python icon's
+and popup's EXTRA; here the host icon's (gui/TrayWords.cs `Extra`) and the core's popup model's (car-surface
+`popup::model::EXTRA`, rust/crates/car-surface/src/popup/model.rs), each the one key domain/plug names. CAR_SCAN_ROOT (the
+mutation checks only) names a copy of the tree to read instead.
+
+Pure Python, stdlib only (and domain/plug's one constant); it reads the host's sources and runs nothing.
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
 import unittest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("CAR_SCAN_ROOT") or Path(__file__).resolve().parents[1])
 
 
 def method(source: str, name: str) -> str:
@@ -65,6 +71,17 @@ class DayOnHostTests(unittest.TestCase):
         self.assertIn('if (SurfaceMath.Truthy(day) && !SurfaceMath.Truthy(SurfaceRender.Field(drawn, "contrast")) '
                       '&& design != "classic")', card)
         self.assertIn('Vm["scene"] = day;', card)
+
+
+class KeyOnHostTests(unittest.TestCase):
+    def test_the_icon_and_the_popup_read_the_one_key_a_plug_adds_under(self):
+        from codex_auto_resume.domain.plug import EXTRA
+        icon = re.search(r'internal const string Extra = "([^"]*)";', (ROOT / "gui" / "TrayWords.cs").read_text(encoding="utf-8"))
+        model = re.search(r'pub const EXTRA: &str = "([^"]*)";',
+                          (ROOT / "rust" / "crates" / "car-surface" / "src" / "popup" / "model.rs").read_text(encoding="utf-8"))
+        self.assertIsNotNone(icon, "the host's icon names its key")
+        self.assertIsNotNone(model, "the core's popup model names its key")
+        self.assertEqual((icon.group(1), model.group(1)), (EXTRA, EXTRA))
 
 
 if __name__ == "__main__":

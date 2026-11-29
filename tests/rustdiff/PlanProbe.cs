@@ -444,6 +444,7 @@ namespace CodexAutoResume
                     string name = (string)call["name"];
                     if (name == "glide_frame_ms") answer = (double)PopupMotion.GlideFrameMs;
                     else if (name == "tip_gap") answer = (double)TipPlan.TipGap;
+                    else if (name == "frame_ms") answer = (double)PopupWindow.FrameMs;      // seat ui3: the popup's frame timer
                     else throw new KeyNotFoundException(name);
                     return true;
                 }
