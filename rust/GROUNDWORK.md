@@ -8258,12 +8258,20 @@ autoswitch_security). Every one of proxy5c's 20 files is green but capability_pa
 * 7 of 7 caught; every source restored, advserve and advusage rebuilt (rc=0). AccountSwitchDiff unmutated: OK three
   times (one earlier run cut by a shell timeout had printed one F before it was cut; not reproduced in three runs).
 
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+```
+
 ### What is left (at the time of writing)
 
-* The gates of this sitting were running (advanced fmt and clippy rc=0); still to record: advanced `cargo test`, `cargo
-  deny`, rust fmt/deny, check_groundwork, check_rebuild, the lane/listing/hygiene/refguard tests, and
-  `rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green: 120). If cut off, rerun
-  `bash <scratchpad>/car-v0627-proxy5c2-gates.sh` (proxy5c's gates script, renamed) and the re-diff, detached.
+* `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green: 120) was
+  running when this was written; its result follows below if this seat finished it. If cut off, rerun it detached.
 * capability_pairs is proxy5f's: not touched.
 * No AUDIT line added: nothing odd of the reference's was kept; the gap was car-adv's.
 
