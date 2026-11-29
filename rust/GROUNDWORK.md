@@ -6496,7 +6496,25 @@ it can be wrong - test_advanced_analytics's row said 17 of 23, and it was 6 of 2
 
 ### Checks
 
-(written when the gates have run: see the commit after this one)
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; code HEAD
+`3577f1e75`)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+                   (car-harness proxy.rs and proxyplug.rs changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; RESULT_REDIFF
+run.py --reference v0.6.26 -k EngineTraceDiff -k EnginePlugDiff -k EnginePanicDiff (car-harness's guards changed)
+                                                     RESULT_ENGINE
+```
+
+If this section still says RESULT_REDIFF / RESULT_ENGINE, the run was cut off (the weekly limit): what is left is
+exactly those two runs, then this block filled in.
 
 ### For later seats
 
