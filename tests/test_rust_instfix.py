@@ -1,0 +1,264 @@
+"""Review install2's findings, proved against the REAL Rust core (seat instfix): B1, B2 (and, with the proof core, S1,
+S2 and H1 below).
+
+* B2: in a Rust installation (the real core at app\\bin, car-legacy at runtime\\, P6's host stood in at app\\bin by
+  car-platform's dev-only `standin_host` example, which takes the watcher mutex by car-platform's own rule), the
+  Dashboard's Start watcher - `codex-auto-resume.exe bridge --home H start-watcher`, what the window and the MCP tool
+  ask - starts the host and answers as v0.6.26's controlcli answers on a v0.6.26 home whose watcher-launcher.py takes
+  that version's mutex; with no watcher at all, both refuse alike.
+* B1: the host the core starts holds none of its caller's pipes: a Python caller reading the core's two streams, and
+  Windows PowerShell 5.1's `& $Core ... | ForEach-Object` (install.ps1's Invoke-Setup), return when the core ends,
+  not when the host does.
+
+Scratch homes, profiles and Codex homes only (the environment's USERPROFILE, LOCALAPPDATA, APPDATA, TEMP and
+CODEX_HOME are the scratch's); CAR_NO_REAL_ENGINE=1 and the engine's path nowhere (refguard); no registry is read or
+written by these commands; nothing shows a window; the stand-ins end by themselves.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+for _folder in (ROOT / "tests", ROOT / "build"):
+    if str(_folder) not in sys.path:
+        sys.path.insert(0, str(_folder))
+
+import released  # noqa: E402
+from rustdiff import refguard, refpython  # noqa: E402
+
+REFERENCE = "v0.6.26"
+RELEASE = ROOT / "rust" / "target" / "release"
+CORE = RELEASE / "codex-auto-resume.exe"
+STANDIN = RELEASE / "examples" / "standin_host.exe"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+# How long a stand-in watcher stays unless asked to stop: far longer than a start takes, so a caller held by it is seen
+# even on a loaded PC. Each scratch asks its stand-ins to stop (the real core's `stop`) when its test ends.
+STAYS = 90
+# The most a call that does not wait for the watcher may take here.
+QUICK = 30
+
+
+def missing_build() -> str | None:
+    for path in (CORE, RELEASE / "python.exe", RELEASE / "pythonw.exe", STANDIN):
+        if not path.is_file():
+            return ("not built: %s (cargo build --release --locked, and --example standin_host -p car-platform, in rust/)"
+                    % path)
+    if not POWERSHELL.is_file():
+        return "no Windows PowerShell"
+    return None
+
+
+class Scratch:
+    """One scratch PC: a profile, the other per-user folders, a Codex home."""
+
+    def __init__(self, test: unittest.TestCase, name: str):
+        self.folder = Path(tempfile.mkdtemp(prefix="car-v0627-instfix-%s-" % name))
+        test.addCleanup(self.clean)
+        self.profile = self.folder / "profile"
+        self.home = self.profile / ".codex-auto-resume"
+        for each in ("profile", "local", "temp", "codex"):
+            (self.folder / each).mkdir(parents=True, exist_ok=True)
+        self.log = self.folder / "standin.log"
+        self.pids: list[int] = []
+
+    def env(self, **extra) -> dict:
+        environment = {name: value for name, value in os.environ.items()
+                       if not name.upper().startswith(("PYTHON", "CODEX_", "CAR_"))}
+        environment.update({
+            "USERPROFILE": str(self.profile), "LOCALAPPDATA": str(self.folder / "local"),
+            "APPDATA": str(self.folder / "local"), "TEMP": str(self.folder / "temp"), "TMP": str(self.folder / "temp"),
+            "CODEX_HOME": str(self.folder / "codex"), "CAR_NO_REAL_ENGINE": "1",
+            "CAR_STANDIN_LOG": str(self.log), "CAR_STANDIN_LIFETIME": str(STAYS)})
+        environment = refguard.environment(environment)
+        environment.update(extra)
+        return environment
+
+    def rust_home(self, host: bool = True) -> Path:
+        """A Rust installation as rust_release.py lays it and setup leaves it: the core and the host at app\\bin,
+        car-legacy's two programs at runtime\\, nothing of Python."""
+        (self.home / "app" / "bin").mkdir(parents=True)
+        shutil.copyfile(CORE, self.home / "app" / "bin" / "codex-auto-resume.exe")
+        if host:
+            shutil.copyfile(STANDIN, self.home / "app" / "bin" / "CodexAutoResume.exe")
+        (self.home / "runtime").mkdir()
+        for name in ("python.exe", "pythonw.exe"):
+            shutil.copyfile(RELEASE / name, self.home / "runtime" / name)
+        return self.home / "app" / "bin" / "codex-auto-resume.exe"
+
+    def starts(self) -> list:
+        if not self.log.is_file():
+            return []
+        records = [json.loads(line) for line in self.log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.pids.extend(record["pid"] for record in records if record["pid"] not in self.pids)
+        return records
+
+    def clean(self) -> None:
+        """Every stand-in this scratch started has ended before the folder goes: asked by the real core's `stop`
+        (the stand-in waits on its stop event), else by its own clock."""
+        self.starts()
+        core = self.home / "app" / "bin" / "codex-auto-resume.exe"
+        if self.pids and core.is_file():
+            try:
+                run([core, "stop"], self.env(), self.folder, timeout=120)
+            except subprocess.TimeoutExpired:
+                pass
+        deadline = time.monotonic() + STAYS + 15
+        for pid in self.pids:
+            while time.monotonic() < deadline and pid_alive(pid):
+                time.sleep(0.25)
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def pid_alive(pid: int) -> bool:
+    import ctypes
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+    if not handle:
+        return False
+    try:
+        return kernel.WaitForSingleObject(ctypes.c_void_p(handle), 0) == 0x102  # WAIT_TIMEOUT
+    finally:
+        kernel.CloseHandle(ctypes.c_void_p(handle))
+
+
+def run(argv: list, env: dict, cwd: Path, timeout: float = 180) -> tuple:
+    done = subprocess.run([str(each) for each in argv], env=env, cwd=str(cwd), capture_output=True,
+                          stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=timeout)
+    return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
+
+
+def tag_source() -> Path:
+    return released.package(REFERENCE)
+
+
+def tag_bridge(scratch: Scratch, home: Path, *words: str) -> tuple:
+    """v0.6.26's controlcli on the bundled 3.14.10, as the Dashboard asks it."""
+    source = tag_source()
+    code = "import sys\nfrom codex_auto_resume.controlcli import main\nsys.exit(main(sys.argv[1:]))\n"
+    return run(refpython.command(code, "--home", str(home), *words, paths=[source]),
+               scratch.env(PYTHONPATH=str(source)), home)
+
+
+def tag_launcher(home: Path, seconds: int) -> None:
+    """A v0.6.26 home's watcher-launcher.py stand-in: it takes that version's watcher mutex for this home (the tag's
+    win/sync.py and config.Paths) and stays `seconds`. The bundled runtime ignores PYTHONPATH, so it names the tag's
+    source itself."""
+    home.mkdir(parents=True, exist_ok=True)
+    (home / "watcher-launcher.py").write_text(
+        "import sys, time\n"
+        "sys.path.insert(0, %r)\n"
+        "from pathlib import Path\n"
+        "from codex_auto_resume import config\n"
+        "from codex_auto_resume.win import sync\n"
+        "state = str(config.Paths(Path(%r)).state_dir)\n"
+        "with sync.Mutex(state):\n"
+        "    time.sleep(%d)\n" % (str(tag_source()), str(home), seconds), encoding="utf-8")
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class StartWatcherTests(unittest.TestCase):
+    """B2: the Dashboard's Start watcher (and the MCP tool, the same `start_watcher`) in a Rust installation."""
+
+    def setUp(self):
+        reason = missing_build()
+        if reason:
+            self.skipTest(reason)
+
+    def test_start_watcher_starts_the_host_and_answers_as_the_tag(self):
+        scratch = Scratch(self, "start")
+        core = scratch.rust_home()
+        code, out, err = run([core, "bridge", "--home", scratch.home, "start-watcher"], scratch.env(), scratch.home)
+        rust = json.loads(out)
+        # Asked again while it runs: it says so, and starts nothing.
+        again = run([core, "bridge", "--home", scratch.home, "start-watcher"], scratch.env(), scratch.home)
+        starts = scratch.starts()
+        self.assertEqual(len(starts), 1, (out, err, again))
+        self.assertEqual(starts[0]["words"], ["--home", str(scratch.home), "run"])
+        self.assertTrue(starts[0]["mutex"])
+        self.assertEqual(Path(starts[0]["cwd"]), scratch.home)
+
+        reference = Scratch(self, "start-tag")
+        tag_launcher(reference.home, 45)
+        tag_code, tag_out, tag_err = tag_bridge(reference, reference.home, "start-watcher")
+        self.assertEqual(tag_code, 0, tag_err[-2000:])
+        tag_again = tag_bridge(reference, reference.home, "start-watcher")
+        tag = json.loads(tag_out)
+        self.assertEqual(tag, {"ok": True, "result": {"confirmed": True, "state": "running", "reason": None,
+                                                      "started": True}})
+        self.assertEqual((code, rust), (tag_code, tag), err[-2000:])
+        self.assertEqual(json.loads(tag_again[1]), {"ok": True, "result": {
+            "started": False, "confirmed": True, "state": "already-running", "reason": "already running"}})
+        self.assertEqual((again[0], json.loads(again[1])), (tag_again[0], json.loads(tag_again[1])))
+
+    def test_with_no_watcher_at_all_the_refusal_is_the_tags(self):
+        scratch = Scratch(self, "none")
+        core = scratch.rust_home(host=False)
+        code, out, err = run([core, "bridge", "--home", scratch.home, "start-watcher"], scratch.env(), scratch.home)
+        reference = Scratch(self, "none-tag")
+        reference.home.mkdir(parents=True)
+        tag = tag_bridge(reference, reference.home, "start-watcher")
+        self.assertEqual(json.loads(tag[1]), {"ok": False, "error": "the watcher is not installed here",
+                                              "error_code": "not_installed"})
+        self.assertEqual((code, json.loads(out)), (tag[0], json.loads(tag[1])), err[-2000:])
+        self.assertEqual(scratch.starts(), [])
+
+
+@unittest.skipUnless(sys.platform == "win32", "Windows only")
+class CallerPipeTests(unittest.TestCase):
+    """B1: the host the core starts inherits none of its caller's pipes."""
+
+    def setUp(self):
+        reason = missing_build()
+        if reason:
+            self.skipTest(reason)
+
+    def test_a_python_caller_reading_both_streams_returns_when_the_core_ends(self):
+        scratch = Scratch(self, "python")
+        core = scratch.rust_home()
+        started = time.monotonic()
+        process = subprocess.Popen([str(core), "bridge", "--home", str(scratch.home), "start-watcher"],
+                                   env=scratch.env(), cwd=str(scratch.home), stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
+        out, _ = process.communicate(timeout=STAYS + 30)
+        took = time.monotonic() - started
+        self.assertEqual(process.returncode, 0)
+        self.assertTrue(json.loads(out)["result"]["started"])
+        self.assertEqual(len(scratch.starts()), 1)
+        self.assertLess(took, QUICK, "the caller's pipes stayed open %.1f s: the host held them" % took)
+        self.assertTrue(pid_alive(scratch.starts()[0]["pid"]), "the host still runs")
+
+    def test_powershell_piping_the_core_into_foreach_returns_when_the_core_ends(self):
+        scratch = Scratch(self, "powershell")
+        core = scratch.rust_home()
+        script = ("Set-StrictMode -Version 2.0; $ErrorActionPreference = 'Continue'; "
+                  "$lines = New-Object System.Collections.Generic.List[string]; "
+                  "$clock = [Diagnostics.Stopwatch]::StartNew(); "
+                  "& '%s' bridge --home '%s' start-watcher | ForEach-Object { $lines.Add([string]$_) }; "
+                  "$code = $LASTEXITCODE; Write-Output ('lines=' + $lines.Count); "
+                  "Write-Output ('call=' + $clock.Elapsed.TotalSeconds); exit $code"
+                  % (str(core).replace("'", "''"), str(scratch.home).replace("'", "''")))
+        started = time.monotonic()
+        done = subprocess.run([str(POWERSHELL), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
+                               "Bypass", "-Command", script], env=scratch.env(), cwd=str(scratch.folder),
+                              capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW,
+                              timeout=STAYS + 60)
+        took = time.monotonic() - started
+        self.assertEqual(done.returncode, 0, done.stderr.decode("utf-8", "replace")[-2000:])
+        self.assertIn(b"lines=1", done.stdout)
+        self.assertEqual(len(scratch.starts()), 1)
+        self.assertLess(took, QUICK, "PowerShell returned after %.1f s (%s): the host held its pipe"
+                        % (took, done.stdout.decode("utf-8", "replace").strip()))
+
+
+if __name__ == "__main__":
+    unittest.main()

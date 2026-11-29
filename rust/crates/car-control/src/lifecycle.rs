@@ -239,6 +239,19 @@ impl Control {
         launcher_only: bool,
     ) -> Res<Result<Box<dyn Launched>, Raised>> {
         let home = self.home_dir();
+        let flags = DETACHED | extra_flags;
+        // A Rust installation's watcher is its host, started as `setup` starts it (PLAN 6.4; review install2 B2):
+        // what `_launch_watcher` starts in a Python one - the stable launcher under the bundled pythonw.exe - is not
+        // there, and a launcher a Python version left beside the host is not the installed watcher. Where the host is
+        // missing, the reference's refusals follow in its order.
+        if car_platform::startup::host_program(&home).is_file() {
+            let arguments = car_platform::startup::host_argv(&self.paths.home);
+            return match self.host.launch(&arguments, &home, flags) {
+                Ok(process) => Ok(Ok(process)),
+                Err(raised) if OS_ERRORS.contains(&raised.class.as_str()) => Ok(Err(raised)),
+                Err(raised) => Err(Failure::Other(raised.class)),
+            };
+        }
         let launcher = home.join(LAUNCHER);
         let found = launcher.is_file();
         if launcher_only && !found {
@@ -256,7 +269,6 @@ impl Control {
             Ok(found) => found,
             Err(raised) => return Err(startup_refused(raised, "not_installed")),
         };
-        let flags = DETACHED | extra_flags;
         let mut arguments: Vec<String> = vec![interpreter.to_string_lossy().into_owned()];
         arguments.extend(
             car_platform::startup::NO_REMOTE_DEBUG

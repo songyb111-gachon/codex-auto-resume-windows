@@ -1515,16 +1515,8 @@ fn cmd_compat(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
 /// The command line that starts this installation's watcher at sign-in: the Rust host, every word quoted, with the
 /// home (S8.2's finding: v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
 pub fn watcher_command(home: &str) -> String {
-    let host = Path::new(home)
-        .join("app")
-        .join("bin")
-        .join("CodexAutoResume.exe");
-    quote_all(&[
-        host.to_string_lossy().into_owned(),
-        "--home".into(),
-        home.to_owned(),
-        "run".into(),
-    ])
+    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too (review install2 S2).
+    car_platform::startup::host_command(home)
 }
 
 /// The link handler: `"<home>\app\bin\codex-auto-resume.exe" "--home" "<home>" "activate" "%1"` (PLAN 6.4).
