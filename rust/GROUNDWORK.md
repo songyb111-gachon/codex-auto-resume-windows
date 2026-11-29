@@ -6506,7 +6506,8 @@ with the worker's tracebacks)
 * reset_message 19 of 21: the two `broken_look` tests (step 2 below, not done).
 * rows 17 of 19: KindTests.test_the_status_carries_them_under_the_editions_key (`KeyError: 'kinds'`: car-adv's
   `surfaces::rows` reads its own listed records and LocalSource, never the test's patched `surfaces._listed` /
-  `_source`) and CompactingTests.test_once_compacted_and_continued_it_is_not (0 sends, 1 wanted - not traced).
+  `_source`) and CompactingTests.test_once_compacted_and_continued_it_is_not (0 sends, 1 wanted: compact_continue is
+  made BARE by advserve, refused.rs - no session, so the /compact is never seen; it waits for S7.2e1's asked world).
 * manual_switch 16 of 17: test_the_bridge_command's patched `control.autoswitch._saved` (the test's Profiles) -
   car-adv's `switch` holds the concrete `profiles::Profiles` of the home (option_invalid). proxy5c rebuilt Profiles over
   an asked Host on its own branch (5 000+ lines of car-adv); a second Host here would collide at the integration, so
@@ -6567,6 +6568,7 @@ bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
                                                      (wait_quiet.sh) Ran 36, OK
 privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 112 of 112; every GREEN file green
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope as proxy5f left it).
