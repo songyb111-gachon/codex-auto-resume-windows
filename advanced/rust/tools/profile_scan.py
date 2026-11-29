@@ -1,6 +1,8 @@
 """The profile-path scan of check_rebuild.sh: no shipped binary may carry the builder's Windows user name or a scratch path.
 
-    python profile_scan.py WORK USER        scan WORK's target/release binaries; exit 1 on any hit
+    python profile_scan.py WORK USER [CHECKOUT...]   scan WORK's target/release binaries; exit 1 on any hit; each
+                                                    CHECKOUT (a checkout folder's absolute path) is a needle too, with
+                                                    either slash (seat reprofix)
     python profile_scan.py --self-test      plant every case below in memory; exit 1 if one is judged wrongly
 
 One allowance, and only one: the publisher's GitHub handle `songyb111-gachon`, which the binaries carry as their
@@ -40,14 +42,15 @@ def hits(data: bytes, needle: str) -> list:
     return out
 
 
-def needles_for(work: Path, user: str) -> set:
+def needles_for(work: Path, user: str, checkouts: tuple = ()) -> set:
     found = {user, str(work), work.as_posix(), work.as_posix().replace("/", "\\"), "scratchpad"}
     found |= {part for part in work.parts if len(part) > 8 and part != "/"}
+    found |= {form for each in checkouts for form in (each.replace("\\", "/"), each.replace("/", "\\"))}
     return {each for each in found if each}
 
 
-def scan(work: Path, user: str) -> int:
-    needles = needles_for(work, user)
+def scan(work: Path, user: str, checkouts: tuple = ()) -> int:
+    needles = needles_for(work, user, checkouts)
     bad = 0
     for path in sorted(work.rglob("*")):
         # target/release/build/ holds the build scripts' own programs (build_script_build.exe), which run once on the
@@ -81,6 +84,15 @@ PLANTED = (
     (b"C:\\Users\\ExampleUser\\x", "ExampleUser", True),
 )
 
+# (what is planted, whether it must be found) scanned for the checkout folder CHECKOUT: a binary that names its checkout.
+CHECKOUT = "D:\\scratch\\with"
+PLANTED_CHECKOUTS = (
+    (b"D:\\scratch\\with\\rust\\crates\\car-bin\\src\\main.rs", True),
+    (b"D:/scratch/with/advanced/rust/crates", True),
+    ("D:\\scratch\\with\\rust".encode("utf-16-le"), True),
+    (b"/repo/rust/crates/car-bin/src/main.rs and /build/crates", False),
+)
+
 
 def self_test() -> int:
     wrong = 0
@@ -89,13 +101,20 @@ def self_test() -> int:
         if found != expected:
             print("profile-path self-test: %r scanned for %r was %s" % (data, user, "found" if found else "passed"))
             wrong = 1
-    print("profile-path self-test: %s" % ("WRONG" if wrong else "%d planted cases judged as they must be" % len(PLANTED)))
+    for data, expected in PLANTED_CHECKOUTS:
+        needles = needles_for(Path("/w"), "gachon", (CHECKOUT,)) - needles_for(Path("/w"), "gachon")
+        found = any(hits(data, needle) for needle in needles)
+        if found != expected:
+            print("profile-path self-test: %r scanned for the checkout was %s" % (data, "found" if found else "passed"))
+            wrong = 1
+    cases = len(PLANTED) + len(PLANTED_CHECKOUTS)
+    print("profile-path self-test: %s" % ("WRONG" if wrong else "%d planted cases judged as they must be" % cases))
     return wrong
 
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
-    if len(sys.argv) != 3:
-        sys.exit("usage: profile_scan.py WORK USER | --self-test")
-    sys.exit(scan(Path(sys.argv[1]), sys.argv[2]))
+    if len(sys.argv) < 3:
+        sys.exit("usage: profile_scan.py WORK USER [CHECKOUT...] | --self-test")
+    sys.exit(scan(Path(sys.argv[1]), sys.argv[2], tuple(sys.argv[3:])))
