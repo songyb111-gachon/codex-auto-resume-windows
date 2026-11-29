@@ -6867,3 +6867,50 @@ module imported `codex_auto_resume.ui.tray.tipcard` itself; it reaches it throug
   root must run from the worktree root (the fallback) or pass `-RustWorkspace`.
 * HostProbe `tip_icon` makes cards through MakeTipCard only; a twin that wants the MakeTip seam must set it itself.
 * The held thread now keeps tips beside popups (`liveTips`); `tip_do` with `["destroy"]` removes one.
+
+## Seat ui5: the watcher's App on car-watcher (branch `car-v0627-ui3`, from ui4 `85056c65c`, 2026-11-30)
+
+Writes `rust/crates/car-harness/src/watcherapp.rs` (new; `app.*` calls in main.rs), `bridge.rs` (`managed_of` pub(crate)),
+`rust/crates/car-watcher/src/app.rs` (one test-only accessor), `tests/rustdiff/appproxy.py` (new), `tests/rustdiff/shim.py`
+(the APP line), `tests/rustdiff/surface_ledger.json` and this section. No gui/ file, no window, nothing captured, nothing pushed;
+every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_ENGINE=1`.
+
+* **car-watcher accessor (test-only)**: `App::harness_settings() -> (&settings, &stored)`, `#[doc(hidden)]`; the product
+  never calls it. Everything else is reached through the public `World` trait (`refresh_settings`, `engine`, `settings_good`,
+  `managed`) and the announce App binds into its `EngineMaker` (`Bound::announce`).
+* **car-harness `app.*`** (watcherapp.rs): `app.new {session, home, project_root, codex_home, log_file, managed}` makes
+  car-watcher's App on the test's scratch home (its log moved to the proxy's scratch folder: the reference's App with
+  enable_logging=False writes none; Logbook holds its file open, which would block the test's TemporaryDirectory cleanup);
+  `app.refresh {engine}` runs World::refresh_settings with a recorder engine (`applied`); `app.engine` runs World::engine
+  on a car-store Store at the state folder (`built` or `raised`; the harness's maker records `made` and returns a recorder);
+  `app.announce {event, detail, identity}`; `app.inbox {op: attach|attached|take|detach}` (the events' card inbox, its wake
+  counted as `woken`); `app.close`. Every reply carries settings, stored, good, managed codes, the events App queued, woken.
+  The host is SystemHost but for `managed()`, which is the test's `_read_managed()`, handed in with every request.
+* **appproxy.py** (shim: `codex_auto_resume.app` loads -> `App` is the reference's subclass; `runtime.app.App` stays the
+  reference's; `CODEX_AR_APPPROXY=0` opts out): settings/_stored/_settings_good from car-watcher after every step; the popup's
+  look and the language taken up from App's `settings` events (at construction from its settings in force); refresh_settings
+  returns whether App queued a `settings` event and calls the test engine's apply_policy once per call App made; engine() raises
+  settings.Unreadable where App's gate refused, else builds the test's engine as the reference does; `_notifier`'s announce is
+  App's; `_inbox` is a notifier.Inbox subclass over App's inbox. A settings file the test made unreadable (patched
+  Path.read_text) is held open with no sharing during the step, so car-watcher's own read meets a real sharing violation
+  (PermissionError). Its harness runs with SystemRoot at an empty scratch folder: no PowerShell, so no toast can be raised.
+* **Rows**: test_settings_unreadable -> host (WatcherTests 3 routed, route shim); test_tray_cards +3 routed (AppWiringTests'
+  inbox, notifications-off, theme; row stays pending). **host 67, pending 17, python-only 1, on_host 745** (739 before).
+* **Mutation checks** (shim, system Python, each alone): proxy rules `CAR_APP_MUTATE` adopt and applied (failed-read test),
+  defaults (failed-read and extra-home tests), gate (no-engine test), attached (inbox test), shown (notifications-off test),
+  theme (theme test); Rust source mutations in car-watcher app.rs, rebuilt each time and restored from a copy: read_settings
+  answering the defaults on Unreadable (`src-defaults`: all three WatcherTests fail), refresh_settings not queueing the
+  `settings` event (`src-noevent`: the failed-read test and the theme test fail).
+* **Not routed, and why** (AppWiringTests 5): the card-hosted and setting-off/no-icon tests need car-watcher notices.rs's
+  presence and toast as stand-ins (it fixes car-platform's presence and PowerShell's toast; through this route the card did
+  reach App's inbox on this PC, but presence is the machine's, so it is not a pass to count); `_start_tray`, `_notice_action`
+  and the card button's log line are the host's and car-watcher api.rs Watcher's (`surfaces` event, `notice_action`), not
+  App's: under the route they still run the reference's code, so they are not counted.
+* **For the integration**: car-watcher's refresh_settings hands the policy to the default engine only, and writes neither
+  Observe only nor the managed pause after a reload, nor the managed pause on the unchanged path (the reference's
+  `_observe_only`, `_managed_pause`, `homes.apply_policy`); no routed test reads them, the proxy does not supply them.
+  A whole-suite CODEX_AR_CORE=rust lane now meets car-watcher's App wherever a test makes `codex_auto_resume.app.App`.
+
+### What is left (seat ui5, if cut here)
+Gates (rust fmt/clippy/test/deny, check_groundwork, check_rebuild), the rediff_ui_tests.py --reference v0.6.26 run, the
+guard modules, and an AUDIT-v0628 line for the refresh gaps above.
