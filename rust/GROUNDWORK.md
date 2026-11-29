@@ -6493,6 +6493,10 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
   needed beyond narrowing_parts: the runtime's code's `_local` asked at each read (a test sets it after making the code;
   none set: car-platform's clock), and `tokens.PASS_BYTES` as the test patched it asked at each pass (`p5g_pass_bytes`,
   car-adv test seam `UsageAnalytics::with_pass_bytes`); M10 caught. GREEN is **125** with it.
+* At `e6ddfe872`: advanced fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast rc=0;
+  test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard Ran 32, OK. Not rerun after
+  the analytics edit: the whole rediff (the last, at `004f34827`, was 123 of 124) and check_rebuild (nothing of rust/
+  changed since `004f34827`).
 
 ### What still waits in this seat's families
 
