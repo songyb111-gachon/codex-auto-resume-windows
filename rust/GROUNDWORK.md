@@ -6921,3 +6921,56 @@ clippy --locked --all-targets -D warnings, cargo test --locked -p car-harness -p
 --locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without advanced/, no
 profile path). advanced/rust unchanged. AUDIT-v0628: one line (the refresh gaps above). privacy_scan clean on every changed file.
 The re-diff command is `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
+
+## Seat watchfix: the settings reload hands the policy on and writes the state (branch `car-v0627-watchfix`, from ui5 `4b23d055e`, 2026-11-30)
+
+Fixes ui5's AUDIT line (car-watcher's refresh_settings did less than v0.6.26). Writes `rust/crates/car-watcher/src/watchloop.rs`
+(`Reload`, the `World::refresh_settings` signature, tick_body's call), `app.rs` (refresh_settings, `observe_only`, the settings
+stamp), `rust/crates/car-harness/src/watcher.rs` (signature only), `watcherapp.rs` (`app.new {homes, store}`, `app.refresh
+{engine, store, homes, refuse}`), `tests/rustdiff/diffs_watcher_reload.py` (new) and this section. No notices.rs, api.rs, gui/
+or advanced proxy file; nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
+`CAR_NO_REAL_ENGINE=1`.
+
+* **What v0.6.26 does** (runtime/app.py `refresh_settings`, 402-449): the keys are asked every tick; stamp and keys unchanged ->
+  with an engine `_managed_pause(engine)` only (414-417), answer False. Otherwise, once the values in force changed or the keys
+  did: `self.settings = values`, then with an engine `engine.apply_policy(self._stored, held)`, `self._homes.apply_policy(...)`
+  when the loop made `_homes` (runtime/homes.py 198-200: every run's engine in the order they were started, retiring ones too,
+  no try), `_observe_only(engine)` (368-376: `engine.store.set_observe_only(bool(settings["observe_only"]))`, store/policy.py
+  51-61; a failure is `_record_failure("observe-only switch")`) and `_managed_pause(engine)` (353-366: only while
+  DisableAutoResume holds; `store.set_enabled(False, now)` when enabled, the line "auto-resume paused: an administrator's policy
+  key says so (DisableAutoResume)"; a failure is `_record_failure("administrator's pause")`; nothing switches it back on when the
+  key goes); then the popup and the language, then "settings reloaded". An engine that raises in apply_policy ends the reload
+  there: the later homes, both writes, the popup, the language and the line are skipped, `self.settings` is already the new
+  values, and the loop records "tick failed (...)" (runtime/loop.py 398-425); the next unchanged reload does not do it again.
+* **car-watcher now**: `World::refresh_settings(Option<Reload>)`, `Reload { engine, store: Option<&Store>, homes: Option<&mut
+  Homes> }`; tick_body hands the loop's store and `state.homes`. The same order and writes; a refusing engine is a panic that
+  unwinds out of refresh_settings to the tick's `guarded` (D15), as the raise does (`Homes::apply_policy` stays unguarded, on
+  purpose: a guard there would go on to the writes). `store: None` only where a harness hands an engine on no state (ui5's
+  `app.refresh {engine}` without `store`): nothing written, the appproxy route unchanged. App::engine's write now goes through
+  the same `observe_only` (truthy, as `bool(...)`).
+* **Found and fixed beside it**: `settings_stamp` is `Option<Option<stamp>>`; the outer None is the reference's
+  `_settings_stamp_seen = False` before a good read. Before, a settings file unreadable at the start (stamp seen None) that then
+  went away (stamp None) was never read again: no engine until the file came back; the reference reads it (the defaults).
+* **ReloadDiff** (5 scenarios, 30 reloads, equal): two homes, Observe only on and off by the file, DisableAutoResume set
+  (written as a Pause; made good again on an unchanged reload after a re-arm) and cleared, ForceObserveOnly set and cleared, a
+  reload adopted with no engine (nothing written then or on the next unchanged one), MaxRecoveryAttempts; three homes with the
+  second, the first and the last refusing; a state row the writes cannot read (both failures recorded); no other homes; the
+  never-read stamp. Compared at every step: refused, adopted, what each engine was handed, the settings in force, the good read,
+  the state's settings row, the log lines.
+
+### Checks (seat watchfix)
+ReloadDiff on the bundled 3.14.10 against v0.6.26: Ran 1 OK (5 scenarios, 30 reloads). It failed before the fix's parts
+were in (scenario 0 step 2, the homes and the Observe-only write). **Mutations** (car-watcher source, rebuilt each time, restored
+from a copy; each alone): no-homes, no-observe, no-pause-changed, no-pause-unchanged, homes-first, writes-first, guarded-homes
+(Homes::apply_policy caught), stamp-none (the old stamp), as-at-4b23d055e (all of them): **9 of 9 fail the diff**. Gates
+(fmt, clippy -D warnings, cargo test, deny in rust/ and advanced/rust, check_groundwork, check_rebuild) and the re-diffs
+(`python -X utf8 tests/rustdiff/rediff_watcher.py --reference v0.6.26`, which runs ReloadDiff with every diffs_watcher_*, and
+`rediff_engine.py --reference v0.6.26`): run after these commits, results in the seat's return. privacy_scan clean on every
+changed file. AUDIT-v0628: FIXED under ui5's line, plus two lines (the refusal kept, the stamp fixed).
+
+### For the integration
+* appproxy.py still sends `app.refresh {engine}` without `store`/`homes`: a routed test's own engine's `store` gets no write from
+  car-watcher (the reference's `_observe_only` would write it, or record a failure for an engine without one). No routed test
+  reads it; route it (`app.new {store: true}` when the test's engine has a store) if one does.
+* The loop's `Homes` is handed to every reload with an engine, so a home started by `Homes::sync` gets later reloads; its first
+  values still come from `home_engine` (the stored values and the keys at its start), as `Homes._engine` does.
