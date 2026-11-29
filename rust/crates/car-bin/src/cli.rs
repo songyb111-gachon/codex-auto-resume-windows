@@ -1721,8 +1721,18 @@ fn cmd_install(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io
     Ok(EXIT_OK)
 }
 
-/// `_note_edition_left(paths)`.
-pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32) {
+/// `edition.name()`: the edition this program runs as - ADVANCED where the advanced package sits beside core's `src`
+/// (an advanced installation's `app\src`, whatever its plug did on loading), else STANDARD. The package's presence
+/// alone, as the installer and the bootstrap read it, so a damaged advanced installation is still the advanced edition.
+pub fn edition_running(machine: &Machine) -> car_policy::plug::Edition {
+    car_policy::plug::edition::name(&Path::new(&machine.project_root).join("src"))
+}
+
+/// `_note_edition_left(paths)`: the edition that RUNS (`edition.name().value`, `edition` here: [`edition_running`]) is
+/// written to `config\edition-left.txt` in text mode - `advanced\r\n` on Windows, `standard\r\n` for the standard
+/// edition - and the installer reads it: an advanced edition coming back over its own state keeps its capabilities, as
+/// an update does (K2); the standard edition's word, or no note, enters the advanced edition with every capability off.
+pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32, edition: &str) {
     let target = &paths.edition_left_file;
     if !paths.owns(&paths.state_dir) || car_config::paths::is_link(target) {
         return;
@@ -1735,7 +1745,7 @@ pub fn note_edition_left(paths: &Paths, io: &mut Io, pid: u32) {
         return;
     }
     let temporary = Path::new(&paths.state_dir).join(format!("edition-left.{pid}.tmp"));
-    let written = std::fs::write(&temporary, b"standard\r\n")
+    let written = std::fs::write(&temporary, format!("{edition}\r\n"))
         .and_then(|_| std::fs::rename(&temporary, Path::new(target)));
     if written.is_err() {
         io.say("warning: could not note which edition was uninstalled; reinstalling it starts its features off");
@@ -1909,7 +1919,7 @@ fn cmd_uninstall(machine: &Machine, global: &Global, args: &Namespace, io: &mut 
         }
     ));
     if keep_state {
-        note_edition_left(&paths, io, host.pid());
+        note_edition_left(&paths, io, host.pid(), edition_running(machine).as_str());
         io.say(&format!(
             "kept your settings and pending recoveries in {}",
             paths.state_dir
@@ -2098,5 +2108,134 @@ mod plugs_tests {
         let other = plugs.get(&paths_of(&base.join("two")));
         assert!(!Arc::ptr_eq(&a, &other));
         assert_eq!(MADE.load(Ordering::SeqCst), 2);
+    }
+}
+
+#[cfg(test)]
+mod edition_note_tests {
+    use super::*;
+
+    /// A home of the test's own with its two owned folders made, as `ensure()` leaves an installation.
+    fn owned(name: &str) -> (PathBuf, Paths) {
+        let base =
+            std::env::temp_dir().join(format!("car-bin-edfix-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("scratch");
+        let home = base.join("home");
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&home.to_string_lossy()), "", &env, os).expect("paths");
+        paths.ensure().expect("ensure");
+        (base, paths)
+    }
+
+    fn noted(paths: &Paths, edition: &str) -> String {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut io = Io {
+            out: &mut out,
+            err: &mut err,
+            silent: false,
+        };
+        note_edition_left(paths, &mut io, 4242, edition);
+        String::from_utf8(out).expect("text")
+    }
+
+    /// `_note_edition_left`: the edition that ran, a word and the text mode's line ending, whichever edition it is.
+    #[test]
+    fn the_note_is_the_running_editions_word_and_the_windows_line_ending() {
+        for edition in ["standard", "advanced"] {
+            let (base, paths) = owned(edition);
+            assert_eq!(noted(&paths, edition), "");
+            assert_eq!(
+                std::fs::read(&paths.edition_left_file).expect("note"),
+                format!("{edition}\r\n").into_bytes()
+            );
+            assert!(
+                !Path::new(&paths.state_dir)
+                    .join("edition-left.4242.tmp")
+                    .exists()
+            );
+            let _ = std::fs::remove_dir_all(&base);
+        }
+    }
+
+    /// A note already there is replaced, not kept: the last uninstall's edition is the one that counts.
+    #[test]
+    fn a_note_already_there_is_replaced() {
+        let (base, paths) = owned("replaced");
+        std::fs::write(&paths.edition_left_file, b"standard\r\n").expect("old note");
+        noted(&paths, "advanced");
+        assert_eq!(
+            std::fs::read(&paths.edition_left_file).expect("note"),
+            b"advanced\r\n"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Where the note cannot be put in place the warning is said and the temporary file goes.
+    #[test]
+    fn a_note_that_cannot_be_put_in_place_is_said_and_leaves_no_temporary_file() {
+        let (base, paths) = owned("warned");
+        std::fs::create_dir_all(Path::new(&paths.edition_left_file).join("inside"))
+            .expect("folder");
+        assert_eq!(
+            noted(&paths, "advanced"),
+            "warning: could not note which edition was uninstalled; reinstalling it starts its features off\r\n"
+        );
+        assert!(
+            !Path::new(&paths.state_dir)
+                .join("edition-left.4242.tmp")
+                .exists()
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A state folder that is not ours gets no note.
+    #[test]
+    fn a_state_folder_that_is_not_ours_gets_no_note() {
+        let (base, paths) = owned("foreign");
+        std::fs::remove_file(Path::new(&paths.state_dir).join(".owned-by-codex-auto-resume"))
+            .expect("marker");
+        assert_eq!(noted(&paths, "advanced"), "");
+        assert!(!Path::new(&paths.edition_left_file).exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// `edition.name()`: the advanced package's folder, with its `__init__.py`, beside core's `src` - and nothing else.
+    #[test]
+    fn the_edition_running_is_the_advanced_packages_presence_beside_src() {
+        let base = std::env::temp_dir().join(format!("car-bin-edfix-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let package = base
+            .join("app")
+            .join("src")
+            .join("codex_auto_resume_advanced");
+        std::fs::create_dir_all(&package).expect("package");
+        let machine = |root: &Path| Machine {
+            host: Arc::new(car_control::host::SystemHost::new(&root.to_string_lossy())),
+            outside: Arc::new(crate::seam::SystemOutside),
+            project_root: root.to_string_lossy().into_owned(),
+            env: Arc::new(|_| None),
+            plugs: Plugs::null(),
+        };
+        let app = base.join("app");
+        // A folder of that name with no `__init__.py` is a namespace package, which is no edition.
+        assert_eq!(
+            edition_running(&machine(&app)),
+            car_policy::plug::Edition::Standard
+        );
+        std::fs::write(package.join("__init__.py"), "").expect("init");
+        assert_eq!(
+            edition_running(&machine(&app)),
+            car_policy::plug::Edition::Advanced
+        );
+        assert_eq!(
+            edition_running(&machine(&base.join("elsewhere"))),
+            car_policy::plug::Edition::Standard
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
