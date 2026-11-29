@@ -162,6 +162,8 @@ namespace CodexAutoResume
             if (name == "icon_held") return IconHeld(call);
             if (name == "menu_live") return MenuLive(call);
             if (name == "icon_live") return IconLive(call);
+            if (name == "card_entrance") return CardEntrance(call);
+            if (name == "card_surface") return CardSurfaceQuality(call);
             throw new ArgumentException("no call " + name);
         }
 
@@ -3239,6 +3241,28 @@ namespace CodexAutoResume
             internal TrayIcon Tray;
             internal System.Threading.Thread Thread;
             internal readonly List<object> Logs = new List<object>();
+            internal readonly List<object> Posted = new List<object>();
+        }
+
+        /// Seat ui6: what the live icon posts (`cards_attached`, `cards_detached`), each with its fields, in order; posts
+        /// come from the icon's thread and its workers, so the list is locked.
+        private sealed class LockedActions : IHostActions
+        {
+            private readonly List<object> posted;
+            internal LockedActions(List<object> posted) { this.posted = posted; }
+
+            public string Post(string action, IDictionary<string, object> fields)
+            {
+                lock (posted) posted.Add(new List<object> { action, Plain(new Dictionary<string, object>(fields)) });
+                return null;
+            }
+        }
+
+        /// The exception a stack the test refuses throws, by the Python class the host names it with (TipCard.PythonName).
+        private static Exception CardsRefusal(string python)
+        {
+            if (python == "OSError") return new InvalidOperationException("the test's card stack refused");
+            throw new ArgumentException("no refusal for " + python);
         }
 
         private static readonly Dictionary<long, LiveIcon> liveIcons = new Dictionary<long, LiveIcon>();
@@ -3263,6 +3287,25 @@ namespace CodexAutoResume
                 };
                 List<object> logs = live.Logs;
                 tray.Log = line => { lock (logs) logs.Add(line); };
+                // Seat ui6 (tests/test_tray_cards.py IconHostTests): an icon with the watcher's inbox hosts the card stack
+                // (HostCards: the real CardStack made by its own Create, or the test's refusal), its posts recorded and run
+                // within the step that made them (TrayIcon.IsPost), the rest of its work on the pool as before.
+                if (call.ContainsKey("inbox"))
+                {
+                    tray.Inbox = Equals(call["inbox"], true);
+                    object refused;
+                    if (call.TryGetValue("cards_raise", out refused) && refused is string)
+                    {
+                        string named = (string)refused;
+                        tray.MakeCards = () => { throw CardsRefusal(named); };
+                    }
+                    tray.Actions = new LockedActions(live.Posted);
+                    tray.Worker = work =>
+                    {
+                        if (TrayIcon.IsPost(work)) work();
+                        else System.Threading.ThreadPool.QueueUserWorkItem(unused => work());
+                    };
+                }
                 tray.Ended = () => PostQuitMessage(0);
                 live.Tray = tray;
                 var ready = new System.Threading.ManualResetEvent(false);
@@ -3310,13 +3353,96 @@ namespace CodexAutoResume
 
         private static object IconLiveState(LiveIcon live, long id, bool? started)
         {
-            List<object> logs;
+            List<object> logs, posted;
             lock (live.Logs) logs = new List<object>(live.Logs);
+            lock (live.Posted) posted = new List<object>(live.Posted);
             return new Dictionary<string, object>
             {
                 { "id", (double)id }, { "started", started }, { "last_tip", live.Tray.LastTip }, { "alive", live.Thread.IsAlive },
-                { "logs", logs },
+                { "logs", logs }, { "cards", live.Tray.Cards != null }, { "posted", posted },
             };
+        }
+
+        // ------------------------------------------------------------------ a card's entrance and its surface (seat ui6)
+        /// tests/test_tray_cards.py EntranceTests' entrance test: the CardStack made by its own Create in SurfaceScreen's
+        /// probe mode (every card window made and never shown), the test's place and look, its clock answered in order
+        /// from `clock` (the test's own answers, drawn as its clock gives them), one notice shown; what the card's motion
+        /// says then (since, phase), whether it was seen, and the frame it pushed first (NoticeCard's pushed key:
+        /// x,y,alpha,scale,level); how often the clock was asked.
+        private static object CardEntrance(Dictionary<string, object> call)
+        {
+            List<string> saved = SurfaceScreen.Probe;
+            SurfaceScreen.Probe = new List<string>();
+            var answers = new Queue<double>();
+            foreach (object each in (List<object>)call["clock"]) answers.Enqueue((double)each);
+            int asked = 0;
+            var actions = new RecordingActions();
+            var host = new CardStack
+            {
+                Log = line => { }, Actions = actions, Worker = work => work(),
+                Clock = () =>
+                {
+                    asked++;
+                    if (answers.Count == 0) throw new InvalidOperationException("the test's clock has no more answers");
+                    return answers.Dequeue();
+                },
+            };
+            var where = (Dictionary<string, object>)call["where"];
+            host.Locate = () => new CardStack.CardScreen
+            {
+                Anchor = where["anchor"] == null ? null : IntsOf(where["anchor"]), Work = IntsOf(where["work"]),
+                Monitor = IntsOf(where["monitor"]), Dpi = (double)where["dpi"],
+            };
+            var look = (Dictionary<string, object>)call["appearance"];
+            host.Appearance = () => new Dictionary<string, object>(look);
+            try
+            {
+                host.Create();
+                NoticeCard card = host.Show((Dictionary<string, object>)call["notice"]);
+                var answer = new Dictionary<string, object> { { "card", card != null }, { "asked", (double)asked },
+                                                              { "posted", new List<object>(actions.Posted) } };
+                if (card == null) return answer;
+                var field = typeof(NoticeCard).GetField("pushed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                answer["since"] = card.Motion.Since;
+                answer["phase"] = card.Motion.Phase;
+                answer["seen"] = card.Seen;
+                answer["pushed"] = field == null ? null : field.GetValue(card);
+                return answer;
+            }
+            finally
+            {
+                host.Dispose();
+                SurfaceScreen.Posted.Clear();
+                SurfaceScreen.Probe = saved;
+            }
+        }
+
+        [System.Runtime.InteropServices.DllImport("gdiplus.dll")]
+        private static extern int GdipGetCompositingQuality(IntPtr graphics, out int quality);
+
+        /// EntranceTests' blending test: the card's own surface (CardSurface, _Surface) made over a layer of the test's size,
+        /// and the compositing quality GDI+ says its graphics has, read back from GDI+ itself.
+        private static object CardSurfaceQuality(Dictionary<string, object> call)
+        {
+            SurfaceGdip.Acquire();
+            try
+            {
+                using (var layer = new CardLayer(IntPtr.Zero))
+                {
+                    layer.Ensure((int)(double)call["width"], (int)(double)call["height"]);
+                    using (var surface = new CardSurface(layer))
+                    {
+                        int quality;
+                        int status = GdipGetCompositingQuality(surface.Graphics, out quality);
+                        if (status != 0) throw new InvalidOperationException("GdipGetCompositingQuality failed (" + status + ")");
+                        return new Dictionary<string, object> { { "quality", (double)quality } };
+                    }
+                }
+            }
+            finally
+            {
+                SurfaceGdip.Release();
+            }
         }
     }
 }
