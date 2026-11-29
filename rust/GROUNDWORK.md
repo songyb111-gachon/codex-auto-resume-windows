@@ -8474,3 +8474,65 @@ test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; pr
 * **Not routed at all**: test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (the watcher's adopted settings,
   `app.App.refresh_settings`, and the cards' wiring: the Rust watcher's, not the plan proxy's), test_usage_surfaces 3, the
   theme readers (kept Python's by S6.4f2's reason), test_screenshots 34 (the pictures' pass).
+
+## Integration 14 (branch `car-v0627-rust`, 2026-11-29)
+
+S7.3d (+S7.3d2), the MW program, both proxy lanes, the two port-fix seats, the soak runner, packaging on Rust and the UI
+rows; then the seams and named fixes. From `e89c793f8` (Integration 13). Merged with `git merge --no-ff`, both sides
+kept, each branch's own checks run before the next merge; one commit per fix. Writing beside it and not here:
+car-v0627-page, car-v0627-stdfix, and nothing of car-v0627-proxy4b past `cb2b4542d` (the coordinator moved step e from
+`f4c16f70a` to `cb2b4542d` once proxy4b4 finished: +test_advanced_feed, courier_mail_tls_time to RUN_WAITS as a flake).
+
+| Commit | Step | What came in or changed |
+|---|---|---|
+| `2110c485c` | a: car-v0627-s73d `239c3eb73` | S7.3d + S7.3d2 (test_advanced_python_retire's Integration 13 edit gave way to its D8 deletion) |
+| `baac9b385` | b: car-v0627-mwhelper `d1b022d35` | codex-auto-resume-measure (MW's helper and heartbeat), diffs_advmw |
+| `ac5722469` | c: car-v0627-portfixa `d74190a54` | a1-a5; github.rs keeps S7.3d2's `SystemJobs` over portfixa's `&mut Child` trait; network.rs both `fqdn` and `host_name`/`ipv4_addresses`; core.py builds advportfix and car-adv-bin's two programs |
+| `eff8a1bab` | d: car-v0627-portfixb `cfd7e4b45` | b1-b6; the stop hook's worker on `try_spawn_deep` making its hands after the input (S7.3d2's N2 kept); test_rust_deep_threads counts github.rs's one `drained` reader (portfixa's communicate) |
+| `7c6a4b4a7` | d (fix) | rediff_portfixb starts gui_lock.sh with Git's bash (a bare `bash` from Python is System32's WSL bash: "host FAIL") |
+| `8f97dfcda` | e: car-v0627-proxy4b `cb2b4542d` | proxy3, proxy4a(+a2), proxy4b..b4; anchor.rs keeps portfixa's kill path under proxy4b's `finished`; advserve's AskedLive answers S7.3d2's `Res` backend with AdapterError (the reference's refguard discovery) |
+| `3870c309e` | f: car-v0627-soak `fe6fcbcca` | soak.py, SoakWorld.cs, test_rustdiff_soak |
+| `5a0b87fb3` | g: car-v0627-pack `782b0e8eb` (with privrel) | the audit's Core, release.yml on the Rust payload, test_private_release |
+| `9ce7cd681` | h: car-v0627-ui2 `01e9dac90` | PlanProbe/planproxy, surface_ledger (host 56 / pending 28 / python-only 1), test_host_look_scans; PENDING_CEILING 36 -> 28 |
+| `dfbd7e8fc` | n | advref.run(private_temp=True): TEMP/TMP = the run's own folder for advsurface's two lanes; test_rustdiff_private_temp |
+| `ad742959d` | j | both advanced entry points install `car_platform::languages::preferred_ui_languages`; test_rust_windows_languages scans advanced/rust |
+| `0a0db0052` | l | advproxy ledger.RETIRED_D8: no row for the six retired files (275 of 281 listed); test_rustdiff_advproxy_retired |
+| `45e8752b4`, `f3b3e25bf` | k | advserve's maker calls `runtime::make_raised`; diffs_advmake (AdvMakeRaisedDiff) |
+| `cbd557307` | i | advanced/tests/test_advanced_rust_placement.py: car-adv's 201 modules on test_advanced_stack's items, 7 port edges |
+| `0c7a3c7d5` | m | rust_release ADVANCED_BINARIES (codex-auto-resume-measure.exe, advanced only), rust_edition_audit ADVANCED_ONLY; AdvancedOnlyTests |
+
+### Each merge's own checks (before the next merge)
+
+* a (s73d): `rediff_adv73d.py --reference v0.6.26`: Ran 23 in 1,045 s OK (diffs equal). make_gui.ps1 standard and advanced,
+  each twice into fresh folders: byte-identical (host `fb183a4e0778...`, standard window `b01ffeb481e4...`, advanced window
+  `7edee4f85f18...` - the Pythons card's retirement). Through gui_lock.sh: test_reproducible Ran 28 OK, test_edition_window
+  Ran 11 OK (S7.3d2's normalize_pe reds are gone); test_advanced_page_standard then failed on the scratch tree's missing
+  `build/codex-auto-resume-mcp.exe` (the pack seat's fix): after g, Ran 2 OK (339 s).
+* b (mwhelper): `rediff_advmw.py --reference v0.6.26`: Ran 12 in 58 s OK.
+* c (portfixa): `rediff_portfixa.py --reference v0.6.26`: Ran 7 in 441 s OK (PortFixA families + test_loopback_api).
+* d (portfixb): `rediff_portfixb.py --reference v0.6.26`: diffs (3), guards (5), host (test_host_shell, gui_lock.sh, 10),
+  launcher (car-bin table 7), watcher api (1): all pass, after `7c6a4b4a7`; test_rust_deep_threads + test_rust_windows_languages OK.
+* e (proxy4b): advanced workspace `cargo check --all-targets` (advserve's AskedLive adapted); `rediff_advproxy.py --reference
+  v0.6.26 --build`: **GREEN 102 of 102** (the coordinator's expected union: proxy4b4's 75 and proxy4a's 27, feed added,
+  courier_mail_tls_time in RUN_WAITS); test_rustdiff_advproxy_lane + test_rust_deep_threads Ran 6 OK.
+* f (soak): test_rustdiff_soak Ran 35, **1 FAIL: SelfCheckTests** (below); the other 34 OK.
+* g (pack): `rediff_pack.py --reference v0.6.26`: Ran 94 in 2,560 s OK; test_advanced_page_standard 2 OK.
+* h (ui2): test_surface_ledger + test_host_look_scans Ran 9 OK (ceiling 28). rediff_ui_tests in the full checks.
+
+### The soak's five-minute self-check (found, not fixed: the soak seat's test)
+
+`test_rustdiff_soak.SelfCheckTests` (`soak.py --engine rust --hours 0.08`) fails, and fails the same way on **Integration
+13's own core** (car_core.dll built from `e89c793f8` beside today's host) and on **the v0.6.26 Python watcher**
+(`--engine python`): so no merge here caused it. Two reasons, both in the self-check's design: (1) the memory rule needs
+three samples in each window, and at `--sample-seconds 60` the 88-second windows of a 288-second run hold one each ("too few
+samples in a window (1, 1)"), on every engine; (2) the compact day fires seven events in 100 s, while the watcher's real
+30 s poll, the 60 s grace and the app closed from 100 s to 209 s (app_cycle) keep the usage/settings/transient records
+waiting past their 300 s answer limit (3-4 of 7 answered on Rust and on Python alike). The seat's 35 likely ran with the
+self-check skipped (no built car_core.dll in its worktree). The one-hour trial's shape (150 s slots) is unaffected. For the
+soak's owner: a self-check with `--sample-seconds 10` and events spaced for a 30 s poll, proved on both engines.
+
+### Found and left for a product seat
+
+* A capability whose `make` answers None (only a test's can): the reference keeps None as the code and its hook raises
+  AttributeError ("a hook raised AttributeError"); car-adv's `code_of` answers TypeError and asks the `make` again at the
+  next point. Left out of diffs_advmake (named in its docstring); AUDIT-v0628.md has the line.
