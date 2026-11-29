@@ -108,12 +108,14 @@ impl Errand for Thing {
                 Value::Str(class) => class.as_str(),
                 _ => None,
             };
-            let class = match class {
-                Some(
-                    class @ ("ValueError" | "TypeError" | "KeyError" | "RuntimeError" | "OSError"),
-                ) => class,
-                _ => "RuntimeError",
-            };
+            let class = class
+                .filter(|class| {
+                    matches!(
+                        *class,
+                        "ValueError" | "TypeError" | "KeyError" | "RuntimeError" | "OSError"
+                    )
+                })
+                .unwrap_or("RuntimeError");
             return Err(car_adv::capabilities::errand_failed(Raised::new(class)));
         }
         let asked = self.asked.clone();

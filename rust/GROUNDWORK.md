@@ -6533,3 +6533,101 @@ run it should trace it before trusting either way.
   is handed a stand-in of the code (`_Inner`): give it what the replaced method reads.
 * car-harness: never `proxy.call` from inside an ask car-harness waits on; send a callback (`ask_with`'s closure or
   `ask_plug`'s loop) instead.
+
+## Seat proxy5h2: the advanced proxy, completion part 5 finished - the pooled sends and the amended SaidTests (branch `car-v0627-proxy5h`, 2026-11-30)
+
+From `f2006eabb` (seat proxy5h, 120 GREEN). GREEN after this seat: **122 of 281** (+2: test_advanced_window_anchor_state,
+test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAnalytics world) and was not touched.
+
+### test_advanced_window_anchor_state (8 of 8 on both lanes; SaidTests amended by the owner)
+
+* **Port difference fixed (car-adv)**: car-policy's `HookFailed` carries no class, so car-adv's `_Errands` said every
+  errand that raised as `a hook raised Exception` - the reference's names the errand's own class. Now
+  `capabilities::errand_failed(raised)` keeps what an errand raised, on its thread, for the runtime's tick
+  (`capabilities::errand_raised`, taken in `runtime/tick.rs` right after the errand ran; a panic still says
+  Exception); every errand whose look answers a `Raised` hands it there (anchor, analytics, credits, fleet,
+  resetmessage, updatecheck, usage, usagestop, wake). Diff case: AdvPlugDiff `an_errand_that_raises_is_said_with_its_class`
+  (two capabilities' errands raising OSError and KeyError): the watcher's log lines are compared where a scenario sets
+  `said` (advplug.py's reference logs through a handler on `LOGGER_NAME`, advtrace writes `"said"` from its LogSink).
+* **Rust's own location**: `Raised::here(class)` (`#[track_caller]`) sets `at` to `file name:line` of its caller,
+  never a folder (the owner, 2026-11-30: Rust has no Python frames). WindowAnchor's `bound()` and `now()` are
+  `#[track_caller]`, so its unbound state raises AttributeError at the line of the read in `look`: the log line is
+  `advanced window_anchor: a hook raised AttributeError at anchor.rs:1868`.
+* **Test seam** `WindowAnchor::unbind()` (the product never calls it): the reference's `code._scoped = None`. worlds.py
+  RustCode `UNBINDS = {"window_anchor": ("_scoped",)}` and its `__setattr__` -> advserve ops_proxy5h `code_call`
+  `"_scoped"`.
+* **The amendment**: SaidTests' first test asserts `^advanced window_anchor: a hook raised AttributeError at
+  anchor\.(py:\d+ .*look|rs:\d+\Z)` in place of `startswith("... AttributeError at anchor.py:")` + `" look"`; every other
+  assertion (no home, no backslash, no NoneType, the trip to hook_exception) is the tag's. Shown: with the edit, Rust
+  lane 8/8 OK and the advanced (Python) lane 8/8 OK; without it (reverse-applied), the Rust lane FAILS
+  `False is not true : advanced window_anchor: a hook raised AttributeError at anchor.rs:1868`.
+* **For Integration 15** - the entry for tests/tag_amendments.json (car-v0627-gate2twin), the decision key and its text:
+
+```json
+"decisions": {"SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"},
+"amended": {
+  "advanced/tests/test_advanced_window_anchor_state.py": {
+    "class": "W-i",
+    "decision": "SaidTests",
+    "commits": ["c49d8cd5c"],
+    "sha256": "f5ad1ec6fa09033630e1e1c3e79abc6aaa960c7ca7e51c478c98c255e635499d",
+    "keeps": "every test is the tag's; SaidTests' log line keeps its class (AttributeError), its words and every assertNotIn and the trip; only where it was raised is the reference's `anchor.py:N ... look` or Rust's own `anchor.rs:N`"
+  }
+}
+```
+
+### test_advanced_parallel (9 of 9 on both lanes): P12's pooled sends through the engine proxy
+
+* **Cause** (proxy5h): car-engine pools a send only where its backend hands a worker send and it holds a store opener
+  with `open_store` (delivery.rs `workers`, `pooled`); car-harness's AskBackend handed none and its engine had
+  `open_store: false` and no opener, so CONCURRENCY was never carried. portfixa's a5 (`d74190a54`, read only) gives
+  car-engine's REAL transport a worker send (`Arc<Mutex<Backend>>`, `Backend::send_shared`) - not the harness's
+  AskBackend - so it does not close these three.
+* **The shape** (car-harness `workers.rs`, tests/rustdiff `engineworkers.py`): car-engine's worker threads are Rust
+  threads while the tick thread waits inside car-engine (the pool's spacing sleep, `take`'s poll, `close`'s join), so
+  a worker cannot ask through the tick thread. Each worker asks on its own: `{"worker": n, "session": s, "ask", "args"}`
+  written under stdout's lock beside the tick thread's lines; ONE reader thread of stdin (`workers::next_line`, now the
+  only reader: the serve loop, `engine::ask` and proxy.rs `read_value` read through it) hands `{"worker_answer": n, ...}`
+  to worker n and every other line to the tick thread. On the Python side engineproxy's `_pump` routes a worker's ask
+  to engineworkers.py's `Worker`, a Python thread per worker answering in order: `worker.open_store` (the engine's
+  `open_store()` as the test set it), `worker.send` (the test's backend's send with that store's
+  `submission_guard(key)`), `worker.guard_enter`/`guard_exit` (a channel's pooled send), `worker.close` - the
+  reference's `_work` on a Python thread, as its workers are. What the worker decides stays car-engine's
+  (`launches.rs work`). AskBackend `worker_send` is `workers::send()`; proxy.rs `open` sets `workers::opener(session)`;
+  `sync` carries `open_store` (engineproxy `_sync`: whether the engine has one now - the test sets it after building).
+  serve's stdout is locked per reply, never across the loop; engineproxy's `write` takes a lock (workers write too).
+* Nothing calls car-harness from inside an ask: a worker's asks never wait on the tick thread, the tick thread's never
+  on a worker; a worker's send holds the worker store's lock only inside its one `worker.send` (a channel's guard,
+  entered by `guard_enter`, is held across asks - no test pools a channel yet).
+* **Diff case** `tests/rustdiff/diffs_engine_pool.py` EnginePoolDiff (in-process, two worlds as EnginePanicDiff: the
+  checkout's Engine and car-engine through the proxy, a plug answering P12 = 2 and noting P11's `carried`): two pooled
+  and accepted (each claim carried CONCURRENCY), two pooled with an unknown fate (never sent again), a worker store that
+  cannot be opened (`worker_store_unavailable`, nothing sent). 3 tests OK.
+
+### Mutation checks (scratchpad `car-v0627-proxy5h2-mutate.py`: each alone, the debug binary rebuilt, restored)
+
+* M1 runtime/tick.rs: the errand's own class dropped (always Exception) -> test_advanced_window_anchor_state red
+  (SaidTests) AND AdvPlugDiff's new case red (`reference "advanced test_wake: a hook raised OSError", rust "... raised
+  Exception"` - the case fails without this seat's fix)
+* M2 anchor.rs: `unbind` leaves the state bound -> test_advanced_window_anchor_state red (no log line)
+* M3 capabilities/mod.rs: `Raised::here` names the file without its line -> test_advanced_window_anchor_state red
+* M4 car-harness proxy.rs: AskBackend hands no worker send (the base's behaviour) -> EnginePoolDiff red (3 of 3) and
+  test_advanced_parallel red (PaidTests' 3)
+* M5 car-harness proxy.rs: `sync` drops `open_store` -> EnginePoolDiff red (3) and test_advanced_parallel red (3)
+* M6 car-harness workers.rs: a worker's send asked as `worker.open_store` -> EnginePoolDiff red (2 failures, 2
+  errors) and test_advanced_parallel red
+* 6 of 6 caught; every source restored (git status clean), the debug advserve/advtrace and car-harness rebuilt (rc=0).
+
+### For later seats
+
+* car-harness serve has ONE reader of stdin now (`workers::next_line`, used by the serve loop, `engine::ask` and
+  proxy.rs `read_value`): never read `std::io::stdin()` directly there, and never hold stdout's lock across more than
+  one line (a P12 worker writes its own lines beside the tick thread's).
+* A thread of car-engine's pool may ask the Python side only through `workers::ask` (its thread-local worker and
+  session); `proxy::ask`/`ask_plug` from a worker thread would wait on the tick thread's channel. A channel's pooled
+  send (plugrecords `guarded_send` on a worker) enters the worker store's guard through `worker.guard_enter` but its
+  own `channel.send` goes through `ask_plug` - not routed yet, and no test pools a channel.
+* A new car-adv errand: map its failure with `crate::capabilities::errand_failed` so its own class reaches the
+  watcher's log; a raise whose place matters is `Raised::here(class)` (Rust's `file:line`, never a folder).
+* test_advanced_analytics is seat proxy5g's (UsageAnalytics' asked world); the seven RUN_WAITS files moved to proxy5h
+  are all settled: six GREEN, analytics proxy5g's.
