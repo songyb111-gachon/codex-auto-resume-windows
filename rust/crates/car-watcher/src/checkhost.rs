@@ -247,6 +247,15 @@ impl Host for WatcherHost {
     fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
         self.inner.launch(argv, cwd, flags)
     }
+    fn launch_without(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        flags: u32,
+        removed: &str,
+    ) -> Result<Box<dyn Launched>, Raised> {
+        self.inner.launch_without(argv, cwd, flags, removed)
+    }
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
         self.inner.power_available(action)
     }

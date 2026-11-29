@@ -7334,7 +7334,7 @@ row and a bad conversation on the running watcher: the old code answered the fou
   portfixa / the integration**: the hunks in courier/api.rs, engine/updatecheck.rs (thread_start only) and hook/handler.rs
   are re-indented by rustfmt around the thread start; portfixa edits courier/api.rs (a4) and updatecheck.rs (a2) - keep
   both sides' changes, and the starts as `car_machine::stack::try_spawn_deep` (test_rust_deep_threads says which).
-* **:138 a failed migration's Undo - NOT DONE in this seat** (the budget went to b6, b2 and :195; nothing of it is
+* **:138 a failed migration's Undo - NOT DONE in this seat; done in Seat migundo, below** (the budget went to b6, b2 and :195; nothing of it is
   half-written). What the reference does, found here: v0.6.26's own update never puts a version back (a failed setup
   ends "Nothing was removed"); its one put-back of the *state* for an older version is the bootstrap's pick
   (`scripts/bootstrap.ps1` `Convert-StateForOlder`): the installed, newer engine's `downgrade-state --to <3|4>
@@ -8969,3 +8969,172 @@ ledger.py --markdown                                 green on Rust 98 of 281 (51
   call and its dotted name in `page_seams.MODULES`.
 * `test_advanced_shots_render.py` stays the main session's (pictures); not run.
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_page.py --reference v0.6.26 [--build] [--debug]`.
+
+## Seat migundo: a failed migration's Undo puts the Python version's state back (branch `car-v0627-migundo`, 2026-11-29)
+
+Portfixb's b3 :138, the three steps of its bullet. Everything is in build/rust_install/install.ps1 and its proofs; no Rust
+code changed (the conversion is the core's `downgrade-state`, car-bin cli.rs `cmd_downgrade_state` + car-store
+downgrade.rs, unchanged).
+
+* **Step 1, the state.** `Undo-Migration`, after `Wait-WatcherEnded` and before the trees change places, reads the Python
+  version from the tree aside (`Get-AppVersion -Root <the $Moved entry whose .to is $AppDir>.from`) and calls
+  `Convert-StateForPutBack`: no config\state.sqlite -> 'kept'; the schema from `$StateSchemaSince` through
+  `Get-SinceValue` (a version older than every row, v0.5.2-v0.5.7, is `$StateSchemaBefore` = 2: store.py SCHEMA_VERSION
+  at their tags, which the core's `--to 2` writes); 5 -> 'kept'; else `downgrade-state --to <n> --stop-watcher` of the new
+  core (still at `$Core`), its one `downgrade:` line read exactly as Convert-StateForOlder reads it (line count 1, code
+  0 + `converted` five numbers / code 0 + `nothing` / code 3 + `watcher-running`, else `failed`). A version that cannot
+  be read ('unread': no manifest, not a product version) is put back as before, with a [!] line. `failed` and
+  `watcher-running` (refused) keep the Rust version: `Complete-Migration` and 'kept-new', whose last word is the
+  existing one ("This version stays installed, but its setup did not complete..."), with its own [x] line first. The
+  copy of the state beside it is the core's (`state.v5-backup-<stamp>.sqlite`, downgrade.rs `VACUUM INTO`), as for the
+  bootstrap's pick. `$StateSchemaSince`, `$AdvancedStateSince` (the tag's name; the brief's `$AdvancedFormSince`),
+  `$AdvancedReadableFrom`, `$AdvancedMarkSince` and `Get-VersionParts` / `Compare-ProductVersion` / `Get-SinceValue`
+  are the tag's bootstrap.ps1 lines byte for byte (CopiedTablesTests holds them to `git show v0.6.26:scripts/bootstrap.ps1`).
+* **Step 1, the advanced form, and step 2, `--edition-from`.** Step 2's finding: the advanced Rust setup does change
+  config\advanced. `install --edition-from standard` -> car-bin cli.rs:1636-1637 `edition_changed` (:1588-1620) ->
+  `held.edition_changed(from)` -> car-adv plug.rs:333 -> arming.rs:1662 `edition_entered` -> `state.all_off(Actor::
+  EditionEntry, OffReason::EditionEntered, ..)`: every capability off (the standard plug's is a no-op, car-policy
+  plug/mod.rs:328; `forget_edition_left`, cli.rs:1639, only forgets config\edition-left.txt, which the Python
+  version's own `setup --keep-state` that Undo runs forgets again). And the advanced core opens the settings on form 9,
+  which an advanced Python version before v0.6.17 or below form 7 cannot read. So, in a migration whose archive is
+  the advanced edition, `Save-AdvancedState` copies config\advanced to `config\advanced.migrating` just before the
+  setup (or writes down that there was none; a link is never copied), and `Restore-AdvancedState`, once the Python
+  trees are back and before that version's setup runs, puts the copy back where the setup was given `--edition-from`
+  (`$script:MigrationEditionFrom`: a migration that is an edition change to advanced) or the version put back is
+  advanced on a form that is not 9 and does not read the mark (the bootstrap's `advanced-off` rule of
+  Get-VersionVerdict); what the Rust version left is kept beside it as `config\advanced.rust-<stamp>` (never deleted, as
+  the core keeps its state backups). Otherwise the copy goes. `Complete-Migration` removes the copy;
+  `Resolve-MigratingCopies` (a cut-off migration) puts `advanced.migrating` back beside a Python installation (the
+  current folder kept as `.rust-<stamp>`) and removes it beside a Rust one, as it does the root's `.migrating` files.
+* **Step 3, the proof.** tests/test_rust_install_undo_state.py (beside test_review9_install, its `setup-fails-after`
+  wrapper extended): the wrapper's `setup` raises the state through v0.6.26's own store (`Store(config,
+  migrate=True)`, the migration the core keeps) and opens an advanced state on form 9 (and turns its capability off
+  under `--edition-from`); its `downgrade-state` runs the REAL release core (rust/target/release/codex-auto-resume.exe,
+  scratch home only, CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE=1), or answers `failed` / `watcher-running`
+  for the two refusals. install_double's Python watcher takes CAR_DOUBLE_WATCHER_SCHEMA=N: over a state above N it ends
+  with 4 holding nothing (v0.6.10's EXIT_SCHEMA_NEWER). The states are written and read by the tags' own stores (v0.6.10:
+  schema 3, v0.6.15: schema 4, one waiting record each). UndoStateProofs (8): v0.6.10 and v0.6.15 homes get their
+  schema back, the record there and read by that tag's store, one `state.v5-backup-*` on schema 5 beside it, the put-back
+  watcher running; a failed and a refused conversion keep the Rust version (state left on 5); a v0.6.26 home asks no
+  conversion; a v0.6.16 advanced home gets its form-7 settings back byte for byte (the Rust one aside on 9); a v0.6.26
+  advanced home keeps what the Rust version wrote; a standard v0.6.26 entered as advanced gets its settings back (the
+  aside one with every capability off). CopiedTablesTests (2) and ConvertStateForPutBackTests (4: each version's schema
+  from 0.5.2 to 0.6.26, the line rule's 13 cases) run without a build. test_rust_install's function set names the six new
+  functions.
+* **Mutation checks** (scratchpad `car-v0627-migundo-mutate.py` and `-mutate4a.py`; each rule broken alone, the file put
+  back byte for byte): M1 skip the downgrade (`$converted = 'kept'`) -> the v0.6.10 and v0.6.15 proofs; M2 the wrong
+  schema row (v0.6.15's row 5) -> CopiedTablesTests + the v0.6.15 proof; M2b `-gt` for `-ge` in Get-SinceValue ->
+  ConvertStateForPutBackTests + the v0.6.15 proof; M3 `failed`/`watcher-running` ignored -> both kept-new proofs; M4a
+  the core's copy dropped (car-store downgrade.rs `VACUUM INTO`, release core rebuilt) -> the v0.6.10 proof ("0 != 1"
+  backups); M4b the advanced copy not taken -> the v0.6.16 proof; M5 Restore-AdvancedState not called -> the v0.6.16
+  and edition proofs; M6 `--edition-from` forgotten -> the edition proof; M7 always put back -> the form-9 proof. 9 of 9
+  caught; the release core rebuilt from the restored source.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_migundo.py --reference v0.6.26` (followed: scripts/bootstrap.ps1,
+  build/install/install.ps1, the store's schema/downgrade/session, the advanced state's schema; reruns DowngradeDiff and
+  test_rust_install_undo_state, test_review9_install, test_rust_install).
+* **For later seats / the integration**: a migration cut off at its setup (review 9 b3) converts nothing: the next
+  run either finds the Rust version (Complete-Migration's sweep) or a Python version Restore-InterruptedCopy put back,
+  whose own migration then raises and, on a failure, converts again. An Undo that ends 'partial' (a tree could not be
+  moved back) has already converted the state; the Rust version left in place opens it by migrating it up again (the
+  core's copy beside it holds the schema-5 one). The proof's `downgrade-state` is the real release core, so
+  test_rust_install_undo_state needs `cargo build --release` in rust/ (test_rust_install's SKIP covers it).
+* **Runs**: test_rust_install_undo_state + test_review9_install + test_rust_install, standard lane Ran 32 OK (1816 s),
+  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 32 OK (2049 s), detached; no skip.
+* **Gates** (both workspaces, no Rust source changed by this seat): fmt --check, clippy --locked --all-targets -D warnings,
+  test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0;
+  check_rebuild rc=0 (every standard binary the same, profile-path scan none); privacy_scan clean on every file touched.
+
+## Seat instfix: review install2's findings fixed (branch `car-v0627-instfix`, from migundo `a227bb65c`, 2026-11-29)
+
+Gate check 7, part 4: every finding of outputs/plans/v0627-rust/REVIEW-install2.md fixed and re-checked against the real core,
+each its own commit with a proof that fails before the fix.
+
+* **B1 (`8f1f7038a`): a detached start hands the child only its three NUL streams.** car-platform spawn.rs
+  `SystemStarter::start_detached` is `subprocess.Popen(..., close_fds=True, stdin/stdout/stderr=DEVNULL)`:
+  `CreateProcessW` with no application name (the line `list2cmdline` writes), `STARTF_USESTDHANDLES` on three inheritable
+  duplicates of one NUL handle (`Popen._make_inheritable`), `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming only those three,
+  the request's environment as a Unicode block sorted without regard to case (a later name in another case replaces the
+  earlier), its flags with `CREATE_NO_WINDOW`, its folder; a request whose streams are not all NUL is refused
+  (InvalidInput). It answers `spawn::Detached` (id, try_wait, wait, kill, AsRawHandle; an OwnedHandle, Send). The audit of
+  every start that outlives its caller - now detached: `SystemHost::launch` (setup's start, the Dashboard's Start, the
+  start with Codex), car-watcher api.rs `start_child` and `relaunch`, car-bin's `open_dashboard` (the setup program's
+  last step), the advanced `SystemChain::spawn` (the measure program's helper); already so: the Dashboard's start
+  (`start_inheriting_nothing`); kept: car-legacy's relay (it stands in for the process its starter started, which
+  inherited the same handles in v0.6.26), the courier (suspended into a KILL_ON_JOB_CLOSE job, it ends with its
+  parent); the link handler is note 3's new program, detached too. The piped and waited starts keep std's inheritance
+  (AUDIT-v0628: a later car-platform seat). Proofs: `rust/crates/car-platform/tests/detached.rs` (a binary of its own,
+  one test: a pipe whose write end the child would inherit has no writer while the child runs, std's start the control;
+  the child's streams are NUL, FILE_TYPE_CHAR; the environment, the folder, wait, kill, the refusals),
+  `rust/crates/car-control/tests/launch_detached.rs` (this binary as the parent: a caller reading it to its end returns
+  when it ends, not when the watcher it launched does).
+* **B2 (`c5c6ab37c`): a Rust installation's watcher is its host.** car-control lifecycle.rs `launch_watcher`: where
+  `<home>\app\bin\CodexAutoResume.exe` is there, it is launched as setup launches it (`--home <home> run`, DETACHED plus
+  the caller's flags); a watcher-launcher.py a Python version left beside it is not the installed watcher; without a host
+  the reference's refusals stand in its order. car-platform startup.rs `HOST_PROGRAM`, `host_program`, `host_argv`,
+  `host_command` are the one spelling (cli::watcher_command and setup's start use them). Proofs:
+  `rust/crates/car-control/tests/rust_watcher.rs` (a recording host; start_watcher's JSON is v0.6.26's for a watcher that
+  exited; the start with Codex with CREATE_BREAKAWAY_FROM_JOB; the refusals with nothing there and with only a launcher),
+  `tests/test_rust_instfix.py` StartWatcherTests against the real release core: `bridge start-watcher` on a Rust home and
+  v0.6.26's controlcli on a v0.6.26 home (its watcher-launcher.py takes the tag's mutex) answer the same, running and
+  already running; with no watcher both refuse alike.
+* **S1 (`a5c3d09bb`): setup's start leaves `CODEX_AUTO_RESUME_PROGRESS_LINES` behind.** `Host::launch_without(argv, cwd,
+  flags, removed)` (default: `launch`; SystemHost leaves the name out whatever its case; WatcherHost forwards), used by
+  setup.rs `start_watcher` with cli::PROGRESS_LINES. The tag strips no other variable on that path. Proof: launch_detached.rs
+  (`setups_launch_leaves_the_progress_lines_request_behind_and_hands_on_the_rest`), and the H1 proof under install.ps1.
+* **S2 (`fd5d777f1`): the Dashboard's Start at sign-in writes setup's value** in a home with the host
+  (`host_command`); off removes only this installation's own value. Proof: rust_watcher.rs through car-platform's
+  FakeRegistry (the real writer's rules), read back; and the H1 proof's bridge `startup` off/on in the scratch hive.
+* **H1 (`c9f5016cd`): the real core's setup under install.ps1.** car-platform feature `proof-registry` (Cargo.toml):
+  `WinRegistry::current_user()` is the scratch hive `CAR_PROOF_REGISTRY_HIVE` names (RegLoadAppKey, both roots, loaded
+  once, never closed: the process's end unloads it); with none, a null root that refuses every call. It compiles only with
+  `CAR_PROOF_REGISTRY_BUILD=1` (a const assert) and carries `registry::proof::MARK` ("car-proof-registry-build"). Build:
+  `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-bin --bin codex-auto-resume --features
+  car-platform/proof-registry --target-dir target/proofreg` (in rust/, after `. tools/rustflags.sh release`), never into
+  target/release. ProofCoreTests: the mark is in the proof core and not in the release core; with no hive `startup` is
+  refused; install.ps1 staged by test_rust_install's `rust_stage` (its stand-ins, the stub replaced by the proof core, the
+  host by `standin_host`, the link program added) installs with the setup window's progress request: it returns while the
+  watcher runs, one watcher started, no progress request in it, the hive's Run value and link handler are the Rust ones,
+  and the bridge's `startup` off and on writes setup's value again.
+* **Notes (`5eb3d9f0d`).** 1: setup.rs `runtime_home` takes ntpath's `~` (USERPROFILE, else HOMEDRIVE + HOMEPATH) where
+  USERPROFILE is unset or empty (HomeFallbackTests: `verify-home` names the tag's home, both cases; AUDIT: the
+  RuntimeError edge). 2: the uninstaller's three refusals are the tag's words again (UninstallWordsTests: the sentences,
+  and both installers' `-Uninstall` on an empty home print the tag's refusal and exit 1; AUDIT: the install refusal kept).
+  3: `app\bin\codex-auto-resume-link.exe` (car-bin src/bin/link.rs, `link_main`; Windows subsystem): the core beside it
+  with its words, NUL streams, no window, waited, its code (1 where there is no core); cli::protocol_command names it
+  where it is in the installation, else the core as before (LinkHandlerTests: subsystems 2 and 3; started plainly, the
+  console stand-in `standin_console` reports no visible console window and its code 7 comes back). 4 (S3 of review 1,
+  the schema put-back) is migundo's, done before this seat. 5 and 6 are Integration 14's files (below).
+* **Stand-ins** (dev-only examples of car-platform, never shipped): `standin_host` (Windows subsystem: takes the watcher
+  mutex and stop event of `<home>\config` by car-platform's rule, records its words, folder and progress request to
+  CAR_STANDIN_LOG, stays CAR_STANDIN_LIFETIME seconds or until stopped - the real core's `stop` ends it), `standin_console`
+  (console subsystem: records its words and whether its console window is visible, ends with 7).
+* **Mutation checks** (each alone, restored byte for byte): M1 the handle list left off the start (`lpAttributeList` null)
+  -> detached.rs and launch_detached.rs fail (the caller read 8.7 s); M2 the host branch of launch_watcher off ->
+  rust_watcher.rs' two start tests; M3 launch_without hands the environment whole -> launch_detached's progress test
+  ("progress=1"); M4 the S2 branch off -> rust_watcher.rs' sign-in test (python_launcher's refusal); M5 setup's
+  launch_without given another name (the proof core rebuilt) -> ProofCoreTests' install ('1' is not None); M6 one uninstall refusal back to
+  "No installed program found here" -> both UninstallWordsTests; M7 link_main answering 0 for the core's code (link program
+  rebuilt) -> LinkHandlerTests (0 != 7); M8 runtime_home's fallback back to the working folder (core rebuilt) ->
+  HomeFallbackTests (cwd for homepath). 8 of 8 caught.
+* **For Integration 15 (its files, not touched here):** (a) rust_release.py ships `codex-auto-resume-link.exe` in
+  payload/app/bin of both archives (built in the standard workspace, as the MCP launcher; subsystem 2 in
+  `collect_binaries`' `wanted`), and the edition audit's binary lists learn it; until then setup names the console core,
+  as before. (b) `collect_binaries` refuses a binary carrying `car-proof-registry-build` (registry::proof::MARK), as it
+  refuses the test forward. (c) rust_legacy_bootstraps (c) still runs the stub core, not the archive's: the archive's
+  real core cannot run the bootstraps' setup lines without writing HKCU; the release run could build the proof core
+  beside the archive and run (c)'s lines through it into a scratch hive (ProofCoreTests is the shape). (d) review
+  install2 note 5: release.yml's archive check lists the Rust payload (`payload/app/bin/codex-auto-resume.exe`,
+  `CodexAutoResume.exe`, `car_core.dll`, `setup-handover.json`, the link program). (e) note 6: `--check-budget` weighs the
+  app from the archives in `--output`, not from the tree.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_instfix.py --reference v0.6.26` (followed: plugin_setup.py,
+  control/watcher.py, controlcli.py, startup.py, v0.6.26's install.ps1; builds the release workspace, the three examples
+  and the proof core, runs the three Rust proofs, test_rust_instfix and test_rust_install).
+* **Gates** (both workspaces, after the last source commit `5eb3d9f0d`): fmt --check, clippy --locked --all-targets -D
+  warnings, test --locked --no-fail-fast, deny --locked check: rc=0 in rust/ and advanced/rust/; check_groundwork rc=0.
+  Standard lane (test_rust_instfix, test_rust_install, test_review9_install, test_rust_install_undo_state,
+  test_no_console_windows): Ran 69, OK, no skip (3528 s, detached).
+* **Advanced lane** (CODEX_AR_EDITION=advanced, advanced/src on the path, the same five modules): Ran 69, OK, no skip
+  (4990 s, detached). **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-instfix/rebuild, a POSIX path: the first
+  run's `D:\...` was refused by tar before any build) rc=0: every standard binary the same with and without advanced/,
+  codex-auto-resume-link.exe among them; profile-path scan none. Nothing of this seat is left undone but Integration 15's
+  items above.

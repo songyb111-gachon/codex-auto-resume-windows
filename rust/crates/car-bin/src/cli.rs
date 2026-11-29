@@ -1515,28 +1515,26 @@ fn cmd_compat(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
 /// The command line that starts this installation's watcher at sign-in: the Rust host, every word quoted, with the
 /// home (S8.2's finding: v0.6.26's `setup --keep-state` re-registers only a value `startup.belongs_to` knows).
 pub fn watcher_command(home: &str) -> String {
-    let host = Path::new(home)
-        .join("app")
-        .join("bin")
-        .join("CodexAutoResume.exe");
-    quote_all(&[
-        host.to_string_lossy().into_owned(),
-        "--home".into(),
-        home.to_owned(),
-        "run".into(),
-    ])
+    // car-platform's one spelling, which the Dashboard's Start at sign-in writes too (review install2 S2).
+    car_platform::startup::host_command(home)
 }
 
-/// The link handler: `"<home>\app\bin\codex-auto-resume.exe" "--home" "<home>" "activate" "%1"` (PLAN 6.4).
+/// The link handler: `"<home>\app\bin\codex-auto-resume-link.exe" "--home" "<home>" "activate" "%1"`, the windowless
+/// program that starts the core with no console window (review install2 note 3: the shell starts a handler plainly,
+/// so the console core named here would open a window for as long as `activate` runs). Where an installation has no
+/// such program, the core itself, as PLAN 6.4 first wrote it.
 pub fn protocol_command(home: &str) -> String {
-    let core = Path::new(home)
-        .join("app")
-        .join("bin")
-        .join("codex-auto-resume.exe");
+    let bin = Path::new(home).join("app").join("bin");
+    let windowless = bin.join(crate::LINK_PROGRAM);
+    let program = if windowless.is_file() {
+        windowless
+    } else {
+        bin.join("codex-auto-resume.exe")
+    };
     format!(
         "{} \"%1\"",
         quote_all(&[
-            core.to_string_lossy().into_owned(),
+            program.to_string_lossy().into_owned(),
             "--home".into(),
             home.to_owned(),
             "activate".into()

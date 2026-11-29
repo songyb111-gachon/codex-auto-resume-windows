@@ -9,6 +9,12 @@ description = "The Windows layer: object names, command lines, process starting,
 [lints]
 workspace = true
 
+[features]
+# Seat instfix (review install2 H1): the proof core's registry - `WinRegistry::current_user()` over the scratch hive
+# CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM (registry.rs `proof`). Only the proof build turns it on, with
+# CAR_PROOF_REGISTRY_BUILD=1 and a target folder of its own (tests/test_rust_instfix.py); a shipped build never has it.
+proof-registry = []
+
 [dependencies]
 car-machine = { path = "../car-machine" }
 # D3: the typed `windows` crate, every Windows call of the core inside this crate. Features are the namespaces the

@@ -20,9 +20,9 @@ use windows::Win32::Foundation::{
     ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR,
 };
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE,
-    REG_QWORD, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW,
-    RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
+    HKEY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_QWORD, REG_SAM_FLAGS, REG_SZ,
+    REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteValueW, RegOpenKeyExW,
+    RegQueryValueExW, RegSetValueExW,
 };
 use windows::core::PCWSTR;
 
@@ -400,9 +400,20 @@ fn failure(code: WIN32_ERROR) -> RegError {
 
 impl WinRegistry {
     /// The product's own: HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE. Only the product's entry points make this one;
-    /// no test does.
+    /// no test does. In the proof core (the `proof-registry` feature, never a shipped build) both roots are the
+    /// scratch hive `CAR_PROOF_REGISTRY_HIVE` names, and with no hive every call is refused: that build never opens
+    /// the real registry.
     pub fn current_user() -> Self {
-        Self::over(HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE)
+        #[cfg(feature = "proof-registry")]
+        {
+            let hive = proof::hive();
+            Self::over(hive, hive)
+        }
+        #[cfg(not(feature = "proof-registry"))]
+        Self::over(
+            windows::Win32::System::Registry::HKEY_CURRENT_USER,
+            windows::Win32::System::Registry::HKEY_LOCAL_MACHINE,
+        )
     }
 
     /// Over roots the caller names (a private hive for a test, `PrivateHive::registry`).
@@ -597,6 +608,50 @@ impl Registry for WinRegistry {
                 let _ = RegCloseKey(handle);
             }
         }
+    }
+}
+
+// ------------------------------------------------------------------------------------------ the proof core's registry
+
+/// The proof core's registry (seat instfix, review install2 H1): the real `setup`, `install` and the bridge's
+/// `startup` run under an installer on a scratch home, and every value they write lands in a scratch hive file the
+/// test reads back. The feature compiles only where the build says it is the proof build
+/// (`CAR_PROOF_REGISTRY_BUILD=1` in the build's environment), and a program built with it carries [`proof::MARK`],
+/// which the release's binary check is to refuse (named for Integration 15).
+#[cfg(feature = "proof-registry")]
+pub mod proof {
+    use windows::Win32::System::Registry::HKEY;
+
+    const _: () = assert!(
+        option_env!("CAR_PROOF_REGISTRY_BUILD").is_some(),
+        "the proof-registry feature is the proof core's alone: build it with CAR_PROOF_REGISTRY_BUILD=1, into a \
+         target folder of its own"
+    );
+
+    /// The words a proof build carries in its bytes, and the variable naming its hive.
+    #[used]
+    pub static MARK: &str = "car-proof-registry-build: this program's registry is a scratch hive";
+    pub const HIVE_VARIABLE: &str = "CAR_PROOF_REGISTRY_HIVE";
+
+    static HIVE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+
+    /// The hive `CAR_PROOF_REGISTRY_HIVE` names, loaded once for the process's life (its handle is never closed: the
+    /// process's end unloads it); a null root, which every call refuses, where none is named or it does not load.
+    pub fn hive() -> HKEY {
+        let raw = *HIVE.get_or_init(|| {
+            let Some(file) = std::env::var_os(HIVE_VARIABLE).filter(|file| !file.is_empty()) else {
+                return 0;
+            };
+            match super::PrivateHive::load(std::path::Path::new(&file)) {
+                Some(hive) => {
+                    let handle = hive.handle.0 as usize;
+                    std::mem::forget(hive);
+                    handle
+                }
+                None => 0,
+            }
+        });
+        HKEY(raw as *mut core::ffi::c_void)
     }
 }
 

@@ -50,6 +50,34 @@ pub fn bundled_pythonw(home: &Path) -> Option<PathBuf> {
     bundled.is_file().then_some(bundled)
 }
 
+/// The Rust installation's watcher, relative to its home: the host (PLAN 6.4), which `setup` starts and the sign-in
+/// value names.
+pub const HOST_PROGRAM: [&str; 3] = ["app", "bin", "CodexAutoResume.exe"];
+
+/// `<home>\app\bin\CodexAutoResume.exe`: the watcher of the Rust installation at `home`.
+pub fn host_program(home: &Path) -> PathBuf {
+    HOST_PROGRAM
+        .iter()
+        .fold(home.to_path_buf(), |path, part| path.join(part))
+}
+
+/// The Rust watcher's start, as `setup` makes it and the sign-in value names it: the host, `--home <home>`, `run`.
+/// One list for every starter (setup's start, the Dashboard's Start, the start with Codex), so none can disagree.
+pub fn host_argv(home: &str) -> Vec<String> {
+    vec![
+        host_program(Path::new(home)).to_string_lossy().into_owned(),
+        "--home".to_owned(),
+        home.to_owned(),
+        "run".to_owned(),
+    ]
+}
+
+/// The sign-in (Run) value of a Rust installation: [`host_argv`], every word quoted - what `setup` writes and the
+/// Dashboard's Start at sign-in writes, so the two writers of the value cannot disagree (`plugin_setup.py`'s rule).
+pub fn host_command(home: &str) -> String {
+    quote_all(&host_argv(home))
+}
+
 fn resolved_path(path: &Path) -> String {
     resolved(&path.to_string_lossy())
 }

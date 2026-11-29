@@ -245,6 +245,20 @@ pub trait Host: Windows + Send + Sync {
         let _ = (argv, cwd, flags);
         Err(Raised::new("OSError", "no process is started by this host"))
     }
+    /// `subprocess.Popen(argv, ..., env={name: value for name, value in os.environ.items() if name != removed})`:
+    /// [`Host::launch`] with one variable of this process's environment left out - setup's start of the watcher,
+    /// which never hands on the setup window's request for progress lines (`plugin_setup.start_watcher`). A host
+    /// with no environment of its own launches as `launch` does.
+    fn launch_without(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        flags: u32,
+        removed: &str,
+    ) -> Result<Box<dyn Launched>, Raised> {
+        let _ = removed;
+        self.launch(argv, cwd, flags)
+    }
     /// `win/powerdown.available(action)`: whether Windows lets this account do it here, and why not.
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
         let _ = action;
@@ -706,18 +720,22 @@ impl Host for SystemHost {
     }
 
     fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
-        use car_platform::spawn::{Spawn, Stream, SystemStarter};
-        let request = Spawn::new(argv.iter().cloned())
-            .with_flags(flags)
-            .with_streams(Stream::Null, Stream::Null, Stream::Null)
-            .with_cwd(cwd);
-        match SystemStarter.start_guarded(&request, cfg!(test)) {
-            Ok(child) => Ok(Box::new(Started(child))),
-            Err(car_platform::spawn::SpawnError::Os(error)) => {
-                Err(Raised::new("OSError", os_error_text(&error)))
-            }
-            Err(other) => Err(Raised::new("OSError", other.to_string())),
-        }
+        detached_launch(argv, cwd, flags, None)
+    }
+
+    fn launch_without(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        flags: u32,
+        removed: &str,
+    ) -> Result<Box<dyn Launched>, Raised> {
+        // `name != PROGRESS_LINES` over `os.environ`, whose names Windows' Python holds in capitals: one name
+        // whatever its case.
+        let env = std::env::vars_os()
+            .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case(removed))
+            .collect();
+        detached_launch(argv, cwd, flags, Some(env))
     }
 
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
@@ -773,8 +791,33 @@ impl Host for SystemHost {
     }
 }
 
+/// `SystemHost::launch`: detached - the child inherits only its three NUL streams, never this process's caller's
+/// pipes (review install2 B1) - with this process's environment, or `env`.
+fn detached_launch(
+    argv: &[String],
+    cwd: &Path,
+    flags: u32,
+    env: Option<Vec<(std::ffi::OsString, std::ffi::OsString)>>,
+) -> Result<Box<dyn Launched>, Raised> {
+    use car_platform::spawn::{Spawn, Stream, SystemStarter};
+    let mut request = Spawn::new(argv.iter().cloned())
+        .with_flags(flags)
+        .with_streams(Stream::Null, Stream::Null, Stream::Null)
+        .with_cwd(cwd);
+    if let Some(env) = env {
+        request = request.with_env(env);
+    }
+    match SystemStarter.start_detached(&request, cfg!(test)) {
+        Ok(child) => Ok(Box::new(Started(child))),
+        Err(car_platform::spawn::SpawnError::Os(error)) => {
+            Err(Raised::new("OSError", os_error_text(&error)))
+        }
+        Err(other) => Err(Raised::new("OSError", other.to_string())),
+    }
+}
+
 /// A process `SystemHost::launch` started.
-struct Started(std::process::Child);
+struct Started(car_platform::spawn::Detached);
 
 impl Launched for Started {
     fn pid(&self) -> u32 {
@@ -783,7 +826,7 @@ impl Launched for Started {
 
     fn poll(&mut self) -> Option<i64> {
         match self.0.try_wait() {
-            Ok(Some(status)) => Some(i64::from(status.code().unwrap_or(-1))),
+            Ok(Some(code)) => Some(i64::from(code)),
             _ => None,
         }
     }

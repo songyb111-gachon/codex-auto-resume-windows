@@ -26,6 +26,12 @@ path = "src/bin/setup.rs"
 name = "codex-auto-resume-mcp"
 path = "src/bin/mcp.rs"
 
+# Seat instfix (review install2 note 3): the link handler's windowless program at app\bin, which starts the core with
+# no console window (src/bin/link.rs).
+[[bin]]
+name = "codex-auto-resume-link"
+path = "src/bin/link.rs"
+
 # S6.2b: the stub core, for the release proofs alone (src/bin/proof.rs); codex-auto-resume.exe is the real core now.
 [[bin]]
 name = "car-core-proof"

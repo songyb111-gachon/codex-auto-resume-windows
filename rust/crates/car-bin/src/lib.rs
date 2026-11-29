@@ -10,7 +10,7 @@
 //! of its own, `car-core-proof.exe`, for the release's proofs alone: every command is refused with [`NOT_PORTED`], and
 //! where [`TEST_CORE`] names a program the stub hands every command to it (the test double of `tests/install_double.py`)
 //! and ends with its code. The proofs - the installer proofs and `rust_legacy_bootstraps.check_entry` - put the stub at
-//! `appin\codex-auto-resume.exe` of their scratch installations, never the real core: the real core's `setup` writes
+//! `app\bin\codex-auto-resume.exe` of their scratch installations, never the real core: the real core's `setup` writes
 //! the Run value, the AUMID and the link handler through car-platform, and no scratch home redirects HKCU (Integration
 //! 8 kept the stub as the core for that reason). The stub is never shipped (rust_release.py copies only the core, and
 //! refuses a core that carries the test forward and is not the stub).
@@ -378,7 +378,9 @@ fn open_dashboard() {
     let spawn = Spawn::new([dashboard.to_string_lossy().into_owned()])
         .with_env(env)
         .with_cwd(home);
-    let _ = SystemStarter.start(&spawn);
+    // Detached: the window outlives this program and inherits none of its caller's pipes (review install2 B1, the
+    // audit of every start that outlives its caller).
+    let _ = SystemStarter.start_detached(&spawn, false);
 }
 
 /// One line to stderr, or nothing where it cannot be written: never a panic.
@@ -389,6 +391,41 @@ fn say(line: &str) {
 }
 
 /// This process's arguments after the program, as text (lossy where one is not Unicode).
+/// The link handler's windowless program's file name, beside the core in app\bin.
+pub const LINK_PROGRAM: &str = "codex-auto-resume-link.exe";
+
+/// `codex-auto-resume-link.exe`'s whole run: `codex-auto-resume.exe` beside it, with `words`, its three streams on NUL
+/// and no window (`CREATE_NO_WINDOW`, which every start of ours carries), waited for; its exit code - or 1 where it is
+/// not there or cannot be started, as a missing program ends (car-legacy's rule). A panic ends with 1 (D15).
+pub fn link_main(words: &[String]) -> i32 {
+    std::panic::set_hook(Box::new(|_| {}));
+    let words = words.to_vec();
+    std::panic::catch_unwind(move || {
+        let Some(core) = std::env::current_exe()
+            .ok()
+            .and_then(|program| {
+                program
+                    .parent()
+                    .map(|folder| folder.join("codex-auto-resume.exe"))
+            })
+            .filter(|core| core.is_file())
+        else {
+            return 1;
+        };
+        let mut argv = vec![core.to_string_lossy().into_owned()];
+        argv.extend(words);
+        let mut spawn = Spawn::new(argv);
+        if let Some(folder) = core.parent() {
+            spawn = spawn.with_cwd(folder);
+        }
+        match SystemStarter.start_detached(&spawn, false) {
+            Ok(mut child) => child.wait().unwrap_or(1),
+            Err(_) => 1,
+        }
+    })
+    .unwrap_or(1)
+}
+
 pub fn arguments() -> Vec<String> {
     std::env::args_os()
         .skip(1)

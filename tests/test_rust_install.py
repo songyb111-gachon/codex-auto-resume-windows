@@ -687,7 +687,11 @@ class InstallerShapeTests(unittest.TestCase):
         self.assertEqual(set(theirs) - set(ours), {"Get-ChosenPython", "Get-CompilePythons", "Invoke-Precompile"})
         self.assertEqual(set(ours) - set(theirs),
                          {"Invoke-InstalledEngine", "Save-MigratedFile", "Undo-Migration", "Complete-Migration",
-                          "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies"})
+                          "Test-KnowsWatcherWasStopped", "Wait-WatcherEnded", "Resolve-MigratingCopies",
+                          # A failed migration's put-back of the state and the advanced settings (seat migundo), with
+                          # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
+                          "Get-VersionParts", "Compare-ProductVersion", "Get-SinceValue", "Convert-StateForPutBack",
+                          "Save-AdvancedState", "Restore-AdvancedState"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher"})
 
