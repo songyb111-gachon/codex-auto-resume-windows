@@ -307,8 +307,9 @@ impl UsageAnalytics {
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))?;
         let on = bound
-            .with(|scoped| scoped.handle().is_on())
-            .ok_or_else(|| Raised::new("StateError"))?;
+            .with(|scoped| scoped.handle().analytics_on())
+            .ok_or_else(|| Raised::new("StateError"))?
+            .map_err(|error| raised(&error))?;
         if !on {
             return Ok(());
         }

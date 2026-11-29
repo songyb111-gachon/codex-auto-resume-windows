@@ -474,3 +474,6 @@ from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's
 from .proxy5a_runs import SEAMS as _PROXY5A_SEAMS, MODULES as _PROXY5A_MODULES  # noqa: E402 - seat proxy5a's: the run kinds' world
 SEAMS.update(_PROXY5A_SEAMS)
 MODULES.update(_PROXY5A_MODULES)
+from .proxy5g_worlds import SEAMS as _PROXY5G_SEAMS, METHODS as _PROXY5G_METHODS  # noqa: E402 - seat proxy5g's: the withheld codes' hands
+SEAMS.update(_PROXY5G_SEAMS)
+RustCode.METHODS.update(_PROXY5G_METHODS)

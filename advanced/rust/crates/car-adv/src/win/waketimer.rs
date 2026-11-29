@@ -47,6 +47,79 @@ pub fn filetime(epoch_seconds: f64) -> Option<i64> {
     wrapped_ticks(epoch_seconds).map(|ticks| ticks.wrapping_add(EPOCH_AS_FILETIME))
 }
 
+/// `filetime(epoch_seconds)` as the reference's function answers it, a Python integer of any size: `EPOCH_AS_FILETIME
+/// + int(round(seconds * 10_000_000))`, in decimal digits (test seam, seat proxy5g: the advanced proxy hands a test the
+/// function's own value; the timer itself passes [`filetime`], the c_longlong). `round` of an infinity raises
+/// OverflowError, of a NaN ValueError.
+pub fn filetime_exact(epoch_seconds: f64) -> Result<String, &'static str> {
+    let ticks = (epoch_seconds * 10_000_000.0).round_ties_even();
+    if ticks.is_nan() {
+        return Err("ValueError");
+    }
+    if ticks.is_infinite() {
+        return Err("OverflowError");
+    }
+    if ticks.abs() < 1e30 {
+        // exact in an i128: below 2**100, and an integer-valued double
+        return Ok((ticks as i128 + i128::from(EPOCH_AS_FILETIME)).to_string());
+    }
+    // |ticks| >= 1e30: m * 2**e exactly (e > 0), in decimal digits; the epoch's few digits cannot change its sign.
+    let bits = ticks.to_bits();
+    let mantissa = (bits & ((1u64 << 52) - 1)) | (1u64 << 52);
+    let exponent = ((bits >> 52) & 0x7ff) as i32 - 1075;
+    // little-endian base-10**9 limbs
+    let mut limbs: Vec<u64> = vec![mantissa % 1_000_000_000, mantissa / 1_000_000_000];
+    for _ in 0..exponent {
+        let mut carry = 0u64;
+        for limb in &mut limbs {
+            let doubled = *limb * 2 + carry;
+            *limb = doubled % 1_000_000_000;
+            carry = doubled / 1_000_000_000;
+        }
+        if carry > 0 {
+            limbs.push(carry);
+        }
+    }
+    // the epoch added (ticks > 0) or taken away from the magnitude (ticks < 0)
+    let epoch = EPOCH_AS_FILETIME as u64;
+    let epoch_limbs = [epoch % 1_000_000_000, (epoch / 1_000_000_000) % 1_000_000_000, epoch / 1_000_000_000_000_000_000];
+    if ticks > 0.0 {
+        let mut carry = 0u64;
+        for (index, limb) in limbs.iter_mut().enumerate() {
+            let sum = *limb + epoch_limbs.get(index).copied().unwrap_or(0) + carry;
+            *limb = sum % 1_000_000_000;
+            carry = sum / 1_000_000_000;
+        }
+        if carry > 0 {
+            limbs.push(carry);
+        }
+    } else {
+        let mut borrow = 0u64;
+        for (index, limb) in limbs.iter_mut().enumerate() {
+            let take = epoch_limbs.get(index).copied().unwrap_or(0) + borrow;
+            if *limb >= take {
+                *limb -= take;
+                borrow = 0;
+            } else {
+                *limb = *limb + 1_000_000_000 - take;
+                borrow = 1;
+            }
+        }
+    }
+    while limbs.len() > 1 && limbs.last() == Some(&0) {
+        limbs.pop();
+    }
+    let mut digits = if ticks < 0.0 { String::from("-") } else { String::new() };
+    let mut parts = limbs.iter().rev();
+    if let Some(first) = parts.next() {
+        digits.push_str(&first.to_string());
+    }
+    for limb in parts {
+        digits.push_str(&format!("{limb:09}"));
+    }
+    Ok(digits)
+}
+
 /// One waitable timer of this process's own, set to wake the PC, and the question whether Windows allows it.
 pub struct WakeTimer {
     kernel: Box<dyn TimerKernel>,
@@ -142,6 +215,26 @@ impl WakeTimer {
 #[cfg(test)]
 mod tests {
     use super::filetime;
+
+    #[test]
+    fn filetime_exact_is_python_s_integer() {
+        use super::filetime_exact;
+        assert_eq!(filetime_exact(0.0).as_deref(), Ok("116444736000000000"));
+        assert_eq!(filetime_exact(1.5).as_deref(), Ok("116444736015000000"));
+        assert_eq!(filetime_exact(-1.0).as_deref(), Ok("116444735990000000"));
+        assert_eq!(filetime_exact(1e20).as_deref(), Ok("1000000000116444749287555072"));
+        assert_eq!(filetime_exact(f64::INFINITY), Err("OverflowError"));
+        assert_eq!(filetime_exact(f64::NAN), Err("ValueError"));
+        // 2**80 seconds: the double nearest 2**80 * 1e7, exactly, plus the epoch (Python's own integers)
+        assert_eq!(
+            filetime_exact(2f64.powi(80)).as_deref(),
+            Ok("12089258196146408191797760000000")
+        );
+        assert_eq!(
+            filetime_exact(-(2f64.powi(80))).as_deref(),
+            Ok("-12089258196146175302325760000000")
+        );
+    }
 
     #[test]
     fn filetime_rounds_half_to_even_and_wraps_as_c_longlong() {

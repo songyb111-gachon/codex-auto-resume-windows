@@ -28,6 +28,7 @@ mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5a;
+mod ops_proxy5g;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -297,6 +298,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 drop(gone);
                 ops_proxy4a::forget(id);
                 ops_proxy5a::forget(id);
+                ops_proxy5g::forget(id);
             }
             Ok(Value::Null)
         }
@@ -422,6 +424,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b3" => ops_proxy4b3::call(line),
         "p4b4" => ops_proxy4b4::call(line),
         "p5a" => ops_proxy5a::call(line),
+        "p5g" => ops_proxy5g::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -866,6 +869,12 @@ fn runtime_call(
                         .delivery(&record)
                         .map(ops_proxy4a::said)
                         .map_err(|raised| Fault::class(&raised.class));
+                }
+                // seat proxy5g: wake_for_reset's watch, `code.look()` (ops_proxy5g.rs)
+                if let Some(found) =
+                    ops_proxy5g::code_call(&mut **code, word(&method).unwrap_or_default())
+                {
+                    return found;
                 }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {

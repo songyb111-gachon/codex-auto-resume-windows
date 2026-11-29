@@ -511,8 +511,21 @@ impl Handle<'_> {
     }
 
     // ---------------------------------------------------------------- AnalyticsHandle
-    /// `analytics.files()`: usage_analytics' files read so far; nothing for another.
+    /// `analytics.on()`: whether it may write now; a test's own `Scoped` is asked its `analytics.on()` (test seam,
+    /// seat proxy5g, [`standin`]).
+    pub fn analytics_on(&self) -> Result<bool> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            return Ok(standin::truth(standin.call("analytics.on", Vec::new())?));
+        }
+        Ok(self.is_on())
+    }
+
+    /// `analytics.files()`: usage_analytics' files read so far; nothing for another. A test's own `Scoped` is asked
+    /// its `analytics.files()` (test seam, seat proxy5g, [`standin`]).
     pub fn analytics_files(&self) -> Result<Row> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            return standin::row(standin.call("analytics.files", Vec::new())?);
+        }
         if self.mine(super::analytics::CAPABILITY) {
             self.state.token_files()
         } else {

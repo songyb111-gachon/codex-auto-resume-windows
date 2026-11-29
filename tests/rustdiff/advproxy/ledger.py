@@ -200,6 +200,15 @@ GREEN = {
     "test_advanced_model_fallback.py": "proxy5a (ModelFallback car-adv's: its world asked, a follower of the test's own asked by name, the runs handle of the test's Scoped asked)",
     "test_advanced_headless_run.py": "proxy5a (headless_run car-adv's through its asked world; a test's own HeadlessRunCode and its tick; follower._run set through Follower::set_live)",
     "test_advanced_silent_continuation.py": "proxy5a (silent_continuation car-adv's; HeadlessRun's empty-input refusal sets car-adv's EMPTY_REFUSED, synced back)",
+    # seat proxy5g (completion part 5, the codes withheld before): each one's hands refused first (refused.rs), then
+    # asked of the test (ops_proxy5g.rs, proxy5g_worlds.py) - a hand it set none of stays refused
+    "test_advanced_wake.py": "proxy5g (wake_for_reset car-adv's: the code's _timer and _start asked, its look through code_call; win.waketimer's WakeTimer car-adv's over the test's kernel32 and powrprof)",
+    "test_advanced_window_anchor_wake_times.py": "proxy5g (WakeForReset._anchor_due on the test's object car-adv's, its _scoped standing in; window_anchor's asked world)",
+    "test_advanced_window_anchor_weekly_sleep.py": "proxy5g (WakeForReset._anchor_due car-adv's over the test's _scoped; window_anchor's asked world)",
+    "test_advanced_idle_update_check.py": "proxy5g (idle_update_check car-adv's: _run, _managed, _start, _installed asked; run_check car-adv's over the test's patched pwsh.executable and Popen; offer, encode, decode car-adv's)",
+    "test_advanced_update_check_log.py": "proxy5g (idle_update_check car-adv's, its _log asked; said and run_check's reasons car-adv's; a test's own IdleUpdateCheck with the patched run_check asked)",
+    "test_advanced_narrowing_parts.py": "proxy5g (a test's own UsageAnalytics car-adv's, its Scoped's analytics handle asked; usage_analytics' code asked)",
+    "test_advanced_chosen_restart.py": "proxy5g (crash_restart car-adv's under the launcher's P13: the code's _stop and _notify asked)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -293,8 +302,6 @@ RUN_WAITS = {
     "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
                                   "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
                                   "not traced"),
-    "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
-                                        "P13 reaches no code; a refusing world for StopFlag first"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -329,6 +336,8 @@ HANDED_NAMES = {
     "codex.lineage": {"Child"},
     # proxy5a: the reference's record types the tokens forwarder builds
     "codex.tokens": {"Rollout", "Read"},
+    # proxy5g: the reference's ctypes structures the WakeTimer forwarder makes its calls with (and a test builds)
+    "win.waketimer": {"GUID", "SYSTEM_POWER_STATUS"},
 }
 
 

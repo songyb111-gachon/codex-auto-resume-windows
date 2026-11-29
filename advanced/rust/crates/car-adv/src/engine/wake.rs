@@ -233,9 +233,22 @@ impl WakeForReset {
         ))
     }
 
+    /// `_anchor_due(now)` of the scope it is bound to, the value as it was read (an int stays an int; test seam, seat
+    /// proxy5g: the advanced proxy asks it of a test's own object, `WakeForReset._anchor_due(wake, now)`, whose
+    /// `_scoped` stands in); None where it is not bound or nothing is ahead.
+    pub fn anchor_due_now(&self, now: f64) -> Option<Value> {
+        let bound = lock(&self.inner.bound).clone()?;
+        self.anchor_found(&bound, now).map(|(_, value)| value)
+    }
+
     /// `_anchor_due(now)`: window_anchor's next occasion while it stands on, and the next look of an occasion it
     /// holds open: the earlier still ahead, or None.
     fn anchor_due(&self, bound: &Bound, now: f64) -> Option<f64> {
+        self.anchor_found(bound, now).map(|(at, _)| at)
+    }
+
+    /// [`Self::anchor_due`] with the value it was read as (`min(ahead)`: the first of the least).
+    fn anchor_found(&self, bound: &Bound, now: f64) -> Option<(f64, Value)> {
         let anchor = word(ANCHOR);
         let stamp = |key: OptionKey| word(key.as_str());
         let first = bound.with(|scoped| -> Result<Option<Value>, Raised> {
@@ -271,15 +284,17 @@ impl WakeForReset {
             found.push(next);
         }
         found
-            .iter()
-            .filter_map(|at| match at {
-                Value::Int(number) => number.as_i64().map(|n| n as f64),
-                Value::Float(number) => Some(*number),
+            .into_iter()
+            .filter_map(|value| match &value {
+                Value::Int(number) => number.as_i64().map(|n| (n as f64, value)),
+                Value::Float(number) => Some((*number, value)),
                 _ => None,
             })
-            .filter(|at| *at > now)
-            .fold(None, |least: Option<f64>, at| {
-                Some(least.map_or(at, |least| if at < least { at } else { least }))
+            .filter(|(at, _)| *at > now)
+            .fold(None, |least: Option<(f64, Value)>, (at, value)| match least {
+                // every one is above `now`, so none is a NaN: the first of the least stays
+                Some(least) if at >= least.0 => Some(least),
+                _ => Some((at, value)),
             })
     }
 
@@ -442,6 +457,11 @@ impl Errand for WakeErrand {
 }
 
 impl Code for WakeForReset {
+    /// The advanced proxy's `code.look()` reaches the watch through this downcast (test seam, seat proxy5g).
+    fn as_any(&mut self) -> Option<&mut dyn std::any::Any> {
+        Some(self)
+    }
+
     fn bind(&mut self, binding: Binding) -> Option<Result<(), Raised>> {
         self.bind_to(Bound::of(binding));
         Some(Ok(()))

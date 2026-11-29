@@ -58,7 +58,15 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py",
+         # seat proxy5g: the four codes withheld before, their Windows calls, and core's what their hands reach
+         "advanced/src/codex_auto_resume_advanced/engine/wake.py",
+         "advanced/src/codex_auto_resume_advanced/engine/updatecheck.py",
+         "advanced/src/codex_auto_resume_advanced/engine/supervise.py",
+         "advanced/src/codex_auto_resume_advanced/win/waketimer.py",
+         "advanced/src/codex_auto_resume_advanced/win/stopflag.py",
+         "advanced/src/codex_auto_resume_advanced/codex/tokens.py",
+         "scripts/watcher_launcher.py", "src/codex_auto_resume/logbook.py"]
 
 
 def main(argv=None) -> int:
