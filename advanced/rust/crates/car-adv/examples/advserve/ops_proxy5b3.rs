@@ -28,10 +28,15 @@ use crate::proxied::{ProxyView, int};
 use crate::wire::{self, field, text, word};
 use crate::{Fault, float, integer, list, object};
 
+/// An errand a forwarder's tick answered, with the session of that forwarder.
+type HeldErrand = (i64, Box<dyn Errand>);
+/// A question to the test's side by name: its answer, or the class it raised.
+type Asked = Arc<dyn Fn(&str) -> Result<Value, String> + Send + Sync>;
+
 thread_local! {
     static RESIDENTS: RefCell<HashMap<i64, Resident>> = RefCell::new(HashMap::new());
     /// The errands a forwarder's tick answered: (its session, the errand), by number.
-    static ERRANDS: RefCell<HashMap<i64, (i64, Box<dyn Errand>)>> = RefCell::new(HashMap::new());
+    static ERRANDS: RefCell<HashMap<i64, HeldErrand>> = RefCell::new(HashMap::new());
     static NEXT: Cell<i64> = const { Cell::new(0) };
 }
 
@@ -39,7 +44,7 @@ thread_local! {
 pub fn forget(session: i64) {
     let gone = RESIDENTS.with(|codes| codes.borrow_mut().remove(&session));
     drop(gone);
-    let errands: Vec<(i64, Box<dyn Errand>)> = ERRANDS.with(|errands| {
+    let errands: Vec<HeldErrand> = ERRANDS.with(|errands| {
         let mut errands = errands.borrow_mut();
         let numbers: Vec<i64> = errands
             .iter()
@@ -91,7 +96,7 @@ fn seam(found: Result<Value, String>) -> Result<Seam, String> {
 /// `running` and `launch` over `asked` (a forwarder's question, or the runtime's world): what the test said, else
 /// car-adv's own. A `running` that raised reads as running (the reference's tick defers on any raise); a `launch` that
 /// raised started nothing.
-fn hands(asked: Arc<dyn Fn(&str) -> Result<Value, String> + Send + Sync>) -> (Running, Launch) {
+fn hands(asked: Asked) -> (Running, Launch) {
     let running_asked = asked.clone();
     let running: Running = Arc::new(move |paths: &Paths| match seam(running_asked("running")) {
         Ok(Seam::Said(found)) => found,
