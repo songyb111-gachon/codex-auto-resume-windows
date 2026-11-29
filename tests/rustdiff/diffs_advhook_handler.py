@@ -99,7 +99,7 @@ INPUTS = [
     "[" * 5000 + "]" * 5000, '{"a": ' * 3000 + "1" + "}" * 3000,
     json.dumps({"session_id": THREAD, "turn_id": TURN, "hook_event_name": "Stop", "stop_hook_active": None}),
     # seat proxy5e: an object under an allowed key is kept to the list too (the parser's hook drops at every depth)
-    json.dumps(stop(stop_hook_active={"cwd": "C:\x", "session_id": "inner", "x": [{"turn_id": 1, "y": 2}, [{"z": 3}]]})),
+    json.dumps(stop(stop_hook_active={"cwd": "C:/x", "session_id": "inner", "x": [{"turn_id": 1, "y": 2}, [{"z": 3}]]})),
     json.dumps(stop(turn={"prompt": "p", "turn_id": {"z": 1, "hook_event_name": {"q": None}}})),
     '{"hook_event_name": {"a": 1, "a": 2, "turn_id": 3, "turn_id": 4}, "session_id": "' + THREAD + '"}',
 ]
