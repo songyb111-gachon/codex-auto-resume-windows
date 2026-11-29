@@ -51,6 +51,10 @@ class RustCode:
             return None
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
+        if name in self.SAID.get(self.capability, ()):
+            # seat proxy5a: a hook a test calls on the code, its answer said as the reference's (DEFER, a word)
+            from .proxy4a_codes import _said
+            return lambda *arguments: _said(self._runtime._call("code_call", self.capability, name, list(arguments)))
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
@@ -58,6 +62,8 @@ class RustCode:
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
+    # The hooks a test calls on the code by name, car-adv's (advserve `code_call`; seat proxy5a).
+    SAID = {"silent_continuation": ("delivery",)}
 
 
 def _module(capability):

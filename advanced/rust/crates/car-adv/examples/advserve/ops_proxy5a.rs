@@ -749,30 +749,105 @@ struct AskFollows {
     capability: String,
 }
 
+/// Which follower the code's `follower` is.
+enum Held {
+    /// advproxy's Follower (car-adv's, by its session), or none set: the process's own.
+    Ours(Arc<Follower>),
+    /// An object of the test's own (`live`, `stop`, `drain` asked of it by name).
+    Theirs,
+}
+
 impl AskFollows {
-    fn held(&self) -> Arc<Follower> {
+    fn which(&self) -> Held {
         match world_ask(self.session, &self.capability, "run_follower", Vec::new()) {
-            Ok(Value::Int(number)) => number
-                .as_i64()
-                .and_then(follower_by)
-                .unwrap_or_else(|| headless::follower().clone()),
-            _ => headless::follower().clone(),
+            Ok(Value::Int(number)) => Held::Ours(
+                number
+                    .as_i64()
+                    .and_then(follower_by)
+                    .unwrap_or_else(|| headless::follower().clone()),
+            ),
+            Ok(Value::Object(_)) => Held::Theirs,
+            _ => Held::Ours(headless::follower().clone()),
         }
     }
+
+    fn theirs(&self, method: &str, args: Vec<Value>) -> Option<Value> {
+        world_ask(
+            self.session,
+            &self.capability,
+            "run_follow",
+            vec![text(method), Value::Array(args)],
+        )
+        .ok()
+    }
+}
+
+fn shown_in(found: &Value) -> Option<Shown> {
+    if !matches!(found, Value::Object(_)) {
+        return None;
+    }
+    let seconds = |name: &str| number(field(found, name)).unwrap_or(0.0);
+    Some(Shown {
+        key: field(found, "key").clone(),
+        capability: word(field(found, "capability"))
+            .unwrap_or_default()
+            .to_owned(),
+        thread_id: field(found, "thread_id").clone(),
+        started_at: seconds("started_at"),
+        ends_by: seconds("ends_by"),
+    })
 }
 
 impl car_adv::engine::headless::Follows for AskFollows {
     fn live(&self) -> Option<Shown> {
-        self.held().live()
+        match self.which() {
+            Held::Ours(follower) => follower.live(),
+            Held::Theirs => self.theirs("live", Vec::new()).as_ref().and_then(shown_in),
+        }
     }
     fn stop(&self, key: Option<&Value>, reason: RunEnd) -> bool {
-        self.held().stop(key, reason)
+        match self.which() {
+            Held::Ours(follower) => follower.stop(key, reason),
+            Held::Theirs => self
+                .theirs(
+                    "stop",
+                    vec![key.cloned().unwrap_or(Value::Null), text(reason.word())],
+                )
+                .is_some_and(|found| car_machine::pyval::truthy(&found)),
+        }
     }
     fn drain(&self, capability: &str) -> Vec<Ended> {
-        self.held().drain(capability)
+        match self.which() {
+            Held::Ours(follower) => follower.drain(capability),
+            Held::Theirs => list(
+                &self
+                    .theirs("drain", vec![text(capability)])
+                    .unwrap_or(Value::Null),
+            )
+            .iter()
+            .filter_map(|found| {
+                Some(Ended {
+                    key: field(found, "key").clone(),
+                    capability: word(field(found, "capability"))
+                        .unwrap_or(capability)
+                        .to_owned(),
+                    end: word(field(found, "end"))
+                        .and_then(car_adv::vocabulary::parse::<RunEnd>)?,
+                    model_restored: match field(found, "model_restored") {
+                        Value::Null => None,
+                        other => Some(car_machine::pyval::truthy(other)),
+                    },
+                })
+            })
+            .collect(),
+        }
     }
     fn follower(&self) -> Arc<Follower> {
-        self.held()
+        match self.which() {
+            Held::Ours(follower) => follower,
+            // a route of a code whose follower is the test's own stand-in follows on the process's one
+            Held::Theirs => headless::follower().clone(),
+        }
     }
 }
 
@@ -945,6 +1020,58 @@ fn runcode_call(name: &str, line: &Value) -> Result<Value, Fault> {
             };
             RUNCODES.with(|codes| codes.borrow_mut().insert(session, code));
             found
+        }
+        // P8: DEFER, or the errand (kept by number; `errand` runs it)
+        "tick" => {
+            let taken = RUNCODES.with(|codes| codes.borrow_mut().remove(&session));
+            let Some(mut code) = taken else {
+                return Err(Fault::class("RuntimeError"));
+            };
+            let found = code.tick(&NoView);
+            RUNCODES.with(|codes| codes.borrow_mut().insert(session, code));
+            match found {
+                Ok(Said::Errand(errand)) => {
+                    let number = ERRANDS.with(|errands| {
+                        let mut errands = errands.borrow_mut();
+                        let number = errands.len() as i64 + 1;
+                        errands.insert(number, errand);
+                        number
+                    });
+                    Ok(one("errand", Value::from(number)))
+                }
+                Ok(Said::Defer) => Ok(one("defer", Value::Bool(true))),
+                Ok(_) => Err(Fault::new(
+                    "TypeError",
+                    "advproxy: the tick answered neither",
+                )),
+                Err(raised) => Err(Fault::class(&raised.class)),
+            }
+        }
+        // the errand run with the test's guards: each entered and left by the forwarder (`errand_guard`)
+        "errand" => {
+            let number = match field(line, "errand") {
+                Value::Int(number) => number.as_i64().unwrap_or(0),
+                _ => 0,
+            };
+            let errand = ERRANDS.with(|errands| errands.borrow_mut().remove(&number));
+            let Some(errand) = errand else {
+                return Err(Fault::new("RuntimeError", "advproxy: no such errand"));
+            };
+            let guard = |method: &str| {
+                wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session)), ("method", text(method))],
+                )
+            };
+            let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                let permitted = matches!(guard("enter"), Ok(Value::Bool(true)));
+                let found = body(permitted);
+                let _ = guard("exit");
+                Ok(found)
+            };
+            errand
+                .run(&NoView, &mut guards)
+                .map_err(|_| Fault::class("Exception"))
         }
         _ => Err(Fault::new(
             "AttributeError",

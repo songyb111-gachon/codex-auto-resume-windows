@@ -856,6 +856,17 @@ fn runtime_call(
                         None => Err(Fault::new("AttributeError", "no such method of this code")),
                     };
                 }
+                // seat proxy5a: silent_continuation's P15 `delivery(record)` as a test calls it on the code
+                if word(&method) == Some("delivery") {
+                    let record = match &arguments {
+                        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return code
+                        .delivery(&record)
+                        .map(ops_proxy4a::said)
+                        .map_err(|raised| Fault::class(&raised.class));
+                }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {
                     let anchor = code

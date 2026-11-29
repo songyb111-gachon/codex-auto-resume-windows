@@ -163,7 +163,7 @@ pub(crate) fn standin_binding(session: i64, capability: &str) -> Result<Binding,
 
 // ------------------------------------------------------------------ hooks
 
-fn said(found: Said) -> Value {
+pub(crate) fn said(found: Said) -> Value {
     match found {
         Said::Defer => object([("defer", Value::Bool(true))]),
         Said::Word(word) => object([("word", text(word.as_str()))]),

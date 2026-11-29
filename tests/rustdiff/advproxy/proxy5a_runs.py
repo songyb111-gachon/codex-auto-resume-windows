@@ -45,9 +45,18 @@ def _run_open(runtime, capability, code, asking):
 
 
 def _run_follower(runtime, capability, code):
+    """advproxy's Follower: its session; none set: None (the process's own); an object of the test's own: asked by
+    name (`run_follow`)."""
     from .proxy5a_headless import Follower
     found = _set(code, "follower")
-    return found._session if isinstance(found, Follower) else None
+    if found is None:
+        return None
+    return found._session if isinstance(found, Follower) else {"own": True}
+
+
+def _run_follow(runtime, capability, code, method, arguments):
+    """The test's own follower's `live()`, `stop(key, reason)`, `drain(capability)`."""
+    return plain(getattr(_set(code, "follower"), method)(*arguments))
 
 
 def _run_app(runtime, capability, code):
@@ -80,7 +89,7 @@ def _run_unheld(runtime, capability, code, thread):
     return plain(look(thread))
 
 
-SEAMS = {"run_open": _run_open, "run_follower": _run_follower, "run_app": _run_app, "run_latest": _run_latest,
+SEAMS = {"run_open": _run_open, "run_follower": _run_follower, "run_follow": _run_follow, "run_app": _run_app, "run_latest": _run_latest,
          "run_turn_code": _run_turn_code, "run_unheld": _run_unheld}
 
 
@@ -135,10 +144,19 @@ class _RunCode:
     def answer(self, line):
         kind = line.get("ask")
         if kind == "standin":
+            method, args = line["method"], line.get("args") or []
+            if method == "runs.started":
+                key, thread, started_at, ends_by = args
+                return plain(self._scoped.runs.started(key, thread, started_at=started_at, ends_by=ends_by))
+            if method == "runs.owe":
+                key, thread, model, started_at, ends_by = args
+                return plain(self._scoped.runs.owe(key, thread, model, started_at=started_at, ends_by=ends_by))
             found = self._scoped
-            for name in line["method"].split("."):
+            for name in method.split("."):
                 found = getattr(found, name)
-            return plain(found(*(line.get("args") or [])))
+            return plain(found(*args))
+        if kind == "errand_guard":
+            return self._errand.guard(line.get("method"))
         if kind == "world":
             worlds = _worlds()
             seam = line["seam"]
@@ -172,10 +190,39 @@ class _RunCode:
     def schedule(self, record, eligible_at):
         return self._hook("schedule", record, eligible_at)
 
+    def tick(self, view):
+        from codex_auto_resume.domain.plug import DEFER
+        found = self._call("tick")
+        if isinstance(found, dict) and "defer" in found:
+            return DEFER
+        return _RunErrand(self, found["errand"])
+
     def eligibility(self):
         from codex_auto_resume.domain.plug import Widening
         found = self._hook("eligibility")
         return frozenset(Widening(each) for each in found) if isinstance(found, (set, tuple, list)) else found
+
+
+class _RunErrand:
+    """A test-made code's P8 errand: run with the test's guards (`errand.run(guards)`: a factory of a context manager
+    whose value is core's guard's answer), each entered and left as car-adv's errand asks."""
+
+    def __init__(self, code, number):
+        self.code, self.number, self._guards, self._held = code, number, None, []
+
+    def run(self, guards):
+        self.code._errand = self
+        self._guards = guards
+        return self.code._call("errand", errand=self.number)
+
+    def guard(self, method):
+        if method == "enter":
+            held = self._guards()
+            self._held.append(held)
+            return held.__enter__() is True
+        held = self._held.pop()
+        held.__exit__(None, None, None)
+        return None
 
 
 class HeadlessRunCode(_RunCode):

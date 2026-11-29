@@ -193,6 +193,13 @@ GREEN = {
     "test_advanced_meter_skip_wait.py": "proxy5a (UsageMeter car-adv's: SKIP_WAIT and the held backend's checks, its tick and errand over the pipe)",
     "test_advanced_meter_engine_elsewhere.py": "proxy5a (UsageMeter car-adv's; inuse.saw/elsewhere through car-adv's registry, which the plug's served_elsewhere hands core)",
     "test_advanced_headless.py": "proxy5a (codex.headless Follower, HeadlessRun, stop_all car-adv's; the test's sessions asked, the follower thread's asks answered at the test's next request)",
+    "test_advanced_compact_done.py": "proxy5a (a test's own CompactContinue car-adv's, its world asked: the test's turns reader; its route's mode read back)",
+    "test_advanced_compact_continue.py": "proxy5a (compact_continue car-adv's: the runtime's code's world asked - _open, follower, _app, _turns - and a test's own CompactContinue)",
+    "test_advanced_off_cleanup.py": "proxy5a (the run kinds' tend car-adv's through their asked world; the Dashboard's Stop reaches car-adv's follower)",
+    "test_advanced_silent_rearm.py": "proxy5a (silent_continuation's delivery car-adv's through code_call; EMPTY_REFUSED synced both ways)",
+    "test_advanced_model_fallback.py": "proxy5a (ModelFallback car-adv's: its world asked, a follower of the test's own asked by name, the runs handle of the test's Scoped asked)",
+    "test_advanced_headless_run.py": "proxy5a (headless_run car-adv's through its asked world; a test's own HeadlessRunCode and its tick; follower._run set through Follower::set_live)",
+    "test_advanced_silent_continuation.py": "proxy5a (silent_continuation car-adv's; HeadlessRun's empty-input refusal sets car-adv's EMPTY_REFUSED, synced back)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

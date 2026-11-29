@@ -107,7 +107,7 @@ pub fn word(value: &Value) -> Option<&str> {
 //
 // car-adv's headless follower follows a turn on a thread of its own and calls the session it was handed - a test's
 // fake app server - from there. The pipe is one line each way, read and written by this process's main thread: an ask
-// made on any other thread waits in WORKERS until the main thread asks it, which it does as each request of the test
+// made on the follower's thread waits in WORKERS until the main thread asks it, which it does as each request of the test
 // begins and before its reply is written (`serve_workers`), and while car-adv's own waits on the main thread are given
 // to it (`headless::set_waiter`). The test answers it inside whatever call it is making then, on its own thread, as it
 // answers every ask - a thread of car-adv's never writes to the pipe.
@@ -125,6 +125,13 @@ pub fn mark_main() {
 fn on_main() -> bool {
     MAIN.get()
         .is_none_or(|main| *main == std::thread::current().id())
+}
+
+/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`). Any other thread
+/// (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the pipe
+/// itself, as before - its caller is not using it.
+fn beside() -> bool {
+    !on_main() && std::thread::current().name() == Some("car-headless")
 }
 
 /// On the main thread: every ask a thread of car-adv's queued, asked now, in order, each answer handed back.
@@ -153,7 +160,7 @@ pub fn ask(kind: &str, fields: Vec<(&str, Value)>) -> Result<Value, Raised> {
         map.insert(Str::new(name), value);
     }
     let message = Value::Object(map);
-    if !on_main() {
+    if beside() {
         let (reply, answer) = mpsc::channel();
         WORKERS
             .lock()
