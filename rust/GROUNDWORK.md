@@ -6241,3 +6241,154 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat proxy5a: the advanced proxy, completion part 5, the engine families (branch `car-v0627-proxy5a`, 2026-11-29)
+
+From `cb2b4542d` (proxy4b4 resumed, 102 GREEN). Reference: the v0.6.26 tag's advanced tests, both lanes on the bundled
+3.14.10 (`ledger.py --run`). Owner Q3 (c). GREEN after this seat: **116 of 281** (+14, every one an engine-family file:
+window_anchor, tokens_reader, usage_meter_skips, app_running_answers, meter_skip_wait, meter_engine_elsewhere,
+headless, compact_done, compact_continue, off_cleanup, silent_rearm, model_fallback, headless_run,
+silent_continuation). The other proxy5 seat's files are its own section.
+
+A note for whoever runs `--run` in a fresh worktree: the files whose TakingCase drives core's engine need the rust/
+workspace's `car-harness` release build (tests/rustdiff/engineproxy.py `harness()`), not only advserve's - without it
+stop_held_windows, usagestop_carry and their kind fail on the Rust lane with FileNotFoundError and zero calls
+(`cargo build --release --locked -p car-harness` in rust/).
+
+### Group 0: the "ready" window_anchor (`b5077f4f9`)
+
+* test_advanced_window_anchor GREEN through proxy4a's asked world, run as it stood (39 tests).
+
+### Group 1 and codex.tokens (`de5bd95d6`; its title says six files, it was five)
+
+* **UsageMeter the class** (advproxy `proxy5a_meter.py`, advserve `ops_proxy5a.rs` `meter.*`): a test's own
+  `usage.UsageMeter(paths, session=, app_running=)` is car-adv's `UsageMeter` with the runtime's usage_meter world
+  (worlds.rs `usage_world`) asked of the forwarder - the forwarder answers worlds.py's SEAMS as the runtime does (it is
+  its own `runtime`: `paths`, `_code`, `_world_objects`). Its `app_running` asked at each look; `bind(scoped)` through
+  `state::standin`; `look`, `tick` (DEFER or an errand kept by number, `run` over the pipe) and `_running`. A test's
+  `patch.object(UsageMeter, "_read", side_effect=...)` is asked where car-adv opens its session (the raise is the
+  session's). `UsageMeter._running(meter)` on an object of the test's own makes a car-adv meter for it.
+* **car-adv test seams**: `UsageMeter::running_now` (the reference's `_running()` by name); `Handle::meter_on`,
+  `meter_rows`, `meter_save`, `meter_mark` ask a stand-in Scoped's `meter.on()`, `meter.rows()` (a tuple-keyed dict as
+  `__pairs__`, `standin::keyed_rows`), `meter.save(found)`, `meter.mark(bucket, minutes, warned_reset_at=)` - the
+  product path is the state's as before (`usage::meter_rows` now goes through the handle; the look's `is_on` through
+  `meter_on`; the mark's writer check moved into `meter_mark` unchanged).
+* worlds.py `_object`: a held backend's engine checks are the reference's `_compatible()` (car-adv asks `compatible`) -
+  before this, every second look of a held backend said no_engine.
+* `codex.inuse.saw` (both registries) and `elsewhere` (car-adv's registry) forwarded: what car-adv's meter saw is what
+  core's plug hands it (`AdvancedPlug.served_elsewhere`), as the reference's meter writes the reference's.
+* **codex.tokens** (`proxy5a_tokens.py`, `tokens.*`): `rollouts`, `read`, `unchanged`, `file_key` car-adv's over the
+  test's home; `read`'s `local` asked (`{"ask": "local"}` -> the struct_time's fields); the module's FILE_BYTES as
+  patched is the cap of that read (**car-adv test seam** `tokens::set_file_bytes`, reset when the read ends); Rollout
+  and Read the reference's NamedTuples (ledger HANDED_NAMES). This PC's Codex home refused before a read
+  (proxy4a_turns `_home_of`).
+* engine.opentarget THROUGH: `app_running` is core's `pairing.app_running_now` as car-adv's OpenWorld asks it - car-adv
+  has no rule of its own there; open_to_send's world and the module's other functions wait.
+
+### Group 2: codex.headless and the run kinds (`d1a8d11ec`, `60333b708`)
+
+* **Asks from a thread of car-adv's own** (advserve wire.rs): the headless follower follows a turn on its own thread
+  (`car-headless`) and calls the test's fake app server from there. Its asks queue (WORKERS) and the main thread asks
+  them as each request of the test begins and before its reply is written (`serve_workers`), and while `stop_all`
+  waits (**car-adv test seam** `headless::set_waiter`). The test answers inside whatever call it is making then, on its
+  own thread. Only the follower's thread queues: any other thread (a document read on `spawn_deep`'s big stack, whose
+  caller waits for it) asks on the pipe itself, as before - queuing those hung test_advanced_usage's reset-credit
+  tests, found and fixed before the commit.
+* `Follower(poll=)` (advproxy `proxy5a_headless.py`, `follower.*`): car-adv's, its clock this process's monotonic
+  one; `live`, `stop`, `told`, `drain`, `stop_all`, and a test's `follower._run = {...}` (**car-adv test seam**
+  `Follower::set_live`). `HeadlessRun(...)` (`route.*`): car-adv's route, the test's session factory asked
+  (`route_open`), each call of a session asked of what it made (worlds.py `_object`: SessionRefused, RefusedByCodex,
+  AdapterError's code as the session's own raise), `still_unloaded` / `app_running` / `owe` asked - `app_running` and
+  `owe` as the test has them at each resume (it sets `route.owe = owe` after making it). `refused`, `on_default`,
+  `model` read back.
+* The module's INTERRUPT_SECONDS and APP_LOOK_SECONDS (**car-adv test seam** `headless::set_timing`) and EMPTY_REFUSED
+  go with every outermost request while codex.headless is loaded (pipe.py `with_module_values`); car-adv's
+  EMPTY_REFUSED comes back on every reply (`"empty_refused"`, pipe.py `from_reply`) - the reference reads and writes
+  its module's, both ways.
+* **The run kinds' world** (refused.rs: headless_run, compact_continue, model_fallback move from BARE to ASKED;
+  ops_proxy5a.rs `run_world`, advproxy `proxy5a_runs.py` SEAMS): the session is the code's `_open` (none set: no
+  session opens - the reference's default is a live session against the watcher's Codex, never opened here), the
+  follower its `follower` (advproxy's Follower by session; an object of the test's own asked by name: `live`, `stop`,
+  `drain`; none set: the process's own), the app look its `_app` (none set: the look raises), the turns its `_turns`
+  (else `Turns(inuse.home(paths))` of the code's own module, guarded by `_default_home`), the unheld look its
+  `_unheld`. A route a code makes is told to `on_route` (its mode, seconds, model read back).
+* A test's own `HeadlessRunCode`, `CompactContinue`, `ModelFallback`, `SilentContinuation` (`runcode.*`): car-adv's
+  with that world asked of the forwarder; `bind` through state::standin (the forwarder keeps it as `_scoped`, which the
+  tests read), hooks through ops_proxy4a's `hook`, `unloaded`'s route as a HeadlessRun forwarder of the made route
+  (its `mode` read back; resuming it is not forwarded), `tick` and its errand run with the test's guards (each entered
+  and left over the pipe: `errand_guard`).
+* **car-adv test seams** in state/runs.rs: a stand-in Scoped is asked its runs handle - `runs.live()`,
+  `runs.started(key, thread_id, started_at=, ends_by=)`, `runs.ended(key, end)`, `runs.prune(before)`,
+  `runs.owe(key, thread_id, model, started_at=, ends_by=)`, `runs.restored(key)`, `runs.owed()` - where follow_up and
+  model_fallback read the state's.
+* silent_continuation's `delivery` a test calls on the runtime's code: advserve `code_call` (worlds.py RustCode
+  `SAID`).
+
+### What still waits in this seat's families (the rows say it; not done, and why)
+
+* Group 3 (goal, marker_free, overruled, channel_consent, p16_where): GoalContinuation and MarkerFreeContinuation a
+  test makes with FakeAppServer sessions - the same shape as `_RunCode` (a world of the forwarder's own); not started.
+* Group 4 (withheld codes: wake, window_anchor_wake_times, window_anchor_weekly_sleep, idle_update_check,
+  update_check_log, supervise, chosen_restart, narrowing_parts): each needs a refusing world in refused.rs first, then
+  an asked one; test_advanced_wake also drives win.waketimer's WakeTimer over the test's kernel - not started.
+* Group 5 (usagestop_mark_first, records_order: a hook patched with a function). The way found: pipe.py's
+  `patched_hooks` names a plain function too (`"__function__"`); Hooked asks the test's function with the code and the
+  view, and the forwarded class's own method (the test's `real`) calls car-adv's inner hook back as a nested request
+  (the inner code reached through a pointer stack as worlds.rs `with_gate`'s); UsageStop would need a forwarder class
+  for that - not started.
+* Groups 6-8 as proxy4a2 left them (chat_paused_queue, chat_pause, chat_reset; autocheck_grade, ipc*, start_unconfirmed,
+  reset_credit, usage_switch, open_target, prompt_*; the RUN_WAITS).
+* test_advanced_headless run in one process AFTER test_advanced_usage hung in
+  `test_each_capability_drains_its_own_ends` (each alone passes; the ledger and rediff run one file per process, so no
+  GREEN proof is touched): not traced - a candidate is a follower thread left by the earlier file's runtime whose asks
+  queue behind the later file's.
+
+### Mutation checks (scratchpad `car-v0627-proxy5a-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 usage.rs: a skipped look never spaces the next (SKIP_WAIT ignored) -> test_advanced_meter_skip_wait NOT GREEN
+* M2 usage.rs: each skip journalled again, the same why or not -> test_advanced_usage_meter_skips NOT GREEN
+* M3 tokens.rs: the patched FILE_BYTES never the cap -> test_advanced_tokens_reader NOT GREEN (CapTests)
+* M4 codex/headless.rs: a failed turn said completed -> test_advanced_headless NOT GREEN
+* M5 engine/headless.rs: a row no thread follows ended interrupted, not lost -> test_advanced_headless_run NOT GREEN
+  (FollowUpTests)
+* M6 fallback.rs: a model the follower put back never cleared from the debt -> test_advanced_model_fallback NOT GREEN
+  (OwedTests)
+* M7 silent.rs: silent whatever Codex refused -> test_advanced_silent_continuation NOT GREEN
+* 7 of 7 caught; every source restored (git status clean), advserve rebuilt (rc=0). meter_skip_wait, held back by
+  proxy4a2 as hollow, now makes 29-35 `p5a` meter calls and goes red under M1.
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 91 GB)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since cb2b4542d: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; GREEN 116 of 116; every GREEN file green
+```
+
+No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of proxy5a's.
+
+### For proxy5d (the S7.2c files moved to it on 2026-11-29)
+
+* Nothing of this seat touches the thirteen files proxy5d took (ipc, ipc_server, ipc_steer, start_unconfirmed,
+  measure_stage4, stage4_routes, autocheck_grade, compat_data, measure_mauto, measure, chat, conversations, supervise)
+  or their ledger rows. What they may use: codex.headless's Follower/HeadlessRun/stop_all and codex.tokens are
+  forwarded here (table.py rows), the follower thread's asks are served (wire.rs `serve_workers`), and
+  `proxy5a_runs.py` shows a code-with-its-own-seams forwarder (stage4_routes waits for codex.sessions and
+  engine.retries beside codex.headless).
+
+### For later seats
+
+* A car-adv thread that runs beside the pipe and asks the test must be named in wire.rs `beside()` (only
+  `car-headless` is): its asks then wait for the test's next request. A thread whose caller waits for it must not be.
+* A code a test makes with seams of its own (session, follower, readers): a forwarder that is its own `runtime` for
+  worlds.py's SEAMS (`paths`, `__dict__`), its world built on its session (ops_proxy5a.rs `run_world` is the model).
+* A stand-in Scoped's handle read: a `standin.call("<handle>.<method>", ...)` branch where car-adv reads the state's,
+  the Python side splitting the dotted name (keyword arguments mapped by name there: `meter.mark`, `runs.started`,
+  `runs.owe`).
