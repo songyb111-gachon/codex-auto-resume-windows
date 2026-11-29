@@ -82,7 +82,8 @@ ADVANCED = {
     # S6.2a: the Stop hook launcher (codex-auto-resume-hook) starts the core through car-platform's one starter.
     "car-adv-bin": {"car-adv", "car-bin", "car-platform"},
     # S6.2b: the advanced factory's plug is a `car_policy::plug::Plug` (plug.py's AdvancedPlug), handed car-host as a Guarded
-    "car-adv-host": {"car-adv", "car-host", "car-policy"},
+    # (Integration 14: and car-platform, for the reader of Windows' preferred UI languages it installs)
+    "car-adv-host": {"car-adv", "car-host", "car-policy", "car-platform"},
 }
 
 SHARED_FILES = ["rust-toolchain.toml", ".cargo/config.toml", "deny.toml", "tools/rustflags.sh"]

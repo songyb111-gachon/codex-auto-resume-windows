@@ -17,6 +17,9 @@ use car_policy::plug::Guarded;
 
 /// The advanced edition's plug for a home, made once per watcher process (`edition.plug(paths)`).
 pub fn advanced_plug(paths: &car_adv::product::Paths) -> Guarded {
+    // Windows' preferred UI languages for the plug's cards and catalogs: the reader the standard core reads (portfixb),
+    // installed before the plug is made.
+    car_adv::product::install_windows_languages(car_platform::languages::preferred_ui_languages);
     car_adv::product::plug(paths)
 }
 

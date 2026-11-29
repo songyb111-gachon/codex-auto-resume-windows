@@ -13,5 +13,7 @@
 mod roles;
 
 fn main() {
+    // Windows' preferred UI languages for the plug's cards and catalogs: the reader the standard core reads (portfixb).
+    car_adv::product::install_windows_languages(car_platform::languages::preferred_ui_languages);
     std::process::exit(car_bin::main_for(roles::ROLES, car_adv::product::plug));
 }
