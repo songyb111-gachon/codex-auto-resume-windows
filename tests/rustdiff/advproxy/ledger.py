@@ -152,7 +152,6 @@ GREEN = {
                                             "test's _clock read for each follow)",
     "test_advanced_courier_http.py": "proxy4b4 (courier.address checks and courier.http request/post/get car-adv's, the test's opener asked; urllib's opener and connections the reference's)",
     "test_advanced_courier_mail_time.py": "proxy4b4 (courier.channels.mail car-adv's over an asked wire: the test's patched create_connection, a loopback port alone)",
-    "test_advanced_courier_mail_tls_time.py": "proxy4b4 (courier.channels.mail car-adv's over an asked wire; the test's context a stand-in, STARTTLS without TLS)",
     # proxy4a (completion part 4, the engine families): a code a test makes itself is car-adv's, its Scoped asked back
     # (advserve ops_proxy4a.rs, car-adv state::standin and Binding::scope); the modules' pure rules car-adv's (op)
     "test_advanced_capacity.py": "proxy4a (CapacityRetry(None) car-adv's, its Scoped the test's: ops_proxy4a.rs)",
@@ -221,6 +220,10 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
+    "test_advanced_courier_mail_tls_time.py": ("S7.3b", "proxy4b4: car-adv's mail over the asked wire; its STARTTLS-cut "
+                                               "test fails on the Rust lane in about one ledger run of three (bundled "
+                                               "3.14.10, the lane guard; 4 of 4 pass alone on the installed Python) - "
+                                               "a flake not yet traced, so not GREEN"),
     "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
                                      "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
                                      "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),

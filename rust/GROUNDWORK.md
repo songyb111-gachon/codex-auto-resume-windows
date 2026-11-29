@@ -6192,3 +6192,49 @@ include_str! scans of refused.rs (`"
 * doubt_legacy and legacy_hold wait for the integrated host (decided, owner Q3 (c)).
 * `rediff_advproxy.py --reference v0.6.26 --build` with the guard: GREEN 78 of 78, rc=0; the lane test, test_listing_scan,
   test_repo_hygiene, test_rustdiff_refguard: Ran 32, OK.
+
+### Seat proxy4b4, resumed (2026-11-29): proxy4a merged, the status feed, step 2 written up
+
+* **Merged `car-v0627-proxy4a` at 183277e45** (f4c16f70a): proxy4a2's lane guard (ledger.py `lane_environment`,
+  worlds.py `_inside_run`, tests/test_rustdiff_advproxy_lane.py) is on this branch; conflicts kept both sides (both
+  seats' modules in main.rs, both GREEN sets and RUN_WAITS, table rows: proxy4a's codex.inuse/ipc/lineage/protocol and
+  wrapwords forwards with proxy4b2's measurement note on protocol, proxy4b2's `evidence` THROUGH kept; worlds.py's two
+  `_object` rules both). Under the guard: test_rustdiff_advproxy_lane + test_listing_scan + test_repo_hygiene +
+  test_rustdiff_refguard Ran 32 OK; `rediff_advproxy.py --reference v0.6.26 --build`: **GREEN 102 of 102**, every GREEN
+  file green - the union of both lanes (proxy4b's 75, proxy4a's 27), none lost.
+* **The status feed** (69ab4bdfb): courier.feed forwarded - `parse` (bytes alone, as `isinstance(raw, bytes)`; else
+  UNKNOWN), `save`/`touch`/`read` on the state a session holds, `unreached`, `refresh` over the asked opener (no opener:
+  refused). `status_feed` moved from refused.rs WITHHELD to ASKED: worlds.rs makes car-adv's `StatusFeed` with
+  `feed_launch` - the test's `code._launch` (seam `p4b4_feed_launch`), else `launch.start_due(paths, now, "--feed")` as the
+  test patched it (`p4b4_launch`), else nothing started. test_advanced_feed GREEN (11).
+* Step 2, each left with the seam it needs:
+  - hook_input: pick/read_input/stop_of/decide forwardable (car-adv's `pick` over an asked document - each allowed key
+    asked `key in document` then `document[key]`, never walked; decide over asked Hands; the continuation's language
+    through `Hands::variable`/`languages`); but MainTests' "past the budget" test blocks its `latest` hand for 30 s on the
+    test's side while car-adv's main must answer in 0.3 s: the pipe answers one ask at a time on the test's thread, so the
+    reply cannot cross while that answer waits. Needs a pipe whose asks from a car-adv worker thread are answered on a
+    thread of the test's own (and advserve's reader split from the worker's wait), or the file stays the reference's.
+  - report_document: `document.assemble/encode/check` (car-adv report::document, `Facts` asked: version, Windows) and
+    `records.read(paths, codex_home, asked, now, view)` over the test's reportfixtures home (car-adv report::records
+    `World`, the raw view asked) - a records world of its own; `document.MAX_BYTES` patched read at the check. Not
+    started (test_advanced_report_records is the same world's first file).
+  - chat_reset: both tests stop at ChatCase.armed's `code.channel._open`: codex_chat is still bare (proxy4a's chat family:
+    an asked channel world first).
+  - MALR's codex_restart hand: a named hand handed a callable; car-adv's `measure::run` calls it while the probe runs, so
+    its `read` must cross back as a nested request to a closure advserve keeps for the call (`wire::ask` answers nested
+    calls already; the closure registry per call is what is missing).
+* Mutation checks (scratchpad `car-v0627-proxy4b4-mutate2.py`): M7 the status feed's start never asked of the test, M8 a page that
+  could not be reached keeps its old words (no `touch`), M9 a reply read as a page of no known shape -> test_advanced_feed
+  NOT GREEN each; 3 of 3 caught, restored, advserve rebuilt. M7 proves an asked start (the code's `_launch`); the launch
+  world's answer for a patched `launch.start_due` itself is still proved by no GREEN file (network_off and push_events
+  reach no start; a mutation that drops the world would spawn a real courier, so none was run).
+* Checks after the merge and the feed (advanced/rust): fmt --check, clippy --locked --all-targets -D warnings, test
+  --locked --no-fail-fast, cargo deny: rc=0; check_groundwork OK; check_rebuild rc=0 (every standard binary the same,
+  profile-path scan none); test_rustdiff_advproxy_lane + listing_scan + repo_hygiene + refguard Ran 32 OK; release
+  advserve rebuilt, `ledger.py --run` feed, courier_http, mail_time GREEN; mail_tls_time GREEN once and NOT GREEN once
+  under load (its QUIT test: 1 s in all) - TLSRERUN.
+* Still left from the list: the asked Secrets backend (courier send/drain/pair, courier_card: car-adv `Secrets::new(
+  registry, backend)` with a `credman::Backend` whose targets map back to (capability, name) of the test's Secrets),
+  the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
+  test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
+  started this sitting.
