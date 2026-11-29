@@ -61,6 +61,7 @@ def stand_ins(folder: Path, edition: str, extra: dict | None = None) -> dict:
     files = {bins / "codex-auto-resume.exe": pe(3, filler=b"core " + tag),
              bins / "codex-auto-resume-setup.exe": pe(2, filler=b"setup " + tag),
              bins / "car_core.dll": pe(2, dll=True, filler=b"dll " + tag),
+             bins / "codex-auto-resume-measure.exe": pe(2, filler=b"measure " + tag),
              legacy_bins / "python.exe": pe(3, filler=b"car-legacy console"),
              legacy_bins / "pythonw.exe": pe(2, filler=b"car-legacy windowless"),
              folder / ("window-" + edition + ".exe"): pe(2, filler=b"window " + tag),
@@ -471,6 +472,70 @@ const AFTER: &str = "after the tests";
                                  "(f) the advanced archive adds payload/app/extra.txt outside its own places"])
 
 
+class AdvancedOnlyTests(unittest.TestCase):
+    """MW's helper program (car-adv-bin's codex-auto-resume-measure.exe, Integration 14): packed in the advanced archive
+    alone, windowless, and refused by the edition audit wherever a standard archive carries it."""
+
+    ENTRY = "payload/app/bin/codex-auto-resume-measure.exe"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.work = tempfile.TemporaryDirectory(prefix="car-rust-advonly-")
+        cls.folder = Path(cls.work.name)
+        cls.standard = build(cls.folder / "clean", "standard")
+        cls.advanced = build(cls.folder / "clean", "advanced")
+        cls.tree = rust_edition_audit.audit.inventory(ROOT)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.work.cleanup()
+
+    def test_the_advanced_archive_alone_carries_mws_helper_program(self):
+        self.assertEqual(tuple(rust_release.ADVANCED_BINARIES.values()), (self.ENTRY,))
+        self.assertIn(self.ENTRY, names(self.advanced))
+        self.assertNotIn(self.ENTRY, names(self.standard))
+        self.assertIn(self.ENTRY, rust_release.RUST_BUILT)
+        self.assertEqual(rust_release.subsystem(read(self.advanced, self.ENTRY)), 2)
+
+    def test_a_console_helper_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as work:
+            given = stand_ins(Path(work) / "in", "advanced")
+            (given["bins"] / "codex-auto-resume-measure.exe").write_bytes(pe(3))
+            with self.assertRaises(SystemExit):
+                rust_release.stage_edition(Path(work) / "stage", "advanced", VERSION, bins=given["bins"],
+                                           legacy=given["legacy"], window=given["window"], launcher=given["launcher"],
+                                           host=given["host"])
+
+    def planted(self, label: str, where: str):
+        helper = read(self.advanced, self.ENTRY)
+
+        def plant(stage):
+            target = stage / where
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(helper)
+        standard = build(self.folder / label, "standard", after=plant)
+        found, _ = rust_edition_audit.run(standard, self.advanced, VERSION, rebuild=False, tree=self.tree)
+        return found
+
+    def test_a_planted_copy_in_the_standard_archive_is_refused(self):
+        self.assertIn("(a) the standard archive carries %s, the advanced edition's alone" % self.ENTRY,
+                      self.planted("at-its-place", self.ENTRY))
+
+    def test_a_planted_copy_under_another_folder_or_name_is_refused(self):
+        elsewhere = "payload/runtime/codex-auto-resume-measure.exe"
+        self.assertIn("(a) the standard archive carries %s, the advanced edition's alone" % elsewhere,
+                      self.planted("elsewhere", elsewhere))
+        renamed = "payload/app/bin/helper.exe"
+        self.assertIn("(a) %s has the bytes of the advanced edition's %s" % (renamed, self.ENTRY),
+                      self.planted("renamed", renamed))
+
+    def test_an_advanced_archive_without_it_is_refused(self):
+        advanced = rust_edition_audit.audit.entries(self.advanced)
+        advanced.pop(self.ENTRY)
+        self.assertEqual(rust_edition_audit.check_advanced_only(rust_edition_audit.audit.entries(self.standard), advanced),
+                         ["(f) the advanced archive has no %s" % self.ENTRY])
+
+
 class BudgetTests(unittest.TestCase):
     """The app's packed bytes and, where the workspaces are built, the binaries', inside the budget."""
 
@@ -497,7 +562,7 @@ class BudgetTests(unittest.TestCase):
         self.assertLessEqual(advanced - standard, self.budget["advanced_extra_mib"] * MIB, more)
 
     def test_the_binaries_stay_inside_their_budget_where_they_are_built(self):
-        wanted = {edition: [rust_release.built(edition) / name for name in rust_release.EDITION_BINARIES]
+        wanted = {edition: [rust_release.built(edition) / name for name in rust_release.edition_binaries(edition)]
                   for edition in ("standard", "advanced")}
         legacy_files = [rust_release.built("standard") / name for name in rust_release.LEGACY_BINARIES]
         missing = [str(path) for path in wanted["standard"] + wanted["advanced"] + legacy_files if not path.is_file()]

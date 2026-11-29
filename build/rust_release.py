@@ -83,6 +83,11 @@ SETUP = "payload/app/bin/codex-auto-resume-setup.exe"
 EDITION_BINARIES = {"codex-auto-resume.exe": "payload/app/bin/codex-auto-resume.exe",
                     "codex-auto-resume-setup.exe": SETUP,
                     "car_core.dll": "payload/app/bin/car_core.dll"}
+# What only the advanced workspace builds, in the advanced archive alone (seat mwhelper, Integration 14): MW's
+# windowless helper and heartbeat program, car-adv-bin's codex-auto-resume-measure.exe, which the advanced core's MW
+# looks for beside itself (car-adv product::measuring::role_program) and answers "not started" without. The edition
+# audit refuses it in a standard archive (build/rust_edition_audit.py ADVANCED_ONLY).
+ADVANCED_BINARIES = {"codex-auto-resume-measure.exe": "payload/app/bin/codex-auto-resume-measure.exe"}
 # car-legacy, from the standard workspace in both editions: one stand-in for every installation (D9).
 LEGACY_BINARIES = {"python.exe": "payload/runtime/python.exe", "pythonw.exe": "payload/runtime/pythonw.exe"}
 # The watcher host (P6-DESIGN 1.7, 1.10, Q3): C#, built once by make_gui.ps1's standard run, the same bytes in both
@@ -95,7 +100,8 @@ BINARIES = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values()) + 
 # car-bin's MCP launcher, from the standard workspace in both editions like car-legacy (D18): where the C# one was.
 MCP_LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 # Every executable of the payload that cargo builds (the window is the C# one).
-RUST_BUILT = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values()) + (MCP_LAUNCHER,)
+RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
+              + (MCP_LAUNCHER,))
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
@@ -181,10 +187,15 @@ def subsystem(image: bytes) -> int | None:
     return int.from_bytes(image[offset + 92:offset + 94], "little")
 
 
+def edition_binaries(edition: str) -> dict:
+    """What `edition`'s workspace builds into its archive's app/bin: EDITION_BINARIES, and the advanced edition's own."""
+    return dict(EDITION_BINARIES, **(ADVANCED_BINARIES if edition == "advanced" else {}))
+
+
 def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path | None) -> None:
     bins = bins or built(edition)
     legacy = legacy or built("standard")
-    for name, entry in EDITION_BINARIES.items():
+    for name, entry in edition_binaries(edition).items():
         copy(bins / name, stage, entry)
     for name, entry in LEGACY_BINARIES.items():
         copy(legacy / name, stage, entry)
@@ -192,6 +203,8 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
     # console. A swapped pair would open a console window at sign-in, or be refused by the handover.
     wanted = {SETUP: 2, "payload/runtime/pythonw.exe": 2, "payload/runtime/python.exe": 3,
               "payload/app/bin/codex-auto-resume.exe": 3}
+    # MW's helper is started by WMI and the harness with no console: windowless, as the pythonw it replaces.
+    wanted.update({entry: 2 for entry in (ADVANCED_BINARIES.values() if edition == "advanced" else ())})
     for entry, kind in wanted.items():
         found = subsystem((stage / entry).read_bytes())
         if found != kind:
@@ -200,7 +213,7 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
     # (review 9, note 8): the stub never ships as a release (it answers every command with 3), and the real core (P5)
     # has no forward. A core that names the forward but is not the stub stops the build, so a test hook can never reach
     # a release archive.
-    for name, entry in EDITION_BINARIES.items():
+    for name, entry in edition_binaries(edition).items():
         data = (stage / entry).read_bytes()
         if TEST_HOOK in data and STUB_CORE not in data:
             raise SystemExit("%s carries the installer proofs' test forward (%s) and is not the stub core"
@@ -371,13 +384,14 @@ def budget_findings(standard: Path, advanced: Path, release: str, budget: Path |
             return ["missing %s" % archive]
         with zipfile.ZipFile(archive) as bundle:
             present = set(bundle.namelist())
-            wanted = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
+            wanted = tuple(edition_binaries(edition).values()) + tuple(LEGACY_BINARIES.values())
             missing = [entry for entry in wanted if entry not in present]
             if missing:
                 return ["%s has no %s" % (archive.name, missing[0])]
             binaries[edition] = {entry: deflated(bundle.read(entry)) for entry in wanted}
     legacy = sum(binaries["standard"][entry] for entry in LEGACY_BINARIES.values())
-    edition_bins = {edition: sum(sizes[entry] for entry in EDITION_BINARIES.values()) for edition, sizes in binaries.items()}
+    edition_bins = {edition: sum(sizes[entry] for entry in edition_binaries(edition).values())
+                    for edition, sizes in binaries.items()}
     apps = {edition: app_weight(edition, release) for edition in ("standard", "advanced")}
     measured = (("the standard app", apps["standard"], "standard_app_mib"),
                 ("what the advanced edition adds to the app", apps["advanced"] - apps["standard"], "advanced_extra_mib"),

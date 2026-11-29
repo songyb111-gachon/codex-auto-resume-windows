@@ -85,6 +85,9 @@ RUST_EXECUTABLE_ALLOWED.update({
 # (f): what each edition builds for itself.
 PER_EDITION = (audit.WINDOW,) + tuple(rust_release.EDITION_BINARIES.values())
 REQUIRED_ADVANCED = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PACKAGE,)
+# (a) and (f): what only the advanced archive carries (rust_release.ADVANCED_BINARIES: MW's helper program). A standard
+# archive holding it - at its place, under another name, or its bytes anywhere - is refused; the advanced one must have it.
+ADVANCED_ONLY = tuple(rust_release.ADVANCED_BINARIES.values())
 
 
 def plain_word(literal: str) -> bool:
@@ -443,11 +446,29 @@ def check_superset(standard: dict, advanced: dict) -> list:
         elif advanced[name] != data:
             found.append("(f) %s differs in the advanced archive" % name)
     for name in advanced:
-        if name not in standard and not any(name.startswith(place) for place in audit.PLACEMENTS):
+        if name not in standard and name not in ADVANCED_ONLY and not any(name.startswith(place)
+                                                                          for place in audit.PLACEMENTS):
             found.append("(f) the advanced archive adds %s outside its own places" % name)
     for name in REQUIRED_ADVANCED:
         if name not in advanced:
             found.append("(f) the advanced archive has no %s" % name)
+    return found
+
+
+def check_advanced_only(standard: dict, advanced: dict) -> list:
+    """(a) The standard archive carries nothing only the advanced edition builds - by its place, its file name anywhere,
+    or the advanced archive's bytes of it under any name; (f) the advanced archive carries each."""
+    found = []
+    for entry in ADVANCED_ONLY:
+        data = advanced.get(entry)
+        if data is None:
+            found.append("(f) the advanced archive has no %s" % entry)
+        leaf = entry.rsplit("/", 1)[-1].lower()
+        for name, held in standard.items():
+            if name == entry or name.replace("\\", "/").rsplit("/", 1)[-1].lower() == leaf:
+                found.append("(a) the standard archive carries %s, the advanced edition's alone" % name)
+            elif data is not None and held == data:
+                found.append("(a) %s has the bytes of the advanced edition's %s" % (name, entry))
     return found
 
 
@@ -491,6 +512,7 @@ def run(standard: Path, advanced: Path, release: str, rebuild: bool, root: Path 
     found += executables
     found += audit.check_binaries({name: data for name, data in opened.items() if name not in RUST_EXECUTABLES})
     found += check_superset(ours, theirs)
+    found += check_advanced_only(ours, theirs)
     if setups:
         found += audit.check_setups(standard.read_bytes(), advanced.read_bytes(), setups[0].read_bytes(),
                                     setups[1].read_bytes(), tree)

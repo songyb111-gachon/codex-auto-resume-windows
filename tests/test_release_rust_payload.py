@@ -251,7 +251,8 @@ class BudgetCommandTests(unittest.TestCase):
         for edition in ("standard", "advanced"):
             path = folder / rust_release.archive_name(edition, "9.9.9")
             with zipfile.ZipFile(path, "w") as bundle:
-                for entry in tuple(rust_release.EDITION_BINARIES.values()) + tuple(rust_release.LEGACY_BINARIES.values()):
+                for entry in (tuple(rust_release.edition_binaries(edition).values())
+                              + tuple(rust_release.LEGACY_BINARIES.values())):
                     bundle.writestr(entry, bytes(range(256)) * filler)
             made.append(path)
         return tuple(made)
