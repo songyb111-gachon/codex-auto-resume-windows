@@ -7021,7 +7021,17 @@ it ran over; the clean pass after each batch was OK.
   (`src-unavailable`) the refused-stack test.
 
 ### Checks (seat ui6)
-(this paragraph is completed after the last run)
+Through gui_lock.sh / wait_quiet.sh, one at a time (scratchpad `car-v0627-ui3-ui6-final.sh`): the guard modules
+test_surface_ledger, test_host_look_scans, test_host_shell, test_host_contract, test_guiscan and test_host_tray_cards Ran 47
+OK; on the shim (system Python 3.13) test_tray_cards, test_settings_unreadable, test_tray_reuses_window and test_notice_click
+Ran 64 OK; `rediff_ui_tests.py --reference v0.6.26` (bundled 3.14.10, shim asserted): **465 ledger tests on the host through
+the shim pass** (Ran 469 with the askback; 461 before), the ledger and the host twins Ran 267 OK (262 before), exit 0.
+rust/: cargo fmt --check, clippy --locked --all-targets -D warnings, the whole workspace's cargo test --locked --no-fail-fast,
+cargo deny --locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without
+advanced/, no profile path). advanced/rust unchanged. privacy_scan clean on every changed and added file. The screen witness
+reported no window of ours put on the screen outside the lock. No AUDIT-v0628 line: nothing odd of the reference was found
+(the Windows-language gap is already the 2026-11-28 portfixb line). The re-diff command is `python -X utf8
+tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
 
 ### For the next seats
 
