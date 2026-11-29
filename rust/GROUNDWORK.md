@@ -8061,3 +8061,126 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat proxy5c: the advanced proxy, completion part 5 - the accounts and the auto-switch (branch `car-v0627-proxy5c`, 2026-11-29)
+
+From `8f97dfcda` (Integration 14 in progress: Integration 13 + s73d + mwhelper + portfixa + portfixb + proxy4b at
+cb2b4542d, GREEN 102). This seat's files: the accounts and auto-switch family (moved from proxy5b). Reference: the v0.6.26
+tag's advanced tests on the bundled 3.14.10 (`ledger.py --run`). GREEN after this seat: **116 of 281** (+14).
+
+### What is built (advserve `ops_proxy5c.rs`, call `p5c`; advproxy `proxy5c_accounts.py`; one line each in main.rs, worlds.rs, refused.rs, table.py rows)
+
+* **profiles.Profiles** is car-adv's `Profiles` over an asked `Host` (`AskHost`): seal, open, lock/unlock, private, sweep,
+  unwind and the clock are asked of the test's object - its `seal=`, `open_=`, `lock=`, `clock=`, else the reference's
+  defaults as the test has them patched (`profiles._seal`, `_open`, `_mutex`). `locked()` takes car-adv's host lock
+  (Locked by its class) and lets it go at the block's end. `delete_all`'s put-back asks the test's `swap.unwind` (the
+  forwarder: car-adv's, nested). The lock is the test's own (core's `win.sync.Mutex` by default) taken on the asking
+  thread, so another thread of the test's sees it held.
+* **win.dpapi** is the harness's stand-in seal (`dpapi.protect/unprotect`: a mark, the label's tag and the bytes under a
+  SHA-256 key stream of the test's `dpapi.ENTROPY`), never DPAPI. car-adv's own saved accounts (the cards', the usage
+  rules' `switch.last`) seal with the same stand-in under the product's label here: **car-adv test seam**
+  `state::seam::accounts::install_seal` (the product installs none: `Windows` seals with `win::dpapi`). So advserve never
+  calls DPAPI, and what a test's `Profiles(home)` with no seal of its own wrote is what car-adv's cards read.
+* **codex.authfile**: store_mode, usable, check, read, write_atomic, replace, own_folder, confined, remove_tree, sweep and
+  `Scratch` car-adv's. `_PRIVATE` patched answers the private access list; unpatched, car-adv's `private_dacl` - only for a
+  folder of the run's temp tree. A test's `os.replace` patched with a raise (also inside a restart's `between`) reaches
+  car-adv's renames: **car-adv test seam** `codex::authfile::install_replace_fault` (`replace_file`, used by authfile's
+  and the saved accounts' `write_atomic`; the product installs none).
+* **codex.swap**: read_profile, switch, recover, unwind, save_current, has_room, engines_gone, read_answer, known over an
+  asked `World` (`Asked`): the test's patched `_inventory`, `_app_running`, `_clock`, `_sleep`, core's `pairing._OWN`;
+  unpatched, no process row is read (None: an engine) and the app counts as running. `session_for` asked as a context
+  manager (session_open/session_call/session_exit, the call's raise handed to `__exit__`); `restart(between)` asked with
+  `between` crossing back as the nested call `p5c between <token>` that only the asking frame holds (`ask_serving`: the
+  nested calls offered to the frame before advserve's `handle`); `read_real` asked. None handed: no restart (HELD), no
+  read (`account.parse(None)`), no Codex started.
+* **codex.account**: parse, identity, digest, mask, plan_word car-adv's.
+* **codex.restart**: `restart(paths, hands=, between=)` over the test's own Hands (asked: inventory, created, ask_close,
+  end_process, newest_conversation, open, read, now, sleep; between asked) - none handed is refused (RuntimeError: no
+  Codex app is closed); `busy` over the test's store and source, or core's Store and LocalSource opened on its side over
+  the test's paths.
+* **engine.autoswitch.AutoSwitch** (and `best`): a code a test makes itself is car-adv's AutoSwitch (`Seams` all asked of
+  the object as it stands at each ask: its store - a forwarded Profiles - `_home` else `inuse.home(paths)`,
+  `_session_for`, `_restart` (none: HELD), `_read_real` (none: no read), `_idle` (none: in use), `_busy` (none: busy),
+  `_scoped` through car-adv's `state::standin` binding (bound at its making, so `code._scoped = ...` works as `bind`), the
+  views a look is handed (ProxyView)). look, settle, schedule (DEFER/EARLY by proxy4a's `_said`), tend (an errand whose
+  run is car-adv's settle), notice, put_in, choose: **car-adv test seam** `AutoSwitch::choose_now` (the reference's
+  public `choose`, by name).
+* **control.autoswitch._in_use** car-adv's.
+* **control.account** (view, switch, restart, offered, failed, switching, restarting) car-adv's card: advserve installs a
+  surfaces `World` (`card_world`, the bare world otherwise) whose account hands ask the card call's asker while it
+  stands - the test's reader, run (none: FAILED), core's `restart.busy` and `restart.restart` as it has them patched, its
+  start (the job kept by number; it crosses back as `p5c card_account.job` when the test runs it; none handed: no thread).
+* **account_switch's code is ASKED** (refused.rs; worlds.rs `account_switch` -> `ops_proxy5c::account_world`): the test's
+  `code._read` (none: no read), `code._secrets` else `arming.secrets` (none: SecretError), `code._hold` (none: car-adv's own
+  hold over the runtime's scratch state), `code._ours` (none: the reference's `_switched_by_us` over the forwarded
+  Profiles). advproxy seams `p5c_account_*` (worlds.SEAMS).
+* **The pipe is let go while the test answers** (pipe.py `_answer_let_go`, RLock `_release_save`/`_acquire_restore`): a
+  test's answer that waits for a thread of its own calling car-adv (account_meters' probe of the saved accounts' lock from
+  a `session_for`) deadlocked; that call is now a request advserve reads, nested, while it waits for the answer, and it
+  ends before the answer is written.
+
+### Files (ledger `--run`, debug advserve, bundled 3.14.10)
+
+GREEN: autoswitch_profiles (14), autoswitch_swap (12), autoswitch_unknown_read (8), autoswitch_delete_pending (5),
+autoswitch_ceiling_unread (3), autoswitch_quiet_wait (2), autoswitch_verified_later (4), autoswitch (21), account (26),
+account_narrowing (5), failed_measurement_words (9), account_switch (14), page_account_meters (7), page_account_switch
+(9, NO_CODE: the C# card's source and closed words). autoswitch_control and account_card_findings stay GREEN.
+
+### What is left (exactly)
+
+* **account_meters** (RUN_WAITS, 19 of 20): ReadNowBridgeTests.test_the_bridge_answers_it_with_no_arguments reads the
+  reference card's `accounts._READING` and patches its `read_all` while car-adv's bridge (`control::autoswitch::read`)
+  keeps its own reading memory and calls its own read_all: needs `_READING` as a view of car-adv's memory and the job's
+  read_all asked of the test (a test seam in control::autoswitch).
+* **account_restart** (MalrTests, 5 differ): MALR's `codex_restart(home, read)` hand - car-adv `measure::Seams::restart`
+  (`RestartHand`) is not filled by advserve's `p4b2` (ops_proxy4b2.rs fills the plain hands only). Needs: in
+  ops_proxy4b2's seams, `restart` = an ask of the hand whose `read` crosses back as a nested call this frame serves (the
+  `ask_serving` + token pattern here), and proxy4b2_measure's `_hand` turning that token into a callable.
+* **usage_switch** (RUN_WAITS, 8 of 10): **a port gap found** - car-adv's usage `World::switched` (the reference's
+  `_switched_at(paths)`: `switch.last` and a switch under way in the saved accounts) is filled by no entry point
+  (`usage::World::bare` answers None, and so does advserve's refusing world), so `surfaces.meter_view` and the forced
+  stop's `_mark` never see account_auto_switch's switch on Rust; the codes worlds.rs makes ask the test's `_switched_at`
+  and pass. The integration's (S7.3d's live world) to fill with a Rust `_switched_at` over `live_profiles(paths.home)`;
+  then these two go green.
+* **autoswitch_security** (1085 lines): not run to the end here. Its tests patch AutoSwitch's own `_why_not`, `choose`,
+  `waiting` on the reference class and call private `_not_finished`; car-adv's AutoSwitch would need those asked
+  (patched-method seams like hooked.rs) - and `self.other(...)` switches from inside a restart (the pipe now lets that
+  thread through).
+* **capability_pairs**: waits for headless, codexstart, powertasks, remote, markerfree, hook - none of this seat's
+  worlds; left to proxy5b.
+
+### Mutation checks (scratchpad `car-v0627-proxy5c-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 profiles: a ninth account saved -> test_advanced_autoswitch_profiles NOT GREEN (ProfileTests.test_at_most_eight)
+* M2 swap: 95 % used is room -> test_advanced_autoswitch_swap NOT GREEN (test_ninety_five_percent_is_not_room)
+* M3 advserve: a restart's `between` never crosses back -> test_advanced_autoswitch_swap NOT GREEN (SwitchTests)
+* M4 autoswitch: eleven switches a day -> test_advanced_autoswitch_ceiling_unread NOT GREEN (test_it_frees_a_day_later_not_never)
+* M5 advserve: the stand-in opens a blob of another label -> test_advanced_autoswitch_profiles NOT GREEN (DpapiTests)
+* M6 card: the account in use is the earliest seen (`in_use`) -> test_advanced_autoswitch_verified_later NOT GREEN
+* 6 of 6 caught; every source restored, advserve rebuilt (rc=0).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test: see below
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+```
+
+* The first `cargo test` met this worktree's own copies of worlds.rs etc. written with CRLF (advanced/rust/** is
+  `eol=lf`): refused.rs's two source-reading tests find "
+}
+" only in LF - the committed blobs were LF; the working
+  copies were put back to LF and the tests rerun (below).
+
+### For later seats
+
+* `ask_serving(session, name, fields, serve)`: an ask whose nested calls a closure of the asking frame may answer - the
+  way to hand the test a callable that reaches a Rust closure with a borrowed lifetime (a restart's `between`, MALR's
+  `read`).
+* car-adv test seams added: `codex::authfile::install_replace_fault` / `replace_file`, `state::seam::accounts::install_seal`,
+  `engine::autoswitch::AutoSwitch::choose_now`. None is set or called by the product.
+* advserve installs a surfaces World (`ops_proxy5c::card_world`): the bare world but for the account card's hands while
+  a `p5c card_account.*` call stands. A later seat that needs other World hands asked extends this one (OnceLock: one).
