@@ -1350,20 +1350,17 @@ pub fn finish_request(child: std::process::Child, timeout: f64) -> Finished {
                 refused: code != 0 && !thread_started(&printed) && refused(&errors),
             }
         }
-        Err(late) => {
-            let super::updatecheck::Late { mut child, back } = *late;
-            let _ = child.kill();
-            let started = std::time::Instant::now();
-            while started.elapsed().as_secs_f64() < KILL_WAIT {
-                if matches!(child.try_wait(), Ok(Some(_))) {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(20));
+        Err(mut late) => {
+            // `process.kill(); process.communicate(timeout=KILL_WAIT)`, whatever it raises passed over: the output and
+            // the exit waited for together, at most KILL_WAIT.
+            let _ = late.child.kill();
+            if let Err(late) = late.communicate(KILL_WAIT) {
+                let super::updatecheck::Late { mut child, back } = *late;
+                std::thread::spawn(move || {
+                    let _ = child.wait();
+                    let _ = back.finish();
+                });
             }
-            std::thread::spawn(move || {
-                let _ = child.wait();
-                let _ = back.finish();
-            });
             Finished {
                 timed_out: true,
                 code: None,

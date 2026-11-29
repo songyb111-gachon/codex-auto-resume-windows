@@ -6901,3 +6901,135 @@ Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_
   test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
   test_durations_refresh test_pwsh test_remote_debug_off: Ran 150, OK (skipped=5)
 ```
+
+## Seat portfixa: the open port differences in car-adv and car-engine (branch `car-v0627-portfixa`, from Integration 13 `e89c793f8`, 2026-11-28)
+
+Items a1-a5 of the port-fix wave (REVIEW-adv F1, F3, N1, N3, N4; AUDIT-v0628 :178, :224). Each was reproduced first by a
+case that failed against the v0.6.26 tag on the bundled 3.14.10, then fixed, the case passing, and mutations run. The cases
+are `tests/rustdiff/diffs_portfixa.py` (families `PortFixA*`) over car-adv's new example `advportfix` (gil, gh, finish,
+ensure, lan; built by `run.py --build`, core.build_rest), the courier's `CourierStateDiff.test_loopback_api` (its Date now
+told by clock) and car-harness's new `backend.sends_beside` op (appserverdiff.py on the reference's side).
+
+| Item | Commit | What changed |
+|---|---|---|
+| a1 | `0efe3e607` | runtime/mod.rs (Gil suspend/resume, `outside_the_gil`, `Runtime::borrowed`), state/session.rs (`busy`, `lock`), review7_attach through the plug, advportfix gil |
+| a2 | `92f9d84fc` | report/github.rs `ProcessRunner::run`, engine/updatecheck.rs `Late::communicate`, engine/anchor.rs `finish_request`, advportfix gh/finish |
+| a3 | `c494698c9` | state/session.rs `make_directory`, advportfix ensure |
+| a4 | `f1e16caac` | car-platform network.rs `host_name`/`ipv4_addresses`, courier/api.rs `lan_addresses` and `serve_one`'s Date, the courier diff's Date classes |
+| a5 | `644502d9f` | car-codex `Backend::send_shared`, car-engine transport.rs (`Arc`, `worker_send`), car-harness `backend.sends_beside`, reference.py's long scripts in a file |
+
+### a1: the Gil and SQLite's wait (REVIEW-adv F1)
+
+* `runtime::Gil` keeps, per thread, the Gils it holds (`HELD`); `outside_the_gil(wait)` lets every one go (`suspend`, the
+  re-entry count saved), runs `wait`, takes them again in order (`resume`; also on unwind). Used by the advanced state's
+  connection's busy handler (`session::busy`: `sqliteDefaultBusyCallback`'s delays and car-store's `BUSY_TIMEOUT`, 10 s -
+  `sqlite3.connect(timeout=10)`; it replaces rusqlite's `busy_timeout`) and by `AdvancedState::lock` when the state's mutex
+  is held elsewhere (an RLock acquire waits without the GIL; held, the two threads deadlock: B holds the Gil waiting for the
+  mutex, A holds the mutex waiting for the Gil after its busy sleep).
+* `Runtime::call`/`call_own` borrow a code through `borrowed`: a code already in a call on THIS thread is RecursionError, as
+  before; on another thread (one that let the Gil go while it waits) it is waited for outside the Gil - never a raise that
+  trips the capability. `Runtime.calling` records (capability, thread) for the call's length.
+* Through the plug (REVIEW-int5b S1 re-proved, the hollow part of F1): `advportfix gil` = the tag's steps with
+  `AdvancedPlug::surface(Bridge, advanced-ceiling)` on another thread and `AdvancedPlug::claim_ledger` on the claim's: both
+  sides `claim DEFER at once`, the other write `{"done": true, "generation": 2}`, global_hourly 4. Before the fix (the a1
+  patch reversed) the diff fails. `tests/review7_attach.rs` gains the same steps through the plug (`#[path]` of gil.rs).
+
+### a2: one time limit over gh's output and exit (REVIEW-adv F3)
+
+* `report::github::ProcessRunner::run` = `communicate(stdin, timeout=)`: the deadline set first, readers started, the input
+  written whole and closed on the calling thread, readers joined with the time left, then the exit waited with what is left;
+  on the limit `kill()`, the readers joined unbounded, the exit reaped, GhTimeout. `Jobs::adopt` now takes `&mut Child`
+  (car-platform's `job::adopt` ends the child on failure; no implementer existed - S7.3d's product world gives one).
+  Found on the way: the exit code is Windows' unsigned DWORD (`returncode`), 4294967295 where Rust said -1.
+* `engine::updatecheck::communicate` = `Late::communicate(seconds)`: stdout's reader, stderr's, then the exit, one limit;
+  `anchor::finish_request`'s kill path is `kill(); communicate(timeout=KILL_WAIT)` (output and exit, at most 10 s), then the
+  child left to a reaping thread as before. `run_check` unchanged otherwise (RUNNING, the child left to finish).
+* Cases: gh = echo, exit 3, exit -1, stdin through `more`, PING past its limit, `cmd /c start /b PING` holding the pipes 8 s
+  past an exit at once (the tag: GhTimeout after ~8 s); finish_request = echo, PING past the limit, the held pipes (the tag:
+  timed_out after ~8 s). The time an answer took is compared as a class (`parts`).
+
+### a3: `Paths.ensure()`'s OSError is the state's refusal (REVIEW-adv N1, AUDIT :178)
+
+* `AdvancedState::make_directory`: `EnsureError::Os` -> StateError('cannot open the advanced state'); ConfigError (a
+  RuntimeError) goes on as it is. Cases: a plain home (written 1), `logs` a file, `config` a file (both StateError on the
+  tag; FileExistsError on Rust before). AUDIT :178 corrected.
+
+### a4: the courier's host name and Date (REVIEW-adv N3, N4)
+
+* car-platform `network::host_name()` (GetComputerNameExW(ComputerNamePhysicalDnsHostname), CPython's gethostname) and
+  `network::ipv4_addresses(name)` (GetAddrInfoW, AF_INET, Windows' order; WSAStartup counted); car-adv
+  `courier::api::lan_addresses` uses them. The case runs the example with and without %COMPUTERNAME% (the tag never reads it).
+* `serve_one` reads the Date's time (`state::session::wall_clock`, `time.time()`) when the answer is written, after the
+  request was read, never the service's clock. Both sides of `test_loopback_api` now say "DATE" for a Date of the last two
+  minutes and "NOT NOW" for any other (its probe's clock is 2023): Rust before said NOT NOW.
+
+### a5: the real transport's sends pool (AUDIT :224)
+
+* car-engine `Transport` is `Arc<Mutex<car-codex Backend>>` (`into_inner` answers None while a worker's send holds it;
+  car-harness's appserver ops take it back); `Backend::worker_send` hands the same send to a P12 worker, so `_pooled`'s
+  `sender is self.backend` now holds for the integrated backend and CONCURRENCY is carried. Every send (tick or worker) goes
+  through car-codex's new `Backend::send_shared`: the backend held for the preflight and the start only, never across
+  `codex queue`'s receipt (the tag's backend has no lock: sends wait beside each other, the tick's calls go on).
+* Case: `backend.sends_beside` (2 and 3 sends at once on threads, each `codex queue` of the fake engine 2 s): both sides
+  answer the same receipts and `beside: true`. car-engine's unit test holds `worker_send` on another thread (a refused send
+  never enters its guard) and `into_inner` while a send is held.
+
+### Mutation checks
+
+Each applied alone, its binaries rebuilt (release), its diff run against v0.6.26 on 3.14.10, the file put back (scratchpad
+`car-v0627-portfixa/mutate.py`, `mutate2.py`); every family passed again after its restore.
+
+| Item | Mutation | Result |
+|---|---|---|
+| a1 | the a1 patch reversed (the tree before the fix) | caught: claim late, the other write refused |
+| a1 | the busy handler sleeps inside the Gil | caught |
+| a1 | no busy handler of ours (SQLite's default wait) | caught |
+| a1 | `suspend` wakes no waiter | not caught: the claim arrives after the writer let the Gil go, so nobody waits on it then |
+| a1 | the busy wait ends at 1 s, not 10 | not caught: the scenario's wait ends at the claim's commit (~0.3 s) |
+| a2 | gh: exit waited, output read unbounded (the old shape) | caught |
+| a2 | communicate: exit waited, output read unbounded (the old shape) | caught |
+| a2 | gh's timeout drops its readers unjoined | caught (3 s where the tag answers after the holder's 8 s) |
+| a2 | gh's exit code signed | caught (`exit -1`: 4294967295) |
+| a2 | the anchor's kill waits nothing (KILL_WAIT 0) | caught |
+| a3 | ensure's OSError as its own class (the old code) | caught |
+| a3 | the folder's own mkdir error as FileNotFoundError | caught (config/advanced a file) |
+| a4 | lan_addresses reads %COMPUTERNAME% (the old code) | caught (the variable absent: [] where the tag answers) |
+| a4 | the Date is the service's clock (the old code) | caught (NOT NOW) |
+| a5 | the real transport hands no worker send (the old code) | caught (AttributeError) |
+| a5 | the backend held while the receipt is waited for | caught (`beside` false) |
+
+15 of 17 caught; the two not caught are timings the scenario does not reach (named above).
+
+### Checks
+
+`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; v0.6.26 on the
+bundled 3.14.10; code at `644502d9f`.
+
+```
+## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
+## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast (review7_attach 2 ok), cargo deny: rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+diffs_portfixa (7 families) + CourierStateDiff.test_loopback_api: OK; before each fix its family failed
+car-engine transport unit tests 3 ok; Python: test_rustdiff_refguard test_rustdiff_script_command
+  test_rustdiff_reference_python test_surface_ledger Ran 44 OK (reference.py's long-script file)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -v (after two reboots cut the first two off)
+                                                     Ran 498 in 16,209 s: 497 OK, 1 FAIL - AdvSurfaceDiff: the
+  reference's own mkdir of its fixed %TEMP%\car-surface-fleet-s73a (one name for every worktree) met the folder held
+  at that moment; alone right after (-k AdvSurfaceDiff): Ran 1 OK. No other failure, no expected failure.
+```
+
+New dependency: none. Windows calls added only in car-platform (`network::host_name`, `ipv4_addresses`).
+
+### Seams and what later seats need
+
+* **S7.3d** (the product world): implement `report::github::Jobs` over car-platform `job::adopt(&mut Child)`; build the
+  plug's hands inside threads that already hold no Gil (nothing changes for them). Any new SQLite connection car-adv opens
+  for the advanced state must get `session::busy` (or call through `outside_the_gil`) or it holds the Gil while it waits.
+* **Still holding the Gil** (REVIEW-adv F1's unmeasured part): a hook that waits on Codex, a pipe or the network (gh, the app
+  server, a courier send inside a plug call) keeps the Gil for the wait; CPython lets it go there too. Wrap such waits in
+  `runtime::outside_the_gil` where a seat finds one that matters (the code-borrow wait already makes that safe).
+* core's connection inside a hook (claim_ledger's ATTACHED writes) keeps car-store's own busy wait: it waits with the Gil
+  held. Rare (the claim reserved advanced.sqlite at BEGIN IMMEDIATE); a seat that sees it should give core's connection
+  the same handler while a hook runs.
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_portfixa.py --reference v0.6.26`.

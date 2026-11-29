@@ -856,8 +856,20 @@ fn masked(raw: &[u8], port: i64) -> String {
     let text: String = raw.iter().map(|b| *b as char).collect();
     let mut out = Vec::new();
     for line in text.split("\r\n") {
-        if line.starts_with("Date: ") {
-            out.push("Date: DATE".to_owned());
+        if let Some(value) = line.strip_prefix("Date: ") {
+            // seat portfixa (REVIEW-adv N4): the tag's Date is the wall clock when the answer goes out, whatever the
+            // service's clock says: "DATE" for a value of the last two minutes, "Date: NOT NOW" for any other.
+            let now = car_adv::state::session::wall_clock();
+            let recent = (0..=120)
+                .any(|back| car_adv::courier::api::http_date(now - f64::from(back)) == value);
+            out.push(
+                if recent {
+                    "Date: DATE"
+                } else {
+                    "Date: NOT NOW"
+                }
+                .to_owned(),
+            );
         } else {
             out.push(line.replace(&format!(":{port}"), ":{port}"));
         }

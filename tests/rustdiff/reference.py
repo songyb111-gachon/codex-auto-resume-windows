@@ -62,8 +62,17 @@ def run(script: str, *arguments, profile: Path | None = None, tag: str | None = 
         home = Path(profile) if profile is not None else Path(own)
         environment = scratch_environment(home, PYTHONPATH=str(source))
 
+        # A script too long for a command line (appserverdiff's, seat portfixa's op made it pass 32,767 with the
+        # boot) goes in a file of the scratch folder, as advref.run does.
+        if len(script) > 8000:
+            path = Path(own) / "reference-script.py"
+            path.write_text(script, encoding="utf-8")
+            argv = lambda which: script_command(path, *arguments, paths=[source], which=which)
+        else:
+            argv = lambda which: command(script, *arguments, paths=[source], which=which)
+
         def start(which):
-            return subprocess.run(command(script, *arguments, paths=[source], which=which), input=stdin,
+            return subprocess.run(argv(which), input=stdin,
                                   capture_output=True, env=environment, cwd=str(home), creationflags=NO_WINDOW,
                                   timeout=300)
 

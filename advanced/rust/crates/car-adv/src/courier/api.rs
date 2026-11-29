@@ -787,7 +787,6 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
         return;
     };
     let mut reader = BufReader::new(read_half);
-    let now = (service.clock)();
     let answer = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         handle(service, gate, &mut reader, &peer)
     }))
@@ -795,6 +794,9 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
     .flatten();
     let mut writer = &stream;
     if let Some((answer, version_0_9, head)) = answer {
+        // `send_response`'s Date: `date_time_string()`, `time.time()` when the answer is sent - never the service's
+        // clock, and never a reading from before the request was read (REVIEW-adv N4).
+        let now = crate::state::session::wall_clock();
         let _ = writer.write_all(&written(&answer, version_0_9, head, now));
         let _ = writer.flush();
     }
@@ -850,20 +852,19 @@ impl Drop for Running {
 }
 
 /// `lan_addresses()`: this PC's own IPv4 addresses on its networks as Windows resolves its own name (no request leaves
-/// the PC), loopback, link-local, multicast and unspecified ones left out, at most four.
+/// the PC), loopback, link-local, multicast and unspecified ones left out, at most four. The name is
+/// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` (REVIEW-adv N3) - and the lookup
+/// `getaddrinfo(name, None, AF_INET)`'s, in Windows' order.
 pub fn lan_addresses() -> Vec<String> {
-    use std::net::ToSocketAddrs;
-    let Ok(name) = std::env::var("COMPUTERNAME") else {
+    let Some(name) = car_platform::network::host_name() else {
         return Vec::new();
     };
-    let Ok(found) = (name.as_str(), 0).to_socket_addrs() else {
+    let Some(found) = car_platform::network::ipv4_addresses(&name) else {
         return Vec::new();
     };
     let mut kept: Vec<String> = Vec::new();
     for each in found {
-        let std::net::IpAddr::V4(four) = each.ip() else {
-            continue;
-        };
+        let four = std::net::Ipv4Addr::from(each);
         if four.is_loopback()
             || four.is_link_local()
             || four.is_unspecified()

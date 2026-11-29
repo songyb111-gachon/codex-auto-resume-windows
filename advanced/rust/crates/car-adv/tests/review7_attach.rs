@@ -8,7 +8,16 @@
 //! stalls ~10 s and the other write fails. The reference (v0.6.26-beta.2, same steps, measured 2026-11-26):
 //! `attach 2 True in 0.00 s`, the writer's `set_global_hourly` answers 2 once the claim commits.
 //!
-//! Fails today. Run: `cargo test --locked -p car-adv --test review7_attach` (in advanced/rust).
+//! Run: `cargo test --locked -p car-adv --test review7_attach` (in advanced/rust).
+//!
+//! The first test calls the state alone, and so was hollow (REVIEW-adv F1): in the product every write of another
+//! thread runs inside a plug call, under the runtime's Gil, and so does the claim's `attach`. The second holds the same
+//! steps through the plug (`AdvancedPlug::surface`, the tray's ceiling move, and `AdvancedPlug::claim_ledger`): the
+//! claim answers at once and the other write lands as 2 - the scenario `diffs_portfixa.py` holds to the tag.
+
+#[path = "../examples/advportfix/gil.rs"]
+#[allow(dead_code)]
+mod gil;
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -117,4 +126,28 @@ fn attach_does_not_wait_for_another_threads_transaction() {
         Ok(Value::from(2)),
         "the other thread's write (the reference: 2)"
     );
+}
+
+#[test]
+fn the_claim_goes_on_through_the_plug_while_another_plug_call_waits() {
+    let home = std::env::temp_dir().join(format!("car-v0627-review7-plug-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    std::fs::create_dir_all(&home).expect("a scratch home");
+    let said = gil::run(&home);
+    let _ = std::fs::remove_dir_all(&home);
+    fn field(value: &Value, name: &str) -> Value {
+        match value {
+            Value::Object(map) => map.get(name).cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        }
+    }
+    let get = |name: &str| field(&said, name);
+    assert_eq!(get("claim"), Value::from("DEFER"), "{said:?}");
+    assert_eq!(get("claim_came"), Value::from("at once"), "{said:?}");
+    assert_eq!(
+        field(&get("write"), "generation"),
+        Value::from(2),
+        "the other plug call's write (the reference: 2): {said:?}"
+    );
+    assert_eq!(get("global_hourly"), Value::from(4), "{said:?}");
 }

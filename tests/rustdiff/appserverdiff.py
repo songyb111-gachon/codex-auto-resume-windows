@@ -384,6 +384,26 @@ def run(state, name, args):
         return state.backend.send(a[0], a[1], launch_guard=Guard(a[2]))
     if name == "backend.queue_daemon_remote":
         return state.backend._queue_daemon_remote()
+    if name == "backend.sends_beside":
+        # seat portfixa (AUDIT :224): as the engine's P12 pool sends through core's own backend, one send on each of
+        # `count` workers at once; their answers in order and whether the receipts were waited for beside each other
+        # (every send's elapsed under `parts`[0]) or one after another. Rust: car-engine's Transport.worker_send().
+        import threading
+        count, parts = a[2], a[3]
+        answers, took = [None] * count, [0.0] * count
+        def send(index):
+            begun = time.monotonic()
+            try:
+                answers[index] = state.backend.send(a[0], a[1], launch_guard=Guard({"enter": True}))
+            except Exception as error:
+                answers[index] = {"raised": type(error).__name__}
+            took[index] = time.monotonic() - begun
+        workers = [threading.Thread(target=send, args=(index,)) for index in range(count)]
+        for each in workers:
+            each.start()
+        for each in workers:
+            each.join()
+        return {"answers": answers, "beside": all(seconds < parts for seconds in took)}
     # --------------------------------------------------------------------------------------------- the registry
     if name == "registry.standing":
         return compat.document_standing(doc(a[0]), product=a[1], bundled=doc(a[2]), now=a[3],

@@ -197,7 +197,8 @@ pub trait Runner: Send + Sync {
 }
 
 /// The job object gh runs in (`_job`, `_adopt`): S7.3b's car-platform `job.rs`. `adopt` puts a process, started
-/// suspended, in this process's one job (KILL_ON_JOB_CLOSE, its handle never closed here) and resumes it.
+/// suspended, in this process's one job (KILL_ON_JOB_CLOSE, its handle never closed here) and resumes it - or ends
+/// it, and the error (car-platform's `job::adopt` takes the child as it is, to end it).
 pub trait Jobs: Send + Sync {
     fn adopt(&self, child: &mut std::process::Child) -> std::io::Result<()>;
 }
@@ -216,10 +217,24 @@ pub struct ProcessRunner {
     pub jobs: Arc<dyn Jobs>,
 }
 
+/// A pipe of gh's, read to its end by a thread of its own (`communicate`'s reader threads).
+fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = stream.read_to_end(&mut bytes);
+        bytes
+    })
+}
+
 impl Runner for ProcessRunner {
+    /// `process.communicate(stdin, timeout=timeout)` (REVIEW-adv F3): one time limit over gh's output AND its exit -
+    /// the readers joined with the time left, then the exit waited for with what is left of it - so a gh that exited
+    /// while a process it started still holds its pipes is not answered as done. On the limit: `kill()`, then
+    /// `communicate()` with no limit (the output read to its end, the exit reaped), then GhTimeout. The input is written
+    /// whole and closed before any wait, on this thread, as `_stdin_write` does.
     fn run(&self, call: &Call) -> Result<Answer, RunError> {
         use car_platform::spawn::{Spawn, Stream, SystemStarter};
-        use std::io::{Read, Write};
+        use std::io::Write;
         use std::time::{Duration, Instant};
         let spawn = Spawn::new(call.argv.clone())
             .with_env(
@@ -248,51 +263,58 @@ impl Runner for ProcessRunner {
             let _ = child.wait();
             return Err(RunError::Failed("OSError"));
         }
-        let mut readers = Vec::new();
-        if let Some(mut out) = child.stdout.take() {
-            readers.push(std::thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = out.read_to_end(&mut bytes);
-                bytes
-            }));
-        }
-        if let Some(mut err) = child.stderr.take() {
-            readers.push(std::thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = err.read_to_end(&mut bytes);
-                bytes
-            }));
-        }
-        let writer = match (child.stdin.take(), call.stdin.clone()) {
-            (Some(mut pipe), Some(bytes)) => Some(std::thread::spawn(move || {
-                let _ = pipe.write_all(&bytes);
-            })),
-            _ => None,
-        };
-        let started = Instant::now();
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break status,
-                Ok(None) => {}
-                Err(_) => return Err(RunError::Failed("OSError")),
+        let deadline = Instant::now() + Duration::from_secs(call.timeout);
+        let readers: Vec<_> = [
+            child.stdout.take().map(drained),
+            child.stderr.take().map(drained),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if let Some(mut pipe) = child.stdin.take() {
+            if let Some(bytes) = &call.stdin {
+                let _ = pipe.write_all(bytes);
             }
-            if started.elapsed() >= Duration::from_secs(call.timeout) {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(RunError::Timeout);
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        };
-        if let Some(writer) = writer {
-            let _ = writer.join();
+            drop(pipe);
         }
+        let settled = (|| {
+            for reader in &readers {
+                while !reader.is_finished() {
+                    if Instant::now() >= deadline {
+                        return Ok(None);
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            }
+            loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => return Ok(Some(status)),
+                    Ok(None) if Instant::now() < deadline => {
+                        std::thread::sleep(Duration::from_millis(10));
+                    }
+                    Ok(None) => return Ok(None),
+                    Err(_) => return Err(RunError::Failed("OSError")),
+                }
+            }
+        })()?;
         let mut outputs = readers
             .into_iter()
             .map(|reader| reader.join().unwrap_or_default());
+        let Some(status) = settled else {
+            let _ = child.kill();
+            outputs.for_each(drop);
+            let _ = child.wait();
+            return Err(RunError::Timeout);
+        };
         let decode = |bytes: Vec<u8>| strip(&String::from_utf8_lossy(&bytes)).to_owned();
         let out = decode(outputs.next().unwrap_or_default());
         let err = decode(outputs.next().unwrap_or_default());
-        Ok((i64::from(status.code().unwrap_or(-1)), out, err))
+        // `returncode`: Windows' exit code as the unsigned number it is (GetExitCodeProcess's DWORD).
+        Ok((
+            status.code().map_or(-1, |code| i64::from(code as u32)),
+            out,
+            err,
+        ))
     }
 }
 

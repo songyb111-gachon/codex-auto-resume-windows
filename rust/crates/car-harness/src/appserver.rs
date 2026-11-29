@@ -794,11 +794,74 @@ impl Case {
                         _ => Str::from(""),
                     };
                     let answered = transport.send(&text_of(&arg(0)), &prompt, &guard);
-                    self.backend = Some(transport.into_inner());
+                    self.backend = transport.into_inner();
                     match answered {
                         Ok(value) => ok(value),
                         Err(class) => object([("error", Value::from(class))]),
                     }
+                }
+                None => failed(&Error::Python("AttributeError")),
+            },
+            // seat portfixa (AUDIT :224): one send on each of `count` threads at once, as the engine's P12 pool sends
+            // through the backend's `worker_send`; the answers in order and whether the receipts came beside each other.
+            "backend.sends_beside" => match self.backend.take() {
+                Some(backend) => {
+                    use car_engine::Backend as _;
+                    let transport = car_engine::transport::Transport::new(backend);
+                    let answered = match transport.worker_send() {
+                        None => object([("error", Value::from("AttributeError"))]),
+                        Some(send) => {
+                            let count = match arg(2) {
+                                Value::Int(count) => count.as_i64().unwrap_or(0).max(0) as usize,
+                                _ => 0,
+                            };
+                            let part = match arg(3) {
+                                Value::Int(part) => part.as_i64().unwrap_or(0) as f64,
+                                Value::Float(part) => part,
+                                _ => 0.0,
+                            };
+                            let (thread, prompt) = (
+                                text_of(&arg(0)),
+                                match arg(1) {
+                                    Value::Str(text) => text,
+                                    _ => Str::from(""),
+                                },
+                            );
+                            let workers: Vec<_> = (0..count)
+                                .map(|_| {
+                                    let (send, thread, prompt) =
+                                        (send.clone(), thread.clone(), prompt.clone());
+                                    std::thread::spawn(move || {
+                                        let begun = std::time::Instant::now();
+                                        let guard = ScopeGuard {
+                                            spec: object([("enter", Value::Bool(true))]),
+                                        };
+                                        let answer = match send(&thread, &prompt, &guard) {
+                                            Ok(value) => value,
+                                            Err(class) => object([("raised", Value::from(class))]),
+                                        };
+                                        (answer, begun.elapsed().as_secs_f64())
+                                    })
+                                })
+                                .collect();
+                            let mut answers = Vec::new();
+                            let mut beside = true;
+                            for worker in workers {
+                                let (answer, took) = worker
+                                    .join()
+                                    .unwrap_or((Value::from("panicked"), f64::INFINITY));
+                                beside &= took < part;
+                                answers.push(answer);
+                            }
+                            drop(send);
+                            ok(object([
+                                ("answers", Value::Array(answers)),
+                                ("beside", Value::Bool(beside)),
+                            ]))
+                        }
+                    };
+                    self.backend = transport.into_inner();
+                    answered
                 }
                 None => failed(&Error::Python("AttributeError")),
             },

@@ -184,7 +184,13 @@ def serve(name, states, token, lan, requests):
                     break
                 got += piece
         lines = got.decode("latin-1").split("\r\n")
-        answers.append("\r\n".join("Date: DATE" if line.startswith("Date: ") else line.replace(":%d" % port, ":{port}")
+        # seat portfixa (REVIEW-adv N4): the Date is the wall clock's when the answer went out, not the service's clock:
+        # "DATE" for a value of the last two minutes, "NOT NOW" for any other (the Rust side marks it the same way).
+        def dated(line):
+            import email.utils, time as _time
+            stamp = email.utils.parsedate_to_datetime(line[6:]).timestamp()
+            return "Date: DATE" if 0 <= _time.time() - stamp <= 121 else "Date: NOT NOW"
+        answers.append("\r\n".join(dated(line) if line.startswith("Date: ") else line.replace(":%d" % port, ":{port}")
                                    for line in lines))
     running.close()
     probe.state.close()

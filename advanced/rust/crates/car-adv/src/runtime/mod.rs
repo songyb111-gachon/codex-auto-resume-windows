@@ -204,10 +204,21 @@ pub(crate) fn journal_word(said: &Said, point: Point) -> String {
 // ------------------------------------------------------------------ the lock
 
 /// The runtime's GIL: one thread at a time, and that thread again as often as it calls back in.
+///
+/// As CPython's, it is let go while its thread waits for something outside the runtime that another thread of the
+/// runtime may be what it waits for: SQLite's busy wait on the advanced state and the state's own lock
+/// ([`outside_the_gil`]; `sqlite3` lets the GIL go around every statement, and a `threading.RLock` acquire waits
+/// without it). REVIEW-adv F1: held there, a claim of core's waited SQLite's whole busy time behind another thread's
+/// state write, which then failed.
 #[derive(Default)]
 pub struct Gil {
     owner: Mutex<(Option<ThreadId>, usize)>,
     free: Condvar,
+}
+
+thread_local! {
+    /// Every Gil this thread holds, in the order it took them (one entry per Gil, however often it re-entered).
+    static HELD: RefCell<Vec<*const Gil>> = const { RefCell::new(Vec::new()) };
 }
 
 struct Leave<'a>(&'a Gil);
@@ -218,7 +229,9 @@ impl Drop for Leave<'_> {
         owner.1 -= 1;
         if owner.1 == 0 {
             owner.0 = None;
-            self.0.free.notify_one();
+            let me = self.0 as *const Gil;
+            HELD.with(|held| held.borrow_mut().retain(|each| *each != me));
+            self.0.free.notify_all();
         }
     }
 }
@@ -236,12 +249,66 @@ impl Gil {
                         .unwrap_or_else(PoisonError::into_inner);
                 }
                 owner.0 = Some(me);
+                let gil = self as *const Gil;
+                HELD.with(|held| held.borrow_mut().push(gil));
             }
             owner.1 += 1;
         }
         let _leave = Leave(self);
         body()
     }
+
+    /// Let go of the lock however often this thread entered it: the count it held.
+    fn suspend(&self) -> usize {
+        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = owner.1;
+        owner.0 = None;
+        owner.1 = 0;
+        self.free.notify_all();
+        count
+    }
+
+    /// Take the lock again with the count `suspend` gave.
+    fn resume(&self, count: usize) {
+        let me = std::thread::current().id();
+        let mut owner = self.owner.lock().unwrap_or_else(PoisonError::into_inner);
+        while owner.0.is_some() {
+            owner = self
+                .free
+                .wait(owner)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        owner.0 = Some(me);
+        owner.1 = count;
+    }
+}
+
+/// Takes every Gil this thread let go of again, in the order it first took them - also when `wait` panics.
+struct Again(Vec<(*const Gil, usize)>);
+
+impl Drop for Again {
+    fn drop(&mut self) {
+        for (gil, count) in self.0.drain(..) {
+            // SAFETY: the pointer was taken from HELD, which holds a Gil only while this thread is inside its
+            // `enter` - still on this thread's stack below this call, so the Gil (in its `Shared`) lives.
+            unsafe { (*gil).resume(count) };
+        }
+    }
+}
+
+/// `wait()` with every Gil this thread holds let go of, and taken again after - as CPython runs `sqlite3_step` and a
+/// lock's acquire with the GIL released. A thread that holds none just waits. `wait` must not enter a runtime.
+pub(crate) fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
+    let held: Vec<*const Gil> = HELD.with(|held| held.borrow().clone());
+    let mut again = Again(Vec::with_capacity(held.len()));
+    for gil in held {
+        // SAFETY: as in `Again::drop` - a Gil in HELD is one whose `enter` this thread is inside.
+        let count = unsafe { (*gil).suspend() };
+        again.0.push((gil, count));
+    }
+    let answer = wait();
+    drop(again);
+    answer
 }
 
 // ------------------------------------------------------------------ the runtime
@@ -313,6 +380,8 @@ pub struct Runtime {
     pub(crate) unreadable: Cell<bool>,
     pub(crate) down_at: RefCell<BTreeMap<String, f64>>,
     code: RefCell<BTreeMap<String, CodeCell>>,
+    /// Which thread is in which capability's code now (`Runtime::borrowed`).
+    calling: RefCell<Vec<(String, ThreadId)>>,
     pub(crate) acted: RefCell<BTreeMap<String, BTreeSet<Acted>>>,
     pub(crate) pooled: RefCell<BTreeMap<String, Vec<String>>>,
     pub(crate) texted: RefCell<BTreeMap<String, Vec<String>>>,
@@ -409,6 +478,7 @@ impl Shared {
                 unreadable: Cell::new(false),
                 down_at: RefCell::new(BTreeMap::new()),
                 code: RefCell::new(BTreeMap::new()),
+                calling: RefCell::new(Vec::new()),
                 acted: RefCell::new(BTreeMap::new()),
                 pooled: RefCell::new(BTreeMap::new()),
                 texted: RefCell::new(BTreeMap::new()),
@@ -776,17 +846,15 @@ impl Runtime {
     }
 
     /// The code of `definition` called with `call`, its cell borrowed for the call alone (a code made here if it is
-    /// not yet; one that cannot be made, or is already being called, is one that raised).
+    /// not yet; one that cannot be made, or is already being called on this thread, is one that raised).
     pub(crate) fn call<R>(
         &self,
         definition: &CapabilityDef,
         call: impl FnOnce(&mut dyn Code) -> Result<R, Raised>,
     ) -> Result<R, Raised> {
         let code = self.code_of(definition)?;
-        let mut borrowed = code
-            .try_borrow_mut()
-            .map_err(|_| Raised::new("RecursionError"))?;
-        call(borrowed.as_mut())
+        let mut borrowed = self.borrowed(&definition.id, &code)?;
+        call(borrowed.code.as_mut())
     }
 
     /// An optional hook of `definition`'s code (`_own(code, name)`): None where the code has none. Making the code
@@ -797,9 +865,56 @@ impl Runtime {
         call: impl FnOnce(&mut dyn Code) -> Option<Result<R, Raised>>,
     ) -> Result<Option<Result<R, Raised>>, Raised> {
         let code = self.code_of(definition)?;
-        let mut borrowed = code
-            .try_borrow_mut()
-            .map_err(|_| Raised::new("RecursionError"))?;
-        Ok(call(borrowed.as_mut()))
+        let mut borrowed = self.borrowed(&definition.id, &code)?;
+        Ok(call(borrowed.code.as_mut()))
+    }
+
+    /// `code` borrowed for one call. A call of the same code already on this thread is Python's RecursionError; one on
+    /// another thread - which let the GIL go while SQLite or the state's lock made it wait ([`outside_the_gil`]) - is
+    /// waited for, outside the GIL, where Python would run the two interleaved: never a raise that trips the capability
+    /// for a call that merely waits.
+    fn borrowed<'a>(&'a self, capability: &str, code: &'a CodeCell) -> Result<Calling<'a>, Raised> {
+        let me = std::thread::current().id();
+        loop {
+            if let Ok(found) = code.try_borrow_mut() {
+                self.calling.borrow_mut().push((capability.to_owned(), me));
+                return Ok(Calling {
+                    code: found,
+                    calling: &self.calling,
+                    capability: capability.to_owned(),
+                });
+            }
+            let elsewhere = self
+                .calling
+                .borrow()
+                .iter()
+                .rev()
+                .find(|(id, _)| id == capability)
+                .is_some_and(|(_, thread)| *thread != me);
+            if !elsewhere {
+                return Err(Raised::new("RecursionError"));
+            }
+            outside_the_gil(|| std::thread::sleep(std::time::Duration::from_millis(1)));
+        }
+    }
+}
+
+/// A code's cell borrowed for one call, and which thread is in it (`Runtime::borrowed`).
+struct Calling<'a> {
+    code: std::cell::RefMut<'a, Box<dyn Code>>,
+    calling: &'a RefCell<Vec<(String, ThreadId)>>,
+    capability: String,
+}
+
+impl Drop for Calling<'_> {
+    fn drop(&mut self) {
+        let me = std::thread::current().id();
+        let mut calling = self.calling.borrow_mut();
+        if let Some(at) = calling
+            .iter()
+            .rposition(|(id, thread)| *id == self.capability && *thread == me)
+        {
+            calling.remove(at);
+        }
     }
 }
