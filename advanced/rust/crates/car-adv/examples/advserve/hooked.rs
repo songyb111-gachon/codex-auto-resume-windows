@@ -129,7 +129,12 @@ impl Hooked {
         // SAFETY: the pointers are used only by `inner_call`, from a request read while this ask waits for its answer -
         // inside this call, where the code and the view are borrowed - and they are taken off the stack before this
         // returns.
-        let at: InnerAt = unsafe { (std::mem::transmute(code), std::mem::transmute(seen)) };
+        let at: InnerAt = unsafe {
+            (
+                std::mem::transmute::<*mut (dyn Code + '_), *mut (dyn Code + 'static)>(code),
+                std::mem::transmute::<*const (dyn View + '_), *const (dyn View + 'static)>(seen),
+            )
+        };
         let depth = INNER.with(|inner| {
             let mut inner = inner.borrow_mut();
             inner.push((self.id.clone(), at));

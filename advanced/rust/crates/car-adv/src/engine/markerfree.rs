@@ -95,11 +95,15 @@ pub fn prompt_passes(prompt: &Str) -> bool {
 /// whole call and hands none (car-policy's `Channel::send` and `Route::resume` take none).
 pub trait LaunchGuard {
     /// `__enter__()`: Ok(what it gave `is True`), or Err where it raised.
-    fn enter(&mut self) -> Result<bool, ()>;
+    fn enter(&mut self) -> Result<bool, GuardRaised>;
     /// `__exit__(...)`, `raised` where the block raised: Err where the exit raised. An exit that would suppress the
     /// block's raise is not taken (AUDIT-v0628.md, seat proxy5a2).
-    fn exit(&mut self, raised: bool) -> Result<(), ()>;
+    fn exit(&mut self, raised: bool) -> Result<(), GuardRaised>;
 }
+
+/// A [`LaunchGuard`]'s enter or exit raised.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuardRaised;
 
 /// What [`opened_in`] gives: the session entered and the first request's answer to wait for, or what core is told.
 pub type Opened = Result<(Box<dyn session::Channel>, Option<session::Submitted>), Value>;
@@ -142,12 +146,12 @@ pub fn opened_in(
     };
     let permitted = match guard.enter() {
         Ok(permitted) => permitted,
-        Err(()) => return Err(not_started("queue_spawn_failed")),
+        Err(GuardRaised) => return Err(not_started("queue_spawn_failed")),
     };
     if !permitted {
         return Err(match guard.exit(false) {
             Ok(()) => not_started("queue_consent_refused"),
-            Err(()) => not_started("queue_spawn_failed"),
+            Err(GuardRaised) => not_started("queue_spawn_failed"),
         });
     }
     let done = body(&mut entered, &mut pending);

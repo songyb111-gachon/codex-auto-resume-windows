@@ -24,7 +24,7 @@ use std::collections::HashMap;
 use car_adv::capabilities::{Code, Said};
 use car_adv::codex::session::{self, Channel, SessionError, Submitted};
 use car_adv::engine::goal::GoalContinuation;
-use car_adv::engine::markerfree::{self, LaunchGuard, Open};
+use car_adv::engine::markerfree::{self, GuardRaised, LaunchGuard, Open};
 use car_machine::json::{Map, Value};
 
 use crate::proxied::int;
@@ -76,10 +76,15 @@ pub fn forget(session: i64) {
     drop((goal, marker, pending));
 }
 
+/// A test's own marker-free code and the opener its sends use.
+type MarkerMade = (Box<dyn Code>, Open);
+/// A submitted request: the test's session it was written in and its answer to read.
+type Written = (Box<dyn Channel>, Submitted);
+
 thread_local! {
     static GOALS: RefCell<HashMap<i64, GoalContinuation>> = RefCell::new(HashMap::new());
-    static MARKERS: RefCell<HashMap<i64, (Box<dyn Code>, Open)>> = RefCell::new(HashMap::new());
-    static PENDING: RefCell<HashMap<i64, (Box<dyn Channel>, Submitted)>> = RefCell::new(HashMap::new());
+    static MARKERS: RefCell<HashMap<i64, MarkerMade>> = RefCell::new(HashMap::new());
+    static PENDING: RefCell<HashMap<i64, Written>> = RefCell::new(HashMap::new());
 }
 
 /// A home no state is made in (a code a test makes with `paths=None`): a folder under this program's own file.
@@ -127,17 +132,17 @@ struct AskGuard {
 }
 
 impl LaunchGuard for AskGuard {
-    fn enter(&mut self) -> Result<bool, ()> {
+    fn enter(&mut self) -> Result<bool, GuardRaised> {
         match wire::ask(
             "guard",
             vec![("session", int(self.session)), ("method", text("enter"))],
         ) {
             Ok(Value::Bool(permitted)) => Ok(permitted),
             Ok(_) => Ok(false),
-            Err(_) => Err(()),
+            Err(_) => Err(GuardRaised),
         }
     }
-    fn exit(&mut self, raised: bool) -> Result<(), ()> {
+    fn exit(&mut self, raised: bool) -> Result<(), GuardRaised> {
         wire::ask(
             "guard",
             vec![
@@ -147,7 +152,7 @@ impl LaunchGuard for AskGuard {
             ],
         )
         .map(|_| ())
-        .map_err(|_| ())
+        .map_err(|_| GuardRaised)
     }
 }
 
