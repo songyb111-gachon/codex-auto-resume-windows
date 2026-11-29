@@ -5,6 +5,10 @@
 //! {})` of `runtime._code_of(definition)`, test_advanced_reset_message): car-adv's code of that capability, made once by
 //! the runtime as it makes it for the plug, asked at that hook with the test's arguments - its answer said as
 //! ops_proxy4a's hooks say one (DEFER, an answer word, a value), its raise by class.
+//!
+//! `watchlog.view` / `watchlog.exported` - `watchlog.view(runtime, capability)` and `watchlog.exported(runtime)` a test
+//! calls by name (test_advanced_watched_setup): car-adv's `watchlog::view_with` / `exported_with` over the runtime's
+//! state, its faults consulted as `surfaces` consults them, the runtime's clock.
 
 use car_machine::json::Value;
 
@@ -40,6 +44,29 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
                 crate::ops_proxy4a::hook(&mut **code, &hook, &arguments)
+            })
+        }
+        "watchlog.view" | "watchlog.exported" => {
+            let session = session(line)?;
+            let Kind::Runtime(shared) = &session.kind else {
+                return Err(Fault::class("TypeError"));
+            };
+            let shared = shared.clone();
+            shared.enter(|runtime| {
+                let now = runtime.now();
+                let found = if method == "watchlog.view" {
+                    car_adv::watchlog::view_with(
+                        &runtime.state,
+                        Some(&runtime.faults),
+                        &arg(&args, 0),
+                        now,
+                    )
+                    .map(Value::Object)
+                } else {
+                    car_adv::watchlog::exported_with(&runtime.state, Some(&runtime.faults), now)
+                        .map(|rows| Value::Array(rows.into_iter().map(Value::Object).collect()))
+                };
+                found.map_err(|error| Fault::class(error.class()))
             })
         }
         other => Err(Fault::new("AttributeError", other)),

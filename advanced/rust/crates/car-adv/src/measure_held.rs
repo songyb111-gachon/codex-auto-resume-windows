@@ -70,7 +70,11 @@ impl Context<'_> {
     /// `turns.Turns(home).latest(thread)` - or, where a test replaced `Turns.latest` (seat proxy5f: the advanced proxy
     /// asks it, `measure::World::patched` with the helper `Turns.latest`; the product's world answers None), what the
     /// replacement answers: None, or a turn of the fields it has (the rest their defaults), its raise by class.
-    pub(super) fn latest_of(&self, home: &str, thread: &Value) -> crate::codex::turns::Read<Option<Turn>> {
+    pub(super) fn latest_of(
+        &self,
+        home: &str,
+        thread: &Value,
+    ) -> crate::codex::turns::Read<Option<Turn>> {
         use crate::codex::turns::Failure;
         let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) else {
             return self.turns_of(home).latest(thread);

@@ -568,7 +568,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                                 refused::Made::Withheld => None,
                             };
                             // a test's patch of the reference class's hook raises here too (hooked.rs)
-                            return hooked::wrap(&definition.id, made);
+                            return hooked::wrap(&definition.id, id, made);
                         }
                         let answer = wire::ask(
                             "make",
