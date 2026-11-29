@@ -8259,6 +8259,23 @@ and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (
   reads the report's bytes; test_advanced_report_document's stamps hold assemble's clock.
 * 7 of 8 caught.
 
+### Checks so far, and what is left (written at 98 % weekly, `aea8e42f3`)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after aea8e42f3's Patched alias);
+                   test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed: clippy and test as proxy5e's)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+ledger.py --run test_advanced_report.py             GREEN  tests 32  calls {"arming": 1, "open": 29, "p5e": 768, ...}
+ledger.py --run test_advanced_shots.py              NOT GREEN, no test differs between the lanes (MadeTests, above)
+privacy_scan.py ops_proxy5e_flow.rs proxy5e_flow.py  clean
+```
+
+Left (if this seat is cut): `bash advanced/rust/tools/check_rebuild.sh` (was running), the four standard modules
+(test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard, wait_quiet.sh), and
+`python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green; about 3 h
+detached). The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
+
 ### For later seats
 
 * A thread of car-adv's that asks the test while its caller has gone on (a job, a follower) is named in wire.rs
