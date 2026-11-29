@@ -29,4 +29,20 @@ for _car_i in 1 2 3; do
 done
 export RUSTFLAGS="${_car_repo}--remap-path-prefix=${_car_ws}=/build --remap-path-prefix=${_car_cargo}=/cargo --remap-path-prefix=${_car_rustup}=/rustup -C link-arg=/Brepro -C link-arg=/PDBALTPATH:%_PDB%"
 if [ "${1:-}" = "release" ]; then export RUSTFLAGS="$RUSTFLAGS -C link-arg=/DEBUG:NONE"; fi
-unset _car_ws _car_cargo _car_rustup _car_repo _car_up _car_i
+# The rustc wrapper (seat reprofix): a workspace whose repository is found two folders up, not one, reaches crates outside
+# its own root by path, and cargo hashes those by their ABSOLUTE path into `-C metadata` (and so into the metadata of every
+# crate above them), which reaches symbol order and so the bytes: its programs differed by checkout folder, which no
+# --remap-path-prefix touches (`profile.trim-paths`, cargo's own way out, is nightly-only in 1.100). A release build there
+# goes through tools/metaseed.rs, built here with the pinned rustc into the target folder, which gives those crates a
+# metadata of what they are without the folder (its header says how). One folder up - the workspace that reaches nothing
+# outside its root - gets no wrapper, so its bytes are what they were. A wrapper of ours from an earlier sourcing goes.
+case "${RUSTC_WRAPPER:-}" in *metaseed.exe) unset RUSTC_WRAPPER CAR_METASEED_ROOT ;; esac
+if [ "${1:-}" = "release" ] && [ -n "$_car_repo" ] && [ "$_car_i" -gt 1 ]; then
+    _car_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+    _car_seed="${CARGO_TARGET_DIR:-$_car_dir/target}/car-metaseed"
+    if [ ! -f "$_car_seed/metaseed.exe" ] || [ "$_car_dir/tools/metaseed.rs" -nt "$_car_seed/metaseed.exe" ]; then
+        mkdir -p "$_car_seed" && (cd "$_car_dir" && rustc --edition 2024 -O -C link-arg=/DEBUG:NONE -o "$_car_seed/metaseed.exe" tools/metaseed.rs) || return 1
+    fi
+    export RUSTC_WRAPPER="$(_car_win "$_car_seed")\metaseed.exe" CAR_METASEED_ROOT="$(_car_win "$_car_up")"
+fi
+unset _car_ws _car_cargo _car_rustup _car_repo _car_up _car_i _car_dir _car_seed
