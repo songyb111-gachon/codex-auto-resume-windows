@@ -8151,6 +8151,29 @@ stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait fo
 * 7 of 7 caught. M5 (a declaration with one of our commands among foreign ones removed: `any` for `all`) SURVIVED the
   files - none of hook_decl's trees mixes the two; diffs_advhook_plugin's mixed declarations hold it (S7.3c).
 
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free C: 100 GB, D: 350 GB)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (a first pass under load had car-adv-bin's hook_launcher 6 s timing test at 6.16 s; alone it passes);
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+                   but GROUNDWORK.md and tools/check_groundwork.py changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) - after
+                   SQLITE_CALLBACKS took advserve's two trace callbacks by file and name (`08416e10a`)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+run.py --reference v0.6.26 --reference-python bundled -k advhook_handler   Ran 3 OK (hook input: 974 cases)
+privacy_scan.py on every added file: clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 106 of 107 - test_advanced_courier_mail_time
+                   (proxy4b4's) NOT GREEN once, its banner cut, while four other seats ran their ledgers beside it;
+                   alone under quiet.sh 3 of 3 GREEN (the timing of the cut under load, as mail_tls_time's)
+ledger GREEN after this seat: 107 (102 + report_records, report_document, own_report, hook_input, hook_decl)
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now lists the report,
+the Stop hook, control/hookplugin.py, engine/hookclaims.py and core's ownreport).
+
 ### For later seats
 
 * proxy5e_side.py is a general second pipe for asks car-adv makes on a thread of its own: make `Side({name: fn})`, send
