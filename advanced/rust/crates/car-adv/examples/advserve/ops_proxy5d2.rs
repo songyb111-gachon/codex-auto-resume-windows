@@ -18,6 +18,8 @@
 //!   `autocheck::stand_in`): the signature's answer, core's engine check and each child. **Nothing is started here**:
 //!   an engine check or a child the test did not replace is refused on its side (the engine not accepted; a child that
 //!   could not start), and the machine the probe reads is one with nothing on it ([`Nothing`]).
+//! * `headless.restore` - `headless.Follower._restore(session, thread_id, model)`, car-adv's
+//!   `codex::headless::restore` over the test's session, each call asked ([`AskedChannel`]).
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -249,8 +251,71 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
             };
             Ok(car_adv::autocheck::probe_engine(&world, exe))
         }
+        "headless.restore" => {
+            let model = word(field(line, "model")).ok_or_else(|| Fault::class("TypeError"))?;
+            let mut session = AskedChannel {
+                asker: field(line, "asker").clone(),
+            };
+            Ok(Value::Bool(car_adv::codex::headless::restore(
+                &mut session,
+                field(line, "thread"),
+                model,
+            )))
+        }
         other => Err(Fault::new("AttributeError", other)),
     }
+}
+
+// ------------------------------------------------------------------ headless.Follower._restore's session, asked
+
+/// The test's session (advproxy `proxy5d2_headless._SessionAsker`): its `call(method, params)` asked; a raise of it is
+/// the session's own.
+struct AskedChannel {
+    asker: Value,
+}
+
+impl car_adv::codex::session::Channel for AskedChannel {
+    fn enter(&mut self) -> Result<(), car_adv::codex::session::SessionError> {
+        Ok(())
+    }
+    fn submit(
+        &mut self,
+        _method: &str,
+        _params: Option<Value>,
+    ) -> Result<i64, car_adv::codex::session::SessionError> {
+        Err(car_adv::codex::session::SessionError::Raised(
+            "AttributeError",
+        ))
+    }
+    fn receive(
+        &mut self,
+        _method: &str,
+        _sequence: i64,
+        _params: Option<&Value>,
+    ) -> Result<Value, car_adv::codex::session::SessionError> {
+        Err(car_adv::codex::session::SessionError::Raised(
+            "AttributeError",
+        ))
+    }
+    fn call(
+        &mut self,
+        method: &str,
+        params: Option<Value>,
+    ) -> Result<Value, car_adv::codex::session::SessionError> {
+        asked(
+            &self.asker,
+            "call",
+            vec![
+                ("method", text(method)),
+                ("params", params.unwrap_or(Value::Null)),
+            ],
+        )
+        .map_err(|_| car_adv::codex::session::SessionError::Raised(RAISED))
+    }
+    fn drain_events(&mut self) -> Vec<Value> {
+        Vec::new()
+    }
+    fn exit(&mut self) {}
 }
 
 // ------------------------------------------------------------------ autocheck.probe_engine's engine, asked
@@ -398,8 +463,10 @@ mod tests {
     fn a_standing_measuring_is_taken_once() {
         let world = with_measuring(car_adv::surfaces::World::bare());
         let made = world.measuring.expect("the bridge's measuring");
-        let mut given = Measuring::default();
-        given.evidence_dir = Some(std::path::PathBuf::from("given"));
+        let given = Measuring {
+            evidence_dir: Some(std::path::PathBuf::from("given")),
+            ..Measuring::default()
+        };
         let _standing = Standing::enter(given);
         assert!(made().evidence_dir.is_some());
         // a second make within the same request is a runtime given nothing
