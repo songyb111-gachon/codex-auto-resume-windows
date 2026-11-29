@@ -67,7 +67,9 @@ fn sqlite_error(class: &str, message: &str) -> Error {
     };
     Error::Sqlite(match class {
         "IntegrityError" => failure(rusqlite::ffi::SQLITE_CONSTRAINT),
-        "ProgrammingError" => rusqlite::Error::ToSqlConversionFailure(Box::from(message.to_owned())),
+        "ProgrammingError" => {
+            rusqlite::Error::ToSqlConversionFailure(Box::from(message.to_owned()))
+        }
         _ => failure(rusqlite::ffi::SQLITE_ERROR),
     })
 }
@@ -88,7 +90,10 @@ impl Elsewhere for Asked {
     fn run(&self, sql: &str, parameters: &[Value]) -> Result<Ran, Error> {
         let answer = self.ask(
             "sql",
-            vec![("sql", text(sql)), ("args", Value::Array(parameters.to_vec()))],
+            vec![
+                ("sql", text(sql)),
+                ("args", Value::Array(parameters.to_vec())),
+            ],
         )?;
         if let Some(class) = word(field(&answer, "raised")) {
             let message = word(field(&answer, "message")).unwrap_or_default();
@@ -99,17 +104,17 @@ impl Elsewhere for Asked {
                 .iter()
                 .map(|name| word(name).unwrap_or_default().to_owned())
                 .collect(),
-            rows: list(field(&answer, "rows"))
-                .iter()
-                .map(list)
-                .collect(),
+            rows: list(field(&answer, "rows")).iter().map(list).collect(),
             changes: u64::try_from(integer(field(&answer, "changes"))).unwrap_or(0),
             rowid: integer(field(&answer, "rowid")),
         })
     }
 
     fn autocommit(&self) -> bool {
-        matches!(self.ask("sql_autocommit", Vec::new()), Ok(Value::Bool(true)))
+        matches!(
+            self.ask("sql_autocommit", Vec::new()),
+            Ok(Value::Bool(true))
+        )
     }
 }
 
@@ -204,8 +209,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 let asked = Asked {
                     session: session.clone(),
                 };
-                let replacement: Rc<car_adv::runtime::claim::ReplacedClaim> =
-                    Rc::new(move |_connection, record, now, acted, verified, unvouched| {
+                let replacement: Rc<car_adv::runtime::claim::ReplacedClaim> = Rc::new(
+                    move |_connection, record, now, acted, verified, unvouched| {
                         let answer = asked.ask(
                             "ledger_claim",
                             vec![
@@ -217,7 +222,8 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                             ],
                         )?;
                         answered(&answer)
-                    });
+                    },
+                );
                 with_replaced_claim(replacement, claim)
             })??;
             Ok(match answered {
