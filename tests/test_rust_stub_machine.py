@@ -102,14 +102,26 @@ class RefusedToastTests(unittest.TestCase):
             record.unlink(missing_ok=True)
             shim._MACHINE["toasts"] = start
 
-    def test_a_stub_run_hands_its_refusals_on(self):
-        calls = []
+    def test_a_stub_run_hands_its_refusals_on_and_starts_no_thread(self):
+        calls, given = [], []
+
+        def started(command, **keywords):
+            keywords["stdout"].write(b"out")
+            keywords["stderr"].write(b"err")
+            process = mock.Mock()
+            process.stdin.write.side_effect = given.append
+            process.wait.return_value = 4
+            return process
+
+        def no_thread(*_args, **_kwargs):
+            raise AssertionError("a stub run started a thread")
+
         with mock.patch.object(shim, "_refused_toasts", lambda: calls.append(True)), \
-                mock.patch.object(shim, "LANE_POPEN") as popen:
-            popen.return_value.__enter__.return_value.communicate.return_value = (b"out", b"err")
-            popen.return_value.__enter__.return_value.returncode = 4
-            done = shim.run_stub(["bridge", "status"])
+                mock.patch.object(shim, "LANE_POPEN", side_effect=started) as popen, \
+                mock.patch("threading.Thread", no_thread):
+            done = shim.run_stub(["bridge", "serve"], b"{}\n")
         self.assertEqual((done.returncode, done.stdout, done.stderr), (4, b"out", b"err"))
+        self.assertEqual(given, [b"{}\n"])
         self.assertEqual(calls, [True])
         self.assertEqual(popen.call_args.kwargs["env"]["CAR_NO_REAL_IPC"], "1")
 

@@ -163,13 +163,32 @@ def _refused_toasts() -> None:
 
 
 def run_stub(argv, stdin: bytes = b"") -> subprocess.CompletedProcess:
-    """One run of the stub, started by the lane's own Popen, in stub_environment."""
+    """One run of the stub, started by the lane's own Popen, in stub_environment. No thread of this process takes part:
+    its two streams go to files of the machine folder, its input is written whole and closed, and then it is waited
+    for - a test that patches `threading.Thread` (test_start_with_codex's capture) would otherwise leave
+    `communicate`'s readers doing nothing and the run waiting for ever."""
+    import tempfile
     command = [str(executable()), *argv]
-    with LANE_POPEN(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                    env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW) as process:
-        out, err = process.communicate(stdin)
+    folder = _machine_folder()
+    with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
+        process = LANE_POPEN(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
+                             env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW)
+        try:
+            if stdin:
+                process.stdin.write(stdin)
+        except OSError:
+            pass                            # it ended without reading all of it, as a closed pipe tells the writer
+        finally:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+        code = process.wait()
+        out.seek(0)
+        err.seek(0)
+        done = subprocess.CompletedProcess(command, code, out.read(), err.read())
     _refused_toasts()
-    return subprocess.CompletedProcess(command, process.returncode, out, err)
+    return done
 
 
 def rust_main(entry: str, python_main):
