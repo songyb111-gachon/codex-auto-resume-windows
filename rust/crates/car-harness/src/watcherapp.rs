@@ -354,7 +354,10 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                 }
                 Err(error) => {
                     answer.insert("built".into(), Value::Bool(false));
-                    answer.insert("raised".into(), Value::from(Failed::from(error).class.as_str()));
+                    answer.insert(
+                        "raised".into(),
+                        Value::from(Failed::from(error).class.as_str()),
+                    );
                 }
             }
         }
@@ -386,11 +389,19 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                     }));
                 }
                 Some("take") => {
-                    let taken = inbox.take().iter().map(|notice| notice.to_value()).collect();
+                    let taken = inbox
+                        .take()
+                        .iter()
+                        .map(|notice| notice.to_value())
+                        .collect();
                     answer.insert("notices".into(), Value::Array(taken));
                 }
                 Some("detach") => {
-                    let left = inbox.detach().iter().map(|notice| notice.to_value()).collect();
+                    let left = inbox
+                        .detach()
+                        .iter()
+                        .map(|notice| notice.to_value())
+                        .collect();
                     answer.insert("notices".into(), Value::Array(left));
                 }
                 _ => {}
