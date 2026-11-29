@@ -6241,3 +6241,118 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat proxy5b: the advanced proxy, completion part 5 - the REST (branch `car-v0627-proxy5b`, 2026-11-29)
+
+From cb2b4542d (proxy4b4 resumed, GREEN 102). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **107 of 281** (+5: courier_mail_tls_time back, courier_card,
+courier_channels, courier_process, courier_start).
+
+### Step 0: test_advanced_courier_mail_tls_time traced - a port difference, fixed in car-adv (`07a7f5a55`)
+
+* Reproduced on the Rust lane alone (scratchpad `car-v0627-proxy5b-trace0.py`: one lane, N runs in one process): 2 of 10
+  "Failed not raised" after 6 s - the trickled second EHLO read to its end and the message sent.
+* Cause, traced with a debug trace of car-adv's wire: `smtp::TcpWire` cut its sockets from a timer thread
+  (`shutdown(Both)` on a `try_clone`), and **on Windows that shutdown waits for the read in progress** - one run's timer
+  woke at 1.0005 s and returned from `shutdown` at 20.99 s. A reader that re-enters `recv` at once (a trickle) starves it;
+  a silent server held the read to its own 10 s timeout every time. The reference closes the handle (http._Whole, A7),
+  so a waiting read returns at once. Not a flake: car-adv's time in all did not hold.
+* Fix (car-adv): `TcpWire::new(hostname, loopback, whole: Duration)` keeps a deadline; every stream it makes is a
+  `smtp::Timed` whose each read and write waits at most min(its own timeout, what is left) and fails once the deadline
+  has come - no thread touches the socket. advserve's `AskedWire` makes the wire at the call's start (the reference's
+  `_Whole(MAIL_SECONDS)` is made as `mail` begins), the test's MAIL_SECONDS as a float (was rounded up to whole seconds).
+* Proof: smtp.rs's three tests (the silent server's fails before the fix - 10 s - and passes after; the two trickles ten
+  times each); `tests/rustdiff/diffs_advcourier_mailtime.py` (11 cases: the reference's mail and car-adv's - advcourier
+  `channels.mail_timed`, its own loopback server - against a silent server and the two trickles; fails before the fix at
+  case 0 `/ok/under`); the trace runner 40 of 40, and `ledger.py --run` 10 of 10 GREEN.
+
+### Step 1: the asked Secrets backend (`dcd75dc92`), and step 2's smtplib seam with the courier's rounds
+
+* advserve `ops_proxy5b.rs` (call `p5b`): `Asked`, a `credman::Backend` whose every target
+  (`CodexAutoResume/advanced/<capability>/<name>`) is asked back as (capability, name) of the Secrets object the test
+  handed (`secret.read/write/delete`); what it raised is raised again by class (`Asked::fault`). Never a Credential
+  Manager entry: a call handed no Secrets asks the test's patch of `keep.secrets_of`, else meets an empty one of the
+  proxy's own (advproxy `proxy5b_courier._secrets_of`).
+* control.courier forwarded (view, save, forget, test, feed_refresh): car-adv's card over `Secrets::new(&runtime.registry,
+  asked)`; the pairing code asked (`control.courier.random`, the reference's draw), the courier's start and run asked
+  (the test's `start=`/`run=`, else its patch of `courier.launch.start`/`run`, else nothing started). courier.keep
+  forwarded (read, saved, chat_label, chat_name, keep_chat_name, digest, begin_pairing, pairing); credentials HANDED
+  (SecretError), keep's NotSaved handed (ledger HANDED_NAMES).
+* **car-adv test seam `smtp::replaced` / `smtp::stand_in`** (the product installs none) with the traits `smtp::Client`
+  and `smtp::Factory` (smtplib's SMTP/SMTP_SSL object as `mail` drives it); `smtp::OnWire` is the byte session over a
+  wire, as before. `channels::mail` now drives a Factory: the stand-in where `replaced` holds one, else `OnWire` - the
+  same calls in the same order (a failed handshake still leaves nothing to QUIT). advserve `ops_proxy5b2.rs` `AskedSmtp`
+  asks the test's `smtp=` stand-in at the session's level (open, starttls, login, send_message with the message car-adv
+  flattened - parsed back into an EmailMessage there - quit); what it raised is sorted on the test's side in the order of
+  the reference's `except` clauses (proxy5b_channels `_smtp_error`).
+* courier.channels lines/send/test/drain/pair, courier.outbox enqueue/refusals_today, courier.__main__ main/parse
+  forwarded (advproxy `proxy5b_channels.py`, advserve `ops_proxy5b2.rs`): the opener is proxy4b4's asked opener (made
+  `pub(crate)`: `asked_opener`, `no_opener`, `failure_value`), none handed refused; `courier.main` is car-adv's
+  `main_with` over an asked World (the runtime the test's factory makes, by its session - or a runtime of the proxy's,
+  closed when the round ends; the mutex entered and left on the test's side; paused, clock, sleep).
+* **car-adv test seam `courier::main::World::replaced_work`** (a default method answering None; the product's world does
+  not override it): a test's patch of `courier.__main__.work` is run in car-adv's `work`'s place under the mutex
+  (test_advanced_courier_process's two MainTests).
+* courier.launch's spawn, argv and bootstrap stay the Python bootstrap's, as the brief says (the third courier_start
+  test runs `launch.argv` + `-I`); `--serve` through `courier.main` is refused here (the Resident seam, step 3).
+* Odd edges kept out, not in the GREEN files: `parse` with a word that is not a text answers None (the reference takes a
+  non-text home); `work`'s `l10n.set_preference` from the home's settings is not made (the catalogs' language is the
+  test's at the call); a non-bool `paused` is None (as `paused is False` reads it).
+
+### Not done (exactly what is left, in the brief's order)
+
+* 3: the Resident scoped-object seam (remote_setup_floor, then two_residents, telegram, resident, local_api,
+  local_api_lan, remote_structure) - not started: car-adv's `Binding` reaches the runtime's concrete `Scoped`; Resident
+  needs a small trait (`now`, `journal_times`, `count`) with a test-only bind of an asked scope, a session store for
+  Resident objects in advserve, an asked Running/Launch world (`code._running`, `code._launch`) and control.remote
+  forwarded; refused.rs withholds local_api and telegram_remote until then. `courier.main --serve` needs the same.
+* 4: push_events, keep_on_default, remote_reach (engine.push and engine.remote forwarders); courier_process/start done.
+* Moved by the main session (2026-11-29) and left untouched here: the accounts and auto-switch files with MALR's
+  codex_restart hand go to seat proxy5c; every S7.3c file (report, report_document, report_github, report_records,
+  own_report, shots, hook_decl, hook_input) to seat proxy5e. Nothing of this seat's was written toward them.
+* Still this seat's and not started: the python* courier files, the P11-host and S7.3a rows not moved
+  (capability_pairs, fleet, keep_on, matrix_stop_reset, send_now, steer_send), credentials, rows, manual_switch,
+  measure_m4b, watched_setup, network_off (bundled-runtime PYTHONPATH, RUN_WAITS says so).
+* courier_stream_headers and measure_v020/reset_message ("ready" by imports): not run green this sitting.
+
+### Mutation checks (scratchpad `car-v0627-proxy5b-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 the time in all never cut (`Timed` waits its own timeout only) -> courier_mail_tls_time NOT GREEN
+* M2 a secret's write never asked of the test's Secrets -> courier_card NOT GREEN
+* M3 a secret's read never asked (always none) -> courier_channels NOT GREEN
+* M4 the stand-in's send_message never asked -> courier_channels NOT GREEN
+* M5 a TLS refusal of the stand-in read as a timeout -> courier_channels NOT GREEN
+* M6 the card's courier start never asked (not started) -> courier_card NOT GREEN
+* M7 a test's replaced work never asked (car-adv's `replaced_work` ignored) -> courier_process NOT GREEN
+* M8 the mutex never taken of the test's seam -> courier_process NOT GREEN
+* 8 of 8 caught; every source restored byte for byte (git status clean), advserve rebuilt (rc=0). Step 0's fix is also
+  held by smtp.rs's silent-server test and diffs_advcourier_mailtime, each failing before the fix.
+
+### For later seats
+
+* A test's fake Credential Manager: hand it as ops_proxy5b's `Asked` backend (`Secrets::new(registry, Asked::new(asker))`)
+  and answer `secret.read/write/delete` with proxy5b_courier's `_Asker`; never `Secrets::windows`.
+* A test's smtplib stand-in: `smtp::replaced(Rc::new(AskedSmtp{..}), || ...)` around the call (ops_proxy5b2 `with_smtp`).
+* A courier round a test drives through `courier.main`: ops_proxy5b2's `AskedWorld`; `--serve` waits for the Resident
+  seam (step 3), and the resident's roles must come through `launch::start`/`start_due` (proxy4b4's world).
+* Seams a test reaches only through the proxy (the product installs none): `smtp::replaced`/`stand_in`,
+  `courier::main::World::replaced_work` (default None), and proxy4b4's `http::install_replaced_check`,
+  `courier::launch::install_world`.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since cb2b4542d: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
+diffs_advcourier_mailtime (bundled 3.14.10)          OK (11 cases); FAILS on the pre-fix smtp.rs (case 0 /ok/under)
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 107 of 107; every GREEN file green
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
+control/courier.py, courier/keep.py, outbox.py, __main__.py and credentials.py). Audit lines added (AUDIT-v0628.md):
+none - the STARTTLS cut was a port difference (fixed), not odd reference behaviour.
