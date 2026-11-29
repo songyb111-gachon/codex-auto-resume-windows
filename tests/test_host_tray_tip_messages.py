@@ -107,7 +107,7 @@ class LiveCardOnHostTests(original.LiveCardTests):
     pumping that thread."""
 
     def setUp(self):
-        with mock.patch.object(_tipcard(), "TipCard", hostlivetip.HostLiveTip):
+        with mock.patch.object(hostlivetip.tipcard, "TipCard", hostlivetip.HostLiveTip):
             super().setUp()
         pump = mock.patch.object(original, "_pump", hostlivetip.pump)
         pump.start()
@@ -118,11 +118,6 @@ class LiveCardOnHostTests(original.LiveCardTests):
 
     def test_as_the_pointer_leaves_it_fades_and_is_gone(self):
         super().test_as_the_pointer_leaves_it_fades_and_is_gone()
-
-
-def _tipcard():
-    from codex_auto_resume.ui.tray import tipcard
-    return tipcard
 
 
 if __name__ == "__main__":
