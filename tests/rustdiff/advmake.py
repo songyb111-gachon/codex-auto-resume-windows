@@ -52,7 +52,7 @@ class Boom(OSError):
 
 def chained():
     try:
-        raise OSError("C:\\Users\\Someone\\secret")
+        raise OSError("C:\\Users\\ExampleUser\\secret")
     except OSError as exc:
         raise RuntimeError("the make's own words") from exc
 
