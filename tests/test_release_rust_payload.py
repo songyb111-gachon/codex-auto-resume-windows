@@ -116,7 +116,7 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
                 self.assertEqual(len(runs), 2 if script == "make_release" else 1, runs)
                 for rest in runs:
                     self.assertIn(" --rust ", rest + " ")
-        self.assertEqual(re.findall(r"python build/rust_[a-z_]+\.py[^\n]*", self.text),
+        self.assertEqual(re.findall(r"(?m)^\s+run: (python build/rust_[a-z_]+\.py[^\n]*)", self.text),
                          ['python build/rust_release.py --check-budget --version "$env:VERSION" --output build/dist'])
 
     def test_the_audit_is_the_rust_payloads_with_its_rebuild_and_the_setup_programs(self):
@@ -159,6 +159,26 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
                       "          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n", step)
         self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", step)
         self.assertNotRegex(step, r"\$first\.Count -ne \d")
+
+    def test_the_builder_writes_what_the_later_steps_and_the_publish_job_read(self):
+        # build/dist under the bootstraps' names, with a .sha256 beside each archive and setup program: what
+        # make_setup.py --check (its default --dist), the archive check, the upload and the publish job read.
+        self.assertEqual(make_release.OUT, ROOT / "build" / "dist")
+        for edition in ("standard", "advanced"):
+            self.assertEqual(rust_release.archive_name(edition, "1.2.3"), make_release.archive_name(edition, "1.2.3"))
+        source = (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8")
+        body = source[source.index("def main("):]
+        order = [body.index(marker) for marker in ("target = make_release.write_archive(",
+                                                   "digest = make_release.write_sidecar(target)",
+                                                   "setup = make_setup.build(target, Path(args.output), args.edition, release)",
+                                                   "make_release.write_sidecar(setup)")]
+        self.assertEqual(order, sorted(order))
+        for pattern in ("build/dist/*.zip", "build/dist/*.exe", "build/dist/*.sha256"):
+            self.assertIn("            %s\n" % pattern, self.build)
+        publish = _jobs()["publish"]
+        for edition, variable in (("standard", "STANDARD_SETUP"), ("advanced", "ADVANCED_SETUP")):
+            self.assertIn("      %s: dist/%s\n" % (variable, make_setup.setup_name(edition, "${{ needs.build.outputs.version }}")),
+                          publish)
 
 
 class GuiExecutablesTests(unittest.TestCase):
@@ -222,27 +242,6 @@ class GuiExecutablesTests(unittest.TestCase):
                 code, output = self._run_step(files)
                 self.assertNotEqual(code, 0, output)
                 self.assertIn("--gui-executables lists", output)
-
-    def test_the_builder_writes_what_the_later_steps_and_the_publish_job_read(self):
-        # build/dist under the bootstraps' names, with a .sha256 beside each archive and setup program: what
-        # make_setup.py --check (its default --dist), the archive check, the upload and the publish job read.
-        self.assertEqual(make_release.OUT, ROOT / "build" / "dist")
-        for edition in ("standard", "advanced"):
-            self.assertEqual(rust_release.archive_name(edition, "1.2.3"), make_release.archive_name(edition, "1.2.3"))
-        source = (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8")
-        body = source[source.index("def main("):]
-        order = [body.index(marker) for marker in ("target = make_release.write_archive(",
-                                                   "digest = make_release.write_sidecar(target)",
-                                                   "setup = make_setup.build(target, Path(args.output), args.edition, release)",
-                                                   "make_release.write_sidecar(setup)")]
-        self.assertEqual(order, sorted(order))
-        for pattern in ("build/dist/*.zip", "build/dist/*.exe", "build/dist/*.sha256"):
-            self.assertIn("            %s\n" % pattern, self.build)
-        publish = _jobs()["publish"]
-        for edition, variable in (("standard", "STANDARD_SETUP"), ("advanced", "ADVANCED_SETUP")):
-            self.assertIn("      %s: dist/%s\n" % (variable, make_setup.setup_name(edition, "${{ needs.build.outputs.version }}")),
-                          publish)
-
 
 class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
     """Owner, 2026-11-28: no suite in the private repository's release run; the suite first in the public one's."""
