@@ -8399,3 +8399,78 @@ standard binaries without advanced/), and release.yml itself.
 * A new shipped binary of a new crate: add the crate to `SHIPPED_CRATES` (or make it a dependency of one) or its literals
   are not the core's. A new C# executable: add it to `CSHARP_SOURCES` with its compile list.
 * release.yml has not been run (never run here); its first real run is the main session's (the private repository).
+
+## Seat ui2: the UI ledger's pending rows on the host (branch `car-v0627-ui2`, from Integration 13 `e89c793f8`, 2026-11-29)
+
+Writes only `tests/` (tests/rustdiff/PlanProbe.cs, planproxy.py, shim.py's PLAN line, surface_ledger.json, and the new
+tests/test_host_look_scans.py) and this section; nothing in `gui/`, `src/`, `build/`, `rust/` or `advanced/` changed; no
+window shown, nothing captured, nothing pushed; every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and
+`CAR_NO_REAL_ENGINE=1`. A row moved to `host` only when every UI test of it runs on the host (routed through the plan proxy,
+or held by a twin) and each routed test fails at least one `CAR_PLAN_MUTATE` rule of the host answer it rests on.
+
+| What | Where | State |
+|---|---|---|
+| **DrawTextW stood in for**: the C# draws (renderer_draw sets S6.3e's `TextDrawn`), then each line and its flags are told to the test's stand-in for the popup's `user32.DrawTextW` as `_text` would call it (no DC, no rectangle) | PlanProbe `renderer_texts_drawn`; `planproxy._tell_texts` | routed |
+| **A scene frame's cost**: after the C#'s DrawScene, a test that stood in for `Renderer._scene_shape` / `_Painter._brush` gets one call a piece (`ScenePieces`, a no-op glow on a painter that draws nothing) and one a brush (`SceneBrushes`' colours) | PlanProbe `renderer_scene_cost`; `planproxy._tell_scene` | routed |
+| **Corners**: a host renderer's `_corner(item, scale)` is `SurfaceRenderer.Corner` on the kept plan's item, `_radii()` its `Radius` per role, `canvas.smoothing` `SurfaceCanvas.Smoothing` in the look the test set | PlanProbe `renderer_corner`, `renderer_radii`, `renderer_smoothing` | routed |
+| **The menu and the icon's card a test makes itself**: `menuwindow.MenuRenderer()` is a `HostMenuRenderer` (MenuLayout, DrawMenu); `tipcard.TipRenderer()` a `HostTipRenderer` (before, Python's). Its `_lift`/`_inner` refuse when called and are never called (the C# draws its own; a test that wraps them sees no call - its pixel half is the C#'s) | `planproxy.HostMenuRenderer`, `_made_by_a_test`; PlanProbe `renderer_menu_layout`, `renderer_draw_menu` | routed |
+| **Plans of a test's own measure**: `tipplan.tip_layout` (TipPlan.Layout over the recorded measure/metrics/ink tables), `tipplan.tip_anchor` (TipPlan.Anchor), `menuplan.menu_layout` (MenuPlan.Layout over the measure table), `menu_mirror`, `menu_place`, `menu_beside` (MenuPlan's), `layout.mirror` (PopupLayout.Mirror) - each on the kept plan, or a dict of the test's own as `plan_from_dict` | PlanProbe `tip_layout_kept`, `tip_anchor`, `menu_layout_kept`, `menu_mirror_kept`, `menu_place`, `menu_beside`, `mirror_kept`; `planproxy._tipplan`, `_menuplan`, `_popup_mirror` | routed |
+| Twins (scan): the menu's drawing asks no lift on its card and no inset light, `Lift(..., bool lights = true)` with no caller turning the lights off (gui/SurfaceDrawn.cs DrawMenu, SurfaceRenderer.cs Lift); the notification card takes the day only from the watcher's icon (TrayIcon.CardLook, NoticeCard's constructor) | `tests/test_host_look_scans.py` | twins |
+| Registration: shim.PLAN gains `ui.popup.menuwindow`, `ui.tray.tipplan`, `ui.popup.menuplan` | `tests/rustdiff/shim.py` | - |
+
+New mutation rules (`CAR_PLAN_MUTATE`, mutation checks only): rtlflags, rightflags, textdrop (the lines told), everyspeck,
+brushagain (the scene's cost), smoothing, corner_radius, halostill (`halo` at elapsed 0), halorows, slowdraw (35 ms before a
+tip draw), tipday (TipDay answering the day whatever the look), anchor, chipdrop, widen, halostate, alignflip, rtlflip,
+textshrink (plans), menuplace, menuplacefar, alpha/holes/vflip (pictures).
+
+**Rows moved to host (10)**: test_right_to_left, test_day_frame_cost, test_corners_by_design, test_day_wide_cards,
+test_tray_menu_no_glow, test_tray_tip_header_ink, test_tray_menu_drawn, test_mcpui_v065 (and test_tray_tipcard +14,
+test_popup_row_menu_drawn +6 still pending): **host 56, pending 28, python-only 1**, on_host 693 (642 before). The pending
+ceiling in tests/test_surface_ledger.py is left at 36 for the integration to lower.
+
+**Mutation checks** (`scratchpad/car-v0627-ui2-mut*.sh`, each rule alone over the tests it was meant to reach, through
+gui_lock.sh one module at a time; every added test fails at least one): test_right_to_left's flags test rtlflags 26,
+rightflags 21, textdrop 1; test_day_frame_cost everyspeck 10, brushagain 5; test_corners_by_design smoothing 22 (all four),
+corner_radius 14 (pixels and ink pass: the corner test is symmetric and reads alpha); test_tray_tipcard's band test
+halostill (halorows survives), the 30 ms test slowdraw, PlanTests text/drop/chipdrop/widen/halostate/alignflip/rtlflip,
+the anchor test anchor; test_day_wide_cards' High Contrast/Classic test tipday; test_tray_menu_no_glow alpha (2), ink (2);
+test_tray_tip_header_ink pixels (3), vflip (4); test_tray_menu_drawn menuplace, menuplacefar, textshrink, rtlflip, shift,
+drop, ink, alpha, holes (each of the 13 one or more); test_popup_row_menu_drawn menuplace, menuplacefar, rtlflip, noarrow;
+test_mcpui_v065 TileLiftTests shadow (mask survives). The two scan twins are not mutated (no gui/ edit is this seat's).
+
+**Checks** (`CODEX_AR_CORE=rust`, the plan proxy; no Rust, advanced or gui/ file changed, so the Rust gates are Integration
+13's): every module above through gui_lock.sh on the system Python (test_tray_tipcard, test_popup_row_menu_drawn,
+test_corners_by_design, test_day_wide_cards, test_right_to_left's popup and card classes, test_day_frame_cost: Ran 94 OK;
+test_tray_menu_drawn, test_popup_row_menu_drawn, test_tray_menu_no_glow: Ran 78 OK); test_surface_ledger +
+test_host_look_scans Ran 9 OK; `rediff_ui_tests.py --reference v0.6.26` (gui_lock.sh, detached; shim asserted): **429
+ledger tests on the host through the shim pass** (381 before), the ledger and the twins (test_host_seams and
+test_host_look_scans now among them) Ran 240 OK, exit 0; check_groundwork OK; privacy_scan clean.
+
+### For portfixb (gui/, not edited here) and later seats
+
+* `TipPlan.Anchor` differs from `tipplan.tip_anchor` at an empty box: the Python treats `()` as no box (falsy), the C#
+  an empty array as a box (it returns it, or reads past its end). No caller hands one (the icon passes
+  Shell_NotifyIconGetRect's rectangle or None); a `Length == 0 -> null` at the top of Anchor would match.
+* test_surface_parity / test_surface_render_retarget make `MenuRenderer()`/`TipRenderer()` as their reference side: under
+  `CODEX_AR_CORE=rust` those are now the C#'s too (as `popup.Renderer()` already was since S6.4f2). rediff_ui_tests never
+  runs them on the shim (rediff_host_surface.py runs them against the tag); a whole-suite shim run must leave them out.
+
+### What is left (28 pending rows), for the next UI seat
+
+* **69 tests pass on the shim, are routed and are in a UI class of their row, but no rule has been shown to fail them
+  yet** (sweep over every pending row's file, scratchpad `car-v0627-ui2-sweep.sh` + `-candidates.py` + `-killed.py`; the
+  list is `scratchpad/ui2sweep/candidates.txt`): test_popup_card_still 11, test_tray_popup 11, test_popup_row_menu_drawn 9
+  (SubmenuTests, now laid out by MenuPlan), test_tray_popup_depth 7, test_gui_v0623_days 5, test_gui_v0623_surfaces 5,
+  test_popup_opening_motion 5, test_tray_icon_motion 4, test_tray_popup_designs 4, test_tray_popup_v064 3, test_popup_access
+  2, test_glyph_coverage 1, test_motion_popup 1, test_notice_card 1. Only `drop` was run over the first five modules (none
+  failed: the machine was loaded by other seats and the GUI lock queued); the next step is the rest of the rule list over
+  them, per module through gui_lock.sh, each test taken with the rule it fails. S6.4f2/f3's survivors (tests comparing two
+  host pictures) are among them and need a rule that breaks one picture and not the other.
+* **Window parts on HostProbe.cs** (this seat's file; not reached): test_tray_tipcard CardStateTests 2 and
+  test_popup_row_menu_drawn ParityTests 1 + FallbackTests 3 and test_postpone_and_tiers' Windows-menu test - the rows'
+  `needs` name the exact steps (S6.3e's SurfaceScreen seams are all there; popup_steps' WindowsMenuReached stop and
+  tip_steps' OnScreen=false are what keep them off); test_tray_tip_messages 3 (MakeTipCard, the live card), test_tray_open_popup
+  OpensTests 6, test_popup_access TextSizeTests 2, test_motion_popup PopupPlanTests 2.
+* **Not routed at all**: test_settings_unreadable 3 and test_tray_cards AppWiringTests 8 (the watcher's adopted settings,
+  `app.App.refresh_settings`, and the cards' wiring: the Rust watcher's, not the plan proxy's), test_usage_surfaces 3, the
+  theme readers (kept Python's by S6.4f2's reason), test_screenshots 34 (the pictures' pass).
