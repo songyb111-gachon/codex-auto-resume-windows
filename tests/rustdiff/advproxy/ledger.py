@@ -187,6 +187,11 @@ GREEN = {
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
     # seat proxy5a (completion part 5, the engine families)
     "test_advanced_window_anchor.py": "proxy5a (window_anchor's asked world of proxy4a; the 'ready' file run)",
+    "test_advanced_tokens_reader.py": "proxy5a (codex.tokens rollouts/read/unchanged/file_key car-adv's, read's local clock asked, FILE_BYTES as patched)",
+    "test_advanced_usage_meter_skips.py": "proxy5a (a test's own UsageMeter car-adv's: its world asked of it, its Scoped's meter handle asked, a patched _read asked)",
+    "test_advanced_app_running_answers.py": "proxy5a (UsageMeter._running on the test's object: car-adv's meter made for it; opentarget.app_running is core's pairing)",
+    "test_advanced_meter_skip_wait.py": "proxy5a (UsageMeter car-adv's: SKIP_WAIT and the held backend's checks, its tick and errand over the pipe)",
+    "test_advanced_meter_engine_elsewhere.py": "proxy5a (UsageMeter car-adv's; inuse.saw/elsewhere through car-adv's registry, which the plug's served_elsewhere hands core)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -264,10 +269,6 @@ RUN_WAITS = {
     "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
                                          "engine.markerfree's channel with the cases of test_advanced_goal and "
                                          "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
-    # proxy4a2: engine.usage is THROUGH (its constants data); these drive the module's class by name
-    "test_advanced_usage_meter_skips.py": ("S7.2d", "makes `usage.UsageMeter(...)` itself and patches `usage.inuse` "
-                                           "and `UsageMeter._read`: the class's forwarder (with its world asked of "
-                                           "the test) waits - THROUGH does not make it car-adv's"),
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv
@@ -277,11 +278,6 @@ RUN_WAITS = {
     "test_advanced_usagestop_legacy_hold.py": ("integrated host", "patches an old version's whole UsageStop over the "
                                                "class: waits for the integrated host, never a reference-only class "
                                                "(owner Q3 (c))"),
-    "test_advanced_meter_skip_wait.py": ("S7.2d", "its MeterCase makes `usage.UsageMeter(paths)` itself (the reference's "
-                                         "class): both lanes pass, but its only calls are inuse.tell/forget's - a "
-                                         "hollow green until the class's forwarder"),
-    "test_advanced_meter_engine_elsewhere.py": ("S7.2d", "makes `usage.UsageMeter(paths)` itself (its pairing look "
-                                                "beside a plug the test made): the class's forwarder waits"),
     # proxy4a2's --run (bundled 3.14.10)
     "test_advanced_matrix_stop_reset.py": ("S7.3a", "its rust lane ran past 50 minutes (the reference lane's 17) and was "
                                            "stopped: not run to its end here; it also calls control.resets' add and "

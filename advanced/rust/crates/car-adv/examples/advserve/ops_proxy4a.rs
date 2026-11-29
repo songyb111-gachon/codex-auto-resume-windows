@@ -68,7 +68,7 @@ pub fn forget(session: i64) {
     drop(gone);
 }
 
-fn paths_for(home: &str) -> Result<Paths, Fault> {
+pub(crate) fn paths_for(home: &str) -> Result<Paths, Fault> {
     car_config::Paths::new(
         Some(home),
         home,
@@ -126,7 +126,7 @@ impl StandIn for AskStandIn {
     }
 }
 
-fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
+pub(crate) fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
     let asker = Arc::new(AskStandIn { session });
     let clock = asker.clone();
     let registry = Arc::new(Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?);

@@ -230,6 +230,9 @@ def _object(runtime, capability, code, number, method, arguments):
     try:
         if method == "__exit__":
             return found.__exit__(None, None, None)
+        if method == "compatible":
+            # seat proxy5a: the held backend's engine checks run again - the reference's `held[1]._compatible()`
+            return plain(found._compatible())
         if method in ("submit", "receive") and not _submits(found):
             # protocol.submitted's rule: a session with no `submit` (a test's) is called whole, now (seat proxy4b3)
             from .proxy4b3_worlds import called_whole

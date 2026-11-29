@@ -527,7 +527,7 @@ pub fn windows(rows: &[(Family, Row)]) -> Vec<Row> {
 
 /// The meter's rows (`scoped.meter.rows()`).
 pub fn meter_rows(scoped: &Scoped<'_>) -> crate::state::Result<Vec<(Family, Row)>> {
-    scoped.state.meter()
+    scoped.handle().meter_rows()
 }
 
 /// `credit_resets(scoped, rows)`: `{(bucket, minutes): when the newest reset credit of that window was answered}`;
@@ -892,6 +892,13 @@ impl UsageMeter {
         self.lock().look()
     }
 
+    /// **Test seam** (seat proxy5a; the product never calls it): the reference's `_running()` as a test calls it by
+    /// name (`UsageMeter._running(meter)`) - whether the Codex app runs now, the backend kept and the skip's why set as
+    /// a look sets them.
+    pub fn running_now(&self) -> bool {
+        self.lock().running()
+    }
+
     pub fn kept(&self) -> Kept {
         let inner = self.lock();
         Kept {
@@ -1001,11 +1008,10 @@ impl MeterInner {
         let Some(bound) = self.bound.clone() else {
             return Err(Raised::new("AttributeError"));
         };
-        if !bound
-            .with(|scoped| scoped.handle().is_on())
-            .unwrap_or(false)
-        {
-            return Ok(Value::Null);
+        match bound.with(|scoped| scoped.handle().meter_on()) {
+            Some(Ok(true)) => {}
+            Some(Err(error)) => return Err(raised(&error)),
+            _ => return Ok(Value::Null),
         }
         let now = bound.now();
         if !self.running() {
@@ -1043,14 +1049,10 @@ impl MeterInner {
                 && !eq(cell(&row, "warned_reset_at"), cell(&row, "reset_at"))
             {
                 let marked = bound.call(|scoped| {
-                    scoped.handle().meter_writer()?;
-                    scoped.state.mark_meter(
+                    scoped.handle().meter_mark(
                         cell(&row, "bucket"),
                         minutes,
                         cell(&row, "reset_at"),
-                        &Value::Null,
-                        &Value::Bool(false),
-                        &Value::Null,
                     )
                 })?;
                 if marked {

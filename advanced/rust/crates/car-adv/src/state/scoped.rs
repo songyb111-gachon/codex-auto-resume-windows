@@ -435,8 +435,55 @@ impl Handle<'_> {
     }
 
     // ---------------------------------------------------------------- MeterHandle
-    /// `meter.save(windows)`: only the meter writes a reading, only while on.
+    /// `meter.on()`: the handle's `on`; a test's own `Scoped` is asked its `meter.on()` (test seam, [`standin`]).
+    pub fn meter_on(&self) -> Result<bool> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            return Ok(standin::truth(standin.call("meter.on", Vec::new())?));
+        }
+        Ok(self.is_on())
+    }
+
+    /// `meter.rows()`: {(bucket, minutes): row}, as pairs; a test's own `Scoped` is asked its `meter.rows()` (test
+    /// seam, [`standin`]: a dict whose keys are not text crosses as `{"__pairs__": [[key, row], ...]}`).
+    pub fn meter_rows(&self) -> Result<Vec<((Value, Value), Row)>> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            return standin::keyed_rows(standin.call("meter.rows", Vec::new())?);
+        }
+        self.state.meter()
+    }
+
+    /// `meter.mark(bucket, minutes, warned_reset_at=...)`: whether a row was marked; only while the meter or the pause
+    /// writes. A test's own `Scoped` is asked its `meter.mark(...)` (test seam, [`standin`]).
+    pub fn meter_mark(
+        &self,
+        bucket: &Value,
+        minutes: &Value,
+        warned_reset_at: &Value,
+    ) -> Result<bool> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            return Ok(standin::truth(standin.call(
+                "meter.mark",
+                vec![bucket.clone(), minutes.clone(), warned_reset_at.clone()],
+            )?));
+        }
+        self.meter_writer()?;
+        self.state.mark_meter(
+            bucket,
+            minutes,
+            warned_reset_at,
+            &Value::Null,
+            &Value::Bool(false),
+            &Value::Null,
+        )
+    }
+
+    /// `meter.save(windows)`: only the meter writes a reading, only while on. A test's own `Scoped` is asked its
+    /// `meter.save(windows)` (test seam, [`standin`]): what it answers is not a count, so 0.
     pub fn meter_save(&self, windows: &Value) -> Result<i64> {
+        if let Some(standin) = self.state.standin.as_deref() {
+            standin.call("meter.save", vec![windows.clone()])?;
+            return Ok(0);
+        }
         self.meter_writer()?;
         if !self.mine(super::meter::METER) {
             return Err(Error::state("only the meter writes a reading"));

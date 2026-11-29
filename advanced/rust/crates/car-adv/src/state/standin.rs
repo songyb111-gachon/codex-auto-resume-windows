@@ -67,3 +67,33 @@ pub fn whole(found: Value) -> Result<i64> {
         _ => Err(raised("TypeError")),
     }
 }
+
+/// A dict keyed by tuples (`meter.rows()`: {(bucket, minutes): row}) as it crosses: `{"__pairs__": [[key, row], ...]}`,
+/// or `{}` where it is empty; each key a pair.
+pub fn keyed_rows(found: Value) -> Result<Vec<((Value, Value), Row)>> {
+    let Value::Object(map) = found else {
+        return Err(raised("AttributeError"));
+    };
+    let Some(pairs) = map.get("__pairs__") else {
+        return if map.is_empty() {
+            Ok(Vec::new())
+        } else {
+            Err(raised("TypeError"))
+        };
+    };
+    let Value::Array(pairs) = pairs else {
+        return Err(raised("TypeError"));
+    };
+    pairs
+        .iter()
+        .map(|pair| match pair {
+            Value::Array(two) => match (two.first(), two.get(1)) {
+                (Some(Value::Array(key)), Some(Value::Object(row))) if key.len() == 2 => {
+                    Ok(((key[0].clone(), key[1].clone()), row.clone()))
+                }
+                _ => Err(raised("TypeError")),
+            },
+            _ => Err(raised("TypeError")),
+        })
+        .collect()
+}
