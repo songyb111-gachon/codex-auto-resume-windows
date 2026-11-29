@@ -6470,7 +6470,7 @@ python -X utf8 rust/tools/check_groundwork.py        rc=0
 bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
 privacy_scan.py on every file added                  clean
-rediff_advproxy.py --reference v0.6.26 --build       @REDIFF@
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 112 of 112; every GREEN file green
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
