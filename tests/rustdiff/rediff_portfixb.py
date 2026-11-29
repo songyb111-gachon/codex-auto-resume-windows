@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -30,6 +31,8 @@ DIFFS = ("WindowsPreferredDiff", "ResolveRaisesDiff", "DeepDocumentOnTheHookThre
 GUARDS = ("test_rust_deep_threads", "test_rust_windows_languages")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 GUI_LOCK = ROOT.parent / "plans" / "proof" / "gui_lock.sh"
+# Git's bash by PATH: a bare "bash" is looked up in System32 first by CreateProcess, and that one is WSL's.
+BASH = shutil.which("bash")
 
 
 def run(command, cwd=ROOT, env=None) -> int:
@@ -64,7 +67,7 @@ def main(argv=None) -> int:
     environment["PYTHONPATH"] = os.pathsep.join((str(ROOT / "src"), str(ROOT / "tests")))
     results["guards"] = run([sys.executable, "-X", "utf8", "-m", "unittest", *GUARDS], env=environment)
     host = [sys.executable, "-X", "utf8", "-m", "unittest", "test_host_shell"]
-    results["host"] = run(["bash", str(GUI_LOCK)] + host if GUI_LOCK.is_file() else host, env=environment)
+    results["host"] = run([BASH, GUI_LOCK.as_posix()] + host if GUI_LOCK.is_file() and BASH else host, env=environment)
     results["launcher"] = run(["cargo", "test", "--locked", "-p", "car-bin", "--test", "table"], cwd=ROOT / "rust",
                               env=environment)
     results["watcher api"] = run(["cargo", "test", "--locked", "-p", "car-watcher", "--test", "watcher_api"],
