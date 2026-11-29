@@ -100,6 +100,7 @@ class Pipe:
         self.lock, self.process, self.next_session, self.next_id, self.depth = threading.RLock(), None, 0, 0, 0
         self.sessions = weakref.WeakValueDictionary()
         self.gone = []
+        self.last = {}
         # Every call made, by its kind: what the ledger reads to tell a file that reached car-adv from one that did not
         # (CODEX_AR_ADVPROXY_COUNT names a file each process appends its counts to as it ends).
         self.counts = {}
@@ -154,8 +155,13 @@ class Pipe:
                 if hooks:
                     fields = dict(fields, patched=hooks)
                 fields = __import__(__package__ + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
+                # seat proxy5a: the module values a test sets that car-adv reads (codex.headless' timing and
+                # EMPTY_REFUSED), on every request; what car-adv set of them is put back from the reply
+                synced = __import__(__package__ + ".proxy5a_headless", fromlist=["x"])
+                fields = synced.with_module_values(fields, self.depth)
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
+                synced.from_reply(self.last)
             finally:
                 self.depth -= 1
         if "raised" in reply:
@@ -168,6 +174,7 @@ class Pipe:
         while True:
             line = self.read()
             if "reply" in line:
+                self.last = line
                 return line["reply"]
             owner = self.sessions.get(line.get("session"))
             try:

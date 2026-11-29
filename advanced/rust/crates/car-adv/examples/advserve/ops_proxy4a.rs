@@ -191,7 +191,7 @@ fn nth(args: &[Value], index: usize) -> Value {
     args.get(index).cloned().unwrap_or(Value::Null)
 }
 
-fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
+pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
         "admission" => code.admission(&nth(args, 0)).map(said).map_err(raised),
         "gate" => code

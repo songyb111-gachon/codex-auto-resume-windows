@@ -11,8 +11,10 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use car_adv::capabilities::{Code, Said};
+use car_adv::codex::headless::{self, Ended, Follower, HeadlessRun, Shown};
 use car_adv::codex::tokens;
 use car_adv::engine::usage::UsageMeter;
+use car_adv::vocabulary::{ClosedWord, RunEnd};
 use car_codex::system::PolicyOs;
 use car_machine::json::{Int, Map, Value};
 use car_machine::localclock::{LocalClock, Tm};
@@ -83,6 +85,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         Some(("tokens", name)) => tokens_call(name, &args, line),
         Some(("meter", name)) => meter_call(name, line),
         Some(("inuse", name)) => inuse_call(name, &args),
+        Some(("follower", name)) => follower_call(name, line),
+        Some(("route", name)) => route_call(name, line),
+        Some(("runcode", name)) => runcode_call(name, line),
         _ => Err(Fault::new("AttributeError", "advproxy: no such p5a method")),
     }
 }
@@ -287,6 +292,12 @@ fn with_meter<R>(session: i64, act: impl FnOnce(&mut UsageMeter) -> R) -> Result
 pub fn forget(session: i64) {
     let gone = METERS.with(|meters| meters.borrow_mut().remove(&session));
     drop(gone);
+    let gone = ROUTES.with(|routes| routes.borrow_mut().remove(&session));
+    drop(gone);
+    let gone = FOLLOWERS.with(|followers| followers.borrow_mut().remove(&session));
+    drop(gone);
+    let gone = RUNCODES.with(|codes| codes.borrow_mut().remove(&session));
+    drop(gone);
 }
 
 fn meter_call(name: &str, line: &Value) -> Result<Value, Fault> {
@@ -411,6 +422,533 @@ fn inuse_call(name: &str, args: &[Value]) -> Result<Value, Fault> {
         _ => Err(Fault::new(
             "AttributeError",
             "advproxy: no such inuse method",
+        )),
+    }
+}
+
+// ------------------------------------------------------------------ codex.headless: Follower, HeadlessRun, stop_all
+
+thread_local! {
+    static FOLLOWERS: RefCell<HashMap<i64, Arc<Follower>>> = RefCell::new(HashMap::new());
+    static ROUTES: RefCell<HashMap<i64, HeadlessRun>> = RefCell::new(HashMap::new());
+}
+
+/// Set once as advserve starts: `stop_all`'s waits on the main thread answer the follower thread's asks
+/// (wire.rs `serve_workers`) before each sleep.
+pub fn install() {
+    headless::set_waiter(|duration| {
+        crate::wire::serve_workers();
+        std::thread::sleep(duration);
+    });
+}
+
+/// What every request of the test carries while codex.headless is loaded (advproxy pipe.py, proxy5a_headless.py):
+/// the reference module's INTERRUPT_SECONDS and APP_LOOK_SECONDS and EMPTY_REFUSED as the test has them
+/// (`"headless": {"interrupt", "app_look", "empty_refused"}`) - car-adv reads them where the reference reads its
+/// module's; what car-adv set of EMPTY_REFUSED goes back on the reply (`empty_refused`).
+pub fn module_values(line: &Value) {
+    let set = field(line, "headless");
+    if matches!(set, Value::Null) {
+        return;
+    }
+    let seconds = |name: &str| number(field(set, name)).ok();
+    headless::set_timing(seconds("interrupt"), seconds("app_look"));
+    if let Value::Bool(refused) = field(set, "empty_refused") {
+        headless::EMPTY_REFUSED.store(*refused, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// car-adv's EMPTY_REFUSED as a reply carries it back.
+pub fn empty_refused() -> bool {
+    headless::EMPTY_REFUSED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// This process's monotonic clock in seconds, as the reference's `time.monotonic` (its zero is its own).
+fn monotonic() -> f64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_secs_f64()
+}
+
+fn follower_of(line: &Value, name: &str) -> Result<Arc<Follower>, Fault> {
+    match field(line, name) {
+        Value::Null => Ok(headless::follower().clone()),
+        Value::Int(number) => {
+            let id = number.as_i64().unwrap_or(0);
+            FOLLOWERS
+                .with(|followers| followers.borrow().get(&id).cloned())
+                .ok_or_else(|| Fault::new("RuntimeError", "advproxy: no such follower"))
+        }
+        _ => Err(Fault::class("TypeError")),
+    }
+}
+
+/// The follower a forwarder's session holds, by its number (for a run kind's world: `code.follower`).
+pub fn follower_by(session: i64) -> Option<Arc<Follower>> {
+    FOLLOWERS.with(|followers| followers.borrow().get(&session).cloned())
+}
+
+fn run_end(word_of: &Value) -> Result<RunEnd, Fault> {
+    word(word_of)
+        .and_then(car_adv::vocabulary::parse::<RunEnd>)
+        .ok_or_else(|| Fault::class("ValueError"))
+}
+
+fn shown_out(shown: &Shown) -> Value {
+    let mut map = Map::new();
+    map.insert("key".into(), shown.key.clone());
+    map.insert("capability".into(), text(&shown.capability));
+    map.insert("thread_id".into(), shown.thread_id.clone());
+    map.insert("started_at".into(), Value::Float(shown.started_at));
+    map.insert("ends_by".into(), Value::Float(shown.ends_by));
+    Value::Object(map)
+}
+
+fn ended_out(ended: &Ended) -> Value {
+    let mut map = Map::new();
+    map.insert("key".into(), ended.key.clone());
+    map.insert("capability".into(), text(&ended.capability));
+    map.insert("end".into(), text(ended.end.word()));
+    map.insert(
+        "model_restored".into(),
+        ended.model_restored.map_or(Value::Null, Value::Bool),
+    );
+    Value::Object(map)
+}
+
+fn follower_call(name: &str, line: &Value) -> Result<Value, Fault> {
+    let session = session_of(line);
+    if name == "new" {
+        let poll = number(field(line, "poll"))?;
+        let made = Follower::new(Arc::new(monotonic), poll);
+        FOLLOWERS.with(|followers| followers.borrow_mut().insert(session, made));
+        return Ok(Value::Null);
+    }
+    let follower = follower_of(line, "follower")?;
+    match name {
+        "live" => Ok(follower.live().as_ref().map_or(Value::Null, shown_out)),
+        "stop" => {
+            let key = field(line, "key");
+            let has_key = !matches!(key, Value::Null);
+            Ok(Value::Bool(follower.stop(
+                has_key.then_some(key),
+                run_end(field(line, "reason"))?,
+            )))
+        }
+        "told" => {
+            follower.told(
+                field(line, "key").clone(),
+                &string(field(line, "capability"))?,
+                run_end(field(line, "end"))?,
+                match field(line, "model_restored") {
+                    Value::Null => None,
+                    other => Some(car_machine::pyval::truthy(other)),
+                },
+            );
+            Ok(Value::Null)
+        }
+        "drain" => Ok(Value::Array(
+            follower
+                .drain(&string(field(line, "capability"))?)
+                .iter()
+                .map(ended_out)
+                .collect(),
+        )),
+        // `follower._run = {"stop": ..., "shown": {...}}` (or None), as a test sets it
+        "set_run" => {
+            let run = field(line, "run");
+            if matches!(run, Value::Null) {
+                follower.set_live(None);
+                return Ok(Value::Null);
+            }
+            let stop = match field(run, "stop") {
+                Value::Null => None,
+                other => Some(run_end(other)?),
+            };
+            let shown = field(run, "shown");
+            let seconds = |name: &str| number(field(shown, name)).unwrap_or(0.0);
+            follower.set_live(Some((
+                stop,
+                Shown {
+                    key: field(shown, "key").clone(),
+                    capability: word(field(shown, "capability"))
+                        .unwrap_or_default()
+                        .to_owned(),
+                    thread_id: field(shown, "thread_id").clone(),
+                    started_at: seconds("started_at"),
+                    ends_by: seconds("ends_by"),
+                },
+            )));
+            Ok(Value::Null)
+        }
+        "stop_all" => {
+            headless::stop_all(&follower, number(field(line, "seconds"))?);
+            Ok(Value::Null)
+        }
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such follower method",
+        )),
+    }
+}
+
+/// `{"ask": "world", "session", "capability": "headless_route", "seam", "args"}` of a route's forwarder.
+fn route_ask(
+    session: i64,
+    seam: &str,
+    args: Vec<Value>,
+) -> Result<Value, car_adv::capabilities::Raised> {
+    wire::ask(
+        "world",
+        vec![
+            ("session", int(session)),
+            ("capability", text("headless_route")),
+            ("seam", text(seam)),
+            ("args", Value::Array(args)),
+        ],
+    )
+}
+
+fn route_look(session: i64, name: &'static str) -> impl FnMut() -> Result<Value, ()> + Send {
+    move || route_ask(session, "route_look", vec![text(name)]).map_err(|_| ())
+}
+
+/// The route's `app_running` and `owe` as the test has them set (on the route made, and again at each resume: a test
+/// sets `route.owe = owe` after making it): each asked of the forwarder when car-adv calls it.
+fn looks(route: &mut HeadlessRun, session: i64, line: &Value) {
+    route.app_running = matches!(field(line, "app_running"), Value::Bool(true)).then(|| {
+        Box::new(move || Box::new(route_look(session, "app_running")) as headless::AppLook)
+            as Box<dyn FnMut() -> headless::AppLook + Send>
+    });
+    route.owe = matches!(field(line, "owe"), Value::Bool(true)).then(|| {
+        Box::new(move |thread: &Value, model: &str, seconds: f64| {
+            route_ask(
+                session,
+                "route_look",
+                vec![
+                    text("owe"),
+                    thread.clone(),
+                    text(model),
+                    Value::Float(seconds),
+                ],
+            )
+            .map_err(|_| ())
+        }) as headless::Owe
+    });
+}
+
+fn mode_of(value: &Value) -> Result<&'static str, Fault> {
+    match word(value) {
+        Some(headless::TURN) => Ok(headless::TURN),
+        Some(headless::COMPACT) => Ok(headless::COMPACT),
+        Some(headless::FALLBACK) => Ok(headless::FALLBACK),
+        _ => Err(Fault::new(
+            "ValueError",
+            "advproxy: a mode of the test's own",
+        )),
+    }
+}
+
+fn with_route<R>(session: i64, act: impl FnOnce(&mut HeadlessRun) -> R) -> Result<R, Fault> {
+    ROUTES.with(|routes| {
+        routes
+            .borrow_mut()
+            .get_mut(&session)
+            .map(act)
+            .ok_or_else(|| Fault::new("RuntimeError", "advproxy: no such route"))
+    })
+}
+
+fn route_call(name: &str, line: &Value) -> Result<Value, Fault> {
+    let session = session_of(line);
+    match name {
+        // `HeadlessRun(capability, key=, session=, follower=, seconds=, mode=, model=, app_running=, owe=)`: its
+        // session opened by the test's factory, asked back (`route_open`), each call of it asked of what it made
+        "new" => {
+            let capability = string(field(line, "capability"))?;
+            let opener: headless::Opener = Box::new(move |asking: &str| {
+                let found = crate::worlds::session_of_answer(route_ask(
+                    session,
+                    "route_open",
+                    vec![text(asking)],
+                ))
+                .map_err(|_| ())?;
+                Ok(crate::worlds::channel_of(session, "headless_route", &found))
+            });
+            let mut route = HeadlessRun::new(
+                &capability,
+                field(line, "key").clone(),
+                opener,
+                follower_of(line, "follower")?,
+            );
+            route.seconds = number(field(line, "seconds"))?;
+            route.mode = mode_of(field(line, "mode"))?;
+            route.model = word(field(line, "model")).map(str::to_owned);
+            looks(&mut route, session, line);
+            ROUTES.with(|routes| routes.borrow_mut().insert(session, route));
+            Ok(Value::Null)
+        }
+        "resume" => {
+            let mut still = route_look(session, "still_unloaded");
+            let asks_still = matches!(field(line, "still_unloaded"), Value::Bool(true));
+            let answer = with_route(session, |route| {
+                looks(route, session, line);
+                route.resume(
+                    field(line, "thread_id"),
+                    None,
+                    asks_still.then_some(&mut still as &mut dyn FnMut() -> Result<Value, ()>),
+                    field(line, "words"),
+                    field(line, "client_id"),
+                )
+            })?;
+            Ok(Value::Object(answer))
+        }
+        "attr" => with_route(session, |route| match word(field(line, "name")) {
+            Some("refused") => Ok(route.refused.map_or(Value::Null, |end| text(end.word()))),
+            Some("on_default") => Ok(route.on_default.clone().unwrap_or(Value::Null)),
+            Some("model") => Ok(route.model.as_deref().map_or(Value::Null, text)),
+            Some("mode") => Ok(text(route.mode)),
+            Some("seconds") => Ok(Value::Float(route.seconds)),
+            Some("capability") => Ok(text(&route.capability)),
+            Some("key") => Ok(route.key.clone()),
+            _ => Err(Fault::class("AttributeError")),
+        })?,
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such route method",
+        )),
+    }
+}
+
+// ------------------------------------------------------------------ the run kinds' world (headless_run, compact_continue,
+// model_fallback), asked of the test: the runtime's code (worlds.rs `make`) and a code a test makes itself
+
+/// `{"ask": "world", "session", "capability", "seam", "args"}` of `session`'s world for `capability`.
+fn world_ask(
+    session: i64,
+    capability: &str,
+    seam: &str,
+    args: Vec<Value>,
+) -> Result<Value, car_adv::capabilities::Raised> {
+    wire::ask(
+        "world",
+        vec![
+            ("session", int(session)),
+            ("capability", text(capability)),
+            ("seam", text(seam)),
+            ("args", Value::Array(args)),
+        ],
+    )
+}
+
+/// The code's `follower` as the test set it (a Follower of advproxy's: its session), else the process's own.
+struct AskFollows {
+    session: i64,
+    capability: String,
+}
+
+impl AskFollows {
+    fn held(&self) -> Arc<Follower> {
+        match world_ask(self.session, &self.capability, "run_follower", Vec::new()) {
+            Ok(Value::Int(number)) => number
+                .as_i64()
+                .and_then(follower_by)
+                .unwrap_or_else(|| headless::follower().clone()),
+            _ => headless::follower().clone(),
+        }
+    }
+}
+
+impl car_adv::engine::headless::Follows for AskFollows {
+    fn live(&self) -> Option<Shown> {
+        self.held().live()
+    }
+    fn stop(&self, key: Option<&Value>, reason: RunEnd) -> bool {
+        self.held().stop(key, reason)
+    }
+    fn drain(&self, capability: &str) -> Vec<Ended> {
+        self.held().drain(capability)
+    }
+    fn follower(&self) -> Arc<Follower> {
+        self.held()
+    }
+}
+
+/// The code's `_turns` (the test's reader), else `Turns(inuse.home(paths))` of the code's own module, as the reference
+/// reads them: asked.
+struct AskTurns {
+    session: i64,
+    capability: String,
+}
+
+impl car_adv::engine::headless::TurnsReader for AskTurns {
+    fn latest(
+        &self,
+        thread_id: &Value,
+    ) -> Result<Option<car_adv::codex::turns::Turn>, car_adv::engine::headless::Unreadable> {
+        match world_ask(
+            self.session,
+            &self.capability,
+            "run_latest",
+            vec![thread_id.clone()],
+        ) {
+            Ok(Value::Null) => Ok(None),
+            Ok(found) => Ok(Some(crate::worlds::turn_of(&found))),
+            Err(_) => Err(car_adv::engine::headless::Unreadable),
+        }
+    }
+    fn turn_code(
+        &self,
+        thread_id: &Value,
+        turn_id: &Value,
+    ) -> Result<Value, car_adv::engine::headless::Unreadable> {
+        world_ask(
+            self.session,
+            &self.capability,
+            "run_turn_code",
+            vec![thread_id.clone(), turn_id.clone()],
+        )
+        .map_err(|_| car_adv::engine::headless::Unreadable)
+    }
+}
+
+thread_local! {
+    /// What the last route a run kind made was made with (its `on_route`): mode, seconds, model, capability, key.
+    static MADE_ROUTE: RefCell<Option<Value>> = const { RefCell::new(None) };
+}
+
+/// The run kinds' world for `capability`, every seam asked of `session` (advproxy proxy5a_worlds.py): its session
+/// opened by the code's `_open` (none set: no session - the reference's live one is never opened here), its follower,
+/// its app look (`_app`), its turns (`_turns`), its unheld look (`_unheld`).
+pub fn run_world(session: i64, capability: &str) -> car_adv::engine::headless::RunWorld {
+    let named = capability.to_owned();
+    let open_named = named.clone();
+    let app_named = named.clone();
+    let unheld_named = named.clone();
+    car_adv::engine::headless::RunWorld {
+        open: Arc::new(std::sync::Mutex::new(Box::new(move |asking: &str| {
+            let found = crate::worlds::session_of_answer(world_ask(
+                session,
+                &open_named,
+                "run_open",
+                vec![text(asking)],
+            ))
+            .map_err(|_| ())?;
+            Ok(crate::worlds::channel_of(session, &open_named, &found))
+        }))),
+        follows: Arc::new(AskFollows {
+            session,
+            capability: named.clone(),
+        }),
+        app_running: Arc::new(move || -> headless::AppLook {
+            let named = app_named.clone();
+            Box::new(move || world_ask(session, &named, "run_app", Vec::new()).map_err(|_| ()))
+        }),
+        turns: Arc::new(AskTurns {
+            session,
+            capability: named,
+        }),
+        unheld_now: Arc::new(move |thread: &Value| {
+            world_ask(session, &unheld_named, "run_unheld", vec![thread.clone()]).map_err(|_| ())
+        }),
+        on_route: Some(Arc::new(|route: &HeadlessRun| {
+            let mut map = Map::new();
+            map.insert("mode".into(), text(route.mode));
+            map.insert("seconds".into(), Value::Float(route.seconds));
+            map.insert(
+                "model".into(),
+                route.model.as_deref().map_or(Value::Null, text),
+            );
+            map.insert("capability".into(), text(&route.capability));
+            map.insert("key".into(), route.key.clone());
+            MADE_ROUTE.with(|made| *made.borrow_mut() = Some(Value::Object(map)));
+        })),
+    }
+}
+
+thread_local! {
+    static RUNCODES: RefCell<HashMap<i64, Box<dyn Code>>> = RefCell::new(HashMap::new());
+    static RUNROUTES: RefCell<HashMap<i64, Box<dyn car_policy::plug::Route>>> = RefCell::new(HashMap::new());
+}
+
+fn runcode_call(name: &str, line: &Value) -> Result<Value, Fault> {
+    let session = session_of(line);
+    let capability = string(field(line, "capability"))?;
+    match name {
+        // a run kind's code a test made itself (`HeadlessRunCode(None, follower=...)`, `CompactContinue(None, turns=...,
+        // session=..., follower=..., app_running=...)`, `ModelFallback(...)`, `SilentContinuation(None)`): car-adv's,
+        // its world asked of the forwarder
+        "new" => {
+            let home = word(field(line, "home"))
+                .map(str::to_owned)
+                .unwrap_or_else(nowhere);
+            let paths = crate::ops_proxy4a::paths_for(&home)?;
+            let world = run_world(session, &capability);
+            let made = match capability.as_str() {
+                "headless_run" => car_adv::engine::headless::make_with(&paths, world),
+                "compact_continue" => car_adv::engine::compact::make_with(&paths, world),
+                "model_fallback" => car_adv::engine::fallback::make_with(&paths, world),
+                "silent_continuation" => car_adv::engine::silent::make(&paths),
+                _ => None,
+            }
+            .ok_or_else(|| Fault::new("TypeError", "advproxy: this run kind is not made here"))?;
+            RUNCODES.with(|codes| codes.borrow_mut().insert(session, made));
+            Ok(Value::Null)
+        }
+        "bind" => {
+            let binding = crate::ops_proxy4a::standin_binding(session, &capability)?;
+            RUNCODES.with(|codes| {
+                let mut codes = codes.borrow_mut();
+                let code = codes
+                    .get_mut(&session)
+                    .ok_or_else(|| Fault::class("RuntimeError"))?;
+                match code.bind(binding) {
+                    Some(Err(raised)) => Err(Fault::class(&raised.class)),
+                    _ => Ok(Value::Null),
+                }
+            })
+        }
+        "hook" => {
+            let hook = string(field(line, "hook"))?;
+            let args = list(field(line, "args"));
+            let taken = RUNCODES.with(|codes| codes.borrow_mut().remove(&session));
+            let Some(mut code) = taken else {
+                return Err(Fault::class("RuntimeError"));
+            };
+            // the code is out of the table while its hook runs: an ask it makes may make another request here
+            let found = if hook == "unloaded" {
+                MADE_ROUTE.with(|made| *made.borrow_mut() = None);
+                match code.unloaded(&arg(&args, 0)) {
+                    Ok(Said::Route(route)) => {
+                        let number = RUNROUTES.with(|routes| {
+                            let mut routes = routes.borrow_mut();
+                            let number = routes.len() as i64 + 1;
+                            routes.insert(number, route);
+                            number
+                        });
+                        let mut answer = match MADE_ROUTE.with(|made| made.borrow_mut().take()) {
+                            Some(Value::Object(map)) => map,
+                            _ => Map::new(),
+                        };
+                        answer.insert("route".into(), Value::from(number));
+                        Ok(Value::Object(answer))
+                    }
+                    Ok(Said::Defer) => Ok(one("defer", Value::Bool(true))),
+                    Ok(Said::Word(word)) => Ok(one("word", text(word.as_str()))),
+                    Ok(_) => Ok(one("value", Value::Null)),
+                    Err(raised) => Err(Fault::class(&raised.class)),
+                }
+            } else {
+                crate::ops_proxy4a::hook(code.as_mut(), &hook, &args)
+            };
+            RUNCODES.with(|codes| codes.borrow_mut().insert(session, code));
+            found
+        }
+        _ => Err(Fault::new(
+            "AttributeError",
+            "advproxy: no such run code method",
         )),
     }
 }

@@ -206,6 +206,9 @@ fn main() {
     ops_proxy4b2::install();
     ops_proxy4b3::install();
     ops_proxy4b4::install();
+    // seat proxy5a: asks made on car-adv's own threads (the headless follower's) go through this one
+    wire::mark_main();
+    ops_proxy5a::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -219,6 +222,8 @@ pub fn handle(line: &Value) -> Value {
     let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
     build_of(line);
     hooked::set(line);
+    wire::serve_workers();
+    ops_proxy5a::module_values(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
@@ -243,7 +248,12 @@ pub fn handle(line: &Value) -> Value {
             ])
         }
     };
-    object([("id", id), ("reply", reply)])
+    wire::serve_workers();
+    object([
+        ("id", id),
+        ("reply", reply),
+        ("empty_refused", Value::Bool(ops_proxy5a::empty_refused())),
+    ])
 }
 
 /// "A build of version N" (car-adv `state::builds`): the reference's `session.SCHEMA_VERSION`, `session.TABLES` and the

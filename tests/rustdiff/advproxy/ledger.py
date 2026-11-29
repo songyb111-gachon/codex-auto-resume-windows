@@ -192,6 +192,7 @@ GREEN = {
     "test_advanced_app_running_answers.py": "proxy5a (UsageMeter._running on the test's object: car-adv's meter made for it; opentarget.app_running is core's pairing)",
     "test_advanced_meter_skip_wait.py": "proxy5a (UsageMeter car-adv's: SKIP_WAIT and the held backend's checks, its tick and errand over the pipe)",
     "test_advanced_meter_engine_elsewhere.py": "proxy5a (UsageMeter car-adv's; inuse.saw/elsewhere through car-adv's registry, which the plug's served_elsewhere hands core)",
+    "test_advanced_headless.py": "proxy5a (codex.headless Follower, HeadlessRun, stop_all car-adv's; the test's sessions asked, the follower thread's asks answered at the test's next request)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
