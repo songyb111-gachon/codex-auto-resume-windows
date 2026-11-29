@@ -191,6 +191,10 @@ GREEN = {
     "test_advanced_autoswitch_swap.py": "proxy5c (swap.read_profile, switch, recover over an asked World: the test's patched _inventory, _clock, _sleep; its session_for, restart with `between` crossing back, read_real)",
     "test_advanced_autoswitch_unknown_read.py": "proxy5c (swap.switch/recover, account.parse car-adv's)",
     "test_advanced_autoswitch_delete_pending.py": "proxy5c (Profiles.delete_all's put-back through swap.unwind; the test's patched _app_running and _PRIVATE; the card's delete the reference's over the test's own store)",
+    "test_advanced_autoswitch_ceiling_unread.py": "proxy5c (engine.autoswitch.AutoSwitch car-adv's: its store, hands and Scoped asked of the test's object)",
+    "test_advanced_autoswitch_quiet_wait.py": "proxy5c (AutoSwitch car-adv's, the test's `_restart` and `_read_real` set after it was made, asked at each use; codex.restart forwarded)",
+    "test_advanced_autoswitch_verified_later.py": "proxy5c (AutoSwitch car-adv's; control.autoswitch._in_use car-adv's; engine.usage's changed_at over the forwarded Profiles)",
+    "test_advanced_page_account_meters.py": "proxy5c (the card's meters words over profiles.Profiles car-adv's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

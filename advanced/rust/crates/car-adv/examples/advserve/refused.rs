@@ -55,10 +55,13 @@ pub const ASKED: &[&str] = &[
     // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
+    // seat proxy5c: the account read, the salt's Credential Manager, core's hold and the switch's record asked of the
+    // test (`code._read`, `_secrets`, `_hold`, `_ours`; ops_proxy5c.rs `account_world`): none of its own refuses
+    "account_switch",
 ];
 
 /// The codes made here with hands that refuse.
-pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
+pub const REFUSED: &[&str] = &["account_auto_switch"];
 
 /// The codes car-adv's own `make` makes here, each `make` read: no session (`no_session`, the `bare` worlds, a refusing
 /// opener), pure rules over the test's state, the told pair of the scratch home, or no code at all.

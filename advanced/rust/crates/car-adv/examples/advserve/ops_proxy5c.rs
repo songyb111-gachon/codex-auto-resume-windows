@@ -531,7 +531,7 @@ impl CodexSession for AskSession {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, AuthFault> {
         ask(
             self.session,
-            "call",
+            "session_call",
             vec![
                 ("number", self.number.clone()),
                 ("method", text(method)),
@@ -544,7 +544,7 @@ impl CodexSession for AskSession {
 
 impl Drop for AskSession {
     fn drop(&mut self) {
-        let _ = ask(self.session, "exit", vec![("number", self.number.clone())]);
+        let _ = ask(self.session, "session_exit", vec![("number", self.number.clone())]);
     }
 }
 
@@ -555,7 +555,7 @@ impl Opener for AskOpener {
         }
         let number = ask(
             self.session,
-            "open",
+            "session_open",
             vec![("home", home.map_or(Value::Null, path_text))],
         )
         .map_err(auth)?;
@@ -1120,6 +1120,390 @@ fn autoswitch_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, 
     }
 }
 
+// ------------------------------------------------------------------ codex/restart.py: restart and busy, asked
+
+/// A `Hands` the test handed `restart(paths, hands=...)`, asked of the call's asker by its method's name.
+struct AskHands {
+    session: i64,
+}
+
+impl AskHands {
+    fn ask(&self, name: &str, fields: Vec<(&str, Value)>) -> Result<Value, AuthFault> {
+        ask(self.session, name, fields).map_err(auth)
+    }
+}
+
+impl car_adv::codex::restart::Hands for AskHands {
+    fn system(&self) -> &dyn car_codex::system::System {
+        &Quiet
+    }
+    fn inventory(&self) -> Result<Vec<Value>, AuthFault> {
+        self.ask("hands_inventory", vec![]).map(|found| list(&found))
+    }
+    fn created(&self, pid: &Value) -> Result<Value, AuthFault> {
+        self.ask("hands_created", vec![("pid", pid.clone())])
+    }
+    fn ask_close(&self, pid: &Value, created: &Value) -> Result<Value, AuthFault> {
+        self.ask(
+            "hands_ask_close",
+            vec![("pid", pid.clone()), ("created", created.clone())],
+        )
+    }
+    fn end_process(&self, pid: &Value, created: &Value) -> Result<Value, AuthFault> {
+        self.ask(
+            "hands_end_process",
+            vec![("pid", pid.clone()), ("created", created.clone())],
+        )
+    }
+    fn newest_conversation(&self) -> Result<Value, AuthFault> {
+        self.ask("hands_newest_conversation", vec![])
+    }
+    fn open(&self, link: &str) -> Result<Value, AuthFault> {
+        self.ask("hands_open", vec![("link", text(link))])
+    }
+    fn read(&self) -> Result<Value, AuthFault> {
+        self.ask("hands_read", vec![])
+    }
+    fn now(&self) -> f64 {
+        self.ask("hands_now", vec![])
+            .map(|found| float(&found))
+            .unwrap_or(0.0)
+    }
+    fn sleep(&self, seconds: f64) {
+        let _ = self.ask("hands_sleep", vec![("seconds", Value::Float(seconds))]);
+    }
+}
+
+/// Core's store and LocalSource as `busy` reads them, asked of the call's asker (the test's own, or core's opened
+/// on its side over the test's paths).
+struct AskBusy {
+    session: i64,
+}
+
+impl car_adv::codex::restart::BusyStore for AskBusy {
+    fn pending(&self) -> Result<Vec<Value>, AuthFault> {
+        ask(self.session, "busy_pending", vec![])
+            .map(|found| list(&found))
+            .map_err(auth)
+    }
+    fn watcher_status(&self) -> Result<Value, AuthFault> {
+        ask(self.session, "busy_status", vec![]).map_err(auth)
+    }
+}
+
+impl car_adv::codex::restart::Activity for AskBusy {
+    fn activity(&self, now: &Value, booted: &Value) -> Result<Value, AuthFault> {
+        ask(
+            self.session,
+            "busy_activity",
+            vec![("now", now.clone()), ("booted", booted.clone())],
+        )
+        .map_err(auth)
+    }
+}
+
+fn restart_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    let session = integer(field(line, "asker"));
+    match method {
+        "restart" => {
+            if !handed(line, "hands") {
+                return Err(Fault::new("RuntimeError", "advproxy closes no Codex app"));
+            }
+            let hands = AskHands { session };
+            let mut between = || {
+                let _ = ask(session, "between_call", vec![]);
+            };
+            let between: Option<&mut dyn FnMut()> = if handed(line, "between") {
+                Some(&mut between)
+            } else {
+                None
+            };
+            car_adv::codex::restart::restart(&hands, between)
+                .map(|(outcome, how)| Value::Array(vec![text(outcome), how.map_or(Value::Null, text)]))
+                .map_err(fault)
+        }
+        "busy" => {
+            let asked = AskBusy { session };
+            car_adv::codex::restart::busy(Ok(&asked), Ok(&asked), &arg(args, 0), truthy(&arg(args, 1)))
+                .map(|found| Value::Array(found.into_iter().map(text).collect()))
+                .map_err(fault)
+        }
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ control/autoswitch.py: `_in_use`
+
+fn card_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
+    match method {
+        "in_use" => {
+            let rows = list(&arg(args, 0))
+                .into_iter()
+                .map(|row| match row {
+                    Value::Object(map) => Ok(map),
+                    _ => Err(Fault::new("AttributeError", "get")),
+                })
+                .collect::<Result<Vec<Map>, Fault>>()?;
+            Ok(car_adv::control::autoswitch::in_use(&rows))
+        }
+        other => Err(Fault::new("AttributeError", other)),
+    }
+}
+
+// ------------------------------------------------------------------ engine/account.py: account_switch's asked world
+
+/// One seam of a shipped code's world, asked of the runtime `session` (advproxy worlds.py `SEAMS`, this seat's own).
+fn ask_world(
+    session: i64,
+    capability: &str,
+    seam: &str,
+    args: Vec<Value>,
+) -> Result<Value, Raised> {
+    wire::ask(
+        "world",
+        vec![
+            ("session", int(session)),
+            ("capability", text(capability)),
+            ("seam", text(seam)),
+            ("args", Value::Array(args)),
+        ],
+    )
+}
+
+/// The salt's Credential Manager, the test's: `code._secrets` (else the runtime's `arming.secrets`) asked; none
+/// handed refuses (SecretError) - no Credential Manager entry is read or written here.
+struct AskSecrets {
+    session: i64,
+}
+
+impl AskSecrets {
+    fn ask(&self, op: &str, args: Vec<Value>) -> Result<Value, AuthFault> {
+        let mut all = vec![text(op)];
+        all.extend(args);
+        ask_world(
+            self.session,
+            car_adv::engine::account::CAPABILITY,
+            "p5c_account_secrets",
+            all,
+        )
+        .map_err(auth)
+    }
+}
+
+impl car_adv::engine::account::SaltStore for AskSecrets {
+    fn read(&self, capability: &str, name: &str) -> Result<Option<String>, AuthFault> {
+        self.ask("read", vec![text(capability), text(name)])
+            .map(|found| word(&found).map(str::to_owned))
+    }
+    fn write(&self, capability: &str, name: &str, secret: &str) -> Result<(), AuthFault> {
+        self.ask("write", vec![text(capability), text(name), text(secret)])
+            .map(|_| ())
+    }
+    fn delete(&self, capability: &str, name: &str) -> Result<bool, AuthFault> {
+        self.ask("delete", vec![text(capability), text(name)])
+            .map(|found| truthy(&found))
+    }
+}
+
+/// account_switch's code with its world asked of the test (`code._read`, `code._secrets`, `code._hold`, `code._ours`
+/// it set): no read of its own refuses (no answer: nothing read on a real home), no secrets of its own refuse; core's
+/// hold is car-adv's own over the runtime's scratch paths where the test set none.
+pub fn account_world(
+    paths: &car_config::Paths,
+    session: i64,
+) -> Option<Box<dyn car_adv::capabilities::Code>> {
+    use car_adv::engine::account as watch;
+    let capability = watch::CAPABILITY;
+    let mut seams = watch::live_seams(paths);
+    seams.read = Box::new(move || {
+        ask_world(session, capability, "p5c_account_read", vec![])
+            .unwrap_or_else(|_| account::parse(&Value::Null))
+    });
+    seams.secrets = Box::new(AskSecrets { session });
+    let live_hold = std::mem::replace(&mut seams.hold, Box::new(|_keys, _now| Ok(0)));
+    seams.hold = Box::new(move |keys: &[String], now: f64| {
+        let keys_value = Value::Array(keys.iter().map(|key| text(key)).collect());
+        let found = ask_world(
+            session,
+            capability,
+            "p5c_account_hold",
+            vec![keys_value, Value::Float(now)],
+        )
+        .map_err(auth)?;
+        if truthy(field(&found, "patched")) {
+            return Ok(integer(field(&found, "value")));
+        }
+        live_hold(keys, now)
+    });
+    // `code._ours` the test set, else the reference's own `_switched_by_us` over its saved accounts (proxy5c's
+    // Profiles, sealed with the harness's stand-in): False for anything that cannot be read, as there
+    seams.ours = Box::new(move |identity: &Value, after: &Value| {
+        ask_world(
+            session,
+            capability,
+            "p5c_account_ours",
+            vec![identity.clone(), after.clone()],
+        )
+        .is_ok_and(|found| truthy(&found))
+    });
+    watch::make_with(seams)
+}
+
+// ------------------------------------------------------------------ control/account.py: the account card, its hands asked
+
+thread_local! {
+    /// The asker of the card call being answered (its `reader`, `run`, `start` and core's restart seams), innermost
+    /// last: the surfaces' world below asks it while it stands, and is the bare world's otherwise.
+    static CARDS: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
+    /// The jobs a card started through the test's `start`, by number, until the test runs them.
+    static JOBS: RefCell<HashMap<i64, Box<dyn FnOnce() + Send>>> = RefCell::new(HashMap::new());
+}
+
+struct Carded;
+
+impl Carded {
+    fn enter(session: i64) -> Carded {
+        CARDS.with(|cards| cards.borrow_mut().push(session));
+        Carded
+    }
+}
+
+impl Drop for Carded {
+    fn drop(&mut self) {
+        CARDS.with(|cards| {
+            cards.borrow_mut().pop();
+        });
+    }
+}
+
+fn card() -> Option<i64> {
+    CARDS.with(|cards| cards.borrow().last().copied())
+}
+
+/// A word the test answered, as the `&'static str` car-adv's card keeps (one of `known`, else kept for the run).
+fn static_word(found: &Value, known: &[&'static str]) -> &'static str {
+    let said = word(found).unwrap_or_default();
+    known
+        .iter()
+        .find(|each| **each == said)
+        .copied()
+        .unwrap_or_else(|| Box::leak(said.to_owned().into_boxed_str()))
+}
+
+/// The surfaces' world of advserve: the bare world, but for the account card's hands while a card call of the
+/// test's stands (`CARDS`) - its reader, its switch run, core's busy and restart as it has them patched, its start.
+fn card_world() -> car_adv::surfaces::World {
+    use car_adv::codex::restart as restarts;
+    let bare = car_adv::surfaces::World::bare();
+    let (read, switch, busy, run, spawn) = (
+        bare.account_read.clone(),
+        bare.account_switch.clone(),
+        bare.restart_busy.clone(),
+        bare.restart_run.clone(),
+        bare.spawn.clone(),
+    );
+    car_adv::surfaces::World {
+        account_read: Arc::new(move |paths| match card() {
+            Some(session) => {
+                ask(session, "card_read", vec![]).unwrap_or_else(|_| account::parse(&Value::Null))
+            }
+            None => read(paths),
+        }),
+        account_switch: Arc::new(move |paths| match card() {
+            Some(session) => ask(session, "card_switch_run", vec![])
+                .map(|found| static_word(&found, &account::OUTCOMES))
+                .unwrap_or(account::FAILED),
+            None => switch(paths),
+        }),
+        restart_busy: Arc::new(move |paths| match card() {
+            Some(session) => match ask(session, "card_busy", vec![]) {
+                Ok(found) => list(&found)
+                    .iter()
+                    .map(|each| {
+                        static_word(
+                            each,
+                            &[
+                                restarts::TURN_RUNNING,
+                                restarts::QUEUED,
+                                restarts::RECOVERY,
+                                restarts::UNKNOWN,
+                            ],
+                        )
+                    })
+                    .collect(),
+                Err(_) => vec![restarts::UNKNOWN],
+            },
+            None => busy(paths),
+        }),
+        restart_run: Arc::new(move |paths| match card() {
+            Some(session) => match ask(session, "card_restart_run", vec![]) {
+                Ok(Value::Array(pair)) if pair.len() == 2 => (
+                    static_word(&pair[0], &restarts::OUTCOMES),
+                    match &pair[1] {
+                        Value::Null => None,
+                        how => Some(static_word(how, &[restarts::CLOSED, restarts::ENDED])),
+                    },
+                ),
+                _ => (restarts::FAILED, None),
+            },
+            None => run(paths),
+        }),
+        spawn: Arc::new(move |job| match card() {
+            Some(session) => {
+                let number = NEXT.with(|next| {
+                    next.set(next.get() + 1);
+                    next.get()
+                });
+                JOBS.with(|jobs| jobs.borrow_mut().insert(number, job));
+                ask(session, "card_start", vec![("job", int(number))]).is_ok_and(|found| truthy(&found))
+            }
+            None => spawn(job),
+        }),
+        ..bare
+    }
+}
+
+fn runtime_shared(line: &Value) -> Result<Arc<car_adv::runtime::Shared>, Fault> {
+    let session = crate::session(line)?;
+    match &session.kind {
+        crate::Kind::Runtime(shared) => Ok(shared.clone()),
+        crate::Kind::State(_) => Err(Fault::class("TypeError")),
+    }
+}
+
+fn card_account_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault> {
+    use car_adv::control::account as card;
+    let asker = integer(field(line, "asker"));
+    let _carded = Carded::enter(asker);
+    if method == "job" {
+        // the job a card started through the test's `start`, run now on the test's thread, as its target is called
+        let job = JOBS.with(|jobs| jobs.borrow_mut().remove(&integer(&arg(args, 0))));
+        if let Some(job) = job {
+            job();
+        }
+        return Ok(Value::Null);
+    }
+    let shared = runtime_shared(line)?;
+    let found = shared.enter(|runtime| match method {
+        "view" => card::view(runtime).map_err(|error| Fault::new(error.class(), &error.message())),
+        "switch" => card::switch(runtime).map_err(|error| Fault::new(error.class(), &error.message())),
+        "restart" => {
+            let argument = match arg(args, 0) {
+                Value::Object(map) => map,
+                _ => Map::new(),
+            };
+            card::restart(runtime, &argument)
+                .map_err(|error| Fault::new(error.class(), &error.message()))
+        }
+        "offered" => Ok(Value::Bool(card::offered(runtime))),
+        "failed" => Ok(Value::Bool(card::failed(runtime))),
+        "switching" => Ok(card::switching(runtime).map_or(Value::Null, |found| text(&found))),
+        "restarting" => Ok(card::restarting(runtime).map_or(Value::Null, |found| text(&found))),
+        other => Err(Fault::new("AttributeError", other)),
+    });
+    found
+}
+
 // ------------------------------------------------------------------ what the test patched to raise
 
 thread_local! {
@@ -1170,6 +1554,8 @@ fn replace_fault() -> Option<std::io::Error> {
 /// What advserve installs at its start (main).
 pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
+    // the account card's hands asked of the test while its call stands, the bare world's otherwise
+    car_adv::surfaces::install_world(card_world());
 }
 
 // ------------------------------------------------------------------ the call
@@ -1186,6 +1572,9 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         "account" => account_call(name, &args),
         "dpapi" => dpapi_call(name, &args),
         "autoswitch" => autoswitch_call(name, line, &args),
+        "restart" => restart_call(name, line, &args),
+        "card" => card_call(name, &args),
+        "card_account" => card_account_call(name, line, &args),
         other => Err(Fault::new("AttributeError", other)),
     }
 }

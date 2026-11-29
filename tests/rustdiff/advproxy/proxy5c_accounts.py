@@ -145,7 +145,7 @@ class _World:
         return _private(line["directory"])
 
     # ------------------------------------------------------------ the hands handed
-    def _open(self, line):
+    def _session_open(self, line):
         if self.session_for is None:
             raise OSError("advproxy starts no Codex")
         opened = getattr(self, "open", None)
@@ -157,7 +157,7 @@ class _World:
         self.open[number] = [made, session, None]
         return number
 
-    def _call(self, line):
+    def _session_call(self, line):
         kept = self.open[line["number"]]
         try:
             return kept[1].call(line["method"], line["params"])
@@ -165,7 +165,7 @@ class _World:
             kept[2] = error
             raise
 
-    def _exit(self, line):
+    def _session_exit(self, line):
         made, _session, error = self.open.pop(line["number"])
         if error is not None:
             made.__exit__(type(error), error, error.__traceback__)
@@ -667,3 +667,230 @@ class _Hands(_World):
 
 def autoswitch_best(candidates):
     return _call("autoswitch.best", [list(each) for each in candidates])
+
+
+# ------------------------------------------------------------------ codex.restart
+
+class _RestartAsked(_World):
+    """The test's side of one `restart` or `busy`: its hands, its between, its store and source (or core's, opened on
+    this side over the test's paths)."""
+
+    def __init__(self, paths=None, hands=None, between=None, store=None, source=None):
+        self.paths, self.hands, self.between, self.store, self.source = paths, hands, between, store, source
+        self.session_for = self.restart = self.read_real = None
+        self.number = PIPE.session(self)
+
+    def handed(self):
+        return {"hands": self.hands is not None, "between": self.between is not None}
+
+    def answer(self, line):
+        name = line["name"]
+        if name.startswith("hands_"):
+            method = name[len("hands_"):]
+            arguments = [line[key] for key in ("pid", "created", "link", "seconds") if key in line]
+            return plain(getattr(self.hands, method)(*arguments))
+        if name == "between_call":
+            try:
+                self.between()
+            except Exception:
+                pass                                     # whatever `between` raises, the app is started
+            return None
+        if name == "busy_pending":
+            return plain(self._store().pending())
+        if name == "busy_status":
+            return plain(self._store().watcher_status())
+        if name == "busy_activity":
+            return plain(self._source().activity((), line["now"], booted=line.get("booted")))
+        return plain(getattr(self, "_" + name)(line))
+
+    def _store(self):
+        if self.store is not None:
+            return self.store
+        from codex_auto_resume.store import Store
+        found = Store(self.paths.state_dir)
+        self.__dict__.setdefault("_opened", []).append(found)
+        return found
+
+    def _source(self):
+        if self.source is not None:
+            return self.source
+        from codex_auto_resume.codex import LocalSource
+        return LocalSource(Path(_module("codex.inuse").home(self.paths)))
+
+    def close(self):
+        for each in self.__dict__.pop("_opened", []):
+            try:
+                each.close()
+            except Exception:
+                pass
+
+
+def restart_restart(paths, *, hands=None, between=None) -> tuple:
+    asked = _RestartAsked(paths, hands=hands, between=between)
+    outcome, how = PIPE.request(asked.number, "p5c", method="restart.restart", asker=asked.number,
+                                handed=asked.handed(), faults=_faults(), args=[])
+    return outcome, how
+
+
+def restart_busy(paths, *, source=None, store=None, now=None, usage_waiting_ok=False) -> tuple:
+    asked = _RestartAsked(paths, store=store, source=source)
+    try:
+        found = PIPE.request(asked.number, "p5c", method="restart.busy", asker=asked.number, handed=asked.handed(),
+                             faults=_faults(), args=[time.time() if now is None else now, bool(usage_waiting_ok)])
+    finally:
+        asked.close()
+    return tuple(found)
+
+
+# ------------------------------------------------------------------ control.autoswitch
+
+def card_in_use(rows):
+    return _call("card.in_use", rows)
+
+
+# ------------------------------------------------------------------ account_switch's asked world (worlds.py SEAMS)
+
+def _set(code, name):
+    """What the test set on the runtime's code (`code._read = ...`), else None."""
+    return None if code is None else vars(code).get(name)
+
+
+def _account_read(runtime, capability, code):
+    """`code._read(paths)` the test set; none set reads nothing (no answer): no account is read on a real home."""
+    read = _set(code, "_read")
+    if read is None:
+        return _reference("codex.account", "parse")(None)
+    return read(runtime.paths)
+
+
+def _account_secrets(runtime, capability, code, op, *arguments):
+    """The salt's store: `code._secrets` the test set, else the runtime's `arming.secrets` it set; none refuses as
+    Credential Manager would not be reached (SecretError)."""
+    secrets = _set(code, "_secrets")
+    if secrets is None:
+        secrets = getattr(getattr(runtime, "arming", None), "secrets", None)
+    if secrets is None:
+        raise _exception("SecretError", "advproxy reaches no Credential Manager")
+    return getattr(secrets, op)(*arguments)
+
+
+def _account_hold(runtime, capability, code, keys, now):
+    hold = _set(code, "_hold")
+    if hold is None:
+        return {"patched": False}
+    return {"patched": True, "value": hold(runtime.paths, list(keys), now)}
+
+
+def _account_ours(runtime, capability, code, text, after):
+    ours = _set(code, "_ours")
+    if ours is None:
+        ours = _reference("engine.account", "_switched_by_us")
+    try:
+        return ours(runtime.paths, text, after) is True
+    except Exception:
+        return False
+
+
+def _register():
+    from . import worlds
+    worlds.SEAMS.setdefault("p5c_account_read", _account_read)
+    worlds.SEAMS.setdefault("p5c_account_secrets", _account_secrets)
+    worlds.SEAMS.setdefault("p5c_account_hold", _account_hold)
+    worlds.SEAMS.setdefault("p5c_account_ours", _account_ours)
+
+
+_register()
+
+
+# ------------------------------------------------------------------ control.account: the account card
+
+class _CardAsked(_World):
+    """The test's side of one account card call: its `reader`, `run` and `start`, core's busy and restart as patched."""
+
+    def __init__(self, runtime, reader=None, run=None, start=None, restart_run=None):
+        self.runtime, self.reader, self.run, self.start, self.restart_run = runtime, reader, run, start, restart_run
+        self.session_for = self.restart = self.read_real = None
+        self.number = PIPE.session(self)
+
+    def answer(self, line):
+        name = line["name"]
+        paths = self.runtime.paths
+        if name == "card_read":
+            if self.reader is None:
+                return plain(_reference("codex.account", "parse")(None))   # no account is read on a real home
+            return plain(self.reader(paths))
+        if name == "card_switch_run":
+            if self.run is None:
+                return _module("codex.account").FAILED                       # Codex's own sign-in is never run here
+            return plain(self.run(paths))
+        if name == "card_busy":
+            return plain(list(_module("codex.restart").busy(paths)))
+        if name == "card_restart_run":
+            work = self.restart_run or _module("codex.restart").restart
+            outcome, how = work(paths)
+            return [plain(outcome), plain(how)]
+        if name == "card_start":
+            if self.start is None:
+                return False                                                # no thread of the product's here
+            number = line["job"]
+
+            def target():
+                PIPE.request(self.number, "p5c", method="card_account.job", asker=self.number, faults=_faults(),
+                             args=[number])
+            self.start(target)
+            return True
+        return plain(getattr(self, "_" + name)(line))
+
+
+def _card(method, runtime, *arguments, **hands):
+    asked = _CardAsked(runtime, **hands)
+    return PIPE.request(runtime._session, "p5c", method="card_account." + method, asker=asked.number,
+                        faults=_faults(), args=[plain(each) for each in arguments])
+
+
+def _rust_runtime(runtime) -> bool:
+    from .runtime import Runtime
+    return isinstance(runtime, Runtime)
+
+
+def card_view(runtime, *, reader=None) -> dict:
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "view")(runtime, reader=reader)
+    return dict(_card("view", runtime, reader=reader))
+
+
+def card_switch(runtime, *, start=None, run=None, reader=None) -> dict:
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "switch")(runtime, start=start, run=run, reader=reader)
+    return dict(_card("switch", runtime, reader=reader, run=run, start=start))
+
+
+def card_restart(runtime, argument, *, start=None, run=None) -> dict:
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "restart")(runtime, argument, start=start, run=run)
+    return dict(_card("restart", runtime, argument if isinstance(argument, dict) else None, start=start,
+                      restart_run=run))
+
+
+def card_offered(runtime) -> bool:
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "offered")(runtime)
+    return bool(_card("offered", runtime))
+
+
+def card_failed(runtime) -> bool:
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "failed")(runtime)
+    return bool(_card("failed", runtime))
+
+
+def card_switching(runtime):
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "switching")(runtime)
+    return _card("switching", runtime)
+
+
+def card_restarting(runtime):
+    if not _rust_runtime(runtime):
+        return _reference("control.account", "restarting")(runtime)
+    return _card("restarting", runtime)
