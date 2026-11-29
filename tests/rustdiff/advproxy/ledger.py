@@ -207,6 +207,9 @@ GREEN = {
     "test_advanced_goal.py": "proxy5a2 (the runtime's and a test's own goal code car-adv's; Goals, m2b_passed car-adv's; the code's `_session` the class's)",
     "test_advanced_marker_free.py": "proxy5a2 (marker_free's session asked of the test, the class's `_session`; a test's own channel car-adv's)",
     "test_advanced_overruled.py": "proxy5a2 (marker_free beside queue_for_open / other_sessions: its session asked, core's rule of the split)",
+    # proxy5a2 (group 5): a hook a test patched with a function of its own asked of it (hooked.rs), the class's own hook
+    # car-adv's code's, asked back as a nested request
+    "test_advanced_usagestop_mark_first.py": "proxy5a2 (UsageStop.tick patched with the test's function: asked of it; its `real` car-adv's tick, asked back)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -281,6 +284,16 @@ RUN_WAITS = {
     "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
     "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
                                            "reference: codex.ipc's forwarder waits"),
+    # proxy5a2's --run (bundled 3.14.10), traced
+    "test_advanced_records_order.py": ("S7.2e1", "the test's `type(code).records = ...` reaches car-adv (hooked.rs, "
+                                       "RustCode classes by capability), but it also replaces runtime.state's "
+                                       "messages_in_flight / continuations_in_flight on the instance, which car-adv's "
+                                       "Runtime::records reads of its own state: the first test answers DEFER - an "
+                                       "asked state method (a stand-in of the runtime's state) first"),
+    "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
+                                      "session its world opens); ScheduleTests call `code.schedule(...)` and read "
+                                      "`early.released` on the runtime's codes (no code_call for them), and two "
+                                      "SpendTests differ - not traced"),
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv

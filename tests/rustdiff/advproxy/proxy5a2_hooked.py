@@ -21,8 +21,15 @@ from .pipe import PIPE
 
 
 def _classes():
+    """{capability: its code class}: pipe.py's (each `make`'s return annotation) and usage_pause's, whose factory
+    (engine.usage.make_pause) names none - its class is engine.usagestop's UsageStop."""
+    import sys
     from .pipe import _code_classes
-    return dict(_code_classes())
+    found = dict(_code_classes())
+    stop = sys.modules.get("codex_auto_resume_advanced.engine.usagestop")
+    if stop is not None and isinstance(getattr(stop, "UsageStop", None), type):
+        found.setdefault("usage_pause", stop.UsageStop)
+    return found
 
 
 def _own(made, name, value) -> bool:

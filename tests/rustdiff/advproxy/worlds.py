@@ -256,11 +256,30 @@ def _session_error(error):
     raise error
 
 
+# seat proxy5a2: the code classes whose `_session` a test patches on the class (`patch.object(ResetCredit, "_session",
+# ...)`): the patched one is the session, as the reference's code calls `self._session()`
+SESSION_CLASSES = {"reset_credit": "ResetCredit"}
+
+
+def _class_session(capability):
+    made = getattr(_module(capability), SESSION_CLASSES.get(capability, ""), None)
+    found = vars(made).get("_session") if isinstance(made, type) else None
+    if found is None or getattr(found, "__qualname__", "") == made.__qualname__ + "._session":
+        return None
+    return found
+
+
 def _open(runtime, capability, code, named):
     module = _module(capability)
     from codex_auto_resume_advanced.codex import protocol
     # seat proxy4a2: usage_meter's own `_session()` where the test set one (the reference's `_read`)
     own = _set(code, "_session") if capability == "usage_meter" else None
+    patched = _class_session(capability) if own is None else None
+    if patched is not None:
+        try:
+            return _keep(runtime, patched(_Shadow(runtime, code)))
+        except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
+            return _session_error(error)
     if own is not None:
         try:
             return _keep(runtime, own())
