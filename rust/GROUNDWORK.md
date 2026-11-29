@@ -8274,8 +8274,12 @@ privacy_scan.py ops_proxy5e_flow.rs proxy5e_flow.py  clean
 bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 
-Left (if this seat is cut): `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every
-GREEN file still green; about 3 h detached; started, log scratchpad `car-v0627-proxy5e2-rediff.log`). The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 107 of 108 - test_advanced_courier_mail_time
+                   (proxy4b4's) NOT GREEN: its banner cut took 23-28 s, not under 3 s, in the re-diff and in four runs
+                   alone under quiet.sh (release and debug). Not this seat's: the same advserve with wire.rs and main.rs
+                   as they were at 7c62f636f (no queue, no serve_workers) fails it alike (26.4 s, debug, quiet.sh). The
+                   cut is car-adv's TcpWire timer thread (courier/channels/smtp.rs), which nothing here touches; proxy5e
+                   saw it green 3 of 3 alone on 11-29. To trace: why the whole-time shut no longer ends the read here. The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
 
 ### For later seats
 
