@@ -8140,3 +8140,15 @@ runs `-k diffs_advaccount_swap -k test_other_engines` on the bundled Python). Au
   stay for the product's own `account::read`, which never fails. `recover` still takes the infallible read (the tag's `_recover`
   reads unguarded too, but MSWAP never calls it; a raising read there is the same one-line change if a seat needs it).
 * A new advaccount op whose product read can raise uses `raising_reader`, not `reader`.
+
+### Checks (detached, scratchpad `car-v0627-adv2fix-final.log`; `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/ changed)
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k swap      Ran 6 tests, OK (564 s)
+run.py --reference v0.6.26 --reference-python bundled -k account           Ran 24 tests, OK (1667 s)
+privacy_scan.py on every file added or changed       clean
+```
