@@ -6911,6 +6911,13 @@ every run kept `CODEX_AUTO_RESUME_CODEX_EXE` at a missing path and `CAR_NO_REAL_
   `_observe_only`, `_managed_pause`, `homes.apply_policy`); no routed test reads them, the proxy does not supply them.
   A whole-suite CODEX_AR_CORE=rust lane now meets car-watcher's App wherever a test makes `codex_auto_resume.app.App`.
 
-### What is left (seat ui5, if cut here)
-Gates (rust fmt/clippy/test/deny, check_groundwork, check_rebuild), the rediff_ui_tests.py --reference v0.6.26 run, the
-guard modules, and an AUDIT-v0628 line for the refresh gaps above.
+### Checks (seat ui5)
+`rediff_ui_tests.py --reference v0.6.26` (gui_lock.sh, detached; shim asserted, bundled 3.14.10): **461 ledger tests on the host
+through the shim pass** (Ran 465 with the askback; 455 before); the ledger and twins half Ran 262 with one failure, this seat's own
+(the settings row's route word set to `shim`, which a drawn row may not carry), fixed in 5699ccc9a; then the guard modules
+test_surface_ledger, test_host_look_scans, test_host_shell, test_host_contract, test_guiscan Ran 42 OK (only the ledger's field
+changed between the two). test_settings_unreadable on the shim Ran 9 OK; AppWiringTests' three Ran OK. rust/: cargo fmt --check,
+clippy --locked --all-targets -D warnings, cargo test --locked -p car-harness -p car-watcher (the two crates changed), cargo deny
+--locked check: all rc 0; check_groundwork OK; check_rebuild rc 0 (every binary the same with and without advanced/, no
+profile path). advanced/rust unchanged. AUDIT-v0628: one line (the refresh gaps above). privacy_scan clean on every changed file.
+The re-diff command is `python -X utf8 tests/rustdiff/rediff_ui_tests.py --reference v0.6.26`.
