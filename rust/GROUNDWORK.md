@@ -8614,3 +8614,78 @@ check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc
 **M-b (check_rebuild's mutant)**: a dangling commit off `e683dfb58` whose car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT`
 to the build's time and hook.rs prints it behind an env check: rc=1, `DIFFERENT codex-auto-resume-hook.exe`, every other
 advanced and standard program the same. Every check of the seat has run; nothing is left.
+
+## Seat reprofix: the advanced programs the same bytes from any checkout folder (branch `car-v0627-reprofix`, from `car-v0627-gate2twin` `1d66d523e`, 2026-11-30)
+
+gate2twin's finding, fixed: with the advanced workspace built in two folders every advanced program differed, where
+v0.6.26's C# hook launcher was the same bytes from two folders (a loss under "all gains, no loss"). Nothing in `src/`,
+`gui/`, `build/` or `.github/` changed, no crate's code changed, no dependency was added; nothing pushed; no window, no
+capture, no real codex.exe.
+
+**1. Reproduced** (`CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh --keep` at `1d66d523e`, scratch
+`D:\car-target\car-v0627-reprofix\rebuild`): standard with/without all 11 the same (codex-auto-resume-mcp.exe `5a0f7821ef5e5f21`,
+car_core.dll `9d627922d85cb0f0`, codex-auto-resume.exe `f236b6d43dcb27e1`, codex-auto-resume-setup.exe `d766ec096bd2a758`);
+advanced in two folders ALL FIVE DIFFERENT - car_core.dll (19,819,520 vs 19,813,376 bytes), codex-auto-resume.exe,
+codex-auto-resume-setup.exe, codex-auto-resume-hook.exe, and codex-auto-resume-measure.exe too (gate2twin saw it the same:
+how much a folder moves a small program is luck). Cause, by section (`car-v0627-reprofix-pediff.py`, scratch): the hook
+launcher's `.text` 47,499 bytes, `.rdata` 939, `.pdata` 486 differ, `.data` and `.reloc` none, and **no string differs
+between the two** (no path, remapped or not); car_core.dll the same, its two string sets differing only in bytes that
+happen to follow `codex://threads/`. So it is layout, not a path: cargo's `SourceId::stable_hash` (cargo master
+`src/workspace/source_id.rs`) hashes a path package by its path relative to the workspace root when it lies under the
+root, and by its ABSOLUTE path otherwise (or not at all under `trim-paths`, which cargo 1.100 refuses on stable: "feature
+`trim-paths` is required", measured); every crate above one mixes that `-C metadata` in; rustc makes it each crate's
+StableCrateId, which names (and so orders) the generic code a crate instantiates from another. A toy (a lib two folders
+outside a workspace, fat LTO, strip, every path remapped) reproduced it: `-C metadata` 894fa2b97b280d8f vs
+c3452e4d33a99fa4, the exe 15,303 bytes apart; with the wrapper below, the same bytes.
+
+**2. Fixed** by one build tool beside the two workspaces (D2 kept: no folder moved, no manifest changed):
+
+| What | Where |
+|---|---|
+| **The wrapper**: for a rustc call whose source is under CAR_METASEED_ROOT but passed absolute (cargo passes a source inside the workspace root relative, so: outside the root), or which `--extern`s a crate it rewrote (a `.carmeta` beside that crate's file), `-C metadata` becomes FNV-1a-128 (folded to 16 hex) of the call without cargo's paths (out dir, `-L`, extra-filename, remaps, incremental dropped; the source relative to the repository; the root scrubbed from anything else) and of each `--extern` by name and rewritten metadata; the value goes beside the outputs as `<crate><extra>.carmeta` and `lib<crate><extra>.carmeta`. Everything else (registry crates, the workspace's own crates that link nothing rewritten, `-vV`, `--print`) runs unchanged; `@argfile` calls understood; rustc started with CREATE_NO_WINDOW | `advanced/rust/tools/metaseed.rs` (std only, not a crate) |
+| **Where it is on**: `tools/rustflags.sh release` (both copies, identical) builds it with the pinned rustc into `<target>/car-metaseed/metaseed.exe` when missing or older than its source and sets RUSTC_WRAPPER and CAR_METASEED_ROOT - only where the repository is two folders up (the advanced workspace); rust/ gets no wrapper, so the standard bytes are what they were. Non-release sourcing (clippy, tests) gets none and drops a wrapper of ours left from an earlier sourcing. Every release build already sources it: release.yml, rust.yml's package job, rust_release `--build`, rust_edition_audit, check_rebuild | `rust/tools/rustflags.sh`, `advanced/rust/tools/rustflags.sh` |
+| **Its test**: 7 tests on the module itself (`#[path]`): the same standard crate from two checkouts with different cargo metadata, extra-filename, out dir, `-L`, extern files and remaps gets one metadata, the call otherwise untouched; six unit changes (features, crate type, name, opt-level, edition, source file) each a different one; inside-root and registry crates and rustc queries unchanged; a dependant rewritten by what its dependency became; `-Cmetadata=` and Windows spelling; the argument file; field boundaries | `advanced/rust/crates/car-adv-bin/tests/metaseed.rs` (clippy and fmt reach it) |
+| **The proof**: CAR_REBUILD_ADVANCED_ELSEWHERE=1 builds the advanced workspace in twice/ and in a deeper `elsewhere/a-much-longer-folder/than-the-first/checkout` and compares each to with/; the profile scan takes every checkout folder's own path (both slashes) as a needle (4 new planted cases) | `advanced/rust/tools/check_rebuild.sh`, `advanced/rust/tools/profile_scan.py` |
+| Re-check | `python -X utf8 tests/rustdiff/rediff_reprofix.py --reference v0.6.26 [--rebuild]` |
+
+**3. Proof: NOT YET READ.** `CAR_REBUILD_ADVANCED_ELSEWHERE=1 check_rebuild.sh HEAD` at `7e0204451` (a copy of the script
+from the scratchpad, scratch `D:\car-target\car-v0627-reprofixebuild`, log `car-v0627-reprofix-proof1.log`) was still
+building when the seat handed back (standard with/ and without/ built). Its verdict (rc=0 wanted: 11 standard the same
+with their digests above, 5 advanced the same in twice/ and in the deeper folder, scan none) is the next seat's or the
+integration's to read and to write here.
+
+**Mutation checks**: unit (each one rule of the wrapper broken, `cargo test -p car-adv-bin --test metaseed`, file
+restored; `car-v0627-reprofix-mutants.py`, scratch): U1 a crate outside the root never rewritten (3 tests fail), U2 a
+crate that links a rewritten one not rewritten, U3 the absolute source hashed, U4 the out dir hashed, U5 `-L` and the
+remaps hashed, U6 an extern hashed by its file, U7 the features left out, U8 the dependency's metadata left out: all 8
+KILLED. End to end (`car-v0627-reprofix-mutant.sh`, scratch: HEAD's advanced workspace built in two folders of different
+depth with one mutant file put in both, every program compared, the checkout scan run): NOT RUN - the harness and three mutant files are ready in the
+scratchpad (`car-v0627-reprofix-mutant.sh NAME [METASEED] [RUSTFLAGS]`; E2 = U2 end to end, E3 = rustflags.sh without
+CAR_METASEED_ROOT, E4 = rustflags.sh without the /repo remap, which the checkout scan must catch). The fix undone as a
+whole is the reproduction above (`1d66d523e`: all five advanced programs different).
+
+**For Integration 15 and later seats**
+
+* tests/tag_amendments.json's test_hook_launcher twin line still says the two-folder build "makes them differ today": it is
+  a frozen entry (not edited here); after this merges, the integration updates it on purpose (the comparison now holds in
+  three folders) - its digest is the list's own.
+* rust.yml's `check_rebuild.sh HEAD` keeps the same-folder default; CAR_REBUILD_ADVANCED_ELSEWHERE=1 there adds two advanced
+  release builds (about 2 x 15 min here) and would keep this from coming back unseen - a `.github` change, the integration's
+  call.
+* The task's step 4 is NOT done here: build/rust_release.py has other writers on this base (car-v0627-corefix and
+  car-v0627-gate2ci, `ffa59f109` and `854ad0ed5`, +104 lines). For Integration 15: `collect_binaries`' `wanted` lists neither
+  `payload/app/mcp/codex-auto-resume-mcp.exe` (console, subsystem 3; collect_window copies it afterwards) nor
+  `payload/app/bin/codex-auto-resume-link.exe` (instfix's, GUI, subsystem 2); add both with a test in test_release_rust_payload.
+* A new path dependency from the advanced workspace on a standard crate needs nothing: the wrapper finds it by its source.
+  A rustc flag cargo passes with a folder in it that the wrapper does not know (today: none) would put the folder back in the
+  hash; check_rebuild with ELSEWHERE shows it.
+* Lesson: bash reads a script while it runs - repro1 lost its final comparison (`third: unbound variable`) because
+  check_rebuild.sh was edited under it; the proof ran a copy from the scratchpad.
+
+**Gates** (2026-11-30): advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0, `cargo test -p
+car-adv-bin --test metaseed` 7 ok; check_groundwork.py OK (17 + 3 crates); profile_scan --self-test 14 planted cases OK;
+rediff_reprofix (without --rebuild) clean; privacy_scan clean on every added file. NOT run by this seat: the full `cargo
+test`, `cargo deny` of either workspace, rust/'s clippy and test (rust/ changed only tools/rustflags.sh, no code), and the
+standard-lane Python modules test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims
+test_tag_amendments test_rust_launcher_twins test_release_rust_payload test_edition_audit (a first run hit its 20-minute
+`timeout` beside the proof build; a detached rerun, log `car-v0627-reprofix-py2.log`, was running at handback).
