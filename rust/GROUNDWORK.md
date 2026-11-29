@@ -6813,3 +6813,91 @@ Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_
   test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
   test_durations_refresh: Ran 121, OK (skipped=5)
 ```
+
+## Seat mwhelper: MW's helper and heartbeat in Rust (branch `car-v0627-mwhelper`, 2026-11-29)
+
+From car-v0627-s73d at 239c3eb73 (S7.3d2). D10's measurement tools: S7.3d2 left MW's helper role (v0.6.26
+`codex/wmi_escape.py` `_role`, `_helper_main`, `_heartbeat_main`) in Python, so a Rust installation's `SystemChain` found
+no pythonw beside `bin` and MW answered "not started". Advanced only: no standard crate changed (check_rebuild).
+
+### Done
+
+* **car-adv `codex::wmi_escape`**: `Route` (`Python`, the reference's; `Role`, the Rust edition's) as `Chain::route()`
+  (default `Python`, so the adv72d stand-in and its WmiDiff are unchanged). On `Route::Role` `probe` writes no bootstrap
+  and starts the helper as `[program, "helper", workdir, program]` (`role_helper_argv`); every other step, flag
+  (`CREATE_NO_WINDOW | CREATE_SUSPENDED`), handle, wait, timeout (WMI 30 s, settle 3 s, the helper's 1 s wait), fact and
+  cleanup is the reference's. The roles: `RoleHands` (pwsh.run, sleep, process_context, pid, write, replace),
+  `helper_main` (HEARTBEAT_CMD = `role_heartbeat_command_line`: `[program, "heartbeat", os.path.join(workdir,
+  "heartbeat.json")]` each quoted always; a raising pwsh.run ends it at once, any exit code - 3 where WMI refused - is
+  followed by the 12 s wait), `heartbeat_main` (`{"pid", "in_job", "kill_on_close"}` to `out + ".tmp"`, replaced onto
+  `out`, then 30 s; a failed write or replace raises before the wait), `role` (the dispatcher: 0, or 1 where pythonw
+  ended on an exception - no word, a missing argument, a record not written; an unknown word does nothing and ends 0,
+  extra words are ignored).
+* **car-adv `product::measuring`**: `SystemChain::new(project_root)` names `role_program(project_root)` =
+  `<app>\bin\codex-auto-resume-measure.exe` (`with_program` for the live proof), answers `Route::Role`, and `launcher()`
+  is that program where it is a file (realpath), else None - not started, as the reference without a windowless
+  interpreter. `SystemRoleHands`: car-platform `pwsh::run` over `SystemStarter` (PowerShellError / TimeoutExpired /
+  OSError), `kernel::process_context`, `std::process::id`, `role_write_text` (std write, the OSError subclass) and
+  `role_replace` (car-platform `files::replace`: MoveFileExW(REPLACE_EXISTING) alone, as `os.replace`).
+  `measure_program_main(args_os)` (a non-Unicode word ends 1; the chain only ever passes Rust strings).
+* **car-adv-bin `codex-auto-resume-measure`** (`src/bin/measure.rs`): `#![windows_subsystem = "windows"]` as pythonw
+  (no console whoever starts it: the harness with CREATE_NO_WINDOW, WMI with ShowWindow = 0); a panic ends it 1, as an
+  uncaught exception ended pythonw (D15).
+* **advcodex example** (`ops_wmi.rs`): `wm.probe_role`, `wm.role`, `wm.role_constants`, and `wm.live_probe` (refused
+  unless CODEX_AR_LIVE_WMI=1). `tests/rustdiff/core.py` `build_rest` builds the program with the advanced core.
+
+### The proof (`tests/rustdiff/diffs_advmw.py`, v0.6.26 on the bundled 3.14.10)
+
+* MwRouteDiff: the Rust route's probe against the reference's probe over the same scripted stand-in (1200 walks:
+  every heartbeat shape, every step refused or raising), every call in order and the facts or the class raised, equal
+  once the reference's bootstrap write is dropped and its helper argv read as the route's.
+* MwRoleDiff: the helper over stand-in hands (8 dispatches, 8 workdirs x 3 programs x 5 pwsh answers, extra words, a
+  16 001-character workdir): codes, pwsh.run's script/value/timeout, sleeps, the command line's tokens and its quoting;
+  the heartbeat writing for real (fresh, stale record and .tmp, the record's or the .tmp's name a folder, a read-only
+  record, a missing folder, unicode and slashed paths; 6 job-word answers x 5 pids): codes, classes, logs, files left.
+* MwProgramDiff: the built program beside the reference role (the bootstrap's own call on the reference's Python): the
+  record (its own pid, the same job words, no .tmp), alive 2 s after it and ended 0 after 30 s; in a test job with
+  KILL_ON_JOB_CLOSE and no breakaway (both `in_job`/`kill_on_close` true, both end with the job); a parent killed right
+  after the start (the heartbeat writes and stays; ended by its pid); a stale record replaced; a missing folder and a
+  folder-named record (1, the same files left); a refused PowerShell (0 at once, nothing written); every dispatch code;
+  the PE subsystem the same as pythonw's (2).
+* MwLiveTests (opt-in CODEX_AR_LIVE_WMI=1, as the reference's own live test): run once here - the reference's probe and
+  SystemChain over the built program both started, outside any killing job, the helper killed with the job, the
+  heartbeat survived; facts equal. Afterwards no `codex-auto-resume-measure.exe` and no `car-mw-` command line was left.
+* Unit tests: `wmi_escape::role_tests` (the reference's WmiEscapeTests, the Rust route, not started without the program),
+  `product::measuring::tests::mws_chain_names_the_installations_measurement_program_and_starts_nothing_without_it`.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_advmw.py --reference v0.6.26` (MwRouteDiff, MwRoleDiff, MwProgramDiff,
+  WmiDiff; MwLiveTests too under CODEX_AR_LIVE_WMI=1).
+
+* Mutation checks (scratchpad `car-v0627-mwhelper-mutate.py`: each alone, its debug target rebuilt, its one diff run on
+  the debug artefacts, the file restored; the baseline on the same artefacts passed): the heartbeat writing under its own
+  name (no .tmp), the helper waiting after a raising pwsh.run, an unknown word ending 1, the Rust route writing the
+  bootstrap, the helper not handed the program, the record replaced with std's rename, the program with a console, the
+  heartbeat reporting breakaway_ok as kill_on_close, the heartbeat without its 30 s wait: **9 of 9 caught** - the sixth
+  only after MwRoleDiff gained the record held open by a reader that shares delete (0ac61f51d); before it, it passed.
+
+### Seams left / for later seats
+
+* **Packing (seat pack / Integration)**: the advanced archive must carry `payload/app/bin/codex-auto-resume-measure.exe`
+  (car-adv-bin's, advanced only: build/rust_release.py's EDITION_BINARIES are per edition and both build them, so it
+  needs an advanced-only entry, and the edition audit must refuse it in the standard archive). Until then a Rust
+  installation's MW answers "not started" exactly as before.
+* `wmi_escape::{Route, RoleHands, role, helper_main, heartbeat_main, role_helper_argv, role_heartbeat_tokens,
+  role_heartbeat_command_line, ROLE_PROGRAM}`, `product::measuring::{SystemRoleHands, role_program, role_write_text,
+  role_replace, measure_program_main}`, `SystemChain::with_program`.
+* The Python route stays in `probe` (Route::Python) for adv72d's WmiDiff; nothing in the product uses it.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, `CAR_NO_POWER_ACTION=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; rustc 1.100.0)
+
+```
+disk free before                                     85 GB
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## rust            fmt --check rc=0; clippy rc=0; test rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       exit 0: every standard binary the same; profile-path scan none
+rediff_advmw.py --reference v0.6.26 (run.py --build) Ran 12 tests in 53.6 s, OK: diffs equal
+diffs_advmw MwLiveTests, CODEX_AR_LIVE_WMI=1, once   Ran 1 test in 52.0 s, OK (no process of the chains left)
+Python guards (standard lane, wait_quiet.sh): test_rustdiff_script_command test_no_console_windows test_repo_hygiene
+  test_privacy_claims test_privacy_bare_hosts test_rustdiff_refguard test_host_contract test_hook_launcher
+  test_durations_refresh test_pwsh test_remote_debug_off: Ran 150, OK (skipped=5)
+```
