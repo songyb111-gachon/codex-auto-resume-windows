@@ -342,6 +342,10 @@ class SwapPureDiff(AdvAccountDiff):
                 cases.append(["sw.engines_gone", world, seconds])
         readers = [{"read": [{"present": None}, {"present": None}, {"present": True, "email": "a@b"}]},
                    {"read": [{"present": None}]}, {"read": [{"present": False}]}, {"read": [5, {"present": False}]}]
+        readers += [{"read": ["raise:AdapterError"]}, {"read": ["raise"]}, {"read": ["raise:OSError"]},
+                    {"read": [{"present": None}, "raise:AdapterError"]},
+                    {"read": [{"present": None}, {"present": None}, "raise:ValueError"]},
+                    {"read": [{"present": True, "email": "a@b"}, "raise:AdapterError"]}]   # a raising read leaves it
         for reader in readers:
             for tries in (0, 1, 3):
                 cases.append(["sw.read_answer", {}, reader, tries])

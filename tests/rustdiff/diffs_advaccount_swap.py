@@ -97,6 +97,31 @@ class SwitchDiff(AdvAccountDiff):
         RECORD.append("switch: %d cases" % len(cases))
         self.same("switch", cases, setup=codex_home(), one_by_one=True)
 
+    def test_switch_with_a_read_that_raises(self):
+        """REVIEW-adv2 P1: MSWAP's account read is a session on the real home and can raise (AdapterError); the tag lets
+        it out of `_switch` unguarded - its `finally` ends the intent, the answer is the error - where Rust read it as
+        the unknown account, slept 2 x 10 s, answered `unverified` and left a VERIFY intent. The raise of an OSError
+        class is `except OSError`'s (FAILED); one inside the restart's `between` is the restart's to swallow."""
+        quiet = {"inventory": [[]]}
+        cases = []
+
+        def switch(restart, reads, *, world=quiet, store=None, now=NOW):
+            cases.append(["sw.switch", store or spec(), {"saved": 0}, {"restart": restart}, {"read": reads}, now, world])
+        for word in ("raise:AdapterError", "raise:RuntimeError", "raise:OSError", "raise:ValueError", "raise"):
+            switch([step()], [word])                                       # the first read raises (nothing begun)
+            switch([step()], [found(CUR), word])                           # the read after the restart raises
+            switch([step()], [found(CUR), UNKNOWN, word])                  # ... after a pause, on the second try
+            switch([step()], [found(CUR), UNKNOWN, UNKNOWN, word])         # ... on the third
+            switch([step(True, ("restarted", "ended"), write=["codex", {"hex": sign_in(CUR, "r9")}])],
+                   [found(CUR), word])                                     # the read inside between: the restart swallows
+            switch([step(False, ("not_running", None))], [found(CUR), word])         # between() run by the switch itself
+            switch([step(), step()], [found(CUR), found(OTH), word])       # the second switch's after-read
+        switch([step()], ["raise:AdapterError"], store=spec(lock=["held"]))
+        switch([step()], [found(CUR), "raise:AdapterError"], now=None)
+        switch([step(False, None)], [found(CUR), "raise:AdapterError"])    # held: the read after is never made
+        RECORD.append("switch, raising read: %d cases" % len(cases))
+        self.same("switch-raising-read", cases, setup=codex_home(), one_by_one=True)
+
     def test_switch_on_homes_that_cannot_be_switched(self):
         cases = [["sw.switch", spec(), {"saved": 0}, {"restart": [step()]}, {"read": [found(CUR), found(TGT)]}, NOW,
                   {"inventory": [[]]}]]
