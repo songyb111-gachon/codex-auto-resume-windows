@@ -328,6 +328,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             number(field(case, "tokens")).unwrap_or(0) as u64,
         ))),
         unsafe_extra: Vec::new(),
+        patched: None,
     };
     let root = text(field(case, "root"))?.to_owned();
     let flow = Flow::new(paths, config);

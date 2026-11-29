@@ -687,6 +687,7 @@ pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow:
         local_clock: Arc::new(car_platform::localclock::Crt),
         tokens: Arc::new(crate::credentials::SystemTokens),
         unsafe_extra: vec![Path::new(&root).join("src").to_string_lossy().into_owned()],
+        patched: None,
     }
 }
 

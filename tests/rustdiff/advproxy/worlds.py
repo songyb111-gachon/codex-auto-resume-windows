@@ -463,3 +463,4 @@ from .proxy4b3_worlds import SEAMS as _PROXY4B3_SEAMS  # noqa: E402 - seat proxy
 SEAMS.update(_PROXY4B3_SEAMS)
 from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's: the courier's starts asked (p4b4_launch)
 from . import proxy5e_hook as _proxy5e  # noqa: E402,F401 - seat proxy5e's: the stop hook's Codex home (p5e_hook_home)
+from . import proxy5e_flow as _proxy5e2  # noqa: E402,F401 - seat proxy5e2's: the shipped report flow's hands (p5e_flow)

@@ -74,7 +74,7 @@ struct AskedRunner {
     line: Value,
 }
 
-fn call_value(call: &Call) -> Value {
+pub(crate) fn call_value(call: &Call) -> Value {
     object([
         (
             "argv",

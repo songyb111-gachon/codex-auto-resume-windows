@@ -5,7 +5,10 @@
 //! from inside its answer (a code that reads its `Scoped`, a channel's errand that asks again): it is handled there,
 //! nested, before the wait goes on - the same rule as car-harness's `proxy.rs`.
 
+use std::collections::VecDeque;
 use std::io::{BufRead, Write};
+use std::sync::{Mutex, OnceLock, PoisonError, mpsc};
+use std::thread::ThreadId;
 
 use car_adv::capabilities::Raised;
 use car_machine::json::{Map, Options, Str, Value, from_str, to_string};
@@ -100,14 +103,88 @@ pub fn word(value: &Value) -> Option<&str> {
     }
 }
 
-/// `{"ask": kind, ...fields}`, and the test's answer: its value, or what it raised.
+// ------------------------------------------------------------------ asks from a thread of car-adv's own (seat proxy5a)
+//
+// car-adv's headless follower follows a turn on a thread of its own (`car-headless`) and calls the session it was
+// handed - a test's fake app server - from there, while the test's thread goes on with its own calls. The pipe is one
+// line each way, read and written by this process's main thread: an ask made on the follower's thread waits in WORKERS
+// until the main thread asks it, which it does as each request of the test begins and before its reply is written
+// (`serve_workers`), and while car-adv's own waits on the main thread are handed to it (`headless::set_waiter`). The
+// test answers it inside whatever call it is making then, on its own thread, as it answers every ask. A thread whose
+// caller waits for it (`spawn_deep`'s) asks on the pipe itself, as before.
+
+type Pending = (Value, mpsc::Sender<Result<Value, Raised>>);
+
+static MAIN: OnceLock<ThreadId> = OnceLock::new();
+static WORKERS: Mutex<VecDeque<Pending>> = Mutex::new(VecDeque::new());
+
+/// The thread that reads and writes the pipe: the one that calls this first (main).
+pub fn mark_main() {
+    let _ = MAIN.set(std::thread::current().id());
+}
+
+fn on_main() -> bool {
+    MAIN.get()
+        .is_none_or(|main| *main == std::thread::current().id())
+}
+
+/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`). Any other thread
+/// (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the pipe
+/// itself, as before - its caller is not using it. Seat proxy5e2: the report's job threads (`compat-report`, report::flow
+/// `start`) queue too - their command's caller waits only until the job takes the mutex, then goes on with the pipe.
+fn beside() -> bool {
+    !on_main()
+        && matches!(
+            std::thread::current().name(),
+            Some("car-headless" | "compat-report")
+        )
+}
+
+/// On the main thread: every ask a thread of car-adv's queued, asked now, in order, each answer handed back.
+pub fn serve_workers() {
+    if !on_main() {
+        return;
+    }
+    loop {
+        let next = WORKERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop_front();
+        let Some((message, reply)) = next else {
+            return;
+        };
+        let _ = reply.send(asked(&message));
+    }
+}
+
+/// `{"ask": kind, ...fields}`, and the test's answer: its value, or what it raised. Asked from a thread of car-adv's
+/// own, it waits for the main thread to ask it (`serve_workers`).
 pub fn ask(kind: &str, fields: Vec<(&str, Value)>) -> Result<Value, Raised> {
     let mut map = Map::new();
     map.insert(Str::new("ask"), text(kind));
     for (name, value) in fields {
         map.insert(Str::new(name), value);
     }
-    write(&Value::Object(map));
+    let message = Value::Object(map);
+    if beside() {
+        let (reply, answer) = mpsc::channel();
+        WORKERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push_back((message, reply));
+        return answer.recv().unwrap_or_else(|_| {
+            Err(Raised {
+                class: "RuntimeError".to_owned(),
+                cause: None,
+                at: None,
+            })
+        });
+    }
+    asked(&message)
+}
+
+fn asked(message: &Value) -> Result<Value, Raised> {
+    write(message);
     loop {
         let Some(line) = read() else {
             std::process::exit(0);

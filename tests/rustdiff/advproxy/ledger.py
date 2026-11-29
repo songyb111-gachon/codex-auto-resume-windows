@@ -192,6 +192,8 @@ GREEN = {
     "test_advanced_own_report.py": "proxy5e (report.records.read car-adv's beside core's own report)",
     "test_advanced_hook_input.py": "proxy5e (hook.handler car-adv's: the document asked key by key, the hands on the call's second pipe so the budget's answer crosses a held hand, the limits as patched; a port difference fixed: every nested object kept to the allowed keys)",
     "test_advanced_hook_decl.py": "proxy5e (control.hookplugin and hook.format car-adv's, the test's WRITER/REMOVER asked; stop_hook_continuation's code asked its Codex home, its tick car-adv's)",
+    # proxy5e2: report.flow car-adv's (advserve ops_proxy5e_flow.rs; advproxy proxy5e_flow.py)
+    "test_advanced_report.py": "proxy5e2 (report.flow car-adv's: the test's Flow built in advserve, its hands on the flow's second pipe, its job threads' runtime asks queued on the main pipe, the home's kept mutex the test's HOLDER sees; DefinitionTests' registry.problems the reference's, as proxy2 left it for every file)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

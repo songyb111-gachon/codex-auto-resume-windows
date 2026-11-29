@@ -28,6 +28,7 @@ mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5e;
+mod ops_proxy5e_flow;
 mod ops_proxy5e_github;
 mod ops_proxy5e_hook;
 #[path = "../advprobe/ops_pure.rs"]
@@ -208,6 +209,8 @@ fn main() {
     ops_proxy4b2::install();
     ops_proxy4b3::install();
     ops_proxy4b4::install();
+    // seat proxy5a: asks made on car-adv's own threads (the headless follower's) go through this one
+    wire::mark_main();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -221,6 +224,7 @@ pub fn handle(line: &Value) -> Value {
     let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
     build_of(line);
     hooked::set(line);
+    wire::serve_workers();
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
@@ -245,6 +249,7 @@ pub fn handle(line: &Value) -> Value {
             ])
         }
     };
+    wire::serve_workers();
     object([("id", id), ("reply", reply)])
 }
 
@@ -288,6 +293,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                     .with(|bindings| bindings.borrow_mut().retain(|key, _| key.0 != id));
                 drop(gone);
                 ops_proxy4a::forget(id);
+                ops_proxy5e_flow::forget(id);
             }
             Ok(Value::Null)
         }
@@ -574,6 +580,10 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         .ok()?;
                         if matches!(answer, Value::Null) {
                             return None;
+                        }
+                        // seat proxy5e2: the test's own report flow (proxy5e_flow.py), car-adv's code of it
+                        if let Some(made) = ops_proxy5e_flow::code_of(&answer) {
+                            return made;
                         }
                         let code: Box<dyn Code> = Box::new(ProxyCode {
                             session: id,

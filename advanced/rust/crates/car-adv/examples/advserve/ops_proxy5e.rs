@@ -220,6 +220,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
     let found = match method.as_str() {
         "records.read" => records_read(line, &args),
         other if other.starts_with("document.") => document_call(other, line, &args),
+        other if other.starts_with("flow.") => crate::ops_proxy5e_flow::call(other, line, &args),
         other if other.starts_with("github.") => {
             crate::ops_proxy5e_github::call(other, line, &args)
         }

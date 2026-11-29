@@ -762,6 +762,8 @@ class Runtime(_Session):
         if code is None:
             return None
         self._code[capability] = code
+        if getattr(code, "_p5e_flow", None) is not None:
+            return {"flow": code._p5e_flow}        # seat proxy5e2: the test's report flow (proxy5e_flow.py), car-adv's
         return {"own": [name for name in OPTIONAL if _own(code, name) is not None]}
 
     def _decoded(self, value):

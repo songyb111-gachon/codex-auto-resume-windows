@@ -497,6 +497,8 @@ pub fn make(
         "stop_hook_continuation" => {
             return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));
         }
+        // seat proxy5e2: the shipped report flow, its hands asked of the test (ops_proxy5e_flow.rs `shipped`)
+        "compat_report" => return Some(crate::ops_proxy5e_flow::shipped(paths, session)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
         "status_feed" => Box::new(car_adv::engine::feed::StatusFeed::new(
