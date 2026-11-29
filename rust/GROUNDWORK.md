@@ -8271,10 +8271,11 @@ ledger.py --run test_advanced_shots.py              NOT GREEN, no test differs b
 privacy_scan.py ops_proxy5e_flow.rs proxy5e_flow.py  clean
 ```
 
-Left (if this seat is cut): `bash advanced/rust/tools/check_rebuild.sh` (was running), the four standard modules
-(test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard, wait_quiet.sh), and
-`python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every GREEN file still green; about 3 h
-detached). The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+
+Left (if this seat is cut): `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (every
+GREEN file still green; about 3 h detached; started, log scratchpad `car-v0627-proxy5e2-rediff.log`). The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
 
 ### For later seats
 
