@@ -534,6 +534,14 @@ pub fn make(
             session,
             &definition.id,
         )),
+        // seat proxy5a3: the chat channel's session asked of the test - the code's `channel._open` the test set, else the
+        // reference's default over the guarded `inuse.backend` (advproxy proxy5a3_chat.py)
+        "codex_chat" => {
+            return Some(car_adv::engine::chat::make_with(
+                paths,
+                open_of(session, &definition.id),
+            ));
+        }
         "prompt_queue" => {
             let (open, running) = queue_world(session, &definition.id);
             return Some(car_adv::engine::promptqueue::make_with(

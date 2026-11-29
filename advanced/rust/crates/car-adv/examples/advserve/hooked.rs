@@ -215,7 +215,9 @@ impl Code for Hooked {
         self.spoke("text", |code| code.text(record, text))
     }
     fn sender(&mut self, record: &Value) -> Spoke {
-        self.spoke("sender", |code| code.sender(record))
+        // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs)
+        let said = self.spoke("sender", |code| code.sender(record));
+        crate::ops_proxy5a3::labelled(&self.id, said)
     }
     fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
         self.spoke("outcome", |code| code.outcome(record, outcome))

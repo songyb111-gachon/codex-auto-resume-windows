@@ -60,6 +60,10 @@ class RustCode:
         if name == "_session" and self.capability in ("goal_continuation", "marker_free_continuation"):
             # seat proxy5a2: the code's own `_session()` a test asks for - the one car-adv's world opens (`session`)
             return lambda: _class(self.capability)._session(_Shadow(self._runtime, self))
+        made = self.MADE.get(self.capability, {}).get(name)
+        if made is not None:
+            # seat proxy5a3: an attribute of the code a test reaches (codex_chat's `channel`), or a hook it calls
+            return made(self)
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
@@ -86,6 +90,8 @@ class RustCode:
     SAID = {"silent_continuation": ("delivery",)}
     # The hooks a test calls on the code whose route is the code itself (advserve `code_call`; seat proxy5a2).
     OWN = {"goal_continuation": ("unloaded",)}
+    # What a test reaches on the code by name, made by a factory of the code (seat proxy5a3: proxy5a3_chat.MADE).
+    MADE = {}
 
 
 class _OfCapability(type):
@@ -542,3 +548,10 @@ from . import proxy4b4_courier as _proxy4b4  # noqa: E402,F401 - seat proxy4b4's
 from .proxy5a_runs import SEAMS as _PROXY5A_SEAMS, MODULES as _PROXY5A_MODULES  # noqa: E402 - seat proxy5a's: the run kinds' world
 SEAMS.update(_PROXY5A_SEAMS)
 MODULES.update(_PROXY5A_MODULES)
+from . import proxy5a3_chat as _proxy5a3  # noqa: E402 - seat proxy5a3's: the chat's and the picture channel's sessions
+SEAMS["session"] = _proxy5a3.session_seam(SEAMS["session"])
+RustCode.MADE.update(_proxy5a3.MADE)
+RustCode.SAID.update(_proxy5a3.SAID)
+# seat proxy5a3: reset_message's class `_session` a test patches (test_advanced_reset_message's MessageCase, which
+# test_advanced_chat_pause runs) is the session its world opens, as reset_credit's is
+SESSION_CLASSES.setdefault("reset_message", "ResetMessage")

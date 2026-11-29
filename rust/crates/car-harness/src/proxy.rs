@@ -16,7 +16,7 @@
 //!   backend may tick another engine while it waits, as test_engine's 16 does.
 //! * `proxy.close` {session, sessions}: the engines the Python side let go.
 //! * `proxy.call` {session, method, args, sync}: `sync` is what the Python side holds of the engine's attributes (`options`,
-//!   `retiring`, `once_words`, `home_key`), set before the call; the reply is {result} or {raised}, and `state`, what
+//!   `retiring`, `once_words`, `home_key`, `managed`), set before the call; the reply is {result} or {raised}, and `state`, what
 //!   the Python side mirrors after it (`options`, `policy_values`, `detection_failed`, `handed_waits`, `usage_cached`).
 
 use std::cell::RefCell;
@@ -1073,6 +1073,11 @@ fn sync(engine: &mut Engine, given: &Map) {
     }
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
+    }
+    // seat proxy5a3: what the Python side holds of `engine.managed` (a test may set it on the engine, as the reference
+    // reads that attribute where it holds back): car-engine's, before the call
+    if let Some(value) = given.get("managed") {
+        engine.managed = managed(value).unwrap_or_default();
     }
     if let Some(value) = given.get("once_words") {
         // As `Engine::new` holds what it is handed: a panic inside is the exception at that call (caught.rs).

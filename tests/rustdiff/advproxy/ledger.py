@@ -210,6 +210,16 @@ GREEN = {
     # proxy5a2 (group 5): a hook a test patched with a function of its own asked of it (hooked.rs), the class's own hook
     # car-adv's code's, asked back as a nested request
     "test_advanced_usagestop_mark_first.py": "proxy5a2 (UsageStop.tick patched with the test's function: asked of it; its `real` car-adv's tick, asked back)",
+    # proxy5a3: codex_chat ASKED (its channel's session the code's `channel._open`); chat.Channel and
+    # promptqueue.ImageChannel forwarded, the channel a code names at P5 met as that class; usage_pause's `_remember` and
+    # `_scoped` car-adv's; a state read replaced on the instance asked of the test; engine.managed synced to car-engine
+    "test_advanced_chat_reset.py": "proxy5a3 (the chat channel's session asked: the code's `channel._open`)",
+    "test_advanced_chat_paused_queue.py": "proxy5a3 (the chat channel asked; usage_pause's `_remember` and its own Scoped's `continuations.end` car-adv's)",
+    "test_advanced_chat_pause.py": "proxy5a3 (the chat channel asked; reset_message's patched class `_session` its world's; `engine.managed` synced to car-engine)",
+    "test_advanced_prompt_images_send.py": "proxy5a3 (ImageChannel forwarded: the channel prompt_queue names met as one; `sender`/`delivery` on the code car-adv's)",
+    "test_advanced_prompt_mode.py": "proxy5a3 (prompt_queue's `watched_due(view)` on the code car-adv's)",
+    "test_advanced_long_lines.py": "proxy5a3 (a patched ImageChannel.send wraps car-adv's picture channel's send)",
+    "test_advanced_records_order.py": "proxy5a3 (runtime.state's in-flight reads replaced on the instance: asked of the test, car-adv's Faults::replaced)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -253,9 +263,11 @@ RUN_WAITS = {
                                      "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
                                      "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
-    "test_advanced_chat_reset.py": ("S7.2e1", "control.chat.limit_full is forwarded (proxy4b); both tests stop at "
-                                    "ChatCase.armed's `code.channel._open` - codex_chat (bare) needs an asked world "
-                                    "for its channel, the chat family's (test_advanced_chat)"),
+    # proxy5a3: the asked codex_chat channel world it waited for is in this branch; codex.conversation's Conversation
+    # is proxy5d's (car-v0627-proxy5d 33a1900ea), so the file is proved where both meet
+    "test_advanced_chat.py": ("Integration", "the chat channel's world is asked (proxy5a3: the code's `channel._open`); "
+                              "codex.conversation's Conversation is forwarded on car-v0627-proxy5d (proxy5d_reads), not "
+                              "here - run it at the integration that takes both"),
     "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
@@ -273,11 +285,6 @@ RUN_WAITS = {
                                              "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
     "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
                                    "observe-only tests differ - not traced"),
-    "test_advanced_chat_pause.py": ("S7.2e1", "this seat's survey (before the errand guard): all 12 of its tests "
-                                    "(with subtests) differ - the pause's takebacks through codex_chat's bare code; "
-                                    "not traced"),
-    "test_advanced_chat_paused_queue.py": ("S7.2e1", "this seat's survey: both ChatInPausedQueueTests differ - not "
-                                           "traced"),
     "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
                              "THROUGH reaches only the worlds' seams - its forwarder waits"),
     "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
@@ -285,11 +292,6 @@ RUN_WAITS = {
     "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
                                            "reference: codex.ipc's forwarder waits"),
     # proxy5a2's --run (bundled 3.14.10), traced
-    "test_advanced_records_order.py": ("S7.2e1", "the test's `type(code).records = ...` reaches car-adv (hooked.rs, "
-                                       "RustCode classes by capability), but it also replaces runtime.state's "
-                                       "messages_in_flight / continuations_in_flight on the instance, which car-adv's "
-                                       "Runtime::records reads of its own state: the first test answers DEFER - an "
-                                       "asked state method (a stand-in of the runtime's state) first"),
     "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
                                       "session its world opens); ScheduleTests call `code.schedule(...)` and read "
                                       "`early.released` on the runtime's codes (no code_call for them), and two "

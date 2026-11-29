@@ -4,7 +4,7 @@
 //! test's mock raises. Empty in the product: [`Faulted`] then hands every call on unchanged.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use car_machine::json::Value;
 
@@ -16,11 +16,38 @@ use crate::vocabulary::{
     PromptReason, RuleReason, RuleState, SteerReason, WordingKey,
 };
 
-/// The state methods that raise, by name.
+/// What a test replaced a state read with on the runtime's state itself (`runtime.state.continuations_in_flight =
+/// lambda: [...]`, seat proxy5a3): the rows it gives, asked of the test at each read. A test seam: the product replaces
+/// none, and [`Faults::replaced`] is then always None.
+pub type Replaced = dyn Fn() -> crate::state::Result<Vec<crate::state::sql::Row>> + Send + Sync;
+
+/// The state methods that raise, by name; and the reads a test replaced (seat proxy5a3).
 #[derive(Default)]
-pub struct Faults(Mutex<BTreeSet<String>>);
+pub struct Faults(
+    Mutex<BTreeSet<String>>,
+    Mutex<BTreeMap<String, Arc<Replaced>>>,
+);
 
 impl Faults {
+    /// `method`'s rows are `read`'s from now on (Some), or the state's own again (None). A test seam (seat proxy5a3).
+    pub fn replace(&self, method: &str, read: Option<Arc<Replaced>>) {
+        let mut held = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        match read {
+            Some(read) => {
+                held.insert(method.to_owned(), read);
+            }
+            None => {
+                held.remove(method);
+            }
+        }
+    }
+
+    /// The read a test replaced `method` with, if any.
+    pub fn replaced(&self, method: &str) -> Option<Arc<Replaced>> {
+        let held = self.1.lock().unwrap_or_else(PoisonError::into_inner);
+        held.get(method).cloned()
+    }
+
     /// `method` raises from now on (`true`) or no more (`false`).
     pub fn set(&self, method: &str, raises: bool) {
         let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);

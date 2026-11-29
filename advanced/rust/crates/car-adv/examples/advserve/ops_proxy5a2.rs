@@ -127,8 +127,8 @@ fn hook_of(code: &mut dyn Code, line: &Value) -> Result<Value, Fault> {
 }
 
 /// The test's launch guard, entered and left over the pipe.
-struct AskGuard {
-    session: i64,
+pub(crate) struct AskGuard {
+    pub(crate) session: i64,
 }
 
 impl LaunchGuard for AskGuard {
@@ -164,11 +164,11 @@ fn still(session: i64) -> bool {
     )
 }
 
-fn thread_of(line: &Value) -> Option<String> {
+pub(crate) fn thread_of(line: &Value) -> Option<String> {
     word(field(line, "thread_id")).map(str::to_owned)
 }
 
-fn preflight() -> Value {
+pub(crate) fn preflight() -> Value {
     markerfree::not_started("queue_preflight_failed")
 }
 

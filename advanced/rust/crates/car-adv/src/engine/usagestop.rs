@@ -455,8 +455,9 @@ impl StopInner {
         }
     }
 
-    /// `_remember(thread, turn, window)`: a conversation it stopped, kept for one turn after its window resets.
-    fn remember(&self, thread: &str, turn: &TurnSeen, window: &Row) -> bool {
+    /// `_remember(thread, turn, window)`: a conversation it stopped, kept for one turn after its window resets. Public as a
+    /// **test seam** (seat proxy5a3): a test calls the reference's `_remember` on the code (advserve `code_call`).
+    pub fn remember(&self, thread: &str, turn: &TurnSeen, window: &Row) -> bool {
         self.remembering(thread, turn, window).unwrap_or(false)
     }
 

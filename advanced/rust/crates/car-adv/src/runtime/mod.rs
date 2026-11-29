@@ -419,12 +419,10 @@ impl Shared {
     }
 }
 
-/// `f(state.scoped(capability, on=..., verdict=self.arming.verdict, armed=...))` for a code's [`Binding`].
-pub(crate) fn scoped_for<R>(
-    shared: &Shared,
-    capability: &str,
-    f: impl FnOnce(&Scoped<'_>) -> R,
-) -> R {
+/// `f(state.scoped(capability, on=..., verdict=self.arming.verdict, armed=...))` for a code's [`Binding`]. Public as a
+/// **test seam** (seat proxy5a3): the advanced proxy reaches a shipped code's own `Scoped` by it (`code._scoped`, advserve
+/// `code_scoped`); the product calls it through `Binding::with` alone.
+pub fn scoped_for<R>(shared: &Shared, capability: &str, f: impl FnOnce(&Scoped<'_>) -> R) -> R {
     shared.enter(|runtime| {
         let on = || runtime.states.borrow().state_of(capability) == ArmingState::Armed;
         let verdict = |measurement: &Value| -> Value {

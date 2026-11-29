@@ -63,6 +63,9 @@ pub const ASKED: &[&str] = &[
     // seat proxy5a2: marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
     // patched one or its `_open`; the reference's default is guarded - never an engine outside the run)
     "marker_free_continuation",
+    // seat proxy5a3: the chat channel's session asked of the test (worlds.rs `open_of`: the code's `channel._open`, else
+    // the reference's default over the guarded `inuse.backend` - never an engine outside the run)
+    "codex_chat",
 ];
 
 /// The codes made here with hands that refuse.
@@ -87,7 +90,6 @@ pub const BARE: &[&str] = &[
     "codex_retry_settings",
     "steer_send",
     "open_to_send",
-    "codex_chat",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",
