@@ -310,6 +310,36 @@ fn pure(
     })
 }
 
+/// The world's `accounts`: each file of the home's saved accounts folder, `{name: value}` - a value sealed with the
+/// stand-in as its JSON, `{"raw": text}` written as it is (unsealed: a damaged file), None removed.
+fn write_accounts(home: &Path, accounts: &Value) {
+    let Value::Object(files) = accounts else {
+        return;
+    };
+    let folder = home.join(car_adv::profiles::FOLDER);
+    let _ = std::fs::create_dir_all(&folder);
+    for (name, value) in files {
+        let target = folder.join(car_machine::pytext::py_str(&Value::Str(name.clone())));
+        let bytes = match value {
+            Value::Null => {
+                let _ = std::fs::remove_file(&target);
+                continue;
+            }
+            Value::Object(raw) if raw.len() == 1 && raw.get("raw").is_some() => {
+                car_machine::pytext::py_str(raw.get("raw").unwrap_or(&Value::Null)).into_bytes()
+            }
+            other => {
+                let options = car_machine::json::Options::new().sort_keys(true);
+                let text = car_machine::json::to_string(other, &options).unwrap_or_default();
+                let mut sealed = b"SEALED:".to_vec();
+                sealed.extend_from_slice(text.as_bytes());
+                sealed
+            }
+        };
+        let _ = std::fs::write(&target, bytes);
+    }
+}
+
 fn main() {
     let path = std::env::args().nth(1).expect("the request file");
     let raw = std::fs::read_to_string(&path).expect("the request");
@@ -347,6 +377,22 @@ fn main() {
         Box::new(|| "en".to_owned()),
     ));
     let shared = Shared::new(get(&request, "world").clone(), catalogs);
+    // seat proxy5c2: the saved accounts' files, sealed with the stand-in on both sides (never DPAPI)
+    car_adv::state::seam::accounts::install_seal(Box::new(|data: &[u8], sealing: bool| {
+        if sealing {
+            let mut sealed = b"SEALED:".to_vec();
+            sealed.extend_from_slice(data);
+            return Ok(sealed);
+        }
+        data.strip_prefix(b"SEALED:")
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| car_adv::state::seam::accounts::Failure("not sealed".into()))
+    }));
+    if let Value::Object(world) = get(&request, "world")
+        && let Some(accounts) = world.get("accounts")
+    {
+        write_accounts(&home, accounts);
+    }
     let switches: Arc<Mutex<Map>> = Arc::new(Mutex::new(Map::new()));
     let mut made: HashMap<String, Made> = HashMap::new();
     let mut pending: HashMap<String, Box<dyn Errand>> = HashMap::new();
@@ -373,6 +419,9 @@ fn main() {
             }
             if let Value::Object(changes) = get(&op, "world") {
                 shared.merge(changes);
+                if let Some(accounts) = changes.get("accounts") {
+                    write_accounts(&home, accounts);
+                }
                 return ok(Value::Null);
             }
             if let Value::Object(changes) = get(&op, "switches") {
@@ -384,6 +433,11 @@ fn main() {
             }
             if matches!(get(&op, "log"), Value::Bool(true)) {
                 return ok(shared.take_log());
+            }
+            // seat proxy5c2: `usage._switched_at(paths)` as the codes read it (a whole second, or None)
+            if matches!(get(&op, "switched_at"), Value::Bool(true)) {
+                let found = (shared.world_of().switched)(&paths);
+                return ok(found.map_or(Value::Null, |at| Value::from(at as i64)));
             }
             if let Value::Str(method) = get(&op, "method") {
                 let call = Call {
