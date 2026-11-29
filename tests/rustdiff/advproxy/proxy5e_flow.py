@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-import sys
 import time
 
 from .pipe import PIPE, plain
@@ -31,7 +30,10 @@ _DEFAULT = object()
 
 
 def _module(name):
-    return sys.modules["codex_auto_resume_advanced." + name]
+    """The reference module as the test has it - imported here where nothing has yet (the shipped make's world is asked
+    before anything imported report.records: the reference's `report.make` imports the flow, and so it, first)."""
+    import importlib
+    return importlib.import_module("codex_auto_resume_advanced." + name)
 
 
 def _patched_raise(name):

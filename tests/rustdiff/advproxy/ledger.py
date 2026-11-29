@@ -299,6 +299,16 @@ RUN_WAITS = {
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
     # proxy5e's --run (debug advserve, bundled 3.14.10): both lanes pass all 25, but two JobTests do not reach car-adv
+    "test_advanced_shots.py": ("pictures", "proxy5e2: the seed's report (report_replies: written, then checked to the web) is "
+                               "car-adv's shipped flow, compat_report ASKED (its hands the reference's defaults asked of "
+                               "the test: the pinned clock, the patched find_gh and windows_version); NeedsTests, SeedTests, "
+                               "JobTests, ComposeTests and StalenessTests pass on both lanes alike; MadeTests fails on both "
+                               "lanes - all 16 pictures' recorded inputs name a file of this tree that moved since they "
+                               "were made (the main session's pictures to remake; never here) - and on the Rust lane the "
+                               "six Korean ones also read advanced-words/advanced-statement in English: car-adv's surfaces "
+                               "resolve the locale 'system' from advserve's own CODEX_AUTO_RESUME_LANG (std::env), never "
+                               "the test process's, which read_answers sets - a proxy world to hand (the test's language "
+                               "per request), not a port difference"),
     "test_advanced_report_github.py": ("S7.3d", "proxy5e: find_gh, environment, blob_sha, inspect, publish and run_process "
                                        "car-adv's (23 of 25 on car-adv's code, the test's FakeGh asked); two JobTests do not "
                                        "reach it - test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed builds "
@@ -307,7 +317,11 @@ RUN_WAITS = {
                                        "starter, which a test's Popen cannot stand in for: a starter seam handing "
                                        "car-platform's job a process the test started is needed), and "
                                        "test_a_process_still_running_when_its_starter_ends_is_ended_with_it runs the module in "
-                                       "a python.exe child of its own, where no proxy is (the integrated host)"),
+                                       "a python.exe child of its own, where no proxy is (the integrated host: proxy5e2 proved "
+                                       "it with the test's exact call on the lane - `[sys.executable, \"-c\", ...]` with the "
+                                       "lane's environment never loads the shim, on the bundled 3.14.10 nor on an installed "
+                                       "Python, since only the worker installs it and the child's path holds src and "
+                                       "advanced/src alone; its run_process is the reference's)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
