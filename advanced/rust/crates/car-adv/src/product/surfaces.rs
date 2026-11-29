@@ -73,9 +73,14 @@ pub fn pairing_code_from(source: &Source) -> Result<String, RandomError> {
     Ok(format!("{code:06}"))
 }
 
+/// `"%06d" % secrets.randbelow(10 ** 6)` over `source`, as the card draws it: raises where the source refuses.
+pub fn pairing_code_over(source: &Source) -> String {
+    raised(pairing_code_from(source))
+}
+
 /// `"%06d" % secrets.randbelow(10 ** 6)`: the one-time pairing code; raises where the random source refuses.
 pub fn pairing_code() -> String {
-    raised(pairing_code_from(&system))
+    pairing_code_over(&system)
 }
 
 /// `secrets.token_urlsafe(count)` over `source`.
@@ -83,10 +88,15 @@ pub fn token_urlsafe_from(source: &Source, count: usize) -> Result<String, Rando
     Ok(urlsafe(&source(count)?))
 }
 
+/// `secrets.token_urlsafe(count)` over `source`, as the card draws it: raises where the source refuses.
+pub fn token_urlsafe_over(source: &Source, count: usize) -> String {
+    raised(token_urlsafe_from(source, count))
+}
+
 /// `secrets.token_urlsafe(count)`: `count` random bytes in URL-safe base64, no padding; raises where the random source
 /// refuses.
 pub fn token_urlsafe(count: usize) -> String {
-    raised(token_urlsafe_from(&system, count))
+    token_urlsafe_over(&system, count)
 }
 
 /// base64 with `-` and `_`, the padding stripped (`base64.urlsafe_b64encode(...).rstrip(b"=")`).
@@ -328,9 +338,13 @@ mod tests {
                 .downcast_ref::<String>()
                 .cloned()
         };
-        let message = raised_by(&|| raised(pairing_code_from(&refusing)));
+        let message = raised_by(&|| pairing_code_over(&refusing));
         assert!(message.is_some_and(|text| text.starts_with("OSError: ")));
-        assert!(raised_by(&|| raised(token_urlsafe_from(&refusing, 32))).is_some());
+        assert!(raised_by(&|| token_urlsafe_over(&refusing, 32)).is_some());
+        // What they answer where the source gives: the code and the token themselves.
+        let zeros = |count: usize| -> Result<Vec<u8>, RandomError> { Ok(vec![0; count]) };
+        assert_eq!(pairing_code_over(&zeros), "000000");
+        assert_eq!(token_urlsafe_over(&zeros, 3), "AAAA");
     }
 
     #[test]

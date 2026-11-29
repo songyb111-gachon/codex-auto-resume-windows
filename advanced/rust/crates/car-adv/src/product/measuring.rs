@@ -332,9 +332,12 @@ fn run_engine(
     match crate::engine::updatecheck::communicate(child, seconds) {
         Ok((code, printed, _)) => Some((code, printed)),
         Err(late) => {
-            let mut child = late.child;
+            // `run` kills the child and then `communicate()`s without a limit (Windows): where a program the child
+            // started holds its stdout the answer waits for it. None either way.
+            let crate::engine::updatecheck::Late { mut child, back } = *late;
             let _ = child.kill();
             let _ = child.wait();
+            let _ = back.finish();
             None
         }
     }
@@ -771,6 +774,28 @@ pub fn wake_after_with(hands: &mut dyn PowerHands, seconds: f64, bound: f64) -> 
 }
 
 // ------------------------------------------------------------------------------------------------ the other hands
+/// `not any(folder.iterdir())`: where the folder cannot be listed (gone, say) `iterdir` raises, out of the hand (its
+/// answer is then None).
+fn folder_is_empty(folder: &Path) -> Result<bool, Raised> {
+    let raised = |error: std::io::Error| {
+        Raised::Other(
+            match error.kind() {
+                std::io::ErrorKind::NotFound => "FileNotFoundError",
+                std::io::ErrorKind::PermissionDenied => "PermissionError",
+                std::io::ErrorKind::NotADirectory => "NotADirectoryError",
+                _ => "OSError",
+            }
+            .into(),
+        )
+    };
+    let mut entries = std::fs::read_dir(folder).map_err(raised)?;
+    match entries.next() {
+        None => Ok(true),
+        Some(Ok(_)) => Ok(false),
+        Some(Err(error)) => Err(raised(error)),
+    }
+}
+
 /// `finish_request`'s answer as the hand gives it, with `folder_empty_after`.
 pub fn finished_value(
     finished: &crate::engine::anchor::Finished,
@@ -1093,17 +1118,16 @@ fn busy_on(home: &Path) -> Result<Vec<&'static str>, Fault> {
                 .map_err(|error| Fault::new("OSError", &format!("{error:?}")))
         }
     }
+    // `LocalSource(Path(home))` is made before `busy` is called: what it raises leaves the hand (None), it is not the
+    // source's error `busy` would answer `unknown` for.
     let source = car_codex::source::LocalSource::new(
         Arc::new(car_codex::system::PolicyOs),
         &home.to_string_lossy(),
         None,
     )
     .map(Source)
-    .map_err(|error| Fault::new("OSError", &format!("{error:?}")));
-    let source: Result<&dyn Activity, Fault> = match &source {
-        Ok(found) => Ok(found),
-        Err(fault) => Err(fault.clone()),
-    };
+    .map_err(|error| Fault::new("OSError", &format!("{error:?}")))?;
+    let source: Result<&dyn Activity, Fault> = Ok(&source);
     restart::busy(Ok(&NoRecords), source, &Value::Float(super::now()), false)
 }
 
@@ -1476,8 +1500,7 @@ impl Live for SystemLive {
                 };
                 let finished =
                     crate::engine::anchor::finish_request(child, crate::engine::anchor::TIMEOUT);
-                let empty =
-                    std::fs::read_dir(&folder).is_ok_and(|mut entries| entries.next().is_none());
+                let empty = folder_is_empty(&folder)?;
                 Ok(finished_value(&finished, empty))
             }),
         );
@@ -1931,5 +1954,50 @@ mod tests {
         assert!(
             matches!(carried.out(Fault::new("ValueError", "x")), Raised::Other(class) if class == "ValueError")
         );
+    }
+
+    /// REVIEW-adv2: `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
+    /// answers by what is in it where it can.
+    #[test]
+    fn the_anchor_folder_that_cannot_be_listed_is_a_raise_not_a_folder_with_something_in_it() {
+        let base =
+            std::env::temp_dir().join(format!("car-adv-anchor-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        assert!(matches!(folder_is_empty(&base), Ok(true)));
+        std::fs::write(base.join("left"), b"x").unwrap();
+        assert!(matches!(folder_is_empty(&base), Ok(false)));
+        let gone = base.join("gone");
+        assert!(
+            matches!(folder_is_empty(&gone), Err(Raised::Other(class)) if class == "FileNotFoundError")
+        );
+        assert!(matches!(
+            folder_is_empty(&base.join("left")),
+            Err(Raised::Other(class)) if class == "NotADirectoryError" || class == "OSError"
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// `subprocess.run(..., timeout=)`: a child past the limit is killed and answers None, one that ends in time answers
+    /// its exit code and what it printed. (The reference then waits, without a limit, for a program the child started
+    /// that holds the pipe: `run_engine` joins its readers as that does. Not shown here: a grandchild of cmd.exe or of
+    /// any std-spawned child never inherits std's pipe - measured, GROUNDWORK "Seat adv2fix" - so no program at hand
+    /// can hold it.) PING.EXE asks loopback only.
+    #[test]
+    fn a_child_past_the_limit_answers_none_and_one_in_time_its_output() {
+        let argv =
+            |words: &[&str]| -> Vec<String> { words.iter().map(|word| word.to_string()).collect() };
+        let started = std::time::Instant::now();
+        let answer = run_engine(
+            argv(&["PING.EXE", "-n", "30", "127.0.0.1"]),
+            None,
+            true,
+            1.0,
+        );
+        assert!(answer.is_none());
+        assert!(started.elapsed().as_secs_f64() < 20.0);
+        let answer = run_engine(argv(&["cmd.exe", "/d", "/c", "echo ok"]), None, true, 30.0);
+        let printed = answer.map(|(code, printed)| (code, stdout_text(&printed)));
+        assert_eq!(printed, Some((0, String::from("ok\n"))));
     }
 }
