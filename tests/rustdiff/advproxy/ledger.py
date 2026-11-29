@@ -193,6 +193,8 @@ GREEN = {
     "test_advanced_courier_channels.py": "proxy5b (courier.channels lines/send/test/drain/pair, outbox and courier.main car-adv's: the asked Secrets, the asked opener, the smtplib stand-in asked at the session's level - car-adv's smtp::replaced)",
     "test_advanced_courier_process.py": "proxy5b (courier.main and parse car-adv's over an asked World - the mutex, work as the test patched it; launch's spawn, argv and bootstrap are the Python bootstrap's, the reference's by the brief)",
     "test_advanced_courier_start.py": "proxy5b (courier.main --check and parse car-adv's; the real command is the Python bootstrap's, run with -I)",
+    # proxy5f
+    "test_advanced_measure_m4b.py": "proxy5f (measure.run car-adv's: M4B's stop_hook hand and hooks/list asked of the test)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -204,7 +206,6 @@ RUN_WAITS = {
     "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
     "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
-    "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
     "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
