@@ -138,6 +138,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         "channels.send" => channels_send(args),
         "channels.drain" => channels_drain(args),
         "channels.pair" => channels_pair(args),
+        "channels.mail_timed" => crate::mailtime::mail_timed(args),
         "api.serve" => api_serve(args),
         _ => Err(Failure::new("UnknownOp")),
     }

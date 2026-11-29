@@ -185,6 +185,9 @@ GREEN = {
     "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
                               "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
+    # proxy5b: the flake traced - a port difference (the timer's shutdown waited for the read in progress), fixed in
+    # car-adv's smtp::TcpWire (a deadline the stream keeps); 10 of 10 ledger runs green after
+    "test_advanced_courier_mail_tls_time.py": "proxy5b (car-adv's mail over the asked wire, the time in all the stream's own deadline from the call's start)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -220,10 +223,6 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
-    "test_advanced_courier_mail_tls_time.py": ("S7.3b", "proxy4b4: car-adv's mail over the asked wire; its STARTTLS-cut "
-                                               "test fails on the Rust lane in about one ledger run of three (bundled "
-                                               "3.14.10, the lane guard; 4 of 4 pass alone on the installed Python) - "
-                                               "a flake not yet traced, so not GREEN"),
     "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
                                      "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
                                      "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),

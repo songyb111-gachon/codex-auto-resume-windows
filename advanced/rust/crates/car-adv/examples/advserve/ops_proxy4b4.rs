@@ -302,10 +302,11 @@ fn http_call(method: &str, line: &Value) -> Value {
 /// patched no connection is refused (`OSError`, as no route): nothing here reaches the network.
 struct AskedWire {
     asker: Value,
-    whole: u64,
     plain: bool,
     hostname: String,
-    made: std::sync::Mutex<Option<car_adv::courier::channels::smtp::TcpWire>>,
+    /// car-adv's wire, its time in all counted from the call's start (the reference's `_Whole(MAIL_SECONDS)` is made
+    /// as `mail` begins, before the connection); its loopback port the one the test's connection reached.
+    made: std::sync::Mutex<car_adv::courier::channels::smtp::TcpWire>,
 }
 
 impl car_adv::courier::channels::smtp::Wire for AskedWire {
@@ -332,17 +333,10 @@ impl car_adv::courier::channels::smtp::Wire for AskedWire {
         else {
             return Err(std::io::Error::other("no loopback connection"));
         };
-        let mut made = self
+        let mut tcp = self
             .made
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let tcp = made.get_or_insert_with(|| {
-            car_adv::courier::channels::smtp::TcpWire::new(
-                self.hostname.clone(),
-                Some(loopback),
-                self.whole,
-            )
-        });
         tcp.loopback = Some(loopback);
         tcp.connect(host, port, timeout)
     }
@@ -375,15 +369,25 @@ fn mail_call(line: &Value, args: &[Value]) -> Value {
     let settings = arg(args, 0);
     let event = word(&arg(args, 1)).unwrap_or_default().to_owned();
     let words = word(&arg(args, 2)).unwrap_or_default().to_owned();
-    let whole = number(field(line, "whole")).unwrap_or(0.0).max(0.0).ceil() as u64;
+    // `threading.Timer(MAIL_SECONDS)`: the seconds as the test has them (a float); none or below zero, at once
+    let whole = number(field(line, "whole")).unwrap_or(0.0);
+    let whole = if whole.is_nan() || whole <= 0.0 {
+        std::time::Duration::ZERO
+    } else {
+        std::time::Duration::try_from_secs_f64(whole).unwrap_or(std::time::Duration::MAX)
+    };
+    let hostname = word(field(line, "hostname"))
+        .unwrap_or("localhost")
+        .to_owned();
     let asked = AskedWire {
         asker: field(line, "asker").clone(),
-        whole,
         plain: matches!(field(line, "plain"), Value::Bool(true)),
-        hostname: word(field(line, "hostname"))
-            .unwrap_or("localhost")
-            .to_owned(),
-        made: std::sync::Mutex::new(None),
+        made: std::sync::Mutex::new(car_adv::courier::channels::smtp::TcpWire::new(
+            hostname.clone(),
+            None,
+            whole,
+        )),
+        hostname,
     };
     match car_adv::courier::channels::mail(&settings, &event, &words, &asked) {
         Ok(said) => object([("ok", text(said))]),

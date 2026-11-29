@@ -7,6 +7,7 @@
 //! memory backend, every server bound to 127.0.0.1 on a port of its own: nothing reaches a network, the registry or a
 //! real home. No window is ever shown.
 
+mod mailtime;
 mod ops;
 mod util;
 
