@@ -67,6 +67,13 @@ pub fn fresh_columns(
 /// made, as the reference raises.
 #[allow(clippy::result_unit_err)] // the reference raises; what it raises is not read
 pub fn wake(paths: &Paths) -> Result<bool, ()> {
+    // A test's patch of the reference's `sendnow.wake` answers first (crate::asked; never in the product): its value
+    // as the reference's callers read it, or its raise.
+    if let Some(found) = crate::asked::ask("control.sendnow.wake", &[]) {
+        return found
+            .map(|value| car_machine::pyval::truthy(&value))
+            .map_err(|_| ());
+    }
     if let Some(wake) = WAKE.get() {
         return wake(paths);
     }

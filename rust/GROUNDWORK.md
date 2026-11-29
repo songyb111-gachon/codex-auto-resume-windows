@@ -8732,3 +8732,240 @@ missing; v0.6.26 on the bundled 3.14.10; code at `261f5d35b` / `9ceddb420`)
   that edits car-adv/src/codex/mod.rs keeps the `mod alpha_gen;` line out.
 * **Not done**: portfixb's b3 :138 (a failed migration's Undo) - LEFT, exactly as "Seat portfixb" writes it.
 * **Re-diff**: `python -X utf8 tests/rustdiff/rediff_stdfix.py --reference v0.6.26`.
+
+## Seat proxy3: the advanced proxy, completion part 3 (branch `car-v0627-proxy3`, 2026-11-28)
+
+From `bb82ba73d` (Integration 12, `ledger.py --run` GREEN 33). Reference: the v0.6.26 tag's advanced tests, both lanes on
+the bundled 3.14.10. Owner Q3 (c): every advanced test file unedited on Rust. GREEN after this seat: **51 of 281** (`ledger.py --run`: 51 of 51, none went red; +18).
+
+### Step 1: P11 crosses the pipe (`examples/advserve/claim.rs`)
+
+* Core's claim runs in the test's process (the scenario proxy's store is the test's own, Python): `reserve_record`,
+  `record_guard` and `reserve_detailed` ask the plug's ledger inside `BEGIN IMMEDIATE`, under the savepoint and the
+  authorizer of `store/ledger.py`, through a `_LedgerConnection` that can only `execute`. advproxy `Runtime.claim` asks
+  that connection `PRAGMA database_list` (the authorizer lets it through, as the reference's `attach` needs it) and sends
+  main's file; advserve opens a connection of its own to the file (read-write, never created), `BEGIN` (deferred: a
+  shared lock on core's file beside the claim's reserved one, a reserved lock on the advanced file it attaches itself),
+  hands car-adv's `Runtime::claim` a `Ledger` whose `sqlite()` is that handle, and COMMITs on DEFER, ROLLs BACK on HOLD
+  or a raise - the reference's `ROLLBACK TO claim_ledger` on the same answers. Core writes nothing of its own before it
+  asks the ledger on any of the three paths, so car-adv reads the rows the claim would.
+* What differs from core's connection, by construction: the advanced writes commit when the ledger answers, not with
+  core's COMMIT (the proxy's `record_guard` exit is always a clean one, so nothing core rolls back after a DEFER), and
+  car-store's authorizer is not on advserve's connection (car-adv's ledger writes only the advanced schema; the
+  authorizer is held by diffs_engine_records and car-store's tests).
+* Green by it: go_on_series, prompt_command_line, self_check_handed, empty_response_own, usagestop_hold_ends,
+  usagestop_carry_other_window, admission, and the queue's five (prompt_queue, prompt_edit, queue_held, go_on_window,
+  prompt_clear - their reds were all P11: each send is a plug record).
+
+### Step 2: the asked worlds of start_with_codex and open_codex_button (worlds.rs, refused.rs)
+
+* `start_world`: car-adv's `StartWithCodex::with` with a runner and an availability that ask the test - `pwsh_run`
+  (core's `pwsh.run(script, values, timeout=...)`) and `pwsh_available` (`pwsh.executable() is not None`) - answered
+  only by the test's patch of core's `pwsh` (worlds.py `_patched`: the reference's own function is never called, so an
+  unpatched `pwsh` refuses, PowerShellError, and is no PowerShell). A raise comes back as its class: TimeoutExpired is
+  `SpawnError::Timeout`, an OSError class its `io::ErrorKind`, anything else PowerShellError.
+* `button_world`: `OpenCodexButton::new` with the test's `code._read` (asked `registry_read`; none set refuses, as a key
+  that cannot be opened) and `code._clock` (else `time.monotonic`). refused.rs: both moved from REFUSED to ASKED; the
+  refused hands are gone, and `the_asked_start_and_button_reach_nothing_of_this_pc` holds the two worlds' bodies to
+  asking (no car-platform PowerShell, registry, SystemStarter or car-adv `make`).
+* A route car-adv hands for start_with_codex is an instance of the reference's StartWithCodex too (`_thing_class`: the
+  reference answers `self`); `_RustThing.start` sends core's command line as one text (it was split into characters).
+* **A test's patch of a shipped code's hook on the reference class** (`patch.object(StartWithCodex, "start_route",
+  side_effect=RuntimeError(...))`): pipe.py `patched_hooks` names every hook a test patched with a raise on the class
+  each shipped `make` says it makes (its return annotation; nothing is made) and sends them with each request;
+  advserve wraps every shipped code in `hooked::Hooked`, which raises that class at that hook while the request names
+  it. Ten tripwire tests patch this way (UnknownFailureBudget, StructuredRules, SignInRetry, OnceMore,
+  MarkerFreeContinuation, GoalContinuation, EarlyReset, CodexGaveUp, CapacityRetry, StartWithCodex).
+* `runtime._acted` (NoSpendTests) is car-adv's: **car-adv test seam** `Runtime::acted_entries` (runtime/claim.rs), read
+  by advserve's runtime method `acted`; nothing in the product calls it.
+
+### Step 3: the queue's five files
+
+Traced: every red was the send of a plug record meeting P11 (step 1); no world of the queue's was wrong. All five green.
+
+### Step 4: statement.Catalogs, goal_set_race
+
+* `advproxy/catalogs.py`: `Catalogs` and the package's `CATALOGS` forwarded (table.py `statement`): `catalog` and `words`
+  come back as pairs in file order and are given back as dicts; `text` (fields as text), `badge` (the count as the test
+  hands it), `missing`, `complete_in`, `statement` are car-adv's (advserve op statement.*); `own` is core's
+  `l10n.read_catalog`, as the reference calls it. Not kept: the reference's per-locale cache - car-adv reads the files
+  at each call. hidden and registry stay green with it (65 and 3 tests); examples and word_keys go green.
+* goal_set_race: the trace showed core never resumed through car-adv's route - car-policy's `Guarded::unloaded` asks the
+  route `takes_words`, which `_RustThing` did not have (AttributeError in the engine proxy, so the hook failed and core
+  waited, `waiting_for_loaded_thread`); and core's `still_unloaded` look was dropped at the pipe, so the look after the
+  set was never asked. Now `_RustThing.takes_words` asks car-adv's `Route::takes_words` (a route only; another kind has
+  none, as the reference's `getattr(..., False)`), and `resume` carries the look: advserve asks `{"ask": "still"}` back
+  while car-adv's route runs, a yes only where the answer `is True` (the reference's `_yes`). Green.
+
+### Step 5: the forwarders of the other modules
+
+* `codex.credits` (advproxy `pure3.py`, advserve `ops_proxy3.rs`): `parse`, `details_listed`, `outcome`, `full` are
+  car-adv's `codex::credits` (`full(None)` and an empty list are none full, `windows or ()`). test_advanced_credits green.
+* word_keys: green with the catalogs forwarded (images' two constants are data).
+* Not done, and why: headless (`HeadlessRun` takes a test-made session factory and follower - a class forwarder with
+  asked sessions, as the continuation worlds', is S7.2c's row), hook_input (hook.handler's `Hands` is a class the test
+  subclasses - a forwarder must ask every hand back), credentials (`WindowsCredentials` reaches Credential Manager: it
+  needs a refusing world before any forwarder, as refused.rs's NoSecrets), measure_m4b (its V019Case drives
+  `measure.py`, S7.4's - not "no code", so not NO_CODE).
+
+### What still waits (the rows say it)
+
+* subagent_told_at_send (1 test): replaces `runtime.ledger.claim`, the reference's ClaimLedger instance, to hold once;
+  car-adv's Runtime::claim asks its own ledger. Needs a seam by which a test's ledger stands in (the runtime's `ledger`
+  as a forwarder whose `claim` car-adv asks), or the integrated host.
+* ledger (6 of 29), state (2 of 63), hook_claim (6 of 20): arrange or attach on the test's own connection inside its
+  transaction (`state.claim_record(connection, ...)`, `state.attach(connection)`, the Stop hook's claim) - a connection
+  advserve cannot hold. The file-path route of step 1 could carry `claim_record`/`attach` too, but AttachTests reads the
+  test connection's own `database_list`: the integrated host (S7.3d) is the honest answer.
+* keep_on (3 of 28): patch the reference runtime's private `_send_again`, or reinstall over core's engine; rows (2 of 19):
+  patch surfaces' private `_listed`/`_source`, and CompactingTests differs (not traced); goal_verified_resets (1 of 5):
+  UnverifiedTests differs (not traced).
+* The files whose imports wait for a seat (`ledger.py`): 230 of 281 - S6.2a's page (49), S7.2e1 (30), S7.3b (24),
+  S7.4 (22), S7.2e2 (19), S7.2d (18), S7.2c (17), S7.3a (17), S7.2b (12), S7.3c (8), S7.1 (4), and the rest.
+
+### Mutation checks (scratchpad `car-v0627-proxy3-mutate.py`: each alone, advserve rebuilt, its file run, restored)
+
+* M1 claim.rs: the ledger's writes always taken back -> test_advanced_prompt_queue NOT GREEN (OrderTests, TakeBackTests)
+* M2 button_world: a read that raised counts as a handler -> test_advanced_open_codex_button NOT GREEN (SurfaceTests)
+* M3 start_world: a runner timeout said as a PowerShell refusal -> test_advanced_start_with_codex NOT GREEN (CoreCarryOut)
+* M4 hooked.rs: a patched hook never raised -> test_advanced_start_with_codex NOT GREEN (TripwireTests)
+* M5 main.rs: the route's still_unloaded look never asked -> test_advanced_goal_set_race NOT GREEN (OpenedAtTheSetTests)
+* M6 car-adv codex::credits: a count above MAX_COUNT believed -> test_advanced_credits NOT GREEN (ParseTests)
+* 6 of 6 caught; every source restored, advserve rebuilt (rc=0).
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free 74 GB
+before the builds)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 553a80bff's type);
+                   test --locked --no-fail-fast rc=0 (advserve's tests 5 ok: the_asked_start_and_button_reach_nothing_
+                   of_this_pc new); cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+                   changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh, standard lane)   Ran 28, OK
+ledger.py --run (bundled 3.14.10, every GREEN file)  GREEN 51 of 51; none went red
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26
+                                                     scope changed: none; GREEN 51 of 51; every GREEN file green
+```
+
+### For later seats
+
+* A shipped code's world now has three shapes besides asked seams: the test's patch of a module function answered only
+  where it is a patch (`worlds._patched`, never the reference's own function - the rule for anything that reaches this
+  PC), a hook patched with a raise on the reference class (hooked.rs: nothing to add for a new code - its `make`'s
+  return annotation names the class), and a Rust object given the reference class's identity (`_thing_class`).
+* A test seam the product never calls: `Runtime::acted_entries` (car-adv runtime/claim.rs).
+* P11's file route can carry the other ledger reads a test makes on core's connection (`claim_record`, `attach`) where
+  the test does not read its own connection back; where it does (AttachTests), the integrated host.
+* `_RustThing` still says `has` run/send/resume/start/told for every kind (OBJECT_METHODS): a hook answered with a
+  Rust object is offered as each; `takes_words` is now the route's alone.
+
+## Seat page: the C# Advanced page's files on Rust (branch `car-v0627-page`, 2026-11-29)
+
+From `e89c793f8` (Integration 13), with `car-v0627-proxy3` (`cdda98f3d`) merged first (`f7d4ddf1c`, `--no-ff`; the one
+conflict was this file, both sides kept; every gate passed on the merge). Reference: the v0.6.26 tag's advanced tests,
+both lanes on the bundled 3.14.10. Owner Q3 (c). GREEN after this seat: **98 of 281** (+47 page files).
+
+### What the page's tests talk to, on each side
+
+* **The window**: `pagecase.compile_window` compiles the advanced window from this tree's `gui/*.cs` and the overlay
+  (`advanced/gui/window.sources`) - the same C# on both lanes - and an STA PowerShell loads it and calls its hooks
+  (`AdvancedPageRun`, `AdvancedLayoutAudit`, `AdvancedExamplesAudit`). The window is never shown and starts no core: every
+  reply it reads is one the test hands it, so the page needs nothing of the Rust host itself; nothing of `gui/*.cs` changed.
+* **The replies**: `pagecase.Bridge` - core's `controlcli.serve` over `control.Control` with the advanced plug. On the
+  proxy lane (CODEX_AR_CORE=rust) the plug's runtime, its state and arming, and every forwarded `surfaces.*` are
+  car-adv's in advserve (S7.2a3, S7.3a), so each reply is car-adv's: `calls` counts the `runtime` calls (the surfaces
+  among them), `state` and `op`. The shim replaces only `controlcli.main`, so `serve` is Python's dispatch around car-adv.
+* **What the tests patch**: `steer.latest_status` (test_advanced_page_steer) and `sendnow.wake` (_options, _resets) -
+  module functions the reference looks up when it calls them. New: car-adv `asked` (a test seam nothing installs in the
+  product): `control::steer`'s running check and `control::sendnow::wake` ask it first by the reference's dotted name;
+  advserve `ops_page.rs` installs an asker around every surface call that asks the test's world `patched`; advproxy
+  `page_seams.py` answers with the patch called as the reference calls it (or the class it raised), else "not patched",
+  and forwards both functions to car-adv (ops `page.latest_status`, `page.wake`; table.py rows `control.steer`,
+  `control.sendnow`). A world with no `patched` seam (page_seams.py never loaded: the module was never imported, so never
+  patched) is read as not patched.
+
+### Files
+
+| result | files |
+|---|---|
+| **green on Rust** through car-adv's replies (36) | chat_light, chat_reads, editor_opens, page_account, page_analytics, page_anchor, page_anchor_hint, page_arming, page_auto_check, page_chat, page_courier, page_early, page_editor, page_examples, page_examples_layout, page_failed_measurement, page_feed_refresh, page_find, page_fleet, page_follow (the reference's `follow.view` over car-adv's runtime), page_images, page_layout_1 to _5 (every language at every scaling, about 40 minutes a file), page_mirrored, page_remote, page_report, page_requirement_refused, page_runs, page_scheduled, page_usage, page_watched, python_card_reads, window_findings |
+| **green on Rust** through the test's patches asked (3) | page_steer (`steer.latest_status`), page_options and page_resets (`sendnow.wake`) |
+| **green**, no advanced code (NO_CODE, 8) | busy_light, chat_tab_room, late_words_locale, layout_deal, meter_glide, page_accounts, page_no_footer, probe_ended |
+| waits (RUN_WAITS) | page_standard: both its tests fail alike on both lanes - the v0.6.26 test reads `build/codex-auto-resume-mcp.exe`, which make_gui.ps1 no longer builds since S6.2a (D18); the tree's change, not the proxy's (AUDIT) |
+| not run (the main session's pictures) | shots_render |
+
+All 47 by `ledger.py --run <file> --debug` (debug advserve), ONE FILE AT A TIME under gui_lock.sh, both lanes on the
+bundled 3.14.10, every test of each equal to the reference lane's.
+
+### This PC's Codex home (the main session's safety note of 2026-11-29)
+
+car-adv's default home (`inuse::home` with nothing told and no CODEX_HOME) and the reference's are `%USERPROFILE%\.codex`.
+Checked for every page file run before the note (23 files, both lanes, under the GUI lock, scratchpad
+`car-v0627-page-homeprobe.py`): with USERPROFILE pointed at an empty scratch profile, an audit hook in each lane's
+interpreter (open, listdir, scandir, sqlite3.connect under the profile's `.codex`) and a tripwire in car-config's
+`codex_home` (advserve built with it, source restored) - **no file reached the default home on either lane**; the one
+hit was the control, test_advanced_page_steer on Rust before its seam (car-adv's steer reads the home to see a turn
+running). Every run after the note had CODEX_HOME at a folder that is not there (this PC as CI's runner), and
+`rediff_page.py` does the same; `page_seams.latest_status` answers None for this PC's own home, as the reference
+answers for a home it cannot read.
+
+### ledger.py
+
+* A page file (S6.2a's row) is green or waits by its run, as a proxy file is (`rows`); `page_file(name)` (it reads
+  pagecase.py) is a window module: `run` leaves it out unless named on the command line, so a bare `--run` and
+  `rediff_advproxy.py` never put a window up outside the GUI lock; `rediff_page.py` runs them one at a time under it.
+* NO_CODE names the nine page files that ask no bridge of this edition (eight green; page_standard waits) (the window's sources, its own probes and
+  stand-ins, pagecase's arithmetic, constants); `--run` prints the tests that failed alike (`bad:`).
+* The lanes have core's `tests` folder on their path (as seat proxy4a2's): test_advanced_page_feed_refresh imports
+  guiscan before advancedcase puts it there.
+
+### Mutation checks (scratchpad `car-v0627-page-mutate.py`: each alone, a debug advserve built into a target of its
+own, the source restored at once, its file run on both lanes under the GUI lock)
+
+| mutation (car-adv, alone) | file | result |
+|---|---|---|
+| M1 the list in the registry's order, not SHOWN_ORDER (arming.rs `listing`) | page_arming | caught: 5 tests differ |
+| M2 the hourly ceiling stored one lower than asked (`set_global_hourly`) | page_arming | caught: test_the_hourly_request_is_one_the_real_bridge_takes |
+| M3 the watch log counts each answer once more (watchlog.rs) | page_options | caught: test_the_watch_log_shows_... |
+| M5 the reset rules' words limit one short (control/resets.rs view) | page_resets | caught: test_a_message_at_a_reset_is_added_... |
+| M7 the test's latest_status answer dropped for car-adv's own read (steer.rs) | page_steer | caught: setUpClass and every test |
+| M8b the test's patch of sendnow.wake never asked (sendnow.rs) | page_options | caught: test_what_send_now_sends_is_what_the_real_bridge_takes |
+| M4 the chat card's words limit one short (control/chat.rs) | page_chat | survived: no page test reads car-adv's words_limit |
+| M6 the prompt queue's words limit 1999 (control/prompts.rs) | page_editor | survived: no page scenario's words come near the limit |
+| M8 sendnow.wake asked, its answer dropped | page_options | survived, hollow by design: the patch is called by the ask itself, and the test counts calls only; M8b is the real check |
+
+6 caught, 3 survived (named, where the page's corpus is thin, not the proxy). Every source restored (`git checkout` of
+the one file right after each build; `source clean: yes`).
+
+### Checks
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (car-adv's new asked test among them); cargo deny --locked check rc=0
+## rust            fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0 on the merge f7d4ddf1c; nothing
+                   of rust/ changed since
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_listing_scan test_repo_hygiene (wait_quiet.sh, standard lane)   Ran 13, OK
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; 47 window modules left out; GREEN 51 of 51
+python -X utf8 tests/rustdiff/rediff_page.py --reference v0.6.26 --debug test_advanced_page_steer.py test_advanced_page_resets.py
+                                                     scope changed: none; every file green (the whole page: ~5 hours)
+ledger.py --markdown                                 green on Rust 98 of 281 (51 + 47)
+```
+
+### For later seats
+
+* **Integration**: proxy4a2's lane guard (`lane_environment`) and `_not_this_pcs` meet this seat's ledger.py edits
+  (`page_file`, `run(..., pages=)`, the folders line - the same as theirs); keep both. rediff_advproxy.py needs nothing:
+  `run` leaves page files out of it.
+* **The integrated host (S7.3d)**: `asked` is a test seam; the host installs no asker. A test that patches another
+  control function the reference looks up at call time gets the same treatment: one `crate::asked::ask` at car-adv's
+  call and its dotted name in `page_seams.MODULES`.
+* `test_advanced_shots_render.py` stays the main session's (pictures); not run.
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_page.py --reference v0.6.26 [--build] [--debug]`.

@@ -25,6 +25,7 @@
 //! car-platform's Credential Manager), [`seam_p7`] (the edges between the P7 seats) and [`testguard`].
 
 pub mod arming;
+pub mod asked;
 pub mod autocheck;
 pub mod capabilities;
 pub mod codex;
