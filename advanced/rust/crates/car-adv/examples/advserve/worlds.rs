@@ -493,6 +493,14 @@ pub fn make(
                 goal_world(session, &definition.id),
             ));
         }
+        // seat proxy5a2: marker_free's session asked of the test - the code's `_session()`: a test's patched one, its
+        // `_open`, else the reference's default over the guarded `inuse.backend` (advproxy proxy5a2_goal.py)
+        "marker_free_continuation" => {
+            return Some(car_adv::engine::markerfree::make_with(
+                paths,
+                open_of(session, &definition.id),
+            ));
+        }
         // seat proxy5a: the run kinds' session, follower, app look, turns and unheld look asked of the test (the code's
         // `_open`, `follower`, `_app`, `_turns`, `_unheld`; ops_proxy5a.rs `run_world`) - none set, none reached
         "headless_run" => {
@@ -581,6 +589,26 @@ fn ask_open(asker: &Asker) -> car_adv::engine::markerfree::Open {
     Arc::new(std::sync::Mutex::new(Box::new(move |named: &str| {
         ask_session(&asker, named).map_err(|_| ())
     })))
+}
+
+/// seat proxy5a2: the session opener of a code a test made itself (its forwarder is its own world), asked as the
+/// runtime's code's is (`{"ask": "world", "seam": "session"}`).
+pub fn open_of(session: i64, capability: &str) -> car_adv::engine::markerfree::Open {
+    ask_open(&Asker {
+        session,
+        capability: capability.to_owned(),
+    })
+}
+
+/// seat proxy5a2: a session object of the test's own, kept by its forwarder as number `object` (the `object` seam).
+pub fn object_of(session: i64, capability: &str, object: i64) -> Box<dyn Channel> {
+    Box::new(AskObject {
+        asker: Asker {
+            session,
+            capability: capability.to_owned(),
+        },
+        object,
+    })
 }
 
 fn words_of(session: i64, catalogs: &str) -> car_adv::engine::emptyreply::Words {

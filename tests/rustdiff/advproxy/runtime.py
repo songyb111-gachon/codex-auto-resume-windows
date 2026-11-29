@@ -723,6 +723,9 @@ class Runtime(_Session):
         if kind == "still":
             looks = self.__dict__.get("_still") or [None]
             return looks[-1] is not None and looks[-1]() is True
+        if kind == "hooked":
+            from .proxy5a2_hooked import answer as hooked   # seat proxy5a2: a hook a test patched with a function
+            return hooked(self, line)
         if kind == "log":
             import logging
             from codex_auto_resume.logbook import LOGGER_NAME

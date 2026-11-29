@@ -252,6 +252,8 @@ def patched_hooks() -> list:
                 found.append([capability, name, type(effect).__name__])
             elif isinstance(effect, type) and issubclass(effect, BaseException):
                 found.append([capability, name, effect.__name__])
+    # seat proxy5a2: a hook patched with a function of the test's own, asked of it (proxy5a2_hooked.py)
+    found.extend(__import__(__package__ + ".proxy5a2_hooked", fromlist=["x"]).function_hooks())
     return found
 
 

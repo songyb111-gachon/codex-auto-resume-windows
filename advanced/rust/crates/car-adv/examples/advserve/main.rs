@@ -28,6 +28,7 @@ mod ops_proxy4b2;
 mod ops_proxy4b3;
 mod ops_proxy4b4;
 mod ops_proxy5a;
+mod ops_proxy5a2;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -297,6 +298,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 drop(gone);
                 ops_proxy4a::forget(id);
                 ops_proxy5a::forget(id);
+                ops_proxy5a2::forget(id);
             }
             Ok(Value::Null)
         }
@@ -422,6 +424,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p4b3" => ops_proxy4b3::call(line),
         "p4b4" => ops_proxy4b4::call(line),
         "p5a" => ops_proxy5a::call(line),
+        "p5a2" => ops_proxy5a2::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -574,7 +577,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                                 refused::Made::Withheld => None,
                             };
                             // a test's patch of the reference class's hook raises here too (hooked.rs)
-                            return hooked::wrap(&definition.id, made);
+                            return hooked::wrap(&definition.id, id, made);
                         }
                         let answer = wire::ask(
                             "make",
@@ -865,6 +868,18 @@ fn runtime_call(
                     return code
                         .delivery(&record)
                         .map(ops_proxy4a::said)
+                        .map_err(|raised| Fault::class(&raised.class));
+                }
+                // seat proxy5a2: goal_continuation's P16 `unloaded(record)` as a test calls it on the code: the code itself
+                // where it names its route
+                if word(&method) == Some("unloaded") {
+                    let record = match &arguments {
+                        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return code
+                        .unloaded(&record)
+                        .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));
                 }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam

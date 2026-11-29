@@ -60,6 +60,9 @@ pub const ASKED: &[&str] = &[
     "headless_run",
     "compact_continue",
     "model_fallback",
+    // seat proxy5a2: marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
+    // patched one or its `_open`; the reference's default is guarded - never an engine outside the run)
+    "marker_free_continuation",
 ];
 
 /// The codes made here with hands that refuse.
@@ -70,7 +73,6 @@ pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
 pub const BARE: &[&str] = &[
     "queue_for_open",
     "other_sessions",
-    "marker_free_continuation",
     "capacity_retry",
     "structured_rules",
     "codex_gave_up",

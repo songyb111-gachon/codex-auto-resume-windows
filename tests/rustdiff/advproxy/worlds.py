@@ -26,16 +26,26 @@ MODULES = {
     "window_anchor": "engine.anchor",
     # seat proxy4a2: keep_going's looks are empty_response's (car-adv's LookWorld), through its own module
     "keep_going": "engine.keepgoing",
+    # seat proxy5a2: marker_free's session through its own class (proxy5a2_goal.py)
+    "marker_free_continuation": "engine.markerfree",
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
-CLASSES = {"goal_continuation": "GoalContinuation", "empty_response": "EmptyResponse",
+CLASSES = {"goal_continuation": "GoalContinuation", "marker_free_continuation": "MarkerFreeContinuation",
+           "empty_response": "EmptyResponse",
            "subagent_parent": "SubagentParent", "prompt_queue": "PromptQueue"}
 
 
 class RustCode:
     """A shipped capability's code, car-adv's: what a test sets on it is kept here for its seams to read; what it
     reads of it (`code._home`) is what it set, else the reference's default (None)."""
+
+    def __new__(cls, runtime=None, capability=None):
+        # seat proxy5a2: each capability's code of a class of its own (`type(code)`), whose attribute sets land on the
+        # capability's code class - a test's `type(code).records = ...` patches it as on the reference
+        if cls is RustCode and capability is not None:
+            cls = _rust_class(capability)
+        return object.__new__(cls)
 
     def __init__(self, runtime, capability):
         object.__setattr__(self, "_runtime", runtime)
@@ -47,10 +57,20 @@ class RustCode:
         if name in self.PRIVATE.get(self.capability, ()):
             # the reference's private memory a test reads (seat proxy4a2): car-adv's test seam, read at each look
             return self._runtime._call("code_call", self.capability, name, [])
+        if name == "_session" and self.capability in ("goal_continuation", "marker_free_continuation"):
+            # seat proxy5a2: the code's own `_session()` a test asks for - the one car-adv's world opens (`session`)
+            return lambda: _class(self.capability)._session(_Shadow(self._runtime, self))
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
+        if name in self.OWN.get(self.capability, ()):
+            # seat proxy5a2: a hook whose route or channel is the code itself (`made.unloaded(record) is made`)
+            from .proxy4a_codes import _said
+            def own(*arguments):
+                found = self._runtime._call("code_call", self.capability, name, list(arguments))
+                return self if isinstance(found, dict) and found.get("self") else _said(found)
+            return own
         if name in self.SAID.get(self.capability, ()):
             # seat proxy5a: a hook a test calls on the code, its answer said as the reference's (DEFER, a word)
             from .proxy4a_codes import _said
@@ -64,6 +84,34 @@ class RustCode:
     PRIVATE = {"window_anchor": ("_pending",)}
     # The hooks a test calls on the code by name, car-adv's (advserve `code_call`; seat proxy5a).
     SAID = {"silent_continuation": ("delivery",)}
+    # The hooks a test calls on the code whose route is the code itself (advserve `code_call`; seat proxy5a2).
+    OWN = {"goal_continuation": ("unloaded",)}
+
+
+class _OfCapability(type):
+    """`type(code)` of a RustCode (seat proxy5a2): what a test sets on it is set on the capability's code class
+    (pipe.py `_code_classes`) - the reference's, or its forwarder - where patched_hooks reads it."""
+
+    def __setattr__(cls, name, value):
+        capability = cls.__dict__.get("_capability")
+        if capability is not None and not name.startswith("__"):
+            from .pipe import _code_classes
+            made = dict(_code_classes()).get(capability)
+            if made is not None:
+                setattr(made, name, value)
+                return
+        super().__setattr__(name, value)
+
+
+_BY_CAPABILITY = {}
+
+
+def _rust_class(capability):
+    found = _BY_CAPABILITY.get(capability)
+    if found is None:
+        found = _OfCapability("RustCode", (RustCode,), {"_capability": capability})
+        _BY_CAPABILITY[capability] = found
+    return found
 
 
 def _module(capability):
@@ -311,7 +359,8 @@ def _session(runtime, capability, code, named):
     """The code's own `_session()`: the test's patched one, its `_open`, or a Session over `inuse.backend`."""
     from codex_auto_resume_advanced.codex import inuse, protocol
     try:
-        if capability == "goal_continuation":
+        if capability in ("goal_continuation", "marker_free_continuation"):
+            # seat proxy5a2: marker_free's too - the class's own `_session` (a test patches it), proxy5a2_goal.py's
             made = _class(capability)._session(_Shadow(runtime, code))
         else:
             opened = _set(code, "_session") or _set(code, "_open")

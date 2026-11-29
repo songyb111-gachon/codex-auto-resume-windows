@@ -200,6 +200,13 @@ GREEN = {
     "test_advanced_model_fallback.py": "proxy5a (ModelFallback car-adv's: its world asked, a follower of the test's own asked by name, the runs handle of the test's Scoped asked)",
     "test_advanced_headless_run.py": "proxy5a (headless_run car-adv's through its asked world; a test's own HeadlessRunCode and its tick; follower._run set through Follower::set_live)",
     "test_advanced_silent_continuation.py": "proxy5a (silent_continuation car-adv's; HeadlessRun's empty-input refusal sets car-adv's EMPTY_REFUSED, synced back)",
+    # proxy5a2 (group 3): a test's own GoalContinuation and MarkerFreeContinuation car-adv's, their world asked of them;
+    # marker_free's session asked of the test (refused.rs BARE -> ASKED); launch guards handed in (markerfree LaunchGuard)
+    "test_advanced_p16_where.py": "proxy5a2 (GoalContinuation(None, home=) car-adv's, its goals read through codex.goals)",
+    "test_advanced_channel_consent.py": "proxy5a2 (the set and the add written inside the test's guard: car-adv's opened_in; protocol.submitted car-adv's)",
+    "test_advanced_goal.py": "proxy5a2 (the runtime's and a test's own goal code car-adv's; Goals, m2b_passed car-adv's; the code's `_session` the class's)",
+    "test_advanced_marker_free.py": "proxy5a2 (marker_free's session asked of the test, the class's `_session`; a test's own channel car-adv's)",
+    "test_advanced_overruled.py": "proxy5a2 (marker_free beside queue_for_open / other_sessions: its session asked, core's rule of the split)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -274,9 +281,6 @@ RUN_WAITS = {
     "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
     "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
                                            "reference: codex.ipc's forwarder waits"),
-    "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
-                                         "engine.markerfree's channel with the cases of test_advanced_goal and "
-                                         "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv
@@ -329,6 +333,9 @@ HANDED_NAMES = {
     "codex.lineage": {"Child"},
     # proxy5a: the reference's record types the tokens forwarder builds
     "codex.tokens": {"Rollout", "Read"},
+    # proxy5a2: the reference's goal record and its raise; markerfree's factory of the forwarded class
+    "codex.goals": {"Goal", "GoalsUnavailable"},
+    "engine.markerfree": {"make"},
 }
 
 
