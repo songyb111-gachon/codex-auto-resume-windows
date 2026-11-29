@@ -282,7 +282,7 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                                 &at(3, "interruption_id"),
                                 &at(4, "now"),
                             )
-                            .map(|id| Value::from(id)),
+                            .map(Value::from),
                         "claim_time" => spend::claim_time(
                             stand_in,
                             word(&at(0, "schema")).unwrap_or_default(),
