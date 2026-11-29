@@ -488,6 +488,7 @@ def advserve() -> Path:
 def run(rust: bool) -> tuple:
     """(the lines printed, stderr's tail, the exit code) of one lane."""
     arguments = (str(SHIM), str(advserve())) if rust else ()
-    done = advref.run(scenario_script(rust), *arguments, timeout=1800)
+    # A TEMP of the run's own (Integration 14): the scenario's fleet folder has one name in every worktree.
+    done = advref.run(scenario_script(rust), *arguments, timeout=1800, private_temp=True)
     return (done.stdout.decode("utf-8", "replace").splitlines(), done.stderr.decode("utf-8", "replace")[-4000:],
             done.returncode)

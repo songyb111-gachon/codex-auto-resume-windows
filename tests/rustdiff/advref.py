@@ -70,10 +70,19 @@ def environment(profile: Path, tag: str | None = None) -> dict:
 
 
 def run(script: str, *arguments, profile: Path | None = None, tag: str | None = None,
-        stdin: bytes | None = None, timeout: int = 900) -> subprocess.CompletedProcess:
-    """Run `script` under the tag's advanced edition with `arguments` as sys.argv[1:]; stdout and stderr as bytes."""
+        stdin: bytes | None = None, timeout: int = 900, private_temp: bool = False) -> subprocess.CompletedProcess:
+    """Run `script` under the tag's advanced edition with `arguments` as sys.argv[1:]; stdout and stderr as bytes.
+
+    `private_temp`: the process's TEMP and TMP are this run's own scratch folder, so a script that makes a fixed name
+    under `tempfile.gettempdir()` (advsurface's `car-surface-fleet-s73a`) never meets another run's - two worktrees'
+    runs at once, or a reference and a Rust lane - and the tag's script is not edited for it. What the script starts
+    inherits the same folder. It is the run's folder itself, not one below it: the home (`profile`, or that folder) stays
+    inside the temp tree, which the advanced proxy's worlds require of a default (advproxy/worlds.py `_inside_run`)."""
     with tempfile.TemporaryDirectory(prefix="advref-run-") as own:
         home = Path(profile) if profile is not None else Path(own)
+        environment = environment_of(home, tag)
+        if private_temp:
+            environment.update(TEMP=str(own), TMP=str(own))
         # A long script (the arming scenarios') does not fit a command line: it goes in a file of the scratch folder.
         # (the reference's Python, `--reference-python`: reference.command / script_command, not sys.executable)
         if len(script) > 8000:
@@ -83,7 +92,7 @@ def run(script: str, *arguments, profile: Path | None = None, tag: str | None = 
         else:
             command = reference.command(script, *arguments, paths=trees(tag))
         return subprocess.run(command, input=stdin,
-                              capture_output=True, env=environment(home, tag), cwd=str(home),
+                              capture_output=True, env=environment, cwd=str(home),
                               creationflags=NO_WINDOW, timeout=timeout)
 
 
@@ -136,3 +145,8 @@ def ask_raw(request: dict) -> bytes:
     if done.returncode != 0:
         raise AssertionError("advprobe failed (%d): %s" % (done.returncode, done.stderr[-3000:].decode("utf-8", "replace")))
     return done.stdout
+
+
+def environment_of(profile: Path, tag: str | None = None) -> dict:
+    """`environment`, by a name `run` can call beside its own local of that name."""
+    return environment(profile, tag)
