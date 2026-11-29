@@ -5,12 +5,51 @@
 
 mod common;
 
+use std::os::windows::process::CommandExt;
+
 use car_machine::json::Value;
 use common::*;
+
+const GUARD_CHILD: &str = "CAR_HOST_POWER_GUARD_CHILD";
+const GUARD_TEST: &str = "this_harness_refuses_every_power_action";
+
+/// REVIEW-std F3: the harness's own setup holds the power-action guard, whatever the runner's environment says. Asked
+/// of the guard's own query (`powerdown::refuses`); no power action is armed or taken. The check runs in a child of
+/// this test binary with the variable removed, so neither the outer runner nor the other test of this file sets it.
+#[test]
+fn this_harness_refuses_every_power_action() {
+    if std::env::var_os(GUARD_CHILD).is_some() {
+        assert!(
+            !car_platform::powerdown::refuses(),
+            "the child starts unguarded"
+        );
+        let _scratch = scratch("guard", None);
+        assert!(
+            car_platform::powerdown::refuses(),
+            "the harness set no power-action guard"
+        );
+        assert!(std::env::var_os(car_platform::powerdown::NO_POWER_ACTION).is_some());
+        return;
+    }
+    let done = std::process::Command::new(std::env::current_exe().expect("this test binary"))
+        .args(["--exact", GUARD_TEST, "--test-threads=1", "--quiet"])
+        .env(GUARD_CHILD, "1")
+        .env_remove(car_platform::powerdown::NO_POWER_ACTION)
+        .creation_flags(car_platform::spawn::CREATE_NO_WINDOW)
+        .output()
+        .expect("the child test");
+    assert!(
+        done.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&done.stdout),
+        String::from_utf8_lossy(&done.stderr)
+    );
+}
 
 #[test]
 fn the_exports_drive_one_watcher_from_start_to_ended() {
     let scratch = scratch("watcher", None);
+    assert!(car_platform::powerdown::refuses());
     let home = scratch.home.clone();
     assert_eq!(
         start(&start_request(&home)),

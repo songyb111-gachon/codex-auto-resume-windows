@@ -28,3 +28,7 @@ car-control = { path = "../car-control" }
 car-machine = { path = "../car-machine" }
 car-policy = { path = "../car-policy" }
 car-watcher = { path = "../car-watcher" }
+
+[dev-dependencies]
+# The integration tests' power-action guard (tests/common: `powerdown::refuse_power_actions`, asked by `refuses`).
+car-platform = { path = "../car-platform" }

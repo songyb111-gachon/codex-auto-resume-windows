@@ -68,6 +68,52 @@ fn pump(from: &mut dyn Read, to: &mut dyn Write) {
     }
 }
 
+/// .NET Framework's `Process.Start` refusal for a file Windows cannot run (ERROR_BAD_EXE_FORMAT 193 and
+/// ERROR_EXE_MACHINE_TYPE_MISMATCH 216): `Win32Exception(code, SR.InvalidApplication)`, its own text, not Windows'.
+pub const INVALID_APPLICATION: &str =
+    "The specified executable is not a valid application for this OS platform.";
+
+/// What `gui/McpLauncher.cs` printed for a start that failed: the exception's `Message` (REVIEW-std N3). For a
+/// Windows error that is `Win32Exception.Message` - Windows' message for the code (FormatMessage, the thread's
+/// language, as std asks it) with its trailing white space and full stops taken off, "Unknown error (0x<hex>)" where
+/// Windows has none - except the two codes above, for which `Process.Start` hands its own sentence. Never the code,
+/// never Rust's `Debug` or `os error N` tail.
+pub fn start_failure(error: &car_platform::spawn::SpawnError) -> String {
+    use car_platform::spawn::SpawnError;
+    let SpawnError::Os(error) = error else {
+        return error.to_string();
+    };
+    let Some(code) = error.raw_os_error() else {
+        return error.to_string();
+    };
+    if code == 193 || code == 216 {
+        return INVALID_APPLICATION.to_owned();
+    }
+    let text = error.to_string();
+    let tail = format!(" (os error {code})");
+    let message = text.strip_suffix(&tail).unwrap_or(&text);
+    if message.starts_with("OS Error ") {
+        // std's text where FormatMessageW found none.
+        return format!("Unknown error (0x{:x})", code as u32);
+    }
+    message
+        .trim_end_matches(|c: char| c <= ' ' || c == '.')
+        .to_owned()
+}
+
+/// `Console.Error.WriteLine(text)`: in the console's output code page (the ANSI one with no console) and CRLF, as
+/// .NET Framework writes a redirected standard error (car-platform `console`; REVIEW-std N3); on a console itself the
+/// characters, as std writes them there.
+fn say(text: &str) {
+    use std::io::IsTerminal;
+    let mut stderr = std::io::stderr();
+    let _ = if stderr.is_terminal() {
+        writeln!(stderr, "{text}")
+    } else {
+        stderr.write_all(&car_platform::console::error_line(text))
+    };
+}
+
 fn relay(
     mut from: impl Read + Send + 'static,
     mut to: impl Write + Send + 'static,
@@ -88,10 +134,9 @@ pub fn run() -> i32 {
     let home = install_home(&env);
     let core = core_of(&home);
     if !core.is_file() || !PathBuf::from(&home).join("app").join("src").is_dir() {
-        let _ = writeln!(
-            std::io::stderr(),
+        say(&format!(
             "Codex Auto Resume is not installed at {home}; run its installer, then reload the plugin."
-        );
+        ));
         return 1;
     }
     let spawn = Spawn::new(arguments(&home))
@@ -101,10 +146,10 @@ pub fn run() -> i32 {
     let mut child = match SystemStarter.start(&spawn) {
         Ok(child) => child,
         Err(error) => {
-            let _ = writeln!(
-                std::io::stderr(),
-                "Could not start the Codex Auto Resume MCP server: {error:?}"
-            );
+            say(&format!(
+                "Could not start the Codex Auto Resume MCP server: {}",
+                start_failure(&error)
+            ));
             return 1;
         }
     };

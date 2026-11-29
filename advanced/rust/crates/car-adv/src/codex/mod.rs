@@ -5,8 +5,6 @@
 //! `lineage`, `threads`, `conversation`, `sessions`, `goals`) and `credits` (a usage reply as the reset actions keep it).
 //! The saved accounts' modules (`authfile`, `account`, `swap`, `restart`) are seat S7.2b's (listed by the skeleton, S7.2a).
 
-#[rustfmt::skip]
-mod alpha_gen;
 pub mod account;
 pub mod authfile;
 pub mod conversation;

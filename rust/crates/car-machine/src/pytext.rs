@@ -23,6 +23,27 @@ pub fn is_space(c: char) -> bool {
         .is_ok()
 }
 
+/// `str.isalpha()` of a whole text: every code point a letter of Python's Unicode database (Lm, Lt, Lu, Ll, Lo; not
+/// Rust's `char::is_alphabetic`, which takes Nl and Other_Alphabetic too), and at least one. The table is the reference
+/// interpreter's own (tests/rustdiff/gen_advcodex.py).
+pub fn is_alpha(text: &str) -> bool {
+    !text.is_empty()
+        && text.chars().all(|c| {
+            let point = c as u32;
+            crate::alpha_gen::ALPHA
+                .binary_search_by(|&(low, high)| {
+                    if point < low {
+                        std::cmp::Ordering::Greater
+                    } else if point > high {
+                        std::cmp::Ordering::Less
+                    } else {
+                        std::cmp::Ordering::Equal
+                    }
+                })
+                .is_ok()
+        })
+}
+
 /// `str.strip()` with no argument.
 pub fn strip(text: &str) -> &str {
     text.trim_matches(is_space)

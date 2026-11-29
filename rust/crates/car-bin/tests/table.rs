@@ -97,6 +97,41 @@ fn without_userprofile_the_launcher_asks_windows_for_the_profile_folder() {
     }
 }
 
+/// REVIEW-std N3: a start Windows refuses is printed as gui/McpLauncher.cs printed `error.Message` - for 193 and 216
+/// Process.Start's own sentence, for another code Windows' message without its full stop, for a code Windows has no
+/// message for "Unknown error (0x...)"; never Rust's Debug, the code or an `os error N` tail.
+#[test]
+fn a_refused_start_is_printed_as_the_exceptions_message() {
+    use car_bin::launcher::{INVALID_APPLICATION, start_failure};
+    use car_platform::spawn::SpawnError;
+    let os = |code: i32| SpawnError::Os(std::io::Error::from_raw_os_error(code));
+    assert_eq!(start_failure(&os(193)), INVALID_APPLICATION);
+    assert_eq!(start_failure(&os(216)), INVALID_APPLICATION);
+    for code in [2, 5, 32, 1455] {
+        let said = start_failure(&os(code));
+        let windows = std::io::Error::from_raw_os_error(code).to_string();
+        assert!(!said.is_empty(), "{code}");
+        assert!(
+            windows.starts_with(&said),
+            "{code}: {said:?} is not {windows:?}"
+        );
+        assert!(
+            !said.contains("os error") && !said.contains("Os {"),
+            "{said}"
+        );
+        assert!(!said.ends_with('.') && !said.ends_with(' '), "{said:?}");
+    }
+    assert_eq!(
+        start_failure(&os(0x2000_0001)),
+        "Unknown error (0x20000001)"
+    );
+    let refused = SpawnError::Os(std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "no program",
+    ));
+    assert_eq!(start_failure(&refused), "no program");
+}
+
 #[test]
 fn the_registrations_carry_the_home() {
     let home = r"C:\Users\ExampleUser\.codex-auto-resume";

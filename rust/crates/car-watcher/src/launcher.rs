@@ -265,9 +265,9 @@ fn unsupervised(world: &dyn LauncherWorld, home: &Path, word: Option<&str>) {
 fn why_held(world: &mut dyn LauncherWorld, home: &Path) -> Option<String> {
     match world.supervise_held(home) {
         Value::Str(word) => word.as_str().and_then(|word| {
+            // `word.replace("_", "").isalpha()`: Python's letters (L*), not Rust's Alphabetic (REVIEW-std N2).
             let letters: String = word.chars().filter(|c| *c != '_').collect();
-            (!letters.is_empty() && letters.chars().all(char::is_alphabetic))
-                .then(|| word.to_owned())
+            car_machine::pytext::is_alpha(&letters).then(|| word.to_owned())
         }),
         _ => None,
     }
