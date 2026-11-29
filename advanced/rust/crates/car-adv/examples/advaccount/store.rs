@@ -292,9 +292,10 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             )?))
         }),
         "sw.read_answer" => with_world(arg(args, 0), |world| {
-            let read = crate::reader(std::rc::Rc::new(RefCell::new(Script::new(arg(args, 1)))));
+            let read =
+                crate::raising_reader(std::rc::Rc::new(RefCell::new(Script::new(arg(args, 1)))));
             let tries = car_adv::state::py::small(arg(args, 2)).unwrap_or(0).max(0) as usize;
-            swap::read_answer(world, &read, tries)
+            swap::read_answer_reading(world, &read, tries)
         }),
         "sw.read_profile" => {
             let (store, ids) = store_of(arg(args, 0))?;
@@ -314,8 +315,10 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             let (store, ids) = store_of(spec)?;
             with_world(arg(args, 5), |world| {
                 let mut restart = restart_of(arg(args, 2));
-                let read = crate::reader(std::rc::Rc::new(RefCell::new(Script::new(arg(args, 3)))));
-                let outcome = swap::switch(
+                let read = crate::raising_reader(std::rc::Rc::new(RefCell::new(Script::new(arg(
+                    args, 3,
+                )))));
+                let outcome = swap::switch_reading(
                     world,
                     &store,
                     &folder(get(spec, "codex")),

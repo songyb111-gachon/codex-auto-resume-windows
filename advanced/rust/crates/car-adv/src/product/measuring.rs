@@ -1150,6 +1150,28 @@ fn wait_for_look(home: &Path) -> bool {
     looked
 }
 
+/// What an account read raised, kept to be carried out of `swap::switch_reading` as it was raised (an AdapterError with
+/// its code): the switch passes it on as a [`Fault`] of the same class.
+#[derive(Default)]
+struct Carried(RefCell<Option<Raised>>);
+
+impl Carried {
+    fn read(&self, read: Res<Value>) -> Result<Value, Fault> {
+        read.map_err(|error| {
+            let fault = raised_fault(&error);
+            *self.0.borrow_mut() = Some(error);
+            fault
+        })
+    }
+
+    fn out(&self, fault: Fault) -> Raised {
+        match self.0.borrow_mut().take() {
+            Some(error) if error.class() == fault.class => error,
+            _ => fault_raised(fault),
+        }
+    }
+}
+
 /// `_account_swap(backend, paths, home)`: MSWAP's hand - codex/swap.switch to the other saved account and back, with
 /// the product's own restart, only where no turn runs and nothing is queued.
 fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
@@ -1211,7 +1233,10 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         .map_err(fault_raised)?;
     found.insert(key("other_engine_alive_open"), Value::Bool(other));
     let _ = std::fs::remove_file(Path::new(&paths.home).join(MSWAP_LOOK_FILE));
-    let reader = || read_real().unwrap_or(Value::Null);
+    // The read's raise leaves `swap::switch_reading` as it leaves the reference's (its `finally` ends the intent) and
+    // the hand answers None (`_hand`).
+    let carried = Carried::default();
+    let reader = || carried.read(read_real());
     let mut restart =
         |between: &mut dyn FnMut() -> Result<(), Fault>| -> Result<Option<(Value, Value)>, Fault> {
             let mut read = || read_real();
@@ -1222,7 +1247,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
             let (outcome, how) = crate::codex::restart::restart(&hands, Some(&mut adapter))?;
             Ok(Some((text(outcome), how.map_or(Value::Null, text))))
         };
-    let outcome = swap::switch(
+    let outcome = swap::switch_reading(
         &world,
         &store,
         home,
@@ -1231,7 +1256,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         &reader,
         None,
     )
-    .map_err(fault_raised)?;
+    .map_err(|fault| carried.out(fault))?;
     found.insert(
         key("other_engine_alive"),
         Value::Bool(outcome == swap::ENGINE_ALIVE),
@@ -1254,7 +1279,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         key("looked"),
         Value::Bool(wait_for_look(Path::new(&paths.home))),
     );
-    let back = swap::switch(
+    let back = swap::switch_reading(
         &world,
         &store,
         home,
@@ -1263,7 +1288,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         &reader,
         None,
     )
-    .map_err(fault_raised)?;
+    .map_err(|fault| carried.out(fault))?;
     found.insert(
         key("other_engine_alive"),
         Value::Bool(back == swap::ENGINE_ALIVE),
@@ -1877,5 +1902,34 @@ mod tests {
         std::fs::write(app.join("bin").join(ROLE_PROGRAM), b"").unwrap();
         assert!(chain.launcher().unwrap().ends_with(ROLE_PROGRAM));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// REVIEW-adv2 P1: an account read that raised inside MSWAP's switch is carried out as it was raised (its class and
+    /// code), never read as the unknown account.
+    #[test]
+    fn a_read_that_raised_leaves_the_switch_as_it_was_raised() {
+        let carried = Carried::default();
+        let raised = Raised::Adapter {
+            class: "AdapterError".into(),
+            method: None,
+            code: text("no_backend"),
+        };
+        let fault = carried
+            .read(Err(raised.clone()))
+            .expect_err("the read's raise is the read's answer");
+        assert_eq!(fault.class, "AdapterError");
+        assert!(
+            matches!(carried.out(fault), Raised::Adapter { code, .. } if code == text("no_backend"))
+        );
+        // What the switch itself raises (a store's error) is its own, and the kept raise is gone once used.
+        assert!(
+            matches!(carried.out(Fault::new("OSError", "x")), Raised::Other(class) if class == "OSError")
+        );
+        assert!(carried.read(Ok(Value::Null)).is_ok());
+        // A class that is not the read's is not given the read's raise.
+        let _ = carried.read(Err(raised));
+        assert!(
+            matches!(carried.out(Fault::new("ValueError", "x")), Raised::Other(class) if class == "ValueError")
+        );
     }
 }
