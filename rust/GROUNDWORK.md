@@ -8611,8 +8611,6 @@ check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc
                 the same bytes as the two-folder run's first build); profile-path scan: none
 ```
 
-**Left (if this seat is cut off)**: check_rebuild.sh's mutant (the same-folder green run passed, above) - a dangling commit whose
-car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT` to the build's time and hook.rs prints it behind an env check; script
-`car-v0627-gate2twin-rebuild.sh` in the session scratchpad, its recipe here) was running: it must give rc=1 with
-codex-auto-resume-hook.exe DIFFERENT. Rerun: `CAR_REBUILD_DIR=/d/car-target/car-v0627-gate2twin/rebuild bash
-advanced/rust/tools/check_rebuild.sh HEAD` (about 55 minutes on a loaded PC). Everything else of the seat is done.
+**M-b (check_rebuild's mutant)**: a dangling commit off `e683dfb58` whose car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT`
+to the build's time and hook.rs prints it behind an env check: rc=1, `DIFFERENT codex-auto-resume-hook.exe`, every other
+advanced and standard program the same. Every check of the seat has run; nothing is left.
