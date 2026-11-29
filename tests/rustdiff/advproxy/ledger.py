@@ -298,9 +298,11 @@ RUN_WAITS = {
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
     # proxy5d's --run (bundled 3.14.10)
-    "test_advanced_stage4_routes.py": ("S7.2c", "passes on both lanes (proxy5d: EventsTests' Origins car-adv's); its "
-                                       "HeadlessSettingsTests/RestoreTests reach codex.headless, forwarded by proxy5a's "
-                                       "branch - GREEN once Integration 15 holds both rows (--run it there)"),
+    "test_advanced_stage4_routes.py": ("S7.2c", "--run at Integration 15: passes on both lanes (proxy5d: EventsTests' "
+                                       "Origins car-adv's); RestoreTests call headless.Follower._restore - car-adv's "
+                                       "through proxy5d2_headless.restore once proxy5a's Follower takes it "
+                                       "(`_restore = staticmethod(proxy5d2_headless.restore)`); GREEN on a scratch "
+                                       "merge of car-v0627-proxy5a and proxy5d2 (tests 6, p5d 6, p5d2 2)"),
 }
 
 # Files that reach no advanced code at all - catalogs' files read as data, core's own words - and so prove nothing of
