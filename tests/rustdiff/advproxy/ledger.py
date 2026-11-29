@@ -200,14 +200,16 @@ GREEN = {
     "test_advanced_model_fallback.py": "proxy5a (ModelFallback car-adv's: its world asked, a follower of the test's own asked by name, the runs handle of the test's Scoped asked)",
     "test_advanced_headless_run.py": "proxy5a (headless_run car-adv's through its asked world; a test's own HeadlessRunCode and its tick; follower._run set through Follower::set_live)",
     "test_advanced_silent_continuation.py": "proxy5a (silent_continuation car-adv's; HeadlessRun's empty-input refusal sets car-adv's EMPTY_REFUSED, synced back)",
+    # seat proxy5h: the files that ran and differed, each traced
+    "test_advanced_goal_verified_resets.py": "proxy5h (goal_continuation's P3 `gate` a test calls on the runtime's code: advserve code_call, RustCode SAID)",
+    "test_advanced_power_tasks.py": "proxy5h (power_after_tasks ASKED: core's records and the turn history asked of the test, ops_proxy5h.rs power_code)",
+    "test_advanced_usagestop.py": "proxy5h (core's errand guard entered through car-harness's store - Observe only and an administrator's disable hold the stop and the start; engineproxy errand_held)",
+    "test_advanced_window_anchor_retry.py": "proxy5h (a state method and WindowAnchor's _stamp replaced by the test reach car-adv: test seams state::asked, capabilities::replaced)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
-                                              "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
-                                              "recorded_has_passed differs - trace it against the reference"),
     "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
     "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
@@ -222,11 +224,6 @@ RUN_WAITS = {
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
     "test_advanced_conversations.py": ("S7.2c", "6 of 12 differ with the card's forwarder off too: they patch "
                                        "codex.inuse.home and read codex.threads, which wait for their rows"),
-    "test_advanced_analytics.py": ("S7.2e2", "17 of 23 equal; the six AggregationTests patch the card's _homes, "
-                                   "_source and _recent (the reference's card answers them) over engine.analytics and "
-                                   "codex.tokens, which wait for their rows"),
-    "test_advanced_power_tasks.py": ("S7.2e2", "23 of 24 equal; AnswerTests.test_only_an_armed_capability_is_asked_and_"
-                                     "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
                                        "switch the Rust bridge reaches through surfaces::World (the bare world here)"),
     "test_advanced_autoswitch_delete_pending.py": ("S7.2b", "reaches no advserve call: codex.swap and profiles' own "
@@ -253,16 +250,6 @@ RUN_WAITS = {
     "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
                                    "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
                                    "file to the test's own connection (`state.attach`), which advserve cannot hold"),
-    "test_advanced_window_anchor_state.py": ("S7.2e2", "4 of 8 equal through window_anchor's asked world (proxy4a); "
-                                             "BusyStateTests patch runtime.state's stamped/stamp/unstamp to raise "
-                                             "(car-adv's code reads its own Scoped, not the proxy's methods: `faults` "
-                                             "names no stamp) and SaidTests sets `code._scoped = None` and reads the "
-                                             "reference's frames (`anchor.py:` in the log line)"),
-    "test_advanced_window_anchor_retry.py": ("S7.2e2", "24 of 27 equal through the asked world (proxy4a); "
-                                             "TheSecondReadTests reads `code._pending` (car-adv's memory, no accessor); "
-                                             "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
-    "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
-                                   "observe-only tests differ - not traced"),
     "test_advanced_chat_pause.py": ("S7.2e1", "this seat's survey (before the errand guard): all 12 of its tests "
                                     "(with subtests) differ - the pause's takebacks through codex_chat's bare code; "
                                     "not traced"),
@@ -290,11 +277,20 @@ RUN_WAITS = {
     "test_advanced_matrix_stop_reset.py": ("S7.3a", "its rust lane ran past 50 minutes (the reference lane's 17) and was "
                                            "stopped: not run to its end here; it also calls control.resets' add and "
                                            "cancel by name (S7.3a's card rows)"),
-    "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
-                                  "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
-                                  "not traced"),
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
+    # seat proxy5h's traces (debug advserve, bundled 3.14.10)
+    "test_advanced_window_anchor_state.py": ("S7.2e2", "7 of 8 equal (proxy5h: BusyStateTests through the replaced state "
+                                             "methods); SaidTests' log line names the reference's Python frames "
+                                             "(`AttributeError at anchor.py:N look`) after `code._scoped = None` - "
+                                             "car-adv's Raised.at names none: a decision, not a proxy gap"),
+    "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal; PaidTests: car-harness's AskBackend hands no worker send "
+                                  "(car-engine pools only then: delivery.rs `pooled`), so CONCURRENCY is never carried - "
+                                  "portfixa's a5 is car-engine's real Transport and does not close it; a worker send "
+                                  "over the one-threaded pipe waits for car-harness"),
+    "test_advanced_analytics.py": ("S7.2e2", "6 of 23 equal (proxy5h; the row said 17 from `differ[:6]`): every "
+                                   "AnalyticsCase test errors at `_code_of(USAGE_ANALYTICS)` - usage_analytics is "
+                                   "WITHHELD; its refusing and asked world is seat proxy5g's (UsageAnalytics)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
