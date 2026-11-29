@@ -40,6 +40,10 @@ unchanged - the C# setup window around the archive's bytes, which runs the archi
 install\\install.ps1 every other route ends in. The setup program inside the archive (codex-auto-resume-setup.exe) is
 v0.6.26's handover's; the one-file Setup exe is what a person downloads, as for every Python release.
 
+`--check-budget` builds nothing: it holds the two archives already in --output to tests/data/rust_release_budget.json
+(the app as collect_app stages it, the binaries as the archives carry them) and ends with 1 when either is over - the
+release run's size check, which does not wait for the test suite (a private pre-release run has none).
+
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
 --locked); otherwise the binaries are taken from each workspace's target/release. The same inputs give the same bytes:
 file order, timestamps and compression are fixed as in make_release, and the Rust binaries are reproducible
@@ -342,6 +346,53 @@ def weights(stage: Path) -> dict:
     return groups
 
 
+BUDGET = ROOT / "tests" / "data" / "rust_release_budget.json"
+MIB = 1024 * 1024
+
+
+def app_weight(edition: str, release: str) -> int:
+    """The app's packed bytes as the budget counts them: what collect_app stages, deflated as the archive packs it."""
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="rust-release-budget-") as work:
+        stage = Path(work)
+        collect_app(stage, edition, release)
+        return sum(deflated(path.read_bytes()) for path in sorted((stage / "payload" / "app").rglob("*"))
+                   if path.is_file())
+
+
+def budget_findings(standard: Path, advanced: Path, release: str, budget: Path | None = None) -> list:
+    """What is over tests/data/rust_release_budget.json (or `budget`), as sentences: the app by collect_app, and the
+    binaries (app/bin and car-legacy's runtime) as the two archives carry them."""
+    import zipfile
+    limits = json.loads((budget or BUDGET).read_text(encoding="utf-8"))
+    binaries = {}
+    for edition, archive in (("standard", standard), ("advanced", advanced)):
+        if not archive.is_file():
+            return ["missing %s" % archive]
+        with zipfile.ZipFile(archive) as bundle:
+            present = set(bundle.namelist())
+            wanted = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
+            missing = [entry for entry in wanted if entry not in present]
+            if missing:
+                return ["%s has no %s" % (archive.name, missing[0])]
+            binaries[edition] = {entry: deflated(bundle.read(entry)) for entry in wanted}
+    legacy = sum(binaries["standard"][entry] for entry in LEGACY_BINARIES.values())
+    edition_bins = {edition: sum(sizes[entry] for entry in EDITION_BINARIES.values()) for edition, sizes in binaries.items()}
+    apps = {edition: app_weight(edition, release) for edition in ("standard", "advanced")}
+    measured = (("the standard app", apps["standard"], "standard_app_mib"),
+                ("what the advanced edition adds to the app", apps["advanced"] - apps["standard"], "advanced_extra_mib"),
+                ("the standard binaries with car-legacy", edition_bins["standard"] + legacy, "standard_binaries_mib"),
+                ("what the advanced binaries weigh over the standard ones",
+                 edition_bins["advanced"] - edition_bins["standard"], "advanced_binaries_extra_mib"))
+    found = []
+    for label, size, key in measured:
+        line = "%s: %.3f MiB, budget %s MiB (%s)" % (label, size / MIB, limits[key], key)
+        print("  " + line)
+        if size > limits[key] * MIB:
+            found.append("over the budget: " + line)
+    return found
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Build a Rust-shaped release archive (the packaging skeleton).")
     parser.add_argument("--edition", choices=EDITIONS, default="standard")
@@ -356,8 +407,19 @@ def main(argv=None) -> int:
     parser.add_argument("--host", default=None, help="a watcher host other than make_gui.ps1's")
     parser.add_argument("--setup", action="store_true",
                         help="also build the one-file Setup exe around the archive (build/make_setup.py's)")
+    parser.add_argument("--check-budget", action="store_true",
+                        help="build nothing; hold both archives in --output to tests/data/rust_release_budget.json")
     args = parser.parse_args(argv)
     release = args.version or version()
+    if args.check_budget:
+        found = budget_findings(Path(args.output) / archive_name("standard", release),
+                                Path(args.output) / archive_name("advanced", release), release)
+        for line in found:
+            print(line)
+        if found:
+            return 1
+        print("both archives of v%s are inside tests/data/rust_release_budget.json" % release)
+        return 0
     if args.build:
         build(args.edition)
     stage = Path(args.stage) if args.stage else STAGES / ("rust-" + args.edition)

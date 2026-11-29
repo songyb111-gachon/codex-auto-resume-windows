@@ -16,8 +16,20 @@ is made of, and each difference is the same allowance the Python audit already m
         allowance EXECUTABLE_ALLOWED gives the window and SETUP_ALLOWED the C# setup program.
     car-legacy (runtime/) has none: it names no edition. In a Rust binary - app/bin, car-legacy and, since D18, the
     MCP launcher (rust_release.RUST_BUILT) - (d) leaves out the window's literals that are one plain lowercase word,
-    which the standard library's own messages carry (`plain_word`), by the rule edition_audit.one_word gives (c); the
-    C# window is read for every literal as before.
+    which the standard library's own messages carry (`plain_word`), by the rule edition_audit.one_word gives (c).
+  * (d) reads a literal of the advanced window as a sign of the advanced edition only where the core does not declare
+    it - edition_audit.Inventory's rule ("a literal the core's own contains" is the core's), with the core read where
+    each executable is made from (`Core`):
+      - a Rust binary: every string literal of the standard workspace's shipped crates (car-bin, car-host, car-legacy
+        and the crates their [dependencies] reach; car-harness and every #[cfg(test)] item left out), every file those
+        crates embed (include_str!/include_bytes!: the catalogs, the panel's assets, the shortcut scripts) and the
+        string literals of the locked third-party crates the standard build compiles (Cargo.lock; libsqlite3-sys says
+        "Error code" as the advanced window does). The Rust core declares the protocol's fields, the vocabulary and the
+        catalogs' words (client_id, inProgress, five_hour, Sent to Codex, ...) as core's Python and C# always did;
+      - a C# executable (the window, the watcher host): the identifiers of its own compile list, which its metadata
+        holds - the host's `car_next_event(uint timeoutMs, ...)` puts "timeoutMs" there, which spells the window's
+        "timeout".
+    A literal only the advanced tree declares is still found in any of them, as a planted one is (tests/test_rust_release.py).
   * (f) lets the editions differ where each builds its own: the window and the manifest's display name as before, and
     (D2) the three binaries of app/bin, and the handover marker's `edition` (BRIDGE.md: the edition the archive is).
     The advanced archive adds only in its own places, and has the package's __init__.py, which is all an old
@@ -41,6 +53,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -81,8 +94,304 @@ def plain_word(literal: str) -> bool:
     return literal.isascii() and literal.isalpha() and literal.islower()
 
 
-def check_executables(standard: dict, tree: audit.Inventory) -> tuple[list, set]:
-    """(d) over every executable of ours in the Rust payload; the findings and the allowances that were needed."""
+# ------------------------------------------------------------------------------------- what the core declares
+# The crates whose binaries the archive carries (rust_release.EDITION_BINARIES, LEGACY_BINARIES, MCP_LAUNCHER): car-bin
+# builds codex-auto-resume.exe, its setup program and the MCP launcher, car-host car_core.dll, car-legacy the runtime's two.
+SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy")
+STANDARD_WORKSPACE = "rust"
+# The C# executables of ours and the compile list each is made from (build/make_gui.ps1).
+CSHARP_SOURCES = {audit.WINDOW: "gui/window.sources", rust_release.HOST: "gui/host.sources"}
+_RAW = re.compile(r'[bc]?r(#*)"')
+_CHAR = re.compile(r"b?'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]{1,8}\}|.)|[^'\\\n])'")
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_ESCAPE = re.compile(r"\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F_]{1,8}\}|\r?\n\s*|.)", re.S)
+_SIMPLE = {"n": "\n", "r": "\r", "t": "\t", "0": "\0", "\\": "\\", '"': '"', "'": "'"}
+_SKIPPED = ("tests", "benches", "examples")
+
+
+def rust_tokens(text: str) -> list:
+    """A Rust source as (kind, value) tokens: 'string' (the literal's value, its escapes read), 'word', 'lifetime',
+    'char', 'punct'. Comments - line, block (nested) and doc - are dropped: what a comment says is not a literal."""
+    tokens, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c.isspace():
+            i += 1
+        elif text.startswith("//", i):
+            end = text.find("\n", i)
+            i = n if end < 0 else end
+        elif text.startswith("/*", i):
+            depth, i = 1, i + 2
+            while i < n and depth:
+                if text.startswith("/*", i):
+                    depth, i = depth + 1, i + 2
+                elif text.startswith("*/", i):
+                    depth, i = depth - 1, i + 2
+                else:
+                    i += 1
+        elif c in "bcr" and (raw := _RAW.match(text, i)) is not None:
+            hashes = raw.group(1)
+            end = text.find('"' + hashes, raw.end())
+            end = n if end < 0 else end
+            tokens.append(("string", text[raw.end():end]))
+            i = end + 1 + len(hashes)
+        elif c == '"' or (c in "bc" and text.startswith('"', i + 1)):
+            j, value = i + (1 if c == '"' else 2), []
+            while j < n and text[j] != '"':
+                if text[j] == "\\":
+                    escape = _ESCAPE.match(text, j)
+                    if escape is None:
+                        j += 1
+                        continue
+                    value.append(_unescape(escape.group()))
+                    j = escape.end()
+                else:
+                    value.append(text[j])
+                    j += 1
+            tokens.append(("string", "".join(value)))
+            i = j + 1
+        elif c == "'" or (c == "b" and text.startswith("'", i + 1)):
+            literal = _CHAR.match(text, i)
+            if literal is not None:
+                tokens.append(("char", literal.group()))
+                i = literal.end()
+            else:
+                life = _WORD.match(text, i + 1)
+                tokens.append(("lifetime", life.group() if life else ""))
+                i = life.end() if life else i + 1
+        elif (word := _WORD.match(text, i)) is not None:
+            tokens.append(("word", word.group()))
+            i = word.end()
+        else:
+            tokens.append(("punct", c))
+            i += 1
+    return tokens
+
+
+def _unescape(escape: str) -> str:
+    body = escape[1:]
+    if body.startswith("x"):
+        return chr(int(body[1:], 16))
+    if body.startswith("u{"):
+        return chr(int(body[2:-1].replace("_", ""), 16))
+    if body[:1] in ("\r", "\n"):
+        return ""                          # a line continuation: the break and the next line's indent are not in it
+    return _SIMPLE.get(body, body)
+
+
+def _without_tests(tokens: list) -> list:
+    """The tokens without every item under `#[cfg(test)]`: a test module's strings are never in a shipped binary, and a
+    test that asserts an advanced word is absent spells it."""
+    kept, i = [], 0
+    while i < len(tokens):
+        if [value for _kind, value in tokens[i:i + 7]] == ["#", "[", "cfg", "(", "test", ")", "]"]:
+            i += 7
+            depth = 0
+            while i < len(tokens):
+                kind, value = tokens[i]
+                i += 1
+                if kind != "punct":
+                    continue
+                if value == "{":
+                    depth += 1
+                elif value == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                elif value == ";" and depth == 0:
+                    break
+            continue
+        kept.append(tokens[i])
+        i += 1
+    return kept
+
+
+def rust_source(text: str, here: Path) -> tuple[set, list]:
+    """A shipped Rust file's string literals (its #[cfg(test)] items left out) and the files it embeds, as paths or
+    glob patterns: include_str!("x") and include_str!(concat!("dir/", $name, ".json")) read from `here`."""
+    tokens = _without_tests(rust_tokens(text))
+    literals = {value for kind, value in tokens if kind == "string"}
+    embedded = []
+    for index, (kind, value) in enumerate(tokens):
+        if kind != "word" or value not in ("include_str", "include_bytes"):
+            continue
+        rest = tokens[index + 1:index + 40]
+        if [v for _k, v in rest[:2]] != ["!", "("]:
+            continue
+        pattern, depth = [], 0
+        for k, v in rest[2:]:
+            if k == "punct" and v == "(":
+                depth += 1
+            elif k == "punct" and v == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif k == "string":
+                pattern.append(v)
+            elif k == "word" and v != "concat" and (not pattern or pattern[-1] != "*"):
+                pattern.append("*")                # a macro's `$locale`: any name there
+        if pattern:
+            embedded.append(here / "".join(pattern))
+    return literals, embedded
+
+
+def _strings(value) -> set:
+    if isinstance(value, str):
+        return {value}
+    found = set()
+    if isinstance(value, dict):
+        found |= set(value)
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            found |= _strings(item)
+    return found
+
+
+def _embedded(path: Path) -> set:
+    """An embedded file as the binary holds it: its whole text, and a JSON file's strings as the core reads them."""
+    data = path.read_bytes().decode("utf-8", "replace")
+    found = {data}
+    if path.suffix.lower() == ".json":
+        try:
+            found |= _strings(json.loads(data))
+        except ValueError:
+            pass
+    return found
+
+
+def _toml(path: Path) -> dict:
+    import tomllib
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def _normal_dependencies(manifest: dict) -> dict:
+    """A crate's [dependencies] and [target.*.dependencies] - what is compiled into it; never [dev-dependencies]."""
+    found = dict(manifest.get("dependencies", {}))
+    for table in manifest.get("target", {}).values():
+        found.update(table.get("dependencies", {}))
+    return found
+
+
+class Core:
+    """What the standard product declares, read from its own sources, for (d): `rust_all(literals)` - which of them the
+    crates of a Rust binary declare; `csharp(entry, literal)` - whether the C# executable `entry`'s own sources name an
+    identifier that spells it. Derived from the sources every time, never from a list of allowed words."""
+
+    def __init__(self, root: Path = ROOT, cargo_home: Path | None = None):
+        self.root = root
+        workspace = root / STANDARD_WORKSPACE
+        tracked = audit.tracked(root, STANDARD_WORKSPACE + "/crates")
+        crates, registry, queue = set(), set(), list(SHIPPED_CRATES)
+        while queue:
+            name = queue.pop()
+            if name in crates:
+                continue
+            crates.add(name)
+            for dependency, spec in _normal_dependencies(_toml(workspace / "crates" / name / "Cargo.toml")).items():
+                if isinstance(spec, dict) and "path" in spec:
+                    queue.append(Path(spec["path"]).name)
+                else:
+                    registry.add(spec.get("package", dependency) if isinstance(spec, dict) else dependency)
+        self.crates = tuple(sorted(crates))
+        self.literals = set()
+        for name in self.crates:
+            prefix = "%s/crates/%s/" % (STANDARD_WORKSPACE, name)
+            for entry in tracked:
+                if not entry.startswith(prefix) or not entry.endswith(".rs"):
+                    continue
+                if entry[len(prefix):].split("/", 1)[0] in _SKIPPED:
+                    continue
+                path = root / entry
+                literals, embedded = rust_source(path.read_text(encoding="utf-8"), path.parent)
+                self.literals |= literals
+                for pattern in embedded:
+                    for found in (sorted(pattern.parent.glob(pattern.name)) if "*" in pattern.name else [pattern]):
+                        if found.is_file():
+                            self.literals |= _embedded(found)
+        self.packages = self._locked(workspace / "Cargo.lock", registry)
+        home = cargo_home or Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")
+        self.sources = [folder for index in sorted((home / "registry" / "src").glob("*"))
+                        for folder in (index / ("%s-%s" % package) for package in self.packages) if folder.is_dir()]
+        self._decided = {}
+        self._identifiers = {}
+
+    @staticmethod
+    def _locked(lock: Path, names: set) -> list:
+        """The third-party packages the shipped crates compile, by Cargo.lock: every locked version of each name they
+        depend on, and what each of those depends on."""
+        if not lock.is_file():
+            return []
+        by_name = {}
+        for package in _toml(lock).get("package", []):
+            if str(package.get("source", "")).startswith("registry+"):
+                by_name.setdefault(package["name"], []).append(package)
+        found, queue = set(), list(names)
+        while queue:
+            for package in by_name.get(queue.pop(), []):
+                key = (package["name"], package["version"])
+                if key not in found:
+                    found.add(key)
+                    queue.extend(dependency.split(" ")[0] for dependency in package.get("dependencies", []))
+        return sorted(found)
+
+    def rust_all(self, literals) -> set:
+        """Which of `literals` the standard build's Rust declares: the shipped crates' literals and embedded files
+        first, then the locked third-party crates' string literals (each file read once, and tokenized only when it
+        spells a literal still open)."""
+        literals = list(literals)
+        open_ = {literal for literal in literals if literal not in self._decided}
+        for literal in sorted(open_):
+            if any(literal in declared for declared in self.literals):
+                self._decided[literal] = True
+        open_ = {literal for literal in open_ if literal not in self._decided}
+        for folder in self.sources:
+            if not open_:
+                break
+            for path in sorted(folder.rglob("*.rs")):
+                if not open_:
+                    break
+                if path.relative_to(folder).parts[0] in _SKIPPED:
+                    continue
+                data = path.read_bytes()
+                spelled = {literal for literal in open_ if literal.encode("utf-8") in data}
+                if not spelled:
+                    continue
+                declared, _ = rust_source(data.decode("utf-8", "replace"), path.parent)
+                for literal in spelled:
+                    if any(literal in value for value in declared):
+                        self._decided[literal] = True
+                        open_.discard(literal)
+        for literal in open_:
+            self._decided[literal] = False
+        return {literal for literal in literals if self._decided.get(literal)}
+
+    def csharp(self, entry: str, literal: str) -> bool:
+        if entry not in self._identifiers:
+            words = set()
+            for line in (self.root / CSHARP_SOURCES[entry]).read_text(encoding="utf-8").splitlines():
+                name = line.split("#", 1)[0].strip()
+                if name and not name.startswith("["):
+                    words |= audit.csharp((self.root / name).read_text(encoding="utf-8-sig"))[0]
+            self._identifiers[entry] = words
+        return any(literal in word for word in self._identifiers[entry])
+
+
+_CORES = {}
+
+
+def core(root: Path = ROOT) -> Core:
+    """The repository's core, read once per process."""
+    if root not in _CORES:
+        _CORES[root] = Core(root)
+    return _CORES[root]
+
+
+def check_executables(standard: dict, tree: audit.Inventory, declared: Core | None = None) -> tuple[list, set]:
+    """(d) over every executable of ours in the Rust payload; the findings and the allowances that were needed. A
+    literal of the advanced window counts where the core does not declare it (`Core`), and in a Rust binary where it is
+    not one plain lowercase word (`plain_word`)."""
+    declared = declared or core()
     found, used = [], set()
     for entry in RUST_EXECUTABLES:
         data = standard.get(entry)
@@ -96,11 +405,14 @@ def check_executables(standard: dict, tree: audit.Inventory) -> tuple[list, set]
                 used.add((entry, name))
             else:
                 found.append("(d) %s holds %s" % (entry, name))
-        for literal in sorted(tree.literals):
-            if entry in rust_release.RUST_BUILT and plain_word(literal):
-                continue
-            if audit._holds(data, literal, word=False):
-                found.append("(d) %s holds the literal %r" % (entry, literal))
+        held = [literal for literal in sorted(tree.literals) if audit._holds(data, literal, word=False)]
+        if entry in rust_release.RUST_BUILT:
+            held = [literal for literal in held if not plain_word(literal)]
+            ours = declared.rust_all(held)
+            held = [literal for literal in held if literal not in ours]
+        elif entry in CSHARP_SOURCES:
+            held = [literal for literal in held if not declared.csharp(entry, literal)]
+        found += ["(d) %s holds the literal %r" % (entry, literal) for literal in held]
     return found, used
 
 

@@ -8217,3 +8217,185 @@ Python (wait_quiet.sh): test_rustdiff_soak (CAR_SOAK_SELFCHECK=0) test_rustdiff_
 ```
 
 No new dependency. The re-diff: `python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26`.
+
+## Private release (seat `car-v0627-privrel`, branch `car-v0627-privrel`, 2026-11-28)
+
+The v0.6.27 pre-releases are built by a NEW private repository's own Actions, and the final publishes everything in the public one
+(DECISIONS.md "v0.6.27 pre-releases are private"). This seat made the release flow run in any repository and wrote what the main session
+needs to create that repository: `outputs/plans/v0627-private-repo.md` (outside the repo: the requirements, the exact `gh`/`git` commands,
+the minutes it costs). Nothing was pushed, no repository created, no GitHub write call made.
+
+### Done
+
+* **`release.yml` names no repository.** The release is made in `github.repository` (`GH_REPO`, as before); the notes step passes it,
+  `build/release_notes.py --repository OWNER/NAME` (a value that is not OWNER/NAME is refused; no flag = the public repository, so the notes
+  of every tag's changelog entry equal v0.6.26's byte for byte: `rediff_privrel.py`, 74 entries). The notes' download block and VERIFY.md link
+  are that repository's.
+* **The tag-on-main check does not fetch.** It reads the checkout's own `refs/remotes/origin/main` (`fetch-depth: 0` took every branch): a
+  checkout that leaves no token cannot `git fetch` a private repository (it could a public one). Same refusal, same message.
+* **Build provenance where the repository can have it.** Attestations are not available to private repositories on every plan, and a failing
+  attest step would stop the publish job before the release exists. The step runs when the repository is public (every public run, as before)
+  or the repository variable `ATTEST_PRIVATE` is `true`; otherwise a notice and a line in the run summary say the release has none.
+* **Workflows that must not run outside the public repository are guarded** with `github.repository == 'songyb111-gachon/codex-auto-resume-windows'`:
+  already durations, rerun-once, sync-ko, ko-watch, community-file; now also community-report, test (both jobs) and rust (all three jobs).
+  release.yml runs the suite itself, so the private repository's minutes are not spent twice.
+* **What the product carries stays the public repository**, held by tests: `scripts/release.json` (update check, release lists), the bootstrap's
+  compatibility URLs, the archive's README and changelog links (`make_release.REPOSITORY_URL`/`CHANGELOG_PAGE`, unchanged even with
+  `GITHUB_REPOSITORY` set to another repository), and no archive-making script, installer or Rust source reads `GITHUB_REPOSITORY`/`GH_REPO`,
+  so one commit has one digest in the private and the public repository (the final may copy the private bytes or rebuild them).
+* **No secret beyond `GITHUB_TOKEN`**, all actions `actions/*` (held by a test): the new repository needs Actions on, read-only default token,
+  branch `main`, every existing `v*` tag (the suite and `legacy_bootstraps.py` read them) and optionally `ATTEST_PRIVATE`.
+
+### Tests
+
+`tests/test_private_release.py` (28): notes links per repository and refusal of malformed ones, the command's flag, the tag comparison with
+v0.6.26's script, the release workflow's repository-free shape (no slug, one secret, one variable, GitHub-owned actions, attest and notice
+conditions evaluated for the five repository/variable cases, no second fetch), every other workflow guarded, the product's public URLs, the
+archive sources and Rust sources free of the run's repository. Amended: `test_release_notes_bound` (the notes step's command),
+`test_build_tooling_audit` TagOnMainTests (no fetch), `test_split_runs` (the two guards' text). Mutations, each failing its test: the notes step without
+`--repository`; the tag check fetching again; the attest step unconditional; a second secret; a guard removed (ko-watch; test.yml); the download
+block ignoring the repository; the archive link reading `GITHUB_REPOSITORY`; the public slug written in release.yml; the default notes pointing
+elsewhere; a malformed slug let through (11).
+Re-diff: `python -X utf8 tests/rustdiff/rediff_privrel.py --reference v0.6.26` (lists the release-flow files changed since the tag, compares every
+changelog entry's notes, then runs the workflow-reading modules).
+
+### For the next seats
+
+* **release.yml still builds the PYTHON archive** (`make_release.py`), whose `collect_gui` now needs `rust/target/release/codex-auto-resume-mcp.exe`
+  and whose build job has no cargo step; the Rust release is `build/rust_release.py` (S8). Before the alpha's tag run, the build job needs
+  the Rust build (`rustup toolchain install`, `. tools/rustflags.sh release && cargo build --release --locked` in `rust/`) and the switch to
+  `rust_release.py`; this seat did not change what the workflow builds. The repository-free parts above do not depend on it.
+* `test_reproducible.VersionResourceTests` (5) fails on the host's executable (`normalize_pe.locate`), as Integration 11 recorded; not this seat's.
+* Pre-release links of a rebuilt public pre-release come out public by themselves (`--repository` is the run's), so the final needs no edit.
+
+
+## Packaging on Rust (seat `car-v0627-pack`, branch `car-v0627-pack`, from Integration 13 `e89c793f8`, 2026-11-28)
+
+The CI package job on wip/rust-v0627 (Integration 13) got past make_gui and stopped in the edition audit's (d): 126 findings
+that a standard binary "holds the literal ..." (car_core.dll 69, codex-auto-resume.exe 56, CodexAutoResume.exe 1). Three
+things here: the audit learns what the Rust core declares, the Advanced page's standard-window test gets the launcher the
+release has, and release.yml builds the Rust payload (with car-v0627-privrel merged and the owner's private-run rule).
+
+### 1. The 126 findings, classified (none is a leak)
+
+The 126 were reproduced exactly from archives built here (`rust_release.py --edition standard|advanced --version
+0.6.27-alpha --setup` on the release builds of both workspaces and make_gui's window and host): the old reading of (d) gives
+the same 126 lines as the CI log, the new one none. Each literal, by where the standard binary gets it:
+
+| Where the standard build declares it | Literals (examples) |
+|---|---|
+| a string literal of a shipped standard crate, ported from core Python's own literal | `client_id`, `inProgress`, `created_at`, `resets_at`, `limit_type`, `five_hour` (checkup), `in_flight`, `being_sent`, `not_held`, `not_found`, `not_taken`, `per_day`, `send_now`, `sent_at`, `pause_`, `written_at`, `next_check_at`, `notice_click`, `codex:primary_hint`, `--capability=` / `--chat=` / `codex_chat` (the tray's Dashboard opener, ui/tray/dashboard.py), `local_check_failed`, `engine_change(d)` (compat/report.py, commands/status.py), `not_delivered_on_open`, the reasons and failures (`network_transient`, `rate_limit_transient`, `server_5xx`, `stream_interrupted`, `terminal_auth`, `terminal_invalid`), the plug's words (`verified_reset`, `queue_for_open`, `start_route`, `withdraw_refused`, `as_timeout`, `as_*_transient`, `as_server_5xx`, `as_stream_interrupted`: domain/plugwords.py), `turned_off` (runtime/afterwork.py), ` was not read`, `no answer`, `temporary error`, `prompt `, ` disabled`, `A conversation`, `Codex's queue`, `VS Code`, `{limit}`, `{used}` |
+| a computed core literal, written out by the port | `^[0-9a-f]{8}-...{12}$` (car-machine's THREAD_ID_SCHEMA; Python builds it, `"^%s$" % uuid_pattern()`) |
+| a file a standard crate embeds (`include_str!`) | the catalogs (car-words/locales/*.json): `Sent to Codex`, `Every day`, `Detailed`, `5-hour`, `at its limit`, `not read yet`, `{n} min`, `{allowed}`, `Python {version}`, `It is longer than {max} characters.`, `The task was interrupted ...`, `The connection to this product's service ...`, `note.reconnecting`, `custom.refusal.too_long`, `continuation.standard.usage_limit`, and `compat_report` (inside the key `panel.compat_reported`); car-control's panel.css: `Without it` |
+| a locked third-party crate the standard build compiles | `Error code` (libsqlite3-sys 0.40.0 `error.rs`, "Error code {}: {}") |
+| the C# host's own identifier, in its metadata | `timeout` (HostCore.cs `car_next_event(uint timeoutMs, ...)`: the #Strings heap holds `timeoutMs`) |
+
+Every one of them is also in v0.6.26's standard Python core or its catalogs (src/codex_auto_resume, the locales), except
+`Error code` (a dependency's) and `timeout` (a parameter name); the suspects the brief named - `compat_report`,
+`verified_reset`, `turned_off`, `terminal_invalid`, `engine_changed` - are core's (plugwords.py, afterwork.py,
+vocabulary.py, status.py, and the catalog key). No literal only the advanced tree declares reached a standard binary, so
+nothing was removed from a crate.
+
+### The rule (build/rust_edition_audit.py `Core`, `check_executables`)
+
+edition_audit's own rule for a literal - the core's when the core's own contains it - with the core read where each
+executable is made from, never from a hand list:
+
+* a Rust binary (`rust_release.RUST_BUILT`): the string literals of the standard workspace's shipped crates - car-bin,
+  car-host, car-legacy and every crate their `[dependencies]`/`[target.*.dependencies]` reach (16; car-harness is not one),
+  each `.rs` under the crate but its tests/, benches/, examples/, with every `#[cfg(test)]` item cut out; every file those
+  crates embed by `include_str!`/`include_bytes!` (a `concat!` with a macro's name is a glob: car-words' locales), whole and,
+  for JSON, its strings; and the string literals of the third-party crates Cargo.lock locks for them (54 packages, read
+  from CARGO_HOME's registry sources where they are: a file is tokenized only when it spells a literal still open). A
+  Rust tokenizer (`rust_tokens`) reads escapes, raw and byte strings, nested comments, chars and lifetimes; comments are no
+  literal. The one-plain-word rule (`plain_word`) stays;
+* a C# executable (`CSHARP_SOURCES`: the window by gui/window.sources, the host by gui/host.sources): the identifiers of its
+  own compile list (a literal one of them spells). The window has no `timeoutMs`, so a window holding it is still found.
+
+`edition_audit._holds` now looks for the bytes before it runs the word search (the same answer; the whole audit with (h)
+on the real archives took about 10 minutes here instead of over 25).
+
+Proof: `python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups` on the archives built
+here: rc=0, "(a)-(h) but (e) found nothing" (allowances: the package name in install.ps1, the window, car_core.dll,
+codex-auto-resume.exe and bootstrap.ps1, as before).
+
+### 2. test_advanced_page_standard
+
+Its scratch tree's make_gui never builds `build/codex-auto-resume-mcp.exe` since S6.2a. The test now reads the launcher a
+release packs, `make_release.RUST_BUILT / MCP_EXE` (rust/target/release), by the Rust audit's (d), where it is built; the
+window is held to the Python audit's (d) beside a stand-in launcher that holds nothing (test lanes build no Rust, as
+test_edition_build stages one), and the advanced window is still shown to hold `ArmAdvanced` and `advanced-arm`.
+
+### 3. release.yml on the Rust payload (privrel merged: `a20e380df`)
+
+The build job: the pinned toolchain for both workspaces; `cargo build --release --locked` after `. tools/rustflags.sh
+release` in rust/ and advanced/rust (one step each); make_gui both editions (window + host); the reproducibility step now
+counts three executables; `rust_release.py --edition standard|advanced --version $VERSION --output build/dist --setup` (the
+archives, setup programs and sidecars under the names and folder the later steps and the publish job read);
+`rust_release.py --check-budget` (new: tests/data/rust_release_budget.json held in the build job, since a private run has
+no suite); make_setup.py --check both; the notes and title; the archive check; `rust_edition_audit.py --dist build/dist
+--version $VERSION --rebuild --setups` ((e) and (h)); `rust_legacy_bootstraps.py --dist build/dist --version $VERSION --ref
+v0.6.26`. make_release.py, edition_audit.py and legacy_bootstraps.py are no longer run there. privrel's rules are kept: no
+repository named, the tag read against the checkout's own main, attestation only where `ATTEST_PRIVATE` allows.
+
+The owner's decision of 2026-11-28 (DECISIONS.md "Audit draft answers and the private release run"): the `test` job runs
+`if: ${{ github.event.repository.private != true }}` (the repository test the attest step uses; no slug), `build` runs
+after every part passed or, in a private repository, with `test` skipped (`!cancelled() && (success || (skipped && private))`),
+and `publish` says `!cancelled() && needs.build.result == 'success' && <tag push>` because the default success() reads every
+job before it and would skip the publish of a private run.
+
+Tests: tests/test_release_rust_payload.py (new; the steps, their order, the private-run conditions evaluated for every
+case, the budget command); amended to the Rust payload: test_convergence, test_legacy_bootstraps, test_reproducible (3
+executables), test_setup, test_tooling_round2, test_private_release (the two conditions privrel held to "none", the
+publish condition).
+
+### Mutation checks (scratchpad `car-v0627-pack-mutate.py`: each alone, its test run, the file put back byte for byte; the unbroken set first: 49 OK)
+
+15 of 15 caught: the audit reading car-harness as shipped; `#[cfg(test)]` items kept; the core declaring every literal (a
+planted advanced literal let through); the window read by the host's compile list (its `timeout` let through); comments read
+as literals; release.yml without the advanced workspace's build; packing the Python archive again; the archives in the
+wrong folder; no budget step; the audit without (e)'s rebuild; the suite run in a private repository; a private build waiting
+for a suite that never runs; a public build going on when the suite was skipped; publish on the default success(); the
+budget never over. Before this seat's rule, (d) on the real standard archive gives CI's 126 lines exactly (rediff_pack.py
+prints both counts).
+
+### The re-diff
+
+`python -X utf8 tests/rustdiff/rediff_pack.py --reference v0.6.26 [--dist build/dist/rust --version 0.6.27-alpha]`: the
+followed files changed since the tag (the advanced window's sources, the catalogs, core Python, the audit, the builder, the
+workflow), (d) on the built standard archive with and without the core's declarations (none with), then test_rust_release's
+AuditTests, test_release_rust_payload, test_private_release and test_edition_audit. privrel's
+`rediff_privrel.py --reference v0.6.26` still holds the notes.
+
+### Checks (`CARGO_BUILD_JOBS=6`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; HEAD `3b343492b`; after the PC's two restarts of 2026-11-29 the cut-off runs were run again from the start)
+
+```
+rust_release.py --edition standard|advanced --version 0.6.27-alpha --setup        rc=0 (release builds of both workspaces, make_gui x2)
+rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups      rc=0: (a)-(h) but (e) found nothing
+rust_release.py --check-budget (the same archives)                                 rc=0 (std app 1.501/1.6, adv +1.183/1.3, std bins 8.244/8.3)
+standard lane: test_rust_release test_edition_audit (69) OK; the workflow set (650, 5 skipped) OK after the fixes; the GUI-set
+  workflow modules one at a time through gui_lock.sh (test_build_tooling_audit, test_reproducible, test_setup,
+  test_structural_invariants, test_tooling_round2, test_edition_build, test_edition_window) OK; the changed modules again
+  after the last commit (184, 1 skipped) OK
+advanced lane: the same non-GUI set + test_rust_release (681, 5 skipped) OK; the 8 GUI-set modules one at a time OK;
+  advanced/tests test_advanced_page_standard (gui_lock.sh, the built launcher read) 2 OK
+CODEX_AR_TREE=main: the workflow set (357) 1 FAIL - test_korean.BranchTests.test_the_branch_holds_the_languages_it_should
+  ("main must carry no Korean document": this worktree carries dev's Korean documents; the main view needs a tree made
+  into main's, the main session's three_views); the GUI-set modules one at a time OK
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+privacy_scan.py on every added or changed file       clean
+```
+
+Not run here: `rust_edition_audit.py --rebuild` ((e) on the real archives; the release run makes it, and check_rebuild.sh holds the
+standard binaries without advanced/), and release.yml itself.
+
+### For the next seats
+
+* The audit's `Core` reads CARGO_HOME's registry sources for third-party literals; in a checkout without them (a test lane)
+  only the workspace is read, which can only find more, never less.
+* A new shipped binary of a new crate: add the crate to `SHIPPED_CRATES` (or make it a dependency of one) or its literals
+  are not the core's. A new C# executable: add it to `CSHARP_SOURCES` with its compile list.
+* release.yml has not been run (never run here); its first real run is the main session's (the private repository).

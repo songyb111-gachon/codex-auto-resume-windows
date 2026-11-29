@@ -298,7 +298,7 @@ class StampedBuildTests(unittest.TestCase):
         steps that run make_release, and a stamp is not an executable for the reproducibility step."""
         release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
         built = release.index("./build/make_gui.ps1 -Edition advanced")
-        for packing in ("make_release.py --edition standard", "make_release.py --edition advanced"):
+        for packing in ("rust_release.py --edition standard", "rust_release.py --edition advanced"):
             self.assertLess(built, release.index(packing))
         self.assertIn("Get-ChildItem build -Filter *.exe", release)
 

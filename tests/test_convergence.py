@@ -721,11 +721,12 @@ class EditionReleaseTests(unittest.TestCase):
     def test_both_editions_are_built_audited_and_checked_before_anything_is_kept(self):
         order = [self.build.index(marker) for marker in (
             "./build/make_gui.ps1 -Edition advanced",
-            "run: python build/make_release.py --edition standard",
-            "run: python build/make_release.py --edition advanced",
+            # v0.6.27: the Rust payload (build/rust_release.py), its audit and its bootstrap check.
+            "run: python build/rust_release.py --edition standard",
+            "run: python build/rust_release.py --edition advanced",
             "- name: Check each archive is what it claims to be",
-            "run: python build/edition_audit.py",
-            "run: python build/legacy_bootstraps.py",
+            "run: python build/rust_edition_audit.py",
+            "run: python build/rust_legacy_bootstraps.py",
             "- name: Keep the archives even when nothing is published")]
         self.assertEqual(order, sorted(order))
 
