@@ -11,7 +11,7 @@ has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 * in "amended": its class (TEST-EDITS: W-i, W-d, S, H, A), the decision it follows, the (non-merge) commits that made the edit, one
   line on what stays asserted, a Rust twin for every W-d file's dropped check (or the decision that took the behaviour
   away), and the sha-256 of the file as it is now - FROZEN: a later edit fails here until the entry is updated on
-  purpose, or
+  purpose (three files another seat edits again, ui4's, say "recompute": Integration 15 sets their digest), or
 * in "restored": a file another seat restores to the tag's text (gate2ci's workflow-shape fixes, ui4's make_gui change
   and Integration 15 for test_advanced_page_standard). It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
@@ -128,6 +128,9 @@ def judge(listing: dict, tagged: dict, here: dict, digests: dict) -> list:
             elif now == entry.get("pending", {}).get("sha256"):
                 problems.append("%s is now the text it waited for (%s): make that the entry's sha256 and drop "
                                 "'pending'" % (path, entry["pending"]["by"]))
+            elif now != entry["sha256"] and "recompute" in entry:
+                problems.append("%s changed (sha256 now %s): %s - set the digest on purpose, check what stays "
+                                "asserted, and drop 'recompute'" % (path, now, entry["recompute"]))
             elif now != entry["sha256"]:
                 problems.append("%s was edited after the list froze it (sha256 now %s): an amendment is the owner's, "
                                 "made on purpose in tests/tag_amendments.json" % (path, now))
@@ -199,6 +202,15 @@ class ShapeTests(unittest.TestCase):
             self.assertNotIn(path, self.listing["amended"])
             self.assertRegex(self.listing["restored"][path]["sha256_now"], r"^[0-9a-f]{64}$")
 
+    def test_only_ui4_s_three_files_wait_for_their_digest(self):
+        """ui4 (car-v0627-ui3 91ae9dd0d) edits test_edition_build, test_edition_window and test_reproducible again, none
+        back to the tag's: Integration 15 sets their digests on purpose after it merges, and nothing else waits so."""
+        waiting = sorted(path for path, entry in self.listing["amended"].items() if "recompute" in entry)
+        self.assertEqual(waiting, ["tests/test_edition_build.py", "tests/test_edition_window.py",
+                                   "tests/test_reproducible.py"])
+        for path in waiting:
+            self.assertIn("Integration 15", self.listing["amended"][path]["recompute"])
+
     def test_every_retirement_is_d8s(self):
         for path, entry in self.listing["retired"].items():
             with self.subTest(path):
@@ -248,6 +260,12 @@ class JudgeTests(unittest.TestCase):
         found = self.problems({"tests/a.py": ("again", b"edited a, then again\n")})
         self.assertEqual(len(found), 1)
         self.assertIn("edited after the list froze it", found[0])
+
+    def test_a_file_waiting_for_its_digest_still_fails_when_it_changes_and_says_who_sets_it(self):
+        self.listing["amended"]["tests/a.py"]["recompute"] = "digest recomputed at Integration 15 after ui4 merges"
+        found = self.problems({"tests/a.py": ("ui4", b"ui4's a\n")})
+        self.assertEqual(len(found), 1)
+        self.assertIn("Integration 15", found[0])
 
     def test_a_listed_file_back_to_the_tag_must_leave_the_list(self):
         self.assertIn("take it off the list", self.problems({"tests/a.py": ("tag-tests/a.py", b"tag a\n")})[0])

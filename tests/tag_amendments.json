@@ -136,7 +136,8 @@
         "110ecc936"
       ],
       "sha256": "4798c75fac16133443cc20d812ad111e39a5381aa6806e383c852102114a7864",
-      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added)"
+      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added)",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
     },
     "tests/test_edition_window.py": {
       "class": "W-d",
@@ -147,7 +148,8 @@
       ],
       "sha256": "da865df7b28cca2a8760a8aeb1e357addfd2f51e7e3a480ab47430098cc01da0",
       "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
-      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
+      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
     },
     "tests/test_gui_advanced_reconnect.py": {
       "class": "W-i",
@@ -307,7 +309,8 @@
       ],
       "sha256": "41cfe8316bfcdfaade1f3e56f807889454bf79ba817f0cc4a522c45de15914da",
       "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
-      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's"
+      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
