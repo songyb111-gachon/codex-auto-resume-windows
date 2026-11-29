@@ -80,16 +80,15 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         Some(("opentarget", name)) => opentarget_call(name, line),
         Some(("continued", name)) => continued_call(name, line),
         Some(("prompts", "next_slot")) => match field(line, "row") {
-            Value::Object(row) => Ok(car_adv::state::prompts::next_slot(row)?.unwrap_or(Value::Null)),
+            Value::Object(row) => {
+                Ok(car_adv::state::prompts::next_slot(row)?.unwrap_or(Value::Null))
+            }
             _ => Err(Fault::class("TypeError")),
         },
         Some(("schema", "hourly_bound")) => Ok(word(field(line, "stored"))
             .and_then(car_adv::state::schema::pattern::hourly_bound)
             .map_or(Value::Null, Value::from)),
-        _ => Err(Fault::new(
-            "AttributeError",
-            "advproxy: no such p5i method",
-        )),
+        _ => Err(Fault::new("AttributeError", "advproxy: no such p5i method")),
     }
 }
 
@@ -140,11 +139,9 @@ fn retries_call(name: &str, line: &Value) -> Result<Value, Fault> {
         }
         "bind" => {
             let binding = crate::ops_proxy4a::standin_binding(session, retries::CAPABILITY)?;
-            with_code(session, |code| {
-                match code.bind(binding) {
-                    Some(Err(raised)) => Err(Fault::class(&raised.class)),
-                    _ => Ok(Value::Null),
-                }
+            with_code(session, |code| match code.bind(binding) {
+                Some(Err(raised)) => Err(Fault::class(&raised.class)),
+                _ => Ok(Value::Null),
             })
         }
         "tick" => with_code(session, |code| match code.tick(&NoView) {
@@ -273,17 +270,36 @@ pub fn open_world(session: i64, capability: &str) -> opentarget::OpenWorld {
                 .and_then(number)
         }),
         handler_registered: Arc::new(move || {
-            yes_no(ask_open_hand(session, &handler, "open_handler_registered", Vec::new()))
-                == Some(true)
+            yes_no(ask_open_hand(
+                session,
+                &handler,
+                "open_handler_registered",
+                Vec::new(),
+            )) == Some(true)
         }),
         app_running: Arc::new(move || {
-            yes_no(ask_open_hand(session, &running, "open_app_running", Vec::new()))
+            yes_no(ask_open_hand(
+                session,
+                &running,
+                "open_app_running",
+                Vec::new(),
+            ))
         }),
         open_link: Arc::new(move |thread: &Value| {
-            Ok(yes_no(ask_open_hand(session, &link, "open_link", vec![thread.clone()])) == Some(true))
+            Ok(yes_no(ask_open_hand(
+                session,
+                &link,
+                "open_link",
+                vec![thread.clone()],
+            )) == Some(true))
         }),
         app_holds: Arc::new(move |thread: &Value| {
-            yes_no(ask_open_hand(session, &holds, "open_app_holds", vec![thread.clone()]))
+            yes_no(ask_open_hand(
+                session,
+                &holds,
+                "open_app_holds",
+                vec![thread.clone()],
+            ))
         }),
     }
 }
@@ -306,7 +322,11 @@ fn continued_call(name: &str, line: &Value) -> Result<Value, Fault> {
 
 /// A hook a test calls on the runtime's code (advserve `code_call`): reset_credit's P7 `schedule(record, due)`; None
 /// for a method this seat does not answer.
-pub fn code_call(code: &mut dyn Code, method: &str, arguments: &Value) -> Option<Result<Value, Fault>> {
+pub fn code_call(
+    code: &mut dyn Code,
+    method: &str,
+    arguments: &Value,
+) -> Option<Result<Value, Fault>> {
     match method {
         "schedule" => Some(crate::ops_proxy4a::hook(code, "schedule", &list(arguments))),
         _ => None,

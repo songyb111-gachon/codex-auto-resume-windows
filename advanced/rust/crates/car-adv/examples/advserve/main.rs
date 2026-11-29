@@ -886,9 +886,11 @@ fn runtime_call(
                         .map_err(|raised| Fault::class(&raised.class));
                 }
                 // seat proxy5i: a hook a test calls on the code by name (worlds.py RustCode SAID: reset_credit's schedule)
-                if let Some(found) =
-                    ops_proxy5i::code_call(code.as_mut(), word(&method).unwrap_or_default(), &arguments)
-                {
+                if let Some(found) = ops_proxy5i::code_call(
+                    code.as_mut(),
+                    word(&method).unwrap_or_default(),
+                    &arguments,
+                ) {
                     return found;
                 }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
