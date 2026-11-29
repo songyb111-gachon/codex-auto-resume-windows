@@ -8244,6 +8244,21 @@ and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (
   and a starter seam that let the test's Popen start car-adv's gh would leave the pipes, the wait and the time limit in
   the test process - the reference's own run_process, a hollow green. Not built.
 
+### Mutation checks (scratchpad `car-v0627-proxy5e2-mutate.py`: each alone, advserve's debug build, restored)
+
+* F1 a check or send while watched is not refused -> report NOT GREEN (WatchedTests x2, StoppedTests force_shadow)
+* F2 a second job is started while one runs -> report NOT GREEN (MutexTests one_job_at_a_time: the side pipe's held gh)
+* F3 a mutex handed on abandoned is not told -> report NOT GREEN (MutexTests: the test's HOLDER and car-adv's kept mutex
+  are one object)
+* F4 a test's raising publish is not raised (the `patched` seam) -> report NOT GREEN (StoppedTests fault_of_its_own)
+* F5 a check notes itself as built -> report NOT GREEN (SendTests: the journal through car-adv's runtime)
+* F6 a job's status does not name its job -> report NOT GREEN (SendTests, StoppedTests)
+* F7 the shipped report has no code under the proxy -> shots' SeedTests setUpClass ERROR (the seed's report is
+  car-adv's flow; caught on the Rust lane, MadeTests aside, since shots is not GREEN on this tree)
+* F8 the shipped report written with a clock a minute late -> SURVIVED shots: only MadeTests (red on both lanes here)
+  reads the report's bytes; test_advanced_report_document's stamps hold assemble's clock.
+* 7 of 8 caught.
+
 ### For later seats
 
 * A thread of car-adv's that asks the test while its caller has gone on (a job, a follower) is named in wire.rs

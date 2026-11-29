@@ -120,8 +120,11 @@ pub struct Config {
     /// **Test seam** (seat proxy5e2): a test's replacement of a function of the reference module the flow calls, asked
     /// with its name (`"publish"`) where the flow calls it - `Some(class)` is the exception the replacement raised
     /// there (`mock.patch.object(github, "publish", side_effect=KeyError(...))`). The product hands `None`.
-    pub patched: Option<Arc<dyn Fn(&str) -> Option<String> + Send + Sync>>,
+    pub patched: Option<Patched>,
 }
+
+/// [`Config::patched`]'s hand: the function's name in, the class its replacement raises out.
+pub type Patched = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 #[derive(Default)]
 struct Inner {
