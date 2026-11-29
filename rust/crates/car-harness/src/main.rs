@@ -94,6 +94,10 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
                 _ => rejected("cases are required", "request_failed"),
             }
         }
+        // Seat ui5: car-watcher's own App over a test's scratch home (src/watcherapp.rs, tests/rustdiff/appproxy.py).
+        (Some(call), _) if call.starts_with("app.") => {
+            ok("value", car_harness::watcherapp::answer(call, &whole()))
+        }
         (Some("codex.script"), _) => match request.get("cases").and_then(|_| leaves::read(request))
         {
             Some(Value::Object(parsed)) => ok(

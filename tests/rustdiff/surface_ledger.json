@@ -1782,14 +1782,20 @@
      "WatcherTests": 3
     }
    },
-   "route": "plan",
-   "status": "pending",
-   "why": "0 of 3 UI tests run on the host (none); 3 are still on the Python UI (3 drawn)",
-   "needs": "the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects) Seat ui3: what is left here is not the plan proxy's - WatcherTests drive app.App.refresh_settings (the watcher's adopted settings on a failed read): the Rust watcher's (car-watcher's App and its settings refresh), which no shim route reaches yet (engineproxy routes Engine only); a route for codex_auto_resume.app.App asking car-watcher, with the store and the engine handed in asked back, is what would run them",
-   "host_tests": [],
+   "route": "shim",
+   "status": "host",
+   "why": "",
+   "needs": "",
+   "host_tests": [
+    "WatcherTests.test_a_failed_read_keeps_observe_only_and_the_categories_and_reads_again",
+    "WatcherTests.test_a_failed_read_never_retires_an_extra_home",
+    "WatcherTests.test_with_no_good_read_yet_no_engine_is_built"
+   ],
    "twins": {},
    "no_twin": {},
-   "port": []
+   "port": [
+    "tests/rustdiff/appproxy.py"
+   ]
   },
   "test_single_rules.py": {
    "holds": "Rules the product states once, and what every caller gets from each of them.",
@@ -2201,15 +2207,19 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "1 of 15 UI tests run on the host (1 routed, 0 twinned, 0 no_twin; S6.4f's plan proxy added 1); 14 are still on the Python UI (8 drawn, 6 window)",
-   "needs": "S6.4f's plan proxy (tests/rustdiff/planproxy.py) routes what is left by adding an op: the icon's raster frames (build_icon_frames/IconFrames: IconMark.Samples/Pixel), the fonts' faces and candidates (font_faces, font_candidates, message_face: a `lacks` ask-back and Windows' own face), the card's corner_coverage (no C# counterpart found), the popup's and card's pixels as the host draws them (SurfaceRenderServe draw/pixels/card_still) where a test hands a plan to Python's draw; window parts by the probe (S6.4d's route). the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON Seat ui3: what is left here is not the plan proxy's - AppWiringTests 8 drive app.App's cards (the watcher's inbox, _notifier, the icon hosting the card): the Rust watcher's wiring, which no shim route reaches yet; IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe)",
+   "why": "4 of 15 UI tests run on the host (4 routed: S6.4f's plan proxy 1, seat ui5's App route 3); 11 are still on the Python UI (5 drawn, 6 window)",
+   "needs": "S6.4f's plan proxy (tests/rustdiff/planproxy.py) routes what is left by adding an op: the icon's raster frames (build_icon_frames/IconFrames: IconMark.Samples/Pixel), the fonts' faces and candidates (font_faces, font_candidates, message_face: a `lacks` ask-back and Windows' own face), the card's corner_coverage (no C# counterpart found), the popup's and card's pixels as the host draws them (SurfaceRenderServe draw/pixels/card_still) where a test hands a plan to Python's draw; window parts by the probe (S6.4d's route). the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON Seat ui5: AppWiringTests' inbox, notifications-off and theme tests run on car-watcher's App (tests/rustdiff/appproxy.py, car-harness app.*); the other five need what is not the App's settings: the card-or-toast route with the test's presence and a toast it can read (car-watcher notices.rs fixes car-platform's presence and PowerShell's toast: a stand-in seam there; the route already posts the card to car-watcher's inbox, where a Notice conversion would compare it), and _start_tray/_notice_action are the host's and car-watcher api.rs Watcher's (the `surfaces` event, the `notice_action` action), not App's; IconHostTests 4 and EntranceTests 2 are window parts (S6.4d's probe)",
    "host_tests": [
+    "AppWiringTests.test_a_notification_switched_off_is_neither",
+    "AppWiringTests.test_the_watcher_has_one_inbox_and_nothing_is_attached_until_the_icon_hosts_the_card",
+    "AppWiringTests.test_the_watcher_takes_up_the_stored_theme_when_it_starts_and_when_it_reloads",
     "EntranceTests.test_restarting_begins_the_life_at_the_moment_given"
    ],
    "twins": {},
    "no_twin": {},
    "port": [
-    "tests/rustdiff/planproxy.py"
+    "tests/rustdiff/planproxy.py",
+    "tests/rustdiff/appproxy.py"
    ]
   },
   "test_tray_icon_motion.py": {
@@ -3352,11 +3362,11 @@
   "files": 85,
   "tests": 1983,
   "ui_tests": 975,
-  "on_host": 739,
+  "on_host": 745,
   "retired": 6,
   "by_status": {
-   "host": 66,
-   "pending": 18,
+   "host": 67,
+   "pending": 17,
    "python-only": 1
   },
   "by_kind": {

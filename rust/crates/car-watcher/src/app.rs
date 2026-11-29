@@ -311,6 +311,14 @@ impl App {
         }
     }
 
+    /// The settings in force and the stored ones it was clamped from (`self.settings`, `self._stored`). Test-only:
+    /// the differential harness reads them back after each step (car-harness `app.*`, seat ui5); the product never
+    /// calls it, and nothing here changes what App does.
+    #[doc(hidden)]
+    pub fn harness_settings(&self) -> (&Map, &Map) {
+        (&self.settings, &self.stored)
+    }
+
     pub(crate) fn control(&self) -> car_control::Control {
         car_control::Control::new(
             self.paths.clone(),

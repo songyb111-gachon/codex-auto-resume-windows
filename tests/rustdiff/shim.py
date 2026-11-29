@@ -21,6 +21,10 @@ S7.2a3 (owner Q3 (c)): every `codex_auto_resume_advanced.*` module passes the sa
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
+Seat ui5: `codex_auto_resume.app` passes the same finder, and as it loads its `App` becomes appproxy.py's: the reference's
+class with the settings' adoption, the engine's gate, the announce and the card inbox asked of car-watcher's own App
+(CODEX_AR_APPPROXY=0 leaves it the reference's).
+
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
 finder (no test starts the product that way today). Self-contained: stdlib only, nothing else of rustdiff,
@@ -51,6 +55,8 @@ PLAN = ("codex_auto_resume.ui.tray.motion", "codex_auto_resume.ui.popup.motion",
         "codex_auto_resume.ui.popup.elevation", "codex_auto_resume.ui.popup.layout", "codex_auto_resume.ui.popup.renderer", "codex_auto_resume.notice_card",
         "codex_auto_resume.ui.popup.fonts", "codex_auto_resume.ui.popup.theme", "codex_auto_resume.ui.popup.layers", "codex_auto_resume.ui.popup.gdiplus", "codex_auto_resume.ui.tray.tipcard",
         "codex_auto_resume.ui.popup.menuwindow", "codex_auto_resume.ui.tray.tipplan", "codex_auto_resume.ui.popup.menuplan")
+# Seat ui5: the watcher's App of the front module, as car-watcher's own App decides it (appproxy.py, loaded by path).
+APP = "codex_auto_resume.app"
 STDIN_ARGUMENT = "-"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
@@ -184,6 +190,9 @@ def patch(module) -> None:
     if module.__name__ == ENGINE:
         engine_proxy().install(module)
         return
+    if module.__name__ == APP:
+        _by_path("rustdiff_appproxy", "appproxy.py").install(module)
+        return
     entry = ENTRY_POINTS[module.__name__]
     current = getattr(module, "main", None)
     if current is not None and not getattr(current, "rust_core", None):
@@ -209,7 +218,8 @@ class _Loader(importlib.abc.Loader):
 
 class Finder(importlib.abc.MetaPathFinder):
     def find_spec(self, name, path, target=None):
-        if name not in ENTRY_POINTS and name != ENGINE and name not in SURFACE and name not in PLAN and not advanced(name):
+        if (name not in ENTRY_POINTS and name not in (ENGINE, APP) and name not in SURFACE and name not in PLAN
+                and not advanced(name)):
             return None
         for finder in sys.meta_path:
             if finder is self or not hasattr(finder, "find_spec"):
@@ -228,7 +238,7 @@ def install() -> bool:
         return False
     if not any(isinstance(finder, Finder) for finder in sys.meta_path):
         sys.meta_path.insert(0, Finder())
-    for name in (*ENTRY_POINTS, ENGINE, *SURFACE, *PLAN):
+    for name in (*ENTRY_POINTS, ENGINE, APP, *SURFACE, *PLAN):
         if name in sys.modules:
             patch(sys.modules[name])
     for name in [loaded for loaded in sys.modules if advanced(loaded)]:
