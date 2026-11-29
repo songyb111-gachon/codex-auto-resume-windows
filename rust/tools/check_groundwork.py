@@ -203,7 +203,10 @@ def graph(meta: dict) -> dict[str, set[str]]:
     for node in meta["resolve"]["nodes"]:
         name = by_id[node["id"]]
         if name.startswith("car-"):
-            out[name] = {by_id[dep["pkg"]] for dep in node["deps"] if by_id[dep["pkg"]].startswith("car-")}
+            # The product's edges: a dependency only the crate's own tests use (a dev-dependency, e.g. car-host's tests'
+            # power-action guard, REVIEW-std F3) is no layer of the product and is not counted.
+            out[name] = {by_id[dep["pkg"]] for dep in node["deps"] if by_id[dep["pkg"]].startswith("car-")
+                         and any(kind.get("kind") != "dev" for kind in dep.get("dep_kinds") or [{}])}
     return out
 
 
