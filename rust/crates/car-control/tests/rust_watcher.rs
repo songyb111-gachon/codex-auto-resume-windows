@@ -139,6 +139,10 @@ impl Host for Scratch {
         car_platform::startup::install(&*self.registry.lock().unwrap(), command)
             .map_err(|error| Raised::new("StartupError", error.0))
     }
+    fn startup_uninstall(&self) -> Result<bool, Raised> {
+        car_platform::startup::uninstall(&*self.registry.lock().unwrap())
+            .map_err(|error| Raised::new("StartupError", error.0))
+    }
     fn python_launcher(&self) -> Result<PathBuf, Raised> {
         // The core's own answer: no pythonw.exe beside it.
         self.inner.python_launcher()
@@ -255,6 +259,35 @@ fn the_start_with_codex_starts_the_host_of_a_rust_installation() {
         launched[0].2,
         car_control::lifecycle::DETACHED | car_platform::spawn::CREATE_BREAKAWAY_FROM_JOB
     );
+}
+
+#[test]
+fn start_at_sign_in_writes_the_value_setup_writes() {
+    for launcher in [false, true] {
+        let made = made(&format!("sign-in-{launcher}"), true, launcher);
+        assert!(!made.control.startup_enabled());
+        assert!(made.control.set_startup_enabled(true).expect("written"));
+        let home = made.control.paths.home.clone();
+        let value = car_platform::startup::current_value(&*made.host.registry.lock().unwrap())
+            .unwrap()
+            .expect("a Run value");
+        let host = made
+            .home
+            .join("app")
+            .join("bin")
+            .join("CodexAutoResume.exe");
+        assert_eq!(
+            value,
+            format!("\"{}\" \"--home\" \"{home}\" \"run\"", host.display())
+        );
+        assert_eq!(value, car_platform::startup::host_command(&home));
+        // Off removes this installation's own value, as the reference does.
+        assert!(!made.control.set_startup_enabled(false).expect("removed"));
+        assert_eq!(
+            car_platform::startup::current_value(&*made.host.registry.lock().unwrap()).unwrap(),
+            None
+        );
+    }
 }
 
 #[test]

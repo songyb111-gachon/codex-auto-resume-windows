@@ -166,7 +166,14 @@ impl Control {
     /// `set_startup_enabled(enabled)`: the sign-in entry written or, when it is this installation's own, removed.
     pub fn set_startup_enabled(&self, enabled: bool) -> Res<bool> {
         let home = self.home_dir();
-        if enabled {
+        if enabled && car_platform::startup::host_program(&home).is_file() {
+            // A Rust installation's sign-in value is the one its setup writes (`cli::watcher_command`), so the two
+            // writers of the value cannot disagree (`plugin_setup.py`'s rule; review install2 S2): never a
+            // Python-shaped value naming an auto_resume.py the installation does not have.
+            self.host
+                .startup_install(&car_platform::startup::host_command(&self.paths.home))
+                .map_err(|raised| startup_refused(raised, "request_failed"))?;
+        } else if enabled {
             let launcher = home.join(LAUNCHER);
             let found = launcher.is_file();
             let entry = if found {
