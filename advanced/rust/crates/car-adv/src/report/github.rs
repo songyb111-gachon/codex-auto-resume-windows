@@ -142,8 +142,14 @@ pub fn find_gh(
 
 /// `environment()`: this process's, less what would point gh elsewhere (`os.environ`'s names are upper case on Windows).
 pub fn environment() -> Vec<(String, String)> {
+    environment_from(std::env::vars())
+}
+
+/// `environment()` over the variables handed in. TEST SEAM (seat proxy5e): the product hands this process's own
+/// (`environment`); the advanced proxy hands the test's `os.environ` as it stands at the call.
+pub fn environment_from(vars: impl IntoIterator<Item = (String, String)>) -> Vec<(String, String)> {
     let mut found: Vec<(String, String)> = Vec::new();
-    for (name, value) in std::env::vars() {
+    for (name, value) in vars {
         if name.starts_with('=') {
             continue;
         }
@@ -825,6 +831,20 @@ pub fn publish(
     runner: &dyn Runner,
     sleep: &dyn Fn(f64),
 ) -> Gh<String> {
+    publish_told(ready, raw, report, &mut |_written| before(), runner, sleep)
+}
+
+/// `publish` with `before` told what was written so far (`ready.written` as the reference's `before()` could read it).
+/// TEST SEAM (seat proxy5e): the product's `publish` hands a `before` that does not look; the advanced proxy shows a
+/// test's `Ready.written` what car-adv's holds at each ask.
+pub fn publish_told(
+    ready: &mut Ready,
+    raw: &[u8],
+    report: &Value,
+    before: &mut dyn FnMut(&[Value]) -> Result<(), GhError>,
+    runner: &dyn Runner,
+    sleep: &dyn Fn(f64),
+) -> Gh<String> {
     let github = GhSession {
         exe: ready.exe.clone(),
         cwd: ready.cwd.clone(),
@@ -838,7 +858,7 @@ pub fn publish(
         ready.target.clone(),
     );
     if !ready.has_fork {
-        before()?;
+        before(&ready.written)?;
         let forked = github.api(
             "POST",
             &format!("repos/{REPOSITORY}/forks"),
@@ -870,7 +890,7 @@ pub fn publish(
             return Err(GhError::refused(ReportRefusal::ForkNotReady));
         }
     }
-    before()?;
+    before(&ready.written)?;
     if ready.has_branch {
         let moved = github.api(
             "PATCH",
@@ -894,7 +914,7 @@ pub fn publish(
         GhSession::must(&made)?;
     }
     ready.written.push(writes[1].clone());
-    before()?;
+    before(&ready.written)?;
     let version = match report {
         Value::Object(map) => map.get("codex_version").map(py_str).unwrap_or_default(),
         _ => String::new(),
@@ -917,7 +937,7 @@ pub fn publish(
     )?;
     GhSession::must(&put)?;
     ready.written.push(writes[2].clone());
-    before()?;
+    before(&ready.written)?;
     let tool_version = match report {
         Value::Object(map) => match map.get("reporter") {
             Some(Value::Object(reporter)) => {

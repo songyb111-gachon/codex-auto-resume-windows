@@ -294,6 +294,16 @@ RUN_WAITS = {
                                   "not traced"),
     "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
                                         "P13 reaches no code; a refusing world for StopFlag first"),
+    # proxy5e's --run (debug advserve, bundled 3.14.10): both lanes pass all 25, but two JobTests do not reach car-adv
+    "test_advanced_report_github.py": ("S7.3d", "proxy5e: find_gh, environment, blob_sha, inspect, publish and run_process "
+                                       "car-adv's (23 of 25 on car-adv's code, the test's FakeGh asked); two JobTests do not "
+                                       "reach it - test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed builds "
+                                       "the reference's GhSession over its own run_process with the test's subprocess.Popen "
+                                       "holding the started process (car-adv's ProcessRunner starts gh through car-platform's "
+                                       "starter, which a test's Popen cannot stand in for: a starter seam handing "
+                                       "car-platform's job a process the test started is needed), and "
+                                       "test_a_process_still_running_when_its_starter_ends_is_ended_with_it runs the module in "
+                                       "a python.exe child of its own, where no proxy is (the integrated host)"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -329,6 +339,7 @@ HANDED_NAMES = {
     # proxy5e: core's classes the report re-exports, raised by the forwarders with car-adv's code
     "report.records": {"ReadRefusal", "ReadRefused", "HistoryRead", "EngineSource"},
     "report.document": {"DocumentError", "DocumentRefusal", "DocumentRefused"},
+    "report.github": {"Ready", "Sent", "Web", "ReportRefused", "GhTimeout", "GhSession"},
 }
 
 
