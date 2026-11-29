@@ -252,18 +252,19 @@ pub fn forget(session: i64) {
 
 /// car-adv's `Profiles` over the test's object numbered `session`: its folder, its asked host, its clock asked.
 fn store_of(session: i64) -> Result<Profiles, Fault> {
-    STORES.with(|stores| {
-        stores.borrow().get(&session).map(|kept| Profiles {
-            directory: kept.directory.clone(),
-            host: kept.host.clone(),
-            clock: Box::new(move || {
-                ask(session, "clock", vec![])
-                    .map(|found| float(&found))
-                    .unwrap_or(0.0)
-            }),
+    STORES
+        .with(|stores| {
+            stores.borrow().get(&session).map(|kept| Profiles {
+                directory: kept.directory.clone(),
+                host: kept.host.clone(),
+                clock: Box::new(move || {
+                    ask(session, "clock", vec![])
+                        .map(|found| float(&found))
+                        .unwrap_or(0.0)
+                }),
+            })
         })
-    })
-    .ok_or_else(|| Fault::new("TypeError", "advproxy: not a forwarded Profiles"))
+        .ok_or_else(|| Fault::new("TypeError", "advproxy: not a forwarded Profiles"))
 }
 
 fn store(line: &Value) -> Result<Profiles, Fault> {
@@ -484,7 +485,11 @@ impl Asked {
             .unwrap_or(0.0)
     }
     fn sleep(&self, seconds: f64) {
-        let _ = ask(self.session, "sleep", vec![("seconds", Value::Float(seconds))]);
+        let _ = ask(
+            self.session,
+            "sleep",
+            vec![("seconds", Value::Float(seconds))],
+        );
     }
 }
 
@@ -544,7 +549,11 @@ impl CodexSession for AskSession {
 
 impl Drop for AskSession {
     fn drop(&mut self) {
-        let _ = ask(self.session, "session_exit", vec![("number", self.number.clone())]);
+        let _ = ask(
+            self.session,
+            "session_exit",
+            vec![("number", self.number.clone())],
+        );
     }
 }
 
@@ -576,14 +585,18 @@ fn read_real_of(session: i64, handed: bool) -> impl Fn() -> Value {
     }
 }
 
+/// A restart a test handed, as car-adv's switch calls it.
+type AskRestart = Box<
+    dyn FnMut(
+            &mut dyn FnMut() -> Result<(), AuthFault>,
+        ) -> Result<Option<(Value, Value)>, AuthFault>
+        + Send,
+>;
+
 /// The test's `restart(between)`, asked: `between` crosses back here as the nested call `p5c` `between` with this
 /// ask's token. None handed is HELD (Ok(None)): nothing is closed.
-fn restart_of(
-    session: i64,
-    handed: bool,
-) -> impl FnMut(&mut dyn FnMut() -> Result<(), AuthFault>) -> Result<Option<(Value, Value)>, AuthFault>
-{
-    move |between| {
+fn restart_of(session: i64, handed: bool) -> AskRestart {
+    Box::new(move |between| {
         if !handed {
             return Ok(None);
         }
@@ -607,7 +620,7 @@ fn restart_of(
             Value::Null => Ok(None),
             _ => Err(AuthFault::new("TypeError", "cannot unpack")),
         }
-    }
+    })
 }
 
 fn handed(line: &Value, name: &str) -> bool {
@@ -632,9 +645,15 @@ fn swap_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fault>
                 session,
                 handed: handed(line, "session_for"),
             };
-            swap::read_profile(&world, &store, &arg(args, 0), &opener, now_of(&arg(args, 1)))
-                .map(map_value)
-                .map_err(fault)
+            swap::read_profile(
+                &world,
+                &store,
+                &arg(args, 0),
+                &opener,
+                now_of(&arg(args, 1)),
+            )
+            .map(map_value)
+            .map_err(fault)
         }
         "switch" => {
             let store = store(line)?;
@@ -814,16 +833,13 @@ fn keystream(entropy: &[u8], length: usize) -> Vec<u8> {
 }
 
 fn tag(entropy: &[u8]) -> Vec<u8> {
-    car_machine::hash::hex(&car_machine::hash::sha256(entropy))[..16]
-        .as_bytes()
-        .to_vec()
+    car_machine::hash::hex(&car_machine::hash::sha256(entropy)).as_bytes()[..16].to_vec()
 }
 
 /// `protect(data)` / `unprotect(blob)` as the harness's stand-in, with the label the test's `dpapi.ENTROPY` is: never
 /// DPAPI. A blob opens only for the label it was made with; anything else is DpapiError, as Windows refuses it.
 fn dpapi_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
-    let data =
-        value_bytes(&arg(args, 0)).ok_or_else(|| Fault::new("TypeError", "bytes"))?;
+    let data = value_bytes(&arg(args, 0)).ok_or_else(|| Fault::new("TypeError", "bytes"))?;
     let entropy = value_bytes(&arg(args, 1)).unwrap_or_default();
     let mark = tag(&entropy);
     match method {
@@ -836,13 +852,20 @@ fn dpapi_call(method: &str, args: &[Value]) -> Result<Value, Fault> {
         }
         "unprotect" => {
             let head = SEALED.len() + mark.len();
-            if data.len() < head || &data[..SEALED.len()] != SEALED || data[SEALED.len()..head] != mark {
+            if data.len() < head
+                || &data[..SEALED.len()] != SEALED
+                || data[SEALED.len()..head] != mark
+            {
                 return Err(Fault::new("DpapiError", "CryptUnprotectData refused"));
             }
             let body = &data[head..];
             let stream = keystream(&entropy, body.len());
             Ok(bytes_value(
-                &body.iter().zip(stream).map(|(byte, key)| byte ^ key).collect::<Vec<u8>>(),
+                &body
+                    .iter()
+                    .zip(stream)
+                    .map(|(byte, key)| byte ^ key)
+                    .collect::<Vec<u8>>(),
             ))
         }
         other => Err(Fault::new("AttributeError", other)),
@@ -1023,7 +1046,7 @@ fn autoswitch_new(session: i64, line: &Value) -> Result<Value, Fault> {
         read_real: Box::new(read_real_of(session, true)),
         world: Box::new(AskWorldly::new(session)),
         hands: Hands {
-            restart: Some(Box::new(restart_of(session, true))),
+            restart: Some(restart_of(session, true)),
             idle: Box::new(move || ask(session, "idle", vec![]).unwrap_or(Value::Null)),
             busy: Box::new(move || {
                 ask(session, "busy", vec![])
@@ -1138,7 +1161,8 @@ impl car_adv::codex::restart::Hands for AskHands {
         &Quiet
     }
     fn inventory(&self) -> Result<Vec<Value>, AuthFault> {
-        self.ask("hands_inventory", vec![]).map(|found| list(&found))
+        self.ask("hands_inventory", vec![])
+            .map(|found| list(&found))
     }
     fn created(&self, pid: &Value) -> Result<Value, AuthFault> {
         self.ask("hands_created", vec![("pid", pid.clone())])
@@ -1219,14 +1243,21 @@ fn restart_call(method: &str, line: &Value, args: &[Value]) -> Result<Value, Fau
                 None
             };
             car_adv::codex::restart::restart(&hands, between)
-                .map(|(outcome, how)| Value::Array(vec![text(outcome), how.map_or(Value::Null, text)]))
+                .map(|(outcome, how)| {
+                    Value::Array(vec![text(outcome), how.map_or(Value::Null, text)])
+                })
                 .map_err(fault)
         }
         "busy" => {
             let asked = AskBusy { session };
-            car_adv::codex::restart::busy(Ok(&asked), Ok(&asked), &arg(args, 0), truthy(&arg(args, 1)))
-                .map(|found| Value::Array(found.into_iter().map(text).collect()))
-                .map_err(fault)
+            car_adv::codex::restart::busy(
+                Ok(&asked),
+                Ok(&asked),
+                &arg(args, 0),
+                truthy(&arg(args, 1)),
+            )
+            .map(|found| Value::Array(found.into_iter().map(text).collect()))
+            .map_err(fault)
         }
         other => Err(Fault::new("AttributeError", other)),
     }
@@ -1455,7 +1486,8 @@ fn card_world() -> car_adv::surfaces::World {
                     next.get()
                 });
                 JOBS.with(|jobs| jobs.borrow_mut().insert(number, job));
-                ask(session, "card_start", vec![("job", int(number))]).is_ok_and(|found| truthy(&found))
+                ask(session, "card_start", vec![("job", int(number))])
+                    .is_ok_and(|found| truthy(&found))
             }
             None => spawn(job),
         }),
@@ -1484,9 +1516,11 @@ fn card_account_call(method: &str, line: &Value, args: &[Value]) -> Result<Value
         return Ok(Value::Null);
     }
     let shared = runtime_shared(line)?;
-    let found = shared.enter(|runtime| match method {
+    shared.enter(|runtime| match method {
         "view" => card::view(runtime).map_err(|error| Fault::new(error.class(), &error.message())),
-        "switch" => card::switch(runtime).map_err(|error| Fault::new(error.class(), &error.message())),
+        "switch" => {
+            card::switch(runtime).map_err(|error| Fault::new(error.class(), &error.message()))
+        }
         "restart" => {
             let argument = match arg(args, 0) {
                 Value::Object(map) => map,
@@ -1500,8 +1534,7 @@ fn card_account_call(method: &str, line: &Value, args: &[Value]) -> Result<Value
         "switching" => Ok(card::switching(runtime).map_or(Value::Null, |found| text(&found))),
         "restarting" => Ok(card::restarting(runtime).map_or(Value::Null, |found| text(&found))),
         other => Err(Fault::new("AttributeError", other)),
-    });
-    found
+    })
 }
 
 // ------------------------------------------------------------------ what the test patched to raise
@@ -1537,7 +1570,9 @@ fn replace_fault() -> Option<std::io::Error> {
     if matches!(replace, Value::Null) {
         return None;
     }
-    let message = word(field(replace, "message")).unwrap_or_default().to_owned();
+    let message = word(field(replace, "message"))
+        .unwrap_or_default()
+        .to_owned();
     Some(match field(replace, "errno") {
         Value::Int(errno) => {
             let kind = match errno.as_i64() {
