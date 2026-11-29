@@ -138,6 +138,20 @@ pub fn assemble(
     now: f64,
     facts: &dyn Facts,
 ) -> Checked<Value> {
+    assemble_within(body, login, product_version, windows, now, facts, MAX_BYTES)
+}
+
+/// `assemble` with the size limit handed in. TEST SEAM (seat proxy5e): the product uses [`MAX_BYTES`]; the advanced
+/// proxy hands the value a test has patched on the reference's `document.MAX_BYTES` (read there at each check).
+pub fn assemble_within(
+    body: &Value,
+    login: &Value,
+    product_version: Option<&str>,
+    windows: Option<&str>,
+    now: f64,
+    facts: &dyn Facts,
+    max_bytes: usize,
+) -> Checked<Value> {
     let login = check_login(login)?;
     let version = product_version.map_or_else(|| facts.product_version(), str::to_owned);
     let windows: Option<String> = match windows {
@@ -192,7 +206,7 @@ pub fn assemble(
     );
     put(&mut document, "note", Value::from(NOTE));
     let document = Value::Object(document);
-    check(&document)?;
+    check_within(&document, max_bytes)?;
     Ok(document)
 }
 
@@ -200,6 +214,11 @@ pub fn assemble(
 /// anything but a time, a version, a count or a closed word; the refusal when it is more than the project takes, the
 /// error when it is anything else.
 pub fn check(document: &Value) -> Checked<String> {
+    check_within(document, MAX_BYTES)
+}
+
+/// `check` with the size limit handed in (test seam, as [`assemble_within`]).
+pub fn check_within(document: &Value, max_bytes: usize) -> Checked<String> {
     keys(document, TOP_KEYS)?;
     if !pyval::is(at(document, "format"), FORMAT)
         || !pyval::text(at(document, "verdict")).is_some_and(|verdict| VERDICTS.contains(&verdict))
@@ -243,7 +262,7 @@ pub fn check(document: &Value) -> Checked<String> {
     keys(at(document, "attribution"), ATTRIBUTION_KEYS)?;
     check_parts(document)?;
     let raw = encode(document)?;
-    if raw.len() > MAX_BYTES {
+    if raw.len() > max_bytes {
         return Err(Fault::Refused(TOO_LARGE));
     }
     Ok(raw)

@@ -185,6 +185,11 @@ GREEN = {
     "test_advanced_usage.py": "proxy4a2 (the meter's own session and app_running asked, a session's call whole, the "
                               "pause's holds, wrapwords and usage.acting car-adv's; this PC's Codex home refused)",
     "test_advanced_feed.py": "proxy4b4 (courier.feed car-adv's, refresh over the test's opener asked; status_feed's code asked, its start the code's _launch)",
+    # proxy5e (completion part 5, S7.3c's files): the report's reader and its file car-adv's (advserve `p5e`,
+    # ops_proxy5e.rs; advproxy proxy5e_report.py)
+    "test_advanced_report_records.py": "proxy5e (report.records.read car-adv's: the journal's bounds and the view as the test has them, a traced sqlite3.connect shown car-adv's own connections)",
+    "test_advanced_report_document.py": "proxy5e (report.document assemble/check/check_login/encode car-adv's; MAX_BYTES as patched; the version and Windows build asked)",
+    "test_advanced_own_report.py": "proxy5e (report.records.read car-adv's beside core's own report)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -321,6 +326,9 @@ HANDED_NAMES = {
     # proxy4a2: the reference's exception and record types the forwarders raise and build
     "codex.turns": {"TurnsUnavailable", "Turn"},
     "codex.lineage": {"Child"},
+    # proxy5e: core's classes the report re-exports, raised by the forwarders with car-adv's code
+    "report.records": {"ReadRefusal", "ReadRefused", "HistoryRead", "EngineSource"},
+    "report.document": {"DocumentError", "DocumentRefusal", "DocumentRefused"},
 }
 
 
