@@ -6356,3 +6356,123 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
 control/courier.py, courier/keep.py, outbox.py, __main__.py and credentials.py). Audit lines added (AUDIT-v0628.md):
 none - the STARTTLS cut was a port difference (fixed), not odd reference behaviour.
+
+## Seat proxy5f: the advanced proxy, completion part 5 - seventeen files of proxy5b's (branch `car-v0627-proxy5f`, 2026-11-29)
+
+From `e669cd7f1` (proxy5b, GREEN 107). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **112 of 281** (+5: measure_m4b, measure_v020, watched_setup, matrix_stop_reset, send_now).
+
+### Step 1: the two "ready" files and the cheap ones
+
+* measure_m4b was green as it stood (its RUN_WAITS row was stale): GREEN (`ddd995305`).
+* measure_v020's Steer2Tests/SteerTests patch `turns.Turns.latest` (the class is proxy4a_turns' under the proxy) and
+  car-adv's measure read the history itself. **car-adv test seam** `measure::Context::latest_of(home, thread)`: the
+  helper `Turns.latest` asked through `World::patched` where the request names it replaced (advproxy
+  `proxy5f_measure.replaced`, two lines in proxy4b3_helpers), else `Turns::new(home).latest`; every probe's
+  `turns_of(..).latest(..)` goes through it (measure_held, measure_history). A turn crosses as the fields it has (the
+  test's RunningTurn has turn_id and status only; kinds empty, started_at None), a raise by class. GREEN.
+* reset_message's session: the reference's `ResetMessage._session()` is the class method (test_advanced_reset_message
+  patches it on the class) or `self._open` (test_advanced_matrix_stop_reset sets it on the code); the `open` seam asked
+  neither, so car-adv met a Session over the harness's backend and NO rule was ever adopted. worlds.py `_open` now asks
+  `proxy5f_codes.reset_message_session`: the class's `_session` as a test replaced it (called on a `_Shadow`), else the
+  code's `_open`, else the lane-guarded default as before. watched_setup GREEN; reset_message 19 of 21 (below).
+* `code.gate(...)` of a shipped code (`runtime._code_of(definition)`): advserve `p5f code.hook` (ops_proxy5f.rs) asks
+  car-adv's code the runtime made at that hook (ops_proxy4a's `hook`, made `pub(crate)`); proxy5f_codes.HOOKS names
+  which (reset_message: gate), one line in worlds.RustCode.
+* watchlog `view` and `exported` forwarded (advserve `p5f watchlog.*`: `watchlog::view_with`/`exported_with` over the
+  runtime's state and faults) - watched_setup calls `watchlog.view` by name.
+
+### Step 2: matrix_stop_reset's slow Rust lane - traced, a harness cost, not car-adv's
+
+* Timed per call (scratchpad `car-v0627-proxy5f-prof.py` + `-lane.py`: each advserve read charged to the request it
+  answers): NoStop.test_five_first (20 cases) took 129 s on Rust, 86 s on the reference (both under cProfile); 61 s of
+  the 129 were 60 `arming.arm` calls, ~1 s each, where the reference's arm is ~0.14 s.
+* Inside car-adv's arm (a timing build, removed): view, policy, current under 1 ms each; `catalogs.complete_in` 2.0 s.
+  complete_in reads the 22 catalogs (5 MB) as the reference's `missing` does (no cache, as the tag); car-words'
+  reader takes 0.25 s for all 22 read from the package's folder (a release bench) - the folder was the difference:
+  runtime.py's `_Catalogs` gave each runtime a fresh COPY of the catalogs in %TEMP%, and the first open of a newly
+  written file is scanned by the PC's antivirus. The reference's own `Catalogs(copy).missing` takes 2.1 s on such a
+  fresh copy too, then 0.26 s and 0.14 s. The matrix makes a runtime per case and per restart.
+* Fix (harness, `proxy5f_harness.place`, one line in runtime.py): the copy is a hard link where the volume allows it
+  (the same file, already scanned), a copy only where it does not; a link reads what the handed file says now, as the
+  reference's Catalogs reads its own directory. After it: arm ~0.37 s (car-words' JSON reader is ~2x the reference's
+  C decoder - a speed, not a behaviour; left to the standard workspace), the case set 83 s on Rust vs 86 s.
+* The 8 red cases of that test (msg=each/five2 never sent) were the session above (rules never adopted): green after.
+* The whole file on both lanes: GREEN - 24 outcomes equal (the subtests' cases with them), calls to advserve 61 000-odd; the Rust lane took ~34 min, the reference's ~42 min, on a PC loaded by four other seats' runs.
+
+### Step 3: send_now - a hook replaced with a function, and the test's own SendNow
+
+* **A hook patched with a function** (`patch.object(credits.ResetCredit, "schedule", self.early)`): advproxy
+  `proxy5f_codes.called_hooks` names, with every request (`called=`, one line in pipe.py), the hooks of a shipped code's
+  reference class a test replaced with a callable (one that raises stays pipe.py's `patched_hooks`); advserve hooked.rs
+  (`CALLED`, `Hooked::spoke_with`, `wrap(id, session, code)`) asks the world seam `p5f_hook` at each of gate, schedule,
+  admission, text, sender, outcome, start_route, partition, supervise, delivery, unloaded, notice and power: the test's
+  function bound to a `_Shadow` of the code where it is a function, called as it is otherwise; its answer said back
+  (DEFER, a word, a tuple, a set, a value). records/tick (a View) are not asked.
+* `control.sendnow.SendNow` forwarded (proxy5f_codes, ops_proxy4a MADE + make: car-adv's `control::sendnow::make`), its
+  P7 over the test's own Scoped (request/since/now asked, ops_proxy4a's AskStandIn). engine.credits THROUGH with
+  `ResetCredit` handed (ledger HANDED_NAMES): the class a test patches a hook of.
+* test_advanced_send_now GREEN (13 tests; `code.schedule` of the runtime's send_now through p5f code.hook, proxy5f_codes.HOOKS).
+
+### What still waits (each row in ledger.py says it)
+
+* reset_message (19 of 21, RUN_WAITS "S4.2 proxy"): SendTests' two `broken_look` tests replace core's private
+  `Engine._record_problem` on the harness's engine (car-engine's pre-send look through tests/rustdiff/engineproxy.py,
+  which has no such seam: AttributeError on the Rust lane) - core's engine proxy needs an asked `_record_problem`.
+* P11 host - hook_claim, ledger, once_more, state, subagent_told_at_send: not started this sitting; the rows' reasons
+  stand (each arranges records on, or attaches the file to, the test's own sqlite connection, or replaces
+  `runtime.ledger.claim`). Not proved to need the integrated host; the next step is an asked connection (the test's
+  `connection.execute` asked statement by statement inside its transaction) - or the exact call that cannot cross.
+* S7.3a - capability_pairs (16 modules: codex.account, codex.headless, codexstart.StartWithCodex, powertasks,
+  markerfree, opentarget, remote, hook.handler, state.records ...), fleet (control.fleet, engine.fleet's functions and
+  FleetView with the test's patched `_linked`/`_thread`/`_read_one`), keep_on (three tests patch the reference
+  runtime's private `_send_again` / reinstall the edition), steer_send (control.steer, engine.steer,
+  registry.problems, state.schema, state.steers): not started.
+* rows (17 of 19): KindTests patches surfaces' private `_listed`/`_source` (status is car-adv's, which reads its own
+  store and the told home): a world for surfaces' two readers; CompactingTests' one: not traced.
+* manual_switch (16 of 17): test_the_bridge_command patches control.autoswitch's `_saved` with the test's Profiles (a
+  seal/open of its own): the Rust bridge's switch reads its own store - proxy5c's accounts world would carry it.
+
+### Mutation checks (scratchpad `car-v0627-proxy5f-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 a replaced Turns.latest never asked (measure_held `latest_of`) -> measure_v020 NOT GREEN
+* M2 a hook replaced with a function never asked (hooked.rs `spoke_with`) -> send_now NOT GREEN
+* M3 the asked answer's word said as a plain text (hooked.rs `asked`) -> send_now NOT GREEN
+* M4 a test's SendNow not made of car-adv's code (ops_proxy4a `make`) -> send_now NOT GREEN
+* M5 SendNow's P7 never answers SEND_NOW (car-adv control/sendnow.rs) -> send_now NOT GREEN
+* M6 watchlog.view of no capability (ops_proxy5f) -> watched_setup NOT GREEN
+* M7 the latest turn after the steer never the running one (measure_held `after_steer`) -> measure_v020 NOT GREEN
+* 7 of 7 caught; every source restored byte for byte (git status clean), advserve's debug build rebuilt (rc=0).
+  The matrix's two harness fixes are proved by the before/after runs above (8 red cases -> green; arm 1 s -> 0.37 s).
+
+### For later seats
+
+* A test that sets or patches a shipped code's own session: worlds.py `_open` asks `reset_message_session`'s pattern -
+  the class's method as replaced (on a `_Shadow`), else the attribute the test set; extend it per capability.
+* A hook a test replaces with a function: hooked.rs asks it already for the Value-argument hooks; a hook with a View
+  (records, tick) would need the view to cross.
+* A test that calls a hook on `runtime._code_of(definition)`: add the capability and hook to proxy5f_codes.HOOKS.
+* Slow Rust lanes: time the reads per request first (the prof runner above); a fresh %TEMP% copy of anything large
+  costs its antivirus scan on first open.
+* Seams a test reaches only through the proxy (the product installs none): `measure::Context::latest_of`'s helper
+  `Turns.latest` (the product's world answers None for every helper).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny --locked check rc=0;
+                   test --locked --no-fail-fast rc=101: one test, car-adv-bin's hook_launcher
+                   a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read, 6.42 s past
+                   its 6 s bound on a PC loaded by four seats' runs (nothing of car-adv-bin changed since e669cd7f1);
+                   alone afterwards: ok (5.68 s)
+## rust            nothing of rust/ but this file changed since e669cd7f1: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       @REDIFF@
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds
+control/resets.py and core's l10n.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv differed from the
+reference here; the slow lane and the unadopted rules were the harness's.
