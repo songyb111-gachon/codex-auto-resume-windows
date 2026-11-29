@@ -160,20 +160,18 @@ pub fn start_watcher(machine: &Machine, home: &str) -> Result<String, CliError> 
     if !host.is_file() {
         return Ok("not-started".to_owned());
     }
-    let argv = vec![
-        host.to_string_lossy().into_owned(),
-        "--home".to_owned(),
-        home.to_owned(),
-        "run".to_owned(),
-    ];
-    let mut process =
-        match app
-            .host()
-            .launch(&argv, Path::new(home), car_control::lifecycle::DETACHED)
-        {
-            Ok(process) => process,
-            Err(raised) => return Err(CliError(raised.message)),
-        };
+    let argv = car_platform::startup::host_argv(home);
+    // Never the setup window's request for progress lines: the watcher lives on long after the window has gone
+    // (`plugin_setup.start_watcher`; review install2 S1).
+    let mut process = match app.host().launch_without(
+        &argv,
+        Path::new(home),
+        car_control::lifecycle::DETACHED,
+        cli::PROGRESS_LINES,
+    ) {
+        Ok(process) => process,
+        Err(raised) => return Err(CliError(raised.message)),
+    };
     let timeout = car_control::lifecycle::start_timeout(Path::new(home), Some(WATCHER_WAIT));
     let done = car_control::lifecycle::await_watcher(
         &app.control,

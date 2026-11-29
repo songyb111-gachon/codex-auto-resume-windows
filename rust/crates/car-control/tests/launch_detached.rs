@@ -52,8 +52,61 @@ fn role() {
             println!("launched: {}", started.is_ok());
         }
         Ok("watcher") => std::thread::sleep(WATCHER_STAYS),
+        Ok("parent-without") => {
+            // SAFETY of the call: this process's own environment, set before anything else reads it.
+            unsafe { std::env::set_var(ROLE, "recorder") };
+            let host = SystemHost::new(&std::env::temp_dir().to_string_lossy());
+            let started = host.launch_without(
+                &role_argv(),
+                &std::env::temp_dir(),
+                car_control::lifecycle::DETACHED,
+                PROGRESS_LINES,
+            );
+            println!("launched: {}", started.is_ok());
+        }
+        Ok("recorder") => {
+            let seen = |name: &str| std::env::var(name).unwrap_or_else(|_| "<unset>".into());
+            let report = std::env::var("CAR_LAUNCH_REPORT").unwrap();
+            std::fs::write(
+                report,
+                format!(
+                    "progress={} kept={}",
+                    seen(PROGRESS_LINES),
+                    seen("CAR_LAUNCH_KEPT")
+                ),
+            )
+            .unwrap();
+        }
         _ => {}
     }
+}
+
+const PROGRESS_LINES: &str = "CODEX_AUTO_RESUME_PROGRESS_LINES";
+
+#[test]
+fn setups_launch_leaves_the_progress_lines_request_behind_and_hands_on_the_rest() {
+    let report =
+        std::env::temp_dir().join(format!("car-launch-without-{}.txt", std::process::id()));
+    let _ = std::fs::remove_file(&report);
+    let done = Command::new(me())
+        .args(&role_argv()[1..])
+        .env(ROLE, "parent-without")
+        // In another case than the name asked for: Windows' names are one whatever their case.
+        .env("codex_auto_resume_progress_lines", "1")
+        .env("CAR_LAUNCH_KEPT", "kept")
+        .env("CAR_LAUNCH_REPORT", &report)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&done.stdout).contains("launched: true"));
+    let until = Instant::now() + Duration::from_secs(30);
+    while !report.is_file() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let said = std::fs::read_to_string(&report).unwrap();
+    let _ = std::fs::remove_file(&report);
+    assert_eq!(said, "progress=<unset> kept=kept");
 }
 
 #[test]
