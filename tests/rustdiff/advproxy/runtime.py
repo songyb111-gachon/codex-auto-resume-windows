@@ -156,11 +156,13 @@ class StateProxy(_Session):
             raises = isinstance(effect, BaseException) or (isinstance(effect, type)
                                                            and issubclass(effect, BaseException))
             self._owner._call("fault", FAULT_NAMES.get(name, name), raises)
+            _P5J.replaced(self, name, value)                                  # seat proxy5j: a function of the test's
 
     def __delattr__(self, name):
         object.__delattr__(self, name)
         if not name.startswith("_") and self._owner_runtime() is not None:
             self._owner._call("fault", FAULT_NAMES.get(name, name), False)
+            _P5J.replaced(self, name, None, gone=True)                        # seat proxy5j
 
     def _owner_runtime(self):
         owner = self.__dict__.get("_owner")
@@ -701,6 +703,8 @@ class Runtime(_Session):
             return self._object(line["object"], line["method"], line.get("args") or [])
         if kind == "view":
             return self._view(line["view"], line["method"], line.get("args") or [])
+        if kind == "p5j_replaced":
+            return _P5J.replaced_answer(self, line)                           # seat proxy5j
         if kind == "world":
             from . import worlds
             return worlds.answer(self, line)

@@ -71,21 +71,23 @@ class Asked:
         return self._owner.raised(reply)
 
     def _run(self, statement, arguments):
-        import os
-        if os.environ.get('P5J_TRACE'):
-            open(os.environ['P5J_TRACE'], 'a', encoding='utf-8').write('SQL %r %r' % (statement, arguments) + chr(10))
         try:
             cursor = self.connection.execute(statement, tuple(_value_in(each) for each in arguments))
             rows = cursor.fetchall()
         except sqlite3.Error as error:
-            if os.environ.get('P5J_TRACE'):
-                open(os.environ['P5J_TRACE'], 'a', encoding='utf-8').write('RAISED %r' % (error,) + chr(10))
             return {"raised": type(error).__name__, "message": str(error)}
         rowcount = getattr(cursor, "rowcount", -1)
-        return {"columns": [each[0] for each in (cursor.description or ())],
+        # core's claim hands `_Rows` (store/ledger.py: the rows read out whole, no cursor): its rows are sqlite3.Row,
+        # which name their columns; a cursor names them in its description.
+        described = getattr(cursor, "description", None)
+        if described:
+            columns = [each[0] for each in described]
+        else:
+            columns = list(rows[0].keys()) if rows and isinstance(rows[0], sqlite3.Row) else []
+        return {"columns": columns,
                 "rows": [[_value_out(value) for value in row] for row in rows],
                 "changes": rowcount if isinstance(rowcount, int) and rowcount > 0 else 0,
-                "rowid": cursor.lastrowid or 0}
+                "rowid": getattr(cursor, "lastrowid", None) or 0}
 
     def _ledger_claim(self, line):
         """The test's replacement of `runtime.ledger.claim`, called as the reference's Runtime.claim calls its ledger:
@@ -163,3 +165,41 @@ def state_on(state, name, arguments, keywords):
     found = PIPE.request(asked._session, "p5j", method="state.on", owner=owner._session,
                          args=[name, [plain(each) for each in arguments[1:]], plain(keywords)])
     return found
+
+
+# ------------------------------------------------------------------ a state method a test replaced with a function
+# `state.move = move` (test_advanced_ledger SubmissionUnknownTests: it raises StateError the first time the trip is
+# written, then calls the real one): car-adv's Arming asks it at each move it makes while it stands (car-adv's test seam
+# `runtime::faults::install_replaced`, advserve ops_proxy5j `install`), with the reference's arguments; what it answers
+# is the move's, what it raises the move's fault. One that raises always stays StateProxy's `fault`.
+REPLACEABLE = {"move": "move_to"}
+
+
+def replaced(state, name, value, gone=False):
+    """StateProxy's __setattr__ / __delattr__: tell car-adv's runtime whether `name` is the test's function now."""
+    if name not in REPLACEABLE:
+        return
+    owner = state._owner_runtime()
+    if owner is None:
+        return
+    effect = getattr(value, "side_effect", None)
+    raising = isinstance(effect, BaseException) or (isinstance(effect, type) and issubclass(effect, BaseException))
+    on = not gone and callable(value) and not raising
+    PIPE.request(owner._session, "p5j", method="state.replaced", owner=owner._session,
+                 args=[REPLACEABLE[name], on])
+
+
+def replaced_answer(runtime, line):
+    """`{"ask": "p5j_replaced", "method": "move", "kwargs": {...}}`: the test's function, called as the reference's
+    Arming calls `state.move(capability, state, *, actor, reason=..., at=...)`."""
+    from codex_auto_resume_advanced.vocabulary import Actor, ArmingState, OffReason
+    keywords = dict(line.get("kwargs") or {})
+    capability, target = keywords.pop("capability", None), keywords.pop("state", None)
+    if "actor" in keywords:
+        keywords["actor"] = Actor(keywords["actor"])
+    if "reason" in keywords:
+        keywords["reason"] = OffReason(keywords["reason"])
+    state = runtime.state
+    function = state.__dict__.get(line.get("method")) or getattr(state, line.get("method"))
+    found = function(capability, ArmingState(target), **keywords)
+    return plain(list(found)) if isinstance(found, (tuple, list)) else plain(found)

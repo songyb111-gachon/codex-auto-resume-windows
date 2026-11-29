@@ -24,7 +24,7 @@ use car_adv::ledger::Answer;
 use car_adv::runtime::claim::with_replaced_claim;
 use car_adv::state::sql::{Elsewhere, Ran, run_elsewhere};
 use car_adv::state::{AdvancedState, Error, spend};
-use car_machine::json::{Map, Value};
+use car_machine::json::{Map, Str, Value};
 use rusqlite::Connection;
 
 use crate::wire::{self, field, text, word};
@@ -302,8 +302,45 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                 .map_err(Fault::from)
             })
         }
+        "state.replaced" => {
+            let owner = owner(line)?;
+            let Kind::Runtime(shared) = &owner.kind else {
+                return Err(Fault::class("TypeError"));
+            };
+            let name = word(&arg(&args, 0)).unwrap_or_default().to_owned();
+            let on = matches!(arg(&args, 1), Value::Bool(true));
+            shared.enter(|runtime| runtime.faults.replace(&name, on));
+            Ok(Value::Null)
+        }
         other => Err(Fault::new("AttributeError", other)),
     }
+}
+
+/// car-adv's `runtime::faults::install_replaced`, given once: a state method a test replaced with a function is asked
+/// of the test (`{"ask": "p5j_replaced"}`, the runtime of the request being answered); what it raised is the state's
+/// fault (`StaleGeneration` stale, any other a refusal of the state).
+pub fn install() {
+    car_adv::runtime::faults::install_replaced(Box::new(|method, keywords| {
+        let Some(session) = crate::ops_proxy4b::current() else {
+            return Err(car_adv::seam::StateFault::State);
+        };
+        let mut said = Map::new();
+        for (name, value) in keywords {
+            said.insert(Str::new(name), value);
+        }
+        wire::ask(
+            "p5j_replaced",
+            vec![
+                ("session", session),
+                ("method", text(method)),
+                ("kwargs", Value::Object(said)),
+            ],
+        )
+        .map_err(|raised| match raised.class.as_str() {
+            "StaleGeneration" => car_adv::seam::StateFault::Stale,
+            _ => car_adv::seam::StateFault::State,
+        })
+    }));
 }
 
 /// The ledger `Runtime::claim` is handed: the stand-in's own handle, whose statements the test's connection runs.

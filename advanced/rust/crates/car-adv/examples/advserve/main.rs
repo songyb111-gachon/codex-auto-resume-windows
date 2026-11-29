@@ -209,6 +209,7 @@ fn main() {
     ops_proxy4b2::install();
     ops_proxy4b3::install();
     ops_proxy4b4::install();
+    ops_proxy5j::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
