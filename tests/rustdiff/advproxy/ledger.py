@@ -464,13 +464,37 @@ LANE_HOMES = ("USERPROFILE", "HOME", "CODEX_HOME", "LOCALAPPDATA", "APPDATA", "P
               "ProgramFiles(x86)", "ProgramData", "CommonProgramFiles", "CommonProgramW6432", "CommonProgramFiles(x86)")
 
 
+def _scratch_codex_home(base: dict) -> Path | None:
+    """`base`'s CODEX_HOME where its caller made it a scratch one - a folder that is not there, inside the run's temp
+    tree and outside `base`'s own `.codex` and `.codex-auto-resume` - else None. rediff_page.py gives the page's lanes such a home (this PC as
+    CI's runner: no Codex home) before this guard ran beside it (Integration 15); a CODEX_HOME inside the lane's profile
+    (`<profile>\\.codex`) is `%USERPROFILE%\\.codex` to car-adv's guards, which refuse it as this PC's own."""
+    import tempfile
+    given = base.get("CODEX_HOME")
+    if not given:
+        return None
+    try:
+        home = Path(given).resolve()
+        temp = Path(tempfile.gettempdir()).resolve()
+        if home.exists() or not home.is_relative_to(temp):
+            return None
+        for name in ("USERPROFILE", "HOME"):
+            for real in ((".codex", ".codex-auto-resume") if base.get(name) else ()):
+                if home.is_relative_to((Path(base[name]) / real).resolve()):
+                    return None
+    except (OSError, ValueError):
+        return None
+    return home
+
+
 def lane_environment(base: dict, profile: Path) -> dict:
     """`base` with every LANE_HOMES variable inside `profile` (made here), HOMEDRIVE/HOMEPATH dropped (Path.home()
     reads USERPROFILE first, and nothing else then)."""
     profile = Path(profile).resolve()
     out = dict(base)
+    kept = _scratch_codex_home(base)
     for name in LANE_HOMES:
-        where = {"USERPROFILE": profile, "HOME": profile, "CODEX_HOME": profile / ".codex",
+        where = {"USERPROFILE": profile, "HOME": profile, "CODEX_HOME": kept or profile / ".codex",
                  "LOCALAPPDATA": profile / "AppData" / "Local", "APPDATA": profile / "AppData" / "Roaming"}.get(
             name, profile / "_roots" / name.replace("(", "").replace(")", ""))
         if name != "CODEX_HOME":            # the Codex home is not made: a default one is a folder that is not there

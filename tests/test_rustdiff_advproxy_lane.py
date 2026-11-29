@@ -87,6 +87,23 @@ class LaneEnvironmentTests(unittest.TestCase):
         self.assertNotIn("HOMEPATH", environment)
         self.assertFalse(Path(environment["CODEX_HOME"]).exists(), "a default Codex home is a folder that is not there")
 
+    def test_a_scratch_codex_home_the_caller_gave_is_kept(self):
+        """Integration 15: rediff_page.py's lanes have CODEX_HOME at a scratch folder that is not there; the guard
+        keeps it (not `<profile>\\.codex`, which car-adv's guards refuse as %USERPROFILE%\\.codex) - and still replaces
+        one that is there, one outside the temp tree, and one inside the caller's own .codex."""
+        missing = self.root / "no-codex"
+        kept = self.ledger.lane_environment(dict(self.base, CODEX_HOME=str(missing)), self.profile)
+        self.assertEqual(Path(kept["CODEX_HOME"]), missing.resolve())
+        self.assertFalse(Path(kept["CODEX_HOME"]).exists())
+        there = self.root / "there"
+        there.mkdir()
+        own = self.root / "own"
+        for given, base in ((str(there), self.base), (str(ROOT / "no-codex-here"), self.base),
+                            (str(own / ".codex" / "inner"), dict(self.base, USERPROFILE=str(own)))):
+            with self.subTest(given=given):
+                replaced = self.ledger.lane_environment(dict(base, CODEX_HOME=given), self.profile)
+                self.assertEqual(Path(replaced["CODEX_HOME"]), self.profile.resolve() / ".codex")
+
     def test_the_reference_resolves_every_default_inside_the_run(self):
         """The reference's own resolution under the lane's environment: its Codex home, the profile, the advanced
         edition's told-or-default home and the official engine's folder all inside the run."""
