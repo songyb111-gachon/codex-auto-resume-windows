@@ -8642,15 +8642,21 @@ rebuild (e) runs the scratch tree's own rust_release, so its record is that tree
   in tests/data/rust_release_budget.json; it skips without builds, which is how it passed before).
 * YAML: rust.yml, release.yml and test.yml load with PyYAML (Python 3.12's, which has it; the lanes' 3.13 does not here).
 
-### Left (the weekly limit came near; resume here)
+### Left: all done (2026-11-30, after the weekly reset; one detached run, one process at a time)
 
-1. Rerun, one at a time: test_rust_lanes, test_launcher_provenance, test_release_rust_payload, test_private_release,
-   test_split_runs, test_workflow_privilege (standard lane); then through gui_lock.sh one by one: test_reproducible,
+1. DONE, rc 0: after d954bcf79 (test_release_rust_payload Ran 26 OK), test_rust_lanes, test_launcher_provenance,
+   test_private_release and test_workflow_privilege (standard lane); through gui_lock.sh, one module each: test_reproducible,
    test_tooling_round2, test_build_tooling_audit, test_setup, test_edition_audit, test_repo_hygiene. The advanced lane
-   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests) for the restored tag files: test_build_tooling_audit,
-   test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_setup, test_legacy_bootstraps, test_split_runs.
-2. Mutations: `python scratchpad/car-v0627-gate2ci-mutate.py` (twelve: must-run skips, CODEX_AR_CORE, the advanced lane's
-   environment, a dropped part, the dropped --must-run, the provenance's time, record, tree, call and hook checks, --rust
-   handed on, the bootstrap's unguarded $older) - each must print CAUGHT.
-3. Gates in both workspaces (cargo fmt --check passed; clippy, test, deny not run - no Rust source changed), check_groundwork,
-   check_rebuild.
+   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests): test_release_notes_bound, test_installer_v0623_audit,
+   test_convergence, test_legacy_bootstraps, test_split_runs, and through gui_lock.sh test_build_tooling_audit and test_setup.
+2. DONE: the twelve mutations (scratchpad car-v0627-gate2ci-mutate.py), 12 of 12 CAUGHT - M1-M5 by test_rust_lanes (must-run
+   ignores skips, no CODEX_AR_CORE, the advanced lane run as standard, a part dropped from rust.yml, --must-run dropped from
+   the lane), M6-M10 by test_launcher_provenance (a stale source not compared, no record accepted, another tree accepted,
+   stage_edition without the check, the hook launcher not checked), M11 by test_release_rust_payload (--rust handed on),
+   M12 by test_installer_v0623_audit (the bootstrap reading $older unguarded). Every file restored; git status clean.
+3. DONE, rc 0: cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked and
+   cargo deny --locked check in rust/ and in advanced/rust/; python -X utf8 rust/tools/check_groundwork.py;
+   bash advanced/rust/tools/check_rebuild.sh.
+
+Left alone, for a new seat (the main session, 2026-11-30): test_control and test_wire_goldens on the Rust core, and
+test_rust_release's binary budget.
