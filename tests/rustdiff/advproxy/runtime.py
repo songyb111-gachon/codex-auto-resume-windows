@@ -181,6 +181,14 @@ class StateProxy(_Session):
         connection.execute("PRAGMA foreign_keys=ON")
         return connection
 
+    def _open(self, *, create=True):
+        """`_open(create=...)` (seat proxy4a: a test that opens the file before its first call): car-adv opens it, and
+        with `create` makes it and its schema; its connection is car-adv's own, so what comes back is whether the file
+        is open now (the reference's connection, or None)."""
+        if create:
+            self._call("meta")
+        return True if self.path.is_file() else None
+
     def _transaction(self, *, create=True):
         return self._begun(create, "BEGIN IMMEDIATE")
 
@@ -276,7 +284,7 @@ def _shaped(name, found):
     return found
 
 
-PRIVATE = ("_transaction", "_read", "_prune", "_prune_spend")
+PRIVATE = ("_transaction", "_read", "_prune", "_prune_spend", "_open")
 
 
 class _ReferenceClass(type):
@@ -369,7 +377,14 @@ class ArmingProxy:
         if name.startswith("_"):
             raise AttributeError(name)
         shape = ARMING_SHAPES.get(name, lambda found: found)
+        if name in ArmingProxy.ATTRIBUTES:
+            # the reference's Arming keeps it as an attribute (`arming.why`, a dict): car-adv's, read at each look
+            return shape(self._call(name))
         return lambda *arguments, **keywords: shape(self._call(name, *arguments, **keywords))
+
+    # What the reference's Arming holds as an attribute, not a method (seat proxy4a2): `why`, the warning each
+    # capability was last held back by (car-adv `Arming::why`).
+    ATTRIBUTES = frozenset({"why"})
 
 
 def _arg(value):
@@ -463,19 +478,57 @@ class _RustThing:
     def send(self, thread_id, prompt, client_id=None):
         return self._ask("send", thread_id, prompt, client_id)
 
-    def resume(self, thread_id, *arguments, words=None, client_id=None, **keywords):
-        return self._ask("resume", thread_id, words, client_id)
+    def resume(self, thread_id, *arguments, words=None, client_id=None, still_unloaded=None, **keywords):
+        # core's look (`still_unloaded`) is asked back while car-adv's route runs (advserve `{"ask": "still"}`)
+        looks = self._runtime.__dict__.setdefault("_still", [])
+        looks.append(still_unloaded)
+        try:
+            return self._ask("resume", thread_id, words, client_id, still_unloaded is not None)
+        finally:
+            looks.pop()
+
+    @property
+    def takes_words(self):
+        # P16 (seat proxy3): whether car-adv's route takes core's words (`Route::takes_words`); an object of another
+        # kind has no such attribute, as the reference's channel or errand has none (`getattr(..., False)`)
+        if self.kind != "route":
+            raise AttributeError("takes_words")
+        return self._ask("takes_words")
 
     def start(self, command):
-        return self._ask("start", list(command))
+        # core hands the route its command line as one text (startup.command_line): a list of one, which car-adv's
+        # `StartRoute::start` joins back into that text
+        return self._ask("start", [command] if isinstance(command, str) else list(command))
 
     def told(self, word):
         # Core's `_tell` (getattr(route, "told", None)): car-adv's start route is told what core made of it.
         return self._ask("told", word)
 
 
+def _thing_class(kind):
+    """The class of a Rust object handed to the test: a start route is car-adv's StartWithCodex's own route, which the
+    reference hands back as the code itself (`start_route` answers `self`), so it is an instance of the reference's
+    class too - its `start` and `told` car-adv's."""
+    if kind != "start":
+        return _RustThing
+    if "start" not in _THINGS:
+        from codex_auto_resume_advanced.control.codexstart import StartWithCodex
+        _THINGS["start"] = type("RustStartWithCodex", (_RustThing, StartWithCodex), {})
+    return _THINGS["start"]
+
+
+_THINGS = {}
+
+
 class Runtime(_Session):
     """car-adv's `Runtime`, with the reference's constructor and names."""
+
+    @property
+    def _acted(self):
+        """The reference's `_acted`: {record key: {(point, capability, word), ...}}, car-adv's (advserve `acted`)."""
+        from codex_auto_resume.domain.plug import Point
+        return {key: {(Point(point), capability, word) for point, capability, word in entries}
+                for key, entries in self._call("acted")}
 
     def __init__(self, paths, *, registry=_DEFAULT, clock=time.time, measure_session_factory=None,
                  measure_launcher=None, measure_backend=None, measure_cli=None, measure_ipc=None, measure_hands=None,
@@ -529,7 +582,7 @@ class Runtime(_Session):
         if "object" in reply:
             return self._objects[reply["object"]]
         if "rust" in reply:
-            return _RustThing(self, reply["rust"], reply["kind"], view)
+            return _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
         return reply.get("value")
 
     def states(self, *, fresh=False, live=()) -> dict:
@@ -615,10 +668,17 @@ class Runtime(_Session):
             self._code[definition.id] = RustCode(self, definition.id)
 
     def claim(self, connection, record, now, carried):
-        raise NotImplementedError("advproxy: P11 runs on core's own connection, in core's process (table.py)")
+        """P11 (seat proxy3): car-adv's ledger over the claim's file. The claim's connection (core's, in this process,
+        inside its transaction) is asked which file it is - `PRAGMA database_list`, as the reference's `attach` asks
+        it - and advserve runs car-adv's `Runtime::claim` on a connection of its own to that file (examples/advserve
+        claim.rs): what it writes into the advanced file commits when it defers and is taken back when it holds."""
+        found = self._call("claim", _main_file(connection), record, now, sorted(plain(each) for each in carried))
+        return self._said(found)
 
     def run_measurement(self, measurement, thread=None, may_spend=False):
-        raise NotImplementedError("advproxy: run_measurement is S7.4's (table.py)")
+        """car-adv's (seat proxy4b3, proxy4b3_measure.py)."""
+        from .proxy4b3_measure import run_measurement
+        return run_measurement(self, measurement, thread, may_spend)
 
     def complete_measurement(self, measurement, verdict, note):
         raise NotImplementedError("advproxy: complete_measurement is S7.4's (table.py)")
@@ -643,6 +703,26 @@ class Runtime(_Session):
             return worlds.answer(self, line)
         if kind == "edge":
             return {"value": plain(EDGES[line["name"]](self, *(line.get("args") or [])))}
+        if kind == "errand_guard":
+            # core's errand guard as the test handed it to `run` (seat proxy4a): entered, then left after car-adv's body
+            # A guard of core's engine through car-harness (engineproxy `_HarnessGuard`) is not entered from here: it
+            # holds car-engine's guard under the store's lock while car-adv's body asks the test back, which deadlocked
+            # test_advanced_usagestop - it answers permitted as before (the integrated host's to enter).
+            stack = self.__dict__.setdefault("_guards_held", [])
+            if line.get("method") == "enter":
+                held = self._guard() if self._guard is not None else None
+                if held is None or type(held).__name__ == "_HarnessGuard":
+                    stack.append(None)
+                    return True
+                stack.append(held)
+                return held.__enter__() is True
+            held = stack.pop() if stack else None
+            if held is not None:
+                held.__exit__(None, None, None)
+            return None
+        if kind == "still":
+            looks = self.__dict__.get("_still") or [None]
+            return looks[-1] is not None and looks[-1]() is True
         if kind == "log":
             import logging
             from codex_auto_resume.logbook import LOGGER_NAME
@@ -664,7 +744,11 @@ class Runtime(_Session):
         if name in ("view", "live"):
             return plain(options[name]())
         if name == "measured":
-            found = options["measured"]()
+            # proxy4b: a test's replacement of `measured` on this runtime's Arming (`patch.object(runtime.arming,
+            # "measured", ...)`) is what the reference's `Arming._table` answers with, as here
+            arming = vars(self).get("arming")
+            replaced = vars(arming).get("measured") if arming is not None else None
+            found = (replaced if callable(replaced) else options["measured"])()
             return _arg(found) if isinstance(found, dict) and found else ([] if isinstance(found, dict) else None)
         raise LookupError(name)
 
@@ -750,6 +834,20 @@ class Runtime(_Session):
         return {"value": plain(found)}
 
 
+def _main_file(connection):
+    """The file of a claim's connection (core's `_LedgerConnection`, or a sqlite3 connection a test hands): main's
+    row of `PRAGMA database_list`, or None where it has none (a memory database) or cannot be asked."""
+    try:
+        rows = connection.execute("PRAGMA database_list")
+        rows = rows.fetchall() if hasattr(rows, "fetchall") else list(rows)
+    except Exception:          # noqa: BLE001 - a connection that cannot be asked is no file: car-adv is handed none
+        return None
+    for row in rows:
+        if len(row) > 2 and row[1] == "main":
+            return row[2] or None
+    return None
+
+
 class MadeScoped:
     """A `Scoped` a test made itself (`state.scoped(...)`), as car-adv's: every call by its name, `on`, `verdict` and
     `armed` answered here (pipe `scoped` questions, through the owner's `answer`)."""
@@ -801,7 +899,9 @@ class ScopedProxy:
 def _edge_hook_follow(runtime, armed):
     from codex_auto_resume_advanced.codex import inuse
     from codex_auto_resume_advanced.control import hookplugin
-    hookplugin.follow(runtime.paths, inuse.home(runtime.paths), armed)
+    from .worlds import _inside_run
+    # seat proxy4a2: the reference's default home never outside the run's temp tree (the lane guard puts it there)
+    hookplugin.follow(runtime.paths, _inside_run(inuse.home(runtime.paths), "Codex home"), armed)
 
 
 def _edge_power(runtime, armed):

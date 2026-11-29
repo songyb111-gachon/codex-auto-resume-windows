@@ -180,7 +180,7 @@ pub fn refresh(
     let state = runtime.state();
     let now = now.unwrap_or_else(|| runtime.clock());
     let capability = string(CAPABILITY);
-    let reply = match http::get(SUMMARY_URL, http::TIMEOUT, opener, http::MAX_REPLY) {
+    let reply = match http::get(SUMMARY_URL, http::TIMEOUT as f64, opener, http::MAX_REPLY) {
         Ok(reply) => reply,
         Err(http::Failure::Failed { .. }) => {
             touch(state, now).map_err(Raised::State)?;

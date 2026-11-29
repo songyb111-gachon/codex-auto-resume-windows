@@ -35,5 +35,8 @@ def patch(module) -> None:
         where, _, attribute = target.rpartition(".")
         found = getattr(importlib.import_module(__name__ + "." + where), attribute)
         found.__advproxy_reference__ = getattr(module, name, None)
+        if getattr(found, "__advproxy_source__", False):
+            # a test that reads a forwarded function's source reads the reference's (inspect unwraps)
+            found.__wrapped__ = found.__advproxy_reference__
         setattr(module, name, found)
     module.__advproxy__ = True

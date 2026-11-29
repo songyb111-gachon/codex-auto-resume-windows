@@ -289,6 +289,24 @@ fn records_of(runtime: &Runtime, thread: &Value) -> Result<Vec<Map>> {
         .collect())
 }
 
+// ------------------------------------------------------------------ a test seam: the readers a test replaced
+/// `follow.read_turns` and `follow._records` as a test replaced them (`patch.object(follow, "read_turns", ...)`): a
+/// test seam of the advanced proxy (advserve ops_proxy4b3). The product installs none, and car-adv's own readers run.
+pub trait Replaced: Send + Sync {
+    /// `_records(runtime, thread)`: Some(Ok(rows)), Some(Err(())) where the replacement raised, None not replaced.
+    fn records(&self, thread: &Value) -> Option<std::result::Result<Vec<Map>, ()>>;
+    /// `read_turns(home)(thread, record)`: Some(what the replaced reader found, handed the home the test names), None
+    /// not replaced.
+    fn read_turns(&self, thread: &Value, record: &Value) -> Option<Option<Vec<Value>>>;
+}
+
+static REPLACED: std::sync::OnceLock<Box<dyn Replaced>> = std::sync::OnceLock::new();
+
+/// Install the test's replaced readers (once; the product never calls this).
+pub fn install_replaced(seam: Box<dyn Replaced>) {
+    let _ = REPLACED.set(seam);
+}
+
 /// `view(runtime, prompt, reader=None)`: advanced-prompt-follow.
 pub fn view(runtime: &Runtime, prompt: &Value, reader: Option<Reader<'_>>) -> Result<Value> {
     if !is_int(prompt) {
@@ -310,16 +328,29 @@ pub fn view(runtime: &Runtime, prompt: &Value, reader: Option<Reader<'_>>) -> Re
         return Ok(refused_here(Refusal::InvalidRequest, runtime));
     }
     let thread = get(&row, "thread_id");
-    let Ok(records) = records_of(runtime, &thread) else {
+    let records = match REPLACED.get().and_then(|seam| seam.records(&thread)) {
+        Some(found) => found,
+        None => records_of(runtime, &thread).map_err(|_| ()),
+    };
+    let Ok(records) = records else {
         return Ok(refused_here(Refusal::StateUnavailable, runtime));
     };
-    let home = match reader {
-        Some(_) => None,
-        None => Some(codex_home(runtime)?),
-    };
     let record = get(&row, "record_id");
+    // a test's replaced `read_turns` is handed the home it names itself (the seam's side computes it)
+    let replaced = match (&reader, &record) {
+        (None, record) if !matches!(record, Value::Null) => REPLACED
+            .get()
+            .and_then(|seam| seam.read_turns(&thread, record)),
+        _ => None,
+    };
+    let home = match (&reader, &replaced) {
+        (None, None) => Some(codex_home(runtime)?),
+        _ => None,
+    };
     let found = if matches!(record, Value::Null) {
         None
+    } else if let Some(found) = replaced {
+        found
     } else {
         match (reader, &home) {
             (Some(reader), _) => reader(&thread, &record),

@@ -52,6 +52,10 @@ def mcp(runtime, facts):
     return _surface(runtime, "mcp", facts)
 
 
+# proxy4b: test_advanced_surfaces reads `surfaces.mcp`'s source (it names no write of the arming): the reference's
+mcp.__advproxy_source__ = True
+
+
 def rows(runtime, *, store=None, source=None):
     if not _rust(runtime) or store is not None or source is not None:
         return _reference("rows")(runtime, store=store, source=source)

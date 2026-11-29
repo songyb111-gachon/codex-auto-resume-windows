@@ -26,7 +26,7 @@ pub const STATUS_CLASSES: [&str; 5] = ["2xx", "4xx", "5xx", "timeout", "tls"];
 pub const USER_AGENT: &str = "codex-auto-resume-advanced-courier";
 
 /// One request as urllib's `Request` holds it when the opener is handed it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Request {
     /// `full_url`: the address as given (urllib keeps its fragment there; the system's opener never sends one).
     pub url: String,
@@ -34,7 +34,8 @@ pub struct Request {
     /// `header_items()`: each name capitalised (`"Content-type"`), in the order they were first given.
     pub headers: Vec<(String, String)>,
     pub body: Option<Vec<u8>>,
-    pub timeout: i64,
+    /// Seconds, as the reference's `timeout=` takes them (an int or a float: a test's 0.6 reaches the opener whole).
+    pub timeout: f64,
 }
 
 /// How an opener's call failed, as urllib raises it.
@@ -174,7 +175,7 @@ pub fn made(
     body: Option<&[u8]>,
     headers: &[(&str, &str)],
     method: &str,
-    timeout: i64,
+    timeout: f64,
 ) -> Request {
     let mut given: Vec<(String, String)> = Vec::new();
     let mut put = |name: &str, value: &str| {
@@ -207,16 +208,37 @@ pub fn made(
     }
 }
 
+/// A test's replacement of the check `request` makes first (`patch.object(http, "checked_url", ...)`): None where it
+/// has not replaced it (or nothing is installed), else what the replacement did - passed, or raised. A test seam: the
+/// product installs none, and its every request is checked by `address::checked_url_text`.
+pub type ReplacedCheck = Box<dyn Fn(&str) -> Option<Result<(), Failure>> + Send + Sync>;
+
+static REPLACED_CHECK: std::sync::OnceLock<ReplacedCheck> = std::sync::OnceLock::new();
+
+/// Install the test's replaced check (once; the product never calls this).
+pub fn install_replaced_check(seam: ReplacedCheck) {
+    let _ = REPLACED_CHECK.set(seam);
+}
+
+fn replaced_check(url: &str) -> Option<Result<(), Failure>> {
+    REPLACED_CHECK.get().and_then(|seam| seam(url))
+}
+
 fn opened(
     url: &str,
     body: Option<&[u8]>,
     headers: &[(&str, &str)],
     method: &str,
-    timeout: i64,
+    timeout: f64,
     opener: &dyn Opener,
     most: usize,
 ) -> Result<Answer, Failure> {
-    address::checked_url_text(url)?;
+    match replaced_check(url) {
+        Some(checked) => checked?,
+        None => {
+            address::checked_url_text(url)?;
+        }
+    }
     if body.is_some_and(|body| body.len() > MAX_BODY) {
         return Err(Failure::value_error("ValueError"));
     }
@@ -242,7 +264,7 @@ pub fn request(
     body: Option<&[u8]>,
     headers: &[(&str, &str)],
     method: &str,
-    timeout: i64,
+    timeout: f64,
     opener: &dyn Opener,
     most: usize,
 ) -> Result<Vec<u8>, Failure> {
@@ -269,7 +291,7 @@ pub fn post(
     url: &str,
     body: &[u8],
     headers: &[(&str, &str)],
-    timeout: i64,
+    timeout: f64,
     opener: &dyn Opener,
 ) -> Result<&'static str, Failure> {
     request(url, Some(body), headers, "POST", timeout, opener, MAX_REPLY)?;
@@ -277,7 +299,7 @@ pub fn post(
 }
 
 /// `get(url, timeout=, opener=, headers=, most=)`: what it answered, at most `most` bytes; Failed otherwise.
-pub fn get(url: &str, timeout: i64, opener: &dyn Opener, most: usize) -> Result<Vec<u8>, Failure> {
+pub fn get(url: &str, timeout: f64, opener: &dyn Opener, most: usize) -> Result<Vec<u8>, Failure> {
     request(url, None, &[], "GET", timeout, opener, most)
 }
 
@@ -308,8 +330,8 @@ impl Opener for SystemOpener {
             method: &request.method,
             headers: &headers,
             body: request.body.as_deref(),
-            timeout_ms: (request.timeout.max(0) as u32).saturating_mul(1000),
-            whole_ms: ((request.timeout + WHOLE_MORE).max(0) as u32).saturating_mul(1000),
+            timeout_ms: (request.timeout.max(0.0) * 1000.0) as u32,
+            whole_ms: ((request.timeout + WHOLE_MORE as f64).max(0.0) * 1000.0) as u32,
             most,
             secure: !self.plain,
         };

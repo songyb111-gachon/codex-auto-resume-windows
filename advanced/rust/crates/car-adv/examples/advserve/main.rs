@@ -13,12 +13,20 @@
 //! code's `acted_when_told`), `op` (advprobe's pure ops: the registry, statements, vocabulary, policy). Every home is
 //! the test's scratch folder; nothing else is read or written, and no window, process or network is touched.
 
+mod claim;
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
 mod defs;
+mod hooked;
 #[path = "../advprobe/ops_arming.rs"]
 #[allow(dead_code)]
 mod ops_arming;
+mod ops_proxy3;
+mod ops_proxy4a;
+mod ops_proxy4b;
+mod ops_proxy4b2;
+mod ops_proxy4b3;
+mod ops_proxy4b4;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -38,6 +46,7 @@ mod refused;
 mod util;
 mod wire;
 mod worlds;
+mod worlds_proxy4a;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap};
@@ -192,6 +201,10 @@ fn main() {
     // No code made here reaches this PC's Codex: the usage family's default world refuses every seam, and the codes
     // this proxy serves get worlds of their own that ask the test (worlds.rs).
     car_adv::engine::usage::install_world(worlds::refusing());
+    ops_proxy4b::install();
+    ops_proxy4b2::install();
+    ops_proxy4b3::install();
+    ops_proxy4b4::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -201,7 +214,10 @@ fn main() {
 /// One request, answered: its reply line. A panic is caught here (D15) and said as `RustPanic`.
 pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
+    let _current = ops_proxy4b::Current::enter(line);
+    let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
     build_of(line);
+    hooked::set(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
@@ -268,6 +284,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 proxied::BINDINGS
                     .with(|bindings| bindings.borrow_mut().retain(|key, _| key.0 != id));
                 drop(gone);
+                ops_proxy4a::forget(id);
             }
             Ok(Value::Null)
         }
@@ -388,6 +405,12 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
             }
             Ok(Value::Null)
         }
+        "p4b" => ops_proxy4b::call(line),
+        "p4b2" => ops_proxy4b2::call(line),
+        "p4b3" => ops_proxy4b3::call(line),
+        "p4b4" => ops_proxy4b4::call(line),
+        // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
+        "proxy4a" => ops_proxy4a::call(line),
         "op" => {
             let op = word(field(line, "op")).unwrap_or_default().to_owned();
             ops(&op, &args)
@@ -404,6 +427,8 @@ fn ops(op: &str, args: &[Value]) -> Result<Value, Fault> {
         "statement" => ops_statement::run(op, args)?,
         "arming" if op.starts_with("arming.pure.") => ops_pure::run(op, args)?,
         "arming" => ops_arming::run(op, args)?,
+        "credits" => ops_proxy3::run(op, args)?,
+        "proxy4a" => ops_proxy4a::op(op, args)?,
         _ => return Err(Fault::class("UnknownOp")),
     })
 }
@@ -525,7 +550,7 @@ fn open(line: &Value) -> Result<Value, Fault> {
                     move |definition: &CapabilityDef, paths: &car_config::Paths| {
                         if shipped.contains(&definition.id) {
                             // Nothing made here reaches this PC (refused.rs): asked, refused, read and bare, or none.
-                            return match refused::made(&definition.id) {
+                            let made = match refused::made(&definition.id) {
                                 refused::Made::Asked => {
                                     worlds::make(definition, paths, id, &folder).flatten()
                                 }
@@ -535,6 +560,8 @@ fn open(line: &Value) -> Result<Value, Fault> {
                                 }
                                 refused::Made::Withheld => None,
                             };
+                            // a test's patch of the reference class's hook raises here too (hooked.rs)
+                            return hooked::wrap(&definition.id, made);
                         }
                         let answer = wire::ask(
                             "make",
@@ -804,6 +831,28 @@ fn runtime_call(
                     .code(word(&capability).unwrap_or_default())
                     .map_err(|raised| Fault::class(&raised.class))?;
                 let mut code = cell.borrow_mut();
+                // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
+                if word(&method) == Some("holds") {
+                    let record = match &arguments {
+                        Value::Array(items) => items.first().cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return match code.holds(&record) {
+                        Some(Ok(found)) => Ok(found),
+                        Some(Err(raised)) => Err(Fault::class(&raised.class)),
+                        None => Err(Fault::new("AttributeError", "no such method of this code")),
+                    };
+                }
+                // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
+                if word(&method) == Some("_pending") {
+                    let anchor = code
+                        .as_any()
+                        .and_then(|any| any.downcast_mut::<car_adv::engine::anchor::WindowAnchor>())
+                        .ok_or_else(|| {
+                            Fault::new("AttributeError", "no such method of this code")
+                        })?;
+                    return Ok(anchor.pending_seen().unwrap_or(Value::Null));
+                }
                 let stop = code
                     .as_any()
                     .and_then(|any| any.downcast_mut::<car_adv::engine::usagestop::UsageStop>())
@@ -827,6 +876,50 @@ fn runtime_call(
                         .map_err(|raised| Fault::class(&raised.class)),
                     other => Err(Fault::new("AttributeError", other)),
                 }
+            })
+        }
+        "acted" => Ok(Value::Array(
+            shared
+                .enter(|runtime| runtime.acted_entries())
+                .into_iter()
+                .map(|(key, entries)| {
+                    Value::Array(vec![
+                        text(&key),
+                        Value::Array(
+                            entries
+                                .into_iter()
+                                .map(|(point, capability, word)| {
+                                    Value::Array(vec![
+                                        text(&point),
+                                        text(&capability),
+                                        word.as_deref().map_or(Value::Null, text),
+                                    ])
+                                })
+                                .collect(),
+                        ),
+                    ])
+                })
+                .collect(),
+        )),
+        "claim" => {
+            // P11 over the proxy (seat proxy3): core's claim, in the test's process, asks the plug's ledger on its own
+            // connection; that connection's file crosses here and car-adv's ledger runs on a connection of its own to
+            // it (claim.rs).
+            let file = c.opt(Some(0), "file");
+            let record = c.opt(Some(1), "record");
+            let now = float(&c.need(Some(2), "now")?);
+            let mut carried = Vec::new();
+            for each in list(&c.opt(Some(3), "carried")) {
+                carried.push(point_of(&each)?);
+            }
+            let answered = shared.enter(|runtime| {
+                claim::on_file(word(&file), |ledger| {
+                    runtime.claim(ledger, &record, now, &carried)
+                })
+            })?;
+            Ok(match answered {
+                Some(alternative) => object([("word", text(alternative.as_str()))]),
+                None => object([("defer", Value::Bool(true))]),
             })
         }
         "action" => {
@@ -864,7 +957,22 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
     };
     match (held, method) {
         (Held::Errand(errand), "run") => with_view(field(line, "view").clone(), || {
-            let mut guards = |body: &mut dyn FnMut(bool) -> Value| Ok(body(true));
+            // core's errand guard, the test's own (seat proxy4a): `with guard() as permitted` entered and left over
+            // the pipe around the body, `permitted is True` its answer; a guard that raises is the errand's raise.
+            let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                let permitted = wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("enter"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                let found = body(matches!(permitted, Value::Bool(true)));
+                wire::ask(
+                    "errand_guard",
+                    vec![("session", int(session.id)), ("method", text("exit"))],
+                )
+                .map_err(|_| car_policy::plug::HookFailed)?;
+                Ok(found)
+            };
             errand
                 .run(&view, &mut guards)
                 .map_err(|_| Fault::class("Exception"))
@@ -888,13 +996,28 @@ fn object_call(session: &Session, number: i64, method: &str, line: &Value) -> Re
                 _ => None,
             };
             let client = arg(2);
+            // core's `still_unloaded` look (seat proxy3): asked back of the test while the route runs, its answer a
+            // yes only where it is `True` and a raise a no (the reference's `_yes`)
+            let session_id = session.id;
+            let still = move || {
+                matches!(
+                    wire::ask("still", vec![("session", int(session_id))]),
+                    Ok(Value::Bool(true))
+                )
+            };
+            let look: Option<&dyn Fn() -> bool> =
+                car_machine::pyval::truthy(&arg(3)).then_some(&still as &dyn Fn() -> bool);
             Ok(route.resume(
                 word(&arg(0)).unwrap_or_default(),
-                None,
+                look,
                 words_.as_ref(),
                 word(&client),
             ))
         }
+        (Held::Route(route), "takes_words") => route
+            .takes_words()
+            .map(Value::Bool)
+            .map_err(|_| Fault::class("Exception")),
         (Held::Start(start), "start") => Ok(start.start(&words(&arg(0)))),
         (Held::Start(start), "told") => {
             start.told(word(&arg(0)).unwrap_or_default());

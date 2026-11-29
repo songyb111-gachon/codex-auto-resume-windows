@@ -569,6 +569,7 @@ fn current_windows(
     let binding = crate::capabilities::Binding {
         runtime: runtime.me.borrow().clone(),
         capability: engine::usage::METER.to_owned(),
+        scope: None,
     };
     let bound = engine::usage::Bound::of(binding);
     let world = engine::usage::World::installed();
@@ -690,7 +691,9 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
     if pyval::truthy(&samples) {
         shown.insert(Str::new("samples"), samples);
     }
-    let watch = crate::watchlog::exported(&runtime.state, runtime.now()).unwrap_or_default();
+    let watch =
+        crate::watchlog::exported_with(&runtime.state, Some(&runtime.faults), runtime.now())
+            .unwrap_or_default();
     if !watch.is_empty() {
         shown.insert(
             Str::new("watch"),
@@ -1183,8 +1186,9 @@ fn dispatch(runtime: &Runtime, command: BridgeCommand, argument: &Map) -> Result
         B::AdvancedChatSend => card::chat::add(runtime, argument)?,
         B::AdvancedChatCancel => card::chat::cancel(runtime, argument)?,
         B::AdvancedConversations => card::conversations::view(runtime)?,
-        B::AdvancedWatchLog => Value::Object(crate::watchlog::view(
+        B::AdvancedWatchLog => Value::Object(crate::watchlog::view_with(
             &runtime.state,
+            Some(&runtime.faults),
             &a("capability"),
             runtime.now(),
         )?),

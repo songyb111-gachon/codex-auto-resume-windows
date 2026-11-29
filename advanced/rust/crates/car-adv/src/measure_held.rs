@@ -117,6 +117,9 @@ impl Context<'_> {
 
 /// `_lock_users(ctx, thread)`: how many processes hold the conversation's writer lock, None where it could not be read.
 pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
+    if let Some(found) = replaced(ctx, "_lock_users", vec![Value::Null, text(thread)]) {
+        return found.ok().as_ref().and_then(count_of);
+    }
     let home = ctx.home()?;
     ctx.lock_holders(&home, thread)
         .ok()
@@ -125,6 +128,14 @@ pub(super) fn lock_users(ctx: &mut Context<'_>, thread: &str) -> Option<usize> {
 
 /// `_look(ctx, thread)`: (core's loaded check finds the app holding it, the lock's holder count or None).
 pub(super) fn look(ctx: &mut Context<'_>, thread: &str) -> (bool, Option<usize>) {
+    if let Some(found) = replaced(ctx, "_look", vec![Value::Null, text(thread)]) {
+        return match found {
+            Ok(Value::Array(pair)) if pair.len() == 2 => {
+                (pyval::truthy(&pair[0]), count_of(&pair[1]))
+            }
+            _ => (false, None),
+        };
+    }
     let app = app_holds(ctx, thread);
     (app, lock_users(ctx, thread))
 }
@@ -198,6 +209,18 @@ fn holds_id(found: &[Value], wanted: &str) -> bool {
 
 /// `_recorded_in(ctx, thread, client_id)`: core's own read of the history.
 pub(super) fn recorded_in(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
+    if let Some(found) = replaced(
+        ctx,
+        "_recorded_in",
+        vec![Value::Null, text(thread), text(client_id)],
+    ) {
+        return found.is_ok_and(|found| pyval::truthy(&found));
+    }
+    history_keeps(ctx, thread, client_id)
+}
+
+/// The body `_recorded_in` and `_client_recorded` each have: core's `LocalSource.marker_rows`.
+fn history_keeps(ctx: &Context<'_>, thread: &str, client_id: &str) -> bool {
     let Some(home) = ctx.home_text() else {
         return false;
     };
@@ -209,8 +232,31 @@ pub(super) fn recorded_in(ctx: &Context<'_>, thread: &str, client_id: &str) -> b
 
 /// `_client_recorded(ctx, client_id)`.
 pub(super) fn client_recorded(ctx: &Context<'_>, client_id: &str) -> bool {
+    if let Some(found) = replaced(ctx, "_client_recorded", vec![Value::Null, text(client_id)]) {
+        return found.is_ok_and(|found| pyval::truthy(&found));
+    }
+    // the reference's reads the history itself: a replaced `_recorded_in` is not what it reads
     let thread = ctx.probe_thread.clone();
-    recorded_in(ctx, &thread, client_id)
+    history_keeps(ctx, &thread, client_id)
+}
+
+// ------------------------------------------------------------------------------------------------ a replaced helper
+/// What the test's replacement of the reference's private `helper` answered ([`super::World::patched`]), None where
+/// car-adv's own runs (always, in the product). A raise of the replacement reads as the helper's "could not read".
+pub(super) fn replaced(
+    ctx: &Context<'_>,
+    helper: &str,
+    arguments: Vec<Value>,
+) -> Option<Res<Value>> {
+    ctx.world.patched(helper, &arguments)
+}
+
+/// A count a replaced helper answered (`len(...)`, or None): a non-negative int, else None.
+pub(super) fn count_of(value: &Value) -> Option<usize> {
+    match value {
+        Value::Int(count) => count.as_i64().and_then(|count| usize::try_from(count).ok()),
+        _ => None,
+    }
 }
 
 /// `_seconds(span)`: a bucket, never the number.
@@ -475,7 +521,17 @@ pub(super) fn mqp(ctx: &mut Context<'_>) -> Res<Found> {
             observed(vec![("conversations", Value::from(threads.len() as i64))]),
         );
     }
-    let ids: Vec<String> = threads.iter().map(|_| ctx.world.uuid4()).collect();
+    let ids: Vec<String> = match replaced(
+        ctx,
+        "_fresh_client_ids",
+        vec![Value::from(threads.len() as i64)],
+    ) {
+        Some(found) => match found? {
+            Value::Array(given) => given.iter().map(car_machine::pytext::py_str).collect(),
+            _ => return Err(Raised::Other("TypeError".into())),
+        },
+        None => threads.iter().map(|_| ctx.world.uuid4()).collect(),
+    };
     let (held_now, read) = held(ctx, &threads);
     if !read {
         return blocked(

@@ -101,6 +101,10 @@ def rust_main(entry: str, python_main):
                               creationflags=NO_WINDOW)
         _write(sys.stdout, done.stdout)
         _write(sys.stderr, done.stderr)
+        if entry == "bridge" and done.returncode == 2:
+            # (proxy4b) the reference's controlcli answers 0 or 1 and leaves with 2 only through argparse's
+            # SystemExit(2) - a one-shot command its parser does not know (test_advanced_surfaces): raised the same
+            raise SystemExit(2)
         return done.returncode
 
     main.__wrapped__ = python_main

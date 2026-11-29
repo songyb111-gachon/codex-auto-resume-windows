@@ -7,13 +7,11 @@
 //! An id none of the lists names is withheld: a new capability is safe before anybody reads its `make`.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use car_adv::capabilities::Code;
 use car_adv::codex::account::{self, Opener, Session};
 use car_adv::codex::authfile::Fault;
 use car_adv::codex::swap;
-use car_adv::control::{codexstart, opencodex};
 use car_adv::engine::{account as watch, autoswitch};
 use car_codex::system::System;
 use car_config::Paths;
@@ -43,16 +41,24 @@ pub const ASKED: &[&str] = &[
     "subagent_parent",
     "goal_continuation",
     "prompt_queue",
+    // seat proxy3: core's `pwsh` and the `codex:` handler read asked of the test (worlds.rs `start_world`,
+    // `button_world`); an unpatched `pwsh` or no read of the test's refuses there, as refused.rs's hands did.
+    "start_with_codex",
+    "open_codex_button",
+    // seat proxy4a: the session, the told pair, core's Backend, begin, the log and the request (the test's Popen)
+    // asked of the test (worlds_proxy4a.rs); an unpatched Popen or no session of the test's refuses there.
+    "window_anchor",
+    // seat proxy4a2: keep_going's looks (its Codex home, turns, plan) asked of the test as empty_response's are
+    "keep_going",
+    // seat proxy4a2: the failed turn's items, read only of the Codex home the test told (worlds.rs `told_items`)
+    "unknown_failure_budget",
+    // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
+    // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
+    "status_feed",
 ];
 
 /// The codes made here with hands that refuse.
-pub const REFUSED: &[&str] = &[
-    "account_switch",
-    "account_auto_switch",
-    // S7.3a2 made their codes (Integration 12): the WMI create and the registry's `codex:` handler are refused here.
-    "start_with_codex",
-    "open_codex_button",
-];
+pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
 
 /// The codes car-adv's own `make` makes here, each `make` read: no session (`no_session`, the `bare` worlds, a refusing
 /// opener), pure rules over the test's state, the told pair of the scratch home, or no code at all.
@@ -65,7 +71,6 @@ pub const BARE: &[&str] = &[
     "marker_free_continuation",
     "capacity_retry",
     "structured_rules",
-    "unknown_failure_budget",
     "codex_gave_up",
     "sign_in_retry",
     "long_reset_message",
@@ -73,14 +78,12 @@ pub const BARE: &[&str] = &[
     "once_more_when_unsure",
     "send_now",
     "parallel_dispatch",
-    "keep_going",
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",
     "steer_send",
     "open_to_send",
     "codex_chat",
-    "window_anchor",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",
@@ -122,10 +125,6 @@ pub const WITHHELD: &[(&str, &str)] = &[
         "the courier process (courier::launch::start_due)",
     ),
     (
-        "status_feed",
-        "the courier process (courier::launch::start_due)",
-    ),
-    (
         "local_api",
         "the courier's server process (courier::launch::start)",
     ),
@@ -153,8 +152,6 @@ pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
     match id {
         "account_switch" => watch::make_with(account_seams(paths)),
         "account_auto_switch" => autoswitch::make_with(autoswitch_seams(paths)),
-        "start_with_codex" => Some(Box::new(start_with_codex(paths))),
-        "open_codex_button" => Some(Box::new(open_codex_button(paths))),
         _ => None,
     }
 }
@@ -303,26 +300,6 @@ pub fn autoswitch_seams(paths: &Paths) -> autoswitch::Seams {
     seams
 }
 
-/// start_with_codex's hands: no PowerShell here, so the route answers `no_powershell` and nothing is run - no WMI
-/// create, no process, not even the pid file (car-adv's `StartWithCodex::new` runs car-platform's PowerShell).
-pub fn start_with_codex(paths: &Paths) -> codexstart::StartWithCodex {
-    codexstart::StartWithCodex::with(
-        paths.clone(),
-        Arc::new(|_script, _values, _timeout| {
-            Err(car_platform::pwsh::RunError::PowerShell(
-                car_platform::pwsh::PowerShellError("advserve runs no PowerShell"),
-            ))
-        }),
-        Arc::new(|| false),
-    )
-}
-
-/// open_codex_button's hands: the registry's `codex:` handler is never read (car-adv's default opens this user's and
-/// the machine's keys); every read refuses, as a key that cannot be opened does.
-pub fn open_codex_button(paths: &Paths) -> opencodex::OpenCodexButton {
-    opencodex::OpenCodexButton::new(paths, Some(Arc::new(|_root, _path, _value| Err(()))), None)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -423,22 +400,90 @@ mod tests {
         assert!((world.app_running)().is_none());
         assert!(world.system.env("CODEX_HOME").is_none());
         assert!(world.system.env("USERPROFILE").is_none());
+    }
 
-        let mut start = start_with_codex(&paths);
-        let route = start.route();
-        let said = route.run("codex-auto-resume.exe watch");
-        let code = match &said {
-            Value::Object(map) => map.get("code").cloned(),
-            _ => None,
-        };
+    /// start_with_codex and open_codex_button are asked (seat proxy3): their worlds hand car-adv a runner, an
+    /// availability, a registry read and a clock that ask the test - never car-platform's PowerShell, its registry or
+    /// car-adv's own `make`, which reach this PC.
+    #[test]
+    fn the_asked_start_and_button_reach_nothing_of_this_pc() {
+        assert_eq!(made("start_with_codex"), Made::Asked);
+        assert_eq!(made("open_codex_button"), Made::Asked);
+        let source = include_str!("worlds.rs");
+        let start = source.find("pub fn start_world(").expect("start_world");
+        let end = source[start..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| start + at)
+            .expect("its end");
+        let button = source.find("pub fn button_world(").expect("button_world");
+        let button_end = source[button..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| button + at)
+            .expect("its end");
+        for body in [&source[start..end], &source[button..button_end]] {
+            for reach in [
+                "pwsh::run(",
+                "pwsh::executable(",
+                "read_registry",
+                "StartWithCodex::new(",
+                "opencodex::make(",
+                "codexstart::make(",
+                "capabilities::make(",
+                "SystemStarter",
+                "WinRegistry",
+            ] {
+                assert!(!body.contains(reach), "an asked world reaches {reach}");
+            }
+            assert!(body.contains("asker"), "an asked world asks the test");
+        }
+    }
+
+    /// Seat proxy4a2: unknown_failure_budget's items are read only of the Codex home the test told (car-adv's
+    /// registry, which only advproxy's `inuse.tell` fills under the proxy) - never the Codex home this PC's environment
+    /// names; keep_going's looks are the asked look world's.
+    #[test]
+    fn the_asked_items_read_only_the_told_home() {
+        assert_eq!(made("unknown_failure_budget"), Made::Asked);
+        assert_eq!(made("keep_going"), Made::Asked);
+        let source = include_str!("worlds.rs");
+        let start = source.find("pub fn told_items(").expect("told_items");
+        let end = source[start..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| start + at)
+            .expect("its end");
+        let body = &source[start..end];
         assert!(
-            matches!(&code, Some(Value::Str(word)) if word.as_str() == Some("no_powershell")),
-            "the refused route ran PowerShell: {said:?}"
+            body.contains("inuse::told(Some(&home))"),
+            "the told home alone"
         );
-        assert!(start.as_any().is_some());
+        for reach in [
+            "inuse::home(",
+            "inuse::backend(",
+            "codex_home(",
+            "watched_homes",
+            "CODEX_HOME",
+            "admitted::make_unknown_failure_budget(",
+        ] {
+            assert!(!body.contains(reach), "the items world reaches {reach}");
+        }
+        let keep = source
+            .find("\"keep_going\" =>")
+            .expect("keep_going's world");
         assert!(
-            !open_codex_button(&paths).available(),
-            "the refused button read a registry"
+            source[keep..keep + 300].contains("look_world(session"),
+            "keep_going's looks are asked"
         );
     }
 

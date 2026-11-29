@@ -143,6 +143,15 @@ pub fn run(op: &str, args: &[Value]) -> Out {
     }
 }
 
+/// A request's seconds as the reference's JSON has them: an int where it is whole (`10`), else the float.
+fn seconds(value: f64) -> Value {
+    if value.fract() == 0.0 && value.abs() < 9.0e15 {
+        Value::from(value as i64)
+    } else {
+        Value::Float(value)
+    }
+}
+
 fn refusal_or(found: Result<Value, address::AddressRefused>) -> Value {
     match found {
         Ok(value) => object([("ok", value)]),
@@ -485,7 +494,7 @@ impl Opener for FakeOpener {
                     "body",
                     request.body.as_deref().map_or(Value::Null, byte_list),
                 ),
-                ("timeout", Value::from(request.timeout)),
+                ("timeout", seconds(request.timeout)),
             ]));
         let mut replies = self
             .replies

@@ -15,6 +15,7 @@ use super::py;
 use super::resets::{CREDIT, MESSAGE};
 use super::session::AdvancedState;
 use super::sql::{self, Row, string};
+use super::standin;
 use crate::vocabulary::{
     ArmingState, ChatReason, PromptState, RecordState, RuleReason, RuleState, SteerState,
 };
@@ -44,24 +45,41 @@ pub struct Scoped<'a> {
 }
 
 impl<'a> Scoped<'a> {
+    /// The test's own `Scoped` this one stands for (test seam, [`standin`]); None in the product.
+    fn standin(&self) -> Option<&dyn standin::StandIn> {
+        self.state.standin.as_deref()
+    }
+
     pub fn now(&self) -> f64 {
         self.state.clock_now()
     }
 
     pub fn options(&self) -> Result<Row> {
+        if let Some(standin) = self.standin() {
+            return standin::row(standin.call("options", Vec::new())?);
+        }
         self.state.options(&self.capability)
     }
 
     pub fn wordings(&self) -> Result<Row> {
+        if let Some(standin) = self.standin() {
+            return standin::row(standin.call("wordings", Vec::new())?);
+        }
         self.state.wordings(&self.capability)
     }
 
     pub fn options_of(&self, other: &Value) -> Result<Row> {
+        if let Some(standin) = self.standin() {
+            return standin::row(standin.call("options_of", vec![other.clone()])?);
+        }
         self.state.options(other)
     }
 
     /// `rules()`: the rules, where it is the one they are written for.
     pub fn rules(&self) -> Result<Vec<Row>> {
+        if let Some(standin) = self.standin() {
+            return standin::rows(standin.call("rules", Vec::new())?);
+        }
         let editor = self
             .state
             .registry
@@ -76,6 +94,9 @@ impl<'a> Scoped<'a> {
 
     /// `admission(interruption_id)`: its own admission row, or None.
     pub fn admission(&self, interruption_id: &Value) -> Result<Option<Row>> {
+        if let Some(standin) = self.standin() {
+            return standin::maybe_row(standin.call("admission", vec![interruption_id.clone()])?);
+        }
         Ok(self
             .state
             .admission(interruption_id)?
@@ -84,29 +105,52 @@ impl<'a> Scoped<'a> {
 
     /// `count(code)`: one of its own codes counted with its journal line, only while on.
     pub fn count(&self, code: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(standin.call("count", vec![code.clone()])?));
+        }
         Ok(is_on(self.on) && self.state.counted(&self.capability, code, &Value::Null)?)
     }
 
     /// `sample(code)`: counted today, no journal line, only while on.
     pub fn sample(&self, code: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(standin.call("sample", vec![code.clone()])?));
+        }
         Ok(is_on(self.on) && self.state.sample(&self.capability, code, &Value::Null)?)
     }
 
     pub fn resent(&self, interruption_id: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(
+                standin.call("resent", vec![interruption_id.clone()])?,
+            ));
+        }
         self.state.resent(interruption_id)
     }
 
     pub fn channel_paid(&self, interruption_id: &Value, claimed_at: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(standin.call(
+                "channel_paid",
+                vec![interruption_id.clone(), claimed_at.clone()],
+            )?));
+        }
         self.state.channel_paid(interruption_id, claimed_at)
     }
 
     /// `request(interruption_id)`: its own override of one standard record.
     pub fn request(&self, interruption_id: &Value) -> Result<Option<Row>> {
+        if let Some(standin) = self.standin() {
+            return standin::maybe_row(standin.call("request", vec![interruption_id.clone()])?);
+        }
         self.state.override_of(interruption_id, &self.capability)
     }
 
     /// `since()`: since when it has stood where it stands, None where it is off or has no row.
     pub fn since(&self) -> Result<Value> {
+        if let Some(standin) = self.standin() {
+            return standin.call("since", Vec::new());
+        }
         let arming = self.state.arming()?;
         let row = py::text(&self.capability).and_then(|capability| arming.get(capability));
         Ok(match row {
@@ -124,18 +168,32 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn stamped(&self, key: &Value) -> Result<Value> {
+        if let Some(standin) = self.standin() {
+            return standin.call("stamped", vec![key.clone()]);
+        }
         self.state.stamped(&self.capability, key)
     }
 
     pub fn stamp(&self, key: &Value, value: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(
+                standin.call("stamp", vec![key.clone(), value.clone()])?,
+            ));
+        }
         Ok(is_on(self.on) && self.state.stamp(&self.capability, key, value)?)
     }
 
     pub fn unstamp(&self, key: &Value) -> Result<bool> {
+        if let Some(standin) = self.standin() {
+            return Ok(standin::truth(standin.call("unstamp", vec![key.clone()])?));
+        }
         Ok(is_on(self.on) && self.state.unstamp(&self.capability, key)?)
     }
 
     pub fn stamped_of(&self, other: &Value, key: &Value) -> Result<Value> {
+        if let Some(standin) = self.standin() {
+            return standin.call("stamped_of", vec![other.clone(), key.clone()]);
+        }
         self.state.stamped(other, key)
     }
 
@@ -149,6 +207,11 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn counted_since(&self, code: &Value, since: &Value) -> Result<i64> {
+        if let Some(standin) = self.standin() {
+            return standin::whole(
+                standin.call("counted_since", vec![code.clone(), since.clone()])?,
+            );
+        }
         self.state.counted_since(&self.capability, code, since)
     }
 
@@ -184,16 +247,31 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn passed(&self, measurement: &Value) -> bool {
+        if let Some(standin) = self.standin() {
+            return standin
+                .call("passed", vec![measurement.clone()])
+                .is_ok_and(standin::truth);
+        }
         self.verdict
             .is_some_and(|verdict| py::is_word(&verdict(measurement), &["pass"]))
     }
 
     pub fn failed(&self, measurement: &Value) -> bool {
+        if let Some(standin) = self.standin() {
+            return standin
+                .call("failed", vec![measurement.clone()])
+                .is_ok_and(standin::truth);
+        }
         self.verdict
             .is_some_and(|verdict| py::is_word(&verdict(measurement), &["fail"]))
     }
 
     pub fn armed(&self, other: &Value) -> bool {
+        if let Some(standin) = self.standin() {
+            return standin
+                .call("armed", vec![other.clone()])
+                .is_ok_and(standin::truth);
+        }
         self.armed.is_some_and(|armed| armed(other))
     }
 

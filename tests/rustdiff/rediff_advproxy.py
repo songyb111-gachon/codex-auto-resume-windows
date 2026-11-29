@@ -23,10 +23,42 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/plug.py", "advanced/src/codex_auto_resume_advanced/arming.py",
          "advanced/src/codex_auto_resume_advanced/state", "advanced/src/codex_auto_resume_advanced/registry.py",
          # proxy2 part 2: the codes whose worlds advserve asks, and the catalogs forwarded
-         "advanced/src/codex_auto_resume_advanced/statement.py"] + [
+         "advanced/src/codex_auto_resume_advanced/statement.py",
+         # proxy3: P11's ledger, the two codes S7.3a2 made and core's `pwsh` they reach, the credits' readings
+         "advanced/src/codex_auto_resume_advanced/ledger.py",
+         "advanced/src/codex_auto_resume_advanced/control/codexstart.py",
+         "advanced/src/codex_auto_resume_advanced/control/opencodex.py",
+         "advanced/src/codex_auto_resume_advanced/codex/credits.py",
+         "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/store/ledger.py",
+         "src/codex_auto_resume/store/plugclaims.py",
+         # proxy4b: the module functions forwarded (proxy4b_cards.py) and core's pairing they ask
+         "advanced/src/codex_auto_resume_advanced/codex/swap.py", "advanced/src/codex_auto_resume_advanced/images.py",
+         "advanced/src/codex_auto_resume_advanced/control/chat.py",
+         "advanced/src/codex_auto_resume_advanced/control/earlycheck.py",
+         "advanced/src/codex_auto_resume_advanced/control/sendnow.py", "src/codex_auto_resume/codex/pairing.py",
+         # proxy4b2: the asked Codex home, measure.run's hands and the class-level state faults
+         "advanced/src/codex_auto_resume_advanced/codex/inuse.py", "src/codex_auto_resume/config.py",
+         "advanced/src/codex_auto_resume_advanced/measure.py", "advanced/src/codex_auto_resume_advanced/evidence.py",
+         "advanced/src/codex_auto_resume_advanced/codex/protocol.py",
+         "advanced/src/codex_auto_resume_advanced/watchlog.py", "advanced/src/codex_auto_resume_advanced/control/follow.py",
+         "src/codex_auto_resume/windows.py", "src/codex_auto_resume/win/inventory.py",
+         # seat proxy4b3: Roles forwarded
+         "advanced/src/codex_auto_resume_advanced/courier/resident.py",
+         "advanced/src/codex_auto_resume_advanced/courier/address.py",
+         "advanced/src/codex_auto_resume_advanced/courier/http.py",
+         "advanced/src/codex_auto_resume_advanced/courier/channels.py",
+         "advanced/src/codex_auto_resume_advanced/courier/launch.py", "advanced/src/codex_auto_resume_advanced/courier/feed.py",
+         "advanced/src/codex_auto_resume_advanced/engine/feed.py",
+         # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
+         "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
              "usage", "usagestop", "resetmessage", "credits", "emptyreply", "subagent", "goal", "promptqueue",
-             "markerfree")]
+             "markerfree", "capacity", "admitted", "oncemore", "earlyreset", "anchor", "resetwatch", "chat",
+             # proxy4a2: the codes a test makes, the pure rules, keep_going's looks, the reset message's rows
+             "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
+         # proxy4a2: the codex layer's reads forwarded and the told registry
+         "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
+         "src/codex_auto_resume/codex/history.py"]
 
 
 def main(argv=None) -> int:

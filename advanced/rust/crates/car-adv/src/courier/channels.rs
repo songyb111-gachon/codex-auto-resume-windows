@@ -212,7 +212,7 @@ pub fn send(
                     ("Tags", &event),
                     ("Content-Type", "text/plain; charset=utf-8"),
                 ],
-                http::TIMEOUT,
+                http::TIMEOUT as f64,
                 seams.opener,
             )
         }
@@ -233,7 +233,7 @@ pub fn send(
             let url = address::checked_url_text(&url)?;
             let headers: Vec<(&str, &str)> =
                 headers.iter().map(|(n, v)| (*n, v.as_str())).collect();
-            http::post(&url, &body, &headers, http::TIMEOUT, seams.opener)
+            http::post(&url, &body, &headers, http::TIMEOUT as f64, seams.opener)
         }
         "telegram" => {
             let token = saved_text(secrets, "telegram_token")?;
@@ -255,7 +255,7 @@ pub fn send(
                 &format!("{TELEGRAM_API}{token}/sendMessage"),
                 &body,
                 &[("Content-Type", "application/json")],
-                http::TIMEOUT,
+                http::TIMEOUT as f64,
                 seams.opener,
             )
         }
@@ -573,7 +573,7 @@ pub fn pair(
             "{TELEGRAM_API}{token}/getUpdates?timeout={wait}&offset={}",
             offset
         );
-        let reply = match http::get(&url, wait + http::TIMEOUT, opener, http::MAX_REPLY) {
+        let reply = match http::get(&url, (wait + http::TIMEOUT) as f64, opener, http::MAX_REPLY) {
             Ok(reply) => reply,
             Err(Failure::Failed { word, status }) => {
                 if outbox::REFUSING.contains(&word) && status != Some(CONFLICT) {

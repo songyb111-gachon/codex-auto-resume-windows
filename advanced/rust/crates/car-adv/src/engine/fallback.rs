@@ -35,10 +35,7 @@ pub const ON_DEFAULT_FOR: f64 = 86400.0;
 
 /// A second hold of the same binding (for the route's `owe` and the errand, which outlive the hook).
 fn rebind(binding: &Binding) -> Binding {
-    Binding {
-        runtime: binding.runtime.clone(),
-        capability: binding.capability.clone(),
-    }
+    binding.again()
 }
 
 /// `ModelFallback(paths, turns=..., session=..., follower=..., app_running=..., unheld_now=...)`.

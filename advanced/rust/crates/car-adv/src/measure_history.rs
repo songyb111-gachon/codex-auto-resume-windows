@@ -11,7 +11,7 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Num};
 
-use super::held::{client_recorded, seconds};
+use super::held::{client_recorded, count_of, replaced, seconds};
 use super::stage4::{follow, unsubscribed, word};
 use super::{
     Context, Found, Raised, Res, as_text, await_turn, blocked, get, is_dict, is_str_eq, key,
@@ -56,6 +56,19 @@ fn thread_text(ctx: &Context<'_>) -> Value {
 // ------------------------------------------------------------------------------------------------ the helpers
 /// `_latest_kinds(ctx)`: (the latest turn's status or None, only compaction and reasoning, a person's message there).
 pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool)> {
+    if let Some(found) = replaced(ctx, "_latest_kinds", vec![Value::Null]) {
+        return match found? {
+            Value::Array(three) if three.len() == 3 => Ok((
+                match &three[0] {
+                    Value::Null => None,
+                    status => Some(car_machine::pytext::py_str(status)),
+                },
+                pyval::truthy(&three[1]),
+                pyval::truthy(&three[2]),
+            )),
+            _ => Err(Raised::Other("ValueError".into())),
+        };
+    }
     let Some(home) = ctx.home_text() else {
         return Ok((None, false, false));
     };
@@ -77,6 +90,13 @@ pub(super) fn latest_kinds(ctx: &Context<'_>) -> Res<(Option<String>, bool, bool
 
 /// `_turn_in_history(ctx, turn_id)`.
 fn turn_in_history(ctx: &Context<'_>, turn_id: Option<&str>) -> bool {
+    if let Some(found) = replaced(
+        ctx,
+        "_turn_in_history",
+        vec![Value::Null, turn_id.map_or(Value::Null, text)],
+    ) {
+        return found.is_ok_and(|found| pyval::truthy(&found));
+    }
     let (Some(home), Some(turn_id)) = (ctx.home_text(), turn_id) else {
         return false;
     };
@@ -90,6 +110,25 @@ pub(super) fn turns_after(
     thread: &str,
     first: Option<&Turn>,
 ) -> i64 {
+    let handed = || {
+        first.map_or(Value::Null, |turn| {
+            object(vec![
+                ("turn_id", text(&turn.turn_id)),
+                ("status", text(&turn.status)),
+            ])
+        })
+    };
+    if let Some(found) = replaced(
+        ctx,
+        "_turns_after",
+        vec![home.map_or(Value::Null, text), text(thread), handed()],
+    ) {
+        return found
+            .ok()
+            .as_ref()
+            .and_then(count_of)
+            .map_or(0, |count| count as i64);
+    }
     let Some(home) = home else {
         return 0;
     };
@@ -239,6 +278,21 @@ pub(super) fn mk(ctx: &mut Context<'_>) -> Res<Found> {
 // ------------------------------------------------------------------------------------------------ MO
 /// `_holder(ctx, home)`: none, app, session or unknown.
 fn holder(ctx: &mut Context<'_>, home: &str) -> &'static str {
+    if let Some(found) = replaced(ctx, "_holder", vec![Value::Null, text(home)]) {
+        let said = found
+            .map(|found| car_machine::pytext::py_str(&found))
+            .unwrap_or_default();
+        return [
+            ObservedWord::None,
+            ObservedWord::App,
+            ObservedWord::Session,
+            ObservedWord::Unknown,
+        ]
+        .into_iter()
+        .map(ObservedWord::as_str)
+        .find(|word| *word == said)
+        .unwrap_or(ObservedWord::Unknown.as_str());
+    }
     let thread = ctx.probe_thread.clone();
     let found = (|| -> Res<Option<&'static str>> {
         let users = ctx.lock_holders(std::path::Path::new(home), &thread)?;
