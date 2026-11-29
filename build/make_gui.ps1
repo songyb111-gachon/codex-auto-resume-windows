@@ -15,14 +15,22 @@
     advanced\gui\window.sources lists. The standard build never reads that file.
 
     v0.6.27: the C# MCP launcher this script also built is car-bin's Rust one now, built
-    by cargo with the core it starts (D18), so this script builds the window and nothing else.
+    by cargo with the core it starts (D18). This script compiles no launcher: the standard run
+    places cargo's, from the standard workspace's release build (the file the archive ships,
+    built first as build/rust_release.py --build builds it when the workspace has none yet),
+    beside the window as v0.6.26's build left its own. -RustWorkspace names the workspace;
+    by default it is the tree's rust\ folder, or, for a scratch root that holds only what the
+    window is built from (the build tests copy one), the rust\ folder of the tree the build is
+    started from. With no workspace at all no launcher is placed, and the archive builds,
+    which require one, say so.
 #>
 [CmdletBinding()]
 param(
     [string]$Root,
     [string]$Out,
     [ValidateSet('standard', 'advanced')]
-    [string]$Edition = 'standard'
+    [string]$Edition = 'standard',
+    [string]$RustWorkspace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -210,4 +218,47 @@ if ($Edition -eq 'standard') {
           -Description 'Codex Auto Resume watcher host' `
           -Sources $HostSources `
           -References @('System.dll', 'System.Drawing.dll')
+}
+
+# v0.6.27 (D18): the MCP launcher is car-bin's codex-auto-resume-mcp.exe, built by cargo in the standard workspace with
+# the core it starts - one file in both editions, so only the standard run places it, where v0.6.26's standard run
+# compiled its C# one (the advanced archive took it from build/ like the standard one). It is placed, never compiled
+# here: the bytes are the release build's, the ones build/rust_release.py and build/make_release.py pack.
+if ($Edition -eq 'standard') {
+    $workspace = $RustWorkspace
+    if (-not $workspace) {
+        foreach ($candidate in @((Join-Path $Root 'rust'), (Join-Path (Get-Location).Path 'rust'))) {
+            if (Test-Path -LiteralPath (Join-Path $candidate 'crates\car-bin\Cargo.toml') -PathType Leaf) {
+                $workspace = $candidate
+                break
+            }
+        }
+    }
+    if (-not $workspace) {
+        Write-Host 'no Rust workspace here or in the current folder: the MCP launcher is not placed'
+    } else {
+        $launcher = Join-Path $workspace 'target\release\codex-auto-resume-mcp.exe'
+        if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+            # Built as every checked build is (build/rust_release.py build): the release flags, --locked, two jobs
+            # unless the caller chose. Git's bash, never Windows' own bash.exe (WSL's) under the Windows folder.
+            $bash = Get-Command bash -All -ErrorAction SilentlyContinue |
+                Where-Object { $_.Source -and -not $_.Source.StartsWith($env:WINDIR, [StringComparison]::OrdinalIgnoreCase) } |
+                Select-Object -First 1
+            if (-not $bash) { throw 'bash is needed to source tools/rustflags.sh for the MCP launcher''s build.' }
+            if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '2' }
+            Write-Host ('building the standard Rust workspace for the MCP launcher: ' + $workspace)
+            Push-Location -LiteralPath $workspace
+            try {
+                & $bash.Source -c '. tools/rustflags.sh release && cargo build --release --locked'
+                if ($LASTEXITCODE -ne 0) { throw 'cargo build of the standard Rust workspace failed.' }
+            } finally { Pop-Location }
+            if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw ($launcher + ' was not built.') }
+        }
+        $placed = Join-Path $Out 'codex-auto-resume-mcp.exe'
+        [IO.File]::WriteAllBytes($placed, [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $launcher)))
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $digest = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($placed))).Replace('-', '').ToLower() }
+        finally { $sha.Dispose() }
+        Write-Host ('placed ' + $placed + ' from ' + $launcher + ' (' + (Get-Item -LiteralPath $placed).Length + ' bytes, sha256 ' + $digest + ')')
+    }
 }

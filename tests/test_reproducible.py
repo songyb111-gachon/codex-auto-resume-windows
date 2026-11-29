@@ -552,9 +552,13 @@ class VersionResourceTests(unittest.TestCase):
             self.fail("the version resource could not be read: " + getattr(self, "read", self.build).stderr[-2000:])
 
     def test_the_window_was_built_and_nothing_else(self):
-        """v0.6.27: the MCP launcher is car-bin's (D18); make_gui.ps1 builds the window, and the standard run the host beside it."""
+        """v0.6.27: the MCP launcher is car-bin's (D18); make_gui.ps1 builds the window, and the standard run the host beside it
+        and places cargo's launcher there, the standard workspace's release build byte for byte."""
         self.assertEqual(sorted(self.fields), ["CodexAutoResumeSettings.exe"])
-        self.assertFalse((self.folder / "codex-auto-resume-mcp.exe").exists())
+        self.assertEqual(sorted(path.name for path in self.folder.glob("*.exe")),
+                         ["CodexAutoResume.exe", "CodexAutoResumeSettings.exe", "codex-auto-resume-mcp.exe"])
+        self.assertEqual((self.folder / "codex-auto-resume-mcp.exe").read_bytes(),
+                         (ROOT / "rust" / "target" / "release" / "codex-auto-resume-mcp.exe").read_bytes())
 
     def test_every_field_a_person_reads_comes_from_the_manifest(self):
         for name, found in sorted(self.fields.items()):

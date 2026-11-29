@@ -74,11 +74,10 @@ PER_EDITION = (audit.WINDOW,) + tuple(rust_release.EDITION_BINARIES.values())
 REQUIRED_ADVANCED = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PACKAGE,)
 
 
-def plain_word(literal: str) -> bool:
-    """One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard
-    library's own messages ("capacity overflow"), as every program has `create` and `records` - the words
-    edition_audit.one_word leaves out of (c) for that reason. The advanced window's other literals are still looked for."""
-    return literal.isascii() and literal.isalpha() and literal.islower()
+# One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard library's own
+# messages ("capacity overflow"). One rule with build/edition_audit.py's (d), which reads the Rust-built MCP launcher
+# by it too (seat ui4).
+plain_word = audit.plain_word
 
 
 def check_executables(standard: dict, tree: audit.Inventory) -> tuple[list, set]:
