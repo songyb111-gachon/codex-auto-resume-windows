@@ -58,7 +58,11 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py",
+         # seat proxy5e: the report's reader, file and gh, the Stop hook, and core's ownreport they read through
+         "advanced/src/codex_auto_resume_advanced/report", "advanced/src/codex_auto_resume_advanced/hook",
+         "advanced/src/codex_auto_resume_advanced/control/hookplugin.py",
+         "advanced/src/codex_auto_resume_advanced/engine/hookclaims.py", "src/codex_auto_resume/ownreport"]
 
 
 def main(argv=None) -> int:

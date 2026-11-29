@@ -8061,3 +8061,87 @@ include_str! scans of refused.rs (`"
   the smtplib session-level seam (courier_channels' email cases: connect/starttls/login/send_message/quit asked of the
   test's `Smtp` stand-in, beside car-adv's byte session), the Resident scoped-object seam (remote_setup_floor) - none
   started this sitting.
+
+## Seat proxy5e: the advanced proxy, completion part 5 - S7.3c's files (branch `car-v0627-proxy5e`, 2026-11-29)
+
+From `8f97dfcda` (Integration 14 in progress), beside proxy5c/proxy5d (other files), proxy5a/proxy5b, page, migundo. This
+seat's files, exactly: test_advanced_report, _report_document, _report_github, _report_records, _own_report, _shots,
+_hook_decl, _hook_input. Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10 (`ledger.py --run`).
+**GREEN +5** (report_records, report_document, own_report, hook_input, hook_decl); report_github passes on both lanes but
+stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait for the flow (below).
+
+### What is built (new modules of this seat, one line each in the shared tables)
+
+* advserve `ops_proxy5e.rs` (call `p5e`, `method` the dotted name, `asker` the test's side), `ops_proxy5e_github.rs`,
+  `ops_proxy5e_hook.rs`; advproxy `proxy5e_report.py`, `proxy5e_github.py`, `proxy5e_hook.py`, `proxy5e_side.py`.
+  Shared lines: main.rs (`mod` x3, the `p5e` arm, `code_call`'s `tick` branch), worlds.rs (stop_hook_continuation's
+  make), refused.rs (stop_hook_continuation BARE -> ASKED), worlds.py (`RustCode.METHODS` tick, the seam import),
+  table.py rows (report, report.records, report.document, report.github, hook, hook.format, hook.handler,
+  control.hookplugin, state.journal THROUGH, state.schema THROUGH), ledger.py (HANDED_NAMES of the report's and the
+  hook's classes, GREEN, RUN_WAITS of report_github), rediff_advproxy.py's scope.
+* **report.records.read** is car-adv's `records::read_within`: the journal's `EVENT_MAX_AGE`/`EVENT_LIMIT` read at each
+  call (a test's patch moves the reach), the view asked when car-adv reads it (the test's, else core's
+  `reading.watcher_view(paths)`; a raise of it given back as itself), ReadRefused/ReadRefusal core's classes with
+  car-adv's code.
+* **A traced `sqlite3.connect`** (`mock.patch("sqlite3.connect", side_effect=traced)`, ReadOnlyTests): while the
+  package's `sqlite3.connect` is not `dbapi2`'s, advserve records every connection SQLite opens during the call - an
+  auto-extension (`sqlite3_auto_extension`) installs `sqlite3_trace_v2` on each - with its file, `sqlite3_db_readonly`
+  and every statement expanded as Python's trace callback is handed it; the forwarder opens each again through the
+  test's connect (`file:` URI, `?mode=ro` exactly where SQLite opened it read-only) and runs each statement on it,
+  read-only. What the test sees is what Rust asked, never more (mutation M3: one more table read turns it red).
+* **report.document** assemble/check/check_login/encode car-adv's; `document.MAX_BYTES` read at each call; the product's
+  version and the Windows build asked (`config.version()`, the module's `windows_version`).
+* **report.github** find_gh (the test's PATH and `Path.cwd()` handed), environment (its `os.environ` handed), blob_sha,
+  inspect, publish (the test's runner asked for every gh: never a process, never the network; `before` told what was
+  written so far, which the test's `Ready.written` shows at each ask; a ReportRefused it raises comes back by its code),
+  run_process (the reference's own GhSession default: car-adv's ProcessRunner over car-platform's job object, a process
+  of the test's own argument list). Ready/Sent/Web/ReportRefused/GhTimeout are the reference's classes built from
+  car-adv's answers.
+* **hook.format, hook.handler, control.hookplugin** car-adv's. `pick` reads the test's document key by key (car-adv
+  `pick_from`: a Sentinel that fails any other read fails car-adv's too). The hands (the test's `handler.Hands`
+  subclass) are asked on **a second pipe of the call's own** (proxy5e_side.py: a named pipe the test makes, first
+  instance, local clients only, answered on a thread of the test's; advserve's `Side` opens it by name), so the worker's
+  `latest` held 30 s and main's 0.3 s answer cross as the reference's threads do (MainTests). The limits
+  (BUDGET/CLAIM_MARGIN/COMMIT_GRACE) read at each call. The declaration's write/removal car-adv's `Real` unless the test
+  replaced `WRITER`/`REMOVER` (asked then). stop_hook_continuation is ASKED now: its Codex home asked of the test
+  (worlds seam `p5e_hook_home`: `inuse.home(paths)` through `worlds._inside_run`, never a home outside the run); the
+  runtime's `hook_follow` edge reaches car-adv's follow through the test's `hookplugin.follow`.
+* car-adv test seams (product behaviour unchanged, each the product function's body moved): `report::records::{Bounds,
+  ledger_within, read_within}`, `report::document::{assemble_within, check_within}`, `report::github::{environment_from,
+  publish_told}`, `hook::handler::{pick_from, Budget, decide_within, main_within}`.
+* **A port difference fixed**: `hook::handler::read_input` kept a nested object whole; the reference's
+  `object_pairs_hook=_keep_allowed` keeps every object at every depth to the allowed keys (`keep_allowed`; three inputs
+  added to diffs_advhook_handler.py; AUDIT line).
+
+### What waits (exactly)
+
+* **report_github** (RUN_WAITS, S7.3d): 23 of 25 on car-adv's code. `JobTests.test_one_that_cannot_be_put_in_the_job_
+  is_ended_unrun_and_gh_failed` builds the reference's `GhSession` over its own `run_process` with `github._job`/
+  `_kernel` replaced and `subprocess.Popen` holding the started process: car-adv's ProcessRunner starts gh through
+  car-platform's starter (a `std::process::Child`), which a test's Popen cannot stand in for - a starter seam handing
+  car-platform's job a process the test started (by handle) is needed, then GhSession forwarded. `test_a_process_still_
+  running_when_its_starter_ends_is_ended_with_it` runs the module in a python.exe child of its own, where no proxy is
+  (the integrated host).
+* **report and shots** (report.flow): not started. The test's `make` builds `flow.Flow(paths, runner=, find_gh=,
+  sleep=, product_version=, windows=, codex_home=, view=)`; to be car-adv's: (1) a `Flow` forwarder holding car-adv's
+  `Flow::new(paths, Config)` with every Config hand asked - from the flow's job threads, so on a second pipe as the
+  hook's hands are (proxy5e_side.py works as is); the real `ReportMutex` (product/worlds.rs) over the scratch home's
+  advanced folder, which MutexTests' HOLDER child (core's Python Mutex) must see busy; (2) runtime.py `_make` answering
+  `{"flow": session}` for such a code and advserve's make path giving car-adv a `ReportCode { flow }`, so surfaces'
+  `report()` downcast finds it; (3) **the runtime's own asks from a job thread** (`seam::Runtime` = advserve's `Shared`:
+  policy, states, note, trip - the test's `policy=lambda: self.policy`) go through `wire::ask`, which only the
+  `car-headless` thread queues (proxy5a); a flow job thread must queue too, or its asks race the main thread on the pipe
+  - that is wire.rs (shared) and needs proxy5a's queue merged first; (4) `Flow.wait(job)` and `flows[-1]` read on the
+  Python side; `records.read`/`records.paused` patched with mocks (OffTests) must be asked by car-adv's flow (they are
+  the reference module's names: a patched-name seam as worlds._patched). shots' SeedTests run build/advanced_shots.py's
+  seed over the same flow.
+* `registry.problems` (test_advanced_report imports it): HANDED by table.py's note but not in HANDED_NAMES; the file
+  waits for report.flow anyway.
+
+### For later seats
+
+* proxy5e_side.py is a general second pipe for asks car-adv makes on a thread of its own: make `Side({name: fn})`, send
+  `side.name` as the request's `side`, open it in advserve with `ops_proxy5e_hook::Side::open(line)` and ask with
+  `side.ask(name, fields)` from any thread; the answers must not call advserve back.
+* The SQLite trace (ops_proxy5e.rs `sqltrace`) can serve any file whose test traces `sqlite3.connect`
+  (test_advanced_ledger's BothTablesTests): send `trace=True` with the request and replay `__p5e_traced__`.
