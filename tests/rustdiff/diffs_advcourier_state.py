@@ -216,6 +216,20 @@ serve("serve2", {"local_api": "armed"}, TOKEN, False, ["POST /pause HTTP/1.1\r\n
 serve("serve3", {"local_api": "armed"}, None, True,
       ["GET /status.json HTTP/1.1\r\nHost: 10.0.0.9:{port}\r\n" + A + "\r\n"] +
       ["GET /status.json HTTP/1.1\r\n" + H + "Authorization: Bearer wrong\r\n\r\n"] * 11)
+# seat proxy5b4: a start on loopback records no LAN address, whatever its service's own `lan` says (start's `lan` decides)
+def addresses(name, lan):
+    from codex_auto_resume_advanced.courier.api import start
+    home = home_of(name)
+    probe = Probe(home, 1700000000.0, {})
+    service = Service(probe, 0, lan, layer=layer_of([]), secrets=types.SimpleNamespace(read=lambda c, k: None),
+                      clock=probe.clock)
+    running = start(probe, 0, False, service=service)
+    found = list(running.addresses)
+    running.close()
+    probe.state.close()
+    case("api.addresses", home, 1700000000.0, {}, lan, ref=lambda: found)
+addresses("addresses1", True)
+addresses("addresses2", False)
 '''
 
 
@@ -234,4 +248,4 @@ class CourierStateDiff(advcourier.CourierDiff):
                      homes=["pair1", "pair2", "pair3", "pair6"])
 
     def test_loopback_api(self):
-        self.courier(SERVE + "\nfinish()\n", label="serve", expect_cases=3)
+        self.courier(SERVE + "\nfinish()\n", label="serve", expect_cases=5)
