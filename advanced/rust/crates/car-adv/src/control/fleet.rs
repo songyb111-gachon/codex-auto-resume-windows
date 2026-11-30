@@ -3,6 +3,8 @@
 //! folder chosen, each checked, looking at the folder on a thread of its own waited on a few seconds at most
 //! ([`bounded`], `engine/fleet.py`'s, which S7.2e2 left for this card).
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::mpsc;
 use std::sync::{Mutex, OnceLock, PoisonError};
 use std::thread::JoinHandle;
@@ -20,6 +22,43 @@ use crate::vocabulary::{ArmingState, OptionKey, Refusal, WordingKey};
 /// `fleet.BOUND`: how long the save waits for the folder, in seconds.
 pub const BOUND: f64 = 5.0;
 
+/// How an access is started: the product's is a thread of its own named `car-fleet-access`.
+pub type AccessSpawn = Rc<dyn Fn(Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>>>;
+
+// Seat proxy5k (test seams; the product sets neither): the bound a test patched (`fleet.BOUND`, read where `bounded`
+// is called, as the reference reads its module's global) and how an access is started (the advanced proxy's starts
+// the access with the test's file calls asked on a thread of the test's own), for the calls `body` makes on this thread.
+thread_local! {
+    static BOUND_SET: RefCell<Option<f64>> = const { RefCell::new(None) };
+    static SPAWN_SET: RefCell<Option<AccessSpawn>> = const { RefCell::new(None) };
+}
+
+/// `body` with `bound` as `fleet.BOUND` and `spawn` as the access's start, for this thread (a harness's).
+pub fn with_access<R>(bound: Option<f64>, spawn: Option<AccessSpawn>, body: impl FnOnce() -> R) -> R {
+    struct Back(Option<f64>, Option<AccessSpawn>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            let (bound, spawn) = (self.0.take(), self.1.take());
+            BOUND_SET.with(|held| *held.borrow_mut() = bound);
+            SPAWN_SET.with(|held| *held.borrow_mut() = spawn);
+        }
+    }
+    let _back = Back(
+        BOUND_SET.with(|held| std::mem::replace(&mut *held.borrow_mut(), bound)),
+        SPAWN_SET.with(|held| std::mem::replace(&mut *held.borrow_mut(), spawn)),
+    );
+    body()
+}
+
+fn spawn_access(run: Box<dyn FnOnce() + Send>) -> std::io::Result<JoinHandle<()>> {
+    match SPAWN_SET.with(|held| held.borrow().clone()) {
+        Some(spawn) => spawn(run),
+        None => std::thread::Builder::new()
+            .name("car-fleet-access".into())
+            .spawn(run),
+    }
+}
+
 /// The access before this one, while it may still run.
 fn access() -> &'static Mutex<Option<JoinHandle<()>>> {
     static ACCESS: OnceLock<Mutex<Option<JoinHandle<()>>>> = OnceLock::new();
@@ -34,7 +73,10 @@ pub fn bounded<T: Send + 'static>(
     call: impl FnOnce() -> T + Send + 'static,
     bound: Option<f64>,
 ) -> std::result::Result<T, ()> {
-    let deadline = Instant::now() + Duration::from_secs_f64(bound.unwrap_or(BOUND).max(0.0));
+    let bound = bound
+        .or_else(|| BOUND_SET.with(|held| *held.borrow()))
+        .unwrap_or(BOUND);
+    let deadline = Instant::now() + Duration::from_secs_f64(bound.max(0.0));
     let (send, receive) = mpsc::channel();
     let mut call = Some(call);
     loop {
@@ -43,12 +85,10 @@ pub fn bounded<T: Send + 'static>(
         if free {
             let call = call.take().expect("started once");
             let send = send.clone();
-            let worker = std::thread::Builder::new()
-                .name("car-fleet-access".into())
-                .spawn(move || {
-                    let _ = send.send(call());
-                })
-                .map_err(|_| ())?;
+            let worker = spawn_access(Box::new(move || {
+                let _ = send.send(call());
+            }))
+            .map_err(|_| ())?;
             *held = Some(worker);
             break;
         }
@@ -68,6 +108,11 @@ fn wording(words: &Value, key: WordingKey) -> Value {
 
 /// `view(runtime, now=None)`: advanced-fleet.
 pub fn view(runtime: &Runtime) -> Result<Value> {
+    view_at(runtime, None)
+}
+
+/// `view(runtime, now=now)`: advanced-fleet at the time a caller names (the runtime's clock where it names none).
+pub fn view_at(runtime: &Runtime, now: Option<f64>) -> Result<Value> {
     let read = || -> Result<(ArmingState, Value, Value)> {
         let state = runtime.states(true, &[]).state_of(CAPABILITY);
         let words = call(runtime, "wordings", &[text(CAPABILITY)], &[])?;
@@ -100,7 +145,7 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     {
         return Ok(Value::Object(found));
     }
-    let now = runtime.now();
+    let now = now.unwrap_or_else(|| runtime.now());
     let stamp = call(
         runtime,
         "stamped",
@@ -148,7 +193,7 @@ pub fn save(runtime: &Runtime, alias: &Value, folder: &Value, asked: &Value) -> 
     let problem = if !fleet::alias_valid(alias) {
         Some("alias")
     } else {
-        let guarded = fleet::guarded_homes(&runtime.paths);
+        let guarded = fleet::installed().guarded(&runtime.paths);
         let chosen = folder.clone();
         bounded(move || fleet::folder_problem(&chosen, &guarded), None).unwrap_or(Some(LATE))
     };

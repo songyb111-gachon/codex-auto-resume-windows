@@ -9,9 +9,10 @@
 //! `*.json` there, at most MOST files of at most LIMIT bytes each, this PC's alias skipped (`read_peers`); a hostile
 //! file is ignored and counted. What a pass came to is taken up by the next tick, which alone writes to the state.
 
+use std::cell::RefCell;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use car_config::Paths;
 use car_machine::json::{Map, Options, Str, Value};
@@ -265,25 +266,302 @@ pub fn shown(found: &Value, now: f64) -> Value {
     Value::Object(row)
 }
 
+// ---------------------------------------------------------------------------------------------- the file calls
+// Seat proxy5k (a test seam; the product installs none): every call this module makes on a file or a folder goes
+// through a [`Folder`] - the product's [`System`] (std::fs and car-platform, the calls as before) unless a harness
+// installs its own for a thread ([`with_folder`]). The advanced proxy installs one that asks each call of the test, so a
+// test's patched `os.lstat`, `os.replace` or `os.scandir` answers car-adv as it answers the reference, and one that says
+// a module function the test replaced (`fleet._read_one`, `fleet.folder_problem`, ...) is to be asked in its place.
+
+/// `stat.S_IFMT` and the three kinds of `st_mode` this module tells apart.
+pub const S_IFMT: u32 = 0o170_000;
+pub const S_IFDIR: u32 = 0o040_000;
+pub const S_IFREG: u32 = 0o100_000;
+pub const S_IFLNK: u32 = 0o120_000;
+/// `stat.FILE_ATTRIBUTE_REPARSE_POINT`.
+const REPARSE: u32 = 0x400;
+
+/// `(st_dev, st_ino)`, as `os.path.samestat` compares two.
+pub type Identity = (u64, u128);
+
+/// What `os.lstat`, `os.stat` or `os.fstat` say of a path: `st_mode`, `st_size` (None where the answer has none),
+/// `st_file_attributes`, `st_reparse_tag` and the identity (None where it was not looked at).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Stat {
+    pub mode: u32,
+    pub size: Option<u64>,
+    pub attributes: u32,
+    pub tag: u32,
+    pub identity: Option<Identity>,
+}
+
+impl Stat {
+    /// `stat.S_ISDIR(st_mode)`.
+    pub fn is_dir(&self) -> bool {
+        self.mode & S_IFMT == S_IFDIR
+    }
+    /// `stat.S_ISREG(st_mode)`.
+    pub fn is_reg(&self) -> bool {
+        self.mode & S_IFMT == S_IFREG
+    }
+    /// `stat.S_ISLNK(st_mode)`.
+    pub fn is_link(&self) -> bool {
+        self.mode & S_IFMT == S_IFLNK
+    }
+}
+
+/// What a temporary file came to: its path, and how the write into it went (an Err leaves it for the caller to remove).
+pub type Temporary = (String, Result<(), Access>);
+
+/// The module's every call on a file or a folder, by the reference's own names.
+pub trait Folder: Send + Sync {
+    /// `os.lstat(path)`.
+    fn lstat(&self, path: &str) -> Result<Stat, Access>;
+    /// `os.stat(path)` (links followed): its identity.
+    fn stat(&self, path: &str) -> Result<Stat, Access>;
+    /// `os.path.islink(path)`.
+    fn islink(&self, path: &str) -> bool;
+    /// `os.path.isjunction(path)`.
+    fn isjunction(&self, path: &str) -> bool;
+    /// `os.path.realpath(path)`.
+    fn realpath(&self, path: &str) -> Result<String, Access>;
+    /// The names `os.scandir(folder)` gives, in its order, at most `most` of them.
+    fn scandir(&self, folder: &str, most: usize) -> Result<Vec<String>, Access>;
+    /// `open(path, "rb").read(limit + 1)`.
+    fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, Access>;
+    /// The same, None where what was opened is not what `before` (its `os.lstat`) said (`os.path.samestat(before,
+    /// os.fstat(stream))`): swapped for another since it was looked at.
+    fn read_checked(&self, path: &str, limit: u64, before: &Stat)
+    -> Result<Option<Vec<u8>>, Access>;
+    /// `tempfile.mkstemp(dir=folder, prefix, suffix)` and `bytes` written into it (`sync`: flushed and `os.fsync`ed).
+    /// Err where no temporary could be made.
+    fn temporary(
+        &self,
+        folder: &str,
+        prefix: &str,
+        suffix: &str,
+        bytes: &[u8],
+        sync: bool,
+    ) -> Result<Temporary, Access>;
+    /// `os.replace(from, to)`.
+    fn replace(&self, from: &str, to: &str) -> Result<(), Access>;
+    /// `os.unlink(path)`.
+    fn unlink(&self, path: &str) -> Result<(), Access>;
+    /// `os.makedirs(path, exist_ok=True)`.
+    fn makedirs(&self, path: &str) -> Result<(), Access>;
+    /// `_guarded(paths)`: the folders the shared folder may never be inside.
+    fn guarded(&self, paths: &Paths) -> Vec<String>;
+    /// The answer of `fleet.<name>(*args)` where a test replaced that function (`_linked`, `folder_problem`,
+    /// `_read_one`, `read_peers`, `write`), asked in this module's place. None (the product's): this module's own.
+    fn replaced(&self, _name: &str, _args: &[Value]) -> Option<Result<Value, Access>> {
+        None
+    }
+}
+
+/// The product's file calls: std::fs and car-platform, as this module made them before the seam.
+pub struct System;
+
+fn system_stat(metadata: &std::fs::Metadata, path: &Path) -> Stat {
+    use std::os::windows::fs::MetadataExt;
+    let kind = if metadata.file_type().is_symlink() {
+        S_IFLNK
+    } else if metadata.is_dir() {
+        S_IFDIR
+    } else if metadata.is_file() {
+        S_IFREG
+    } else {
+        0
+    };
+    let attributes = metadata.file_attributes();
+    let tag = if attributes & REPARSE != 0 {
+        car_platform::links::reparse_tag(path).unwrap_or(0)
+    } else {
+        0
+    };
+    Stat {
+        mode: kind,
+        size: Some(metadata.len()),
+        attributes,
+        tag,
+        identity: None,
+    }
+}
+
+impl Folder for System {
+    fn lstat(&self, path: &str) -> Result<Stat, Access> {
+        let path = Path::new(path);
+        std::fs::symlink_metadata(path)
+            .map(|metadata| system_stat(&metadata, path))
+            .map_err(|error| access(&error))
+    }
+    fn stat(&self, path: &str) -> Result<Stat, Access> {
+        car_platform::files::file_identity(Path::new(path))
+            .map(|(dev, ino)| Stat {
+                identity: Some((u64::from(dev), u128::from(ino))),
+                ..Stat::default()
+            })
+            .ok_or(Access::Os)
+    }
+    // A symbolic link is S_IFLNK already (`lstat`), and the two reparse tags were links before the seam too.
+    fn islink(&self, path: &str) -> bool {
+        car_platform::links::reparse_tag(Path::new(path)) == Some(car_platform::links::SYMLINK_TAG)
+    }
+    fn isjunction(&self, path: &str) -> bool {
+        car_platform::links::reparse_tag(Path::new(path))
+            == Some(car_platform::links::MOUNT_POINT_TAG)
+    }
+    fn realpath(&self, path: &str) -> Result<String, Access> {
+        Ok(car_platform::paths::realpath(path))
+    }
+    fn scandir(&self, folder: &str, most: usize) -> Result<Vec<String>, Access> {
+        let entries = std::fs::read_dir(folder).map_err(|error| access(&error))?;
+        let mut names = Vec::new();
+        for (count, entry) in entries.enumerate() {
+            if count + 1 >= most {
+                // the last one is only counted (read_peers stops there), never looked at
+                names.push(String::new());
+                break;
+            }
+            let Ok(entry) = entry else {
+                return Err(Access::Os);
+            };
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        Ok(names)
+    }
+    fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, Access> {
+        read_limited(Path::new(path), limit).map(|(_, raw)| raw)
+    }
+    fn read_checked(
+        &self,
+        path: &str,
+        limit: u64,
+        _before: &Stat,
+    ) -> Result<Option<Vec<u8>>, Access> {
+        let path = Path::new(path);
+        let identity = car_platform::files::file_identity(path);
+        let (_file, raw) = read_limited(path, limit)?;
+        if identity.is_some() && car_platform::files::file_identity(path) != identity {
+            return Ok(None);
+        }
+        Ok(Some(raw))
+    }
+    fn temporary(
+        &self,
+        folder: &str,
+        prefix: &str,
+        suffix: &str,
+        bytes: &[u8],
+        sync: bool,
+    ) -> Result<Temporary, Access> {
+        let Some((temporary, mut stream)) =
+            super::powertasks::temporary_in(Path::new(folder), prefix, suffix)
+        else {
+            return Err(if Path::new(folder).is_dir() {
+                Access::Os
+            } else {
+                Access::NotFound
+            });
+        };
+        let written = stream.write_all(bytes).and_then(|()| {
+            if sync {
+                stream.flush().and_then(|()| stream.sync_all())
+            } else {
+                Ok(())
+            }
+        });
+        drop(stream);
+        Ok((
+            path_text(&temporary),
+            written.map_err(|error| access(&error)),
+        ))
+    }
+    fn replace(&self, from: &str, to: &str) -> Result<(), Access> {
+        car_platform::files::replace(Path::new(from), Path::new(to)).map_err(|error| access(&error))
+    }
+    fn unlink(&self, path: &str) -> Result<(), Access> {
+        std::fs::remove_file(path).map_err(|error| access(&error))
+    }
+    fn makedirs(&self, path: &str) -> Result<(), Access> {
+        std::fs::create_dir_all(path).map_err(|error| access(&error))
+    }
+    fn guarded(&self, paths: &Paths) -> Vec<String> {
+        guarded_homes(paths)
+    }
+}
+
+thread_local! {
+    static INSTALLED: RefCell<Option<Arc<dyn Folder>>> = const { RefCell::new(None) };
+}
+
+/// The file calls of this thread: the ones a harness installed ([`with_folder`]), else the product's [`System`].
+pub fn installed() -> Arc<dyn Folder> {
+    static SYSTEM: OnceLock<Arc<dyn Folder>> = OnceLock::new();
+    INSTALLED
+        .with(|held| held.borrow().clone())
+        .unwrap_or_else(|| SYSTEM.get_or_init(|| Arc::new(System)).clone())
+}
+
+/// `body` with `calls` as this thread's file calls (a harness's; the product installs none), the earlier put back.
+pub fn with_folder<R>(calls: Arc<dyn Folder>, body: impl FnOnce() -> R) -> R {
+    struct Back(Option<Arc<dyn Folder>>);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            let earlier = self.0.take();
+            INSTALLED.with(|held| *held.borrow_mut() = earlier);
+        }
+    }
+    let _back = Back(INSTALLED.with(|held| held.borrow_mut().replace(calls)));
+    body()
+}
+
+fn path_text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+fn said(text: &str) -> Value {
+    Value::Str(Str::new(text))
+}
+
+/// A word a replaced function answered, as this module's own where it is one of them.
+fn word_said(found: &Str) -> &'static str {
+    let text = found.as_str().unwrap_or_default();
+    [OK, UNSET]
+        .iter()
+        .chain(WAITING_WORDS.iter())
+        .find(|each| **each == text)
+        .copied()
+        .unwrap_or_else(|| Box::leak(text.to_owned().into_boxed_str()))
+}
+
 // ---------------------------------------------------------------------------------------------- the folder
-/// `_linked(path)`: a symbolic link, a junction or any other reparse point but a cloud drive's own placeholder.
+/// `_linked(path)`: a symbolic link, a junction or any other reparse point but a cloud drive's own placeholder - or what
+/// a test's replacement of `_linked` answers.
 pub fn linked(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::symlink_metadata(path) else {
+    let calls = installed();
+    let text = path_text(path);
+    if let Some(found) = calls.replaced("_linked", &[said(&text)]) {
+        return found.is_ok_and(|found| car_machine::pyval::truthy(&found));
+    }
+    linked_in(&*calls, &text)
+}
+
+/// `_linked(path)` itself, whatever a test replaced it with (the forwarder of the function).
+pub fn linked_own(path: &str) -> bool {
+    linked_in(&*installed(), path)
+}
+
+fn linked_in(calls: &dyn Folder, path: &str) -> bool {
+    let Ok(found) = calls.lstat(path) else {
         return false;
     };
-    use std::os::windows::fs::MetadataExt;
-    const REPARSE: u32 = 0x400;
-    if metadata.file_type().is_symlink() {
+    if found.is_link() || calls.islink(path) || calls.isjunction(path) {
         return true;
     }
-    if metadata.file_attributes() & REPARSE == 0 {
+    if found.attributes & REPARSE == 0 {
         return false;
     }
-    let tag = car_platform::links::reparse_tag(path).unwrap_or(0);
-    if tag == car_platform::links::MOUNT_POINT_TAG || tag == car_platform::links::SYMLINK_TAG {
-        return true;
-    }
-    (tag & CLOUD_MASK) != CLOUD && tag != ONEDRIVE
+    (found.tag & CLOUD_MASK) != CLOUD && found.tag != ONEDRIVE
 }
 
 /// `os.path.abspath` of an absolute path: normalised.
@@ -362,15 +640,16 @@ pub fn guarded_homes(paths: &Paths) -> Vec<String> {
 
 /// `_a_home_holds(path, guarded)`: whether `path` or a folder above it is one of the homes, by what the file system
 /// says each is.
-fn a_home_holds(path: &str, guarded: &[String]) -> bool {
-    let homes: Vec<(u32, u64)> = guarded
+fn a_home_holds(calls: &dyn Folder, path: &str, guarded: &[String]) -> bool {
+    let identity = |path: &str| calls.stat(path).ok().and_then(|found| found.identity);
+    let homes: Vec<Identity> = guarded
         .iter()
-        .filter_map(|home| car_platform::files::file_identity(Path::new(home)))
+        .filter_map(|home| identity(home))
         .filter(|(_, inode)| *inode != 0)
         .collect();
     let mut path = abspath(path);
     while !homes.is_empty() {
-        if let Some(found) = car_platform::files::file_identity(Path::new(&path))
+        if let Some(found) = identity(&path)
             && found.1 != 0
             && homes.contains(&found)
         {
@@ -397,8 +676,27 @@ fn dirname(path: &str) -> String {
     )
 }
 
-/// `folder_problem(folder, paths)`: the word for what is wrong with `folder`, or None.
+/// `folder_problem(folder, paths)`: the word for what is wrong with `folder`, or None - or what a test's replacement of
+/// `folder_problem` answers (a raise as the pass takes it: MISSING for FileNotFoundError, else HELD).
 pub fn folder_problem(folder: &Value, guarded: &[String]) -> Option<&'static str> {
+    let calls = installed();
+    if let Some(found) = calls.replaced("folder_problem", std::slice::from_ref(folder)) {
+        return match found {
+            Ok(Value::Str(found)) => Some(word_said(&found)),
+            Ok(_) => None,
+            Err(Access::NotFound) => Some(MISSING),
+            Err(_) => Some(HELD),
+        };
+    }
+    folder_problem_in(&*calls, folder, guarded)
+}
+
+/// `folder_problem(folder, paths)` itself, whatever a test replaced it with (the forwarder of the function).
+pub fn folder_problem_own(folder: &Value, guarded: &[String]) -> Option<&'static str> {
+    folder_problem_in(&*installed(), folder, guarded)
+}
+
+fn folder_problem_in(calls: &dyn Folder, folder: &Value, guarded: &[String]) -> Option<&'static str> {
     let Value::Str(text) = folder else {
         return Some(INVALID);
     };
@@ -431,20 +729,26 @@ pub fn folder_problem(folder: &Value, guarded: &[String]) -> Option<&'static str
     if linked(Path::new(folder)) {
         return Some(LINK);
     }
-    let Ok(metadata) = std::fs::symlink_metadata(folder) else {
+    // `except OSError: return MISSING` around the looks below
+    let Ok(found) = calls.lstat(folder) else {
         return Some(MISSING);
     };
-    if !metadata.is_dir() {
+    if !found.is_dir() {
         return Some(INVALID);
     }
-    let real = car_platform::paths::realpath(folder);
+    let Ok(real) = calls.realpath(folder) else {
+        return Some(MISSING);
+    };
     for home in guarded {
-        if within(&real, &car_platform::paths::realpath(home)) {
+        let Ok(home) = calls.realpath(home) else {
+            return Some(MISSING);
+        };
+        if within(&real, &home) {
             return Some(INSIDE);
         }
     }
     if (is_share || real.starts_with("\\\\") || real.starts_with("//"))
-        && a_home_holds(&real, guarded)
+        && a_home_holds(calls, &real, guarded)
     {
         return Some(INSIDE);
     }
@@ -517,11 +821,17 @@ pub fn ours(target: &Path, alias: &str, wrote_before: &Value) -> Result<bool, Ac
     if linked(target) {
         return Ok(false);
     }
-    let metadata = std::fs::symlink_metadata(target).map_err(|error| access(&error))?;
-    if !metadata.is_file() || metadata.len() > LIMIT {
+    let calls = installed();
+    let text = path_text(target);
+    let found = calls.lstat(&text)?;
+    // a stat with no st_size (a test's stand-in) raises AttributeError there, as no OSError
+    let Some(size) = found.size else {
+        return Err(Access::Other);
+    };
+    if !found.is_reg() || size > LIMIT {
         return Ok(false);
     }
-    let (_, raw) = read_limited(target, LIMIT)?;
+    let raw = calls.read(&text, LIMIT)?;
     let Some(held) = loads_strict(&raw, false) else {
         return Ok(false);
     };
@@ -571,47 +881,64 @@ pub enum Wrote {
     Refused(&'static str),
 }
 
-/// `write(folder, alias, value, wrote_before)`: replace `<folder>/<alias>.json` with `value`, whole.
+/// `write(folder, alias, value, wrote_before)`: replace `<folder>/<alias>.json` with `value`, whole - or what a test's
+/// replacement of `write` answers.
 pub fn write(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> Wrote {
+    let calls = installed();
+    let args = [said(folder), said(alias), value.clone(), wrote_before.clone()];
+    if let Some(found) = calls.replaced("write", &args) {
+        return match found {
+            Ok(Value::Str(found)) => Wrote::Word(word_said(&found)),
+            Ok(_) => Wrote::Access(Access::Other),
+            Err(found) => Wrote::Access(found),
+        };
+    }
+    write_in(&*calls, folder, alias, value, wrote_before)
+}
+
+/// `write(...)` itself, whatever a test replaced it with (the forwarder of the function).
+pub fn write_own(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> Wrote {
+    write_in(&*installed(), folder, alias, value, wrote_before)
+}
+
+fn write_in(
+    calls: &dyn Folder,
+    folder: &str,
+    alias: &str,
+    value: &Value,
+    wrote_before: &Value,
+) -> Wrote {
     let target = PathBuf::from(car_machine::winpath::join(folder, &format!("{alias}.json")));
+    let target_text = path_text(&target);
     let text = match fleet_text(value) {
         Ok(text) => text,
         Err(class) => return Wrote::Refused(class),
     };
-    match std::fs::symlink_metadata(&target) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Wrote::Access(access(&error)),
+    match calls.lstat(&target_text) {
+        Err(Access::NotFound) => {}
+        Err(found) => return Wrote::Access(found),
         Ok(_) => match ours(&target, alias, wrote_before) {
             Ok(true) => {}
             Ok(false) => return Wrote::Word(NOT_OURS),
             Err(found) => return Wrote::Access(found),
         },
     }
-    let Some((temporary, mut stream)) =
-        super::powertasks::temporary_in(Path::new(folder), "fleet-", ".tmp")
-    else {
-        return Wrote::Access(if Path::new(folder).is_dir() {
-            Access::Os
-        } else {
-            Access::NotFound
-        });
-    };
-    let written = stream
-        .write_all(text.as_bytes())
-        .and_then(|()| stream.flush())
-        .and_then(|()| stream.sync_all());
-    drop(stream);
-    if let Err(error) = written {
-        let _ = std::fs::remove_file(&temporary);
-        return Wrote::Access(access(&error));
+    let (temporary, written) =
+        match calls.temporary(folder, "fleet-", ".tmp", text.as_bytes(), true) {
+            Ok(made) => made,
+            Err(found) => return Wrote::Access(found),
+        };
+    if let Err(found) = written {
+        let _ = calls.unlink(&temporary);
+        return Wrote::Access(found);
     }
     if linked(&target) {
-        let _ = std::fs::remove_file(&temporary);
+        let _ = calls.unlink(&temporary);
         return Wrote::Word(NOT_OURS);
     }
-    if let Err(error) = car_platform::files::replace(&temporary, &target) {
-        let _ = std::fs::remove_file(&temporary);
-        return Wrote::Access(access(&error));
+    if let Err(found) = calls.replace(&temporary, &target_text) {
+        let _ = calls.unlink(&temporary);
+        return Wrote::Access(found);
     }
     Wrote::Word(OK)
 }
@@ -620,26 +947,42 @@ pub fn write(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> 
 pub fn remove_old_name(folder: &str, alias: &str) -> bool {
     let target = PathBuf::from(car_machine::winpath::join(folder, &format!("{alias}.json")));
     match ours(&target, alias, &Value::Null) {
-        Ok(true) => std::fs::remove_file(&target).is_ok(),
+        Ok(true) => installed().unlink(&path_text(&target)).is_ok(),
         _ => false,
     }
 }
 
-/// `_read_one(path, stem)`: the file as `clean` keeps it, or None where it is to be ignored.
+/// `_read_one(path, stem)`: the file as `clean` keeps it, or None where it is to be ignored - or what a test's
+/// replacement of `_read_one` answers.
 fn read_one(path: &Path, stem: &str) -> Result<Option<Value>, Access> {
+    let calls = installed();
+    if let Some(found) = calls.replaced("_read_one", &[said(&path_text(path)), said(stem)]) {
+        return found.map(|found| (!matches!(found, Value::Null)).then_some(found));
+    }
+    read_one_in(&*calls, path, stem)
+}
+
+/// `_read_one(path, stem)` itself, whatever a test replaced it with (the forwarder of the function).
+pub fn read_one_own(path: &str, stem: &str) -> Result<Option<Value>, Access> {
+    read_one_in(&*installed(), Path::new(path), stem)
+}
+
+fn read_one_in(calls: &dyn Folder, path: &Path, stem: &str) -> Result<Option<Value>, Access> {
     if linked(path) {
         return Ok(None);
     }
-    let before = std::fs::symlink_metadata(path).map_err(|error| access(&error))?;
-    if !before.is_file() || before.len() > LIMIT {
+    let text = path_text(path);
+    let before = calls.lstat(&text)?;
+    let Some(size) = before.size else {
+        return Err(Access::Other);
+    };
+    if !before.is_reg() || size > LIMIT {
         return Ok(None);
     }
-    let identity = car_platform::files::file_identity(path);
-    let (_file, raw) = read_limited(path, LIMIT)?;
     // `os.path.samestat(before, os.fstat(stream))`: swapped for a link since it was looked at.
-    if identity.is_some() && car_platform::files::file_identity(path) != identity {
+    let Some(raw) = calls.read_checked(&text, LIMIT, &before)? else {
         return Ok(None);
-    }
+    };
     if raw.len() as u64 > LIMIT {
         return Ok(None);
     }
@@ -656,19 +999,51 @@ pub fn read_peers(
     own: &Value,
     step: &mut dyn FnMut(),
 ) -> Result<(Vec<Value>, usize, usize), Access> {
+    let calls = installed();
+    if let Some(found) = calls.replaced("read_peers", &[said(folder), own.clone()]) {
+        let found = found?;
+        let Value::Array(parts) = &found else {
+            return Err(Access::Other);
+        };
+        let [kept, ignored, held] = parts.as_slice() else {
+            return Err(Access::Other);
+        };
+        let count = |value: &Value| match value {
+            Value::Int(number) => number.as_i64().unwrap_or(0).max(0) as usize,
+            _ => 0,
+        };
+        let kept = match kept {
+            Value::Array(items) => items.clone(),
+            _ => Vec::new(),
+        };
+        return Ok((kept, count(ignored), count(held)));
+    }
+    read_peers_in(&*calls, folder, own, step)
+}
+
+/// `read_peers(...)` itself, whatever a test replaced it with (the forwarder of the function).
+pub fn read_peers_own(
+    folder: &str,
+    own: &Value,
+    step: &mut dyn FnMut(),
+) -> Result<(Vec<Value>, usize, usize), Access> {
+    read_peers_in(&*installed(), folder, own, step)
+}
+
+fn read_peers_in(
+    calls: &dyn Folder,
+    folder: &str,
+    own: &Value,
+    step: &mut dyn FnMut(),
+) -> Result<(Vec<Value>, usize, usize), Access> {
     let mut names: Vec<String> = Vec::new();
     let (mut ignored, mut held) = (0usize, 0usize);
     step();
-    let entries = std::fs::read_dir(folder).map_err(|error| access(&error))?;
-    for (count, entry) in entries.enumerate() {
+    for (count, name) in calls.scandir(folder, SCAN_MOST + 1)?.into_iter().enumerate() {
         if count >= SCAN_MOST {
             ignored += 1;
             break;
         }
-        let Ok(entry) = entry else {
-            return Err(Access::Os);
-        };
-        let name = entry.file_name().to_string_lossy().into_owned();
         if casefold(&name).ends_with(".json") {
             names.push(name);
         }
@@ -699,7 +1074,9 @@ pub fn read_peers(
             &stem,
         ) {
             Err(Access::NotFound) => continue,
-            Err(_) => held += 1,
+            // what is no OSError (a test's replacement raising one) goes out of read_peers, as it raises there
+            Err(Access::Other) => return Err(Access::Other),
+            Err(Access::Os) => held += 1,
             Ok(None) => ignored += 1,
             Ok(Some(found)) => kept.push(found),
         }
@@ -732,19 +1109,19 @@ pub fn write_seen(
     }
     value.insert("peers".into(), Value::Array(peers));
     let target = seen_path(paths);
-    let folder = target.parent().map(Path::to_path_buf).unwrap_or_default();
-    std::fs::create_dir_all(&folder).map_err(|_| "OSError")?;
+    let folder = path_text(&target.parent().map(Path::to_path_buf).unwrap_or_default());
+    let calls = installed();
+    calls.makedirs(&folder).map_err(|_| "OSError")?;
     if linked(&target) {
         return Ok(());
     }
     let text = car_machine::json::to_string(&Value::Object(value), &Options::new())
         .map_err(|_| "ValueError")?;
-    let (temporary, mut stream) =
-        super::powertasks::temporary_in(&folder, "fleet-seen.", ".tmp").ok_or("OSError")?;
-    let written = stream.write_all(text.as_bytes());
-    drop(stream);
-    if written.is_err() || car_platform::files::replace(&temporary, &target).is_err() {
-        let _ = std::fs::remove_file(&temporary);
+    let (temporary, written) = calls
+        .temporary(&folder, "fleet-seen.", ".tmp", text.as_bytes(), false)
+        .map_err(|_| "OSError")?;
+    if written.is_err() || calls.replace(&temporary, &path_text(&target)).is_err() {
+        let _ = calls.unlink(&temporary);
     }
     Ok(())
 }
@@ -752,10 +1129,11 @@ pub fn write_seen(
 /// `read_seen(paths)`: what the last pass kept, each peer checked again - or None.
 pub fn read_seen(paths: &Paths) -> Option<Value> {
     let target = seen_path(paths);
-    if linked(&target) || std::fs::symlink_metadata(&target).ok()?.len() > SEEN_LIMIT {
+    let calls = installed();
+    if linked(&target) || calls.lstat(&path_text(&target)).ok()?.size? > SEEN_LIMIT {
         return None;
     }
-    let (_, raw) = read_limited(&target, SEEN_LIMIT).ok()?;
+    let raw = calls.read(&path_text(&target), SEEN_LIMIT).ok()?;
     let value = loads_strict(&raw, false)?;
     let Value::Object(map) = &value else {
         return None;
@@ -805,7 +1183,7 @@ pub fn read_seen(paths: &Paths) -> Option<Value> {
 pub fn forget_seen(paths: &Paths) {
     let target = seen_path(paths);
     if !linked(&target) {
-        let _ = std::fs::remove_file(&target);
+        let _ = installed().unlink(&path_text(&target));
     }
 }
 
@@ -1025,6 +1403,15 @@ impl FleetView {
         if !pass.late {
             pass.came_to = Some((word_found, ignored, wrote));
         }
+    }
+
+    /// `_give_up_late()` as a test calls it on the code (between two accesses of a pass, as the watcher's tick would):
+    /// with the state this code is bound to; nothing where it is bound to none.
+    pub fn give_up_late_now(&self) -> Result<(), Raised> {
+        let Some(bound) = lock(&self.inner.bound).clone() else {
+            return Ok(());
+        };
+        self.give_up_late(&bound)
     }
 
     /// `_give_up_late()`: a pass whose access has run longer than BOUND is given up, once.
