@@ -237,6 +237,6 @@ def measure_run(measurement, *, session_factory=None, launcher=None, backend=Non
         backend=_backend(backend), versions=plain(dict(versions)) if versions else None,
         directory=str(directory), thread=plain(thread), thread_given=thread is not None,
         may_spend=bool(may_spend), timing=timing,
-        replaced=__import__(__package__ + ".proxy4b3_helpers", fromlist=["x"]).replaced(),
+        replaced=__import__(__spec__.parent + ".proxy4b3_helpers", fromlist=["x"]).replaced(),
         product_version=config.version(), windows_build=windows)
     return dict(found)
