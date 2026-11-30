@@ -197,9 +197,11 @@ def _remember(code):
     return remember
 
 
-MADE = {CHAT: {"channel": _code_channel}, QUEUE: {"sender": _sender, "watched_due": _watched_due},
+# Integration 15 part 2: codex_chat's P5 `sender(record, backend)` and P15 `delivery(record)` called on the code
+# (test_advanced_chat RecoveryTests) are car-adv's too
+MADE = {CHAT: {"channel": _code_channel, "sender": _sender}, QUEUE: {"sender": _sender, "watched_due": _watched_due},
         "usage_pause": {"_remember": _remember, "_scoped": _code_scoped}}
-SAID = {QUEUE: ("delivery",)}
+SAID = {QUEUE: ("delivery",), CHAT: ("delivery",)}
 
 
 def thing(runtime, made, capability):

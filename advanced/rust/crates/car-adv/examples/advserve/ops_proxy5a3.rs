@@ -177,13 +177,16 @@ pub fn code_call(
     if capability == car_adv::engine::usage::PAUSE && method == "_remember" {
         return Some(remember(code, &nth(0), &nth(1), &nth(2)));
     }
-    if capability != promptqueue::CAPABILITY {
+    let chat = capability == car_adv::engine::chat::CAPABILITY;
+    if capability != promptqueue::CAPABILITY && !chat {
         return None;
     }
     let first = nth(0);
     let raised = |raised: car_adv::capabilities::Raised| Fault::class(&raised.class);
     match method {
+        // Integration 15 part 2: codex_chat's P5 sender too (test_advanced_chat RecoveryTests)
         "sender" => Some(code.sender(&first).map_err(raised)),
+        _ if chat => None,
         "watched_due" => Some(match code.watched_due(view) {
             Some(found) => found.map_err(raised),
             None => Err(Fault::new("AttributeError", "watched_due")),

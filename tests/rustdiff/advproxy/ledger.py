@@ -611,7 +611,11 @@ def lane_environment(base: dict, profile: Path) -> dict:
     out = dict(base)
     kept = _scratch_codex_home(base)
     for name in LANE_HOMES:
-        where = {"USERPROFILE": profile, "HOME": profile, "CODEX_HOME": kept or profile / ".codex",
+        # the Codex home (Integration 15 part 2): a scratch folder beside the profile, not `<profile>\.codex` - that
+        # one is `%USERPROFILE%\.codex` to car-adv's guards (ops_proxy4b2 `real_homes`), which refuse it as this PC's
+        # own, so a test that names no home of its own (test_advanced_chat's bridge send) met ConfigError on Rust alone
+        where = {"USERPROFILE": profile, "HOME": profile,
+                 "CODEX_HOME": kept or profile.parent / (profile.name + "-codex-home"),
                  "LOCALAPPDATA": profile / "AppData" / "Local", "APPDATA": profile / "AppData" / "Roaming"}.get(
             name, profile / "_roots" / name.replace("(", "").replace(")", ""))
         if name != "CODEX_HOME":            # the Codex home is not made: a default one is a folder that is not there
