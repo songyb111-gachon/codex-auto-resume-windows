@@ -13,8 +13,8 @@
                  left by number while car-adv's errand runs.
     patched      seat page's seam (page_seams.py), with these rules more: car-adv asks the test's patch of
                  `control.steer.latest_status` with no home where it names none (the proxy refuses the lane's default
-                 one), and the reference's own `inuse.home(runtime.paths)` is handed to the patch - or its raise said; and
-                 `state.<method>` is the test's replacement of that
+                 one), and the reference's own `inuse.home(runtime.paths)` is handed to the patch - or its raise said;
+                 surfaces' private readers are proxy5f3_rows'; and `state.<method>` is the test's replacement of that
                  state method on the class (REPLACEABLE), called on the runtime's state.
 
 A request names the state methods a test replaced on the class (`state_replaced`, `with_replaced`), so car-adv asks
@@ -123,8 +123,13 @@ def sweep(arming, core_view):
 
 
 def _patched_seam(runtime, capability, code, dotted, args):
-    """Seat page's `patched` seam; the steer's latest_status asked with no home gets the reference's home."""
+    """Seat page's `patched` seam; the steer's latest_status asked with no home gets the reference's home, and
+    surfaces' private readers are proxy5f3_rows'."""
     arguments = list(args or [])
+    from . import proxy5f3_rows
+    found = proxy5f3_rows.answer(runtime, dotted, arguments)
+    if found is not None:
+        return found
     if dotted.startswith("state.") and dotted[len("state."):] in REPLACEABLE:
         replaced = _replacement(dotted[len("state."):])
         if replaced is None:

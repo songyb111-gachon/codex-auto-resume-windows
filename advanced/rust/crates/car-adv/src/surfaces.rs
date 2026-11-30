@@ -859,8 +859,7 @@ pub fn rows(runtime: &Runtime) -> Map {
     };
     if kinds_wanted {
         let found = (|| -> Option<Map> {
-            let home = kit::codex_home(runtime).ok()?;
-            let source = car_codex::source::LocalSource::new(kit::codex_os(), &home, None).ok()?;
+            let source = Reader::of(runtime)?;
             let mut found = Map::new();
             for row in &listed {
                 if pyval::truthy(&get(row, "home_key")) {
@@ -961,6 +960,23 @@ fn compacting(row: &Map) -> bool {
 
 /// `_listed(runtime, store)`: the records Pending and History list, each once.
 fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
+    // A test's patch of the reference's `surfaces._listed` answers first (crate::asked; never in the product).
+    if let Some(found) = crate::asked::ask("surfaces._listed", &[]) {
+        return match found {
+            Ok(Value::Array(rows)) => Ok(rows
+                .into_iter()
+                .filter_map(|row| match row {
+                    Value::Object(row) => Some(row),
+                    _ => None,
+                })
+                .collect()),
+            Ok(_) => Err(Error::python("TypeError", "the test's _listed is no list")),
+            Err(class) => Err(Error::python(
+                crate::control::resets::class_of(&class),
+                "the test's _listed raised",
+            )),
+        };
+    }
     let store = kit::core(runtime)?;
     let failed = |_| Error::state("cannot read core's state");
     let mut found = store.pending().map_err(failed)?;
@@ -977,17 +993,67 @@ fn listed(runtime: &Runtime) -> Result<Vec<Map>> {
     Ok(once)
 }
 
+/// `_source(runtime)`: the Codex home's reader `_kind` asks - `LocalSource(inuse.home(paths))`, or where a test
+/// replaced the reference's `surfaces._source` (crate::asked; never in the product) the test's reader, asked by number.
+enum Reader {
+    Local(car_codex::source::LocalSource),
+    Asked { home: String, object: Value },
+}
+
+impl Reader {
+    /// None where it cannot be made (the reference's raise, which says no kinds).
+    fn of(runtime: &Runtime) -> Option<Reader> {
+        match crate::asked::ask("surfaces._source", &[]) {
+            Some(Ok(found)) => Some(Reader::Asked {
+                home: match pyval::get(&found, "home") {
+                    Ok(Value::Str(home)) => home.as_str().unwrap_or_default().to_owned(),
+                    _ => String::new(),
+                },
+                object: pyval::get(&found, "object").ok()?.clone(),
+            }),
+            Some(Err(_)) => None,
+            None => {
+                let home = kit::codex_home(runtime).ok()?;
+                car_codex::source::LocalSource::new(kit::codex_os(), &home, None)
+                    .ok()
+                    .map(Reader::Local)
+            }
+        }
+    }
+
+    fn home(&self) -> String {
+        match self {
+            Reader::Local(source) => source.home.clone(),
+            Reader::Asked { home, .. } => home.clone(),
+        }
+    }
+
+    /// `source.taken(thread_id, kinds)` as a truth; None where it raised.
+    fn taken(&self, thread: &str, kinds: &BTreeSet<String>) -> Option<bool> {
+        match self {
+            Reader::Local(source) => source.taken(thread, kinds, None).ok(),
+            Reader::Asked { object, .. } => {
+                let kinds = Value::Array(kinds.iter().map(|kind| text(kind)).collect());
+                match crate::asked::ask(
+                    "surfaces._source.taken",
+                    &[object.clone(), text(thread), kinds],
+                )? {
+                    Ok(found) => Some(pyval::truthy(&found)),
+                    Err(_) => None,
+                }
+            }
+        }
+    }
+}
+
 /// `_kind(source, thread_id)`: "cli" or "ide" for a conversation of a terminal's Codex TUI or of VS Code, kept
 /// KIND_SECONDS; Err (None) where it cannot be read.
-fn kind_of(
-    source: &car_codex::source::LocalSource,
-    thread: &Value,
-) -> Option<Option<&'static str>> {
+fn kind_of(source: &Reader, thread: &Value) -> Option<Option<&'static str>> {
     let thread = match thread {
         Value::Str(text) => text.as_str()?.to_owned(),
         _ => return None,
     };
-    let key = (source.home.clone(), thread.clone());
+    let key = (source.home(), thread.clone());
     let now = monotonic();
     if let Some((kind, at)) = kinds()
         .lock()
@@ -999,12 +1065,9 @@ fn kind_of(
         return Some(*kind);
     }
     let mut found = None;
-    if !source.taken(&thread, &BTreeSet::new(), None).ok()? {
+    if !source.taken(&thread, &BTreeSet::new())? {
         for kind in ["cli", "ide"] {
-            if source
-                .taken(&thread, &BTreeSet::from([kind.to_owned()]), None)
-                .ok()?
-            {
+            if source.taken(&thread, &BTreeSet::from([kind.to_owned()]))? {
                 found = Some(kind);
                 break;
             }
