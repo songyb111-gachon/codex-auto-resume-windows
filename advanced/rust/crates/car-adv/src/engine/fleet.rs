@@ -419,19 +419,11 @@ impl Folder for System {
     }
     fn scandir(&self, folder: &str, most: usize) -> Result<Vec<String>, Access> {
         let entries = std::fs::read_dir(folder).map_err(|error| access(&error))?;
-        let mut names = Vec::new();
-        for (count, entry) in entries.enumerate() {
-            if count + 1 >= most {
-                // the last one is only counted (read_peers stops there), never looked at
-                names.push(String::new());
-                break;
-            }
-            let Ok(entry) = entry else {
-                return Err(Access::Os);
-            };
-            names.push(entry.file_name().to_string_lossy().into_owned());
-        }
-        Ok(names)
+        scan_names(
+            entries
+                .map(|entry| entry.map(|found| found.file_name().to_string_lossy().into_owned())),
+            most,
+        )
     }
     fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, Access> {
         read_limited(Path::new(path), limit).map(|(_, raw)| raw)
@@ -764,6 +756,27 @@ fn folder_problem_in(
 }
 
 // ---------------------------------------------------------------------------------------------- the files
+/// The names a listing gives, as `for count, entry in enumerate(os.scandir(folder))` meets them, at most `most`: the
+/// last only counted (read_peers stops there), never looked at. An entry that cannot be read is the listing's OSError
+/// wherever it comes - the 1,025th too - since Python's iteration raises it before the count is tested (seat P8).
+fn scan_names(
+    entries: impl Iterator<Item = std::io::Result<String>>,
+    most: usize,
+) -> Result<Vec<String>, Access> {
+    let mut names = Vec::new();
+    for (count, entry) in entries.enumerate() {
+        let Ok(name) = entry else {
+            return Err(Access::Os);
+        };
+        if count + 1 >= most {
+            names.push(String::new());
+            break;
+        }
+        names.push(name);
+    }
+    Ok(names)
+}
+
 /// Why a read or write of the folder went no further: the file vanished, or any other OSError (held).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -1548,4 +1561,45 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
         Box::new(super::analytics::monotonic),
         Box::new(guarded_homes),
     )))
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::{Access, SCAN_MOST, scan_names};
+
+    fn listing(
+        good: usize,
+        bad_at: Option<usize>,
+    ) -> impl Iterator<Item = std::io::Result<String>> {
+        (0..good + usize::from(bad_at.is_some())).map(move |index| {
+            if Some(index) == bad_at {
+                Err(std::io::Error::other("the listing dropped"))
+            } else {
+                Ok(format!("pc-{index}.json"))
+            }
+        })
+    }
+
+    #[test]
+    fn an_entry_that_fails_at_the_first_one_past_the_bound_is_the_listings_oserror() {
+        // v0.6.26 engine/fleet.py read_peers: the 1,025th entry is fetched (and raises) before `count >= SCAN_MOST`
+        assert_eq!(
+            scan_names(listing(SCAN_MOST, Some(SCAN_MOST)), SCAN_MOST + 1),
+            Err(Access::Os)
+        );
+        assert_eq!(
+            scan_names(listing(3, Some(1)), SCAN_MOST + 1),
+            Err(Access::Os)
+        );
+    }
+
+    #[test]
+    fn one_past_the_bound_is_counted_and_never_looked_at() {
+        let names = scan_names(listing(SCAN_MOST + 5, None), SCAN_MOST + 1).expect("listed");
+        assert_eq!(names.len(), SCAN_MOST + 1);
+        assert_eq!(names[SCAN_MOST], "");
+        assert_eq!(names[SCAN_MOST - 1], format!("pc-{}.json", SCAN_MOST - 1));
+        let few = scan_names(listing(SCAN_MOST, None), SCAN_MOST + 1).expect("listed");
+        assert_eq!(few.len(), SCAN_MOST);
+    }
 }
