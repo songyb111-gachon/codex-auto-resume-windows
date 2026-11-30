@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use car_harness::ratchet::{
-    TOKENS, Workspace, baseline_path, baseline_text, count_text, findings, read_baseline, scan,
-    scan_repository,
+    TOKENS, Workspace, baseline_path, baseline_text, count_text, find_workspace, findings,
+    read_baseline, scan, scan_repository,
 };
 
 fn rust_root() -> PathBuf {
@@ -318,4 +318,43 @@ fn the_baseline_text_reads_back_what_was_counted() {
     assert_eq!(baseline.workspaces["standard"], found[0].1);
     assert_eq!(baseline.workspaces["standard"]["car-a"], [1, 0, 1, 1]);
     assert_eq!(TOKENS.len(), 4);
+}
+
+// ---------------------------------------------------------------------------------------------- where it runs
+
+#[test]
+fn the_workspace_is_found_from_where_the_program_runs() {
+    let tree = Tree::new(&[("car-harness", "src/lib.rs", "fn f() {}\n")]);
+    let nested = tree.0.join("crates").join("car-harness").join("src");
+    assert_eq!(find_workspace(&nested), Some(tree.0.clone()));
+    assert_eq!(find_workspace(&tree.0), Some(tree.0.clone()));
+    // From the repository's root, the `rust/` folder inside it.
+    let repository = Tree(tree.0.join("repository"));
+    repository.put("car-harness", "src/lib.rs", "fn f() {}\n");
+    let inside = repository.0.join("rust");
+    std::fs::create_dir_all(&inside).expect("rust folder");
+    std::fs::rename(repository.0.join("crates"), inside.join("crates")).expect("move crates");
+    assert_eq!(find_workspace(&repository.0), Some(inside));
+    // Nothing above a folder with no workspace in it.
+    let empty = tree.0.join("empty");
+    std::fs::create_dir_all(&empty).expect("empty folder");
+    assert_ne!(find_workspace(&empty), Some(empty.clone()));
+}
+
+#[test]
+fn the_program_names_no_source_path_of_the_checkout() {
+    // The rebuild check scans every program for the builder's paths and builds it in two folders: a program that read its
+    // own source folder's name out of the build (`env!("CARGO_MANIFEST_DIR")`: `<checkout>\rust\crates\car-harness`) would
+    // fail both. (build.rs's OUT_DIR, under target/, is the opener's own and is not a source path.)
+    let program = std::fs::read(env!("CARGO_BIN_EXE_car-harness")).expect("the built car-harness");
+    let crates = rust_root().join("crates").to_string_lossy().into_owned();
+    for spelling in [
+        crates.clone(),
+        crates.replace(std::path::MAIN_SEPARATOR, "/"),
+    ] {
+        let found = program
+            .windows(spelling.len())
+            .any(|window| window.eq_ignore_ascii_case(spelling.as_bytes()));
+        assert!(!found, "car-harness carries the source path {spelling}");
+    }
 }

@@ -278,21 +278,49 @@ pub fn baseline_path(manifest_dir: &Path) -> PathBuf {
         .join("emulation_baseline.json")
 }
 
-/// `car-harness ratchet [--write-baseline --base COMMIT [--status WORD]]`: the exit code.
+/// The standard workspace's folder: the first folder from `start` upward that holds `crates/car-harness`, or the repository
+/// root's own `rust/`. Taken from where the program runs, never from the build: a binary that named its own checkout
+/// (`env!("CARGO_MANIFEST_DIR")`) would carry that folder's path, and the rebuild check's profile scan would find it.
+pub fn find_workspace(start: &Path) -> Option<PathBuf> {
+    let holds = |folder: &Path| {
+        folder
+            .join("crates")
+            .join("car-harness")
+            .join("Cargo.toml")
+            .is_file()
+    };
+    start.ancestors().find_map(|folder| {
+        if holds(folder) {
+            Some(folder.to_path_buf())
+        } else if holds(&folder.join("rust")) {
+            Some(folder.join("rust"))
+        } else {
+            None
+        }
+    })
+}
+
+/// `car-harness ratchet [--root RUST_DIR] [--write-baseline --base COMMIT [--status WORD]]`: the exit code. Run it from
+/// anywhere inside the checkout.
 pub fn run(arguments: &[String]) -> i32 {
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let Some(rust) = manifest.parent().and_then(Path::parent) else {
-        eprintln!("ratchet: no workspace above {}", manifest.display());
+    let named = crate::bench::flag(arguments, "--root").map(PathBuf::from);
+    let Some(rust) = named.or_else(|| {
+        std::env::current_dir()
+            .ok()
+            .and_then(|here| find_workspace(&here))
+    }) else {
+        eprintln!("ratchet: run it inside the checkout (or name --root <the rust/ folder>)");
         return 2;
     };
-    let found = match scan_repository(rust) {
+    let manifest = rust.join("crates").join("car-harness");
+    let found = match scan_repository(&rust) {
         Ok(found) => found,
         Err(why) => {
             eprintln!("ratchet: {why}");
             return 2;
         }
     };
-    let path = baseline_path(manifest);
+    let path = baseline_path(&manifest);
     if arguments.iter().any(|each| each == "--write-baseline") {
         let Some(base) = crate::bench::flag(arguments, "--base") else {
             eprintln!(
