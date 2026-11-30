@@ -1717,8 +1717,9 @@ pub fn install() {
     authfile::install_replace_fault(Box::new(replace_fault));
     car_adv::control::autoswitch::install_read_all(Box::new(read_all_of));
     car_adv::engine::autoswitch::install_replaced(Box::new(replaced));
-    // the account card's hands asked of the test while its call stands, the bare world's otherwise
-    car_adv::surfaces::install_world(card_world());
+    // the account card's hands asked of the test while its call stands, the bare world's otherwise; the ONE surfaces
+    // world advserve installs (car-adv keeps the first), with proxy5d2's bridge `measuring` (Integration 15)
+    car_adv::surfaces::install_world(crate::ops_proxy5d2::with_measuring(card_world()));
     // car-adv's own saved accounts (the cards', the usage rules' `switch.last`) seal with the harness's stand-in under
     // the product's label - what a test's Profiles with no seal of its own seals with here - never with DPAPI
     car_adv::state::seam::accounts::install_seal(Box::new(|data, sealing| {

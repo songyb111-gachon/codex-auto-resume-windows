@@ -222,7 +222,6 @@ fn main() {
     // seat proxy5b4: car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
     ops_proxy5b4::install();
     ops_proxy5c::install();
-    ops_proxy5d2::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);

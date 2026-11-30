@@ -429,11 +429,6 @@ impl car_codex::system::System for Nothing {
     }
 }
 
-/// What advserve installs at its start (main): the surfaces' world, the bare one with the bridge's `measuring`.
-pub fn install() {
-    car_adv::surfaces::install_world(with_measuring(car_adv::surfaces::World::bare()));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
