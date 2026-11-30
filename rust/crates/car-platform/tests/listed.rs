@@ -874,3 +874,30 @@ fn a_parent_with_no_standard_handle_hands_popen_s_closed_pipe_or_none() {
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn no_pipe_of_a_start_has_a_name_anyone_can_open() {
+    let _one = one();
+    // The review of seat spawnfix, MINOR 2: the pipes are unnamed, as Popen's CreatePipe and std's are.
+    let prefix = format!("car-spawn.{}.", std::process::id());
+    let mut child = SystemStarter
+        .start_listed(&helping("hang", &[]).with_streams(
+            Stream::Piped,
+            Stream::Piped,
+            Stream::Piped,
+        ))
+        .unwrap();
+    let names: Vec<String> = std::fs::read_dir(r"\\.\pipe\")
+        .unwrap()
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    child.kill().unwrap();
+    let _ = child.wait();
+    assert!(!names.is_empty(), "the pipe folder lists");
+    let named: Vec<&String> = names
+        .iter()
+        .filter(|name| name.starts_with(&prefix))
+        .collect();
+    assert!(named.is_empty(), "pipes of ours with a name: {named:?}");
+}

@@ -785,95 +785,211 @@ fn working_folder(cwd: &std::path::Path) -> std::io::Result<Vec<u16>> {
     Ok(folder)
 }
 
-/// A pipe for one standard stream, as std makes it: this process's end a named pipe opened for overlapped I/O (what
-/// std's `ChildStdin`/`ChildStdout`/`ChildStderr` read and write with), 64 KiB each way, one instance, no remote
-/// client; the child's end opened on it for synchronous I/O, inheritable. Answers (ours, theirs).
+/// The NT calls an unnamed pipe is made with (ntdll, as std 1.100's `child_pipe` makes its pipes): the `windows`
+/// crate's typed NtCreateNamedPipeFile is not in its Win32 namespaces, so the three are declared here.
+mod nt {
+    use windows::Win32::Foundation::{HANDLE, NTSTATUS, UNICODE_STRING};
+    use windows::Win32::System::IO::IO_STATUS_BLOCK;
+
+    #[repr(C)]
+    pub struct ObjectAttributes {
+        pub length: u32,
+        pub root_directory: HANDLE,
+        pub object_name: *const UNICODE_STRING,
+        pub attributes: u32,
+        pub security_descriptor: *const core::ffi::c_void,
+        pub security_quality_of_service: *const core::ffi::c_void,
+    }
+
+    pub const SYNCHRONIZE: u32 = 0x0010_0000;
+    pub const OBJ_INHERIT: u32 = 0x0000_0002;
+    pub const FILE_SHARE_READ: u32 = 1;
+    pub const FILE_SHARE_WRITE: u32 = 2;
+    pub const FILE_CREATE: u32 = 2;
+    pub const FILE_NON_DIRECTORY_FILE: u32 = 0x40;
+    pub const FILE_SYNCHRONOUS_IO_NONALERT: u32 = 0x20;
+
+    #[link(name = "ntdll", kind = "raw-dylib")]
+    unsafe extern "system" {
+        pub fn NtOpenFile(
+            handle: *mut HANDLE,
+            access: u32,
+            attributes: *const ObjectAttributes,
+            status: *mut IO_STATUS_BLOCK,
+            share: u32,
+            options: u32,
+        ) -> NTSTATUS;
+        #[allow(clippy::too_many_arguments)]
+        pub fn NtCreateNamedPipeFile(
+            handle: *mut HANDLE,
+            access: u32,
+            attributes: *const ObjectAttributes,
+            status: *mut IO_STATUS_BLOCK,
+            share: u32,
+            disposition: u32,
+            options: u32,
+            pipe_type: u32,
+            read_mode: u32,
+            completion_mode: u32,
+            instances: u32,
+            inbound: u32,
+            outbound: u32,
+            timeout: *const i64,
+        ) -> NTSTATUS;
+        pub fn RtlNtStatusToDosError(status: NTSTATUS) -> u32;
+    }
+
+    pub fn refused(status: NTSTATUS) -> std::io::Error {
+        // SAFETY: a pure translation of a status code.
+        std::io::Error::from_raw_os_error(unsafe { RtlNtStatusToDosError(status) } as i32)
+    }
+}
+
+/// `\Device\NamedPipe\`, opened once and kept (as std keeps its own): the folder an unnamed pipe is made in.
+fn pipe_folder() -> std::io::Result<windows::Win32::Foundation::HANDLE> {
+    use std::sync::atomic::AtomicPtr;
+    use windows::Win32::Foundation::{GENERIC_READ, HANDLE, UNICODE_STRING};
+    use windows::Win32::System::IO::IO_STATUS_BLOCK;
+    static FOLDER: AtomicPtr<core::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
+    let known = FOLDER.load(Ordering::SeqCst);
+    if !known.is_null() {
+        return Ok(HANDLE(known));
+    }
+    let mut path: Vec<u16> = wide(r"\Device\NamedPipe\");
+    let name = UNICODE_STRING {
+        Length: (path.len() * 2) as u16,
+        MaximumLength: (path.len() * 2) as u16,
+        Buffer: windows::core::PWSTR(path.as_mut_ptr()),
+    };
+    let attributes = nt::ObjectAttributes {
+        length: std::mem::size_of::<nt::ObjectAttributes>() as u32,
+        root_directory: HANDLE::default(),
+        object_name: &name,
+        attributes: 0,
+        security_descriptor: std::ptr::null(),
+        security_quality_of_service: std::ptr::null(),
+    };
+    let mut status = IO_STATUS_BLOCK::default();
+    let mut folder = HANDLE::default();
+    // SAFETY: every pointer handed over lives across the call; the handle is kept for the life of the process.
+    let opened = unsafe {
+        nt::NtOpenFile(
+            &mut folder,
+            nt::SYNCHRONIZE | GENERIC_READ.0,
+            &attributes,
+            &mut status,
+            nt::FILE_SHARE_READ | nt::FILE_SHARE_WRITE,
+            nt::FILE_SYNCHRONOUS_IO_NONALERT,
+        )
+    };
+    if opened.0 < 0 {
+        return Err(nt::refused(opened));
+    }
+    match FOLDER.compare_exchange(
+        std::ptr::null_mut(),
+        folder.0,
+        Ordering::SeqCst,
+        Ordering::SeqCst,
+    ) {
+        Ok(_) => Ok(folder),
+        Err(first) => {
+            // SAFETY: the handle just opened, which another start beat to the slot.
+            unsafe {
+                let _ = windows::Win32::Foundation::CloseHandle(folder);
+            }
+            Ok(HANDLE(first))
+        }
+    }
+}
+
+/// A pipe for one standard stream with no name, so nothing else can open it (Popen's `_winapi.CreatePipe(None, 0)` is
+/// unnamed too; seat spawnfix2): made as std 1.100's `child_pipe` makes it - this process's end created in
+/// `\Device\NamedPipe\` with an empty name, overlapped (what std's `ChildStdin`/`ChildStdout`/`ChildStderr` read and
+/// write with), 64 KiB each way, one instance; the child's end opened relative to it, synchronous, inheritable.
+/// Answers (ours, theirs).
 fn stream_pipe(
     ours_readable: bool,
 ) -> std::io::Result<(
     std::os::windows::io::OwnedHandle,
     std::os::windows::io::OwnedHandle,
 )> {
-    use std::os::windows::io::{FromRawHandle, OwnedHandle};
-    use windows::Win32::Foundation::{
-        ERROR_ACCESS_DENIED, GENERIC_READ, GENERIC_WRITE, GetLastError,
-    };
-    use windows::Win32::Security::SECURITY_ATTRIBUTES;
-    use windows::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
-        FILE_FLAGS_AND_ATTRIBUTES, FILE_READ_ATTRIBUTES, FILE_SHARE_MODE, OPEN_EXISTING,
-        PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND,
-    };
-    use windows::Win32::System::Pipes::{
-        CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
-    };
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE, UNICODE_STRING};
+    use windows::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+    use windows::Win32::System::IO::IO_STATUS_BLOCK;
     const CAPACITY: u32 = 64 * 1024;
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let mut tries = 0;
-    loop {
-        tries += 1;
-        let random = crate::random::token_hex(8).unwrap_or_default();
-        let mut name = wide(&format!(
-            r"\\.\pipe\car-spawn.{}.{}.{random}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::SeqCst)
-        ));
-        name.push(0);
-        let direction = if ours_readable {
-            PIPE_ACCESS_INBOUND
-        } else {
-            PIPE_ACCESS_OUTBOUND
-        };
-        // SAFETY: a NUL-terminated name that lives across the call; the handle is owned below.
-        let ours = unsafe {
-            CreateNamedPipeW(
-                windows::core::PCWSTR(name.as_ptr()),
-                direction | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
-                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
-                1,
-                CAPACITY,
-                CAPACITY,
-                0,
-                None,
-            )
-        };
-        if ours.is_invalid() {
-            // SAFETY: only this thread's last error is read.
-            let last = unsafe { GetLastError() };
-            if last == ERROR_ACCESS_DENIED && tries < 10 {
-                continue;
-            }
-            return Err(std::io::Error::from_raw_os_error(last.0 as i32));
-        }
-        // SAFETY: the handle CreateNamedPipeW just made, owned once.
-        let ours = unsafe { OwnedHandle::from_raw_handle(ours.0) };
-        let inheritable = SECURITY_ATTRIBUTES {
-            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-            lpSecurityDescriptor: std::ptr::null_mut(),
-            bInheritHandle: true.into(),
-        };
-        let access = if ours_readable {
-            GENERIC_WRITE.0 | FILE_READ_ATTRIBUTES.0
-        } else {
-            GENERIC_READ.0
-        };
-        // SAFETY: the pipe's NUL-terminated name and attributes that live across the call; the handle is owned below.
-        let theirs = unsafe {
-            CreateFileW(
-                windows::core::PCWSTR(name.as_ptr()),
-                access,
-                FILE_SHARE_MODE(0),
-                Some(&inheritable),
-                OPEN_EXISTING,
-                FILE_FLAGS_AND_ATTRIBUTES(0),
-                None,
-            )
-        }
-        .map_err(|error| os_refusal(&error))?;
-        // SAFETY: the handle CreateFileW just opened, owned once.
-        let theirs = unsafe { OwnedHandle::from_raw_handle(theirs.0) };
-        return Ok((ours, theirs));
+    let folder = pipe_folder()?;
+    let empty = UNICODE_STRING::default();
+    let mut attributes = nt::ObjectAttributes {
+        length: std::mem::size_of::<nt::ObjectAttributes>() as u32,
+        root_directory: folder,
+        object_name: &empty,
+        attributes: 0,
+        security_descriptor: std::ptr::null(),
+        security_quality_of_service: std::ptr::null(),
+    };
+    let mut status = IO_STATUS_BLOCK::default();
+    // 50 ms, relative (CreateNamedPipeW's default wait).
+    let timeout: i64 = -50 * 10_000;
+    let mut ours = HANDLE::default();
+    // SAFETY: every pointer handed over lives across the call; the handle is owned below.
+    let made = unsafe {
+        nt::NtCreateNamedPipeFile(
+            &mut ours,
+            nt::SYNCHRONIZE
+                | if ours_readable {
+                    GENERIC_READ.0
+                } else {
+                    GENERIC_WRITE.0
+                },
+            &attributes,
+            &mut status,
+            if ours_readable {
+                nt::FILE_SHARE_WRITE
+            } else {
+                nt::FILE_SHARE_READ
+            },
+            nt::FILE_CREATE,
+            0,
+            0,
+            0,
+            0,
+            1,
+            CAPACITY,
+            CAPACITY,
+            &timeout,
+        )
+    };
+    if made.0 < 0 {
+        return Err(nt::refused(made));
     }
+    // SAFETY: the handle the call just made, owned once.
+    let ours = unsafe { OwnedHandle::from_raw_handle(ours.0) };
+    attributes.root_directory = HANDLE(ours.as_raw_handle());
+    attributes.attributes = nt::OBJ_INHERIT;
+    let mut theirs = HANDLE::default();
+    // SAFETY: every pointer handed over lives across the call; the handle is owned below.
+    let opened = unsafe {
+        nt::NtOpenFile(
+            &mut theirs,
+            nt::SYNCHRONIZE
+                | if ours_readable {
+                    GENERIC_WRITE.0 | FILE_READ_ATTRIBUTES.0
+                } else {
+                    GENERIC_READ.0
+                },
+            &attributes,
+            &mut status,
+            0,
+            nt::FILE_NON_DIRECTORY_FILE | nt::FILE_SYNCHRONOUS_IO_NONALERT,
+        )
+    };
+    if opened.0 < 0 {
+        return Err(nt::refused(opened));
+    }
+    // SAFETY: the handle the call just opened, owned once.
+    let theirs = unsafe { OwnedHandle::from_raw_handle(theirs.0) };
+    Ok((ours, theirs))
 }
 
 /// NUL as `Popen._get_devnull` opens it, once for the whole start (`os.open(os.devnull, os.O_RDWR)`): for reading and
