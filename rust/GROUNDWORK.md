@@ -6590,3 +6590,119 @@ Audit lines added (AUDIT-v0628.md): none - nothing of car-adv or car-engine diff
 
 1. reset_message's last test: a plain-function replacement of `state.record_moved` reaching car-adv's faults (above).
 2. rows (the surfaces readers world), 3. steer_send, 4. fleet, 5. capability_pairs, 6. manual_switch after proxy5c.
+
+## Seat proxy5f3: steer_send, rows' readers, and proxy5i's survived I3 (branch `car-v0627-proxy5f3`, 2026-11-30)
+
+From `6041230b6` (proxy5f2, GREEN 112). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); rows 18 of 19.
+
+### Step 1: test_advanced_steer_send GREEN (`abdf64507`)
+
+* **Seat page's seam taken as Integration 15 has it** (int15 already merged car-v0627-page): car-adv `asked.rs`, its
+  line in lib.rs, the `control.steer.latest_status` hunk of control/steer.rs and the `control.sendnow.wake` hunk of
+  sendnow.rs (beside proxy4b's `install_wake`, as int15 resolved it), advserve `ops_page.rs` and its three lines in
+  main.rs (the surfaces call inside `ops_page::asking`), advproxy `page_seams.py`, and the table rows of control.steer
+  and control.sendnow (control.sendnow's forwards now `SendNow` - proxy5f's - and `wake` - page's). Copied text for
+  text, so the integration merges them as one change; two edits of mine on top, below.
+* **car-adv control/steer.rs**: `request` asks the test's patched `latest_status` with None where car-adv names no Codex
+  home (`codex_home(runtime)` is now taken lazily; without an asker the raise is as before: `home?`). The lane's default
+  home (`<profile>\.codex`) is refused by the proxy's guards (p4b2_home, `_not_this_pcs`), and every SteerCase test
+  patches latest_status: the asker (proxy5f3_steer `_patched_seam`) hands the patch the reference's own
+  `inuse.home(runtime.paths)` - a path computed on the test's side and handed only to the test's function - or says its
+  raise. **The integration**: this hunk differs from int15's page hunk in three lines - take proxy5f3's.
+* **page_seams.py's last line** is `SEAMS.setdefault("patched", _seam)` (was `=`): page_seams -> worlds -> proxy5f3_steer
+  -> page_seams is an import cycle, and page's assignment ran after mine and dropped my wrapper.
+* **steer_send's code is car-adv's with an asked world** (refused.rs BARE -> ASKED, worlds.rs one arm; advserve
+  `ops_proxy5f3.rs steer_world`, advproxy `proxy5f3_steer.py` seam `p5f3_steer`): status, started, holders, app_holds
+  and the write are the reference's lookups at the time of the ask (`code._status or latest_status`, ...,
+  `code._steer or ipc.steer_turn`); the home `code._home or inuse.home(paths)`, handed only to what the test patched;
+  **a look not patched is refused** (None, not held, NO_PIPE) - no Codex history, Restart Manager, backend or IPC pipe of
+  this PC is reached (ops_proxy5f3's own test holds the source free of them). The write runs inside core's guard, as
+  usagestop's `guarded`: the guard's answer is the gate (`Given`) the test's `steer_turn` enters by number (worlds.rs
+  `with_gate`, now `pub(crate)`).
+* `code.steer_waiting(view, guard)` (test_cores_guard_refusing...): advserve `p5f3 code.steer_waiting` asks the
+  runtime's code at P8 (`tick(view)`) and runs its errand with a ProxyView of the test's view and the test's guard,
+  entered and left by number (seam `p5f3_guard`). `runtime.arming.sweep(core_view)` (a `MagicMock()`, which `_arg` took
+  for a policy): car-adv's `Arming::sweep` over the test's view (`p5f3 arming.sweep`, ArmingProxy.sweep in runtime.py).
+  `engine.steer.outcome` forwarded (`p5f3 steer.outcome`).
+* **A state method replaced on the class with a function** (`patch.object(type(runtime.state), "claim_steer", lambda
+  state, steer_id: False)`): StateProxy gets `claim_steer` as a class attribute (runtime.py), each request names a
+  replaced one (`state_replaced`, pipe.py one line, proxy5f3_steer `with_replaced`), advserve `ops_proxy5f3::Replaced`
+  installs a car-adv `asked` asker for that request, and **car-adv engine/steer.rs** asks `state.claim_steer` before its
+  own claim (a test seam; the product installs no asker). Only `claim_steer` is in REPLACEABLE; the same pattern
+  carries any other (reset_message's `record_moved`, proxy5f2's step 1 of "Not done").
+* **Two requests at once** (RequestTests' two-runtime race, a `threading.Barrier` inside the patched latest_status):
+  the pipe held one lock for a whole request, so the second thread waited while the first one's world answer waited for
+  it - deadlock until the barrier's 30 s broke both. `proxy5f3_floor.py` (pipe.py: `self.floor` for `self.lock` in
+  `request`, `answering(...)` around an answer): while the innermost request's thread answers a **world** ask, another
+  thread's request may start and is nested there - advserve already handles a request read while it waits as nested
+  (wire.rs) - and an answer is written only when its request is the innermost again, so every line keeps advserve's
+  stack order. Every other ask kind stays one at a time, as before. On car-adv the bounds then decide, as the reference's
+  insert transaction does: one done, one being_sent.
+* `ledger.py --run`: steer_send GREEN, tests 30, calls `{"arming": 122, "gate": 18, "object": 18, "op": 25, "open":
+  31, "p5f3": 11, "runtime": 262, "state": 403}`. Rows for engine.steer (forwards outcome), state.schema and state.steers
+  (THROUGH), HANDED_NAMES `registry.problems` (the reference's, as table.py's registry note says) and
+  `state.steers.SteerRefused`.
+
+### Step 2: test_advanced_rows 18 of 19 (`090357acf`)
+
+* **car-adv surfaces.rs** (test seams): `listed` asks `surfaces._listed` first, and `kinds` reads a `Reader` - car-adv's
+  `LocalSource` of `codex_home`, or, where the test replaced the reference's `surfaces._source`, the test's reader asked
+  by number for `taken(thread, kinds)` and its `home` (the `_KINDS` key); `kind_of` takes the Reader. advproxy
+  `proxy5f3_rows.py` answers through the `patched` seam (`_listed(runtime, None)` as the reference's rows calls it for
+  status; `_source(runtime)` once per rows). KindTests' status test passes.
+* CompactingTests.test_once_compacted_and_continued_it_is_not still differs: compact_continue is BARE here; seat
+  proxy5a made its asked world (car-v0627-proxy5a ops_proxy5a.rs `run_world`, ASKED in its refused.rs). Not copied (a
+  second world beside proxy5a's would collide): **the integration should run rows after merging both**; RUN_WAITS says so.
+
+### Step 3: proxy5i's survived I3 traced - a gap of the reference's test file, not of the forwarder
+
+* I3 (opentarget.rs: `idle < 60 * minutes` removed) left test_advanced_open_target GREEN on proxy5i. The equivalent
+  mutation of the **reference** (engine/opentarget.py line 209, `idle < 60 * minutes` removed; restored after) leaves
+  the file 21 of 21 OK on the reference lane too: the forwarder hides nothing.
+* Why (a trace in the reference's `look`, scratchpad `car-v0627-proxy5f3-i3trace.out`): the test that should hold it is
+  RuleTests.test_only_while_the_pc_has_been_idle_for_the_minutes_chosen. Its first step (idle 4 min, under the default
+  5) is `waiting()` - three ticks with the conversation ambiguous - during which P8's `tick` defers: no candidate yet,
+  so `look` never runs and the idle rule is never compared. The first `look` is at its next step, idle None (refused by
+  `idle is None`), and the last step opens at idle 4 min with 2 minutes chosen (4 >= 2). No step of the file reaches
+  `look` with a candidate and an idle time under the minutes, on either lane.
+* Nothing to fix in the forwarder; the rule is held by no test. A diff case of car-adv's `OpenTarget` against the
+  reference's (idle under / at / over the minutes, None) would hold it - it needs proxy5i's open world
+  (ops_proxy5i.rs `open_world`), so it is the integration's or a later seat's, beside proxy5i's files.
+
+### Mutation checks (scratchpad `car-v0627-proxy5f3-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 engine/steer.rs: a turn begun after the steer was asked is steered -> steer_send NOT GREEN (LaterTurnTests)
+* M2 engine/steer.rs: a steer waits for ever (EXPIRES ignored) -> steer_send NOT GREEN (test_a_steer_waits_two_minutes_at_most)
+* M3 control/steer.rs: a request where no turn runs is taken -> steer_send NOT GREEN (RequestTests)
+* M4 engine/steer.rs: a class-replaced claim_steer never asked -> steer_send NOT GREEN (test_a_steer_another_errand_claimed_is_not_written)
+* M5 surfaces.rs: a patched `surfaces._listed` never asked -> rows' KindTests status test error (rows is not GREEN, so its test is judged)
+* M6 ops_proxy5f3.rs: the write's gate always permitted, core's guard not its answer -> steer_send NOT GREEN
+* M7 engine/steer.rs: NO_CLIENT read as app_refused -> steer_send NOT GREEN (PipeTests, the refusals)
+* M8 proxy5f3_floor.py: a world ask never leaves the floor open -> steer_send NOT GREEN: the two-runtime race test fails
+  (run again alone on the clean debug build: the runner's M8 ran on M7's binary, M8 being Python only)
+* 8 of 8 caught; baselines green before (steer_send GREEN, the status test passing); every source restored byte for byte
+  (git status clean), advserve's debug build rebuilt (rc=0).
+
+### For later seats
+
+* A module function a test patches that car-adv calls inside a surfaces call: answer it in proxy5f3_steer's
+  `_patched_seam` (or a module it calls, as proxy5f3_rows) by its dotted name; car-adv asks `crate::asked::ask(name,
+  args)` where it calls it.
+* A state method a test replaces on the class with a function: add it to proxy5f3_steer.REPLACEABLE and a
+  `_proxy5f3_<name>` class attribute in runtime.py, and ask `state.<name>` in car-adv where it calls it.
+* Threads in a test that each call the product: the floor lets them through while one waits in a world answer; a wait in
+  any other ask kind still holds the others (proxy5f3_floor.py says why).
+* Seams the product never sets: car-adv `asked` asks in control/steer.rs (latest_status, seat page's), engine/steer.rs
+  (`state.claim_steer`), surfaces.rs (`surfaces._listed`, `surfaces._source`, `surfaces._source.taken`).
+* Edges kept out, not in a GREEN file: in the asked SteerWorld a look's raise reads as its refusal (None / not held),
+  where the reference's `_refusal` raise leaves the steer requested for the next tick (car-adv's SteerWorld looks return
+  no Result); `inuse.home` raising is the same case.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+(the gates and the re-diff are being run: see the next commit)
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds
+engine/steer.py, control/steer.py and surfaces.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv
+differed from the reference here; I3 is a test gap, not odd reference behaviour.

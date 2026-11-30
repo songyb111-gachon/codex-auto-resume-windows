@@ -66,7 +66,11 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py",
+         # proxy5f3: steer_send (its code, the request, its rows) and the surfaces readers rows patches
+         "advanced/src/codex_auto_resume_advanced/engine/steer.py",
+         "advanced/src/codex_auto_resume_advanced/control/steer.py",
+         "advanced/src/codex_auto_resume_advanced/surfaces.py"]
 
 
 def main(argv=None) -> int:
