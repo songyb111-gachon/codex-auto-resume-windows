@@ -159,7 +159,7 @@ class Pipe:
                 if called:
                     fields = dict(fields, called=called)
                 fields = __import__(__package__ + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
-                fields = __import__(__package__ + ".proxy5f3_steer", fromlist=["x"]).with_replaced(fields)   # proxy5f3
+                fields = __import__(__package__ + ".proxy5f3_state", fromlist=["x"]).with_replaced(fields)   # proxy5f3
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
             finally:

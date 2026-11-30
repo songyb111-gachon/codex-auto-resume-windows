@@ -17,7 +17,7 @@
                  surfaces' private readers are proxy5f3_rows'; and `state.<method>` is the test's replacement of that
                  state method on the class (REPLACEABLE), called on the runtime's state.
 
-A request names the state methods a test replaced on the class (`state_replaced`, `with_replaced`), so car-adv asks
+A request names the state methods a test replaced on the class (`state_replaced`, proxy5f3_state.py), so car-adv asks
 them while it runs (advserve ops_proxy5f3.rs `Replaced`). `runtime.arming.sweep(core_view)` is car-adv's over the test's
 view, asked by its id.
 """
@@ -26,8 +26,8 @@ from __future__ import annotations
 import importlib
 import sys
 
-from . import page_seams, worlds
 from .pipe import PIPE, plain
+from .proxy5f3_state import REPLACEABLE, replacement
 
 STEER = "codex_auto_resume_advanced.engine.steer"
 IPC = "codex_auto_resume_advanced.codex.ipc"
@@ -35,6 +35,17 @@ IPC = "codex_auto_resume_advanced.codex.ipc"
 
 def _engine():
     return importlib.import_module(STEER)
+
+
+def _worlds():
+    from . import worlds
+    return worlds
+
+
+def _set(code, name):
+    """What the test set on the RustCode (worlds.py `_set`): nothing is imported here at load, so pipe.py, worlds.py and
+    page_seams.py may each load this module first."""
+    return code.__dict__.get(name) if code is not None else None
 
 
 def _own(function, module, name) -> bool:
@@ -45,7 +56,7 @@ def _own(function, module, name) -> bool:
 
 def _home(runtime, code):
     """`code._home or inuse.home(paths)`: the reference's `_codex_home`, for a patched look only."""
-    found = worlds._set(code, "_home")
+    found = _set(code, "_home")
     if found is not None:
         return found
     return importlib.import_module("codex_auto_resume_advanced.codex.inuse").home(runtime.paths)
@@ -53,18 +64,18 @@ def _home(runtime, code):
 
 def _looked(runtime, code, attribute, name):
     """The look the reference makes, `code.<attribute> or engine.steer.<name>`, or None where it is its own."""
-    found = worlds._set(code, attribute) or getattr(_engine(), name)
+    found = _set(code, attribute) or getattr(_engine(), name)
     return None if _own(found, STEER, name) else found
 
 
 def _steer_look(runtime, capability, code, name, *args):
     if name == "steer":
         thread, words, client, gate = args
-        act = worlds._set(code, "_steer") or _engine().ipc.steer_turn
+        act = _set(code, "_steer") or _engine().ipc.steer_turn
         if _own(act, IPC, "steer_turn"):
             # the reference's own write would open this PC's Codex app pipe: refused as a pipe that is not there
             return plain(sys.modules[IPC].Stop.NO_PIPE)
-        return plain(act(thread, words, message=client, gate=worlds._gate(runtime, gate)))
+        return plain(act(thread, words, message=client, gate=_worlds()._gate(runtime, gate)))
     (thread,) = args
     if name == "app_holds":
         look = _looked(runtime, code, "_app_holds", "held_by_app")
@@ -95,31 +106,16 @@ def _guard(runtime, capability, code, number, method):
     return None
 
 
-# The state methods car-adv asks a test's class-level replacement of (car-adv engine/steer.rs).
-REPLACEABLE = ("claim_steer",)
-
-
-def _replacement(name):
-    """The test's replacement of `name` on the state's forwarder class, else None (runtime.py's own is not one)."""
-    from . import runtime as forwarders
-    found = vars(forwarders.StateProxy).get(name)
-    own = getattr(forwarders, "_proxy5f3_" + name, None)
-    return None if found is None or found is own else found
-
-
-def with_replaced(fields: dict) -> dict:
-    """The request's fields, with `state_replaced` while a test replaced one of REPLACEABLE on the class."""
-    if "codex_auto_resume_advanced.state" not in sys.modules:
-        return fields
-    named = [name for name in REPLACEABLE if _replacement(name) is not None]
-    return dict(fields, state_replaced=named) if named else fields
-
-
 def sweep(arming, core_view):
     """`Arming.sweep(core_view)`, car-adv's over the test's view."""
     runtime = arming._runtime
     PIPE.request(runtime._session, "p5f3", method="arming.sweep", args=[runtime._view_id(core_view)])
     return None
+
+
+def _page():
+    from . import page_seams
+    return page_seams
 
 
 def _patched_seam(runtime, capability, code, dotted, args):
@@ -131,7 +127,7 @@ def _patched_seam(runtime, capability, code, dotted, args):
     if found is not None:
         return found
     if dotted.startswith("state.") and dotted[len("state."):] in REPLACEABLE:
-        replaced = _replacement(dotted[len("state."):])
+        replaced = replacement(dotted[len("state."):])
         if replaced is None:
             return {"patched": False}
         try:
@@ -139,12 +135,12 @@ def _patched_seam(runtime, capability, code, dotted, args):
         except Exception as error:                   # noqa: BLE001 - the reference's errand meets the raise
             return {"patched": True, "raised": type(error).__name__}
     if (dotted == "control.steer.latest_status" and arguments and arguments[0] is None
-            and page_seams._patched(dotted) is not None):
+            and _page()._patched(dotted) is not None):
         try:
             arguments[0] = importlib.import_module("codex_auto_resume_advanced.codex.inuse").home(runtime.paths)
         except Exception as error:                   # noqa: BLE001 - the reference raises before the patch is called
             return {"patched": True, "raised": type(error).__name__}
-    return page_seams._seam(runtime, capability, code, dotted, arguments)
+    return _page()._seam(runtime, capability, code, dotted, arguments)
 
 
 def outcome(word):
@@ -174,5 +170,5 @@ def method(code, name):
     return steer_waiting
 
 
-SEAMS = {"p5f3_steer": _steer_look, "p5f3_guard": _guard}
-worlds.SEAMS["patched"] = _patched_seam
+# "patched" too: worlds.py registers these as it loads, and page_seams.py's own `_seam` only where none is there yet
+SEAMS = {"p5f3_steer": _steer_look, "p5f3_guard": _guard, "patched": _patched_seam}
