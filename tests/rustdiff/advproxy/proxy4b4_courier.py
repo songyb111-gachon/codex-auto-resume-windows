@@ -49,6 +49,11 @@ class _Asker:
     def answer(self, line):
         if line["name"] == "connect":
             return self._connect(line)
+        if line["name"] == "hostname":
+            # smtplib's `socket.getfqdn()`, asked when car-adv's session names this PC: after the 220, as smtplib's
+            # `__init__` asks it (seat proxy5b3; asked before the call, it was timed by the test and not by the time in all)
+            import socket
+            return {"hostname": socket.getfqdn()}
         if line["name"] == "check":
             try:
                 _module("http").checked_url(line["url"])
@@ -240,11 +245,10 @@ def mail(settings, event, text, *, smtp=None) -> str:
     (`smtp=`) drives smtplib's objects, which car-adv's SMTP session is not: the reference's own mail."""
     if smtp is not None:
         return _reference("channels", "mail")(settings, event, text, smtp=smtp)
-    import socket
     import ssl
     made = _module("http").context()
     return _call("channels.mail", settings, str(event), text, whole=_module("channels").MAIL_SECONDS,
-                 plain=not isinstance(made, ssl.SSLContext), hostname=socket.getfqdn())
+                 plain=not isinstance(made, ssl.SSLContext))
 
 
 # ------------------------------------------------------------------ courier.launch, asked (the world car-adv's starts ask)

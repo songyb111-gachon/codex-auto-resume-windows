@@ -207,6 +207,23 @@ pub struct Service {
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     /// `page()`: the web view in the process's language (`page.render(CATALOGS.catalog(locale), locale)`).
     pub page: Arc<dyn Fn() -> Result<Vec<u8>, ()> + Send + Sync>,
+    /// **Test seam** (seat proxy5b4): what a test patched of the reference module, asked where a request reads it.
+    /// None in the product: the module's own DEADLINE, `client_of` and constant-time comparison.
+    pub replaced: Option<Arc<dyn Replaced>>,
+}
+
+/// **Test seam** (seat proxy5b4; the product sets none): the reference module's names as a test patched them, read
+/// where `Handler` reads them - each None where the test left it as it is.
+pub trait Replaced: Send + Sync {
+    /// `DEADLINE` as the module holds it when a connection is set up (`threading.Timer(DEADLINE, ...)`).
+    fn deadline(&self) -> Option<f64>;
+    /// `client_of(address)` as the test replaced it (`patch.object(api, "client_of", ...)`).
+    fn client_of(&self, address: &str) -> Option<String>;
+    /// `host_allowed(header, port, lan)` as the test replaced it; `Err` where its replacement raised (the request is
+    /// then left unanswered, as `socketserver` leaves a handler's raise).
+    fn host_allowed(&self, header: &str, port: i64, lan: bool) -> Option<Result<bool, ()>>;
+    /// `hmac.compare_digest(given, token)` as the test replaced it (a spy that notes what it compared).
+    fn compare(&self, given: &[u8], token: &[u8]) -> Option<bool>;
 }
 
 impl Service {
@@ -621,7 +638,11 @@ fn handle(
     }
     let head = command == "HEAD";
     let done = |answer: Answer| Some((answer, version_0_9, head));
-    let client = client_of(peer);
+    let client = service
+        .replaced
+        .as_ref()
+        .and_then(|replaced| replaced.client_of(peer))
+        .unwrap_or_else(|| client_of(peer));
     if gate.closed(&client) {
         return done(refuse(
             503,
@@ -634,7 +655,17 @@ fn handle(
         .filter(|(name, _)| name.eq_ignore_ascii_case("Host"))
         .map(|(_, value)| value.as_str())
         .collect();
-    if hosts.len() != 1 || !host_allowed(hosts[0], service.port, service.lan) {
+    let allowed = hosts.len() == 1
+        && match service
+            .replaced
+            .as_ref()
+            .and_then(|replaced| replaced.host_allowed(hosts[0], service.port, service.lan))
+        {
+            Some(Ok(allowed)) => allowed,
+            Some(Err(())) => return None,
+            None => host_allowed(hosts[0], service.port, service.lan),
+        };
+    if !allowed {
         return done(refuse(421, "misdirected", Vec::new()));
     }
     let Some(route) = route_of(&path) else {
@@ -665,7 +696,11 @@ fn handle(
     let given = header_get(&headers, "Authorization").unwrap_or("");
     let token = service.token();
     let authorized = match (&token, given.strip_prefix("Bearer ")) {
-        (Some(token), Some(offered)) => same(offered.as_bytes(), token.as_bytes()),
+        (Some(token), Some(offered)) => service
+            .replaced
+            .as_ref()
+            .and_then(|replaced| replaced.compare(offered.as_bytes(), token.as_bytes()))
+            .unwrap_or_else(|| same(offered.as_bytes(), token.as_bytes())),
         _ => false,
     };
     if !authorized {
@@ -774,11 +809,15 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
     let _ = stream.set_read_timeout(limit);
     let _ = stream.set_write_timeout(limit);
     let (cancel, cancelled) = mpsc::channel::<()>();
+    let deadline = service
+        .replaced
+        .as_ref()
+        .and_then(|replaced| replaced.deadline())
+        .filter(|seconds| seconds.is_finite() && *seconds >= 0.0)
+        .map_or(Duration::from_secs(DEADLINE), Duration::from_secs_f64);
     if let Ok(watched) = stream.try_clone() {
         std::thread::spawn(move || {
-            if cancelled.recv_timeout(Duration::from_secs(DEADLINE))
-                == Err(mpsc::RecvTimeoutError::Timeout)
-            {
+            if cancelled.recv_timeout(deadline) == Err(mpsc::RecvTimeoutError::Timeout) {
                 let _ = watched.shutdown(Shutdown::Both);
             }
         });
@@ -899,7 +938,6 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
         service.port = bound;
     }
     listener.set_nonblocking(true)?;
-    let lan = service.lan;
     let gate = Arc::new(Gate::new(service.clock.clone()));
     let service = Arc::new(service);
     let stop = Arc::new(AtomicBool::new(false));
@@ -915,11 +953,17 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
                         let _ = stream.shutdown(Shutdown::Write);
                         continue;
                     }
-                    let (service, gate, slots) = (service.clone(), gate.clone(), slots.clone());
-                    car_machine::stack::spawn_deep(move || {
+                    let (service, gate, held) = (service.clone(), gate.clone(), slots.clone());
+                    // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep
+                    // stack, as every thread that can hold a parsed document; a request no thread could be had for
+                    // frees its slot
+                    let started = car_machine::stack::try_spawn_deep("local-api-request", move || {
                         serve_one(&service, &gate, stream);
-                        slots.fetch_sub(1, Ordering::SeqCst);
+                        held.fetch_sub(1, Ordering::SeqCst);
                     });
+                    if started.is_err() {
+                        slots.fetch_sub(1, Ordering::SeqCst);
+                    }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_millis(20));
@@ -930,7 +974,12 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
     })?;
     Ok(Running {
         port: bound,
-        addresses: if lan { lan_addresses() } else { Vec::new() },
+        // the reference's `start`: the addresses where it binds every network (its `lan`), whatever the service says
+        addresses: if bind == EVERYWHERE {
+            lan_addresses()
+        } else {
+            Vec::new()
+        },
         stop,
         thread: Some(thread),
     })

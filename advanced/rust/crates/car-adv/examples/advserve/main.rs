@@ -31,6 +31,10 @@ mod ops_proxy4b4;
 mod ops_proxy5a;
 mod ops_proxy5a2;
 mod ops_proxy5a3;
+mod ops_proxy5b;
+mod ops_proxy5b2;
+mod ops_proxy5b3;
+mod ops_proxy5b4;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -212,6 +216,8 @@ fn main() {
     // seat proxy5a: asks made on car-adv's own threads (the headless follower's) go through this one
     wire::mark_main();
     ops_proxy5a::install();
+    // seat proxy5b4: car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
+    ops_proxy5b4::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -301,6 +307,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 ops_proxy4a::forget(id);
                 ops_proxy5a::forget(id);
                 ops_proxy5a2::forget(id);
+                ops_proxy5b3::forget(id);
+                ops_proxy5b4::forget(id);
             }
             Ok(Value::Null)
         }
@@ -428,6 +436,12 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5a" => ops_proxy5a::call(line),
         "p5a2" => ops_proxy5a2::call(line),
         "p5a3" => ops_proxy5a3::call(line),
+        // seat proxy5b: the asked Secrets backend, the courier's card and keep (ops_proxy5b.rs)
+        "p5b" => ops_proxy5b::call(line),
+        // seat proxy5b2: the Resident a test makes itself, engine/remote.py's rules (ops_proxy5b3.rs)
+        "p5b3" => ops_proxy5b3::call(line),
+        // seat proxy5b4: the Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
+        "p5b4" => ops_proxy5b4::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -728,7 +742,21 @@ fn runtime_call(
     let errands =
         |found: Result<Option<car_adv::runtime::tick::Errands>, car_adv::runtime::Raise>| {
             Ok::<Value, Fault>(match found? {
-                Some(errands) => session.keep(Held::Errand(Box::new(errands)), "errands"),
+                Some(errands) => {
+                    // `_Errands.errands`' capabilities, which a test reads (seat proxy5b4)
+                    let ids = Value::Array(
+                        errands
+                            .capabilities()
+                            .iter()
+                            .map(|each| text(each))
+                            .collect(),
+                    );
+                    let mut kept = session.keep(Held::Errand(Box::new(errands)), "errands");
+                    if let Value::Object(map) = &mut kept {
+                        map.insert(Str::new("errands"), ids);
+                    }
+                    kept
+                }
                 None => object([("defer", Value::Bool(true))]),
             })
         };
@@ -893,6 +921,23 @@ fn runtime_call(
                     )
                 }) {
                     return found.map(|said| said_reply(session, said));
+                }
+                // seat proxy5b2: the resident's P8 / P22 as a test calls them on the code (`code.tick({})`)
+                if let Some(point @ ("tick" | "resident")) = word(&method) {
+                    let view = ProxyView {
+                        session: session.id,
+                        id: field(line, "view").clone(),
+                    };
+                    let found = with_view(field(line, "view").clone(), || {
+                        if point == "tick" {
+                            code.tick(&view)
+                        } else {
+                            code.resident(&view)
+                        }
+                    });
+                    return found
+                        .map(|said| said_reply(session, said))
+                        .map_err(|raised| Fault::class(&raised.class));
                 }
                 // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
                 if word(&method) == Some("holds") {

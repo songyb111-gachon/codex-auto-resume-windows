@@ -25,8 +25,11 @@ def wanted_module(name: str) -> bool:
 
 
 def patch(module) -> None:
-    """Replace the forwarded names of `module` (table.py), once."""
+    """Replace the forwarded names of `module` (table.py), once. The first module of the package starts advserve
+    (`Pipe.warm`, seat proxy5b3), so no test's clock runs while it starts."""
     from . import table
+    from .pipe import PIPE
+    PIPE.warm()
     dotted = module.__name__[len(PACKAGE) + 1:] if module.__name__ != PACKAGE else ""
     row = table.MODULES.get(dotted)
     if row is None or not row.forwards or getattr(module, "__advproxy__", False):

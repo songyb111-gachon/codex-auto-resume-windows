@@ -92,7 +92,9 @@ impl crate::courier::main::World for SystemWorld {
         Box::new(crate::courier::channels::smtp::TcpWire::new(
             car_platform::network::fqdn(),
             None,
-            u64::try_from(crate::courier::channels::MAIL_SECONDS).unwrap_or(0),
+            std::time::Duration::from_secs(
+                u64::try_from(crate::courier::channels::MAIL_SECONDS).unwrap_or(0),
+            ),
         ))
     }
 
@@ -140,6 +142,8 @@ impl crate::courier::main::World for SystemWorld {
                         .collect();
                     crate::courier::page::render(&catalog, &Value::from(locale.as_str()))
                 }),
+                // the product replaces nothing (a test seam, seat proxy5b4)
+                replaced: None,
             };
             crate::courier::api::start_on(service, crate::courier::api::bind_address(lan), port)
                 .map(|running| Box::new(running) as Box<dyn crate::courier::resident::Served>)

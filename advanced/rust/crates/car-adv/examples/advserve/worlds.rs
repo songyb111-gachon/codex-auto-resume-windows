@@ -528,6 +528,15 @@ pub fn make(
             paths.clone(),
             feed_launch(session, &definition.id),
         )),
+        // seat proxy5b2: the resident's mutex and start asked of the test (`code._running`, `code._launch`)
+        "push_notices" => return Some(crate::ops_proxy5b3::push(paths, session, &definition.id)),
+        "local_api" | "telegram_remote" => {
+            return Some(crate::ops_proxy5b3::resident(
+                paths,
+                session,
+                &definition.id,
+            ));
+        }
         // seat proxy4a: every hand of window_anchor asked of the test (worlds_proxy4a.rs)
         "window_anchor" => Box::new(crate::worlds_proxy4a::anchor_world(
             paths,

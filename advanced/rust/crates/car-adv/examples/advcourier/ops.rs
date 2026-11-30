@@ -138,7 +138,9 @@ pub fn run(op: &str, args: &[Value]) -> Out {
         "channels.send" => channels_send(args),
         "channels.drain" => channels_drain(args),
         "channels.pair" => channels_pair(args),
+        "channels.mail_timed" => crate::mailtime::mail_timed(args),
         "api.serve" => api_serve(args),
+        "api.addresses" => api_addresses(args),
         _ => Err(Failure::new("UnknownOp")),
     }
 }
@@ -825,6 +827,7 @@ pub fn api_serve(args: &[Value]) -> Out {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         }),
         page: Arc::new(move || Ok(page.clone())),
+        replaced: None,
     };
     let mut running =
         api::start_on(service, api::LOOPBACK, 0).map_err(|_| Failure::new("OSError"))?;
@@ -858,6 +861,40 @@ pub fn api_serve(args: &[Value]) -> Out {
         ("answers", Value::Array(answers)),
         ("asked", Value::Array(asked)),
     ]))
+}
+
+/// [home, now, states, the service's lan] -> the addresses `start(runtime, 0, False, service=Service(..., lan))` records
+/// (seat proxy5b4): the LAN addresses where it binds every network alone - its own `lan`, not the service's.
+pub fn api_addresses(args: &[Value]) -> Out {
+    let probe = Arc::new(probe(arg(args, 0)?, float(arg(args, 1)?)?, arg(args, 2)?)?);
+    let clock = probe.clock.clone();
+    let service = api::Service {
+        runtime: probe.clone() as car_adv::courier::main::SharedRuntime,
+        port: 0,
+        lan: matches!(arg(args, 3)?, Value::Bool(true)),
+        layer: Arc::new(FakeLayer::new(Vec::new())),
+        backend: Arc::new(Memory::default()) as Arc<dyn Backend>,
+        clock: Arc::new(move || {
+            *clock
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        }),
+        page: Arc::new(|| Err(())),
+        replaced: None,
+    };
+    let mut running =
+        api::start_on(service, api::bind_address(false), 0).map_err(|_| Failure::new("OSError"))?;
+    let found = Value::Array(
+        running
+            .addresses
+            .iter()
+            .map(|each| Value::from(each.as_str()))
+            .collect(),
+    );
+    use car_adv::courier::resident::Served as _;
+    running.close();
+    probe.state.close();
+    Ok(found)
 }
 
 /// The answer as text (latin-1), its Date header's value replaced and the port written as `{port}`.

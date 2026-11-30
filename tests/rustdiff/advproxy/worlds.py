@@ -66,6 +66,9 @@ class RustCode:
             return made(self)
         if name.startswith("_"):
             return None
+        if name in self.POINTS.get(self.capability, {}):
+            # a hook a test calls on the code itself, car-adv's (seat proxy5b2: the resident's tick)
+            return self.POINTS[self.capability][name].__get__(self)
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
         if name in self.OWN.get(self.capability, ()):
@@ -83,6 +86,8 @@ class RustCode:
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    # {capability: {name: function(code, *arguments)}} the seats' own hooks of a code (proxy5b3_resident.py)
+    POINTS = {}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
@@ -555,3 +560,4 @@ RustCode.SAID.update(_proxy5a3.SAID)
 # seat proxy5a3: reset_message's class `_session` a test patches (test_advanced_reset_message's MessageCase, which
 # test_advanced_chat_pause runs) is the session its world opens, as reset_credit's is
 SESSION_CLASSES.setdefault("reset_message", "ResetMessage")
+from . import proxy5b3_resident as _proxy5b3  # noqa: E402,F401 - seat proxy5b2's: the resident's hands (p5b3_*)

@@ -79,7 +79,7 @@ pub(crate) fn paths_for(home: &str) -> Result<Paths, Fault> {
 }
 
 /// A home no state can ever be made in: a folder under this program's own file, which cannot be created.
-fn nowhere() -> String {
+pub(crate) fn nowhere() -> String {
     std::env::current_exe()
         .unwrap_or_else(|_| PathBuf::from("advserve.exe"))
         .join("standin")

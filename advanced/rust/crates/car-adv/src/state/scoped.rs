@@ -243,6 +243,13 @@ impl<'a> Scoped<'a> {
     }
 
     pub fn journal_times(&self, other: &Value, word: &Value, since: &Value) -> Result<Vec<Value>> {
+        // seat proxy5b2: the test's own `journal_times` (a Resident bound to a scope of its own, engine/remote.py)
+        if let Some(standin) = self.standin() {
+            return standin::items(standin.call(
+                "journal_times",
+                vec![other.clone(), word.clone(), since.clone()],
+            )?);
+        }
         self.state.journal_times(other, word, since)
     }
 

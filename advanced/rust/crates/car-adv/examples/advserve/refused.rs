@@ -66,6 +66,14 @@ pub const ASKED: &[&str] = &[
     // seat proxy5a3: the chat channel's session asked of the test (worlds.rs `open_of`: the code's `channel._open`, else
     // the reference's default over the guarded `inuse.backend` - never an engine outside the run)
     "codex_chat",
+    // seat proxy5b2: the resident's mutex and start asked - the code's `_running` / `_launch` the test set, else car-adv's
+    // mutex probe of the test's home and `launch::start`, which asks the test's patch of courier.launch.start and else
+    // starts nothing (ops_proxy5b3.rs `resident`)
+    "local_api",
+    "telegram_remote",
+    // seat proxy5b2: whether recovery is paused and the courier's start asked - the code's `_paused` / `_launch` the test
+    // set, else car-adv's read of the test's home and `launch::start_due` (proxy4b4's world: nothing started unpatched)
+    "push_notices",
 ];
 
 /// The codes made here with hands that refuse.
@@ -125,18 +133,6 @@ pub const WITHHELD: &[(&str, &str)] = &[
     (
         "power_after_tasks",
         "the Codex home in use and its turns (supervise::codex_home)",
-    ),
-    (
-        "push_notices",
-        "the courier process (courier::launch::start_due)",
-    ),
-    (
-        "local_api",
-        "the courier's server process (courier::launch::start)",
-    ),
-    (
-        "telegram_remote",
-        "the courier's server process (courier::launch::start)",
     ),
 ];
 

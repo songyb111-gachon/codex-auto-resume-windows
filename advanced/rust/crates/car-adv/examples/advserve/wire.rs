@@ -128,11 +128,17 @@ fn on_main() -> bool {
         .is_none_or(|main| *main == std::thread::current().id())
 }
 
-/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`). Any other thread
-/// (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the pipe
-/// itself, as before - its caller is not using it.
+/// A thread of car-adv's that runs beside the pipe's own: the headless follower's (`car-headless`); seat proxy5b4: the
+/// loopback API's request threads (`local-api-request`, courier::api - each asks the test's layer, Secrets and clock)
+/// and the resident's Telegram poll (`telegram`, courier::resident - a test's poller started and watched). Any other
+/// thread (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the
+/// pipe itself, as before - its caller is not using it.
 fn beside() -> bool {
-    !on_main() && std::thread::current().name() == Some("car-headless")
+    !on_main()
+        && matches!(
+            std::thread::current().name(),
+            Some("car-headless" | "local-api-request" | "telegram")
+        )
 }
 
 /// On the main thread: every ask a thread of car-adv's queued, asked now, in order, each answer handed back.

@@ -221,6 +221,21 @@ pub trait World {
     fn lock(&self, paths: &Paths, serve: bool) -> Result<Box<dyn std::any::Any>, &'static str>;
     /// `config.Paths(home)`.
     fn paths(&self, home: &str) -> Result<Paths, ()>;
+    /// Test seam (the product's world answers None): a test's replacement of `work`, run in its place under the mutex.
+    fn replaced_work(&self, _paths: &Paths, _found: &Found) -> Option<Result<i32, ()>> {
+        None
+    }
+    /// `--serve`'s `rounds` seam (a test's; the product's world answers None: the resident runs until nothing is
+    /// wanted).
+    fn rounds(&self) -> Option<usize> {
+        None
+    }
+    /// `--serve`'s sleep between its checks: `Err` where it raised (a test's seam; the product's world sleeps, which
+    /// cannot fail) - the reference's raise out of `serve`, which `main` answers EXIT_REFUSED.
+    fn serve_sleep(&self, seconds: f64) -> Result<(), ()> {
+        self.sleep(seconds);
+        Ok(())
+    }
 }
 
 /// `check()`: every part a round can need is linked into this program; nothing is read or written.
@@ -244,8 +259,11 @@ pub fn main_with(argv: &[String], world: &dyn World) -> i32 {
         Err("mutex_busy") => return EXIT_BUSY,
         Err(_) => return EXIT_REFUSED,
     };
-    let done =
-        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work(&paths, &found, world)));
+    let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        world
+            .replaced_work(&paths, &found)
+            .unwrap_or_else(|| work(&paths, &found, world))
+    }));
     drop(lock);
     match done {
         Ok(Ok(code)) => code,
@@ -259,14 +277,14 @@ pub fn work(paths: &Paths, found: &Found, world: &dyn World) -> Result<i32, ()> 
     use crate::vocabulary::ArmingState;
     let runtime = world.runtime(paths)?;
     if found.mode == "serve" {
-        let sleep = |seconds: f64| world.sleep(seconds);
-        return Ok(crate::courier::resident::serve(
+        let sleep = |seconds: f64| world.serve_sleep(seconds);
+        return crate::courier::resident::serve(
             runtime,
             world.server(),
             world.poller(),
             &sleep,
-            None,
-        ));
+            world.rounds(),
+        );
     }
     let states = runtime.states()?;
     let has_push = runtime.registry().get(PUSH).is_some();

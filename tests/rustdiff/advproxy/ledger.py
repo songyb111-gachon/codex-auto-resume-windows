@@ -269,6 +269,28 @@ GREEN = {
     "test_advanced_prompt_mode.py": "proxy5a3 (prompt_queue's `watched_due(view)` on the code car-adv's)",
     "test_advanced_long_lines.py": "proxy5a3 (a patched ImageChannel.send wraps car-adv's picture channel's send)",
     "test_advanced_records_order.py": "proxy5a3 (runtime.state's in-flight reads replaced on the instance: asked of the test, car-adv's Faults::replaced)",
+    # proxy5b: the flake traced - a port difference (the timer's shutdown waited for the read in progress), fixed in
+    # car-adv's smtp::TcpWire (a deadline the stream keeps); 10 of 10 ledger runs green after
+    "test_advanced_courier_mail_tls_time.py": "proxy5b (car-adv's mail over the asked wire, the time in all the stream's own deadline from the call's start)",
+    # proxy5b: the asked Secrets backend
+    "test_advanced_courier_card.py": "proxy5b (control.courier and courier.keep car-adv's over the asked Secrets backend; start, run and the code asked)",
+    "test_advanced_courier_channels.py": "proxy5b (courier.channels lines/send/test/drain/pair, outbox and courier.main car-adv's: the asked Secrets, the asked opener, the smtplib stand-in asked at the session's level - car-adv's smtp::replaced)",
+    "test_advanced_courier_process.py": "proxy5b (courier.main and parse car-adv's over an asked World - the mutex, work as the test patched it; launch's spawn, argv and bootstrap are the Python bootstrap's, the reference's by the brief)",
+    "test_advanced_courier_start.py": "proxy5b (courier.main --check and parse car-adv's; the real command is the Python bootstrap's, run with -I)",
+    # proxy5b2 (bundled 3.14.10; network_off on a run-private copy of it, INSTALLED - proxy5b3)
+    "test_advanced_remote_setup_floor.py": "proxy5b2 (engine.remote's rules and a Resident the test made, car-adv's: its scope the test's own object, asked by name; running/launch asked)",
+    "test_advanced_two_residents.py": "proxy5b2 (the runtime's local_api and telegram_remote ASKED: code._running/_launch asked, code.tick car-adv's; pair_state car-adv's card)",
+    "test_advanced_remote_structure.py": "proxy5b2 (control.remote's pending, metrics, pause, cancel car-adv's over core's layer asked back)",
+    "test_advanced_push_events.py": "proxy5b2 (the runtime's push_notices ASKED: code._paused/_launch asked; event_of, picked, bit car-adv's)",
+    "test_advanced_keep_on_default.py": "proxy5b2 (the arming through RequireCase, car-adv's; courier.api and courier.telegram read for two constants alone, ROUTES and COMMANDS - data)",
+    "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the bundled runtime's run-private copy whose ._pth names the lane's folders, INSTALLED - proxy5b3: its child finds the edition by PYTHONPATH)",
+    # proxy5b3 (bundled 3.14.10)
+    "test_advanced_resident.py": "proxy5b3 (courier.resident's serve and Roles car-adv's: the test's server asked, none handed car-adv's own on 127.0.0.1 alone - roles.server an api.Running view; courier.main --serve under the resident's mutex of the test's side, server= and rounds; INSTALLED for its child)",
+    # proxy5b4 (bundled 3.14.10)
+    "test_advanced_telegram.py": "proxy5b4 (courier.telegram's Poller, parse, readable, updates and run car-adv's: Secrets, opener, layer, clock and stop asked on the test's thread; a test's poller in car-adv's Roles started, stopped and watched on the test's side through the pump; registry.problems the reference's, as proxy2 left it)",
+    "test_advanced_local_api.py": "proxy5b4 (courier.api's server car-adv's on 127.0.0.1: every request car-adv's, its Service's layer, Secrets, clock, page and the module's DEADLINE, client_of, host_allowed and hmac.compare_digest asked from car-adv's request threads, answered by the pump; Gate, the pure rules and page.render car-adv's)",
+    "test_advanced_local_api_lan.py": "proxy5b4 (a server told it is open to the network, car-adv's on 127.0.0.1; a start for every network binds nothing - the test's Server and Running stand-ins handed car-adv's bind_address)",
+    "test_advanced_credentials.py": "proxy5b4 (credentials.Secrets car-adv's over the test's registry and backend by target; WindowsCredentials car-platform's credman rules over the test's advapi32 stand-in - credman::Through, a seam the product never makes)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -304,13 +326,6 @@ RUN_WAITS = {
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
-    "test_advanced_courier_mail_tls_time.py": ("S7.3b", "proxy4b4: car-adv's mail over the asked wire; its STARTTLS-cut "
-                                               "test fails on the Rust lane in about one ledger run of three (bundled "
-                                               "3.14.10, the lane guard; 4 of 4 pass alone on the installed Python) - "
-                                               "a flake not yet traced, so not GREEN"),
-    "test_advanced_network_off.py": ("S7.3b", "GREEN on --reference-python system (proxy4b4: car-adv's courier starts ask "
-                                     "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
-                                     "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
     # proxy5a3: the asked codex_chat channel world it waited for is in this branch; codex.conversation's Conversation
     # is proxy5d's (car-v0627-proxy5d 33a1900ea), so the file is proved where both meet
@@ -367,6 +382,10 @@ RUN_WAITS = {
     "test_advanced_page_standard.py": ("S6.2a (D18)", "both tests fail alike on both lanes: the v0.6.26 test reads "
                                        "build/codex-auto-resume-mcp.exe, which make_gui.ps1 no longer builds (S6.2a: "
                                        "car-bin's Rust launcher, D18) - the tree's change, not the proxy's"),
+    # proxy5b2's --run (bundled 3.14.10): passes on both lanes with no call to advserve
+    "test_advanced_courier_stream_headers.py": ("retired", "tests courier.http.stream, whose only caller is "
+                                                "courier.pythonorg (D8: retired with the Python picker): car-adv has "
+                                                "no stream, both lanes run the reference's (calls {})"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -400,6 +419,35 @@ def page_file(name: str) -> bool:
     under the GUI lock - tests/rustdiff/rediff_page.py runs them; `run` leaves them out unless named."""
     path = ROOT / "advanced" / "tests" / name
     return path.is_file() and "pagecase" in path.read_text(encoding="utf-8", errors="replace")
+# Files whose test starts a child `sys.executable -c ...` that finds the edition by PYTHONPATH (seat proxy5b2): the
+# embeddable runtime ignores PYTHONPATH (its ._pth), so on it the child fails on both lanes - the runtime, not the
+# product (the product's children carry their import roots as arguments, launch.BOOTSTRAP). Seat proxy5b3: both lanes
+# of these run on a run-private copy of the reference's own runtime (`_pth_runtime`, made in the run's scratch folder),
+# whose ._pth names the lane's folders as well - the bundled 3.14.10 still, what every other GREEN file runs on, where
+# proxy5b2 took an installed twin of the same minor version (`py -3.14`, 3.14.7 here). An installed reference
+# (`--reference-python system` or a path) honours PYTHONPATH and runs these as it is.
+INSTALLED = {
+    "test_advanced_network_off.py": "its first test's child imports the edition through PYTHONPATH",
+    "test_advanced_resident.py": "NothingWhileOffTests' second test's child imports the edition through PYTHONPATH",
+}
+
+
+def _pth_runtime(scratch: Path, folders) -> str | None:
+    """None when the reference's runtime honours PYTHONPATH; else the python.exe of a copy of its folder in `scratch`
+    whose python3XX._pth adds `folders` (absolute) after its own lines: what PYTHONPATH gives an installed interpreter.
+    The copy goes with the run's scratch folder; the runtime's own folder is not touched."""
+    exe = refpython.interpreter()
+    if not refpython.ignores_environment(exe):
+        return None
+    import shutil
+    copy = Path(scratch) / "runtime-pth"
+    shutil.copytree(exe.parent, copy)
+    for pth in copy.glob("python*._pth"):
+        lines = pth.read_text(encoding="utf-8").splitlines()
+        lines += [str(Path(each).resolve()) for each in folders]
+        pth.write_text("".join(each + "\n" for each in lines), encoding="utf-8")
+    return str(copy / "python.exe")
+
 
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
 # imported by name is its own rule, not yet forwarded. ALL-CAPS names are constants and always data.
@@ -421,6 +469,9 @@ HANDED_NAMES = {
     # proxy5a2: the reference's goal record and its raise; markerfree's factory of the forwarded class
     "codex.goals": {"Goal", "GoalsUnavailable"},
     "engine.markerfree": {"make"},
+    # proxy5b: the class a test's Secrets raises, which car-adv's asked backend says back
+    "credentials": {"SecretError"},
+    "courier.keep": {"NotSaved"},
 }
 
 
@@ -553,8 +604,11 @@ def _lane(files, proxied: bool, scratch: Path, debug: bool):
     folders = [ROOT, ROOT / "src", ROOT / "advanced" / "src", ROOT / "tests"]
     # a test lane, not a reference: advanced/tests bring tests/no_real_codex.py (test_parts' worker installs it) and their
     # own stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this one file)
+    # PYTHONPATH's folders, absolute, in a run-private runtime's ._pth (seat proxy5b3, INSTALLED)
+    which = _pth_runtime(scratch / ("pth-rust" if proxied else "pth-python"),
+                         [ROOT / "src", ROOT / "advanced" / "src"]) if any(each in INSTALLED for each in files) else None
     subprocess.run(refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "advanced/tests", "--report",
-                                            str(report), *files, paths=folders, guard=False),
+                                            str(report), *files, paths=folders, guard=False, which=which),
                    cwd=str(ROOT), env=environment, creationflags=NO_WINDOW, capture_output=True)
     outcomes = json.loads(report.read_text(encoding="utf-8")) if report.is_file() else {}
     calls = {}

@@ -691,10 +691,27 @@ impl Poller {
 
 /// `run(runtime, stop, ...)`: read the bot until `stop` is set.
 pub fn run(mut poller: Poller, stop: &Stop) {
-    while !stop.is_set() {
-        let wait = poller.once(Some(stop)).unwrap_or(AFTER_FAILURE);
-        if wait > 0.0 {
-            stop.wait(wait);
+    run_with(
+        &mut || poller.once(Some(stop)).map_err(|_| ()),
+        &|| stop.is_set(),
+        &|seconds| {
+            stop.wait(seconds);
+        },
+    );
+}
+
+/// `run`'s loop over its three parts: one read (`poller.once(stop)`, `Err` its raise), whether `stop` is set and
+/// `stop.wait(seconds)`. **Test seam** (seat proxy5b4): a harness hands the parts of a test's own poller and stop
+/// (`patch.object(telegram, "Poller", ...)`, a `threading.Event`); `run` is this over car-adv's own.
+pub fn run_with(
+    once: &mut dyn FnMut() -> Result<f64, ()>,
+    stopped: &dyn Fn() -> bool,
+    wait: &dyn Fn(f64),
+) {
+    while !stopped() {
+        let wait_for = once().unwrap_or(AFTER_FAILURE);
+        if wait_for > 0.0 {
+            wait(wait_for);
         }
     }
 }
