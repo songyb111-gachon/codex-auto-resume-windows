@@ -33,6 +33,15 @@ RUST_CORE = ["test_cli.CliTests.test_run_once_without_engine_fails_closed", "tes
 GUI_LOCK = ROOT.parent / "plans" / "proof" / "gui_lock.sh"
 
 
+def git_bash():
+    """Git's bash.exe from PATH (never System32's, which is WSL's and cannot read a C:/ path), or None."""
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        found = Path(folder) / "bash.exe"
+        if folder and "system32" not in folder.lower() and found.is_file():
+            return str(found)
+    return None
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--reference", metavar="TAG", default=BASE)
@@ -55,8 +64,9 @@ def main(argv=None) -> int:
                                stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         rust = dict(environment, CODEX_AR_CORE="rust", PYTHONPATH=os.pathsep.join(("src", "tests")))
         command = [sys.executable, "-X", "utf8", "-m", "unittest", *RUST_CORE]
-        if GUI_LOCK.is_file():
-            command = ["bash", str(GUI_LOCK), *command]
+        bash = git_bash()
+        if GUI_LOCK.is_file() and bash is not None:
+            command = [bash, GUI_LOCK.as_posix(), *command]
         core = subprocess.run(command, cwd=ROOT, env=rust, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
     print("rediff against %s: diffs %s, rust core %s" % (tag, "OK" if diffs == 0 else "FAILED",
                                                         "OK" if core == 0 else "FAILED"))
