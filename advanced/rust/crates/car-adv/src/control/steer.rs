@@ -117,8 +117,25 @@ pub fn request(runtime: &Runtime, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::QueueFull, runtime));
     }
-    let home = codex_home(runtime)?;
-    if latest_status(&home, &thread).as_deref() != Some(RUNNING) {
+    let home = codex_home(runtime);
+    // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
+    // Where car-adv names no Codex home here (the advanced proxy refuses a default one), the patch is asked with None
+    // and the asker hands it the reference's own `inuse.home(runtime.paths)`, or says its raise (seat proxy5f3);
+    // car-adv reads no home then. Without an asker, as before: no home is the reference's raise.
+    let running = match crate::asked::ask(
+        "control.steer.latest_status",
+        &[home.as_deref().map_or(Value::Null, text), thread.clone()],
+    ) {
+        Some(Ok(found)) => pyval::eq(&found, &text(RUNNING)),
+        Some(Err(class)) => {
+            return Err(crate::state::Error::python(
+                super::resets::class_of(&class),
+                "the test's latest_status raised",
+            ));
+        }
+        None => latest_status(&home?, &thread).as_deref() == Some(RUNNING),
+    };
+    if !running {
         return Ok(refused_here(Refusal::NoTurnRunning, runtime));
     }
     let bounds = Value::Array(vec![int(DAY as i64), int(PER_DAY), int(PER_CONVERSATION)]);

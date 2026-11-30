@@ -199,6 +199,8 @@ GREEN = {
     "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
     "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
+    # proxy5f3
+    "test_advanced_steer_send.py": "proxy5f3 (steer_send car-adv's, its looks and write asked of the test: ops_proxy5f3.rs, proxy5f3_steer.py; control.steer's patched latest_status asked with the reference's home; a class-replaced claim_steer asked; two bridge requests at once nested on the pipe's floor: proxy5f3_floor.py)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -317,7 +319,9 @@ NO_CODE = {
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
 # imported by name is its own rule, not yet forwarded. ALL-CAPS names are constants and always data.
 HANDED_NAMES = {
-    "registry": {"CapabilityDef", "Ceilings", "Option", "Registry", "RegistryError"},
+    # proxy5f3: `problems` stays the reference's (table.py's registry note: it judges definitions car-adv's closed types
+    # cannot hold)
+    "registry": {"CapabilityDef", "Ceilings", "Option", "Registry", "RegistryError", "problems"},
     "arming": set(),
     "policy": {"Policy"},
     "statement": {"Catalogs"},
@@ -334,6 +338,8 @@ HANDED_NAMES = {
     "courier.keep": {"NotSaved"},
     # proxy5f: the class a test patches a hook of (car-adv's reset_credit asks the patch: hooked.rs)
     "engine.credits": {"ResetCredit"},
+    # proxy5f3: the class car-adv's steer refusal is raised as (runtime.py)
+    "state.steers": {"SteerRefused"},
 }
 
 

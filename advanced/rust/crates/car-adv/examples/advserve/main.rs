@@ -21,6 +21,7 @@ mod hooked;
 #[path = "../advprobe/ops_arming.rs"]
 #[allow(dead_code)]
 mod ops_arming;
+mod ops_page;
 mod ops_proxy3;
 mod ops_proxy4a;
 mod ops_proxy4b;
@@ -30,6 +31,7 @@ mod ops_proxy4b4;
 mod ops_proxy5b;
 mod ops_proxy5b2;
 mod ops_proxy5f;
+mod ops_proxy5f3;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -219,6 +221,7 @@ pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
     let _current = ops_proxy4b::Current::enter(line);
     let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
+    let _replaced = ops_proxy5f3::Replaced::enter(line); // seat proxy5f3: a state method a test replaced
     build_of(line);
     hooked::set(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
@@ -416,6 +419,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5b" => ops_proxy5b::call(line),
         // seat proxy5f: a shipped code's hook a test calls on the code (ops_proxy5f.rs)
         "p5f" => ops_proxy5f::call(line),
+        // seat proxy5f3: steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
+        "p5f3" => ops_proxy5f3::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -436,6 +441,7 @@ fn ops(op: &str, args: &[Value]) -> Result<Value, Fault> {
         "arming" => ops_arming::run(op, args)?,
         "credits" => ops_proxy3::run(op, args)?,
         "proxy4a" => ops_proxy4a::op(op, args)?,
+        "page" => ops_page::run(op, args)?,
         _ => return Err(Fault::class("UnknownOp")),
     })
 }
@@ -781,36 +787,40 @@ fn runtime_call(
                     })
                 };
             let map = |found: Map| Ok(object([("value", Value::Object(found))]));
-            shared.enter(|runtime| match word(&part).unwrap_or_default() {
-                "answer" => {
-                    let name = c.need(Some(1), "name")?;
-                    let Some(name) = word(&name).and_then(car_policy::plug::Surface::parse) else {
-                        return Ok(object([("defer", Value::Bool(true))]));
-                    };
-                    answer(surfaces::answer(runtime, name, &c.opt(Some(2), "facts")))
-                }
-                "bridge" => answer(surfaces::bridge(
-                    runtime,
-                    &c.opt(Some(1), "command"),
-                    &c.opt(Some(2), "argument"),
-                )),
-                "mcp" => answer(surfaces::mcp(runtime, &c.opt(Some(1), "facts"))),
-                "badge" => map(surfaces::badge(runtime)),
-                "status" => map(surfaces::status(runtime)?),
-                "meter_view" => map(surfaces::meter_view(runtime)?),
-                "notice_view" => map(surfaces::notice_view(runtime)),
-                "update_view" => map(surfaces::update_view(runtime)),
-                "account_view" => map(surfaces::account_view(runtime)),
-                "autoswitch_view" => map(surfaces::autoswitch_view(runtime)),
-                "diagnostics" => map(surfaces::diagnostics(runtime)),
-                "feed_view" => map(surfaces::feed_view(runtime)),
-                "fleet_view" => map(surfaces::fleet_view(runtime)),
-                "rows" => map(surfaces::rows(runtime)),
-                "runs" => Ok(object([("value", Value::Array(surfaces::runs(runtime)))])),
-                other => Err(Fault::new(
-                    "AttributeError",
-                    &format!("surfaces has no {other}"),
-                )),
+            // seat page: a module function the test patched is asked of it while car-adv answers (ops_page.rs)
+            ops_page::asking(session.id, || {
+                shared.enter(|runtime| match word(&part).unwrap_or_default() {
+                    "answer" => {
+                        let name = c.need(Some(1), "name")?;
+                        let Some(name) = word(&name).and_then(car_policy::plug::Surface::parse)
+                        else {
+                            return Ok(object([("defer", Value::Bool(true))]));
+                        };
+                        answer(surfaces::answer(runtime, name, &c.opt(Some(2), "facts")))
+                    }
+                    "bridge" => answer(surfaces::bridge(
+                        runtime,
+                        &c.opt(Some(1), "command"),
+                        &c.opt(Some(2), "argument"),
+                    )),
+                    "mcp" => answer(surfaces::mcp(runtime, &c.opt(Some(1), "facts"))),
+                    "badge" => map(surfaces::badge(runtime)),
+                    "status" => map(surfaces::status(runtime)?),
+                    "meter_view" => map(surfaces::meter_view(runtime)?),
+                    "notice_view" => map(surfaces::notice_view(runtime)),
+                    "update_view" => map(surfaces::update_view(runtime)),
+                    "account_view" => map(surfaces::account_view(runtime)),
+                    "autoswitch_view" => map(surfaces::autoswitch_view(runtime)),
+                    "diagnostics" => map(surfaces::diagnostics(runtime)),
+                    "feed_view" => map(surfaces::feed_view(runtime)),
+                    "fleet_view" => map(surfaces::fleet_view(runtime)),
+                    "rows" => map(surfaces::rows(runtime)),
+                    "runs" => Ok(object([("value", Value::Array(surfaces::runs(runtime)))])),
+                    other => Err(Fault::new(
+                        "AttributeError",
+                        &format!("surfaces has no {other}"),
+                    )),
+                })
             })
         }
         "fault" => {

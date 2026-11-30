@@ -39,7 +39,7 @@ thread_local! {
     static GATES: RefCell<Vec<*mut (dyn Gate + 'static)>> = const { RefCell::new(Vec::new()) };
 }
 
-fn with_gate<R>(gate: &mut dyn Gate, body: impl FnOnce(i64) -> R) -> R {
+pub(crate) fn with_gate<R>(gate: &mut dyn Gate, body: impl FnOnce(i64) -> R) -> R {
     let pointer: *mut (dyn Gate + '_) = gate;
     // SAFETY: the pointer is used only by `gate_call`, from a request read while `body` waits for its answer - inside
     // this call, where `gate` is borrowed - and it is taken off the stack before this returns.
@@ -510,6 +510,14 @@ pub fn make(
             let (open, running) = queue_world(session, &definition.id);
             return Some(car_adv::engine::promptqueue::make_with(
                 paths, open, running,
+            ));
+        }
+        // seat proxy5f3: steer_send's looks and its one write asked of the test (ops_proxy5f3.rs)
+        "steer_send" => {
+            return Some(crate::ops_proxy5f3::steer_code(
+                paths,
+                session,
+                &definition.id,
             ));
         }
         "reset_credit" => {

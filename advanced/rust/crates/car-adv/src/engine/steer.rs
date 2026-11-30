@@ -147,7 +147,15 @@ impl Look {
             return settle(scoped, &steer_id, SteerState::Refused, Some(reason));
         }
         scoped.handle().table_writing().map_err(|_| ())?;
-        if !scoped.state.claim_steer(&steer_id).map_err(|_| ())? {
+        // A test's replacement of the reference's `AdvancedState.claim_steer` answers first (crate::asked; never in
+        // the product): its truth, or its raise.
+        let claimed = match crate::asked::ask("state.claim_steer", std::slice::from_ref(&steer_id))
+        {
+            Some(Ok(found)) => car_machine::pyval::truthy(&found),
+            Some(Err(_)) => return Err(()),
+            None => scoped.state.claim_steer(&steer_id).map_err(|_| ())?,
+        };
+        if !claimed {
             return Ok(());
         }
         let said = (self.world.steer)(

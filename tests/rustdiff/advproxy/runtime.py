@@ -995,3 +995,17 @@ def _proxy5f_keepon():
 
 Runtime._send_again = lambda self, record, states: _proxy5f_keepon().send_again(self, record, states)
 ArmingProxy.resender = lambda self, record, states: _proxy5f_keepon().resender(self, record, states)
+
+
+def _proxy5f3_steer():
+    """Seat proxy5f3: steer_send through the advanced proxy (proxy5f3_steer.py)."""
+    return __import__(__package__ + ".proxy5f3_steer", fromlist=["x"])
+
+
+def _proxy5f3_claim_steer(self, steer_id):
+    """`AdvancedState.claim_steer`, car-adv's: a class attribute, so a test can patch it on the class (proxy5f3)."""
+    return self._call("claim_steer", steer_id)
+
+
+StateProxy.claim_steer = _proxy5f3_claim_steer
+ArmingProxy.sweep = lambda self, core_view: _proxy5f3_steer().sweep(self, core_view)

@@ -26,6 +26,7 @@ MODULES = {
     "window_anchor": "engine.anchor",
     # seat proxy4a2: keep_going's looks are empty_response's (car-adv's LookWorld), through its own module
     "keep_going": "engine.keepgoing",
+    "steer_send": "engine.steer",   # seat proxy5f3 (proxy5f3_steer.py)
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
@@ -51,6 +52,9 @@ class RustCode:
             return None
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
+        steered = __import__(__package__ + ".proxy5f3_steer", fromlist=["x"]).method(self, name)   # seat proxy5f3
+        if steered is not None:
+            return steered
         hooked = __import__(__package__ + ".proxy5f_codes", fromlist=["x"]).hook(self, name)   # seat proxy5f
         if hooked is not None:
             return hooked
@@ -472,3 +476,5 @@ from .proxy5f_codes import SEAMS as _PROXY5F_SEAMS  # noqa: E402 - seat proxy5f'
 SEAMS.update(_PROXY5F_SEAMS)
 from .proxy5f_keepon import SEAMS as _PROXY5F2_SEAMS  # noqa: E402 - seat proxy5f2's: a replaced _send_again asked
 SEAMS.update(_PROXY5F2_SEAMS)
+from .proxy5f3_steer import SEAMS as _PROXY5F3_SEAMS  # noqa: E402 - seat proxy5f3's: steer_send's world asked
+SEAMS.update(_PROXY5F3_SEAMS)

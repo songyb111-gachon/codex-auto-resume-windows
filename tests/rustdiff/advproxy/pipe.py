@@ -100,6 +100,8 @@ class Pipe:
         self.lock, self.process, self.next_session, self.next_id, self.depth = threading.RLock(), None, 0, 0, 0
         self.sessions = weakref.WeakValueDictionary()
         self.gone = []
+        # seat proxy5f3: who may write and read now (proxy5f3_floor.py) - a second thread nests while a world ask waits
+        self.floor = __import__(__package__ + ".proxy5f3_floor", fromlist=["x"]).Floor()
         # Every call made, by its kind: what the ledger reads to tell a file that reached car-adv from one that did not
         # (CODEX_AR_ADVPROXY_COUNT names a file each process appends its counts to as it ends).
         self.counts = {}
@@ -137,7 +139,7 @@ class Pipe:
 
     def request(self, session: int, call: str, **fields):
         """`call` for `session`: its value, or the reference's own raise."""
-        with self.lock:
+        with self.floor.request():
             self.depth += 1
             try:
                 if self.depth == 1 and self.gone:
@@ -157,6 +159,7 @@ class Pipe:
                 if called:
                     fields = dict(fields, called=called)
                 fields = __import__(__package__ + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
+                fields = __import__(__package__ + ".proxy5f3_steer", fromlist=["x"]).with_replaced(fields)   # proxy5f3
                 self.write(dict(fields, id=self.next_id, call=call, session=session))
                 reply = self.pump()
             finally:
@@ -176,7 +179,8 @@ class Pipe:
             try:
                 if owner is None:
                     raise RuntimeError("no such session")
-                answer = {"answer": owner.answer(line)}
+                with self.floor.answering(line.get("ask") == "world"):
+                    answer = {"answer": owner.answer(line)}
             except BaseException as error:     # noqa: BLE001 - every raise is the test's answer, said by class
                 answer = raised_answer(error)
             self.write(answer)

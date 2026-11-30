@@ -55,6 +55,9 @@ pub const ASKED: &[&str] = &[
     // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
+    // seat proxy5f3: steer_send's looks and its write asked of the test - an unpatched one refuses (no Codex home, no
+    // Restart Manager, no backend, no pipe of this PC: ops_proxy5f3.rs, advproxy proxy5f3_steer.py)
+    "steer_send",
 ];
 
 /// The codes made here with hands that refuse.
@@ -81,7 +84,6 @@ pub const BARE: &[&str] = &[
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",
-    "steer_send",
     "open_to_send",
     "codex_chat",
     "local_api_actions",
