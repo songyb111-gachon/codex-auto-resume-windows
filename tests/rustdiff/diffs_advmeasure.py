@@ -225,6 +225,11 @@ class MeasureProbeDiff(Compare):
         cases.append(run_case("M2b", {"replies": {"thread/goal/get": goals[0], "thread/queue/list": queues[0]}},
                               timing={"m2b_queue": 2.5, "m2b_poll": 0.7}, thread=THREAD))
         cases += self.m2b_identity()
+        # The audit's F22 (seat fixb): a set that does not leave the goal active queues nothing.
+        for after_set in ({"goal": {"status": "paused"}}, {"goal": None}, {}, RAISES[0]):
+            cases.append(run_case("M2b", {"replies": {"thread/goal/get": [goals[0], after_set, goals[0]],
+                                                      "thread/queue/list": queues[0]}},
+                                  timing={"m2b_queue": 3.0, "m2b_poll": 1.0}))
         self.held(cases)
 
     @staticmethod

@@ -737,6 +737,19 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
             ])),
         )?;
         let set_active = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
+        let active = |found: &Option<String>| Value::Bool(found.as_deref() == Some("active"));
+        // The audit's F22 (seat fixb): nothing is queued where the set did not leave the goal active - as the recovery
+        // does (goal.py's send adds only after the goal reads back ACTIVE); the reference queued the turn anyway.
+        if set_active.as_deref() != Some("active") {
+            return blocked(
+                "the goal did not read back active after it was set, so no turn was queued; check the throwaway conversation's goal in the Codex app, then run m2b again",
+                observed(vec![
+                    ("goal_found", Value::Bool(true)),
+                    ("goal_was_active", active(&before)),
+                    ("goal_set_active", Value::Bool(false)),
+                ]),
+            );
+        }
         let added = session.call(
             "thread/queue/add",
             Some(object(vec![
@@ -756,7 +769,6 @@ fn m2b(ctx: &mut Context<'_>) -> Res<Found> {
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);
         // F21: the goal that reads active after is the one that was there before (never a replaced one).
         let same_goal = identity.is_some() && goal_identity(ctx) == identity;
-        let active = |found: &Option<String>| Value::Bool(found.as_deref() == Some("active"));
         blocked(
             "watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict",
             observed(vec![
@@ -1558,6 +1570,21 @@ mod audit_m2b_tests {
         assert_eq!(seen(&observed, "goal_set_active"), Some(true));
         assert_eq!(seen(&observed, "queued_turn_taken"), Some(true));
         assert_eq!(seen(&observed, "goal_active_after"), Some(false));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn f22_nothing_is_queued_where_the_set_left_the_goal_paused() {
+        let folder = scratch("paused");
+        let home = folder.join("home");
+        set_goal(&home, "goal-one", "paused");
+        let (observed, calls) = measure(&folder, Some(home), vec!["paused", "paused", "paused"], None);
+        assert!(
+            !calls.iter().any(|method| method == "thread/queue/add"),
+            "no turn queued: {calls:?}"
+        );
+        assert_eq!(seen(&observed, "goal_set_active"), Some(false));
+        assert_eq!(seen(&observed, "queue_add_accepted"), None);
         let _ = std::fs::remove_dir_all(&folder);
     }
 
