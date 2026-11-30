@@ -26,10 +26,21 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_POPEN = subprocess.Popen
+
+
+def _lane_popen():
+    """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
+    subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
+    taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
+    return (taken() if callable(taken) else None) or _POPEN
+
+
 ROOT = Path(__file__).resolve().parents[2]
 FLOAT_TAG = "$float"
 MODULES = ("codex_auto_resume.ui.popup.words", "codex_auto_resume.ui.popup.model", "codex_auto_resume.ui.words",
@@ -87,7 +98,7 @@ class Pipe:
         environment.update({name: self.home for name in HOMES})
         # Never this PC's Codex: an engine discovery under the proxy finds no codex.exe to start.
         environment["CODEX_AUTO_RESUME_CODEX_EXE"] = str(Path(self.home) / "no-codex" / "codex.exe")
-        self.process = subprocess.Popen([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, env=environment, creationflags=NO_WINDOW)
         atexit.register(self.stop)
 

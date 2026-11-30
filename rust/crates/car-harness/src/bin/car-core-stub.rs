@@ -6,6 +6,10 @@
 //! The installation it answers for is the repository the shim runs from: `CODEX_AR_PROJECT_ROOT`, else the folder
 //! three above this program (`rust/target/release/car-core-stub.exe`), where `.codex-plugin/plugin.json` gives the
 //! version and `src/` the package.
+//!
+//! It runs on a registry of its own (seat corefix): the test that starts it stands in for `winreg` in Python, which
+//! this program cannot see, so before anything else HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE are private hives
+//! (car-platform `registry::private_for_this_process`), and it refuses to run where they cannot be made.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -32,8 +36,43 @@ fn main() {
     // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's
     // installed Codex engine or app. SAFETY: the first statement of main, before any thread exists.
     unsafe { std::env::set_var("CAR_NO_REAL_ENGINE", "1") };
+    // The real-registry guard (seat corefix): the test that started this program stands in for `winreg` in Python,
+    // which this program cannot see, so its registry is a private one (car-platform `registry::private_for_this_process`):
+    // the folder the shim names, else one of this program's own under %TEMP% (its older hives swept first).
+    if std::env::var_os(car_platform::registry::NO_REAL_REGISTRY)
+        .is_none_or(|value| value.is_empty())
+    {
+        let folder = std::env::temp_dir().join("car-core-stub-registry");
+        sweep(&folder);
+        // SAFETY: still the first statements of main, before any thread exists.
+        unsafe { std::env::set_var(car_platform::registry::NO_REAL_REGISTRY, &folder) };
+    }
+    if let Err(reason) = car_platform::registry::private_for_this_process() {
+        eprintln!("car-core-stub: {reason}; nothing is run, as the real registry would be next");
+        std::process::exit(3);
+    }
     // A thread with the stack for a deeply nested document (car_machine::stack).
     car_machine::stack::run_deep(run);
+}
+
+/// The hives an earlier run of this program left in `folder` an hour ago or more (one still loaded cannot be removed,
+/// and is left).
+fn sweep(folder: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let hour = std::time::Duration::from_secs(3600);
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|found| found.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age >= hour);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 fn run() {

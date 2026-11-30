@@ -21,6 +21,17 @@ S7.2a3 (owner Q3 (c)): every `codex_auto_resume_advanced.*` module passes the sa
 advanced proxy (tests/rustdiff/advproxy/, loaded by path as `rustdiff_advproxy`) replaces the names its table forwards
 to car-adv's `advserve`; a module the table does not forward is the reference's own.
 
+Seat corefix: what the stub and the proxies start is the lane's, never the product's. Their own process start is
+`subprocess.Popen` as subprocess loads (`lane_popen()`, before any test runs), so a test that patches `subprocess.Popen` to
+refuse, count or stand in for the product's starts (wiregolden's ProcessRefused) patches the product's alone, as on the
+Python lane where the entry point, the engine and the popup are calls, not processes. And the stub runs on a machine
+of its own (`stub_environment`): a test's stand-ins for `winreg`, the toast, the shortcuts and the default homes are
+Python patches the Rust core cannot see, so where they would reach this PC the stub is given a private registry
+(car-platform `registry::private_for_this_process`), a refusing toast (car-platform `pwsh::NO_REAL_TOAST`, each
+refusal handed to tests/no_real_toast.py, which fails the test as it does on the Python lane), the Desktop's IPC
+refused, and scratch folders for the Codex home, the product's home, the roaming AppData and the Desktop, wherever
+the test has not named its own.
+
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
 finder (no test starts the product that way today). Self-contained: stdlib only, nothing else of rustdiff,
@@ -30,8 +41,8 @@ from __future__ import annotations
 
 import importlib.abc
 import os
+import re
 from pathlib import Path
-import subprocess
 import sys
 
 VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
@@ -52,7 +63,25 @@ PLAN = ("codex_auto_resume.ui.tray.motion", "codex_auto_resume.ui.popup.motion",
         "codex_auto_resume.ui.popup.fonts", "codex_auto_resume.ui.popup.theme", "codex_auto_resume.ui.popup.layers", "codex_auto_resume.ui.popup.gdiplus", "codex_auto_resume.ui.tray.tipcard",
         "codex_auto_resume.ui.popup.menuwindow", "codex_auto_resume.ui.tray.tipplan", "codex_auto_resume.ui.popup.menuplan")
 STDIN_ARGUMENT = "-"
-NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+NO_WINDOW = 0x08000000                  # subprocess.CREATE_NO_WINDOW, without importing subprocess here
+# The lane's own process start (seat corefix), taken as subprocess loads - before any test can patch it - as
+# advproxy/pipe.py takes its own: the stub's and the proxies' servers are started with it, so a test's patch of
+# subprocess.Popen is the product's alone. This file imports no subprocess itself (tests/test_no_real_toast.py holds
+# that a run imports nothing the toast guard guards before it is imported): the finder below records Popen as
+# subprocess's own import runs, and install() takes it where subprocess is already loaded.
+_LANE = {"popen": None}
+
+
+def lane_popen():
+    """subprocess.Popen as subprocess loaded (or as install() found it)."""
+    if _LANE["popen"] is None:
+        import subprocess
+        _LANE["popen"] = subprocess.Popen
+    return _LANE["popen"]
+# The roaming AppData this process began with (this PC's own on a local run): where a test has not moved it, the stub
+# is given a scratch one, so a Start-menu shortcut it makes lands there.
+_APPDATA = os.environ.get("APPDATA", "")
+_MACHINE = {"folder": None, "toasts": 0}
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
 
 
@@ -92,14 +121,93 @@ def _write(stream, data: bytes) -> None:
         stream.write(data.decode("utf-8", "replace"))
 
 
+def _machine_folder() -> Path:
+    """The scratch folder of this process's stub runs, made once and removed as the process ends."""
+    if _MACHINE["folder"] is None:
+        import atexit
+        import shutil
+        import tempfile
+        folder = Path(tempfile.mkdtemp(prefix="car-shim-machine-"))
+        _MACHINE["folder"] = folder
+        atexit.register(shutil.rmtree, str(folder), True)
+    return _MACHINE["folder"]
+
+
+def stub_environment(arguments, environ=None) -> dict:
+    """The environment the stub runs in: the test's, with this PC's per-user state out of its reach (module docstring).
+    A value the test set itself is kept; only what would be this PC's own is replaced."""
+    environment = dict(os.environ if environ is None else environ)
+    folder = _machine_folder()
+    environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
+    environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
+    environment["CAR_NO_REAL_IPC"] = "1"
+    environment["CAR_NO_REAL_ENGINE"] = "1"
+    if not environment.get("CODEX_HOME"):
+        environment["CODEX_HOME"] = str(folder / "codex")
+    named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)
+    if not named and not environment.get("CODEX_AUTO_RESUME_HOME") and not environment.get("CODEX_AUTO_RESUME_PLUGIN_HOME"):
+        environment["CODEX_AUTO_RESUME_HOME"] = str(folder / "home")
+    if not environment.get("APPDATA") or environment.get("APPDATA") == _APPDATA:
+        environment["APPDATA"] = str(folder / "AppData" / "Roaming")
+    if not environment.get("CODEX_AUTO_RESUME_DESKTOP"):
+        environment["CODEX_AUTO_RESUME_DESKTOP"] = str(folder / "Desktop")
+    return environment
+
+
+def _refused_toasts() -> None:
+    """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
+    running test's (which then fails it, as a real toast reached from Python does)."""
+    record = _machine_folder() / "toasts.txt"
+    try:
+        count = len(record.read_text(encoding="utf-8").splitlines())
+    except OSError:
+        return
+    fresh, _MACHINE["toasts"] = count - _MACHINE["toasts"], count
+    guard = sys.modules.get("no_real_toast")
+    hits = getattr(guard, "_hits", None)
+    for _ in range(max(fresh, 0)):
+        if isinstance(hits, list):
+            hits.append({"where": None, "claimed": False})
+        else:
+            sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
+
+
+def run_stub(argv, stdin: bytes = b""):
+    """One run of the stub, started by the lane's own Popen, in stub_environment. No thread of this process takes part:
+    its two streams go to files of the machine folder, its input is written whole and closed, and then it is waited
+    for - a test that patches `threading.Thread` (test_start_with_codex's capture) would otherwise leave
+    `communicate`'s readers doing nothing and the run waiting for ever."""
+    import subprocess
+    import tempfile
+    command = [str(executable()), *argv]
+    folder = _machine_folder()
+    with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
+        process = lane_popen()(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
+                             env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW)
+        try:
+            if stdin:
+                process.stdin.write(stdin)
+        except OSError:
+            pass                            # it ended without reading all of it, as a closed pipe tells the writer
+        finally:
+            try:
+                process.stdin.close()
+            except OSError:
+                pass
+        code = process.wait()
+        out.seek(0)
+        err.seek(0)
+        done = subprocess.CompletedProcess(command, code, out.read(), err.read())
+    _refused_toasts()
+    return done
+
+
 def rust_main(entry: str, python_main):
     """The `main` a module of ENTRY_POINTS gets: the same signature, run as the Rust binary."""
     def main(argv=None) -> int:
         arguments = [str(argument) for argument in (sys.argv[1:] if argv is None else argv)]
         reads_stdin = entry == "mcp" or "serve" in arguments or STDIN_ARGUMENT in arguments
-        done = subprocess.run([str(executable()), entry, *arguments],
-                              input=_stdin_bytes() if reads_stdin else b"", capture_output=True,
-                              creationflags=NO_WINDOW)
+        done = run_stub([entry, *arguments], _stdin_bytes() if reads_stdin else b"")
         _write(sys.stdout, done.stdout)
         _write(sys.stderr, done.stderr)
         if entry == "bridge" and done.returncode == 2:
@@ -174,7 +282,22 @@ def advanced(name: str) -> bool:
     return name == ADVANCED or name.startswith(ADVANCED + ".")
 
 
+# A tagged release's package (seat corefix): tests/released.py takes a tag's `src` out of git into a folder of its own,
+# `released-<tag>-*`, and test_released_calls runs it as the reference in a child that inherits CODEX_AR_CORE. That
+# package is left the reference it is: only this tree's product is what the Rust core stands for.
+TAGGED = re.compile(r"^released-v\d")
+
+
+def tagged(origin) -> bool:
+    """Whether a module file is inside a tagged release's package that tests/released.py extracted."""
+    if not origin:
+        return False
+    return any(TAGGED.match(part) for part in Path(origin).parts)
+
+
 def patch(module) -> None:
+    if tagged(getattr(module, "__file__", None)):
+        return
     if module.__name__ in PLAN:
         _by_path("rustdiff_planproxy", "planproxy.py").install(module)
     if module.__name__ in SURFACE:
@@ -205,6 +328,9 @@ class _Loader(importlib.abc.Loader):
 
     def exec_module(self, module):
         self.real.exec_module(module)
+        if module.__name__ == "subprocess":
+            _LANE["popen"] = _LANE["popen"] or module.Popen
+            return
         patch(module)
 
     def __getattr__(self, name):
@@ -212,24 +338,37 @@ class _Loader(importlib.abc.Loader):
 
 
 class Finder(importlib.abc.MetaPathFinder):
+    # The names this finder is asking the others about now: another finder that asks every finder in turn
+    # (tests/no_real_toast.py's, for subprocess) asks this one again, and is answered None, not asked back.
+    _asking: set = set()
+
     def find_spec(self, name, path, target=None):
-        if name not in ENTRY_POINTS and name != ENGINE and name not in SURFACE and name not in PLAN and not advanced(name):
+        if (name not in ENTRY_POINTS and name != ENGINE and name not in SURFACE and name not in PLAN
+                and not advanced(name) and not (name == "subprocess" and _LANE["popen"] is None)):
             return None
-        for finder in sys.meta_path:
-            if finder is self or not hasattr(finder, "find_spec"):
-                continue
-            spec = finder.find_spec(name, path, target)
-            if spec is not None:
-                if spec.loader is not None and not isinstance(spec.loader, _Loader):
-                    spec.loader = _Loader(spec.loader)
-                return spec
-        return None
+        if name in Finder._asking:
+            return None
+        Finder._asking.add(name)
+        try:
+            for finder in sys.meta_path:
+                if finder is self or not hasattr(finder, "find_spec"):
+                    continue
+                spec = finder.find_spec(name, path, target)
+                if spec is not None:
+                    if spec.loader is not None and not isinstance(spec.loader, _Loader):
+                        spec.loader = _Loader(spec.loader)
+                    return spec
+            return None
+        finally:
+            Finder._asking.discard(name)
 
 
 def install() -> bool:
     """Route the entry points to Rust when CODEX_AR_CORE=rust; True when that is now so. Idempotent."""
     if not wanted():
         return False
+    if "subprocess" in sys.modules and _LANE["popen"] is None:
+        _LANE["popen"] = sys.modules["subprocess"].Popen
     if not any(isinstance(finder, Finder) for finder in sys.meta_path):
         sys.meta_path.insert(0, Finder())
     for name in (*ENTRY_POINTS, ENGINE, *SURFACE, *PLAN):
