@@ -2145,6 +2145,17 @@ Mutation checks (a rule broken in car-adv, the example rebuilt, the named diff r
 * The real home mutex, the job object around gh, `Hands.live`, the plug-side `StopHook`, and the hook launcher binary are seams (above), not diffed: each needs Windows state or the plug of S7.2a.
 * The tag's own default `find_gh` and `inuse.home` (the process's PATH and Codex home) are the cases' to name; the diffs name them.
 
+### Guards (the main session's safety message of 2026-12-01, after a stub core wrote the real protocol handler)
+
+Every program these tools start carries seat corefix's variables over the scratch tree: `CAR_NO_REAL_REGISTRY` (a private hive folder),
+`CAR_NO_REAL_TOAST`, `CAR_NO_REAL_IPC`, `CODEX_AUTO_RESUME_DESKTOP`, with `CAR_NO_REAL_ENGINE` and a scratch Codex home, profile and
+application data as before: `baseline_common.guards` (the CLI's Rust runs and the Python reference's `status`/MCP runs), `GuardedWorld`
+(soak's `World` for the host and memory tools), `bench_reference.environment` (the reference's ticks) and `bench/host.rs` `scratch()`
+(the `host-once` child). The variables are only effective where car-platform reads them - seat corefix's `car-v0627-corefix`, not merged
+into this branch (a product crate's `src/` is not this seat's); on this branch they do nothing and the tools rely on what they
+start: the `run` role, `bridge status` and `mcp` (reads only; no `setup`, `startup`, `activate` or link registration is ever started).
+Nothing real was changed by any smoke run; `test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe` holds each place.
+
 ### For later seats
 
 * S7.2a: implement `report::seam::Runtime` over the real `Arming` and `AdvancedState`; `Flow::new(paths, Config)` is `report.make(paths)`; `StopHook` calls `hookclaims::blocked_at` (P3) and `hookplugin::follow_real` (P8).
@@ -9536,9 +9547,27 @@ test); advanced archives taken for standard; a goal exactly met counted as misse
 taken as a start; any process's heartbeat taken as this one's; the scratch PC leaving the real engine on; the bridge's answer not checked;
 the Python side skipping refguard.
 
-### Checks
+### Checks (`CARGO_BUILD_JOBS=4`; rustc 1.100.0; code at `a8e2ed163`, then docs)
 
-(gates: see the block below)
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of advanced/ changed; the ratchet reads it)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (a74aa48fa, CAR_REBUILD_DIR on D:, 4 jobs) rc=0   standard with/without advanced/: 12 programs the same (car-harness.exe
+                7d1cad8c..., car_core.dll 50185d0f..., codex-auto-resume.exe d15021a1...); advanced twice: 5 the same; profile-path scan: none
+                (the harness's later commit 4681a2302 only adds four set_var lines to bench/host.rs and was not rebuilt there)
+python (wait_quiet.sh)  test_no_console_windows test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_split_runs
+                test_durations_refresh test_rustdiff_private_temp test_rustdiff_refguard test_rustdiff_soak test_rustdiff_script_command
+                test_rust_power_guard test_tooling_round2 test_build_tooling_audit test_rust_baseline_tools: Ran 284, OK (skipped=1:
+                test_split_runs' own `not here`; nothing of this seat's is skipped where the harness is built)
+```
+
+The gate chain's first standard run failed twice on this seat's own work, both found by the gates and fixed before the last run: clippy's
+`type_complexity` on `bench::tick::engine_of` (a `Ticking` struct now) and car-platform's `golden::only_the_starter_makes_a_command`,
+which found a `Command::new` in `bench/host.rs` (the children now start through car-platform's `SystemStarter`, the one place a process
+is made). The whole standard chain was then run again from fmt. Two earlier slips, caught by the seat's own tests: a ratchet that read its
+checkout's path out of the build (`CARGO_MANIFEST_DIR`: the rebuild check would have found the path in a release `car-harness.exe`), and
+`bench host` leaving each child's scratch installation behind (its watcher held files until the process ended).
 
 ### For later seats
 
