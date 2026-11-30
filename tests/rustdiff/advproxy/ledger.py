@@ -199,6 +199,9 @@ GREEN = {
     "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
     "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
+    # proxy5k: fleet_view on car-adv - its world asked (ops_proxy5k.rs), every file call of engine::fleet the test's own
+    # (fleet::with_folder), a pass on the test's thread answered there through the side channel (proxy5k_side.py)
+    "test_advanced_fleet.py": "proxy5k (engine.fleet's functions and control.fleet's commands car-adv's, each file call asked of the test's os; fleet_view's code asked: _status, _spawn, the worker, _clock, _guarded; a pass on the test's thread answered there)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

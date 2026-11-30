@@ -55,16 +55,14 @@ pub const ASKED: &[&str] = &[
     // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
+    // seat proxy5k: its status, spawn, the worker's life, clock and guarded folders asked of the test, and every file
+    // call of car-adv's engine::fleet asked too (ops_proxy5k.rs): no file call of advserve's reaches a folder itself;
+    // its refusing hands (`refusing_fleet`) are what `make` gives where no world is asked
+    "fleet_view",
 ];
 
 /// The codes made here with hands that refuse.
-pub const REFUSED: &[&str] = &[
-    "account_switch",
-    "account_auto_switch",
-    // seat proxy5k: no pass is ever started (its spawn refuses), no status is read, and the folders it guards are the
-    // test's home alone - never the Codex home of this PC's environment (guarded_homes)
-    "fleet_view",
-];
+pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
 
 /// The codes car-adv's own `make` makes here, each `make` read: no session (`no_session`, the `bare` worlds, a refusing
 /// opener), pure rules over the test's state, the told pair of the scratch home, or no code at all.
@@ -512,7 +510,8 @@ mod tests {
     /// the test's home alone - never the Codex home of this PC's environment.
     #[test]
     fn the_refused_fleet_starts_no_pass_and_reads_no_home() {
-        assert_eq!(made("fleet_view"), Made::Refused);
+        // asked since its world was built (ops_proxy5k.rs); the refusing hands stay what `make` gives it
+        assert_eq!(made("fleet_view"), Made::Asked);
         assert!(make("fleet_view", &paths()).is_some());
         let source = include_str!("refused.rs");
         let start = source
@@ -556,6 +555,45 @@ mod tests {
             code.tick(&NoView),
             Ok(car_adv::capabilities::Said::Defer)
         ));
+    }
+
+    /// Seat proxy5k: the asked fleet_view's hands and its file calls ask the test - never car-adv's own `make`, the
+    /// product's file calls (`fleet::System`), its thread, its clock or the Codex home of this PC's environment.
+    #[test]
+    fn the_asked_fleet_reaches_nothing_of_this_pc() {
+        let source = include_str!("ops_proxy5k.rs");
+        let body = |start: &str, end: &str| {
+            let from = source.find(start).expect(start);
+            let to = source[from..].find(end).map(|at| from + at).expect(end);
+            source[from..to].to_owned()
+        };
+        let world = body("pub fn fleet_world(", "
+}
+");
+        let calls = body("impl Folder for Asked {", "
+}
+");
+        for part in [&world, &calls] {
+            for reach in [
+                "guarded_homes",
+                "thread_spawn",
+                "fleet::make(",
+                "codex_home",
+                "monotonic",
+                "System",
+                "std::fs::",
+                "car_platform::",
+            ] {
+                assert!(!part.contains(reach), "the asked fleet reaches {reach}");
+            }
+        }
+        assert!(world.contains(".call(\"p5k_spawn\""), "the spawn is asked");
+        assert!(world.contains(".call(\"p5k_guarded\""), "the guarded folders are asked");
+        for op in [
+            "lstat", "stat", "realpath", "scandir", "read", "temporary", "replace", "unlink", "makedirs",
+        ] {
+            assert!(calls.contains(&format!("self.fs(\"{op}\"")), "{op} is asked");
+        }
     }
 
     #[test]

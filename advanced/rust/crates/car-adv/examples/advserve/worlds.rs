@@ -512,6 +512,8 @@ pub fn make(
                 paths, open, running,
             ));
         }
+        // seat proxy5k: every hand of fleet_view asked of the test, its file calls too (ops_proxy5k.rs)
+        "fleet_view" => crate::ops_proxy5k::fleet_world(paths, session),
         "reset_credit" => {
             let made = world();
             Box::new(credits::ResetCredit::new(

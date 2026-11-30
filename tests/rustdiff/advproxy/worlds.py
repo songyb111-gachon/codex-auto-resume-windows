@@ -47,6 +47,9 @@ class RustCode:
         if name in self.PRIVATE.get(self.capability, ()):
             # the reference's private memory a test reads (seat proxy4a2): car-adv's test seam, read at each look
             return self._runtime._call("code_call", self.capability, name, [])
+        own = __import__(__package__ + ".proxy5k_fleet", fromlist=["x"]).code_attribute(self, name)   # seat proxy5k
+        if own is not None:
+            return own
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
@@ -472,3 +475,5 @@ from .proxy5f_codes import SEAMS as _PROXY5F_SEAMS  # noqa: E402 - seat proxy5f'
 SEAMS.update(_PROXY5F_SEAMS)
 from .proxy5f_keepon import SEAMS as _PROXY5F2_SEAMS  # noqa: E402 - seat proxy5f2's: a replaced _send_again asked
 SEAMS.update(_PROXY5F2_SEAMS)
+from .proxy5k_fleet import SEAMS as _PROXY5K_SEAMS  # noqa: E402 - seat proxy5k's: fleet_view's world and file calls
+SEAMS.update(_PROXY5K_SEAMS)
