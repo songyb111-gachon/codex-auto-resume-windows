@@ -9811,3 +9811,49 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
+
+## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
+
+### Step 0: corefix merged (`2e5407650`)
+
+`git merge --no-ff car-v0627-corefix` beside Integration 15 part 1. Conflicts: build/rust_release.py (RUST_BUILT keeps
+part 1's LINK, GUI_EXECUTABLES comes from corefix), tests/data/rust_release_budget.json (part 1's values and `about`:
+standard binaries 8.5, advanced extra 6.4), tests/test_release_rust_payload.py (part 1's archive-list test and corefix's
+reproducibility test; part 1's `$first.Count -ne 3` test is gone, as corefix's step no longer has it), this file (both
+sections). One fix the merge needed: car-platform registry.rs uses HKEY_CURRENT_USER/HKEY_LOCAL_MACHINE in corefix's
+`private_for_this_process`, whose import part 1 had turned into full paths. Checked before the commit: the standard
+workspace's release build of the merge, tests/test_rust_stub_machine.py on the Python lane (12 OK: the guard is on,
+CAR_NO_REAL_REGISTRY set, the private hives made). rediff_corefix (22 files on the Rust core, test_rust_release among
+them: about an hour) was not run on the merge alone; step 2's run covers the same build.
+
+### Step 1: the port seams (`9865787d0`, `621b2f5fb`)
+
+| seam | v0.6.26 | Rust before | Rust now |
+|---|---|---|---|
+| `status` / `doctor`: `app.backend()` | discovery (`ask_app=False`, `ask_app_if_none=True` for a fresh App), the engine's checks on the build kept, `compatio.engine_word`, two log lines ("the ChatGPT app was asked ..." once asked and found; "engine X <words>. Delivery is still proven ...") | SystemOutside: AdapterError `engine_discovery_not_ported` | car-watcher `cliengine::backend` (car-config discovery, car-codex Backend, `compat::cache::engine_word`), the found backend kept for the process; `Outside::backend_logged` hands the lines to car-bin's App, which logs them (file, and stderr unless `--quiet`) |
+| `engine_word` (the engine line's words) | `compatio.engine_word(app.paths, version)` | None (the checks-only words) | `cliengine::engine_word` |
+| doctor's live check | `compatio.live_view(..., backend=backend, discovery={}, source=app.source())` | NotImplementedError: "compatibility : unavailable (NotImplementedError)" | `cliengine::doctor_live_view` over the kept backend (its checks, no second `codex --version`) |
+| `compat --live` | `compatio.live_view(app.paths, app.codex_home, explicit=...)` | car-control SystemHost refused (NotImplementedError: "... is not wired into this host") | SystemHost::compat_live_view over car-codex `compat::views::live_view` (WatcherHost already forwarded to it) |
+| `run [--once] [--poll]` | `App(paths, codex_exe=, codex_home=).run(once=, poll=)` | exit 1, nothing run, nothing logged | `cliengine::run`: car-watcher App over `join::Joined` (the host's engine join), the home's plug, `watchloop::run`; car-watcher `App::with_codex_exe` keeps the command line's `--codex-exe` before the setting at every settings read (`self._codex_exe_arg or ...`) |
+| `activate` cancel's notice | `notifier.deliver(with_open_codex(build_cancelled(thread, notice_kinds.chosen(settings)), open_codex), inbox=None, setting=False)` | the trait's no-op | car-surface `build_cancelled` + `with_open_codex` in the Interface language (car-words `l10n::current`), car-watcher `notices::deliver` (toast route) |
+| PlanProbe's `render` of `card_life` with a hold until clicked | Python's json reads `Infinity` | FormatException: SurfaceJson writes `Infinity` and its reader refuses it | PlanProbe reads the render answer as Python does (tests/rustdiff/PlanProbe.cs `ParseNonFinite`); the host never reads such a document (CardWindow takes "stays" as a flag), so no product C# changed |
+
+Outside's engine methods take car-bin's `App` now (`backend(&App)`, `engine_word(&App, version)`,
+`doctor_live_view(&App, &Backend)`, `run_watcher(&App, once, poll)`, `announce_cancelled(&App, thread, open_codex)`):
+the project root (bundled data, `config.version()`), the state folder, the override, the Codex home, the settings
+and the plug are the App's. car-harness WorldOutside records the same arguments as before (diffs_cli unchanged).
+
+Diffs (tests/rustdiff/diffs_coreport.py, v0.6.26 on the bundled 3.14.10, car-fake-codex planted in the profile's
+official bin and named with `--codex-exe`; refguard on, no reference discovery): StatusDiff (a passing engine; an engine
+whose `--version` fails, answers odd text, answers unicode, whose `queue --help` lost `--thread`, whose help fails; no
+engine; a named path with nothing there), DoctorDiff (the lines to the Codex home; a failing engine), CompatLiveDiff
+(JSON with the clock read out, and text; a failing engine; no engine), RunOnceDiff (no engine: exit 1, both log lines,
+errors.log, no toast), CancelDiff (one toast, the record cancelled; a second press: nothing). **8 of 8 equal.**
+
+Mutation checks (scratchpad `car-v0627-coreport-mutate.py`, each alone in a debug car-core-stub of its own target,
+restored byte for byte): the engine log line's words; engine_word None; the doctor's kept backend not found; `compat
+--live`'s explicit engine dropped; the cancel announcing nothing; `run` over NotJoined - **6 of 6 caught**; and PlanProbe
+reading with SurfaceJson's own reader: test_notice_stay's FormatException returns (7 of 7).
+
+Rust-core tests: test_notice_stay 18 OK through gui_lock.sh (CardTests' FormatException gone);
+test_cli `test_run_once_without_engine_fails_closed` OK.
