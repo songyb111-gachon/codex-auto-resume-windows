@@ -29,12 +29,16 @@ def replaced() -> list:
     module = sys.modules.get(MODULE)
     if module is None:
         return []
-    return [name for name in HELPERS if hasattr(module, name) and not _own(module, name)]
+    from . import proxy5f_measure        # seat proxy5f: Turns.latest replaced
+    return [name for name in HELPERS if hasattr(module, name) and not _own(module, name)] + proxy5f_measure.replaced()
 
 
 def answer(line):
     """The test's replacement called with car-adv's arguments, its answer as car-adv reads it."""
     helper = line["helper"]
+    from . import proxy5f_measure
+    if helper in proxy5f_measure.HELPERS:
+        return proxy5f_measure.answer(line)
     if helper not in HELPERS:
         raise AttributeError(helper)
     return plain(getattr(sys.modules[MODULE], helper)(*list(line.get("args") or [])))

@@ -32,6 +32,8 @@ thread_local! {
     static INNER: RefCell<Vec<(String, InnerAt)>> = const { RefCell::new(Vec::new()) };
     /// What car-adv's own hook answered a nested `hooked.inner`, kept by number until the test's answer names it.
     static KEPT: RefCell<HashMap<i64, Said>> = RefCell::new(HashMap::new());
+    /// (capability, hook) of the request being handled that a test replaced with a function (seat proxy5f).
+    static CALLED: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// `{"call": "p5a2", "method": "hooked.inner", "capability", "hook"}`: the class's own hook, car-adv's, of the code whose
@@ -103,12 +105,27 @@ pub fn set(line: &Value) {
         _ => Vec::new(),
     };
     PATCHED.with(|patched| *patched.borrow_mut() = found);
+    // seat proxy5f: the hooks a test replaced with a function (advproxy proxy5f_codes.called_hooks)
+    let called = match field(line, "called") {
+        Value::Array(items) => items
+            .iter()
+            .filter_map(|item| match item {
+                Value::Array(parts) if parts.len() == 2 => {
+                    Some((word(&parts[0])?.to_owned(), word(&parts[1])?.to_owned()))
+                }
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    CALLED.with(|held| *held.borrow_mut() = called);
 }
 
 /// A shipped code with the test's patched hooks raising.
 pub struct Hooked {
     pub id: String,
-    /// The runtime's session (seat proxy5a2): what a hook patched with a function is asked of.
+    /// The runtime's session (seat proxy5a2): what a hook patched with a function is asked of - and (seat proxy5f)
+    /// what a replaced hook is asked through.
     pub session: i64,
     pub inner: Box<dyn Code>,
 }
@@ -178,6 +195,29 @@ impl Hooked {
         }
     }
 
+    /// `spoke`, and where the test replaced `hook` with a function (seat proxy5f): that function asked with the
+    /// hook's arguments (world seam `p5f_hook`), its answer said back as car-adv's code would say one.
+    fn spoke_with(
+        &mut self,
+        hook: &str,
+        arguments: &[&Value],
+        call: impl FnOnce(&mut dyn Code) -> Spoke,
+    ) -> Spoke {
+        if let Some(raised) = self.raised(hook) {
+            return Err(raised);
+        }
+        let replaced = CALLED.with(|held| {
+            held.borrow()
+                .iter()
+                .any(|(capability, name)| *capability == self.id && name == hook)
+        });
+        if replaced {
+            asked(self.session, &self.id, hook, arguments)
+        } else {
+            call(self.inner.as_mut())
+        }
+    }
+
     fn own<R>(
         &mut self,
         hook: &str,
@@ -190,7 +230,7 @@ impl Hooked {
     }
 }
 
-/// `code` wrapped for `id`, of the runtime of `session`.
+/// `code` wrapped for `id`, a replaced hook asked through the runtime's `session`.
 pub fn wrap(id: &str, session: i64, code: Option<Box<dyn Code>>) -> Option<Box<dyn Code>> {
     code.map(|inner| {
         Box::new(Hooked {
@@ -198,6 +238,47 @@ pub fn wrap(id: &str, session: i64, code: Option<Box<dyn Code>>) -> Option<Box<d
             session,
             inner,
         }) as Box<dyn Code>
+    })
+}
+
+/// The test's function at `hook` of `capability`'s code, asked (seat proxy5f).
+fn asked(session: i64, capability: &str, hook: &str, arguments: &[&Value]) -> Spoke {
+    use car_adv::capabilities::Said;
+    use car_policy::plug::Alternative;
+    let args = vec![
+        Value::Str(car_machine::json::Str::new(hook)),
+        Value::Array(arguments.iter().map(|each| (*each).clone()).collect()),
+    ];
+    let answer = crate::wire::ask(
+        "world",
+        vec![
+            ("session", Value::from(session)),
+            (
+                "capability",
+                Value::Str(car_machine::json::Str::new(capability)),
+            ),
+            ("seam", Value::Str(car_machine::json::Str::new("p5f_hook"))),
+            ("args", Value::Array(args)),
+        ],
+    )
+    .map_err(|raised| Raised::new(&raised.class))?;
+    let list = |found: &Value| match found {
+        Value::Array(items) => items.clone(),
+        _ => Vec::new(),
+    };
+    Ok(if !matches!(field(&answer, "defer"), Value::Null) {
+        Said::Defer
+    } else if let Some(word) = word(field(&answer, "word")) {
+        match Alternative::parse(word) {
+            Some(found) => Said::Word(found),
+            None => Said::Value(Value::Str(car_machine::json::Str::new(word))),
+        }
+    } else if !matches!(field(&answer, "tuple"), Value::Null) {
+        Said::Tuple(list(field(&answer, "tuple")))
+    } else if !matches!(field(&answer, "set"), Value::Null) {
+        Said::Set(list(field(&answer, "set")))
+    } else {
+        Said::Value(field(&answer, "value").clone())
     })
 }
 
@@ -209,21 +290,28 @@ impl Code for Hooked {
         self.spoke("records", |code| code.records(view))
     }
     fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
-        self.spoke("gate", |code| code.gate(name, record, facts))
+        self.spoke_with("gate", &[name, record, facts], |code| {
+            code.gate(name, record, facts)
+        })
     }
     fn text(&mut self, record: &Value, text: &Value) -> Spoke {
-        self.spoke("text", |code| code.text(record, text))
+        self.spoke_with("text", &[record, text], |code| code.text(record, text))
     }
     fn sender(&mut self, record: &Value) -> Spoke {
-        // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs)
-        let said = self.spoke("sender", |code| code.sender(record));
+        // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs);
+        // seat proxy5f: a replaced sender asked of the test
+        let said = self.spoke_with("sender", &[record], |code| code.sender(record));
         crate::ops_proxy5a3::labelled(&self.id, said)
     }
     fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
-        self.spoke("outcome", |code| code.outcome(record, outcome))
+        self.spoke_with("outcome", &[record, outcome], |code| {
+            code.outcome(record, outcome)
+        })
     }
     fn schedule(&mut self, record: &Value, due: &Value) -> Spoke {
-        self.spoke("schedule", |code| code.schedule(record, due))
+        self.spoke_with("schedule", &[record, due], |code| {
+            code.schedule(record, due)
+        })
     }
     fn tick(&mut self, view: &dyn View) -> Spoke {
         if self.function("tick") {
@@ -232,22 +320,22 @@ impl Code for Hooked {
         self.spoke("tick", |code| code.tick(view))
     }
     fn start_route(&mut self, request: &Value) -> Spoke {
-        self.spoke("start_route", |code| code.start_route(request))
+        self.spoke_with("start_route", &[request], |code| code.start_route(request))
     }
     fn partition(&mut self, records: &Value) -> Spoke {
-        self.spoke("partition", |code| code.partition(records))
+        self.spoke_with("partition", &[records], |code| code.partition(records))
     }
     fn supervise(&mut self, facts: &Value) -> Spoke {
-        self.spoke("supervise", |code| code.supervise(facts))
+        self.spoke_with("supervise", &[facts], |code| code.supervise(facts))
     }
     fn delivery(&mut self, record: &Value) -> Spoke {
-        self.spoke("delivery", |code| code.delivery(record))
+        self.spoke_with("delivery", &[record], |code| code.delivery(record))
     }
     fn unloaded(&mut self, record: &Value) -> Spoke {
-        self.spoke("unloaded", |code| code.unloaded(record))
+        self.spoke_with("unloaded", &[record], |code| code.unloaded(record))
     }
     fn admission(&mut self, failure: &Value) -> Spoke {
-        self.spoke("admission", |code| code.admission(failure))
+        self.spoke_with("admission", &[failure], |code| code.admission(failure))
     }
     fn sessions(&mut self) -> Spoke {
         self.spoke("sessions", |code| code.sessions())
@@ -256,10 +344,10 @@ impl Code for Hooked {
         self.spoke("eligibility", |code| code.eligibility())
     }
     fn notice(&mut self, facts: &Value) -> Spoke {
-        self.spoke("notice", |code| code.notice(facts))
+        self.spoke_with("notice", &[facts], |code| code.notice(facts))
     }
     fn power(&mut self, facts: &Value) -> Spoke {
-        self.spoke("power", |code| code.power(facts))
+        self.spoke_with("power", &[facts], |code| code.power(facts))
     }
     fn resident(&mut self, view: &dyn View) -> Spoke {
         self.spoke("resident", |code| code.resident(view))

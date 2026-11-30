@@ -293,7 +293,26 @@ class Engine(metaclass=_ReferenceNames):
 
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
-                "home_key": self.home_key, "managed": _managed_fields(self.managed)}
+                "home_key": self.home_key, "managed": _managed_fields(self.managed),
+                "record_problem": self._record_problem_replaced()}
+
+    # seat proxy5f2: the reference's private `_record_problem(record, app)` - car-engine's own look, called by name; a
+    # test that sets its own on the engine (`engine._record_problem = broken`) has car-engine ask that one in its place
+    # (car-engine `Engine::record_problem_replaced`, set at each call by `_sync`). The test's restore of the engine's own
+    # bound method (`engine._record_problem = real`) is the engine's own again.
+    def _record_problem(self, record, app):
+        found = self._call("record_problem", record, app)
+        if found is None:
+            return None
+        from codex_auto_resume.domain.plug import RecordMove
+        return RecordMove(found[0]), found[1], found[2]
+
+    def _record_problem_replaced(self) -> bool:
+        found = self.__dict__.get("_record_problem")
+        if found is None:
+            return False
+        own = getattr(found, "__func__", None) is Engine._record_problem and getattr(found, "__self__", None) is self
+        return not own
 
     def _mirror(self, state):
         if not isinstance(state, dict):
@@ -360,6 +379,9 @@ class Engine(metaclass=_ReferenceNames):
             return self._backend_call(method, args)
         if kind == "once":
             return self._once_call(method, args)
+        if name == "engine.record_problem":         # seat proxy5f2: the test's own `_record_problem`
+            found = self._record_problem(*args)
+            return None if found is None else [str(getattr(each, "value", each)) for each in found]
         if name == "clock":
             return self.clock()
         if name == "log":

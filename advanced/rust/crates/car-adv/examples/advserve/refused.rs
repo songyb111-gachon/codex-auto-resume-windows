@@ -83,6 +83,9 @@ pub const ASKED: &[&str] = &[
     // seat proxy5e2: the shipped report flow's hands asked of the test (ops_proxy5e_flow.rs `shipped`): its gh found as
     // the test has find_gh, never started (the reference's run_process refuses here), its Codex home inside the run
     "compat_report",
+    // seat proxy5f3: steer_send's looks and its write asked of the test - an unpatched one refuses (no Codex home, no
+    // Restart Manager, no backend, no pipe of this PC: ops_proxy5f3.rs, advproxy proxy5f3_steer.py)
+    "steer_send",
 ];
 
 /// The codes made here with hands that refuse.
@@ -105,7 +108,6 @@ pub const BARE: &[&str] = &[
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",
-    "steer_send",
     "open_to_send",
     "local_api_actions",
     "local_api_lan",

@@ -67,6 +67,45 @@ impl Context<'_> {
         Turns::new(home, self.os())
     }
 
+    /// `turns.Turns(home).latest(thread)` - or, where a test replaced `Turns.latest` (seat proxy5f: the advanced proxy
+    /// asks it, `measure::World::patched` with the helper `Turns.latest`; the product's world answers None), what the
+    /// replacement answers: None, or a turn of the fields it has (the rest their defaults), its raise by class.
+    pub(super) fn latest_of(
+        &self,
+        home: &str,
+        thread: &Value,
+    ) -> crate::codex::turns::Read<Option<Turn>> {
+        use crate::codex::turns::Failure;
+        let Some(found) = replaced(self, "Turns.latest", vec![text(home), thread.clone()]) else {
+            return self.turns_of(home).latest(thread);
+        };
+        const NONE: Value = Value::Null;
+        let field_of = |value: &'_ Value, name: &str| get(value, name).cloned().unwrap_or(NONE);
+        match found {
+            Ok(Value::Null) => Ok(None),
+            Ok(value) => Ok(Some(Turn {
+                turn_id: car_machine::pytext::py_str(&field_of(&value, "turn_id")),
+                status: car_machine::pytext::py_str(&field_of(&value, "status")),
+                errored: pyval::truthy(&field_of(&value, "errored")),
+                completed_at: match field_of(&value, "completed_at") {
+                    Value::Int(at) => at.as_i64(),
+                    _ => None,
+                },
+                final_agent: pyval::truthy(&field_of(&value, "final_agent")),
+                ordinal: match field_of(&value, "ordinal") {
+                    Value::Int(at) => at.as_i64().map_or(0, i128::from),
+                    _ => 0,
+                },
+                kinds: Vec::new(),
+                started_at: None,
+            })),
+            Err(Raised::Other(class)) if class == "TurnsUnavailable" => {
+                Err(Failure::Unavailable("replaced".into()))
+            }
+            Err(raised) => Err(Failure::Raised(Box::leak(raised.class().into_boxed_str()))),
+        }
+    }
+
     /// `windows.resource_users(path)`.
     fn resource_users(&mut self, path: &Path) -> Res<Vec<Value>> {
         if let Some(users) = self.seams.resource_users.as_mut() {
@@ -655,7 +694,7 @@ pub(super) fn mqg(ctx: &mut Context<'_>) -> Res<Found> {
         )?;
         let set_active = goal_status(&session.call("thread/goal/get", goal(&thread))?);
         let first: Option<Turn> = match home.as_deref() {
-            Some(home) => ctx.turns_of(home).latest(&text(&thread)).ok().flatten(),
+            Some(home) => ctx.latest_of(home, &text(&thread)).ok().flatten(),
             None => None,
         };
         let added = session.call(
@@ -1113,7 +1152,7 @@ fn running_turn(ctx: &mut Context<'_>, again: &str) -> Result<Turn, Found> {
     let home = ctx.home_text();
     let thread = ctx.probe_thread.clone();
     let running = match home.as_deref() {
-        Some(home) => match ctx.turns_of(home).latest(&text(&thread)) {
+        Some(home) => match ctx.latest_of(home, &text(&thread)) {
             Ok(found) => found,
             Err(_) => {
                 return Err((
@@ -1158,7 +1197,7 @@ fn after_steer(ctx: &mut Context<'_>, client_id: &str, running: &Turn, seen_map:
     };
     let thread = ctx.probe_thread.clone();
     let latest = match ctx.home_text() {
-        Some(home) => ctx.turns_of(&home).latest(&text(&thread)).ok().flatten(),
+        Some(home) => ctx.latest_of(&home, &text(&thread)).ok().flatten(),
         None => {
             // `Turns(None).latest(...)`: the reference's reader of no home raises, read as none.
             None

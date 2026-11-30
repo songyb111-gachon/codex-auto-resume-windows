@@ -42,6 +42,8 @@ pub const MADE: &[&str] = &[
     "other_sessions",
     "parallel_dispatch",
     "queue_for_open",
+    // seat proxy5f: BARE in refused.rs, answered from the request the test's Scoped holds
+    "send_now",
 ];
 
 enum Made {
@@ -100,6 +102,7 @@ fn make(capability: &str, paths: &Paths) -> Result<Made, Fault> {
         "parallel_dispatch" => parallel::make(paths),
         // no goals readable: the forwarder refuses a test's own `home=`
         "queue_for_open" => foropen::make(paths),
+        "send_now" => car_adv::control::sendnow::make(paths),
         _ => None,
     };
     made.map(Made::Code)

@@ -461,8 +461,9 @@ class _Catalogs:
         for old in Path(self.folder).glob("*"):
             if old.is_file():
                 old.unlink()
+        from .proxy5f_harness import place      # seat proxy5f: a link, not a fresh copy to scan
         for each in Path(catalogs.directory).glob("*.json"):
-            shutil.copyfile(each, Path(self.folder) / each.name)
+            place(each, Path(self.folder) / each.name)
 
 
 class _RustThing:
@@ -619,7 +620,7 @@ class Runtime(_Session):
             self._backend = arguments[1]
             encoded[1] = {"__backend__": True}
         return self._said(PIPE.request(self._session, "runtime", method="ask", args=[plain(point)] + encoded,
-                                       kwargs={}, view=None))
+                                       kwargs={}, view=None, **_proxy5f_keepon().ask_fields(self)))
 
     def start_route(self, request):
         return self._said(self._call("start_route", request))
@@ -1014,3 +1015,26 @@ EDGES = {"hook_follow": _edge_hook_follow, "power_tasks_follow": _edge_power, "a
          "wording_problem": _edge_wording, "table_for": _edge_table, "checked_for": _edge_checked,
          "auto_check": _edge_auto_check, "default_view": _edge_view, "default_live_view": _edge_live,
          "wording_limit": _edge_limit, "wording_placeholders": _edge_placeholders}
+
+
+def _proxy5f_keepon():
+    """Seat proxy5f2: Keep on's Send again (proxy5f_keepon.py)."""
+    return __import__(__package__ + ".proxy5f_keepon", fromlist=["x"])
+
+
+Runtime._send_again = lambda self, record, states: _proxy5f_keepon().send_again(self, record, states)
+ArmingProxy.resender = lambda self, record, states: _proxy5f_keepon().resender(self, record, states)
+
+
+def _proxy5f3_steer():
+    """Seat proxy5f3: steer_send through the advanced proxy (proxy5f3_steer.py)."""
+    return __import__(__package__ + ".proxy5f3_steer", fromlist=["x"])
+
+
+def _proxy5f3_claim_steer(self, steer_id):
+    """`AdvancedState.claim_steer`, car-adv's: a class attribute, so a test can patch it on the class (proxy5f3)."""
+    return self._call("claim_steer", steer_id)
+
+
+StateProxy.claim_steer = _proxy5f3_claim_steer
+ArmingProxy.sweep = lambda self, core_view: _proxy5f3_steer().sweep(self, core_view)

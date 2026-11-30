@@ -1,6 +1,7 @@
 //! `Runtime.ask` and what it calls (`runtime.py`): the answer at one point - an armed capability's, or NULL's.
 
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
+use std::rc::Rc;
 
 use car_machine::json::Value;
 use car_policy::classify::gates::{PASS, gate_schedule};
@@ -28,6 +29,29 @@ const ADMISSIBLE: &[&str] = car_policy::classify::vocab_gen::failures::ADMISSIBL
 fn held_at_ceiling(said: &Said) -> bool {
     said.text()
         .is_some_and(|word| word != Alternative::Capacity.as_str() && RELAXING.contains(&word))
+}
+
+/// A test's `_send_again` in car-adv's own one's place: the record and the states, its answer (None: none answers).
+pub type SendAgain = Rc<dyn Fn(&Value, &crate::arming::States) -> Py<Option<Said>>>;
+
+thread_local! {
+    /// A test seam (the advanced proxy, seat proxy5f2; the product installs none): the reference runtime's private
+    /// `_send_again` as a test replaced it (`patch.object(runtime, "_send_again", side_effect=...)`), asked at P7 in
+    /// car-adv's [`Runtime::send_again`]'s place while [`send_again_replaced`] holds it.
+    static SEND_AGAIN: RefCell<Option<SendAgain>> = const { RefCell::new(None) };
+}
+
+/// `body` with `replaced` asked in [`Runtime::send_again`]'s place at P7 (a test seam: nothing in the product calls it).
+pub fn send_again_replaced<R>(replaced: SendAgain, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<SendAgain>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            SEND_AGAIN.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let _restore = Restore(SEND_AGAIN.with(|held| held.borrow_mut().replace(replaced)));
+    body()
 }
 
 /// The hook of `point`, called with the point's arguments (`getattr(code, HOOKS[point])(*arguments)`).
@@ -159,7 +183,7 @@ impl Runtime {
             && let Some(record) = record
             && object(record).is_some()
             && field(record, "state").as_str_value() == Some(SUBMISSION_UNKNOWN)
-            && let Some(again) = self.send_again(record, &states)?
+            && let Some(again) = self.send_again_asked(record, &states)?
         {
             return Ok(again);
         }
@@ -612,8 +636,18 @@ impl Runtime {
         }
     }
 
+    /// `self._send_again(record, states)` as `ask` calls it: a test's replacement where [`send_again_replaced`] holds
+    /// one, else car-adv's own.
+    fn send_again_asked(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
+        let replaced = SEND_AGAIN.with(|held| held.borrow().clone());
+        match replaced {
+            Some(replaced) => replaced(record, states),
+            None => self.send_again(record, states),
+        }
+    }
+
     /// `_send_again(record, states)`: Keep on's Send again at P7 for an uncertain submission.
-    fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
+    pub fn send_again(&self, record: &Value, states: &crate::arming::States) -> Py<Option<Said>> {
         let Some((capability, state)) = self.arming.resender(record, states) else {
             return Ok(None);
         };

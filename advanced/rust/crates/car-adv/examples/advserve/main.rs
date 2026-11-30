@@ -42,6 +42,8 @@ mod ops_proxy5e;
 mod ops_proxy5e_flow;
 mod ops_proxy5e_github;
 mod ops_proxy5e_hook;
+mod ops_proxy5f;
+mod ops_proxy5f3;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -237,6 +239,7 @@ pub fn handle(line: &Value) -> Value {
     let id = field(line, "id").clone();
     let _current = ops_proxy4b::Current::enter(line);
     let _class_faults = ops_proxy4b2::ClassFaults::enter(line);
+    let _replaced = ops_proxy5f3::Replaced::enter(line); // seat proxy5f3: a state method a test replaced
     build_of(line);
     hooked::set(line);
     wire::serve_workers();
@@ -457,6 +460,10 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5d" => ops_proxy5d::call(line),
         "p5d2" => ops_proxy5d2::call(line),
         "p5e" => ops_proxy5e::call(line),
+        // seat proxy5f: a shipped code's hook a test calls on the code (ops_proxy5f.rs)
+        "p5f" => ops_proxy5f::call(line),
+        // seat proxy5f3: steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
+        "p5f3" => ops_proxy5f3::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -794,13 +801,16 @@ fn runtime_call(
         "ask" => {
             let point = point_of(&c.need(Some(0), "point")?)?;
             let rest: Vec<&Value> = args.iter().skip(1).collect();
-            let said = shared.enter(|runtime| runtime.ask(point, &rest))?;
+            let said = ops_proxy5f::asking(line, session.id, || {
+                shared.enter(|runtime| runtime.ask(point, &rest))
+            })?;
             Ok(said_reply(session, said))
         }
         "start_route" => {
             let said = shared.enter(|runtime| runtime.start_route(&c.opt(Some(0), "request")))?;
             Ok(said_reply(session, said))
         }
+        "send_again" => ops_proxy5f::send_again(session, shared, args), // seat proxy5f2
         "start_held" => Ok(shared.enter(|runtime| runtime.start_held())),
         "supervise" => {
             let said = shared.enter(|runtime| runtime.supervise(&c.opt(Some(0), "facts")))?;
@@ -1230,6 +1240,7 @@ fn arming_call(
         "disarm" => engine.disarm(&c.need(Some(0), "capability")?, &c.need(None, "actor")?),
         "all_off" => engine.all_off(&c.need(None, "actor")?),
         "edition_entered" => int(engine.edition_entered()?),
+        "resender" => ops_proxy5f::resender(runtime, args)?, // seat proxy5f2
         "set_keep_on" => engine.set_keep_on(&KeepRequest {
             capability: c.need(Some(0), "capability")?,
             keep_on: c.need(Some(1), "keep_on")?,

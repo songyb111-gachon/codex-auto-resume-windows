@@ -28,6 +28,7 @@ MODULES = {
     "keep_going": "engine.keepgoing",
     # seat proxy5a2: marker_free's session through its own class (proxy5a2_goal.py)
     "marker_free_continuation": "engine.markerfree",
+    "steer_send": "engine.steer",   # seat proxy5f3 (proxy5f3_steer.py)
 }
 
 # The reference's class of each code whose own methods a seam calls on a shadow of the code (`_Shadow`).
@@ -83,6 +84,12 @@ class RustCode:
             # seat proxy5a: a hook a test calls on the code, its answer said as the reference's (DEFER, a word)
             from .proxy4a_codes import _said
             return lambda *arguments: _said(self._runtime._call("code_call", self.capability, name, list(arguments)))
+        steered = __import__(__spec__.parent + ".proxy5f3_steer", fromlist=["x"]).method(self, name)   # seat proxy5f3
+        if steered is not None:
+            return steered
+        hooked = __import__(__spec__.parent + ".proxy5f_codes", fromlist=["x"]).hook(self, name)   # seat proxy5f
+        if hooked is not None:
+            return hooked
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
@@ -293,6 +300,9 @@ def _open(runtime, capability, code, named):
             return _keep(runtime, patched(_Shadow(runtime, code)))
         except Exception as error:   # noqa: BLE001 - said as the session's own raise, or re-raised
             return _session_error(error)
+    # seat proxy5f: reset_message's `_session()` - the class's as a test replaced it, else its `_open` (proxy5f_codes)
+    if own is None and capability == "reset_message":
+        own = __import__(__spec__.parent + ".proxy5f_codes", fromlist=["x"]).reset_message_session(runtime, code)
     if own is not None:
         try:
             return _keep(runtime, own())
@@ -565,3 +575,9 @@ SESSION_CLASSES.setdefault("reset_message", "ResetMessage")
 from . import proxy5b3_resident as _proxy5b3  # noqa: E402,F401 - seat proxy5b2's: the resident's hands (p5b3_*)
 from . import proxy5e_hook as _proxy5e  # noqa: E402,F401 - seat proxy5e's: the stop hook's Codex home (p5e_hook_home)
 from . import proxy5e_flow as _proxy5e2  # noqa: E402,F401 - seat proxy5e2's: the shipped report flow's hands (p5e_flow)
+from .proxy5f_codes import SEAMS as _PROXY5F_SEAMS  # noqa: E402 - seat proxy5f's: a hook patched with a function
+SEAMS.update(_PROXY5F_SEAMS)
+from .proxy5f_keepon import SEAMS as _PROXY5F2_SEAMS  # noqa: E402 - seat proxy5f2's: a replaced _send_again asked
+SEAMS.update(_PROXY5F2_SEAMS)
+from .proxy5f3_steer import SEAMS as _PROXY5F3_SEAMS  # noqa: E402 - seat proxy5f3's: steer_send's world asked
+SEAMS.update(_PROXY5F3_SEAMS)

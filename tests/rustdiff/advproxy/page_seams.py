@@ -81,4 +81,4 @@ def _seam(runtime, capability, code, dotted, args):
         return {"patched": True, "raised": type(error).__name__}
 
 
-worlds.SEAMS["patched"] = _seam
+worlds.SEAMS.setdefault("patched", _seam)   # proxy5f3_steer.py's wrapper of it may be there first

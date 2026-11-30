@@ -101,6 +101,8 @@ class Pipe:
         self.sessions = weakref.WeakValueDictionary()
         self.gone = []
         self.last = {}
+        # seat proxy5f3: who may write and read now (proxy5f3_floor.py) - a second thread nests while a world ask waits
+        self.floor = __import__(__spec__.parent + ".proxy5f3_floor", fromlist=["x"]).Floor()
         # Every call made, by its kind: what the ledger reads to tell a file that reached car-adv from one that did not
         # (CODEX_AR_ADVPROXY_COUNT names a file each process appends its counts to as it ends).
         self.counts = {}
@@ -156,7 +158,7 @@ class Pipe:
 
     def request(self, session: int, call: str, **fields):
         """`call` for `session`: its value, or the reference's own raise."""
-        with self.lock:
+        with self.floor.request():
             self.depth += 1
             try:
                 if self.depth == 1 and self.gone:
@@ -172,7 +174,11 @@ class Pipe:
                 hooks = patched_hooks()
                 if hooks:
                     fields = dict(fields, patched=hooks)
+                called = __import__(__spec__.parent + ".proxy5f_codes", fromlist=["x"]).called_hooks()   # seat proxy5f
+                if called:
+                    fields = dict(fields, called=called)
                 fields = __import__(__spec__.parent + ".proxy4b2_faults", fromlist=["x"]).with_class_faults(fields)
+                fields = __import__(__spec__.parent + ".proxy5f3_state", fromlist=["x"]).with_replaced(fields)   # proxy5f3
                 # seat proxy5a: the module values a test sets that car-adv reads (codex.headless' timing and
                 # EMPTY_REFUSED), on every request; what car-adv set of them is put back from the reply
                 synced = __import__(__spec__.parent + ".proxy5a_headless", fromlist=["x"])
@@ -198,28 +204,26 @@ class Pipe:
             try:
                 if owner is None:
                     raise RuntimeError("no such session")
-                answer = {"answer": self._answer_let_go(owner, line)}
+                with self.floor.answering(_opens_the_floor(line)):
+                    answer = {"answer": owner.answer(line)}
             except BaseException as error:     # noqa: BLE001 - every raise is the test's answer, said by class
                 answer = raised_answer(error)
             self.write(answer)
 
-    def _answer_let_go(self, owner, line):
-        """`owner.answer(line)` with the pipe let go meanwhile (seat proxy5c), taken again before the answer is written:
-        a test's answer may wait for a thread of its own that calls car-adv in the meantime (a probe of the saved
-        accounts' lock started from a session_for, another switch started from a restart's hands). That call is a
-        request advserve reads while it waits for this answer - nested, as any - and ends before this answer is
-        written, since writing it needs the pipe back.
 
-        Integration 15 part 2: an answer made on proxy5b4's pump thread (`advproxy-beside`: the asks of car-adv's own
-        server and poll threads) keeps the pipe - let go there, the test's own requests ran between that ask and its
-        answer, and test_advanced_telegram's resident lost its poller (its follow read False)."""
-        if threading.current_thread().name == "advproxy-beside":
-            return owner.answer(line)
-        state = self.lock._release_save()
-        try:
-            return owner.answer(line)
-        finally:
-            self.lock._acquire_restore(state)
+# The asks whose answer leaves the floor open (proxy5f3_floor.py `answering`): a world ask - a function of the test's own
+# that may wait on another thread (seat proxy5f3) - and seat proxy5c's asks, whose answer may wait for a thread of the
+# test's own that calls car-adv meanwhile (a probe of the saved accounts' lock started from a session_for, another
+# switch started from a restart's hands: `p5c`, and the MALR restart's `p4b2`). proxy5c let the whole pipe go for every
+# ask; Integration 15 part 2 keeps that through the floor, which also holds each answer until its request is the
+# innermost again. An answer made on proxy5b4's pump thread (`advproxy-beside`: the asks of car-adv's own server and
+# poll threads) never opens it: opened there, the test's own requests ran between that ask and its answer, and
+# test_advanced_telegram's resident lost its poller (its follow read False).
+OPENING_ASKS = ("world", "p5c", "p4b2")
+
+
+def _opens_the_floor(line) -> bool:
+    return line.get("ask") in OPENING_ASKS and threading.current_thread().name != "advproxy-beside"
 
 
 # The opening's statements a test may patch in `state.session` to cut a run short (car-adv `state::builds`).

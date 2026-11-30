@@ -338,23 +338,32 @@ GREEN = {
     "test_advanced_hook_decl.py": "proxy5e (control.hookplugin and hook.format car-adv's, the test's WRITER/REMOVER asked; stop_hook_continuation's code asked its Codex home, its tick car-adv's)",
     # proxy5e2: report.flow car-adv's (advserve ops_proxy5e_flow.rs; advproxy proxy5e_flow.py)
     "test_advanced_report.py": "proxy5e2 (report.flow car-adv's: the test's Flow built in advserve, its hands on the flow's second pipe, its job threads' runtime asks queued on the main pipe, the home's kept mutex the test's HOLDER sees; DefinitionTests' registry.problems the reference's, as proxy2 left it for every file)",
+    # proxy5f
+    "test_advanced_measure_m4b.py": "proxy5f (measure.run car-adv's: M4B's stop_hook hand and hooks/list asked of the test)",
+    "test_advanced_measure_v020.py": "proxy5f (measure.run car-adv's; a test's replaced Turns.latest asked: measure Context::latest_of)",
+    "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
+    "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
+    "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
+    # proxy5f3
+    "test_advanced_steer_send.py": "proxy5f3 (steer_send car-adv's, its looks and write asked of the test: ops_proxy5f3.rs, proxy5f3_steer.py; control.steer's patched latest_status asked with the reference's home; a class-replaced claim_steer asked; two bridge requests at once nested on the pipe's floor: proxy5f3_floor.py)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
+    # proxy5f: reset_message's session and gate through the proxy (19 of 21 equal)
+    "test_advanced_reset_message.py": ("S4.2 proxy", "20 of 21 equal (proxy5f2: a test's `Engine._record_problem` asked by car-engine through engineproxy.py, car-engine `Engine::record_problem_replaced`); SendTests.test_a_claim_whose_launch_never_began_is_handed_back_and_can_be_cancelled patches `state.record_moved` with a plain function that raises StateError - StateProxy.__setattr__ tells car-adv's faults only of a mock with a raising side_effect, so car-adv's `_record_moved` (runtime/moved.rs, which consults `faulted(\"record_moved\")`) writes the hand-back: the record goes waiting where the reference keeps it in_flight. Next: a function replacement asked at `faulted` with its arguments (or said as raising)"),
     "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
                                               "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
                                               "recorded_has_passed differs - trace it against the reference"),
     "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
     "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
-    "test_advanced_measure_m4b.py": ("S7.4", "reaches no forwarded code: the measurement table's words"),
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
-    "test_advanced_keep_on.py": ('S7.3a', "P11 crosses (proxy3): 25 of 28 equal; the three patch the reference runtime's private `_send_again` or reinstall the edition over core's engine (ReinstallTests, SendAgainSettingTests) - not traced"),
+    "test_advanced_keep_on.py": ("integrated host", "27 of 28 equal (proxy5f2: `arming.resender` and the runtime's `_send_again` car-adv's, a test's replacement of `_send_again` asked at P7 - proxy5f_keepon); ReinstallTests runs `cli.main(['install', '--edition-from', 'standard'])` with `edition.plug` patched to the test's plug, and on Rust `cli.main` is car-core-stub's `cmd_install` (rust/crates/car-bin/src/cli.rs) in a child process: it holds the standard plug only ('the standard edition's plug has nothing to do') and has no pipe to the test, so the reference's `plug.edition_changed(previous)` (commands/install.py `_edition_changed`) never crosses to car-adv's `Arming::edition_entered` - the integrated host's (the advanced binary's install with car-adv's plug)"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
     # and rows now reach advserve and core's engine proxy; what differs is named, not traced yet.
-    "test_advanced_rows.py": ('S4.2 proxy', "17 of 19 equal; KindTests patches surfaces' private `_listed` and `_source` (car-adv's surfaces do not consult them); CompactingTests.test_once_compacted_and_continued_it_is_not differs - not traced"),
+    "test_advanced_rows.py": ('S7.2e1 (proxy5a)', "18 of 19 equal (proxy5f3: KindTests' patched `surfaces._listed` and `_source` asked while car-adv's status answers - car-adv `asked`, proxy5f3_rows.py); CompactingTests.test_once_compacted_and_continued_it_is_not: compact_continue is made BARE on this branch (refused.rs), so the person's /compact is never seen and nothing is continued (0 sends, 1 wanted) - car-v0627-proxy5a made its asked world (ops_proxy5a.rs `run_world`, ASKED), so it is for the integration to run green once both are merged"),
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
@@ -402,9 +411,6 @@ RUN_WAITS = {
                                                "class: waits for the integrated host, never a reference-only class "
                                                "(owner Q3 (c))"),
     # proxy4a2's --run (bundled 3.14.10)
-    "test_advanced_matrix_stop_reset.py": ("S7.3a", "its rust lane ran past 50 minutes (the reference lane's 17) and was "
-                                           "stopped: not run to its end here; it also calls control.resets' add and "
-                                           "cancel by name (S7.3a's card rows)"),
     "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
                                   "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
                                   "not traced"),
@@ -516,7 +522,9 @@ def _pth_runtime(scratch: Path, folders) -> str | None:
 # The names a HANDED or THROUGH module hands car-adv as data (a test may build them): any other function of the module
 # imported by name is its own rule, not yet forwarded. ALL-CAPS names are constants and always data.
 HANDED_NAMES = {
-    "registry": {"CapabilityDef", "Ceilings", "Option", "Registry", "RegistryError"},
+    # proxy5f3: `problems` stays the reference's (table.py's registry note: it judges definitions car-adv's closed types
+    # cannot hold)
+    "registry": {"CapabilityDef", "Ceilings", "Option", "Registry", "RegistryError", "problems"},
     "arming": set(),
     "policy": {"Policy"},
     "statement": {"Catalogs"},
@@ -544,6 +552,10 @@ HANDED_NAMES = {
     "report.github": {"Ready", "Sent", "Web", "ReportRefused", "GhTimeout", "GhSession"},
     "hook.handler": {"Hands"},
     "hook.format": {"HookFormat"},
+    # proxy5f: the class a test patches a hook of (car-adv's reset_credit asks the patch: hooked.rs)
+    "engine.credits": {"ResetCredit"},
+    # proxy5f3: the class car-adv's steer refusal is raised as (runtime.py)
+    "state.steers": {"SteerRefused"},
 }
 
 
