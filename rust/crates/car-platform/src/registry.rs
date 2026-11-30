@@ -706,7 +706,7 @@ pub const NO_REAL_REGISTRY: &str = "CAR_NO_REAL_REGISTRY";
 /// not set; `Err` where it is and the hives could not be put in place - the caller must stop then, as the real
 /// registry would be next. The hives stay loaded until the process ends; their files are the folder's owner's to remove.
 pub fn private_for_this_process() -> Result<bool, &'static str> {
-    use windows::Win32::System::Registry::RegOverridePredefKey;
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RegOverridePredefKey};
     let Some(folder) = std::env::var_os(NO_REAL_REGISTRY).filter(|value| !value.is_empty()) else {
         return Ok(false);
     };
