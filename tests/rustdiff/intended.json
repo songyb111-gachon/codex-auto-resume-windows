@@ -5538,6 +5538,42 @@
   "summary": "A run kind whose code cannot be made no longer stops every other capability's clean-up in that tick."
  },
  {
+  "id": "F20-cards-refuse",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F20 - advanced-reset-go-on over an unreadable state, advanced-chat-read, advanced-conversations, advanced-steer and advanced-prompt-follow where no Codex home can be named, and advanced-prompt-add naming a kept picture by a list or a dict refuse with state_unavailable or invalid_request instead of raising out of the bridge; a meter row that is no number leaves the meter out of the status and the tray (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advfixb",
+  "test": "AdvFixbDiff.test_the_audit_fixes_and_nothing_else",
+  "cases": {
+   "F20.go-on.unreadable": {
+    "reference": "RAISED StateError",
+    "rust": "{\"done\": false, \"refusal\": \"state_unavailable\", \"generation\": 0}"
+   },
+   "F20.chat.no-home": {
+    "reference": "RAISED RuntimeError",
+    "rust": "{\"done\": false, \"refusal\": \"state_unavailable\", \"generation\": 3}"
+   },
+   "F20.conversations.no-home": {
+    "reference": "RAISED RuntimeError",
+    "rust": "{\"done\": false, \"refusal\": \"state_unavailable\"}"
+   },
+   "F20.steer.no-home": {
+    "reference": "RAISED RuntimeError",
+    "rust": "{\"done\": false, \"refusal\": \"state_unavailable\", \"generation\": 3}"
+   },
+   "F20.add.id-list": {
+    "reference": "RAISED TypeError",
+    "rust": "{\"done\": false, \"refusal\": \"invalid_request\", \"generation\": 3}"
+   },
+   "F20.add.id-dict": {
+    "reference": "RAISED TypeError",
+    "rust": "{\"done\": false, \"refusal\": \"invalid_request\", \"generation\": 3}"
+   }
+  },
+  "summary": "Four Advanced cards answer 'state unavailable' or 'invalid request' where they used to fail as a plug error."
+ },
+ {
   "id": "F17-status-not-a-number",
   "source": {
    "file": "AUDIT-v0628.md",

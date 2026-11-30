@@ -245,8 +245,12 @@ fn staged(runtime: &Runtime, asked: &Value, prompt: Option<&Value>) -> Result<St
             return Ok(Err(Refusal::InvalidRequest.as_str().into()));
         }
         if let Some(id) = map.get("id") {
+            // The audit's F20 (seat fixb): an id that is a list or a dict is refused as any other wrong id is
+            // (invalid_request, the copies made so far removed); the reference's `in` raised TypeError (unhashable)
+            // out of the bridge and left the copies behind.
             if matches!(id, Value::Array(_) | Value::Object(_)) {
-                return Err(Error::type_error("unhashable type"));
+                images::drop_staged(folder(runtime), &made);
+                return Ok(Err(Refusal::InvalidRequest.as_str().into()));
             }
             let named = own_text(id);
             let known = matches!(id, Value::Str(_)) && own.iter().any(|own| own == &named);

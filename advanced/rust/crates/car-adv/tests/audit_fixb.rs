@@ -271,3 +271,43 @@ fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+// ------------------------------------------------------------------------------------------------------------ F20
+/// The refusal word of a bridge card's answer.
+fn refusal_of(answer: &Value) -> Option<String> {
+    match answer {
+        Value::Object(map) => match map.get("refusal") {
+            Some(Value::Str(word)) => word.as_str().map(str::to_owned),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+#[test]
+fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
+    let home = scratch("f20");
+    let maker = Arc::new(|definition: &CapabilityDef, paths: &car_config::Paths| {
+        car_adv::capabilities::make(definition, paths)
+    });
+    let shared = runtime_on(&home, maker);
+    // advanced-reset-go-on over a state that cannot be read: state_unavailable, never a raise.
+    let answered = shared.enter(|runtime| {
+        let generation = car_adv::state::sql::get(&runtime.state.meta().expect("meta"), "generation").clone();
+        runtime.faults.set("reset_rule", true);
+        let answer = car_adv::control::resets::go_on(runtime, &Value::from(1i64), &generation);
+        runtime.faults.set("reset_rule", false);
+        answer.map(|answer| refusal_of(&answer))
+    });
+    assert_eq!(answered.ok(), Some(Some("state_unavailable".to_owned())));
+    // advanced-conversations where no Codex home can be named: state_unavailable, never a raise.
+    car_adv::engine::supervise::install_codex_home(Box::new(|_| {
+        Err(Raised::new("RuntimeError"))
+    }));
+    let answered = shared.enter(|runtime| {
+        car_adv::control::conversations::view(runtime).map(|answer| refusal_of(&answer))
+    });
+    assert_eq!(answered.ok(), Some(Some("state_unavailable".to_owned())));
+    drop(shared);
+    let _ = std::fs::remove_dir_all(&home);
+}
+

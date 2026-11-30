@@ -63,6 +63,31 @@ for number in (1, 2):
         print("F16.tick%d RAISED %s" % (number, type(error).__name__), flush=True)
     print("F16.tended%d %d" % (number, len(tended)), flush=True)
 
+# ---------------------------------------------------------------- F20: the surfaces that raised out of the bridge
+paths, runtime = make(profile / "f20")
+with mock.patch.object(runtime.state, "reset_rule", side_effect=StateError("locked")):
+    bridge("F20.go-on.unreadable", runtime, "advanced-reset-go-on", {"rule": 1, "generation": generation(runtime)})
+bridge("F20.go-on.readable", runtime, "advanced-reset-go-on", {"rule": 1, "generation": generation(runtime)})
+arm("F20.arm.chat", runtime, "codex_chat")
+arm("F20.arm.queue", runtime, "prompt_queue")
+arm("F20.arm.steer", runtime, "steer_send")
+
+
+def no_home(paths=None):
+    raise RuntimeError("Could not determine home directory.")
+
+
+with mock.patch.object(inuse, "home", no_home):
+    bridge("F20.chat.no-home", runtime, "advanced-chat-read", {"thread_id": THREAD})
+    bridge("F20.conversations.no-home", runtime, "advanced-conversations", {})
+    bridge("F20.steer.no-home", runtime, "advanced-steer", {"thread_id": THREAD, "words": "go on",
+                                                             "generation": generation(runtime)})
+bridge("F20.chat", runtime, "advanced-chat-read", {"thread_id": THREAD})
+bridge("F20.conversations", runtime, "advanced-conversations", {})
+for label, images in (("list", [{"id": [1]}]), ("dict", [{"id": {"a": 1}}]), ("text", [{"id": "abc"}])):
+    bridge("F20.add.id-" + label, runtime, "advanced-prompt-add",
+           {"thread_id": THREAD, "words": "hello", "trigger": "at_time", "at": NOW + 600, "images": images,
+            "generation": generation(runtime)})
 print("END done", flush=True)
 '''
 

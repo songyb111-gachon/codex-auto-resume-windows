@@ -344,7 +344,12 @@ pub fn view(runtime: &Runtime, prompt: &Value, reader: Option<Reader<'_>>) -> Re
         _ => None,
     };
     let home = match (&reader, &replaced) {
-        (None, None) => Some(codex_home(runtime)?),
+        // The audit's F20 (seat fixb): a Codex home that cannot be named refuses (state_unavailable); the reference
+        // asked `inuse.home` outside any try and the bridge's hook raised.
+        (None, None) => match codex_home(runtime) {
+            Ok(home) => Some(home),
+            Err(_) => return Ok(refused_here(Refusal::StateUnavailable, runtime)),
+        },
         _ => None,
     };
     let found = if matches!(record, Value::Null) {

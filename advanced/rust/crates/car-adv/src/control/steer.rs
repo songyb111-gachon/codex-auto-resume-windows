@@ -117,7 +117,11 @@ pub fn request(runtime: &Runtime, argument: &Map) -> Result<Value> {
     {
         return Ok(refused_here(Refusal::QueueFull, runtime));
     }
-    let home = codex_home(runtime)?;
+    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
+    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised.
+    let Ok(home) = codex_home(runtime) else {
+        return Ok(refused_here(Refusal::StateUnavailable, runtime));
+    };
     // A test's patch of the reference's `steer.latest_status` answers first (crate::asked; never in the product).
     let running = match crate::asked::ask(
         "control.steer.latest_status",
