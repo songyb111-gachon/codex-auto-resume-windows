@@ -143,6 +143,16 @@ pub fn last_started_flags() -> u32 {
     LAST_FLAGS.load(Ordering::SeqCst)
 }
 
+/// The flags the last listed `CreateProcessW` was handed (with `CREATE_UNICODE_ENVIRONMENT` and
+/// `EXTENDED_STARTUPINFO_PRESENT` where they were added), for the test that reads what Windows was given, not only what
+/// the request asked (0 before any).
+static CREATED_FLAGS: AtomicU32 = AtomicU32::new(0);
+
+/// The creation flags the last listed or detached start handed `CreateProcessW` itself.
+pub fn last_created_flags() -> u32 {
+    CREATED_FLAGS.load(Ordering::SeqCst)
+}
+
 /// Something that starts a request and waits for it: the system, or a test's stand-in.
 pub trait Starter {
     /// Start `spawn`, wait up to `timeout` for it and answer its exit code (`subprocess.run(...).returncode`).
@@ -1302,6 +1312,7 @@ fn create_listed(
         flags |= EXTENDED_STARTUPINFO_PRESENT.0;
     }
     let mut started = PROCESS_INFORMATION::default();
+    CREATED_FLAGS.store(flags, Ordering::SeqCst);
     // SAFETY: every buffer handed over lives across the call and is NUL-terminated (the environment block twice);
     // `line` is writable, as CreateProcessW asks; `startup` is a STARTUPINFOEXW where EXTENDED_STARTUPINFO_PRESENT
     // says so and its leading STARTUPINFOW otherwise (its cb says which); `started` is written by the call.
