@@ -143,7 +143,7 @@ pub fn run() -> i32 {
         .with_flags(CREATE_NO_WINDOW)
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(&home);
-    let mut child = match SystemStarter.start(&spawn) {
+    let mut child = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {
             say(&format!(

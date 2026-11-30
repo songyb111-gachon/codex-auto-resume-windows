@@ -96,7 +96,7 @@ fn test_double(words: &[String]) -> Option<i32> {
         Stream::Inherit,
         Stream::Inherit,
     );
-    match SystemStarter.start(&spawn) {
+    match SystemStarter.start_listed(&spawn) {
         Ok(mut child) => Some(
             child
                 .wait()
@@ -303,7 +303,7 @@ fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
         Spawn::new(argv)
             .with_cwd(folder)
             .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    let mut child = match SystemStarter.start(&spawn) {
+    let mut child = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {
             keep(
