@@ -192,17 +192,31 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
             with self.subTest(step=name):
                 self.assertNotIn("repository", _step(self.jobs["build"], name).lower())
 
-    def test_the_tag_is_read_against_the_checkouts_own_main_with_no_second_fetch(self):
+    def test_the_tags_fetch_carries_the_jobs_own_token_in_gits_environment_only(self):
+        # v0.6.26's fetch line, kept (the tag's tests/test_build_tooling_audit.py reads it): a checkout that leaves no token
+        # cannot fetch from a private repository, so the job's own read-only token goes to this one git command through
+        # GIT_CONFIG_* - never into .git/config, never a secret (the build job reads none).
         step = _step(self.jobs["build"], "Refuse a tag that is not on main")
-        self.assertNotIn("git fetch", step)
-        self.assertIn("refs/remotes/origin/main", step)
+        self.assertIn("git fetch --no-tags origin main\n", step)
+        self.assertIn("git merge-base --is-ancestor HEAD FETCH_HEAD", step)
+        self.assertIn("FETCH_TOKEN: ${{ github.token }}", step)
+        self.assertIn('export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" '
+                      'GIT_CONFIG_VALUE_0="$header"', step)
+        self.assertIn("""header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$FETCH_TOKEN" | base64 -w0)\"""", step)
+        self.assertIn('echo "::add-mask::$header"', step)
+        self.assertLess(step.index("export GIT_CONFIG_COUNT"), step.index("git fetch"))
+        self.assertNotIn("git config", step)
+        self.assertNotIn("secrets.", self.jobs["build"])
         self.assertIn("fetch-depth: 0", self.jobs["build"].split("Refuse a tag that is not on main")[0])
-        # The reason: a checkout that leaves no token cannot fetch from a private repository.
         self.assertEqual(self.source.count("persist-credentials: false"), self.source.count("actions/checkout@"))
+        # The only fetch of the workflow, and the only use of the token outside the publish job.
+        self.assertEqual(self.source.count("git fetch"), 1)
         for name, block in self.jobs.items():
             with self.subTest(job=name):
-                self.assertNotIn("git fetch", block)
                 self.assertNotIn("git ls-remote", block)
+                if name != "build":
+                    self.assertNotIn("git fetch", block)
+                    self.assertNotIn("github.token", block)
 
     def test_the_one_secret_is_the_runs_own_token(self):
         self.assertEqual(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", self.source)), {"GITHUB_TOKEN"})
@@ -254,11 +268,67 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
-               "rust.yml", "sync-ko.yml", "test.yml"]
+               "rust.yml", "sync-ko.yml"]
+    # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
+    # the tag's edited tests", Q5: the main session disables it with gh when that repository is made), so the file keeps
+    # v0.6.26's shape and the tag's tests/test_split_runs.py reads it unedited.
+    DISABLED = ["test.yml"]
+    TAG = "v0.6.26"
+    # The one thing test.yml adds to the tag's text (the main session, 2026-11-29, for seat ui4's make_gui): the MCP launcher
+    # make_gui.ps1 places, restored from the cache or built before the suite, in each of its two jobs.
+    ADDED = ("Restore the MCP launcher make_gui places", "Build the MCP launcher make_gui places where the cache has none")
+
+    @staticmethod
+    def _without_added(text: str, names) -> str:
+        """`text` with each named step taken out: from its comment lines above it to the blank line after it."""
+        for name in names:
+            while True:
+                found = re.search(r"(?m)(^      #[^\n]*\n)*^      - name: %s\n(?:^        [^\n]*\n|^          [^\n]*\n)*\n"
+                                  % re.escape(name), text)
+                if found is None:
+                    break
+                text = text[:found.start()] + text[found.end():]
+        return text
 
     def test_every_workflow_is_either_the_release_or_guarded(self):
         found = sorted(path.name for path in WORKFLOWS.glob("*.y*ml"))
-        self.assertEqual(found, sorted(self.GUARDED + ["release.yml"]), "a new workflow is decided here: guarded, or the release")
+        self.assertEqual(found, sorted(self.GUARDED + self.DISABLED + ["release.yml"]),
+                         "a new workflow is decided here: guarded, disabled in the private repository, or the release")
+
+    def test_the_workflow_the_private_repository_disables_is_the_tags_but_the_launchers_steps(self):
+        for name in self.DISABLED:
+            with self.subTest(workflow=name):
+                tag = subprocess.run(["git", "show", "%s:.github/workflows/%s" % (self.TAG, name)], cwd=str(ROOT),
+                                     capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if tag.returncode != 0:
+                    self.fail("%s is not here (CI fetches the tags, fetch-depth: 0)" % self.TAG)
+                text = _text(name)
+                self.assertEqual(self._without_added(text, self.ADDED).splitlines(),
+                                 tag.stdout.decode("utf-8").replace("\r\n", "\n").splitlines())
+                for job, block in _jobs(name).items():
+                    self.assertNotIn("github.repository", _condition(block) or "", "%s's %s" % (name, job))
+
+    def test_the_launcher_is_made_before_the_suite_in_both_jobs_and_only_where_the_cache_has_none(self):
+        for job in ("test", "main-tree"):
+            with self.subTest(job=job):
+                block = _jobs("test.yml")[job]
+                restore, build = (block.index("- name: " + each) for each in self.ADDED)
+                suite = block.index("python scripts/test_parts.py")
+                self.assertLess(restore, build)
+                self.assertLess(build, suite)
+                cached = _step(block, self.ADDED[0])
+                self.assertIn("uses: actions/cache@", cached)
+                self.assertIn("rust/target/release/codex-auto-resume-mcp.exe", cached)
+                self.assertIn("key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', "
+                              "'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', "
+                              "'rust/crates/**') }}", cached)
+                made = _step(block, self.ADDED[1])
+                self.assertIn("if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; "
+                              "then exit 0; fi", made)
+                self.assertIn(". tools/rustflags.sh release", made)
+                self.assertIn("cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp", made)
+                # No step condition: the tag's tests/test_split_runs.py holds the list of the job's `if:`s.
+                self.assertNotRegex(cached + made, r"(?m)^        if:")
 
     def test_every_job_of_every_other_workflow_does_nothing_outside_the_public_repository(self):
         for name in self.GUARDED:
@@ -289,8 +359,9 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         # test.yml and rust.yml are the public repository's CI. The owner, 2026-11-28 (DECISIONS.md "Audit draft
         # answers and the private release run"): release.yml's suite runs in the public repository only, and a private
         # run builds and checks without it - by the repository's own `private`, as the attestation reads it, never by
-        # a slug (tests/test_release_rust_payload.py evaluates both conditions).
-        for name in ("test.yml", "rust.yml"):
+        # a slug (tests/test_release_rust_payload.py evaluates both conditions). test.yml is off in the private
+        # repository's settings (DISABLED above); rust.yml's every job carries the guard.
+        for name in ("rust.yml",):
             for job, block in _jobs(name).items():
                 with self.subTest(workflow=name, job=job):
                     self.assertIn(GUARD, _condition(block))

@@ -809,9 +809,7 @@ class WorkflowPartsTests(unittest.TestCase):
         self.assertEqual(self.tests.count("if: matrix.part == 1"), 2)
         # The seconds are kept in every part, whatever the suite did (WorkflowSecondsTests).
         self.assertEqual(sorted(re.findall(r"(?m)^\s+if: (.+?)\s*$", self.tests)),
-                         ["always()", "github.repository == 'songyb111-gachon/codex-auto-resume-windows'",
-                          "matrix.part == 1", "matrix.part == 1"],
-                         "no other step is left out of a part (the job's own `if` is the public-repository guard)")
+                         ["always()", "matrix.part == 1", "matrix.part == 1"], "no other step is left out of a part")
 
     def test_the_release_builds_only_after_every_part_passed(self):
         release = workflow("release.yml")
@@ -888,8 +886,7 @@ class MainTreeTests(unittest.TestCase):
         self.assertNotIn(languages.TREE, job(self.source, "test"))
 
     def test_it_runs_wherever_the_tree_is_not_already_mains(self):
-        # Only in the public repository, besides (v0.6.27: the private pre-release repository runs release.yml alone).
-        self.assertRegex(self.main, r"(?m)^    if: github\.repository == 'songyb111-gachon/codex-auto-resume-windows' && github\.ref != 'refs/heads/main' && github\.base_ref != 'main'\s*$")
+        self.assertRegex(self.main, r"(?m)^    if: github\.ref != 'refs/heads/main' && github\.base_ref != 'main'\s*$")
         guards = re.findall(r"(?m)^\s+if: (.+?)\s*$", self.main)
         self.assertEqual([guard for guard in guards if guard != "always()"], [guards[0]], "every step runs in every part")
 

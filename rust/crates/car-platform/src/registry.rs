@@ -691,6 +691,47 @@ impl Drop for PrivateHive {
     }
 }
 
+// ----------------------------------------------------------------------------------- the Rust lane's own registry
+
+/// The Rust lane's registry guard (seat corefix): set to an absolute folder, it makes [`private_for_this_process`] put
+/// this process's HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE on hives of its own made there. The Python lane's tests hand
+/// the product a `winreg` of their own (a patch); a Rust process the suite starts (tests/rustdiff/shim.py's
+/// car-core-stub) cannot see that patch, and without this its startup, protocol, identity and Apps writers would write
+/// the real per-user registry (brief rule 3). Only the stub calls it; no product entry point does.
+pub const NO_REAL_REGISTRY: &str = "CAR_NO_REAL_REGISTRY";
+
+/// Where [`NO_REAL_REGISTRY`] is set: HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE of this process become two private hives
+/// (`RegLoadAppKey`), made in that folder (`RegOverridePredefKey`), empty as a fresh runner's registry; every registry
+/// call of the process after this lands in them, the real registry is never opened. `Ok(false)` where the variable is
+/// not set; `Err` where it is and the hives could not be put in place - the caller must stop then, as the real
+/// registry would be next. The hives stay loaded until the process ends; their files are the folder's owner's to remove.
+pub fn private_for_this_process() -> Result<bool, &'static str> {
+    use windows::Win32::System::Registry::RegOverridePredefKey;
+    let Some(folder) = std::env::var_os(NO_REAL_REGISTRY).filter(|value| !value.is_empty()) else {
+        return Ok(false);
+    };
+    let folder = std::path::PathBuf::from(folder);
+    if !folder.is_absolute() {
+        return Err("CAR_NO_REAL_REGISTRY does not name an absolute folder");
+    }
+    std::fs::create_dir_all(&folder).map_err(|_| "the private registry's folder cannot be made")?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos())
+        .unwrap_or_default();
+    for (root, name) in [(HKEY_CURRENT_USER, "user"), (HKEY_LOCAL_MACHINE, "machine")] {
+        let file = folder.join(format!("{}-{stamp}-{name}.hive", std::process::id()));
+        let hive = PrivateHive::load(&file).ok_or("the private registry cannot be loaded")?;
+        // SAFETY: a predefined root and a key this process opened; the hive is never closed (forgotten below), so the
+        // handle the override points at stays valid for the rest of the process.
+        if unsafe { RegOverridePredefKey(root, Some(hive.handle)) } != ERROR_SUCCESS {
+            return Err("the private registry cannot be put in place");
+        }
+        std::mem::forget(hive);
+    }
+    Ok(true)
+}
+
 /// The first `N` bytes of `data`, zero past its end.
 fn padded<const N: usize>(data: &[u8]) -> [u8; N] {
     let mut bytes = [0u8; N];
