@@ -10,7 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.settingsdiff import Family
 
 RECORD: list[str] = []
@@ -29,12 +29,8 @@ def d(answer):
     if isinstance(answer, Alternative):
         return answer.value
     return answer
-# Intended differences of the v0.6.27 betas (each named, both sides pinned; seat audit0's rails take them over):
-# GF1 (GOAL-FALLBACK-DESIGN section 3): P23 makes the interface 9 - the tag's 8 is asserted, Rust's 9 compared.
-INTENDED_PLUG_API = {8: 9}
 def tables():
-    assert P.PLUG_API in INTENDED_PLUG_API, P.PLUG_API
-    return {"PLUG_API": INTENDED_PLUG_API[P.PLUG_API], "POINTS": [point.value for point in P.POINTS], "POWER_TASKS": list(P.POWER_TASKS),
+    return {"PLUG_API": P.PLUG_API, "POINTS": [point.value for point in P.POINTS], "POWER_TASKS": list(P.POWER_TASKS),
             "POWER_THREADS": P.POWER_THREADS, "EXTRA": P.EXTRA,
             "HOOKS": {point.value: P.HOOKS[point] for point in Point},
             "ALTERNATIVES": {point.value: sorted(word.value for word in P.ALTERNATIVES[point])
@@ -168,12 +164,24 @@ def generator():
 
 
 class PlugDiff(Family):
+    def api(self, index, case, want, got) -> bool:
+        """The tables' case: every table equal, and PLUG_API through the intended-difference rails (v0.6.27 beta, seat
+        GF1: P23 makes it 9)."""
+        if case[0] != "plug.tables" or not (isinstance(want, dict) and isinstance(got, dict)
+                                             and isinstance(want.get("ok"), dict) and isinstance(got.get("ok"), dict)):
+            return False
+        theirs, ours = dict(want["ok"]), dict(got["ok"])
+        api = (theirs.pop("PLUG_API", None), ours.pop("PLUG_API", None))
+        self.assertEqual(json.dumps(theirs, sort_keys=True), json.dumps(ours, sort_keys=True), "plug.tables")
+        intended.held(self, "plug.tables PLUG_API", *api)
+        return True
+
     def test_plug_null_and_checks(self):
         gen = generator()
         from rustdiff import gen_vocab
         vocab = gen_vocab.vocabulary(reference.TAG)
         mine = {name: vocab["modules"][name] for names in gen.TARGETS.values() for name in names}
-        done = self.family(PLUG, label="plug", expect=1500, stdin=json.dumps(mine).encode("ascii"))
+        done = self.family(PLUG, label="plug", expect=1500, stdin=json.dumps(mine).encode("ascii"), judge=self.api)
         null = done["results"][1]["ok"]
         self.assertTrue(all(value in ("DEFER", "BACKEND") for value in null["hooks"].values()), null["hooks"])
         count = lambda prefix: sum(1 for case in done["cases"] if case[0].startswith(prefix))

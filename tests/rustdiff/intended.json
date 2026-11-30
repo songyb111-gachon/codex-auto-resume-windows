@@ -1,1 +1,18 @@
-[]
+[
+ {
+  "id": "GF1-plug-api-9",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_settings_plug",
+  "test": "PlugDiff.test_plug_null_and_checks",
+  "cases": {
+   "plug.tables PLUG_API": {
+    "reference": 8,
+    "rust": 9
+   }
+  },
+  "summary": "The plug interface is version 9 in the beta (P23, verify, for the Goal channel's try): an advanced crate written for v0.6.26's 8 is not loaded; nothing a person sees changes."
+ }
+]

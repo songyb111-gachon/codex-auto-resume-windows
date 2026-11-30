@@ -117,7 +117,7 @@ class Family(diffs.Base):
     """A diff of car-policy (S2.2): `family(script)` runs the script in the reference and the same cases in Rust."""
 
     def family(self, script: str, *arguments, label: str, expect: int = 1, chunk: int = 2000,
-               stdin: bytes | None = None) -> dict:
+               stdin: bytes | None = None, judge=None) -> dict:
         profile = self.profile("reference-%s" % label)
         made = reference.run(PRELUDE + script, *arguments, profile=profile, **({"stdin": stdin} if stdin else {}))
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
@@ -138,6 +138,10 @@ class Family(diffs.Base):
                 actual += reply["reply"]["value"]
         self.assertEqual(len(actual), len(expected))
         for index, (want, got) in enumerate(zip(expected, actual)):
+            # `judge(index, case, want, got)`: True where the family judged the case itself (an intended difference
+            # routed through intended.held); a family without one compares every case as before.
+            if judge is not None and judge(index, cases[index], want, got):
+                continue
             if not same(want, got):
                 self.fail("%s: case %d differs\n  case      %s\n  reference %s\n  rust      %s" % (
                     label, index, json.dumps(cases[index], ensure_ascii=True)[:900],
