@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use car_bin::cli::{Io, Machine};
+use car_bin::cli::{App, Io, Machine};
 use car_bin::seam::{Backend, History, Opens, Outside, Paired, Raised, ShortcutFailure};
 use car_control::host::Host;
 use car_machine::json::{Map, Str, Value};
@@ -181,12 +181,14 @@ impl Outside for WorldOutside {
             )),
         }
     }
-    fn backend(&self, codex_exe: Option<&str>, codex_home: &str) -> Result<Backend, Raised> {
+    fn backend(&self, app: &App) -> Result<Backend, Raised> {
         self.acts.call(
             "backend",
             vec![
-                codex_exe.map_or(Value::Null, Value::from),
-                Value::from(codex_home),
+                app.codex_exe_override
+                    .as_deref()
+                    .map_or(Value::Null, Value::from),
+                Value::from(app.codex_home.as_str()),
             ],
         );
         let found = self.answer("backend", Value::Null)?;
@@ -198,7 +200,7 @@ impl Outside for WorldOutside {
             engine_version: map.get("engine_version").and_then(text).unwrap_or_default(),
         })
     }
-    fn engine_word(&self, _state_dir: &Path, version: &str) -> Option<String> {
+    fn engine_word(&self, _app: &App, version: &str) -> Option<String> {
         self.acts.call("engine_word", vec![Value::from(version)]);
         self.answer("engine_word", Value::Null)
             .ok()
@@ -268,18 +270,18 @@ impl Outside for WorldOutside {
             _ => History::Readable,
         }
     }
-    fn run_watcher(&self, home: &str, once: bool, poll: Option<i128>) -> i32 {
+    fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
         self.acts.call(
             "run_watcher",
             vec![
-                Value::from(home),
+                Value::from(app.paths.home.as_str()),
                 Value::Bool(once),
                 poll.map_or(Value::Null, |each| Value::from(each as i64)),
             ],
         );
         0
     }
-    fn announce_cancelled(&self, thread_id: &str, open_codex: bool) {
+    fn announce_cancelled(&self, _app: &App, thread_id: &str, open_codex: bool) {
         self.acts.call(
             "announce_cancelled",
             vec![Value::from(thread_id), Value::Bool(open_codex)],
@@ -299,16 +301,11 @@ impl Outside for WorldOutside {
         self.acts.call("power_stop", vec![Value::from(uri)]);
         text(&self.get("power_stop")).unwrap_or_else(|| "refused".to_owned())
     }
-    fn doctor_live_view(
-        &self,
-        _state_dir: &Path,
-        codex_home: &str,
-        backend: &Backend,
-    ) -> Result<Value, Raised> {
+    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
         self.acts.call(
             "doctor_live_view",
             vec![
-                Value::from(codex_home),
+                Value::from(app.codex_home.as_str()),
                 Value::from(backend.codex_exe.as_str()),
             ],
         );

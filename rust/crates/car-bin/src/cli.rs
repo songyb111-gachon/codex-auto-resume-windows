@@ -781,7 +781,7 @@ fn cmd_run(machine: &Machine, global: &Global, args: &Namespace) -> Done {
     let poll = args.get("poll").int();
     Ok(machine
         .outside
-        .run_watcher(&app.paths.home, args.get("once").on(), poll))
+        .run_watcher(&app, args.get("once").on(), poll))
 }
 
 fn cmd_stop(machine: &Machine, global: &Global, io: &mut Io) -> Done {
@@ -871,7 +871,7 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
             );
             // `_open_codex_on`: never in the standard edition.
             let _ = open_codex;
-            machine.outside.announce_cancelled(&thread, false);
+            machine.outside.announce_cancelled(&app, &thread, false);
             io.say(&format!("thread {thread} cancelled"));
             Ok(EXIT_OK)
         }
@@ -1136,15 +1136,14 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
         )),
         Err(_) => io.say("login autostart  : unavailable"),
     }
-    match machine
-        .outside
-        .backend(app.codex_exe_override.as_deref(), &app.codex_home)
-    {
+    let found = machine.outside.backend(&app);
+    for line in machine.outside.backend_logged() {
+        app.info(io, &line);
+    }
+    match found {
         Ok(backend) => {
             io.say(&format!("codex engine     : {}", backend.codex_exe));
-            let word = machine
-                .outside
-                .engine_word(&app.state_dir(), &backend.engine_version);
+            let word = machine.outside.engine_word(&app, &backend.engine_version);
             io.say(&format!(
                 "engine version   : {}  ({})",
                 backend.engine_version,
@@ -1251,10 +1250,14 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
         failed.push(line);
     };
     let outside = &machine.outside;
-    let backend = match outside.backend(app.codex_exe_override.as_deref(), &app.codex_home) {
+    let found = outside.backend(&app);
+    for line in outside.backend_logged() {
+        app.info(io, &line);
+    }
+    let backend = match found {
         Ok(backend) => {
             io.say(&format!("codex.exe        : {}", backend.codex_exe));
-            let word = outside.engine_word(&app.state_dir(), &backend.engine_version);
+            let word = outside.engine_word(&app, &backend.engine_version);
             io.say(&format!(
                 "engine version   : {} ({})",
                 backend.engine_version,
@@ -1275,7 +1278,7 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
     };
     if let Some(backend) = &backend {
         progress(machine, io, "check", 1, DOCTOR_CHECKS);
-        let live = match outside.doctor_live_view(&app.state_dir(), &app.codex_home, backend) {
+        let live = match outside.doctor_live_view(&app, backend) {
             Ok(Value::Null) => None,
             Ok(view) => Some(view),
             Err(raised) => {

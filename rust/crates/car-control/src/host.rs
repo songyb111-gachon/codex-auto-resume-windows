@@ -548,6 +548,37 @@ impl Host for SystemHost {
             .unwrap_or(Value::Null)
     }
 
+    fn compat_live_view(
+        &self,
+        state_dir: &Path,
+        codex_home: &str,
+        explicit: &Value,
+    ) -> Result<Value, Raised> {
+        // `compatio.live_view(app.paths, app.codex_home, explicit=explicit)` (`compat --live`, seat coreport): discovery
+        // and the engine's checks run now, over car-codex `compat::views` (its real-engine guard included); what it
+        // raised goes to the command line as the reference's exception does.
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let data = Path::new(&self.project_root)
+            .join("src")
+            .join("codex_auto_resume")
+            .join("data");
+        let registry = car_codex::compat::views::Registry {
+            system: Arc::new(car_codex::system::Platform::new()),
+            config: car_config::Os::here(false, Arc::new(Probe)),
+            bundled: text(data.join("codex_compat.json")),
+            reported: text(data.join("reported.json")),
+            cache_file: text(state_dir.join("compat-cache.json")),
+            report_file: text(state_dir.join("compatibility.json")),
+            version: self.version(),
+        };
+        let explicit = match explicit {
+            Value::Str(named) => named.as_str().filter(|named| !named.is_empty()),
+            _ => None,
+        };
+        car_codex::compat::views::live_view(&registry, codex_home, None, None, explicit, self.now())
+            .map_err(|error| Raised::new(error.class(), error.message()))
+    }
+
     fn state_access(&self, path: &Path) -> String {
         car_platform::acl::state_access(path).as_str().to_owned()
     }
