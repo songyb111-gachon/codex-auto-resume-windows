@@ -957,10 +957,11 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
                     // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep
                     // stack, as every thread that can hold a parsed document; a request no thread could be had for
                     // frees its slot
-                    let started = car_machine::stack::try_spawn_deep("local-api-request", move || {
-                        serve_one(&service, &gate, stream);
-                        held.fetch_sub(1, Ordering::SeqCst);
-                    });
+                    let started =
+                        car_machine::stack::try_spawn_deep("local-api-request", move || {
+                            serve_one(&service, &gate, stream);
+                            held.fetch_sub(1, Ordering::SeqCst);
+                        });
                     if started.is_err() {
                         slots.fetch_sub(1, Ordering::SeqCst);
                     }
