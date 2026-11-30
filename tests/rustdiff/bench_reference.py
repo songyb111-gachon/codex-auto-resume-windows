@@ -22,7 +22,7 @@ The clock is read with `perf_counter_ns` here and `Instant` in Rust: wall time o
 process start in it. p50 and p99 are nearest-rank over the samples (`percentile`, the same rule in Rust).
 
 The row, the same keys on both sides (`car-bench/1`):
-    {"measure": "tick", "records": N, "samples": S, "unit": "ms", "p50": .., "p99": .., "min": .., "max": .., "mean": ..,
+    {"measure": "tick", "records": N, "samples": S, "unit": "ms", "p50": .., "p90": .., "p99": .., "min": .., "max": .., "mean": ..,
      "allocs": null | allocations per tick, "alloc_bytes": null | bytes allocated per tick, "backend_calls": per tick,
      "waiting": the waiting recoveries after the run}
 The reference counts no allocations (CPython has no counting allocator to put in): `allocs` is null on its side.
@@ -59,7 +59,7 @@ SIZES = (10, 100, 1000)
 # The same clock on every sample: BASE (the failures' time, codexsim.BASE) plus ten seconds.
 CLOCK = 1788628010.0
 # The keys of one tick row, in the order both sides write them.
-ROW_KEYS = ("measure", "records", "samples", "unit", "p50", "p99", "min", "max", "mean", "allocs", "alloc_bytes",
+ROW_KEYS = ("measure", "records", "samples", "unit", "p50", "p90", "p99", "min", "max", "mean", "allocs", "alloc_bytes",
             "backend_calls", "waiting")
 
 
@@ -76,7 +76,7 @@ def row_of(records: int, nanoseconds: list, calls: float, waiting: int) -> dict:
     ordered = sorted(nanoseconds)
     ms = lambda value: round(value / 1e6, 6)
     return {"measure": "tick", "records": records, "samples": len(ordered), "unit": "ms",
-            "p50": ms(percentile(ordered, 50)), "p99": ms(percentile(ordered, 99)),
+            "p50": ms(percentile(ordered, 50)), "p90": ms(percentile(ordered, 90)), "p99": ms(percentile(ordered, 99)),
             "min": ms(ordered[0]) if ordered else 0.0, "max": ms(ordered[-1]) if ordered else 0.0,
             "mean": ms(sum(ordered) / len(ordered)) if ordered else 0.0,
             "allocs": None, "alloc_bytes": None, "backend_calls": calls, "waiting": waiting}
