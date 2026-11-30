@@ -158,7 +158,6 @@ impl Host for Scratch {
 
 struct Made {
     folder: PathBuf,
-    home: PathBuf,
     host: Arc<Scratch>,
     control: Control,
 }
@@ -201,7 +200,6 @@ fn made(name: &str, rust: bool, launcher: bool) -> Made {
     let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
     Made {
         folder,
-        home,
         host,
         control,
     }
