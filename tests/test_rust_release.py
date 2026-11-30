@@ -195,6 +195,20 @@ class LayoutTests(unittest.TestCase):
                 rust_release.stage_edition(Path(work) / "stage", "standard", VERSION, bins=given["bins"],
                                            legacy=given["legacy"], window=given["window"], launcher=given["launcher"], host=given["host"])
 
+    def test_a_console_link_program_or_a_windowless_mcp_launcher_stops_the_build(self):
+        """The link handler is started by the shell (a console one opens a window), the MCP launcher by Codex, which
+        reads its streams: each is held to its subsystem in the archive, whichever folder it came from."""
+        for name, image, said in (("codex-auto-resume-link.exe", pe(3), "codex-auto-resume-link.exe is of subsystem 3, not 2"),
+                                  ("launcher.exe", pe(2), "codex-auto-resume-mcp.exe is of subsystem 2, not 3")):
+            with self.subTest(name), tempfile.TemporaryDirectory(prefix="car-rust-release-") as work:
+                given = stand_ins(Path(work), "standard")
+                place = given["launcher"] if name == "launcher.exe" else given["legacy"] / name
+                place.write_bytes(image)
+                with self.assertRaisesRegex(SystemExit, said):
+                    rust_release.stage_edition(Path(work) / "stage", "standard", VERSION, bins=given["bins"],
+                                               legacy=given["legacy"], window=given["window"], launcher=given["launcher"],
+                                               host=given["host"])
+
     def test_a_proof_registry_build_of_any_rust_binary_stops_the_build(self):
         """Seat instfix H1 (Integration 15): the installer proofs' core, whose registry is a scratch hive
         (car-proof-registry-build), never reaches an archive - planted in each cargo-built binary in turn."""

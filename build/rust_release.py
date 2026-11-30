@@ -216,7 +216,9 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
     # PLAN 6.7 and BRIDGE.md 2.4: what Windows starts with no console is GUI, what a program reads the streams of is
     # console. A swapped pair would open a console window at sign-in, or be refused by the handover.
     wanted = {SETUP: 2, "payload/runtime/pythonw.exe": 2, "payload/runtime/python.exe": 3,
-              "payload/app/bin/codex-auto-resume.exe": 3}
+              "payload/app/bin/codex-auto-resume.exe": 3,
+              # The link handler is started by the shell for a notification's button: windowless, or a console opens.
+              LINK: 2}
     # MW's helper is started by WMI and the harness with no console: windowless, as the pythonw it replaces.
     wanted.update({entry: 2 for entry in (ADVANCED_BINARIES.values() if edition == "advanced" else ())})
     for entry, kind in wanted.items():
@@ -301,6 +303,11 @@ def collect_window(stage: Path, edition: str, window: Path | None, launcher: Pat
     copy(window, stage, "payload/" + make_release.GUI_EXE)
     copy(ROOT / "assets" / "codex-auto-resume.ico", stage, "payload/codex-auto-resume.ico")
     copy(launcher, stage, MCP_LAUNCHER)
+    # Codex starts the MCP launcher and reads its streams: a console program (D18; car-bin's mcp_launcher_image test
+    # holds the cargo build, this the file the archive carries, wherever it came from).
+    found = subsystem((stage / MCP_LAUNCHER).read_bytes())
+    if found != 3:
+        raise SystemExit("%s is of subsystem %s, not 3" % (MCP_LAUNCHER, found))
     # The watcher host: make_gui.ps1's standard build for both editions (its stamp checked), a GUI program (PLAN 6.7:
     # what Windows starts with no console is GUI).
     if host is None:
