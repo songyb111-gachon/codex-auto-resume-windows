@@ -9494,3 +9494,18 @@ plugin_setup.py, config.py, addremove.py, setaside.py, runtime/loop.py, cli.py, 
 * A rustdiff case that removes a variable from the environment must start `car-harness` with that variable gone as well: the
   harness's Machine reads the world's `environ` first and then its own process environment (`car-harness cli.rs machine_for`).
 * The reference's `watcher-running` and the other mutex users with no profile: see "Seen, not fixed".
+
+**Gates** (2026-11-30; code at `a75936c3d`, the clippy-only test fixes at `16264815b`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=101 once (a nested format! in the new car-config test), rc=0 after 16264815b;
+                test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py rc=0; check_rebuild.sh rc=0 (standard with/without advanced/ the same bytes; the advanced twice build the same; profile-path scan: none)
+rediff_instfix.py rc=0; rediff_migundo.py rc=0; rediff_portfixc.py --reference v0.6.26 rc=0 (diffs_portfixc 11 runs, WatchLoopDiff, SweepDiff, the three crates' tests)
+test_rust_install test_rust_instfix: 22 tests OK on the standard lane and on the advanced lane, no skip, after cargo build --release in both workspaces
+```
+
+The rediff runs of instfix and migundo skip nine installer proofs when the advanced workspace's release build is not there
+("not built: advanced\rust\target\release\codex-auto-resume-setup.exe"): build both workspaces first (`cargo build --release --locked`
+in `rust/` and in `advanced/rust/`), as the last line above did. Nothing in the real install, the registry or the watcher was touched.
