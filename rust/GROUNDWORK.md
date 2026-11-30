@@ -9811,3 +9811,104 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
+
+## Seat coreharness: gate check 2's standard suite on the Rust core, the harness rows (branch `car-v0627-coreharness`, from coreport's step-0 merge `2e5407650`, 2026-12-01)
+
+The four harness rows seat corefix's final run left ("What the final run leaves"), each until its file passes UNEDITED on the
+Rust core or what is left of it is a PATCH/LEDGER row; the product is changed in one place only, where car-engine was
+looser than the reference (row b's errand guards). Files run with `tests/rustdiff/rust_lanes.py --lane standard --files`,
+the GUI files through plans/proof/gui_lock.sh, CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE=1; corefix's
+guard checked first (test_rust_stub_machine: 12 OK). Iteration used a debug car-harness through CODEX_AR_HARNESS_EXE (the
+proxies honour it); the final runs are on the release builds.
+
+| row | file | before | after | the forward |
+|---|---|---|---|---|
+| a | test_launch_pool | 4 F | 9 OK | P12's pool over the proxy (`5995692f4`) |
+| b | test_plug_points | 32 left | 10 left, all PATCH/LEDGER | errands, routes, the view, tuples (`ce255b216`) |
+| b | test_paused_residents, test_plug_record_pause_keeps | 1 + 1 PATCH | OK | `engine.managed` handed on (`ce255b216`) |
+| c | test_checkup, test_neutral_plug_4 | load-dependent | the proxy's share out of the budget | the server starts at install (`72ea6fe0e`) |
+| d | test_host_row_menu (GUI) | 4 E | 26 OK | the core's model made as itself (`eddd5e1d2`) |
+
+### a. P12's pool over the proxy
+
+car-engine's pool (S7.2a2, engine/launches.rs) runs each pooled send on a thread of its own; the proxy carried no opener and
+its backend no worker send, so the pool never opened. Now: AskBackend hands `worker_send` (the reference pools any backend:
+`sender is self.backend`), the proxy's opener asks `worker.open` (the test's own `open_store`, which a test may replace or
+set to None: `open_store` is synced each call), and AskWorkerStore's guard and close are the store that worker opened. The
+pipe: a question asked from any thread but the one `serve` runs on goes out tagged `"worker": n`; one reader at a time takes
+lines from stdin and hands each to the thread it is for (`next_for`: the tick thread while it waits for its answer, or a
+worker while the tick thread waits for the pool); stdout is locked per line (main.rs no longer holds it for the whole run).
+engineproxy.py answers each worker on a thread of its own named "launch" (the worker's store is opened and used on that
+thread, as the reference's), joined before the engine call returns (`_workers_done`: no thread outlives a tick). A
+worker's callback is routed the same way. Not carried: a worker's question while the Python side is inside another
+engine's nested call goes to that engine's `_worker_ask` (no test does this).
+
+### b. A test's plug over the proxy
+
+* **Errands (P8/P22)**: AskStore had no `errand_guard`, so every guard raised and the errand failed before its write. It
+  enters the test store's `errand_guard(held=...)`, its `held` car-engine's `errand_held` asked back. A guard's exit is
+  answered only after the store's guard is left (proxyplug.rs `guard_entered`): answered first, the Python side's next
+  `with` met the store's exit question mid-callback and raised. engineproxy's `_HarnessGuard` refuses a second entry
+  (`_Once`), and **car-engine's `errand` now refuses guards past ERRAND_GUARDS** (plughands.Errand's `nullcontext(False)`:
+  the Rust core gave unlimited guards - AUDIT-v0628, a looser port fixed in the product).
+* **Routes (P16)**: a route's `takes_words` was called, and a route without one raised, so P16 deferred: it is read as the
+  reference reads it (`getattr(..., False) is True`); `still_unloaded` is handed only where core gives one; a plug object's
+  `run`/`send`/`resume`/`start`/`told`/`pools` count only as callables, a lookup that raises as absent (domain/plug.py).
+* **The view**: P8 and P2 of one tick are handed one `_HarnessView` (the reference's one StoreView); `now` is read when it
+  is made; after the engine call returns a kept view reads through the reference's StoreView over the same store, moment,
+  last usage and home (car-engine's view lives only for the hook); `last_usage` arrives as `(when, windows)`.
+* **Tuples**: P17's `chain.categories` arrives as a tuple; `chain_categories(row)` is forwarded (proxy.rs).
+* **The adopted policy**: what a test assigns of `engine.policy_values` and `engine.managed` (an attribute, any object with
+  Managed's fields) is synced to car-engine each call. This moved two corefix PATCH rows out of the amendment list:
+  test_paused_residents and test_plug_record_pause_keeps (`engine.managed` set on the instance) now pass honestly.
+
+test_plug_points' 10 left (8 F, 2 E), none edited, each the owner's amendment decision: PATCH - `engine.presend_problem` on
+the instance (SenderTests x3, MovedTests "refused at the launch guard"), `Engine.presend_problem` on the class
+(UnloadedTests pause), `Engine.allowed` patched (TickTests standard edition), `Guarded.moved` patched (MovedTests null),
+`engine.quiet_until` on the instance (ErrandTests quiet_hours subtest); LEDGER - `engine._owner` (ChainTests x2).
+
+### c. checkup's 10-second budget
+
+Measured with cProfile around `checkup.run` (the test's 250-conversation home): the budget governs only the reference's own
+`LocalSource.passed_over` (~96% of the window: `_owner`, `_chain`, rollout reads, 23 ms a file open under load); the proxy's
+engine calls (`not_taken_up`, ~0.85 s for 141) come after it. The proxy's share inside the window was `car-harness serve`'s
+start at the first engine: 0.09 s warm, 1.76 s at a freshly built exe's first start, 7.25 s under load. It now starts in
+`install()`, as the engine package loads (one that cannot start there starts at the first engine). What is left is the
+reference's reading: under this PC's load **the Python lane fails the same test** (173 of 200 in 13.9 s, then 8.2 s and
+passing; the Rust lane 13.2 s and 10.4 s, passing). No budget lengthened, nothing skipped. tests/test_rust_proxy_harness.py
+holds the start on the Python lane.
+
+### d. hostpopup's `model.now`
+
+On the Rust core `PopupModel` is surfaceproxy's, whose `__new__` hands a caller not in PROXIED_FOR Python's original model:
+`CoreModel(strings)` was neither CoreModel nor the core's, so `model.now` was missing. CoreModel is made as itself
+(`object.__new__`) and records `now` past the proxy's refusal of other names. test_host_row_menu 26 OK, test_host_popup_access
+20 OK on the Rust core (gui_lock).
+
+### Mutation checks (each alone, restored byte for byte; scratchpad `car-v0627-coreharness-mutate.py`)
+
+Python: a worker answered on the pipe's own thread (test_launch_pool two at once); `open_store` never said (4 F); a worker
+store never closed (7); a guard entered twice; takes_words called; a view per hook; a view gone after its call; managed not
+handed on (2 files); policy_values not handed on (+1 subtest); a plug object's non-callable counted; chain categories as a
+list; last_usage as a list; the server started at the first engine (test_rust_proxy_harness); CoreModel through the proxy's
+`__new__` (test_host_row_menu 4 E). Rust: a guard's exit answered early; car-engine's ERRAND_GUARDS limit dropped; AskStore's
+errand guard refused; the backend's worker send None (test_launch_pool); managed not synced - **19 of 19 caught**.
+
+### Final runs, gates, re-run command
+
+FINAL-RUNS-PLACEHOLDER
+
+`python -X utf8 tests/rustdiff/rediff_coreharness.py --reference v0.6.26`: the reference files the forwards stand in for,
+changed since the tag; test_rust_proxy_harness on the Python lane; the windowless files this seat made pass on the Rust
+core; test_plug_points with only the ten amendment-list ids allowed to fail; the GUI file's gui_lock command printed.
+
+### For the next seats
+
+* The amendment list (gate2twin's tests/tag_amendments, the owner's) loses test_paused_residents and
+  test_plug_record_pause_keeps; test_plug_points' PATCH/LEDGER rows are the ten above (corefix's "32" was counted before the
+  harness rows). Its test_plug_points_2 7, test_plug_records 4, test_postpone_and_tiers 2, test_schema_v4 1, test_power 1 and
+  test_single_rules 5 are unchanged here (rerun on this branch: the same ids).
+* A Rust seam a worker thread reaches asks on the pipe through `ask`/`ask_with` and is tagged by itself; a new callback kind
+  needs nothing more. Never hold stdout's lock across an engine call in car-harness serve.
+* test_checkup / test_neutral_plug_4 stay load-dependent on both lanes (the reference's reading): a CI red there is the
+  test's budget, not the core's - compare with the Python lane's same part before calling it Rust's.
