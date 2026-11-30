@@ -203,14 +203,14 @@ GREEN = {
     "test_advanced_subagent_told_at_send.py": "proxy5j (a replaced runtime.ledger.claim asked by car-adv's Runtime::claim: runtime::claim::with_replaced_claim; P11 on core's own connection)",
     "test_advanced_once_more.py": "proxy5j (runtime.ledger car-adv's ClaimLedger on the test's connection: state::sql::run_elsewhere; once_more's schedule asked: proxy5f_codes.HOOKS)",
     "test_advanced_state.py": "proxy5j (attach and claim_record car-adv's on the test's own connection: state::sql::run_elsewhere, sql::autocommit)",
-    # proxy5j2: core's engine proxy asks a replaced pre-send look
+    # proxy5j2: core's engine proxy asks a replaced pre-send look; the Stop hook's shared claim car-adv's
     "test_advanced_ledger.py": "proxy5j2 (proxy5j's P11 on core's own connection; `engine.presend_problem = lambda claim: ...` asked by car-engine in its own look's place: Engine::presend_problem_replaced, engineproxy.py)",
+    "test_advanced_hook_claim.py": "proxy5j2 (engine.hookclaims car-adv's: claim, blocked_at, spent_on; managed_policy asked, a replaced quiet_until and held_by_records asked through hookclaims::with_replaced, the latter on the claim's own connection)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_hook_claim.py": ("S7.3c", "15 of 15 pass (proxy5j: P11 on core's connection, the Stop hook's gate asked), but NOT green: the six ClaimTests/CoreHoldsTests drive the reference's engine.hookclaims (table WAITS). Forwarding it to car-adv's engine::hookclaims needs asked seams for control.managed_policy and quiet.quiet_until (CoreHoldsTests patch them), for ledger.held_by_records (OwnPacedTests replaces it with a recording function that calls the reference's on the hook's connection: a reverse-asked connection), and spent_on on the test's connection (proxy5j's asked route)"),
     # proxy5f: reset_message's session and gate through the proxy (19 of 21 equal)
     "test_advanced_reset_message.py": ("S4.2 proxy", "19 of 21 equal (proxy5f); SendTests' two broken_look tests replace core's private `Engine._record_problem` on the harness's engine - car-engine's pre-send look through tests/rustdiff/engineproxy.py, which has no such seam (AttributeError on the Rust lane)"),
     "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."

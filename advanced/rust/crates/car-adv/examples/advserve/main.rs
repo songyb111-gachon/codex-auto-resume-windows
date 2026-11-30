@@ -31,6 +31,7 @@ mod ops_proxy5b;
 mod ops_proxy5b2;
 mod ops_proxy5f;
 mod ops_proxy5j;
+mod ops_proxy5j2;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -420,6 +421,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5f" => ops_proxy5f::call(line),
         // seat proxy5j: car-adv's ledger and state on the test's own connection (ops_proxy5j.rs)
         "p5j" => ops_proxy5j::call(line),
+        // seat proxy5j2: the Stop hook's shared claim, car-adv's engine::hookclaims (ops_proxy5j2.rs)
+        "p5j2" => ops_proxy5j2::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
