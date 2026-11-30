@@ -14,7 +14,7 @@ the answers equal:
                   store they leave are equal. Never HKCU: the reference runs with its `winreg` replaced by a recorder,
                   the probe on `FakeRegistry`.
 * NoWindow      - every process the Rust core starts has CREATE_NO_WINDOW: the flags the starter applied are read, and no
-                  `Command::new` exists outside `spawn.rs`.
+                  `Command::new` exists in the core (spawn.rs's listed start since seat spawnfix).
 * Shortcuts     - the shortcut writers (the scripts, the values handed to them, the refusals) behind a recording starter.
 * Pure rules, live questions - kernel, acl, authenticode, typeface, network, power and the rest, read only.
 

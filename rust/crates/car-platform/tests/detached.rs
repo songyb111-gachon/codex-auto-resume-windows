@@ -150,8 +150,24 @@ fn wait_ended(pid: u32) {
 fn a_detached_start_hands_down_only_its_three_nul_streams() {
     // The control: std's Command, NUL streams and all, hands the child every inheritable handle.
     assert!(writer_left_with(|report| {
+        use std::os::windows::process::CommandExt;
+        let argv = helper_argv();
+        std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .env_clear()
+            .envs(environment(report, &[]))
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+            .id()
+    }));
+    // The listed start (seat spawnfix), the same request: nothing but its three streams either.
+    assert!(!writer_left_with(|report| {
         SystemStarter
-            .start(
+            .start_listed(
                 &Spawn::new(helper_argv())
                     .with_env(environment(report, &[]))
                     .with_streams(Stream::Null, Stream::Null, Stream::Null),

@@ -190,8 +190,12 @@ fn only_the_starter_makes_a_command() {
         offenders.is_empty(),
         "a process is started outside car-platform's spawn.rs: {offenders:?}"
     );
+    // spawn.rs itself has no std `Command` (it hands a child every inheritable handle): its CreateProcessW calls are
+    // the Dashboard's start and the listed one (seat spawnfix).
     let text = std::fs::read_to_string(&starter).unwrap();
-    assert_eq!(text.matches("Command::new(").count(), 1);
+    assert_eq!(text.matches("Command::new(").count(), 0);
+    assert_eq!(text.matches("CreateProcessW(").count(), 2);
+    assert!(text.contains("PROC_THREAD_ATTRIBUTE_HANDLE_LIST"));
 }
 
 #[test]

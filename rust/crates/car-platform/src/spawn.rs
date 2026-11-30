@@ -3,16 +3,16 @@
 //! Every console program our code starts gets `CREATE_NO_WINDOW` (brief rule 12), so no window of any kind
 //! can show: a child started from a GUI-subsystem host or a watcher with no console must not open one. A
 //! `Spawn` is the whole request - argument list, environment, standard streams, creation flags - and
-//! `SystemStarter` is the only code with a `Command::new`; `tests` (and `tests/rustdiff/platform_diffs.py`) read
-//! the source for any other. The flags are always ORed with `CREATE_NO_WINDOW`: a caller can add one
-//! (`CREATE_BREAKAWAY_FROM_JOB`, `DETACHED_PROCESS`) but never take it away.
+//! `SystemStarter` is the only code with a `CreateProcessW` (and the core has no `Command::new`: std's `Command`
+//! hands a child every inheritable handle, where v0.6.26's `Popen(close_fds=True)` hands only its streams - seat
+//! spawnfix); `tests` (and `tests/rustdiff/platform_live_diffs.py`) read the source for any other. The flags are
+//! always ORed with `CREATE_NO_WINDOW`: a caller can add one (`CREATE_BREAKAWAY_FROM_JOB`, `DETACHED_PROCESS`) but
+//! never take it away.
 //!
 //! The command line a child sees is the argument tail `list2cmdline` writes (`crate::cmdline`), as Python's
-//! `subprocess` writes it; the program itself is quoted by std (always), which no program of ours parses.
+//! `subprocess` writes it; the program itself is quoted (always) as std quotes it, which no program of ours parses.
 
 use std::ffi::OsString;
-use std::os::windows::process::CommandExt;
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -34,16 +34,6 @@ pub enum Stream {
     Inherit,
     /// A pipe the caller reads or writes.
     Piped,
-}
-
-impl Stream {
-    fn stdio(self) -> Stdio {
-        match self {
-            Stream::Null => Stdio::null(),
-            Stream::Inherit => Stdio::inherit(),
-            Stream::Piped => Stdio::piped(),
-        }
-    }
 }
 
 /// What can go wrong starting a program and waiting for it.
@@ -163,59 +153,13 @@ pub trait Starter {
 pub struct SystemStarter;
 
 impl SystemStarter {
-    /// Start without waiting: the child is the caller's (a watcher left running, a Codex server).
-    pub fn start(&self, spawn: &Spawn) -> Result<std::process::Child, SpawnError> {
-        self.start_guarded(spawn, false)
-    }
-
-    /// [`SystemStarter::start`] with the caller's own `cfg!(test)` given as `test`: where the real-engine guard is on
-    /// (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`), this PC's Codex engine or app is refused as a program
-    /// that is not there (`realengine`).
-    pub fn start_guarded(
-        &self,
-        spawn: &Spawn,
-        test: bool,
-    ) -> Result<std::process::Child, SpawnError> {
-        let (program, rest) = spawn.argv.split_first().ok_or_else(|| {
-            SpawnError::Os(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "no program",
-            ))
-        })?;
-        // The real-engine guard: this PC's Codex is never started from a test (`realengine`).
-        let on = test || cfg!(test) || crate::realengine::switched();
-        if crate::realengine::start_refused(on, &spawn.argv) {
-            return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
-        }
-        // The one `Command::new` of the core (PLAN 6.7).
-        let mut command = Command::new(program);
-        if !rest.is_empty() {
-            command.raw_arg(list2cmdline(rest));
-        }
-        if let Some(env) = &spawn.env {
-            command.env_clear();
-            command.envs(env.iter().map(|(name, value)| (name, value)));
-        }
-        if let Some(cwd) = &spawn.cwd {
-            command.current_dir(cwd);
-        }
-        command
-            .stdin(spawn.stdin.stdio())
-            .stdout(spawn.stdout.stdio())
-            .stderr(spawn.stderr.stdio());
-        let flags = spawn.flags();
-        command.creation_flags(flags);
-        LAST_FLAGS.store(flags, Ordering::SeqCst);
-        command.spawn().map_err(SpawnError::Os)
-    }
-
     /// `subprocess.Popen(argv, cwd=..., close_fds=True, creationflags=...)` with no standard stream given, as the
     /// reference starts the Dashboard (`ui/tray/dashboard.py`): `CreateProcessW` with no application name, the whole
     /// list as `list2cmdline` writes it for its command line, **no handle inherited** (`bInheritHandles` FALSE, where
     /// std's `Command` always inherits every inheritable handle) and no `STARTF_USESTDHANDLES` (the request's streams
     /// are not used), this process's environment (a request with its own is refused: no caller gives one), the
     /// request's flags (with `CREATE_NO_WINDOW`) and working folder. Nothing is waited for: both handles are closed and
-    /// the child's pid answered. The real-engine guard is [`SystemStarter::start_guarded`]'s.
+    /// the child's pid answered. The real-engine guard is [`SystemStarter::start_listed_guarded`]'s.
     pub fn start_inheriting_nothing(&self, spawn: &Spawn, test: bool) -> Result<u32, SpawnError> {
         use windows::Win32::Foundation::CloseHandle;
         use windows::Win32::System::Threading::{
@@ -290,7 +234,7 @@ impl SystemStarter {
     /// process's output would otherwise wait until the child ends). The request's environment where it has one
     /// (sorted without regard to case, as Windows asks), else this process's; its flags (with `CREATE_NO_WINDOW`)
     /// and working folder. A request whose streams are not all NUL is refused: a stream this process reads is not a
-    /// detached start. The real-engine guard is [`SystemStarter::start_guarded`]'s.
+    /// detached start. The real-engine guard is [`SystemStarter::start_listed_guarded`]'s.
     pub fn start_detached(&self, spawn: &Spawn, test: bool) -> Result<Detached, SpawnError> {
         use windows::Win32::Foundation::{
             CloseHandle, DUPLICATE_SAME_ACCESS, DuplicateHandle, GENERIC_READ, GENERIC_WRITE,

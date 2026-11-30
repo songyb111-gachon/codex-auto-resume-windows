@@ -71,8 +71,12 @@ class NoWindow(Base):
                                 offenders.append((source.relative_to(core.ROOT).as_posix(), needle))
         self.assertEqual(offenders, [])
         spawn = (CRATES / "car-platform" / "src" / "spawn.rs").read_text(encoding="utf-8")
-        self.assertEqual(spawn.count("Command::new("), 1)
-        self.assertIn("command.creation_flags(flags)", spawn)
+        # Seat spawnfix: no std `Command` in the core at all (it hands a child every inheritable handle); spawn.rs's
+        # CreateProcessW calls are the Dashboard's start and the listed one, whose handle list names only the streams.
+        self.assertEqual(spawn.count("Command::new("), 0)
+        self.assertEqual(spawn.count("CreateProcessW("), 2)
+        self.assertIn("PROC_THREAD_ATTRIBUTE_HANDLE_LIST", spawn)
+        self.assertIn("PROCESS_CREATION_FLAGS(flags)", spawn)
         self.assertIn("self.extra_flags | CREATE_NO_WINDOW", spawn)
 
 
