@@ -493,6 +493,34 @@ pub fn make(
                 goal_world(session, &definition.id),
             ));
         }
+        // seat proxy5a2: marker_free's session asked of the test - the code's `_session()`: a test's patched one, its
+        // `_open`, else the reference's default over the guarded `inuse.backend` (advproxy proxy5a2_goal.py)
+        "marker_free_continuation" => {
+            return Some(car_adv::engine::markerfree::make_with(
+                paths,
+                open_of(session, &definition.id),
+            ));
+        }
+        // seat proxy5a: the run kinds' session, follower, app look, turns and unheld look asked of the test (the code's
+        // `_open`, `follower`, `_app`, `_turns`, `_unheld`; ops_proxy5a.rs `run_world`) - none set, none reached
+        "headless_run" => {
+            return Some(car_adv::engine::headless::make_with(
+                paths,
+                crate::ops_proxy5a::run_world(session, &definition.id),
+            ));
+        }
+        "compact_continue" => {
+            return Some(car_adv::engine::compact::make_with(
+                paths,
+                crate::ops_proxy5a::run_world(session, &definition.id),
+            ));
+        }
+        "model_fallback" => {
+            return Some(car_adv::engine::fallback::make_with(
+                paths,
+                crate::ops_proxy5a::run_world(session, &definition.id),
+            ));
+        }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
@@ -506,6 +534,14 @@ pub fn make(
             session,
             &definition.id,
         )),
+        // seat proxy5a3: the chat channel's session asked of the test - the code's `channel._open` the test set, else the
+        // reference's default over the guarded `inuse.backend` (advproxy proxy5a3_chat.py)
+        "codex_chat" => {
+            return Some(car_adv::engine::chat::make_with(
+                paths,
+                open_of(session, &definition.id),
+            ));
+        }
         "prompt_queue" => {
             let (open, running) = queue_world(session, &definition.id);
             return Some(car_adv::engine::promptqueue::make_with(
@@ -527,6 +563,25 @@ pub fn make(
 
 // ------------------------------------------------------------------ the continuation family's worlds (step 2)
 
+/// Seat proxy5a: the session object `found` (`{"object": n}`) the test kept for `session`'s world of `capability`, as
+/// a channel - every call asked of it as the world's objects are (`seam: "object"`).
+pub fn channel_of(session: i64, capability: &str, found: &Value) -> Box<dyn Channel> {
+    Box::new(AskObject {
+        asker: Asker {
+            session,
+            capability: capability.to_owned(),
+        },
+        object: object_number(found),
+    })
+}
+
+/// A session's answer as the world says it: the object, or the reference's raise (`__session_error__`).
+pub fn session_of_answer(
+    found: Result<Value, car_adv::capabilities::Raised>,
+) -> Result<Value, SessionError> {
+    session_answer(found)
+}
+
 /// A session the test's world opened (`{"ask": "world", "seam": "session"}`): the reference's own `_session()` of the
 /// code - the test's patched one, or `Session(inuse.backend(paths), capability=...)`.
 fn ask_session(asker: &Asker, named: &str) -> Result<Box<dyn Channel>, SessionError> {
@@ -544,6 +599,26 @@ fn ask_open(asker: &Asker) -> car_adv::engine::markerfree::Open {
     })))
 }
 
+/// seat proxy5a2: the session opener of a code a test made itself (its forwarder is its own world), asked as the
+/// runtime's code's is (`{"ask": "world", "seam": "session"}`).
+pub fn open_of(session: i64, capability: &str) -> car_adv::engine::markerfree::Open {
+    ask_open(&Asker {
+        session,
+        capability: capability.to_owned(),
+    })
+}
+
+/// seat proxy5a2: a session object of the test's own, kept by its forwarder as number `object` (the `object` seam).
+pub fn object_of(session: i64, capability: &str, object: i64) -> Box<dyn Channel> {
+    Box::new(AskObject {
+        asker: Asker {
+            session,
+            capability: capability.to_owned(),
+        },
+        object,
+    })
+}
+
 fn words_of(session: i64, catalogs: &str) -> car_adv::engine::emptyreply::Words {
     let catalogs = catalogs_of(session, catalogs);
     Arc::new(
@@ -553,7 +628,7 @@ fn words_of(session: i64, catalogs: &str) -> car_adv::engine::emptyreply::Words 
     )
 }
 
-fn turn_of(found: &Value) -> Turn {
+pub(crate) fn turn_of(found: &Value) -> Turn {
     let kinds = match field(found, "kinds") {
         Value::Object(map) => map
             .iter()

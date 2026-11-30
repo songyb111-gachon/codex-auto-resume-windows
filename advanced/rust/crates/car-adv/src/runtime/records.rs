@@ -37,19 +37,30 @@ impl Runtime {
             Ok(())
         })();
         caught(released)?;
+        // A read a test replaced on the runtime's state (`runtime.state.messages_in_flight = lambda: []`) is the test's
+        // (runtime/faults.rs `Faults::replaced`, a test seam); the state's own otherwise.
+        let read = |method: &str,
+                    own: &dyn Fn() -> Result<Vec<crate::state::sql::Row>, crate::state::Error>| {
+            match self.faults.replaced(method) {
+                Some(replaced) => replaced(),
+                None => own(),
+            }
+        };
         let flying = (|| -> Result<Vec<Option<Value>>, crate::state::Error> {
             let mut flying: Vec<Option<Value>> = Vec::new();
-            for rule in self.state.messages_in_flight()? {
+            for rule in read("messages_in_flight", &|| self.state.messages_in_flight())? {
                 flying.push(crate::engine::resetmessage::handed(&rule).map_err(raise_on)?);
             }
-            for row in self.state.continuations_in_flight()? {
+            for row in read("continuations_in_flight", &|| {
+                self.state.continuations_in_flight()
+            })? {
                 flying.push(crate::engine::continued::handed(&Value::Object(row)));
             }
-            for row in self.state.prompts_in_flight()? {
+            for row in read("prompts_in_flight", &|| self.state.prompts_in_flight())? {
                 flying.push(crate::engine::promptqueue::handed(&Value::Object(row)));
             }
             // v0.6.19: the chat's messages in flight - none taken back in a queue the forced stop paused (v0.6.26, M1).
-            for row in self.state.chats_in_flight()? {
+            for row in read("chats_in_flight", &|| self.state.chats_in_flight())? {
                 let thread = row.get("thread_id").cloned().unwrap_or(Value::Null);
                 let stops: Vec<Value> = self
                     .state

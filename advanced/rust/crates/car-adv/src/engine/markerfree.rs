@@ -6,7 +6,8 @@
 //! says what came of it as core's backend does: accepted (with the queued item's id), unknown, or not started. It
 //! carries a QUEUE_FOR_OPEN answer where MQO passed (`carries`) and pools where MQP passed. Core holds the launch guard
 //! around the whole send here (car-policy's `Channel::send` takes none), so the reference's "consent refused" answer,
-//! which only a guard handed in can give, never arises (AUDIT-v0628.md).
+//! which only a guard handed in can give, never arises from core (AUDIT-v0628.md); a guard a caller hands in
+//! ([`LaunchGuard`], a test seam: the reference's `send(..., launch_guard=)`) is entered as the reference's `with` is.
 //!
 //! The pieces the prompt queue's and the chat's channels reuse (their Python classes subclass this one): [`send`],
 //! [`queue_id`], [`MAX_PROMPT`], [`Open`].
@@ -89,20 +90,108 @@ pub fn prompt_passes(prompt: &Str) -> bool {
         && !prompt.code_points().any(|point| point == 0)
 }
 
+/// **Test seam** (seat proxy5a2): a launch guard handed in, as the reference's `send(..., launch_guard=)` and the goal's
+/// `resume(..., launch_guard=)` take one (`with launch_guard as permitted:`). Core's own plug holds its guard around the
+/// whole call and hands none (car-policy's `Channel::send` and `Route::resume` take none).
+pub trait LaunchGuard {
+    /// `__enter__()`: Ok(what it gave `is True`), or Err where it raised.
+    fn enter(&mut self) -> Result<bool, GuardRaised>;
+    /// `__exit__(...)`, `raised` where the block raised: Err where the exit raised. An exit that would suppress the
+    /// block's raise is not taken (AUDIT-v0628.md, seat proxy5a2).
+    fn exit(&mut self, raised: bool) -> Result<(), GuardRaised>;
+}
+
+/// A [`LaunchGuard`]'s enter or exit raised.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GuardRaised;
+
+/// What [`opened_in`] gives: the session entered and the first request's answer to wait for, or what core is told.
+pub type Opened = Result<(Box<dyn session::Channel>, Option<session::Submitted>), Value>;
+
+/// The reference's `_opened(launch_guard, first)` (goal) and `send`'s own `with` (marker free): consent held at the
+/// guard, a session opened and entered, and `first` - (method, params) - written inside the guard with the opening; or
+/// what core is told: consent refused at the guard, or no session (nothing was asked of Codex). A guard that fails as it
+/// closes, after the first request was written, gives the session and that request's answer to read, never an unsent
+/// attempt.
+pub fn opened_in(
+    open: &Open,
+    capability: &str,
+    guard: Option<&mut dyn LaunchGuard>,
+    mut first: Option<(&str, Value)>,
+) -> Opened {
+    let mut entered: Option<Box<dyn session::Channel>> = None;
+    let mut pending: Option<session::Submitted> = None;
+    let mut body = |entered: &mut Option<Box<dyn session::Channel>>,
+                    pending: &mut Option<session::Submitted>|
+     -> Result<(), ()> {
+        let made = {
+            let mut open = open.lock().unwrap_or_else(PoisonError::into_inner);
+            (open)(capability)
+        };
+        let mut channel = made?;
+        channel.enter().map_err(|_| ())?;
+        let channel = entered.insert(channel);
+        if let Some((method, params)) = first.take() {
+            *pending = Some(session::submitted(channel.as_mut(), method, Some(params)));
+        }
+        Ok(())
+    };
+    let Some(guard) = guard else {
+        return match body(&mut entered, &mut pending) {
+            Ok(()) => entered
+                .map(|channel| (channel, pending))
+                .ok_or_else(|| not_started("queue_spawn_failed")),
+            Err(()) => Err(not_started("queue_spawn_failed")),
+        };
+    };
+    let permitted = match guard.enter() {
+        Ok(permitted) => permitted,
+        Err(GuardRaised) => return Err(not_started("queue_spawn_failed")),
+    };
+    if !permitted {
+        return Err(match guard.exit(false) {
+            Ok(()) => not_started("queue_consent_refused"),
+            Err(GuardRaised) => not_started("queue_spawn_failed"),
+        });
+    }
+    let done = body(&mut entered, &mut pending);
+    let exited = guard.exit(done.is_err());
+    if done.is_ok() && exited.is_ok() {
+        return entered
+            .map(|channel| (channel, pending))
+            .ok_or_else(|| not_started("queue_spawn_failed"));
+    }
+    if pending.is_some()
+        && let Some(channel) = entered
+    {
+        return Ok((channel, pending));
+    }
+    if let Some(mut channel) = entered {
+        channel.exit();
+    }
+    Err(not_started("queue_spawn_failed"))
+}
+
 /// `MarkerFreeContinuation.send`'s body: `params` added under `capability`'s session; never raises.
 pub fn send_params(open: &Open, capability: &str, params: Value) -> Value {
-    let opened = {
-        let mut open = open.lock().unwrap_or_else(PoisonError::into_inner);
-        (open)(capability)
+    send_params_in(open, capability, params, None)
+}
+
+/// [`send_params`] with a launch guard handed in (a test seam, [`LaunchGuard`]): the add written inside it.
+pub fn send_params_in(
+    open: &Open,
+    capability: &str,
+    params: Value,
+    guard: Option<&mut dyn LaunchGuard>,
+) -> Value {
+    let (mut channel, pending) = match opened_in(open, capability, guard, Some((METHOD, params))) {
+        Ok(opened) => opened,
+        Err(told) => return told,
     };
-    let Ok(mut channel) = opened else {
-        return not_started("queue_spawn_failed");
+    let result = match pending {
+        Some(pending) => pending.answer(channel.as_mut()),
+        None => Err(SessionError::Refused),
     };
-    if channel.enter().is_err() {
-        return not_started("queue_spawn_failed");
-    }
-    let pending = session::submitted(channel.as_mut(), METHOD, Some(params));
-    let result = pending.answer(channel.as_mut());
     channel.exit();
     match result {
         Ok(result) => answer(&[
@@ -133,6 +222,19 @@ pub fn send(
     client_id: Option<&str>,
     input: impl FnOnce(&Str) -> Value,
 ) -> Value {
+    send_in(open, capability, thread_id, prompt, client_id, input, None)
+}
+
+/// [`send`] with a launch guard handed in (a test seam, [`LaunchGuard`]).
+pub fn send_in(
+    open: &Open,
+    capability: &str,
+    thread_id: &str,
+    prompt: &Str,
+    client_id: Option<&str>,
+    input: impl FnOnce(&Str) -> Value,
+    guard: Option<&mut dyn LaunchGuard>,
+) -> Value {
     let thread = word(thread_id);
     if !ids::is_uuid(&thread)
         || !prompt_passes(prompt)
@@ -146,7 +248,7 @@ pub fn send(
         ("input", input(prompt)),
         ("clientUserMessageId", word(&client)),
     ]);
-    send_params(open, capability, params)
+    send_params_in(open, capability, params, guard)
 }
 
 /// True where `measurement` passed on the Codex in force, else why not as the statement's warning words say it.

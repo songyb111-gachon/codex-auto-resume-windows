@@ -68,7 +68,7 @@ pub fn forget(session: i64) {
     drop(gone);
 }
 
-fn paths_for(home: &str) -> Result<Paths, Fault> {
+pub(crate) fn paths_for(home: &str) -> Result<Paths, Fault> {
     car_config::Paths::new(
         Some(home),
         home,
@@ -126,7 +126,7 @@ impl StandIn for AskStandIn {
     }
 }
 
-fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
+pub(crate) fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
     let asker = Arc::new(AskStandIn { session });
     let clock = asker.clone();
     let registry = Arc::new(Registry::new(Vec::new()).map_err(|_| Fault::class("RegistryError"))?);
@@ -163,7 +163,7 @@ fn standin_binding(session: i64, capability: &str) -> Result<Binding, Fault> {
 
 // ------------------------------------------------------------------ hooks
 
-fn said(found: Said) -> Value {
+pub(crate) fn said(found: Said) -> Value {
     match found {
         Said::Defer => object([("defer", Value::Bool(true))]),
         Said::Word(word) => object([("word", text(word.as_str()))]),
@@ -191,7 +191,7 @@ fn nth(args: &[Value], index: usize) -> Value {
     args.get(index).cloned().unwrap_or(Value::Null)
 }
 
-fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
+pub(crate) fn hook(code: &mut dyn Code, name: &str, args: &[Value]) -> Result<Value, Fault> {
     match name {
         "admission" => code.admission(&nth(args, 0)).map(said).map_err(raised),
         "gate" => code

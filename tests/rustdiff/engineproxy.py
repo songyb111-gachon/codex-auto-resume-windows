@@ -13,8 +13,8 @@ drive - tests/test_*.py and checkup/rescan/runtime): `store`, `source`, `backend
 `home_lock`, `engine_state`, `connectivity`, `once_words`, `retiring`, `home_key`, `language`, `options` (a dict the
 test may write into), `policy_values` and `managed` (what `apply_policy` adopted), `detection_failed`, `handed_waits`,
 `_usage_cache` (set to None: the next look reads usage again) and `_random` (the draw jitter asks). The attributes
-are this object's own; `options`, `retiring`, `once_words` and `home_key` are handed to car-engine before each call,
-and what car-engine holds of them is read back after it.
+are this object's own; `options`, `retiring`, `once_words`, `home_key` and `managed` (seat proxy5a3: a test may set it
+on the engine) are handed to car-engine before each call, and what car-engine holds of them is read back after it.
 
 Not a test module (no `test_` prefix), and stdlib only at import: the product's modules are imported where used.
 """
@@ -168,6 +168,17 @@ class _HarnessGuard:
         return False
 
 
+# What car-engine reads of `engine.managed` (car-harness proxy.rs `managed`): each Managed field the engine holds,
+# synced on every call - a test that sets `h.engine.managed = SimpleNamespace(disable_auto_resume=True)` holds the
+# reference's engine back where it reads that attribute (seat proxy5a3).
+MANAGED_FIELDS = ("disable_auto_resume", "force_observe_only", "disable_update_check", "disable_status_file",
+                  "max_recovery_attempts", "quiet_hours", "disable_power_action")
+
+
+def _managed_fields(managed):
+    return {name: plain(getattr(managed, name, None)) for name in MANAGED_FIELDS}
+
+
 class Engine:
     """car-engine's `Engine`, with the reference's constructor."""
 
@@ -251,7 +262,7 @@ class Engine:
 
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
-                "home_key": self.home_key}
+                "home_key": self.home_key, "managed": _managed_fields(self.managed)}
 
     def _mirror(self, state):
         if not isinstance(state, dict):

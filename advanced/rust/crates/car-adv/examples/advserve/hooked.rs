@@ -6,17 +6,84 @@
 //! list before handing each hook to car-adv's code. Nothing is patched in the product; here a hook no request names is
 //! car-adv's, unchanged.
 
-use std::cell::RefCell;
+//!
+//! Seat proxy5a2: a hook patched with a FUNCTION of the test's own (named `"__function__"`; advproxy
+//! proxy5a2_hooked.py) is asked of the test (`{"ask": "hooked", "session", "capability", "hook"}`), which calls its
+//! function with its code; where that function calls the class's own hook it replaced, the forwarded class asks
+//! car-adv's code back (`{"call": "p5a2", "method": "hooked.inner"}`), on the view this hook was handed - the inner
+//! code and the view reached through `INNER` while the ask waits, as worlds.rs's gates are.
 
-use car_adv::capabilities::{Binding, Code, Raised, Spoke};
-use car_machine::json::Value;
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use car_adv::capabilities::{Binding, Code, Raised, Said, Spoke};
+use car_machine::json::{Map, Value};
 use car_policy::plug::{Point, View};
 
-use crate::wire::{field, word};
+use crate::proxied::{Wants, int, said_of};
+use crate::wire::{self, field, text, word};
+
+type InnerAt = (*mut (dyn Code + 'static), *const (dyn View + 'static));
 
 thread_local! {
-    /// (capability, hook, class it raises) of the request being handled.
+    /// (capability, hook, class it raises - or `__function__`) of the request being handled.
     static PATCHED: RefCell<Vec<(String, String, String)>> = const { RefCell::new(Vec::new()) };
+    /// The inner code and the view of each hook asking the test's function, innermost last (seat proxy5a2).
+    static INNER: RefCell<Vec<(String, InnerAt)>> = const { RefCell::new(Vec::new()) };
+    /// What car-adv's own hook answered a nested `hooked.inner`, kept by number until the test's answer names it.
+    static KEPT: RefCell<HashMap<i64, Said>> = RefCell::new(HashMap::new());
+}
+
+/// `{"call": "p5a2", "method": "hooked.inner", "capability", "hook"}`: the class's own hook, car-adv's, of the code whose
+/// patched hook is asking now - its answer as the test reads a hook's (`{"inner": n}` for what stays car-adv's).
+pub fn inner_call(capability: &str, hook: &str) -> Result<Value, String> {
+    let found = INNER.with(|inner| {
+        inner
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(id, _)| id == capability)
+            .map(|(_, at)| *at)
+    });
+    let Some((code, view)) = found else {
+        return Err("RuntimeError".to_owned());
+    };
+    // SAFETY: see `Hooked::asked` - both are alive and borrowed for the ask this request is made inside.
+    let (code, view) = unsafe { (&mut *code, &*view) };
+    let said = match hook {
+        "tick" => code.tick(view),
+        "records" => code.records(view),
+        _ => return Err("AttributeError".to_owned()),
+    }
+    .map_err(|raised| raised.class)?;
+    let mut map = Map::new();
+    match said {
+        Said::Defer => {
+            map.insert("defer".into(), Value::Bool(true));
+        }
+        Said::Word(word) => {
+            map.insert("word".into(), text(word.as_str()));
+        }
+        Said::Value(value) => {
+            map.insert("value".into(), value);
+        }
+        Said::Tuple(items) => {
+            map.insert("tuple".into(), Value::Array(items));
+        }
+        Said::Set(items) => {
+            map.insert("set".into(), Value::Array(items));
+        }
+        other => {
+            let number = KEPT.with(|kept| {
+                let mut kept = kept.borrow_mut();
+                let number = kept.len() as i64 + 1;
+                kept.insert(number, other);
+                number
+            });
+            map.insert("inner".into(), Value::from(number));
+        }
+    }
+    Ok(Value::Object(map))
 }
 
 /// The hooks a request names as patched (none where it names none).
@@ -41,16 +108,65 @@ pub fn set(line: &Value) {
 /// A shipped code with the test's patched hooks raising.
 pub struct Hooked {
     pub id: String,
+    /// The runtime's session (seat proxy5a2): what a hook patched with a function is asked of.
+    pub session: i64,
     pub inner: Box<dyn Code>,
 }
 
 impl Hooked {
+    fn function(&self, hook: &str) -> bool {
+        PATCHED.with(|patched| {
+            patched.borrow().iter().any(|(capability, name, class)| {
+                *capability == self.id && name == hook && class == "__function__"
+            })
+        })
+    }
+
+    /// The test's function for `hook`, asked while the inner code and `view` can be reached by a nested request.
+    fn asked(&mut self, hook: &str, view: &dyn View, wants: Wants) -> Spoke {
+        let code: *mut (dyn Code + '_) = self.inner.as_mut();
+        let seen: *const (dyn View + '_) = view;
+        // SAFETY: the pointers are used only by `inner_call`, from a request read while this ask waits for its answer -
+        // inside this call, where the code and the view are borrowed - and they are taken off the stack before this
+        // returns.
+        let at: InnerAt = unsafe {
+            (
+                std::mem::transmute::<*mut (dyn Code + '_), *mut (dyn Code + 'static)>(code),
+                std::mem::transmute::<*const (dyn View + '_), *const (dyn View + 'static)>(seen),
+            )
+        };
+        let depth = INNER.with(|inner| {
+            let mut inner = inner.borrow_mut();
+            inner.push((self.id.clone(), at));
+            inner.len() - 1
+        });
+        let found = wire::ask(
+            "hooked",
+            vec![
+                ("session", int(self.session)),
+                ("capability", text(&self.id)),
+                ("hook", text(hook)),
+            ],
+        );
+        INNER.with(|inner| inner.borrow_mut().truncate(depth));
+        let answer = found?;
+        if let Value::Int(number) = field(&answer, "inner") {
+            let number = number.as_i64().unwrap_or(0);
+            return KEPT
+                .with(|kept| kept.borrow_mut().remove(&number))
+                .ok_or_else(|| Raised::new("RuntimeError"));
+        }
+        Ok(said_of(&answer, wants, self.session))
+    }
+
     fn raised(&self, hook: &str) -> Option<Raised> {
         PATCHED.with(|patched| {
             patched
                 .borrow()
                 .iter()
-                .find(|(capability, name, _)| *capability == self.id && name == hook)
+                .find(|(capability, name, class)| {
+                    *capability == self.id && name == hook && class != "__function__"
+                })
                 .map(|(_, _, class)| Raised::new(class))
         })
     }
@@ -74,11 +190,12 @@ impl Hooked {
     }
 }
 
-/// `code` wrapped for `id`.
-pub fn wrap(id: &str, code: Option<Box<dyn Code>>) -> Option<Box<dyn Code>> {
+/// `code` wrapped for `id`, of the runtime of `session`.
+pub fn wrap(id: &str, session: i64, code: Option<Box<dyn Code>>) -> Option<Box<dyn Code>> {
     code.map(|inner| {
         Box::new(Hooked {
             id: id.to_owned(),
+            session,
             inner,
         }) as Box<dyn Code>
     })
@@ -86,6 +203,9 @@ pub fn wrap(id: &str, code: Option<Box<dyn Code>>) -> Option<Box<dyn Code>> {
 
 impl Code for Hooked {
     fn records(&mut self, view: &dyn View) -> Spoke {
+        if self.function("records") {
+            return self.asked("records", view, Wants::Value);
+        }
         self.spoke("records", |code| code.records(view))
     }
     fn gate(&mut self, name: &Value, record: &Value, facts: &Value) -> Spoke {
@@ -95,7 +215,9 @@ impl Code for Hooked {
         self.spoke("text", |code| code.text(record, text))
     }
     fn sender(&mut self, record: &Value) -> Spoke {
-        self.spoke("sender", |code| code.sender(record))
+        // seat proxy5a3: the chat's and the prompt queue's channels kept with their capability (ops_proxy5a3.rs)
+        let said = self.spoke("sender", |code| code.sender(record));
+        crate::ops_proxy5a3::labelled(&self.id, said)
     }
     fn outcome(&mut self, record: &Value, outcome: &Value) -> Spoke {
         self.spoke("outcome", |code| code.outcome(record, outcome))
@@ -104,6 +226,9 @@ impl Code for Hooked {
         self.spoke("schedule", |code| code.schedule(record, due))
     }
     fn tick(&mut self, view: &dyn View) -> Spoke {
+        if self.function("tick") {
+            return self.asked("tick", view, Wants::Errand);
+        }
         self.spoke("tick", |code| code.tick(view))
     }
     fn start_route(&mut self, request: &Value) -> Spoke {

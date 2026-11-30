@@ -152,11 +152,15 @@ class StateProxy(_Session):
             raises = isinstance(effect, BaseException) or (isinstance(effect, type)
                                                            and issubclass(effect, BaseException))
             self._owner._call("fault", FAULT_NAMES.get(name, name), raises)
+            from .proxy5a3_state import told   # seat proxy5a3: a read replaced with a function of the test's
+            told(self, name, value)
 
     def __delattr__(self, name):
         object.__delattr__(self, name)
         if not name.startswith("_") and self._owner_runtime() is not None:
             self._owner._call("fault", FAULT_NAMES.get(name, name), False)
+            from .proxy5a3_state import told
+            told(self, name, None)
 
     def _owner_runtime(self):
         owner = self.__dict__.get("_owner")
@@ -582,7 +586,12 @@ class Runtime(_Session):
         if "object" in reply:
             return self._objects[reply["object"]]
         if "rust" in reply:
-            return _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
+            made = _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
+            if reply.get("capability") is not None:
+                # seat proxy5a3: a chat or picture channel car-adv named, as the reference's class (proxy5a3_chat.py)
+                from .proxy5a3_chat import thing
+                return thing(self, made, reply["capability"])
+            return made
         return reply.get("value")
 
     def states(self, *, fresh=False, live=()) -> dict:
@@ -701,6 +710,9 @@ class Runtime(_Session):
         if kind == "world":
             from . import worlds
             return worlds.answer(self, line)
+        if kind == "replaced":
+            from .proxy5a3_state import replaced   # seat proxy5a3: a state read the test replaced
+            return replaced(self, line)
         if kind == "edge":
             return {"value": plain(EDGES[line["name"]](self, *(line.get("args") or [])))}
         if kind == "errand_guard":
@@ -723,6 +735,9 @@ class Runtime(_Session):
         if kind == "still":
             looks = self.__dict__.get("_still") or [None]
             return looks[-1] is not None and looks[-1]() is True
+        if kind == "hooked":
+            from .proxy5a2_hooked import answer as hooked   # seat proxy5a2: a hook a test patched with a function
+            return hooked(self, line)
         if kind == "log":
             import logging
             from codex_auto_resume.logbook import LOGGER_NAME

@@ -234,6 +234,41 @@ GREEN = {
     "test_advanced_layout_deal.py": "page (no advanced code: NO_CODE)",
     "test_advanced_meter_glide.py": "page (no advanced code: NO_CODE)",
     "test_advanced_page_accounts.py": "page (no advanced code: NO_CODE)",
+    # seat proxy5a (completion part 5, the engine families)
+    "test_advanced_window_anchor.py": "proxy5a (window_anchor's asked world of proxy4a; the 'ready' file run)",
+    "test_advanced_tokens_reader.py": "proxy5a (codex.tokens rollouts/read/unchanged/file_key car-adv's, read's local clock asked, FILE_BYTES as patched)",
+    "test_advanced_usage_meter_skips.py": "proxy5a (a test's own UsageMeter car-adv's: its world asked of it, its Scoped's meter handle asked, a patched _read asked)",
+    "test_advanced_app_running_answers.py": "proxy5a (UsageMeter._running on the test's object: car-adv's meter made for it; opentarget.app_running is core's pairing)",
+    "test_advanced_meter_skip_wait.py": "proxy5a (UsageMeter car-adv's: SKIP_WAIT and the held backend's checks, its tick and errand over the pipe)",
+    "test_advanced_meter_engine_elsewhere.py": "proxy5a (UsageMeter car-adv's; inuse.saw/elsewhere through car-adv's registry, which the plug's served_elsewhere hands core)",
+    "test_advanced_headless.py": "proxy5a (codex.headless Follower, HeadlessRun, stop_all car-adv's; the test's sessions asked, the follower thread's asks answered at the test's next request)",
+    "test_advanced_compact_done.py": "proxy5a (a test's own CompactContinue car-adv's, its world asked: the test's turns reader; its route's mode read back)",
+    "test_advanced_compact_continue.py": "proxy5a (compact_continue car-adv's: the runtime's code's world asked - _open, follower, _app, _turns - and a test's own CompactContinue)",
+    "test_advanced_off_cleanup.py": "proxy5a (the run kinds' tend car-adv's through their asked world; the Dashboard's Stop reaches car-adv's follower)",
+    "test_advanced_silent_rearm.py": "proxy5a (silent_continuation's delivery car-adv's through code_call; EMPTY_REFUSED synced both ways)",
+    "test_advanced_model_fallback.py": "proxy5a (ModelFallback car-adv's: its world asked, a follower of the test's own asked by name, the runs handle of the test's Scoped asked)",
+    "test_advanced_headless_run.py": "proxy5a (headless_run car-adv's through its asked world; a test's own HeadlessRunCode and its tick; follower._run set through Follower::set_live)",
+    "test_advanced_silent_continuation.py": "proxy5a (silent_continuation car-adv's; HeadlessRun's empty-input refusal sets car-adv's EMPTY_REFUSED, synced back)",
+    # proxy5a2 (group 3): a test's own GoalContinuation and MarkerFreeContinuation car-adv's, their world asked of them;
+    # marker_free's session asked of the test (refused.rs BARE -> ASKED); launch guards handed in (markerfree LaunchGuard)
+    "test_advanced_p16_where.py": "proxy5a2 (GoalContinuation(None, home=) car-adv's, its goals read through codex.goals)",
+    "test_advanced_channel_consent.py": "proxy5a2 (the set and the add written inside the test's guard: car-adv's opened_in; protocol.submitted car-adv's)",
+    "test_advanced_goal.py": "proxy5a2 (the runtime's and a test's own goal code car-adv's; Goals, m2b_passed car-adv's; the code's `_session` the class's)",
+    "test_advanced_marker_free.py": "proxy5a2 (marker_free's session asked of the test, the class's `_session`; a test's own channel car-adv's)",
+    "test_advanced_overruled.py": "proxy5a2 (marker_free beside queue_for_open / other_sessions: its session asked, core's rule of the split)",
+    # proxy5a2 (group 5): a hook a test patched with a function of its own asked of it (hooked.rs), the class's own hook
+    # car-adv's code's, asked back as a nested request
+    "test_advanced_usagestop_mark_first.py": "proxy5a2 (UsageStop.tick patched with the test's function: asked of it; its `real` car-adv's tick, asked back)",
+    # proxy5a3: codex_chat ASKED (its channel's session the code's `channel._open`); chat.Channel and
+    # promptqueue.ImageChannel forwarded, the channel a code names at P5 met as that class; usage_pause's `_remember` and
+    # `_scoped` car-adv's; a state read replaced on the instance asked of the test; engine.managed synced to car-engine
+    "test_advanced_chat_reset.py": "proxy5a3 (the chat channel's session asked: the code's `channel._open`)",
+    "test_advanced_chat_paused_queue.py": "proxy5a3 (the chat channel asked; usage_pause's `_remember` and its own Scoped's `continuations.end` car-adv's)",
+    "test_advanced_chat_pause.py": "proxy5a3 (the chat channel asked; reset_message's patched class `_session` its world's; `engine.managed` synced to car-engine)",
+    "test_advanced_prompt_images_send.py": "proxy5a3 (ImageChannel forwarded: the channel prompt_queue names met as one; `sender`/`delivery` on the code car-adv's)",
+    "test_advanced_prompt_mode.py": "proxy5a3 (prompt_queue's `watched_due(view)` on the code car-adv's)",
+    "test_advanced_long_lines.py": "proxy5a3 (a patched ImageChannel.send wraps car-adv's picture channel's send)",
+    "test_advanced_records_order.py": "proxy5a3 (runtime.state's in-flight reads replaced on the instance: asked of the test, car-adv's Faults::replaced)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -277,9 +312,11 @@ RUN_WAITS = {
                                      "the test's patched launch.start/start_due); on the bundled embeddable runtime the "
                                      "first test's child `sys.executable -c` ignores PYTHONPATH and fails on both lanes"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
-    "test_advanced_chat_reset.py": ("S7.2e1", "control.chat.limit_full is forwarded (proxy4b); both tests stop at "
-                                    "ChatCase.armed's `code.channel._open` - codex_chat (bare) needs an asked world "
-                                    "for its channel, the chat family's (test_advanced_chat)"),
+    # proxy5a3: the asked codex_chat channel world it waited for is in this branch; codex.conversation's Conversation
+    # is proxy5d's (car-v0627-proxy5d 33a1900ea), so the file is proved where both meet
+    "test_advanced_chat.py": ("Integration", "the chat channel's world is asked (proxy5a3: the code's `channel._open`); "
+                              "codex.conversation's Conversation is forwarded on car-v0627-proxy5d (proxy5d_reads), not "
+                              "here - run it at the integration that takes both"),
     "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
@@ -297,24 +334,17 @@ RUN_WAITS = {
                                              "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
     "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
                                    "observe-only tests differ - not traced"),
-    "test_advanced_chat_pause.py": ("S7.2e1", "this seat's survey (before the errand guard): all 12 of its tests "
-                                    "(with subtests) differ - the pause's takebacks through codex_chat's bare code; "
-                                    "not traced"),
-    "test_advanced_chat_paused_queue.py": ("S7.2e1", "this seat's survey: both ChatInPausedQueueTests differ - not "
-                                           "traced"),
     "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
                              "THROUGH reaches only the worlds' seams - its forwarder waits"),
     "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
     "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
     "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
                                            "reference: codex.ipc's forwarder waits"),
-    "test_advanced_channel_consent.py": ("S7.2e1", "reaches no advserve call: it makes engine.goal's route and "
-                                         "engine.markerfree's channel with the cases of test_advanced_goal and "
-                                         "test_advanced_marker_free, and calls protocol.submitted - their forwarders"),
-    # proxy4a2: engine.usage is THROUGH (its constants data); these drive the module's class by name
-    "test_advanced_usage_meter_skips.py": ("S7.2d", "makes `usage.UsageMeter(...)` itself and patches `usage.inuse` "
-                                           "and `UsageMeter._read`: the class's forwarder (with its world asked of "
-                                           "the test) waits - THROUGH does not make it car-adv's"),
+    # proxy5a2's --run (bundled 3.14.10), traced
+    "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
+                                      "session its world opens); ScheduleTests call `code.schedule(...)` and read "
+                                      "`early.released` on the runtime's codes (no code_call for them), and two "
+                                      "SpendTests differ - not traced"),
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv
@@ -324,11 +354,6 @@ RUN_WAITS = {
     "test_advanced_usagestop_legacy_hold.py": ("integrated host", "patches an old version's whole UsageStop over the "
                                                "class: waits for the integrated host, never a reference-only class "
                                                "(owner Q3 (c))"),
-    "test_advanced_meter_skip_wait.py": ("S7.2d", "its MeterCase makes `usage.UsageMeter(paths)` itself (the reference's "
-                                         "class): both lanes pass, but its only calls are inuse.tell/forget's - a "
-                                         "hollow green until the class's forwarder"),
-    "test_advanced_meter_engine_elsewhere.py": ("S7.2d", "makes `usage.UsageMeter(paths)` itself (its pairing look "
-                                                "beside a plug the test made): the class's forwarder waits"),
     # proxy4a2's --run (bundled 3.14.10)
     "test_advanced_matrix_stop_reset.py": ("S7.3a", "its rust lane ran past 50 minutes (the reference lane's 17) and was "
                                            "stopped: not run to its end here; it also calls control.resets' add and "
@@ -391,6 +416,11 @@ HANDED_NAMES = {
     # proxy4a2: the reference's exception and record types the forwarders raise and build
     "codex.turns": {"TurnsUnavailable", "Turn"},
     "codex.lineage": {"Child"},
+    # proxy5a: the reference's record types the tokens forwarder builds
+    "codex.tokens": {"Rollout", "Read"},
+    # proxy5a2: the reference's goal record and its raise; markerfree's factory of the forwarded class
+    "codex.goals": {"Goal", "GoalsUnavailable"},
+    "engine.markerfree": {"make"},
 }
 
 

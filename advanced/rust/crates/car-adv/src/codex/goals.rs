@@ -81,6 +81,12 @@ impl Goals {
         Ok(path)
     }
 
+    /// **Test seam** (seat proxy5a2): `_path()`, the newest generation's file this would read - which a test watches
+    /// being opened (`patch.object(Goals, "_connect", wraps=...)`).
+    pub fn newest(&self) -> Read<String> {
+        self.path()
+    }
+
     /// `read(thread_id)`: the goal of a conversation, or none where it has none.
     pub fn read(&self, thread_id: &Value) -> Read<Option<Goal>> {
         let cannot = || unavailable("the goals database cannot be read");

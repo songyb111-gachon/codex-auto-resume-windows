@@ -55,6 +55,17 @@ pub const ASKED: &[&str] = &[
     // seat proxy4b4: the courier's start asked - the code's `_launch` the test set, else launch.start_due as the test
     // patched it, else nothing started (ops_proxy4b4.rs `launch_world`, worlds.rs `feed_launch`)
     "status_feed",
+    // seat proxy5a: the run kinds' session (the code's `_open`), follower, app look, turns and unheld look asked of the
+    // test (ops_proxy5a.rs `run_world`); none set: no session opens, every look raises - as the bare world
+    "headless_run",
+    "compact_continue",
+    "model_fallback",
+    // seat proxy5a2: marker_free's session asked of the test (worlds.rs `open_of`: the code's `_session()`, a test's
+    // patched one or its `_open`; the reference's default is guarded - never an engine outside the run)
+    "marker_free_continuation",
+    // seat proxy5a3: the chat channel's session asked of the test (worlds.rs `open_of`: the code's `channel._open`, else
+    // the reference's default over the guarded `inuse.backend` - never an engine outside the run)
+    "codex_chat",
 ];
 
 /// The codes made here with hands that refuse.
@@ -64,11 +75,7 @@ pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
 /// opener), pure rules over the test's state, the told pair of the scratch home, or no code at all.
 pub const BARE: &[&str] = &[
     "queue_for_open",
-    "compact_continue",
-    "model_fallback",
-    "headless_run",
     "other_sessions",
-    "marker_free_continuation",
     "capacity_retry",
     "structured_rules",
     "codex_gave_up",
@@ -83,7 +90,6 @@ pub const BARE: &[&str] = &[
     "codex_retry_settings",
     "steer_send",
     "open_to_send",
-    "codex_chat",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",

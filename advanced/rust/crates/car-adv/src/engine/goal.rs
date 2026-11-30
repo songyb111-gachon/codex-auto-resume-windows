@@ -4,7 +4,8 @@
 //!
 //! What it never does: create a goal, touch its words, or decide - every gate, the claim, the pre-send look and the
 //! launch guard are core's. Core holds the launch guard around the whole route or send here (car-policy's `Route` and
-//! `Channel` take none), so the reference's "consent refused" answer never arises (AUDIT-v0628.md).
+//! `Channel` take none), so the reference's "consent refused" answer never arises from core (AUDIT-v0628.md); a guard a
+//! caller hands in ([`GoalHands::resume_in`], [`GoalHands::send_in`]: a test seam) is entered as the reference's is.
 //!
 //! Its seams ([`GoalWorld`]): the app-server session (`session=`), the goals reader (`home=`: a goal that cannot be read
 //! is no goal), M2b's verdict for the Codex in force (`view=`, `measured=`), and the clock.
@@ -19,9 +20,12 @@ use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
 use car_policy::plug::{Alternative, Channel, Route};
 
-use super::markerfree::{Open, no_session, not_started, prompt_passes, queue_id, text_input};
+use super::markerfree::{
+    LaunchGuard, Open, Opened, no_session, not_started, opened_in, prompt_passes, queue_id,
+    text_input,
+};
 use crate::capabilities::{Code, Raised, Said, Spoke};
-use crate::codex::session::{self, SessionError};
+use crate::codex::session::SessionError;
 use crate::vocabulary::GoalStatus;
 
 pub const CAPABILITY: &str = "goal_continuation";
@@ -152,27 +156,24 @@ impl GoalHands {
             .filter(|goal| goal.status == GoalStatus::UsageLimited.as_str())
     }
 
-    /// `_opened()`: a session entered, or what core is told (nothing was asked of Codex).
-    fn opened(&self) -> Result<Box<dyn session::Channel>, Value> {
-        let opened = {
-            let mut open = self
-                .world
-                .open
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            (open)(CAPABILITY)
-        };
-        let Ok(mut channel) = opened else {
-            return Err(not_started("queue_spawn_failed"));
-        };
-        if channel.enter().is_err() {
-            return Err(not_started("queue_spawn_failed"));
-        }
-        Ok(channel)
+    /// `_opened(launch_guard, first)`: a session entered (and `first` written with its opening), or what core is told
+    /// (nothing was asked of Codex) - markerfree's [`opened_in`].
+    fn opened(&self, guard: Option<&mut dyn LaunchGuard>, first: Option<(&str, Value)>) -> Opened {
+        opened_in(&self.world.open, CAPABILITY, guard, first)
     }
 
     /// `resume(thread_id, still_unloaded=...)`: the paused goal set active again; never raises.
     pub fn resume(&self, thread_id: &str, still_unloaded: Option<&dyn Fn() -> bool>) -> Value {
+        self.resume_in(thread_id, still_unloaded, None)
+    }
+
+    /// [`GoalHands::resume`] with a launch guard handed in (a test seam, markerfree's [`LaunchGuard`]).
+    pub fn resume_in(
+        &self,
+        thread_id: &str,
+        still_unloaded: Option<&dyn Fn() -> bool>,
+        guard: Option<&mut dyn LaunchGuard>,
+    ) -> Value {
         let thread = word(thread_id);
         if !ids::is_uuid(&thread) {
             return not_started("queue_preflight_failed");
@@ -183,8 +184,8 @@ impl GoalHands {
         else {
             return not_started("queue_preflight_failed");
         };
-        let mut channel = match self.opened() {
-            Ok(channel) => channel,
+        let mut channel = match self.opened(guard, None) {
+            Ok((channel, _)) => channel,
             Err(told) => return told,
         };
         let yes = |look: Option<&dyn Fn() -> bool>| look.is_none_or(|look| look());
@@ -226,6 +227,18 @@ impl GoalHands {
     /// `send(thread_id, prompt, client_id=None)`: the goal set active, then the words added to the queue; never
     /// raises.
     pub fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+        self.send_in(thread_id, prompt, client_id, None)
+    }
+
+    /// [`GoalHands::send`] with a launch guard handed in (a test seam, markerfree's [`LaunchGuard`]): the set written
+    /// inside it, with the session's start.
+    pub fn send_in(
+        &self,
+        thread_id: &str,
+        prompt: &Str,
+        client_id: Option<&str>,
+        guard: Option<&mut dyn LaunchGuard>,
+    ) -> Value {
         let thread = word(thread_id);
         if !ids::is_uuid(&thread)
             || !prompt_passes(prompt)
@@ -245,12 +258,15 @@ impl GoalHands {
         else {
             return not_started("queue_preflight_failed");
         };
-        let mut channel = match self.opened() {
-            Ok(channel) => channel,
+        let (mut channel, pending) = match self.opened(guard, Some((SET, set_params(thread_id)))) {
+            Ok(opened) => opened,
             Err(told) => return told,
         };
-        let pending = session::submitted(channel.as_mut(), SET, Some(set_params(thread_id)));
-        let told = match pending.answer(channel.as_mut()) {
+        let written = match pending {
+            Some(pending) => pending.answer(channel.as_mut()),
+            None => Err(SessionError::Refused),
+        };
+        let told = match written {
             Err(SessionError::Refused) => Some(not_started("queue_preflight_failed")),
             Err(error) => {
                 let after = self.goal(&thread);
@@ -334,6 +350,12 @@ impl GoalContinuation {
 
     fn now(&self) -> f64 {
         (self.hands.world.clock)()
+    }
+
+    /// **Test seam** (seat proxy5a2): what the reference's code is besides its hooks - the route and the channel a test
+    /// calls on the code itself (`made.resume(...)`, `made.send(...)`).
+    pub fn hands(&self) -> &GoalHands {
+        &self.hands
     }
 }
 

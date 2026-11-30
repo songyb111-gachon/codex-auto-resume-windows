@@ -189,27 +189,33 @@ pub struct ImageChannel {
     open: Open,
 }
 
+/// `ImageChannel._input(prompt)`: the words, then a localImage item for each copy in order. **Test seam** (seat
+/// proxy5a3): public so a test's own `ImageChannel(paths, images, session=)` sends with car-adv's input (advserve
+/// `p5a3` channel.send); the picture channel's own send is unchanged.
+pub fn image_input(images: Vec<String>) -> impl FnOnce(&Str) -> Value {
+    move |prompt| {
+        let Value::Array(mut items) = text_input(prompt) else {
+            return Value::Array(Vec::new());
+        };
+        for path in &images {
+            let mut item = Map::new();
+            item.insert("type".into(), word("localImage"));
+            item.insert("path".into(), word(path));
+            items.push(Value::Object(item));
+        }
+        Value::Array(items)
+    }
+}
+
 impl Channel for ImageChannel {
     fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
-        let images = self.images.clone();
         send(
             &self.open,
             CAPABILITY,
             thread_id,
             prompt,
             client_id,
-            move |prompt| {
-                let Value::Array(mut items) = text_input(prompt) else {
-                    return Value::Array(Vec::new());
-                };
-                for path in &images {
-                    let mut item = Map::new();
-                    item.insert("type".into(), word("localImage"));
-                    item.insert("path".into(), word(path));
-                    items.push(Value::Object(item));
-                }
-                Value::Array(items)
-            },
+            image_input(self.images.clone()),
         )
     }
     // A picture channel is made fresh, never bound: its `pools()` is MarkerFreeContinuation's with no view - why not.
