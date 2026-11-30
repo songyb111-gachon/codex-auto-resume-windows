@@ -309,7 +309,9 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
     let a_point_sends = points
         .iter()
         .any(|point| *point != Point::Gates && crate::runtime::sending(*point).is_some());
-    if (definition.sends == Some(false) && a_point_sends) || (definition.sends == Some(true) && action) {
+    if (definition.sends == Some(false) && a_point_sends)
+        || (definition.sends == Some(true) && action)
+    {
         add("sends");
     }
     found

@@ -95,8 +95,7 @@ struct NoView;
 impl View for NoView {}
 
 fn scratch(name: &str) -> PathBuf {
-    let folder =
-        std::env::temp_dir().join(format!("car-adv-fixb-{name}-{}", std::process::id()));
+    let folder = std::env::temp_dir().join(format!("car-adv-fixb-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("the scratch home");
     folder
@@ -154,7 +153,10 @@ fn f16_a_tended_capability_whose_make_raises_fails_only_its_own_tend() {
         .map(|definition| definition.id.clone())
         .filter(|id| runtime::tended(id))
         .collect();
-    assert!(tended.len() >= 2, "two tended capabilities at P8: {tended:?}");
+    assert!(
+        tended.len() >= 2,
+        "two tended capabilities at P8: {tended:?}"
+    );
     let faulty = tended[0].clone();
     let maker_faulty = faulty.clone();
     let maker = Arc::new(
@@ -213,7 +215,10 @@ fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
         Err(Failure::failed("timeout", None)),
         "never read as 200"
     );
-    assert_eq!(http::post(url, b"x", &[], 5.0, &Replies(Some(200))), Ok("2xx"));
+    assert_eq!(
+        http::post(url, b"x", &[], 5.0, &Replies(Some(200))),
+        Ok("2xx")
+    );
     assert_eq!(
         http::post(url, b"x", &[], 5.0, &Replies(Some(302))),
         Err(Failure::failed("4xx", Some(302)))
@@ -267,7 +272,10 @@ fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
     .expect("the completion");
     let written = std::fs::read_to_string(&target).expect("the record");
     assert!(written.contains("\"completion\": {\r\n"), "{written}");
-    assert!(!written.replace("\r\n", "").contains('\n'), "every newline is CRLF");
+    assert!(
+        !written.replace("\r\n", "").contains('\n'),
+        "every newline is CRLF"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
@@ -292,7 +300,8 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
     let shared = runtime_on(&home, maker);
     // advanced-reset-go-on over a state that cannot be read: state_unavailable, never a raise.
     let answered = shared.enter(|runtime| {
-        let generation = car_adv::state::sql::get(&runtime.state.meta().expect("meta"), "generation").clone();
+        let generation =
+            car_adv::state::sql::get(&runtime.state.meta().expect("meta"), "generation").clone();
         runtime.faults.set("reset_rule", true);
         let answer = car_adv::control::resets::go_on(runtime, &Value::from(1i64), &generation);
         runtime.faults.set("reset_rule", false);
@@ -300,9 +309,7 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
     });
     assert_eq!(answered.ok(), Some(Some("state_unavailable".to_owned())));
     // advanced-conversations where no Codex home can be named: state_unavailable, never a raise.
-    car_adv::engine::supervise::install_codex_home(Box::new(|_| {
-        Err(Raised::new("RuntimeError"))
-    }));
+    car_adv::engine::supervise::install_codex_home(Box::new(|_| Err(Raised::new("RuntimeError"))));
     let answered = shared.enter(|runtime| {
         car_adv::control::conversations::view(runtime).map(|answer| refusal_of(&answer))
     });
@@ -351,5 +358,9 @@ fn f8_the_registry_checks_wordings_requires_and_sends() {
     all.wordings = vec![WordingKey::WrapCustomWeekly, WordingKey::WrapCustomWeekly];
     all.requires = vec![String::new()];
     all.sends = Some(false);
-    assert_eq!(registry::problems(&all).len(), 3, "three problems, one each");
+    assert_eq!(
+        registry::problems(&all).len(),
+        3,
+        "three problems, one each"
+    );
 }

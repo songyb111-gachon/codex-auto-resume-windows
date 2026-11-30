@@ -1450,10 +1450,8 @@ mod audit_m2b_tests {
     }
 
     fn scratch(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!(
-            "car-adv-fixb-m2b-{name}-{}",
-            std::process::id()
-        ));
+        let folder =
+            std::env::temp_dir().join(format!("car-adv-fixb-m2b-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(folder.join("home")).unwrap();
         std::fs::create_dir_all(folder.join("evidence")).unwrap();
@@ -1550,7 +1548,10 @@ mod audit_m2b_tests {
         assert_eq!(seen(&observed, "goal_active_after"), Some(true));
         for entry in std::fs::read_dir(folder.join("evidence")).unwrap() {
             let body = std::fs::read_to_string(entry.unwrap().path()).unwrap();
-            assert!(!body.contains("goal-one"), "the goal's id is written: {body}");
+            assert!(
+                !body.contains("goal-one"),
+                "the goal's id is written: {body}"
+            );
         }
         let _ = std::fs::remove_dir_all(&folder);
     }
@@ -1578,7 +1579,12 @@ mod audit_m2b_tests {
         let folder = scratch("paused");
         let home = folder.join("home");
         set_goal(&home, "goal-one", "paused");
-        let (observed, calls) = measure(&folder, Some(home), vec!["paused", "paused", "paused"], None);
+        let (observed, calls) = measure(
+            &folder,
+            Some(home),
+            vec!["paused", "paused", "paused"],
+            None,
+        );
         assert!(
             !calls.iter().any(|method| method == "thread/queue/add"),
             "no turn queued: {calls:?}"
