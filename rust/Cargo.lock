@@ -84,6 +84,7 @@ dependencies = [
  "car-config",
  "car-control",
  "car-engine",
+ "car-host",
  "car-machine",
  "car-platform",
  "car-policy",

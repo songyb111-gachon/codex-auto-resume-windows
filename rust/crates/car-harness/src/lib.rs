@@ -5,6 +5,7 @@
 
 pub mod acting;
 pub mod appserver;
+pub mod bench;
 pub mod bridge;
 pub mod classify;
 pub mod cli;

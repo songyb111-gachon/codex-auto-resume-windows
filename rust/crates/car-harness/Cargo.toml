@@ -63,5 +63,7 @@ car-surface = { path = "../car-surface" }
 car-bin = { path = "../car-bin" }
 # S6.1: car-watcher's loop over a scripted world and its pieces (src/watcher.rs: `watcher.loop`, `watcher.batch`).
 car-watcher = { path = "../car-watcher" }
+# Seat R0: `bench host` calls car_core's six exports in-process (src/bench/host.rs), as car-host's own tests do.
+car-host = { path = "../car-host" }
 # D5: serde to read (the harness's requests).
 serde_json = "1"
