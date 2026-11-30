@@ -75,6 +75,7 @@ pub struct Spawn {
     pub stderr: Stream,
     cwd: Option<std::path::PathBuf>,
     program_quoted: bool,
+    every_handle: bool,
 }
 
 impl Spawn {
@@ -89,6 +90,7 @@ impl Spawn {
             stderr: Stream::Null,
             cwd: None,
             program_quoted: false,
+            every_handle: false,
         }
     }
 
@@ -98,6 +100,20 @@ impl Spawn {
     pub fn with_program_quoted(mut self) -> Self {
         self.program_quoted = true;
         self
+    }
+
+    /// .NET Framework's `Process.Start` hands its child every inheritable handle of this process (`CreateProcess` with
+    /// `bInheritHandles` TRUE and no handle list), for a start that replaces a C# launcher's (gui/McpLauncher.cs,
+    /// gui/HookLauncher.cs at v0.6.26): the core it starts holds what the launcher was handed, Codex's pipes among
+    /// them, as the reference's did (an odd reference behaviour kept, seat spawnfix2).
+    pub fn with_every_handle_inherited(mut self) -> Self {
+        self.every_handle = true;
+        self
+    }
+
+    /// Whether the child is handed every inheritable handle ([`Spawn::with_every_handle_inherited`]).
+    pub fn every_handle_inherited(&self) -> bool {
+        self.every_handle
     }
 
     /// Replace the child's whole environment (`env=` of `subprocess.run`).
@@ -372,6 +388,7 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &streams,
+            every_handle: false,
         });
         close_streams(&streams);
         let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
@@ -976,9 +993,10 @@ fn listed_handles(
     listed
 }
 
-/// One `CreateProcessW`, with no application name (the command line names the program): with `listed` an attribute list holding `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of exactly those
-/// handles and `bInheritHandles` TRUE; with `listed` empty no list and `bInheritHandles` FALSE, as `Popen` with
-/// close_fds=True starts a child it hands no stream. `streams` go to STARTF_USESTDHANDLES where any is set.
+/// One `CreateProcessW`, with no application name (the command line names the program): with `listed` an attribute
+/// list holding `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of exactly those handles and `bInheritHandles` TRUE; with `listed`
+/// empty no list and `bInheritHandles` FALSE, as `Popen` with close_fds=True starts a child it hands no stream - or
+/// TRUE where `every_handle` asks for .NET's start. `streams` go to STARTF_USESTDHANDLES where any is set.
 struct Creation<'a> {
     line: &'a mut [u16],
     flags: u32,
@@ -986,6 +1004,8 @@ struct Creation<'a> {
     folder: Option<&'a [u16]>,
     streams: [windows::Win32::Foundation::HANDLE; 3],
     listed: &'a [windows::Win32::Foundation::HANDLE],
+    /// `bInheritHandles` TRUE with no list: every inheritable handle (.NET's `Process.Start`).
+    every_handle: bool,
 }
 
 fn create_listed(
@@ -1005,6 +1025,7 @@ fn create_listed(
         folder,
         streams,
         listed,
+        every_handle,
     } = creation;
     let mut startup = STARTUPINFOEXW {
         StartupInfo: STARTUPINFOW {
@@ -1063,7 +1084,7 @@ fn create_listed(
             Some(PWSTR(line.as_mut_ptr())),
             None,
             None,
-            !listed.is_empty(),
+            every_handle || !listed.is_empty(),
             PROCESS_CREATION_FLAGS(flags),
             environment.map(|block| block.as_ptr().cast()),
             folder.map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
@@ -1170,7 +1191,12 @@ impl SystemStarter {
                     HANDLE(handle.as_raw_handle())
                 })
         });
-        let listed = listed_handles(&streams);
+        // .NET's start lists nothing and inherits everything; Popen's lists the child's streams only.
+        let listed = if spawn.every_handle {
+            Vec::new()
+        } else {
+            listed_handles(&streams)
+        };
         let flags = spawn.flags();
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         let made = create_listed(Creation {
@@ -1180,6 +1206,7 @@ impl SystemStarter {
             folder: folder.as_deref(),
             streams,
             listed: &listed,
+            every_handle: spawn.every_handle,
         });
         // The child's ends are its own now (or nobody's): closed here, so ours sees the end when the child closes its.
         drop(theirs);
@@ -1200,5 +1227,78 @@ impl SystemStarter {
             stdout: stdout.map(std::process::ChildStdout::from),
             stderr: stderr.map(std::process::ChildStderr::from),
         })
+    }
+}
+
+/// An inheritable marker a child can look for: the proof that a start hands its child a handle of this process that is
+/// not one of its streams, or does not (seat spawnfix2: the .NET launchers' start against Popen's). Tests use it; no
+/// product code makes one.
+pub mod marker {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{GetHandleInformation, HANDLE, WAIT_OBJECT_0};
+    use windows::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows::Win32::System::Threading::{CreateEventW, SetEvent, WaitForSingleObject};
+
+    /// An inheritable, unnamed, manual-reset event, not set - made after 4096 events of no use, so its value is far
+    /// past any a newly started child holds of its own (a child's handle of the same value would read as inherited).
+    pub struct Marker {
+        event: OwnedHandle,
+        _fillers: Vec<OwnedHandle>,
+    }
+
+    fn event(inheritable: bool) -> std::io::Result<OwnedHandle> {
+        let attributes = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: std::ptr::null_mut(),
+            bInheritHandle: inheritable.into(),
+        };
+        // SAFETY: attributes that live across the call; the handle is owned below.
+        let made = unsafe {
+            CreateEventW(
+                Some(&attributes),
+                true,
+                false,
+                windows::core::PCWSTR::null(),
+            )
+        }
+        .map_err(|error| super::os_refusal(&error))?;
+        // SAFETY: the handle CreateEventW just made, owned once.
+        Ok(unsafe { OwnedHandle::from_raw_handle(made.0) })
+    }
+
+    impl Marker {
+        pub fn new() -> std::io::Result<Marker> {
+            let fillers = (0..4096)
+                .map(|_| event(false))
+                .collect::<std::io::Result<Vec<_>>>()?;
+            Ok(Marker {
+                event: event(true)?,
+                _fillers: fillers,
+            })
+        }
+
+        /// The handle's value, for the child to be told.
+        pub fn value(&self) -> usize {
+            self.event.as_raw_handle() as usize
+        }
+
+        /// Whether a child set it (found it as a handle of its own).
+        pub fn is_set(&self) -> bool {
+            // SAFETY: the marker's own event, asked without waiting.
+            unsafe { WaitForSingleObject(HANDLE(self.event.as_raw_handle()), 0) == WAIT_OBJECT_0 }
+        }
+    }
+
+    /// In the child: whether `value` is a handle of this process, and if so the parent's marker - set it.
+    pub fn mark_inherited(value: usize) -> bool {
+        let handle = HANDLE(value as *mut core::ffi::c_void);
+        let mut flags = 0u32;
+        // SAFETY: only asks whether the value is a handle of this process.
+        let valid = unsafe { GetHandleInformation(handle, &mut flags) }.is_ok();
+        if valid {
+            // SAFETY: an event the parent handed down, if it is one; anything else refuses the call.
+            let _ = unsafe { SetEvent(handle) };
+        }
+        valid
     }
 }

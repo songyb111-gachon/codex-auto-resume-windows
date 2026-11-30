@@ -128,6 +128,18 @@ fn join_within(handle: JoinHandle<()>, wait: Duration) {
     }
 }
 
+/// The core's start as gui/McpLauncher.cs's `Process.Start` made it: three redirected streams, no window, the
+/// installation's folder, the program in quotes, and every inheritable handle of this launcher handed down (.NET's
+/// `bInheritHandles` TRUE with no list - Codex's pipes to this launcher among them; seat spawnfix2).
+pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
+    Spawn::new(argv)
+        .with_program_quoted()
+        .with_every_handle_inherited()
+        .with_flags(CREATE_NO_WINDOW)
+        .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
+        .with_cwd(home)
+}
+
 /// `McpLauncher.Main`: the exit code.
 pub fn run() -> i32 {
     let env = |name: &str| std::env::var(name).ok();
@@ -139,12 +151,7 @@ pub fn run() -> i32 {
         ));
         return 1;
     }
-    // gui/McpLauncher.cs's `Process.Start`: the program in quotes, as .NET writes it.
-    let spawn = Spawn::new(arguments(&home))
-        .with_program_quoted()
-        .with_flags(CREATE_NO_WINDOW)
-        .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
-        .with_cwd(&home);
+    let spawn = spawn_for(arguments(&home), &home);
     let mut child = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {

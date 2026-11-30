@@ -65,11 +65,13 @@ pub fn installed(home: &str) -> bool {
     car_bin::launcher::core_of(home).is_file() && Path::new(home).join("app").join("src").is_dir()
 }
 
-/// The child as it is started: three piped streams, no window, the installation's folder, and the program in quotes as
-/// gui/HookLauncher.cs's `Process.Start` wrote it.
+/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
+/// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
+/// `bInheritHandles` TRUE with no list; seat spawnfix2).
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
+        .with_every_handle_inherited()
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(PathBuf::from(cwd))
 }
@@ -360,5 +362,71 @@ mod tests {
             &std::env::temp_dir().to_string_lossy(),
         );
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
+    }
+
+    // Seat spawnfix2 (THE PORT RULE; the review of seat spawnfix, MINOR 1): gui/HookLauncher.cs's `Process.Start`
+    // handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the relay's start
+    // does too; Popen's start of the same program holds nothing of it. The child is this test binary in its marker role.
+    const MARK: &str = "\u{1}car-hook-relay\u{1}";
+
+    fn argument(name: &str) -> Option<String> {
+        let prefix = format!("{name}=");
+        std::env::args().find_map(|each| each.strip_prefix(&prefix).map(str::to_owned))
+    }
+
+    #[test]
+    #[ignore = "the child the proof starts, never a test of its own"]
+    fn marker_helper() {
+        if argument("car-role").as_deref() != Some("marker") {
+            return;
+        }
+        let value: usize = argument("car-marker").unwrap().parse().unwrap();
+        let found = car_platform::spawn::marker::mark_inherited(value);
+        let mut out = std::io::stdout().lock();
+        write!(
+            out,
+            "{MARK}{}{MARK}",
+            if found { "inherited" } else { "not inherited" }
+        )
+        .unwrap();
+        out.flush().unwrap();
+    }
+
+    fn marker_said(spawn: &Spawn) -> String {
+        let bytes = answer(spawn, given(b""), BOUND).expect("the helper answered");
+        let text = String::from_utf8_lossy(&bytes).into_owned();
+        let at = text
+            .find(MARK)
+            .unwrap_or_else(|| panic!("no mark in {text:?}"));
+        let rest = &text[at + MARK.len()..];
+    rest[..rest.find(MARK).unwrap_or(rest.len())].to_owned()
+    }
+
+    #[test]
+    fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
+        use car_platform::spawn::marker::Marker;
+        let marker = Marker::new().unwrap();
+        let mut argv: Vec<String> = vec![
+            std::env::current_exe()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned(),
+            "--ignored".into(),
+            "--exact".into(),
+            "hook_launcher::tests::marker_helper".into(),
+            "--quiet".into(),
+            "car-role=marker".into(),
+            format!("car-marker={}", marker.value()),
+        ];
+        let relay = spawn_for(argv.clone(), &std::env::temp_dir().to_string_lossy());
+        assert!(relay.every_handle_inherited());
+        assert_eq!(marker_said(&relay), "inherited");
+        assert!(marker.is_set(), "the core set the launcher's marker");
+
+        let marker = Marker::new().unwrap();
+        *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
+        let popen = Spawn::new(argv).with_streams(Stream::Piped, Stream::Piped, Stream::Piped);
+        assert_eq!(marker_said(&popen), "not inherited");
+        assert!(!marker.is_set());
     }
 }
