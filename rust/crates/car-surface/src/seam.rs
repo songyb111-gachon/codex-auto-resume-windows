@@ -134,7 +134,7 @@ impl Launch for SystemLaunch {
 
     fn start(&self, spawn: &Spawn) -> Py<()> {
         SystemStarter
-            .start(spawn)
+            .start_listed(spawn)
             .map(|_| ())
             .map_err(|error| launch_error(&error))
     }
