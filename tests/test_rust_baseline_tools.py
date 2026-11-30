@@ -385,6 +385,30 @@ class SafetyTests(Scratch):
         self.assertFalse(Path(environment["CODEX_AUTO_RESUME_CODEX_EXE"]).exists())
         self.assertEqual(environment["X"], "1")
 
+    def test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe(self):
+        # Seat corefix: a stub core wrote the real HKCU protocol handler once; every program these tools start carries the
+        # guards, over folders of the scratch tree.
+        guards = baseline_common.guards(self.base)
+        self.assertEqual(set(guards), {"CAR_NO_REAL_REGISTRY", "CAR_NO_REAL_TOAST", "CAR_NO_REAL_IPC", "CAR_NO_REAL_ENGINE",
+                                       "CODEX_AUTO_RESUME_DESKTOP"})
+        for name in ("CAR_NO_REAL_REGISTRY", "CAR_NO_REAL_TOAST", "CODEX_AUTO_RESUME_DESKTOP"):
+            self.assertTrue(Path(guards[name]).is_absolute() and Path(guards[name]).is_relative_to(self.base), name)
+        self.assertEqual((guards["CAR_NO_REAL_IPC"], guards["CAR_NO_REAL_ENGINE"]), ("1", "1"))
+        environment = baseline_common.scratch_environment(self.base)
+        for name, value in guards.items():
+            self.assertEqual(environment[name], value, name)
+        # the soak's scratch world, as the host and memory tools use it, and the reference's and the Rust host's own
+        world = baseline_host.GuardedWorld(self.base / "world", "python", Path("none"), None)
+        for name, value in baseline_common.guards(world.base).items():
+            self.assertEqual(world.environment()[name], value, name)
+        reference_environment = bench_reference.environment(self.base / "ref", self.base)
+        self.assertEqual(reference_environment["CAR_NO_REAL_IPC"], "1")
+        self.assertTrue(Path(reference_environment["CAR_NO_REAL_REGISTRY"]).is_relative_to(self.base))
+        host = (ROOT / "rust" / "crates" / "car-harness" / "src" / "bench" / "host.rs").read_text(encoding="utf-8")
+        for name in guards:
+            if name != "CAR_NO_REAL_ENGINE":
+                self.assertIn('"%s"' % name, host, name)
+
     def test_what_points_at_a_real_home_is_dropped_from_the_environment(self):
         saved = {name: os.environ.get(name) for name in ("CODEX_AUTO_RESUME_HOME", "CODEX_HOME", "CAR_CORE_X")}
         os.environ.update(CODEX_AUTO_RESUME_HOME="C:\\real", CODEX_HOME="C:\\real-codex", CAR_CORE_X="1")

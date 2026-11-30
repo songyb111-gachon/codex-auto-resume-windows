@@ -133,8 +133,8 @@ def measure(engine: str, runs: int, warmup: int, exe: Path | None, reference: st
         else:
             from rustdiff import reference as ref
             commands, source = python_commands(home, common.reference_tag(reference))
-            environment = ref.scratch_environment(base / "profile", PYTHONPATH=str(source))
             (base / "profile").mkdir(exist_ok=True)
+            environment = ref.scratch_environment(base / "profile", PYTHONPATH=str(source), **common.guards(base))
         rows = {}
         for name, argv in commands.items():
             for _ in range(warmup):

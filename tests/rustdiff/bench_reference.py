@@ -193,7 +193,10 @@ else:
 
 def environment(profile: Path, source: Path) -> dict:
     """The reference's environment: every home in `profile`, no real engine, UTC (quiet hours and a reset's time)."""
-    return reference.scratch_environment(profile, PYTHONPATH=str(source), TZ="UTC0")
+    # And seat corefix's guards (the registry a private hive, no toast, no Desktop pipe): the reference writes none of them.
+    guards = {"CAR_NO_REAL_REGISTRY": str(profile / "registry"), "CAR_NO_REAL_TOAST": str(profile / "toasts.txt"),
+              "CAR_NO_REAL_IPC": "1", "CAR_NO_REAL_ENGINE": "1", "CODEX_AUTO_RESUME_DESKTOP": str(profile / "Desktop")}
+    return reference.scratch_environment(profile, PYTHONPATH=str(source), TZ="UTC0", **guards)
 
 
 def tag_codexsim(tag: str, folder: Path) -> Path:

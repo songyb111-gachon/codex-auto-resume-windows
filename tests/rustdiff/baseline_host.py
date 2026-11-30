@@ -44,6 +44,16 @@ POLL_SECONDS = 0.005
 BEAT_SECONDS = 0.02
 
 
+class GuardedWorld(soak.World):
+    """soak.py's scratch world with seat corefix's guards in every environment it hands a process: the registry a private
+    hive, no toast, no Desktop pipe (`baseline_common.guards`), over the scratch profile and home it already names."""
+
+    def environment(self) -> dict:
+        found = super().environment()
+        found.update(common.guards(self.base))
+        return found
+
+
 def make_world(engine: str, core_dir: Path, reference: str | None, work: Path | None):
     """(world, base): the soak's scratch world for `engine`, with the stand-ins installed and the app open."""
     base = soak.long_path(tempfile.mkdtemp(prefix="car-baseline-", dir=work))
@@ -57,7 +67,7 @@ def make_world(engine: str, core_dir: Path, reference: str | None, work: Path | 
         shutil.rmtree(base, ignore_errors=True)
         raise SystemExit("no car_core.dll in %s: build it with `cargo build --release --locked` in rust/ (or name --core-dir)"
                          % core_dir)
-    world = soak.World(base, engine, Path(core_dir), source)
+    world = GuardedWorld(base, engine, Path(core_dir), source)
     world.install_stand_ins(soak.compile_world(tools))
     if engine == "rust":
         world.install_rust(soak.compile_host(tools))

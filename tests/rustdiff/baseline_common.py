@@ -79,6 +79,15 @@ def write_report(path, found: dict) -> None:
     Path(path).write_text(json.dumps(found, indent=1), encoding="utf-8")
 
 
+def guards(base: Path) -> dict:
+    """What keeps this PC's per-user state out of reach of a program of ours (seat corefix, shim.stub_environment): the
+    registry is a private hive in `base`, no toast is shown, no Desktop pipe is opened, no engine is found, and the Desktop
+    folder is the scratch tree's. A program that registers a protocol handler, a Run value or a Start-menu entry does it
+    there, never in HKCU. Every program of ours gets these, the Python reference's included."""
+    return {"CAR_NO_REAL_REGISTRY": str(base / "registry"), "CAR_NO_REAL_TOAST": str(base / "toasts.txt"),
+            "CAR_NO_REAL_IPC": "1", "CAR_NO_REAL_ENGINE": "1", "CODEX_AUTO_RESUME_DESKTOP": str(base / "Desktop")}
+
+
 def scratch_environment(base: Path, extra: dict | None = None) -> dict:
     """The environment of a program of ours on a scratch PC at `base`: every home variable inside it, no real engine,
     a Codex path where nothing is, the power-action guard on, and no variable of the product's or the shim's that would
@@ -93,6 +102,7 @@ def scratch_environment(base: Path, extra: dict | None = None) -> dict:
     environment.update(USERPROFILE=str(profile), HOME=str(profile), LOCALAPPDATA=str(local), APPDATA=str(local),
                        CODEX_HOME=str(codex), CAR_NO_REAL_ENGINE="1", CAR_NO_POWER_ACTION="1",
                        CODEX_AUTO_RESUME_CODEX_EXE=str(base / MISSING_CODEX))
+    environment.update(guards(base))
     environment.update(extra or {})
     return environment
 
