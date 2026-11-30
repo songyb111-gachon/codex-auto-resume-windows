@@ -113,6 +113,10 @@ RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values(
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
+# The installer proofs' core whose registry is a scratch hive (seat instfix H1: car-platform feature proof-registry,
+# registry::proof::MARK). Built only into rust/target/proofreg for test_rust_instfix's ProofCoreTests; a binary that
+# carries the mark stops the build wherever it comes from, so a proof build never reaches a release archive.
+PROOF_REGISTRY = b"car-proof-registry-build"
 
 # The Python trees' files the Rust product still ships: the data the core reads at their paths (PLAN 6.1), and the
 # plugin tree Codex reads. Every .py file is left out; the stubs below take the places old updaters require.
@@ -308,6 +312,16 @@ def collect_window(stage: Path, edition: str, window: Path | None, launcher: Pat
         raise SystemExit("%s is of subsystem %s, not 2" % (HOST, found))
 
 
+def refuse_proof_builds(stage: Path) -> None:
+    """Every executable cargo built for the archive is a release build: one carrying the proof-registry mark (its
+    registry a scratch hive, not HKCU) stops the build, as a core with the test forward does."""
+    for entry in RUST_BUILT:
+        path = stage / entry
+        if path.is_file() and PROOF_REGISTRY in path.read_bytes():
+            raise SystemExit("%s is the installer proofs' build (%s), not a release build"
+                             % (entry, PROOF_REGISTRY.decode("ascii")))
+
+
 def collect_launchers(stage: Path) -> None:
     for name in LAUNCHERS:
         copy(ROOT / "build" / "install" / name, stage, name)
@@ -337,6 +351,7 @@ def stage_edition(stage: Path, edition: str, release: str, bins=None, legacy=Non
     collect_binaries(stage, edition, bins, legacy)
     collect_app(stage, edition, release)
     collect_window(stage, edition, window, launcher, legacy, host)
+    refuse_proof_builds(stage)
     collect_launchers(stage)
     declare(stage, edition, release)
     write(stage, MARKER, marker(edition, release))

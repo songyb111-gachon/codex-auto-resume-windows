@@ -195,6 +195,24 @@ class LayoutTests(unittest.TestCase):
                 rust_release.stage_edition(Path(work) / "stage", "standard", VERSION, bins=given["bins"],
                                            legacy=given["legacy"], window=given["window"], launcher=given["launcher"], host=given["host"])
 
+    def test_a_proof_registry_build_of_any_rust_binary_stops_the_build(self):
+        """Seat instfix H1 (Integration 15): the installer proofs' core, whose registry is a scratch hive
+        (car-proof-registry-build), never reaches an archive - planted in each cargo-built binary in turn."""
+        self.assertEqual(rust_release.PROOF_REGISTRY, b"car-proof-registry-build")
+        for edition, name in (("standard", "codex-auto-resume.exe"), ("standard", "codex-auto-resume-setup.exe"),
+                              ("standard", "car_core.dll"), ("advanced", "codex-auto-resume-measure.exe"),
+                              ("standard", "python.exe"), ("standard", "pythonw.exe"),
+                              ("standard", "codex-auto-resume-link.exe"), ("standard", "launcher.exe")):
+            with self.subTest(name), tempfile.TemporaryDirectory(prefix="car-rust-release-") as work:
+                given = stand_ins(Path(work), edition)
+                place = {"launcher.exe": given["launcher"]}.get(name) or next(
+                    folder / name for folder in (given["bins"], given["legacy"]) if (folder / name).is_file())
+                place.write_bytes(place.read_bytes() + b"\0" + rust_release.PROOF_REGISTRY + b"\0")
+                with self.assertRaisesRegex(SystemExit, r"the installer proofs' build \(car-proof-registry-build\)"):
+                    rust_release.stage_edition(Path(work) / "stage", edition, VERSION, bins=given["bins"],
+                                               legacy=given["legacy"], window=given["window"], launcher=given["launcher"],
+                                               host=given["host"])
+
     def test_a_core_with_the_test_forward_that_is_not_the_stub_stops_the_build(self):
         """Review 9, note 8: the installer proofs' forward (CODEX_AUTO_RESUME_TEST_CORE) never reaches a release."""
         with tempfile.TemporaryDirectory(prefix="car-rust-release-") as work:
