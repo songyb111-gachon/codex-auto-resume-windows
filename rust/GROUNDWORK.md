@@ -6710,7 +6710,7 @@ test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_re
 ledger.py --run telegram local_api local_api_lan credentials (release)   GREEN 4 of 4
 diffs_advcourier_state test_loopback_api (bundled 3.14.10)               OK (5 cases)
 privacy_scan.py on every file added                  clean
-rediff_advproxy.py --reference v0.6.26 --build       (running at this commit; its result follows)
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 118 of 118; every GREEN file green
 ```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds courier/telegram.py,
