@@ -9,16 +9,13 @@
 //!
 //! Nothing of this PC is touched: the scratch folder is the process's own and is removed at its end.
 
-use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use car_machine::json::{self, Map, Options, Value};
+use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 use super::{Row, flag, number_flag};
-
-/// `CREATE_NO_WINDOW`: every console program ours starts (rule 12).
-const NO_WINDOW: u32 = 0x0800_0000;
 
 /// One reply as text, freed once (`HostCore.Take`); None for NULL.
 fn take(reply: *mut u8, length: usize) -> Option<String> {
@@ -263,13 +260,18 @@ fn remove_left(pid: u32) {
 
 /// One child's numbers: (surfaces ns, snapshot ns, bridge ns).
 fn child(me: &Path, calls: usize) -> Result<(u64, u64, Vec<u64>), String> {
-    let process = std::process::Command::new(me)
-        .args(["bench", "host-once", "--bridge-calls", &calls.to_string()])
-        .creation_flags(NO_WINDOW)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::piped())
-        .spawn()
+    // The one starter of the core (car-platform's spawn.rs: no console window, and the real-engine guard on where
+    // CAR_NO_REAL_ENGINE is set, as `main` sets it): a program is started nowhere else.
+    let spawn = Spawn::new([
+        me.to_string_lossy().into_owned(),
+        "bench".to_owned(),
+        "host-once".to_owned(),
+        "--bridge-calls".to_owned(),
+        calls.to_string(),
+    ])
+    .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
+    let process = SystemStarter
+        .start(&spawn)
         .map_err(|why| format!("starting {}: {why}", me.display()))?;
     let pid = process.id();
     let done = process
