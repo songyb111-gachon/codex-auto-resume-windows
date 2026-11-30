@@ -23,7 +23,7 @@ import tempfile
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
 from rustdiff import cliworld as cw
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now
 import wiregolden as wg
@@ -81,8 +81,12 @@ class CliBase(ActingBase):
         label = label or " ".join(str(each) for each in argv)
         self.assertEqual(out2.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
                          "%s: stdout differs (reference stderr %r)" % (label, err[-800:]))
-        self.assertEqual(code2, code, "%s: the exit code differs (reference stderr %r, rust %r)" % (
-            label, err[-800:], err2[-400:]))
+        # Through the intended differences' rails (intended.py): the case's name is its argv, kind and world.
+        named = " ".join(getattr(each, "__name__", str(each)) for each in argv)
+        shown = json.dumps(world, sort_keys=True, default=str) if isinstance(world, dict) else (
+            "<made>" if world else "{}")
+        intended.held(self, "%s [%s] %s" % (named, kind, shown), code, code2,
+                      "%s: the exit code (reference stderr %r, rust %r)" % (label, err[-800:], err2[-400:]))
         if b"Traceback" not in err:
             self.assertEqual(err2.decode("utf-8", "replace"), err.decode("utf-8", "replace"),
                              "%s: stderr differs" % label)
