@@ -1,0 +1,437 @@
+{
+  "about": "v0.6.26's own test files that differ from the tag on the Rust branch, each by an owner decision (DECISIONS.md 'Gate check 2 and the tag's edited tests', owner 2026-11-29; plans/v0627-rust/TEST-EDITS.md). tests/test_tag_amendments.py holds every tag file under tests/ and advanced/tests/ (tests/rustdiff excluded) to this list. sha256 is of the file with CRLF read as LF: a later edit fails until the entry is updated on purpose.",
+  "tag": "v0.6.26",
+  "decisions": {
+    "D8": "the Python picker is retired in the Rust edition (DECISIONS.md D8, P7 Q1 (a))",
+    "D16": "CI in stages: rust.yml beside test.yml (DECISIONS.md D16)",
+    "D18": "the MCP launcher is Rust (car-bin) in the alpha, not the C# one (DECISIONS.md D18)",
+    "P6 Q4": "the Stop hook launcher is Rust (car-adv-bin), not gui/HookLauncher.cs (P6-DESIGN Q4)",
+    "S6.2a": "the window, Repair and the installer start the core (gui/CoreExe.cs), not runtime\\python.exe (P6 S6.2a)",
+    "refguard": "reference runs refuse real discovery (tests/rustdiff/refguard.py; the Rust seats' safety rule)",
+    "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
+    "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
+    "additive": "an addition only: every tag assertion stays and the file is stricter"
+  },
+  "classes": {
+    "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
+    "W-d": "coverage dropped: each dropped check has a Rust twin, or the behaviour is gone by its decision",
+    "S": "the test checks the repository's shape",
+    "H": "a helper, no test of its own",
+    "A": "additive only"
+  },
+  "amended": {
+    "advanced/tests/test_advanced_page_resets.py": {
+      "class": "W-d",
+      "decision": "D8",
+      "commits": [
+        "acf64574b"
+      ],
+      "sha256": "9c889a9c22047357456fcddd863a8dc9d475ef5685016cb25daaba953b85db3f",
+      "keeps": "every reset-page scenario and assertion but the retired Python version card's (scenario_python_limits and its one test) is the tag's",
+      "twin": "none: the Python version card is gone by D8 (P7 Q1 (a))"
+    },
+    "tests/busycase.py": {
+      "class": "H",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "92d22bca552c2afda959c37196962f9d64c894879ee2a0397614bc2ed245e8eb",
+      "keeps": "the busy-window cases are the tag's; the stand-in sits at the core's path and refuses every start but `bridge ...`, so a window put back on python fails; clean-up names widened"
+    },
+    "tests/guiscan.py": {
+      "class": "H",
+      "decision": "D18",
+      "commits": [
+        "c2db2ba59",
+        "d3ef8a263",
+        "9b319ad0f",
+        "82b30059e",
+        "e44a74af2",
+        "793a74402"
+      ],
+      "sha256": "d16e327a6754090de40c381885722bc02b9dd02b4cbf4ef74f2dd03ab3d8bed7",
+      "keeps": "every reader of the window's sources is the tag's; SEPARATE names gui/host.sources' groups instead of the two retired C# launchers (host_group added); WINDOW_CS still reads every tracked gui/*.cs"
+    },
+    "tests/released.py": {
+      "class": "H",
+      "decision": "refguard",
+      "commits": [
+        "fdb1aadba",
+        "8ba0ca8c7"
+      ],
+      "sha256": "7660e957e2b9a2c4e8d44f819b085be46614c82ab4c5343e838774a30ef343f3",
+      "keeps": "the released-call runs are the tag's; they start through refguard's boot and environment (no real discovery) and a cached tag package that is no longer whole is taken out of git again"
+    },
+    "tests/sitecustomize.py": {
+      "class": "H",
+      "decision": "rust-lane",
+      "commits": [
+        "8736f4798",
+        "2be11d6b3",
+        "9322fee62"
+      ],
+      "sha256": "f1fc4601de0a8638ed34ffa5fcd2c8128296a7545e447b5e6e76c2ab74630476",
+      "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust"
+    },
+    "tests/test_bridge_set_aside_sweep.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "9975cbd2a"
+      ],
+      "sha256": "e3e566edbab04dc47af089a951ff1a090dbc5ce649c69db8cc87ded52b72c7e6",
+      "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's `bridge serve` start, not the -c controlcli line"
+    },
+    "tests/test_chosen_runtime.py": {
+      "class": "W-d",
+      "decision": "D8",
+      "commits": [
+        "1104dd6ea"
+      ],
+      "sha256": "a7a9ac52d07f987a2c7d881477194df54de69049f51f156dd72cc5d1b5e6db37",
+      "keeps": "the Python ReaderTests are the tag's; gui/RuntimeChoice.cs's absence is asserted",
+      "twin": "none: the C# runtime reader (CSharpReaderTests, four WhoAsksTests) is gone by D8 - the Rust window starts no interpreter it could choose"
+    },
+    "tests/test_consumer_fields.py": {
+      "class": "S",
+      "decision": "repository-shape",
+      "commits": [
+        "0622dbeb3",
+        "2017a395d"
+      ],
+      "sha256": "2aff9623bd862abaddee896c861ffbc4eeba0de50edc91f2b8b6287283e91991",
+      "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name"
+    },
+    "tests/test_convergence.py": {
+      "class": "W-i",
+      "decision": "D18",
+      "commits": [
+        "01107f390",
+        "607c9d598"
+      ],
+      "sha256": "f2c8fffe96bf6d6e8c002895ea624648118257e8ee52344a5a9e5a9a984a75a8",
+      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs",
+      "pending": {
+        "by": "gate2ci",
+        "sha256": "d307e835880d8edca80e45d6abc56d6f25e949b09a4c1cc95d3231ca41390b9b",
+        "what": "the release's workflow lines restored to the tag's; then only the launcher.rs read differs"
+      }
+    },
+    "tests/test_desktop_shortcut.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "23aacba3b"
+      ],
+      "sha256": "689cda17f57383a8bc5e2107510add1b211a3482706cd7bafcc8dc3e0a03e5b1",
+      "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\\bin and the words it is given are `desktop-shortcut make|remove`"
+    },
+    "tests/test_edition_build.py": {
+      "class": "W-i",
+      "decision": "D18",
+      "commits": [
+        "604c87c20",
+        "0c4eab0b5",
+        "110ecc936"
+      ],
+      "sha256": "4798c75fac16133443cc20d812ad111e39a5381aa6806e383c852102114a7864",
+      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added)",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+    },
+    "tests/test_edition_window.py": {
+      "class": "W-d",
+      "decision": "D18",
+      "commits": [
+        "604c87c20",
+        "cec10a859"
+      ],
+      "sha256": "da865df7b28cca2a8760a8aeb1e357addfd2f51e7e3a480ab47430098cc01da0",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
+      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+    },
+    "tests/test_gui_advanced_reconnect.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "edc5dfb86600b7ccc2ebfae63f079c466f51ab2ca62672b51c2860ac6d50739a",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
+    },
+    "tests/test_gui_bridge_fallback_unlocked.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "ca0cdd5b56b3d9122789e42e8a15164e807ed6d166dcc4725b035b057e694da2",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
+    },
+    "tests/test_gui_decisions.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "23aacba3b"
+      ],
+      "sha256": "a865c84dec3ae8399944c6fa6bb37b0667f28c808a354444e8f93de03def73be",
+      "keeps": "the decisions' assertions are the tag's; Repair takes four arguments (no setup script path), so the probe reads argument 2, not 3"
+    },
+    "tests/test_gui_late_words_reopened.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "858b35577e90023dc494e937d4f0ab47793fb2cd81c0ec4b8e9eeac3513b2c03",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...` (with AFTER_HANG)"
+    },
+    "tests/test_gui_layout.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "23aacba3b"
+      ],
+      "sha256": "4b548beb0bf73b50fc739731a919741e064d0372d8e9567d0f818180355a0c0a",
+      "keeps": "the layout assertions are the tag's; the bridge start anchors are the core's words, and the words are run through the reference's controlcli on a scratch home"
+    },
+    "tests/test_gui_one_frame.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "a26c3de9b7583ce809775a33334f2d5246a0b79c618be84b034ef9cf18cd7593",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
+    },
+    "tests/test_gui_startup_switch.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "5524b9571596adcfd6fea1bcdf0916e2c4029cd169aa1087fecc1c53a5fd18da",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`"
+    },
+    "tests/test_gui_v0620_audit.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "0e8c5e5c9"
+      ],
+      "sha256": "928e3c712a18c86bf6e4010bc47aef34e917d574d645c71b19e14d8171956d6e",
+      "keeps": "every assertion is the tag's; only the stand-in moves from runtime\\python.exe to the core's path (corestandin.place, shimmed), which refuses (exit 64) any start but `bridge ...`; ChildTree.Spared is an array that adds CodexAutoResume.exe and the alive map gains the host"
+    },
+    "tests/test_guiscan.py": {
+      "class": "W-i",
+      "decision": "D18",
+      "commits": [
+        "01107f390"
+      ],
+      "sha256": "082ddb5fa02323d69fd0e6191ce416b30513299a7d94b12d0ccd0c934575c041",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8)"
+    },
+    "tests/test_hook_launcher.py": {
+      "class": "W-d",
+      "decision": "P6 Q4",
+      "commits": [
+        "859258401"
+      ],
+      "sha256": "6a0d0c150ab0527c3302412c0e9bf6f03ec5d6f23b05283f1aead77ff83a0542",
+      "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND)",
+      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder, since in two (CAR_REBUILD_ADVANCED_ELSEWHERE=1, as the tag's test was) cargo's path hash of the standard crates makes them differ today (GROUNDWORK 'Seat gate2twin'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
+    },
+    "tests/test_installer_window.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "9975cbd2a"
+      ],
+      "sha256": "b0f3cf8a33a64b07c65bf65eafab15b2ab1337738b2b9f37d69e0de0804e1c79",
+      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4)"
+    },
+    "tests/test_no_console_windows.py": {
+      "class": "W-i",
+      "decision": "S6.2a",
+      "commits": [
+        "01107f390",
+        "6393da369"
+      ],
+      "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
+    },
+    "tests/test_privacy_bare_hosts.py": {
+      "class": "S",
+      "decision": "repository-shape",
+      "commits": [
+        "b7edb2d51"
+      ],
+      "sha256": "68e60b2fd1afbdea6d638a2b350b1f6419e32dc51a9542092e81f77215be5080",
+      "keeps": "the tag's scan; gui/host.manifest's identity codexautoresume.host and 1.0.0.0 are allowlisted"
+    },
+    "tests/test_privacy_claims.py": {
+      "class": "A",
+      "decision": "additive",
+      "commits": [
+        "1a2c262ac"
+      ],
+      "sha256": "81f653892d9a3f7bad964f0affdeb58a8fdeb4597e19b09a40865e144cc708b8",
+      "keeps": "the tag's checks, and v0.6.26 joins the shipped tags whose changelog entries must exist (stricter)"
+    },
+    "tests/test_remote_debug_off.py": {
+      "class": "W-d",
+      "decision": "S6.2a",
+      "commits": [
+        "01107f390"
+      ],
+      "sha256": "406d293ce3fabba1c590865ec5c4e1db5c54a7e681863900bc2f5c77df554228",
+      "keeps": "the Python and PowerShell starts keep the option first, and the runtime tests are the tag's; the window starts no interpreter at all (stronger than the tag's six C# start sites)",
+      "twin": "rust/crates/car-legacy/tests/no_interpreter.rs: every line car-legacy accepts is handed to a Rust program in app\\bin, never an interpreter, and an option-first line hands on exactly what its line without the option does; tests/test_rust_launcher_twins.py: every Rust start of an interpreter the core still makes puts NO_REMOTE_DEBUG right after it, and the sign-in value keeps the released form"
+    },
+    "tests/test_repo_hygiene.py": {
+      "class": "S",
+      "decision": "repository-shape",
+      "commits": [
+        "b7edb2d51"
+      ],
+      "sha256": "86e8d408b892723032ba4d08b13387ff5bb5439ce318167749bdb4627077c99e",
+      "keeps": "the tag's scan; gui/host.manifest joins the GUID allowlist (the compatibility GUIDs)"
+    },
+    "tests/test_reproducible.py": {
+      "class": "W-d",
+      "decision": "D18",
+      "commits": [
+        "604c87c20",
+        "0c4eab0b5",
+        "e045d52b0",
+        "607c9d598"
+      ],
+      "sha256": "41cfe8316bfcdfaade1f3e56f807889454bf79ba817f0cc4a522c45de15914da",
+      "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
+      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's",
+      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+    },
+    "tests/test_structural_invariants.py": {
+      "class": "W-d",
+      "decision": "S6.2a",
+      "commits": [
+        "01107f390"
+      ],
+      "sha256": "b9552188cb66d8b0b8e1fe3107f9aa7e2c53997c21b4d02a98aa240f0e6eb897",
+      "keeps": "every other row is the tag's; the window's strings cache is asserted to stamp no .py file",
+      "twin": "none: the controlcli/mcpserver entry points called from C# are gone by S6.2a; the window's cache key is held by tests/test_window_core.py"
+    },
+    "tests/test_tooling_round2.py": {
+      "class": "W-d",
+      "decision": "D18",
+      "commits": [
+        "604c87c20",
+        "a3d767467",
+        "0c4eab0b5",
+        "607c9d598"
+      ],
+      "sha256": "991f3ce84997b108487be459fb92c90a73790c1f72aa24486d1cd0b6ebc948fa",
+      "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host'",
+      "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)"
+    },
+    "tests/test_workflow_privilege.py": {
+      "class": "S",
+      "decision": "D16",
+      "commits": [
+        "1f54de0b6"
+      ],
+      "sha256": "489e212e515625ab52e9c38a2770ebffd9c043c1e1a535d4be7af8b94bfdadd7",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml"
+    }
+  },
+  "restored": {
+    "tests/test_split_runs.py": {
+      "by": "gate2ci",
+      "how": "test.yml disabled in the private repository instead of a job guard (Q5)",
+      "sha256_now": "112ecc098b1f9c58f548500904a808ae0667a2200368c3882beed1f6a157749a"
+    },
+    "tests/test_release_notes_bound.py": {
+      "by": "gate2ci",
+      "how": "--repository after --output (TEST-EDITS)",
+      "sha256_now": "cc5d245079a5a9d6aa45daf8317a4c361c5073c487989f3af1dc0f519869c042"
+    },
+    "tests/test_build_tooling_audit.py": {
+      "by": "gate2ci",
+      "how": "the tag's fetch line with the token in the step's environment",
+      "sha256_now": "2c47b0e0ae4d0e2808da65ad6d41e547b503199816418f89e8d59979394fbb67"
+    },
+    "tests/test_installer_v0623_audit.py": {
+      "by": "gate2ci",
+      "how": "the bootstrap reads $older only when it exists",
+      "sha256_now": "354ec14a55ac817f88a28c53b1a57e2bc72baf3ff05b653a53a06bd1f1327562"
+    },
+    "tests/test_setup.py": {
+      "by": "gate2ci",
+      "how": "the release's tag entry-point names",
+      "sha256_now": "edc6b7f8d0b6b3bda0d8331955af0384c0aa76bf39706012511aa4f9d839bb81"
+    },
+    "tests/test_legacy_bootstraps.py": {
+      "by": "gate2ci",
+      "how": "the release's tag entry-point names",
+      "sha256_now": "6e962769ec2d296ebb00f8f9976af959fff2236b8b43d27c7f8199a55567275b"
+    },
+    "advanced/tests/test_advanced_page_standard.py": {
+      "by": "ui4 + Integration 15",
+      "how": "make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe; Integration 15 restores the tag's file",
+      "sha256_now": "44e3cadaa1c0326a9ce193a47551a0ad2462ae89706c5181923ebcced0bd3483"
+    }
+  },
+  "dev": {
+    "tests/test_gui_v0624_day_header.py": {
+      "commit": "5cefe5161",
+      "what": "the day-header probe settles every window (a flake fix)",
+      "sha256": "1259ea9fbef8879ca3df4001dc604812223043f79244e9c76571e7d55af42328"
+    },
+    "advanced/tests/test_advanced_measured.py": {
+      "commit": "5769996f0",
+      "what": "M2b's pass carried for a newer engine (#70)",
+      "sha256": "a5951ea4f634e05f9d524872979e580a0a805e84e3546d755f89f2a8f471affd"
+    }
+  },
+  "retired": {
+    "advanced/tests/test_advanced_python_card_reads.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_python_choice.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_python_deadlines.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_python_retire.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_python_sweep_later.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_python_trickle.py": {
+      "decision": "D8",
+      "state": "deleted",
+      "why": "the Python picker's tests (courier.pythonorg, control.pythons), deleted in acf64574b (S7.3d, P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_courier_stream_headers.py": {
+      "decision": "D8",
+      "state": "kept",
+      "why": "tests courier.http.stream, whose only caller is courier.pythonorg: car-adv has no stream (seat proxy5b2's ledger row); the file stays as the tag's and runs on the reference only"
+    }
+  },
+  "no_verdict": {
+    "tests/data/durations.json": "deals the CI parts by seconds (scripts/test_parts.py); no test reads it for a verdict, and dev re-records it"
+  }
+}

@@ -60,6 +60,7 @@ dependencies = [
  "car-surface",
  "car-watcher",
  "car-words",
+ "serde_json",
 ]
 
 [[package]]

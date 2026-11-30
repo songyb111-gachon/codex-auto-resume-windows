@@ -9332,3 +9332,81 @@ fix. Every step is bounded (each process 300-600 s, each watcher's start 120 s, 
 * A new store schema, a setting, a bridge read or an arming field changes what both sides read - the module compares
   whole answers, so it holds a Rust change only where the reference makes the same.
 * Undo-Migration (seat migundo) is not walked here: every update in this module completes.
+
+## Seat gate2twin: the tag tests' amendment list and the Rust twins (branch `car-v0627-gate2twin`, from Integration 14 `321f306fd`, 2026-11-29)
+
+Owner 2026-11-29 (DECISIONS.md "Gate check 2 and the tag's edited tests", after plans/v0627-rust/TEST-EDITS.md): a named
+amendment list for the tag test files owner decisions broke, frozen by a test, and a Rust twin for every check a W-d edit
+dropped. No tag test file was edited; nothing in `src/`, `gui/`, `build/` or `.github/` changed; nothing pushed; no window,
+no capture, no real codex.exe.
+
+| What | Where |
+|---|---|
+| **The list**: 32 amended (class W-i/W-d/S/H/A, the decision, the non-merge commits, the sha-256 of the file now with CRLF read as LF, what stays asserted, each W-d file's twin), 7 restored by their seats (gate2ci: test_split_runs, test_release_notes_bound, test_build_tooling_audit, test_installer_v0623_audit, test_setup, test_legacy_bootstraps; ui4 + Integration 15: test_advanced_page_standard) - expected byte-equal to the tag, accepted meanwhile only as the text they wait in, 2 dev versions (test_gui_v0624_day_header `5cefe5161`, test_advanced_measured `5769996f0`), 7 retired by D8 (the six deleted test_advanced_python_*; test_advanced_courier_stream_headers kept as the tag's, not counted), durations.json without a verdict | `tests/tag_amendments.json` |
+| **The judge**: every file the tag has under tests/ and advanced/tests/ (rustdiff excluded) is the tag's (git blob), dev's (recorded digest), amended at its frozen digest, restored/waiting, or retired; a listed file back to the tag's text must leave the list; test_convergence's entry carries `pending` (gate2ci's restored workflow lines, the launcher.rs read kept); the commits named made the edit; 281 tag advanced files, 274 counted; planted-input JudgeTests | `tests/test_tag_amendments.py` (18 tests) |
+| (a) **MCP launcher's version resource**: car-bin's build.rs writes a .res (std only; serde_json, locked, as build- and dev-dependency reads the manifest) linked into codex-auto-resume-mcp.exe alone: FileVersion M.m.p.0, ProductVersion as written, ProductName, CompanyName, `Copyright (c) <publisher>. MIT License.`, "Codex Auto Resume MCP launcher", translation 0x0000/0x04b0 | `rust/crates/car-bin/build.rs`; read from the built exe by `rust/crates/car-bin/tests/mcp_launcher_image.rs`, through FileVersionInfo by `tests/test_rust_launcher_twins.py` |
+| (b) **hook launcher built twice**: check_rebuild.sh builds the advanced workspace a second time from nothing (target/ deleted) in the same folder and compares every .exe/.dll (codex-auto-resume-hook.exe required); `CAR_REBUILD_ADVANCED_ELSEWHERE=1` builds it in a third folder instead, as the tag's test did - which **fails today** (below); every archive carries `.codex-plugin` (build.rs reads it) | `advanced/rust/tools/check_rebuild.sh` |
+| (c) **test_edition_window's launcher lines**: subsystem 3 from cargo's build (mcp_launcher_image); the launcher's bytes with and without the advanced tree: check_rebuild's standard comparison, which now requires codex-auto-resume-mcp.exe among its names | as above |
+| (d) **remote debug**: every line car-legacy accepts goes to a Rust program in app\bin, never an interpreter, no interpreter word handed on; an option-first line plans what its bare line does (13 paired, 2 alone); the core's own interpreter starts (codexstart start_through_route, lifecycle launch_watcher) put NO_REMOTE_DEBUG right after the interpreter, the sign-in value (set_startup_enabled) keeps the released form | `rust/crates/car-legacy/tests/no_interpreter.rs`; `tests/test_rust_launcher_twins.py` InterpreterStartTests |
+| (e) the rest: test_structural_invariants' C# entry rows and test_chosen_runtime's reader tests are gone by S6.2a and D8 (one line each in the list); test_hook_launcher's C# anchors are its Rust ones already; the stale-launcher refusal by provenance is gate2ci's | the list's `twin` lines |
+| Re-check | `python -X utf8 tests/rustdiff/rediff_tagtests.py --reference v0.6.26 [--cargo]` |
+
+**Mutation checks** (each broke one rule, each failed its twin, each restored): M-a1 description "Codex Auto Resume
+launcher"; M-a2 FileVersion without `.0`; M-a3 no .res linked; M-a4 CompanyName = the product; M-a5 translation swapped;
+M-c1 `windows_subsystem = "windows"` on mcp.rs; M-d1 a setup line's tail_from 3 -> 1 (the option handed on); M-d2 HOST =
+pythonw.exe; M-d3 the MCP line's tail_from 6 -> 4; M-d4 codexstart's options `&[]`; M-d5 the option after the entry;
+planted edits to tests/test_engine.py (on no list), tests/test_hook_launcher.py (listed) and
+advanced/tests/test_advanced_page_standard.py (restored) each failed test_tag_amendments; M-b (a dangling commit whose
+hook launcher embeds `env!("CARGO_MANIFEST_DIR")`) through check_rebuild: see the gates below.
+
+**Found: the advanced programs are not the same bytes from two checkout folders.** check_rebuild with the advanced
+workspace built in two folders (`d02ebeb1a`, rc=1): the standard comparison all same (11 programs, codex-auto-resume-mcp.exe
+included), profile-path scan none, but car_core.dll, codex-auto-resume-hook.exe, codex-auto-resume-setup.exe and
+codex-auto-resume.exe of advanced/rust DIFFERENT (codex-auto-resume-measure.exe same). Cause, measured with `cargo check
+--release -p car-platform` in two folders: car_platform's metadata hash (`libcar_platform-<hash>.rmeta`) is the same in
+rust/ (b5d86e64f0423f06 both) and differs in advanced/rust (0385f5e901568766 vs efcb7b3e0f556667) - cargo hashes a path
+dependency outside the workspace root (`../../../../rust/crates/...`) by its absolute path, and the hash reaches symbol
+names and so the layout; `--remap-path-prefix` does not touch it. Same folder, built again from nothing: see the gates.
+v0.6.26's C# hook launcher was the same bytes from two folders once normalised, so this is a loss for the advanced
+edition until a build seat fixes it (the advanced workspace's root above rust/, or the standard crates reached through a
+workspace-relative path); not fixed here (build layout, D2's two workspaces).
+
+**For Integration 15 and later seats**
+
+* After gate2ci and ui4 merge: their seven files must be the tag's, then their `restored` entries go (the test says so);
+  test_convergence's `pending.sha256` becomes its `sha256` and `pending` goes. Any further edit of a tag test is an owner
+  decision with its own entry, never a digest refreshed to turn the test green.
+* ui4 (car-v0627-ui3 `91ae9dd0d`) edits test_edition_build, test_edition_window and test_reproducible again; none is
+  the tag's at car-v0627-ui3 `85056c65c`, so they stay amended with `recompute` ("digest recomputed at Integration 15 after
+  ui4 merges"): their sha256 is this branch's text, the test names the step when ui4's text arrives, and the integration
+  sets the digest on purpose (checking `keeps`) and drops `recompute`. Twin (c) is still the Rust one: ui4's
+  test_edition_window lists codex-auto-resume-mcp.exe in the standard run's folder but restores neither of the tag's two
+  launcher lines (with/without byte equality, `[2, 2, 3]`), and its test_reproducible does not read the launcher's
+  version resource, so twin (a) stays too.
+* A new tag test file edit by dev (Python line) gets a `dev` entry: the commit and the digest of that version.
+* rust_release's subsystem check (`collect_binaries`' `wanted`) does not list payload/app/mcp/codex-auto-resume-mcp.exe
+  (collect_window copies it afterwards), although test_edition_window's comment says it holds it: the cargo test holds
+  the built exe now; a release-time line belongs to the release tooling's seat.
+* The relay tests of test_hook_launcher and test_advanced_page_standard's real-launcher check still skip on every lane:
+  gate check 2 needs the cargo lanes (TEST-EDITS "Lanes").
+* A D:\car-target folder that is not a seat's was emptied while check_rebuild built in it (twice, 2026-11-29): build
+  scratch inside the seat's own folder (`CAR_REBUILD_DIR=/d/car-target/<seat>/rebuild`).
+
+**Gates** (2026-11-29/30, from `cccfd5879`; clippy again after `d02ebeb1a`):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after d02ebeb1a's as_chunks); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test rc=101 once: hook_launcher::a_child_that_ended_while_its_own_child_held_the_pipe_is_relayed_as_far_as_it_was_read
+                (its < 6 s bound, two release builds running beside it); alone afterwards: ok (5.13 s); cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+python (standard lane) test_tag_amendments test_rust_launcher_twins test_repo_hygiene test_listing_scan test_python315_encoding
+                test_privacy_bare_hosts test_privacy_claims test_durations_refresh: Ran 88 OK
+check_rebuild.sh, advanced in two folders (d02ebeb1a): rc=1 - the finding above
+check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc=0; standard with/without: 11 programs
+                the same (codex-auto-resume-mcp.exe 5a0f7821...); advanced: 5 the same (codex-auto-resume-hook.exe e3581be9...,
+                the same bytes as the two-folder run's first build); profile-path scan: none
+```
+
+**M-b (check_rebuild's mutant)**: a dangling commit off `e683dfb58` whose car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT`
+to the build's time and hook.rs prints it behind an env check: rc=1, `DIFFERENT codex-auto-resume-hook.exe`, every other
+advanced and standard program the same. Every check of the seat has run; nothing is left.

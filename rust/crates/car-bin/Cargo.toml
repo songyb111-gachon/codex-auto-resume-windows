@@ -48,3 +48,11 @@ car-store = { path = "../car-store" }
 # Integration 8: `activate` reads the notices' URIs with car-surface's notice_uris and codex_link (src/uris.rs).
 car-surface = { path = "../car-surface" }
 car-words = { path = "../car-words" }
+
+# Seat gate2twin: build.rs reads .codex-plugin/plugin.json for the MCP launcher's version resource, and
+# tests/mcp_launcher_image.rs reads it on its own to compare. serde_json is already locked (car-machine's reader, D5).
+[build-dependencies]
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+serde_json = { version = "1", default-features = false, features = ["std"] }
