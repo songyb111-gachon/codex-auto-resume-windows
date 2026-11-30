@@ -29,8 +29,12 @@ def d(answer):
     if isinstance(answer, Alternative):
         return answer.value
     return answer
+# Intended differences of the v0.6.27 betas (each named, both sides pinned; seat audit0's rails take them over):
+# GF1 (GOAL-FALLBACK-DESIGN section 3): P23 makes the interface 9 - the tag's 8 is asserted, Rust's 9 compared.
+INTENDED_PLUG_API = {8: 9}
 def tables():
-    return {"PLUG_API": P.PLUG_API, "POINTS": [point.value for point in P.POINTS], "POWER_TASKS": list(P.POWER_TASKS),
+    assert P.PLUG_API in INTENDED_PLUG_API, P.PLUG_API
+    return {"PLUG_API": INTENDED_PLUG_API[P.PLUG_API], "POINTS": [point.value for point in P.POINTS], "POWER_TASKS": list(P.POWER_TASKS),
             "POWER_THREADS": P.POWER_THREADS, "EXTRA": P.EXTRA,
             "HOOKS": {point.value: P.HOOKS[point] for point in Point},
             "ALTERNATIVES": {point.value: sorted(word.value for word in P.ALTERNATIVES[point])

@@ -1,6 +1,7 @@
 //! The plug: the one way an edition's own code reaches core, and what core does with none (`domain/plug.py`).
 //!
-//! Core never names the advanced edition's code. It asks a [`Plug`] at a fixed list of points (P2-P22; there is no P1),
+//! Core never names the advanced edition's code. It asks a [`Plug`] at a fixed list of points (P2-P22, and P23 from the
+//! v0.6.27 betas: [`beta`]; there is no P1),
 //! and in the standard edition the plug is [`NullPlug`], which answers every question the way core answers it alone.
 //! Core holds a plug only as [`Guarded`], which asks every hook through one `consult` and checks every value a hook
 //! hands back before core takes it:
@@ -27,6 +28,7 @@
 //! car-store implement; what a plug names that core carries out - a channel (P5), a route (P16), an errand (P8, P22),
 //! a start route (P9) - is a trait object the plug implements ([`Channel`], [`Route`], [`Errand`], [`StartRoute`]).
 
+pub mod beta;
 pub mod edition;
 pub mod hands;
 #[rustfmt::skip]
@@ -38,14 +40,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use car_machine::json::{Str, Value};
 use car_machine::vocab::Node;
 
+pub use beta::{Alternative, Point};
 pub use vocab_gen::domain_plughands::{RecordMove, RecordPurpose, SessionKind, Widening};
-pub use vocab_gen::domain_plugwords::{
-    Alternative, Edition, FailureForm, PlugFailure, Point, Surface,
-};
+pub use vocab_gen::domain_plugwords::{Edition, FailureForm, PlugFailure, Surface};
 
 /// The interface's version: the advanced crate writes the number it was written for, and core takes its plug only
-/// when the two agree. 8 (v0.6.22): P22.
-pub const PLUG_API: i64 = 8;
+/// when the two agree. 8 (v0.6.22): P22. 9 (v0.6.27 beta, #70's try, verify and fall back): P23 - an intended difference
+/// from the tag's 8, which an advanced crate written for 8 cannot be mistaken for.
+pub const PLUG_API: i64 = 9;
 /// P21's words, and how many conversations its answer may name at most.
 pub const POWER_TASKS: &[&str] = vocab_gen::domain_plug::POWER_TASKS;
 pub const POWER_THREADS: usize = hands::POWER_THREADS;
@@ -319,6 +321,14 @@ pub trait Plug: Send + Sync {
         Ok(Answer::Defer)
     }
 
+    /// P23 (v0.6.27 beta): a continuation this plug's channel queued is still in Codex's queue - `record` is core's row,
+    /// `now` added on core's clock. NOT_CONFIRMED: Codex did not take it in time, so core takes it back
+    /// (`channel_not_taken`, stored as `not_delivered_on_open`) and, once nothing ran, sends the ordinary continuation.
+    /// Asked only while the plug wants P23, of a row neither for_open nor to_session, once a watch pass looks at it.
+    fn verify(&self, _record: &Value) -> Hook<Alternative> {
+        Ok(Answer::Defer)
+    }
+
     /// Not a point: whether a capability may answer at `point` now. NULL wants nothing.
     fn wants(&self, _point: Point) -> Result<bool, HookFailed> {
         Ok(false)
@@ -385,8 +395,11 @@ impl Plug for DamagedPlug {
     }
 }
 
-/// `HOOKS[point]`: the name of the hook each point calls.
+/// `HOOKS[point]`: the name of the hook each point calls (a beta point's from [`beta::HOOKS`]).
 pub fn hook_name(point: Point) -> &'static str {
+    if let Some((_, hook)) = beta::HOOKS.iter().find(|(each, _)| *each == point) {
+        return hook;
+    }
     match &vocab_gen::domain_plug::HOOKS {
         Node::Map(pairs) => pairs
             .iter()
@@ -397,8 +410,12 @@ pub fn hook_name(point: Point) -> &'static str {
     }
 }
 
-/// `ALTERNATIVES[point]`: what a decision point accepts besides DEFER; None for a value point.
+/// `ALTERNATIVES[point]`: what a decision point accepts besides DEFER; None for a value point (a beta point's from
+/// [`beta::ALTERNATIVES`]).
 pub fn alternatives(point: Point) -> Option<Vec<Alternative>> {
+    if let Some((_, accepted)) = beta::ALTERNATIVES.iter().find(|(each, _)| *each == point) {
+        return Some(accepted.to_vec());
+    }
     let Node::Map(pairs) = &vocab_gen::domain_plug::ALTERNATIVES else {
         return None;
     };
@@ -732,6 +749,15 @@ impl Guarded {
                 }
             }
         }
+    }
+
+    /// P23 (v0.6.27 beta): asked only while the plug wants it (the P20/P21 pattern), so NULL - the standard edition - is
+    /// never asked and answers DEFER; an answer outside P23's set, a hook that raised or panicked, is DEFER.
+    pub fn verify(&self, record: &Value) -> Answer<Alternative> {
+        if !self.wants(Point::Verify) {
+            return Answer::Defer;
+        }
+        self.decided(Point::Verify, |plug| plug.verify(record)).0
     }
 
     /// P17.

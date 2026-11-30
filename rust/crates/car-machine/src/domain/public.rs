@@ -33,12 +33,20 @@ pub fn event_code(value: &Value) -> Value {
     word(value, |each| EventCode::parse(each).is_some(), "other")
 }
 
-/// `reason_code(value)`: `None` stays none, an unknown word is `other`.
+/// `reason_code(value)`: `None` stays none, an unknown word is `other`. A beta's reasons are words too
+/// ([`crate::vocab_beta`]: `channel_not_taken`, which only P23's NOT_CONFIRMED writes).
 pub fn reason_code(value: &Value) -> Value {
     if matches!(value, Value::Null) {
         return Value::Null;
     }
-    word(value, |each| ReasonCode::parse(each).is_some(), "other")
+    word(
+        value,
+        |each| {
+            ReasonCode::parse(each).is_some()
+                || crate::vocab_beta::domain_public::REASONS.contains(&each)
+        },
+        "other",
+    )
 }
 
 /// `actor_code(value)`.

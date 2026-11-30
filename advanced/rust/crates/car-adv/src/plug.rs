@@ -20,8 +20,9 @@ use crate::capabilities::Said;
 use crate::runtime::{Options, Raise, Shared};
 
 /// `PLUG_API`: written out rather than read from core - the check is whether this crate was written for the core
-/// beside it, and a number taken from that core would agree with any core at all.
-pub const PLUG_API: i64 = 8;
+/// beside it, and a number taken from that core would agree with any core at all. 9 (v0.6.27 beta, seat GF1): core asks
+/// P23 (`verify`), which this plug answers with the trait's DEFER and never wants until seat GF2's try declares it.
+pub const PLUG_API: i64 = 9;
 
 /// `NOTICE_KINDS`: this edition's kinds of notice a person can keep on screen until clicked - an id, the notifier kinds
 /// it covers, and the key of its words in every language. `python_returned` stays registered and is never raised (D8,

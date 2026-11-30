@@ -171,4 +171,9 @@ pub trait Host {
     fn waiting_state(&self, row: &Row) -> Py<String>;
     /// `_for_open_rests(row)` (engine/foropen.py).
     fn for_open_rests(&mut self, row: &Row) -> Py<bool>;
+    /// `channel_reason(row, now)` (v0.6.27 beta, P23; no reference): why a continuation an edition's channel queued is
+    /// taken back now - [`watch::CHANNEL_NOT_TAKEN`] where the plug says Codex did not take it in time - or None. Asked
+    /// only of a row neither `for_open` nor `to_session`; car-engine answers it with [`watch::channel_reason_of`], so
+    /// the standard edition's NULL plug is never asked and the watch moves as v0.6.26's.
+    fn channel_reason(&self, row: &Row, now: f64) -> Py<Option<String>>;
 }
