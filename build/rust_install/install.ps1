@@ -1650,15 +1650,15 @@ function Convert-StateForPutBack {
     return 'failed'
 }
 
-function Save-AdvancedState {
+function Save-AdvancedSettings {
     <#
         Before a migration's new setup runs, where the new version is the advanced edition: a copy of the advanced
         settings' folder (config\advanced) beside it, `advanced.migrating`, for Undo-Migration to put back
-        (Restore-AdvancedState). That setup and the watcher it starts change them: the advanced core opens them on its
+        (Restore-AdvancedSettings). That setup and the watcher it starts change them: the advanced core opens them on its
         own form (9), which an advanced Python version before v0.6.17, or on a form below 7, cannot read (every
         advanced feature is off there: the bootstrap's `advanced-off`), and entering the advanced edition from the
         standard one (`--edition-from standard`) turns every advanced feature off (car-adv plug.rs edition_changed,
-        arming.rs edition_entered). Where there is no such folder, that is written down, and a folder the new version
+        arming.rs, on entering the edition). Where there is no such folder, that is written down, and a folder the new version
         makes there goes aside again. A link is never followed: nothing is copied, and nothing is put back.
     #>
     $script:AdvancedCopy = $null
@@ -1677,10 +1677,10 @@ function Save-AdvancedState {
     }
 }
 
-function Restore-AdvancedState {
+function Restore-AdvancedSettings {
     <#
         Undo-Migration's half for the advanced settings, once the Python trees are back (-Version, that version's own):
-        the copy Save-AdvancedState kept goes back where the new setup was told the edition changed (it turned every
+        the copy Save-AdvancedSettings kept goes back where the new setup was told the edition changed (it turned every
         advanced feature off), or where the version put back is an advanced one on an older form that does not read
         the readable-from mark - scripts/bootstrap.ps1's rule for `advanced-off` (Get-VersionVerdict), from the same
         tables. What the new version left there is kept beside it (`advanced.rust-<stamp>`), as the core keeps the state
@@ -1758,7 +1758,7 @@ function Undo-Migration {
         did not end, or the state could not be converted for the Python version, so nothing was put back and the
         migration was finished instead).
         Before anything moves, the state is converted for the Python version's schema (Convert-StateForPutBack), and once
-        its trees are back, its advanced settings are put back where it could not read them (Restore-AdvancedState).
+        its trees are back, its advanced settings are put back where it could not read them (Restore-AdvancedSettings).
     #>
     param($Moved, [bool]$WasRunning)
     $script:PendingMigration = $null
@@ -1833,7 +1833,7 @@ function Undo-Migration {
         return 'partial'
     }
     foreach ($new in $asideNew) { $null = Remove-OwnedItem $new.from }
-    Restore-AdvancedState -Version $pythonVersion
+    Restore-AdvancedSettings -Version $pythonVersion
     foreach ($kept in @($script:MigrationKept)) {
         try { Move-Item -LiteralPath $kept.Copy -Destination $kept.Path -Force -ErrorAction Stop }
         catch { Warn ('Could not put back ' + $kept.Path + ': ' + $_.Exception.Message) }
@@ -1872,7 +1872,7 @@ function Undo-Migration {
 function Resolve-MigratingCopies {
     <#
         The `<name>.migrating` copies a migration that was cut short left (Save-MigratedFile: the window, its icon, the
-        kept uninstaller), and of the advanced settings' folder (Save-AdvancedState). Where the installation is a
+        kept uninstaller), and of the advanced settings' folder (Save-AdvancedSettings). Where the installation is a
         Python version (-PythonInstalled: the trees are its own again, put back by Restore-InterruptedCopy or never
         replaced), each copy is that version's own file and goes back over the one there; beside a Rust installation
         the copy is a leftover and is removed. Each one only inside the verified root, as every other change here.
@@ -1893,8 +1893,8 @@ function Resolve-MigratingCopies {
             $null = Remove-OwnedItem $copy.FullName
         }
     }
-    # And the copy of the advanced settings' folder (Save-AdvancedState): beside a Python version it goes back, what is
-    # there now kept beside it as Restore-AdvancedState keeps it; beside a Rust installation it is a leftover.
+    # And the copy of the advanced settings' folder (Save-AdvancedSettings): beside a Python version it goes back, what is
+    # there now kept beside it as Restore-AdvancedSettings keeps it; beside a Rust installation it is a leftover.
     $folder = Join-Path (Join-Path $OwnedHome 'config') 'advanced'
     $kept = Get-Item -LiteralPath ($folder + '.migrating') -Force -ErrorAction SilentlyContinue
     if ($kept -and $kept.PSIsContainer -and -not ($kept.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -2439,8 +2439,8 @@ $script:MigrationKept = @()
 $script:MigrationAdded = @()
 # Set once a migration's copy is done, until Undo-Migration or Complete-Migration has run (the `finally` reads it).
 $script:PendingMigration = $null
-# A migration's copy of the advanced settings (Save-AdvancedState), and whether its setup was told the edition changed to
-# the advanced one, which turns every advanced feature off (Restore-AdvancedState reads both).
+# A migration's copy of the advanced settings (Save-AdvancedSettings), and whether its setup was told the edition changed to
+# the advanced one, which turns every advanced feature off (Restore-AdvancedSettings reads both).
 $script:AdvancedCopy = $null
 $script:MigrationEditionFrom = $false
 try {
@@ -2790,7 +2790,7 @@ try {
     }
 
     # The advanced settings as they are, before the new advanced setup may change them, for a put-back (Undo-Migration).
-    if ($fromPython -and $edition -eq 'advanced') { Save-AdvancedState }
+    if ($fromPython -and $edition -eq 'advanced') { Save-AdvancedSettings }
     Step 'Setting up the watcher'
     # From here the new version's setup starts the watcher, and nothing else does.
     $script:WatcherStoppedForUpdate = $false
