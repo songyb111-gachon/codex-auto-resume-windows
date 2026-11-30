@@ -154,6 +154,8 @@ class StateProxy(_Session):
             self._owner._call("fault", FAULT_NAMES.get(name, name), raises)
             from .proxy5a3_state import told   # seat proxy5a3: a read replaced with a function of the test's
             told(self, name, value)
+            from . import proxy5f3_state   # Integration 15 part 2: a write car-adv asks the test's replacement of
+            proxy5f3_state.told(name, value)
 
     def __delattr__(self, name):
         object.__delattr__(self, name)
@@ -161,6 +163,8 @@ class StateProxy(_Session):
             self._owner._call("fault", FAULT_NAMES.get(name, name), False)
             from .proxy5a3_state import told
             told(self, name, None)
+            from . import proxy5f3_state
+            proxy5f3_state.told(name, None)
 
     def _owner_runtime(self):
         owner = self.__dict__.get("_owner")
@@ -1019,7 +1023,7 @@ EDGES = {"hook_follow": _edge_hook_follow, "power_tasks_follow": _edge_power, "a
 
 def _proxy5f_keepon():
     """Seat proxy5f2: Keep on's Send again (proxy5f_keepon.py)."""
-    return __import__(__package__ + ".proxy5f_keepon", fromlist=["x"])
+    return __import__(__spec__.parent + ".proxy5f_keepon", fromlist=["x"])
 
 
 Runtime._send_again = lambda self, record, states: _proxy5f_keepon().send_again(self, record, states)
@@ -1028,7 +1032,7 @@ ArmingProxy.resender = lambda self, record, states: _proxy5f_keepon().resender(s
 
 def _proxy5f3_steer():
     """Seat proxy5f3: steer_send through the advanced proxy (proxy5f3_steer.py)."""
-    return __import__(__package__ + ".proxy5f3_steer", fromlist=["x"])
+    return __import__(__spec__.parent + ".proxy5f3_steer", fromlist=["x"])
 
 
 def _proxy5f3_claim_steer(self, steer_id):

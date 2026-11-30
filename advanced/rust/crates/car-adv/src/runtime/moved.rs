@@ -163,14 +163,42 @@ impl Runtime {
         let id = field(record, "record_id");
         let moved = (|| -> Result<Option<crate::state::sql::Row>, crate::state::Error> {
             self.faulted("record_moved")?;
-            let mut moved = self.state.record_moved(
-                id,
-                &word,
-                field(record, "gate"),
-                field(record, "reason"),
-                &at(),
-                field(record, "queue_id"),
-            )?;
+            // A test's replacement of the reference's `AdvancedState.record_moved` answers first (crate::asked; never in
+            // the product): its raise as the state's (a StateError and its kin are caught below, any other goes on),
+            // its None as no record of the edition's; a row it hands is not carried, the state's own write answers.
+            let replaced = crate::asked::ask(
+                "state.record_moved",
+                &[
+                    id.clone(),
+                    word.clone(),
+                    field(record, "gate").clone(),
+                    field(record, "reason").clone(),
+                    at(),
+                    field(record, "queue_id").clone(),
+                ],
+            );
+            let mut moved = match replaced {
+                Some(Err(class)) => {
+                    return Err(match class.as_str() {
+                        "StateError" | "StaleGeneration" | "Refused" | "SteerRefused" => {
+                            crate::state::Error::state(class)
+                        }
+                        other => crate::state::Error::Python(
+                            crate::control::resets::class_of(other),
+                            String::new(),
+                        ),
+                    });
+                }
+                Some(Ok(Value::Null)) => None,
+                _ => self.state.record_moved(
+                    id,
+                    &word,
+                    field(record, "gate"),
+                    field(record, "reason"),
+                    &at(),
+                    field(record, "queue_id"),
+                )?,
+            };
             if moved.is_none() {
                 moved =
                     self.state
