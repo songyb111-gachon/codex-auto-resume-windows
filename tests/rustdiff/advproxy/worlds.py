@@ -581,3 +581,6 @@ from .proxy5f_keepon import SEAMS as _PROXY5F2_SEAMS  # noqa: E402 - seat proxy5
 SEAMS.update(_PROXY5F2_SEAMS)
 from .proxy5f3_steer import SEAMS as _PROXY5F3_SEAMS  # noqa: E402 - seat proxy5f3's: steer_send's world asked
 SEAMS.update(_PROXY5F3_SEAMS)
+from .proxy5g_worlds import SEAMS as _PROXY5G_SEAMS, METHODS as _PROXY5G_METHODS  # noqa: E402 - seat proxy5g's: the withheld codes' hands
+SEAMS.update(_PROXY5G_SEAMS)
+RustCode.METHODS.update(_PROXY5G_METHODS)

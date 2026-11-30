@@ -523,6 +523,12 @@ pub fn make(
                 crate::ops_proxy5a::run_world(session, &definition.id),
             ));
         }
+        // seat proxy5g: the four codes withheld before, every hand asked of the test (ops_proxy5g.rs) - a hand it set
+        // none of is refused.rs's refusing one
+        "wake_for_reset" => crate::ops_proxy5g::wake_world(paths, session, &definition.id),
+        "idle_update_check" => crate::ops_proxy5g::update_world(paths, session, &definition.id),
+        "crash_restart" => crate::ops_proxy5g::restart_world(paths, session, &definition.id),
+        "usage_analytics" => crate::ops_proxy5g::analytics_world(paths, session, &definition.id),
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "stop_hook_continuation" => {
             return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));

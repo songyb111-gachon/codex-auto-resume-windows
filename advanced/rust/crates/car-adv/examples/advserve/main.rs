@@ -44,6 +44,7 @@ mod ops_proxy5e_github;
 mod ops_proxy5e_hook;
 mod ops_proxy5f;
 mod ops_proxy5f3;
+mod ops_proxy5g;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -323,6 +324,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 ops_proxy5c::forget(id);
                 ops_proxy5d::forget(id);
                 ops_proxy5e_flow::forget(id);
+                ops_proxy5g::forget(id);
             }
             Ok(Value::Null)
         }
@@ -464,6 +466,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5f" => ops_proxy5f::call(line),
         // seat proxy5f3: steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
         "p5f3" => ops_proxy5f3::call(line),
+        "p5g" => ops_proxy5g::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -1002,6 +1005,12 @@ fn runtime_call(
                         .unloaded(&record)
                         .map(ops_proxy5a2::said_here)
                         .map_err(|raised| Fault::class(&raised.class));
+                }
+                // seat proxy5g: wake_for_reset's watch, `code.look()` (ops_proxy5g.rs)
+                if let Some(found) =
+                    ops_proxy5g::code_call(&mut **code, word(&method).unwrap_or_default())
+                {
+                    return found;
                 }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {

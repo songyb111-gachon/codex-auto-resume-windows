@@ -427,6 +427,82 @@ impl ReadBack {
     }
 }
 
+/// A check started (`subprocess.Popen(...)`'s process, [`CheckHands::start`]).
+pub trait Checking: Send {
+    /// `process.communicate(timeout=seconds)`: (returncode, what it printed), or Err(None) where it has not ended in
+    /// time (TimeoutExpired); a raise of another kind is the caller's (`Err(Some(raised))`).
+    fn communicate(&mut self, seconds: f64) -> Result<(Value, Vec<u8>), Option<Raised>>;
+    /// Left to finish on its own, what it prints read and dropped (the reference's daemon `communicate`).
+    fn leave(self: Box<Self>);
+}
+
+/// What `run_check` reaches (test seam, seat proxy5g: the advanced proxy hands the test's patched `pwsh.executable`,
+/// `os.environ` and `subprocess.Popen`; the product's are [`SystemHands`]).
+pub trait CheckHands {
+    /// `pwsh.executable()`: Windows PowerShell's full path, or None.
+    fn executable(&self) -> Result<Option<String>, Raised>;
+    /// `dict(os.environ)`.
+    fn environment(&self) -> Result<Vec<(OsString, OsString)>, Raised>;
+    /// `subprocess.Popen(argv, stdin=DEVNULL, stdout=PIPE, stderr=PIPE, env=..., creationflags=CREATE_NO_WINDOW)`:
+    /// Err(None) where it raised OSError (not started), Err(Some(raised)) for any other raise.
+    fn start(
+        &self,
+        argv: &[String],
+        environment: Vec<(OsString, OsString)>,
+    ) -> Result<Box<dyn Checking>, Option<Raised>>;
+}
+
+/// The product's hands: car-platform's PowerShell, this process's environment and its starter.
+pub struct SystemHands;
+
+struct SystemChecking(Option<Child>);
+
+impl Checking for SystemChecking {
+    fn communicate(&mut self, seconds: f64) -> Result<(Value, Vec<u8>), Option<Raised>> {
+        let child = self.0.take().ok_or(None)?;
+        match communicate(child, seconds) {
+            Ok((code, printed, _errors)) => Ok((Value::Int(code.into()), printed)),
+            Err(late) => {
+                let Late { child, back } = *late;
+                // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
+                std::thread::spawn(move || {
+                    let mut child = child;
+                    let _ = child.wait();
+                    let _ = back.finish();
+                });
+                Err(None)
+            }
+        }
+    }
+    fn leave(self: Box<Self>) {}
+}
+
+impl CheckHands for SystemHands {
+    fn executable(&self) -> Result<Option<String>, Raised> {
+        Ok(car_platform::pwsh::executable().map(|path| path.to_string_lossy().into_owned()))
+    }
+    fn environment(&self) -> Result<Vec<(OsString, OsString)>, Raised> {
+        Ok(std::env::vars_os().collect())
+    }
+    fn start(
+        &self,
+        argv: &[String],
+        environment: Vec<(OsString, OsString)>,
+    ) -> Result<Box<dyn Checking>, Option<Raised>> {
+        let spawn = car_platform::spawn::Spawn::new(argv.to_vec())
+            .with_env(environment)
+            .with_streams(
+                car_platform::spawn::Stream::Null,
+                car_platform::spawn::Stream::Piped,
+                car_platform::spawn::Stream::Piped,
+            );
+        car_platform::spawn::SystemStarter
+            .start(&spawn)
+            .map(|child| Box::new(SystemChecking(Some(child))) as Box<dyn Checking>)
+            .map_err(|_| None)
+    }
+}
+
 /// `run_check(script, home, seconds, said)`: the check run as the Dashboard runs it; None, with why on `said`, where
 /// Windows PowerShell or the script is not there, it could not be started, or it has not finished - then it is left to
 /// finish on its own, never killed.
@@ -436,24 +512,39 @@ pub fn run_check(
     seconds: f64,
     said: &mut Vec<&'static str>,
 ) -> Answered {
-    let powershell = car_platform::pwsh::executable();
+    // The system's hands raise nothing.
+    run_check_with(&SystemHands, script, home, seconds, said).unwrap_or(None)
+}
+
+/// [`run_check`] over the hands given (test seam, seat proxy5g); a raise of a hand other than the start's OSError and
+/// the wait's TimeoutExpired goes out, as the reference's does.
+pub fn run_check_with(
+    hands: &dyn CheckHands,
+    script: &Path,
+    home: &str,
+    seconds: f64,
+    said: &mut Vec<&'static str>,
+) -> Result<Answered, Raised> {
+    let powershell = hands.executable()?;
     if !script.is_file() {
         said.push(MISSING);
-        return None;
+        return Ok(None);
     }
     let Some(powershell) = powershell else {
         said.push(NOT_STARTED);
-        return None;
+        return Ok(None);
     };
-    let mut environment: Vec<(OsString, OsString)> = std::env::vars_os()
+    let mut environment: Vec<(OsString, OsString)> = hands
+        .environment()?
+        .into_iter()
         .filter(|(name, _)| {
             let name = name.to_string_lossy().to_uppercase();
             name != HOME_VARIABLE && !INSTALL_VARIABLES.contains(&name.as_str())
         })
         .collect();
     environment.push((HOME_VARIABLE.into(), home.into()));
-    let spawn = car_platform::spawn::Spawn::new([
-        powershell.to_string_lossy().into_owned(),
+    let argv = [
+        powershell,
         "-NoProfile".into(),
         "-NonInteractive".into(),
         "-ExecutionPolicy".into(),
@@ -461,33 +552,23 @@ pub fn run_check(
         "-File".into(),
         script.to_string_lossy().into_owned(),
         "-CheckOnly".into(),
-    ])
-    .with_env(environment)
-    .with_streams(
-        car_platform::spawn::Stream::Null,
-        car_platform::spawn::Stream::Piped,
-        car_platform::spawn::Stream::Piped,
-    );
-    let Ok(child) = car_platform::spawn::SystemStarter.start(&spawn) else {
-        said.push(NOT_STARTED);
-        return None;
-    };
-    match communicate(child, seconds) {
-        Ok((code, printed, _errors)) => Some((
-            Value::Int(code.into()),
-            String::from_utf8_lossy(&printed).into_owned(),
-        )),
-        Err(late) => {
-            let Late { child, back } = *late;
-            // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
-            std::thread::spawn(move || {
-                let mut child = child;
-                let _ = child.wait();
-                let _ = back.finish();
-            });
-            said.push(RUNNING);
-            None
+    ];
+    let mut process = match hands.start(&argv, environment) {
+        Ok(process) => process,
+        Err(None) => {
+            said.push(NOT_STARTED);
+            return Ok(None);
         }
+        Err(Some(raised)) => return Err(raised),
+    };
+    match process.communicate(seconds) {
+        Ok((code, printed)) => Ok(Some((code, String::from_utf8_lossy(&printed).into_owned()))),
+        Err(None) => {
+            process.leave();
+            said.push(RUNNING);
+            Ok(None)
+        }
+        Err(Some(raised)) => Err(raised),
     }
 }
 
@@ -502,6 +583,10 @@ pub type Start = Box<dyn Fn(Box<dyn FnOnce() + Send>) -> Result<(), Raised> + Se
 pub type Installed = Box<dyn Fn() -> Result<Value, Raised> + Send + Sync>;
 /// One line in the watcher's log.
 pub type Log = Box<dyn Fn(&str) -> Result<(), Raised> + Send + Sync>;
+/// The whole check as `_check` makes it, `said` given (test seam, seat proxy5g): the advanced proxy asks the test's
+/// `_run`, else the module's `run_check` as the test has it (patched, or car-adv's over the test's hands).
+pub type CheckWith =
+    Box<dyn Fn(&Path, &str, &mut Vec<&'static str>) -> Result<Answered, Raised> + Send + Sync>;
 
 /// The product's administrator switch: core's managed policy, as an installed copy reads it.
 pub fn managed_policy() -> Result<Value, Raised> {
@@ -534,6 +619,7 @@ struct Inner {
     paths: Paths,
     bound: Mutex<Option<Bound>>,
     run: Option<Run>,
+    check_with: Option<CheckWith>,
     managed: Managed,
     start: Start,
     installed: Installed,
@@ -565,6 +651,7 @@ impl IdleUpdateCheck {
                 paths,
                 bound: Mutex::new(None),
                 run,
+                check_with: None,
                 managed,
                 start,
                 installed,
@@ -576,6 +663,22 @@ impl IdleUpdateCheck {
         }
     }
 
+    /// The code with the whole check handed (test seam, seat proxy5g): `check_with` is asked where `run` would be.
+    pub fn with_check(
+        paths: Paths,
+        check_with: CheckWith,
+        managed: Managed,
+        start: Start,
+        installed: Installed,
+        log: Log,
+    ) -> IdleUpdateCheck {
+        let mut made = IdleUpdateCheck::new(paths, None, managed, start, installed, log);
+        if let Some(inner) = Arc::get_mut(&mut made.inner) {
+            inner.check_with = Some(check_with);
+        }
+        made
+    }
+
     /// `bind(scoped)` with a harness's own state.
     pub fn bind_to(&self, bound: Bound) {
         *lock(&self.inner.bound) = Some(bound);
@@ -585,6 +688,11 @@ impl IdleUpdateCheck {
         lock(&self.inner.bound)
             .clone()
             .ok_or_else(|| Raised::new("AttributeError"))
+    }
+
+    /// `_line`: the log line of a check that ended, not yet written (test seam, seat proxy5g).
+    pub fn line(&self) -> Option<String> {
+        lock(&self.inner.held).line.clone()
     }
 
     /// P8: settle what a check came to, then - looked at every LOOK_EVERY - an errand where a check is due.
@@ -663,14 +771,15 @@ impl IdleUpdateCheck {
     pub fn check(&self) {
         let paths = &self.inner.paths;
         let mut why: Vec<&'static str> = Vec::new();
-        let answered = match &self.inner.run {
-            None => Ok(run_check(
+        let answered = match (&self.inner.check_with, &self.inner.run) {
+            (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
+            (None, None) => Ok(run_check(
                 &script_of(paths),
                 &paths.home,
                 CHECK_SECONDS,
                 &mut why,
             )),
-            Some(run) => run(&script_of(paths), &paths.home),
+            (None, Some(run)) => run(&script_of(paths), &paths.home),
         };
         let (found, word_said, line) = match answered {
             Ok(answered) => {

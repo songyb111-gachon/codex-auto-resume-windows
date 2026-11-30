@@ -346,6 +346,17 @@ GREEN = {
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
     # proxy5f3
     "test_advanced_steer_send.py": "proxy5f3 (steer_send car-adv's, its looks and write asked of the test: ops_proxy5f3.rs, proxy5f3_steer.py; control.steer's patched latest_status asked with the reference's home; a class-replaced claim_steer asked; two bridge requests at once nested on the pipe's floor: proxy5f3_floor.py)",
+    # seat proxy5g (completion part 5, the codes withheld before): each one's hands refused first (refused.rs), then
+    # asked of the test (ops_proxy5g.rs, proxy5g_worlds.py) - a hand it set none of stays refused
+    "test_advanced_wake.py": "proxy5g (wake_for_reset car-adv's: the code's _timer and _start asked, its look through code_call; win.waketimer's WakeTimer car-adv's over the test's kernel32 and powrprof)",
+    "test_advanced_window_anchor_wake_times.py": "proxy5g (WakeForReset._anchor_due on the test's object car-adv's, its _scoped standing in; window_anchor's asked world)",
+    "test_advanced_window_anchor_weekly_sleep.py": "proxy5g (WakeForReset._anchor_due car-adv's over the test's _scoped; window_anchor's asked world)",
+    "test_advanced_idle_update_check.py": "proxy5g (idle_update_check car-adv's: _run, _managed, _start, _installed asked; run_check car-adv's over the test's patched pwsh.executable and Popen; offer, encode, decode car-adv's)",
+    "test_advanced_update_check_log.py": "proxy5g (idle_update_check car-adv's, its _log asked; said and run_check's reasons car-adv's; a test's own IdleUpdateCheck with the patched run_check asked)",
+    "test_advanced_narrowing_parts.py": "proxy5g (a test's own UsageAnalytics car-adv's, its Scoped's analytics handle asked; usage_analytics' code asked)",
+    "test_advanced_chosen_restart.py": "proxy5g (crash_restart car-adv's under the launcher's P13: the code's _stop and _notify asked)",
+    "test_advanced_supervise.py": "proxy5g (crash_restart car-adv's: _stop and _notify asked; win.stopflag's StopFlag over the test's kernel, event_name and supervise.view car-adv's; a class-level patch of restart_noted/restarts_since reaches car-adv's state)",
+    "test_advanced_analytics.py": "proxy5g (usage_analytics car-adv's: the code's _homes, _source and _local asked, the rollouts read by car-adv's codex::tokens, tokens.PASS_BYTES as patched asked at each pass; the card's patched reads the reference's, s73a)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -367,9 +378,6 @@ RUN_WAITS = {
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
-    "test_advanced_analytics.py": ("S7.2e2", "17 of 23 equal; the six AggregationTests patch the card's _homes, "
-                                   "_source and _recent (the reference's card answers them) over engine.analytics and "
-                                   "codex.tokens, which wait for their rows"),
     "test_advanced_power_tasks.py": ("S7.2e2", "23 of 24 equal; AnswerTests.test_only_an_armed_capability_is_asked_and_"
                                      "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
@@ -414,8 +422,6 @@ RUN_WAITS = {
     "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
                                   "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
                                   "not traced"),
-    "test_advanced_chosen_restart.py": ("S7.2e2", "crash_restart is withheld (refused.rs: named events): the launcher's "
-                                        "P13 reaches no code; a refusing world for StopFlag first"),
     # seat page's --run: red alike on both lanes, a test of the window's build and not of the proxy
     "test_advanced_page_standard.py": ("S6.2a (D18)", "both tests fail alike on both lanes: the v0.6.26 test reads "
                                        "build/codex-auto-resume-mcp.exe, which make_gui.ps1 no longer builds (S6.2a: "
@@ -556,6 +562,8 @@ HANDED_NAMES = {
     "engine.credits": {"ResetCredit"},
     # proxy5f3: the class car-adv's steer refusal is raised as (runtime.py)
     "state.steers": {"SteerRefused"},
+    # proxy5g: the reference's ctypes structures the WakeTimer forwarder makes its calls with (and a test builds)
+    "win.waketimer": {"GUID", "SYSTEM_POWER_STATUS"},
 }
 
 

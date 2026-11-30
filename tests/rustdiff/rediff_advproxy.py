@@ -87,7 +87,15 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/engine/hookclaims.py", "src/codex_auto_resume/ownreport",
          # proxy5f3: steer_send (its code, the request, its rows) and the surfaces readers rows patches
          "advanced/src/codex_auto_resume_advanced/engine/steer.py",
-         "advanced/src/codex_auto_resume_advanced/control/steer.py"]
+         "advanced/src/codex_auto_resume_advanced/control/steer.py",
+         # seat proxy5g: the four codes withheld before, their Windows calls, and core's what their hands reach
+         "advanced/src/codex_auto_resume_advanced/engine/wake.py",
+         "advanced/src/codex_auto_resume_advanced/engine/updatecheck.py",
+         "advanced/src/codex_auto_resume_advanced/engine/supervise.py",
+         "advanced/src/codex_auto_resume_advanced/win/waketimer.py",
+         "advanced/src/codex_auto_resume_advanced/win/stopflag.py",
+         "advanced/src/codex_auto_resume_advanced/codex/tokens.py",
+         "scripts/watcher_launcher.py", "src/codex_auto_resume/logbook.py"]
 
 
 def main(argv=None) -> int:

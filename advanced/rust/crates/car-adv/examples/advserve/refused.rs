@@ -12,10 +12,17 @@ use car_adv::capabilities::Code;
 use car_adv::codex::account::{self, Opener, Session};
 use car_adv::codex::authfile::Fault;
 use car_adv::codex::swap;
+use car_adv::engine::analytics::UsageAnalytics;
+use car_adv::engine::supervise::{CrashRestart, Flag};
+use car_adv::engine::updatecheck::IdleUpdateCheck;
+use car_adv::engine::wake::{Timer, WakeForReset};
 use car_adv::engine::{account as watch, autoswitch};
 use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
+use car_platform::wake::{
+    Call, EventKernel, Handle, PowerSettings, Raised as PlatformRaised, Scheme, TimerKernel,
+};
 
 /// How a shipped code is made under the proxy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,6 +93,14 @@ pub const ASKED: &[&str] = &[
     // seat proxy5f3: steer_send's looks and its write asked of the test - an unpatched one refuses (no Codex home, no
     // Restart Manager, no backend, no pipe of this PC: ops_proxy5f3.rs, advproxy proxy5f3_steer.py)
     "steer_send",
+    // seat proxy5g: the withheld codes' hands asked of the test (ops_proxy5g.rs) - the timer and the watch's start of
+    // wake_for_reset, the check, the administrator's switch and the check's start of idle_update_check, the stop event
+    // and the notice of crash_restart, the homes, source and clocks of usage_analytics; a hand the test set none of is
+    // this module's refusing one (`NoTimer`, `NoFlag`, `refused_managed`, `refused_homes` ...), never car-adv's own
+    "wake_for_reset",
+    "idle_update_check",
+    "crash_restart",
+    "usage_analytics",
 ];
 
 /// The codes made here with hands that refuse.
@@ -120,22 +135,6 @@ pub const BARE: &[&str] = &[
 #[cfg_attr(not(test), allow(dead_code))]
 pub const WITHHELD: &[(&str, &str)] = &[
     (
-        "crash_restart",
-        "named events (StopFlag over car_platform::wake::SystemEvents)",
-    ),
-    (
-        "usage_analytics",
-        "the watched Codex homes of this PC (tokens::watched_homes, LocalSource)",
-    ),
-    (
-        "wake_for_reset",
-        "a waitable timer that wakes this PC (system_timer)",
-    ),
-    (
-        "idle_update_check",
-        "the managed policy in this user's registry",
-    ),
-    (
         "fleet_view",
         "the Codex home of this PC's environment (guarded_homes)",
     ),
@@ -158,13 +157,167 @@ pub fn made(id: &str) -> Made {
     }
 }
 
-/// The refused code of `id` (one of [`REFUSED`]).
+/// The refused code of `id` (one of [`REFUSED`]; seat proxy5g: also the four whose asked worlds fall back to these
+/// hands - wake_for_reset, idle_update_check, crash_restart, usage_analytics - made with every hand refused).
 pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
     match id {
         "account_switch" => watch::make_with(account_seams(paths)),
         "account_auto_switch" => autoswitch::make_with(autoswitch_seams(paths)),
+        "wake_for_reset" => Some(Box::new(WakeForReset::new(
+            paths.clone(),
+            Some(Box::new(NoTimer)),
+            Some(Box::new(refused_start)),
+        ))),
+        "idle_update_check" => Some(Box::new(IdleUpdateCheck::with_check(
+            paths.clone(),
+            Box::new(
+                |_script: &Path, _home: &str, _said: &mut Vec<&'static str>| {
+                    Err(car_adv::capabilities::Raised::new("OSError"))
+                },
+            ),
+            Box::new(refused_managed),
+            Box::new(refused_start),
+            Box::new(|| Ok(Value::Null)),
+            Box::new(|_line: &str| Ok(())),
+        ))),
+        "crash_restart" => Some(Box::new(CrashRestart::new(
+            paths.clone(),
+            Some(Box::new(NoFlag)),
+            Some(Box::new(refused_notice)),
+        ))),
+        "usage_analytics" => Some(Box::new(UsageAnalytics::new(
+            Box::new(refused_homes),
+            Box::new(refused_source),
+            Box::new(car_adv::engine::analytics::monotonic),
+            Box::new(car_platform::localclock::Crt),
+            std::sync::Arc::new(car_codex::system::PolicyOs),
+        ))),
         _ => None,
     }
+}
+
+// ------------------------------------------------------------------ seat proxy5g: the withheld codes' refusing hands
+
+fn refused_raise(class: &str) -> car_adv::capabilities::Raised {
+    car_adv::capabilities::Raised::new(class)
+}
+
+/// wake_for_reset's timer: never a waitable timer of this PC's - nothing set, nothing allowed, every call refused.
+pub struct NoTimer;
+
+impl Timer for NoTimer {
+    fn due(&self) -> Option<f64> {
+        None
+    }
+    fn set(&mut self, _at: f64) -> Result<bool, car_adv::capabilities::Raised> {
+        Err(refused_raise("OSError"))
+    }
+    fn cancel(&mut self) -> Result<bool, car_adv::capabilities::Raised> {
+        // nothing was ever set
+        Ok(false)
+    }
+    fn allowed(&mut self) -> Result<bool, car_adv::capabilities::Raised> {
+        Err(refused_raise("OSError"))
+    }
+}
+
+/// win/waketimer's kernel32: every call refused (no CreateWaitableTimerExW, no SetWaitableTimer).
+pub struct NoKernel;
+
+impl TimerKernel for NoKernel {
+    fn create_waitable_timer(&mut self, _access: u32) -> Call<Handle> {
+        Err(PlatformRaised)
+    }
+    fn set_waitable_timer(&mut self, _: Handle, _: i64, _: i32, _: bool) -> Call<bool> {
+        Err(PlatformRaised)
+    }
+    fn cancel_waitable_timer(&mut self, _: Handle) -> Call<bool> {
+        Err(PlatformRaised)
+    }
+    fn close_handle(&mut self, _: Handle) -> Call<bool> {
+        Err(PlatformRaised)
+    }
+    fn system_power_status(&mut self) -> Call<Option<u8>> {
+        Err(PlatformRaised)
+    }
+    fn local_free(&mut self, _: &Scheme) -> Call<()> {
+        Err(PlatformRaised)
+    }
+}
+
+/// win/waketimer's powrprof: no power setting read.
+pub struct NoPower;
+
+impl PowerSettings for NoPower {
+    fn active_scheme(&mut self) -> Call<(u32, Option<Scheme>)> {
+        Err(PlatformRaised)
+    }
+    fn read_value_index(&mut self, _: bool, _: &Scheme, _: u128, _: u128) -> Call<(u32, u32)> {
+        Err(PlatformRaised)
+    }
+}
+
+/// win/stopflag's kernel32: no named event created, opened, waited on or closed - car-adv's StopFlag over it holds
+/// none and sees no stop (`hold` false, `signalled` false; `wait` lets its seconds pass, as with none held).
+pub struct NoEvents;
+
+impl EventKernel for NoEvents {
+    fn create_event(&mut self, _: bool, _: bool, _: &str) -> Call<Handle> {
+        Err(PlatformRaised)
+    }
+    fn open_event(&mut self, _: u32, _: bool, _: &str) -> Call<Handle> {
+        Err(PlatformRaised)
+    }
+    fn wait_for_single_object(&mut self, _: Handle, _: u32) -> Call<u32> {
+        Err(PlatformRaised)
+    }
+    fn close_handle(&mut self, _: Handle) -> Call<bool> {
+        Err(PlatformRaised)
+    }
+}
+
+/// crash_restart's stop event: no named event of this PC's held, looked at or waited on.
+pub struct NoFlag;
+
+impl Flag for NoFlag {
+    fn hold(&mut self) -> Result<(), car_adv::capabilities::Raised> {
+        Err(refused_raise("AdapterError"))
+    }
+    fn signalled(&mut self) -> Result<bool, car_adv::capabilities::Raised> {
+        Err(refused_raise("AdapterError"))
+    }
+    fn wait(&mut self, _seconds: f64) -> Result<bool, car_adv::capabilities::Raised> {
+        Err(refused_raise("AdapterError"))
+    }
+}
+
+/// A thread start refused: no watch, no check runs on a thread of advserve's.
+pub fn refused_start(
+    _target: Box<dyn FnOnce() + Send>,
+) -> Result<(), car_adv::capabilities::Raised> {
+    Err(refused_raise("RuntimeError"))
+}
+
+/// idle_update_check's administrator's switch: this user's registry is never read.
+pub fn refused_managed() -> Result<Value, car_adv::capabilities::Raised> {
+    Err(refused_raise("OSError"))
+}
+
+/// crash_restart's notice: none shown.
+pub fn refused_notice(_paths: &Paths) -> Result<bool, car_adv::capabilities::Raised> {
+    Ok(false)
+}
+
+/// usage_analytics' watched homes: this PC's Codex homes are never named.
+pub fn refused_homes() -> Result<Vec<String>, car_adv::capabilities::Raised> {
+    Err(refused_raise("AdapterError"))
+}
+
+/// usage_analytics' project source: no home of this PC's read.
+pub fn refused_source(
+    _home: &str,
+) -> Result<Box<dyn car_adv::engine::analytics::ProjectSource>, car_adv::capabilities::Raised> {
+    Err(refused_raise("AdapterError"))
 }
 
 // ------------------------------------------------------------------ the hands that refuse
@@ -496,6 +649,136 @@ mod tests {
             source[keep..keep + 300].contains("look_world(session"),
             "keep_going's looks are asked"
         );
+    }
+
+    /// Seat proxy5g: the four codes withheld before are asked now, and every hand a test set none of is refused here -
+    /// no waitable timer, no power setting, no named event, no registry, no process, no thread, no Codex home.
+    #[test]
+    fn the_withheld_codes_hands_refuse_and_reach_nothing() {
+        for id in [
+            "wake_for_reset",
+            "idle_update_check",
+            "crash_restart",
+            "usage_analytics",
+        ] {
+            assert_eq!(made(id), Made::Asked, "{id}");
+            assert!(make(id, &paths()).is_some(), "{id}: its refused code");
+        }
+        let mut timer = NoTimer;
+        assert!(timer.due().is_none());
+        assert!(timer.set(1.0).is_err());
+        assert!(!timer.cancel().expect("nothing to take back"));
+        assert!(timer.allowed().is_err());
+        let mut kernel = NoKernel;
+        assert!(kernel.create_waitable_timer(0x1F0003).is_err());
+        assert!(kernel.set_waitable_timer(1, 0, 0, true).is_err());
+        assert!(kernel.system_power_status().is_err());
+        assert!(NoPower.active_scheme().is_err());
+        // win/stopflag over the refusing kernel: nothing held, no stop seen
+        let mut events = NoEvents;
+        assert!(events.create_event(true, false, "Local\\x").is_err());
+        assert!(events.open_event(0x0010_0000, false, "Local\\x").is_err());
+        let mut stop =
+            car_adv::win::stopflag::StopFlag::named("Local\\x".to_owned(), Box::new(NoEvents));
+        assert!(!stop.hold());
+        assert!(!stop.signalled());
+        assert!(!stop.wait(0.0));
+        // car-adv's own WakeTimer over them sets nothing and is allowed nothing
+        let mut wake =
+            car_adv::win::waketimer::WakeTimer::new(Box::new(NoKernel), Box::new(NoPower));
+        assert!(!wake.set(1.0));
+        assert!(!wake.allowed());
+        assert!(wake.due.is_none());
+        let mut flag = NoFlag;
+        assert!(flag.hold().is_err());
+        assert!(flag.signalled().is_err());
+        assert!(flag.wait(5.0).is_err());
+        let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let running = ran.clone();
+        let target: Box<dyn FnOnce() + Send> =
+            Box::new(move || running.store(true, std::sync::atomic::Ordering::SeqCst));
+        assert!(refused_start(target).is_err());
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "the refused start ran its target"
+        );
+        assert!(refused_managed().is_err());
+        assert!(!refused_notice(&paths()).expect("no notice"));
+        assert!(refused_homes().is_err());
+        assert!(refused_source("C:\\nowhere").is_err());
+        // what the refusing hands are made of names no Windows call, no registry and no product default
+        let source = include_str!("refused.rs");
+        let start = source
+            .find("// ------------------------------------------------------------------ seat proxy5g")
+            .expect("the refusing hands");
+        let end = source.find("#[cfg(test)]").expect("the tests");
+        for reach in [
+            "SystemTimer",
+            "SystemPower",
+            "SystemEvents",
+            "system_timer(",
+            "system_flag(",
+            "managed_policy(",
+            "thread_start(",
+            "WinRegistry",
+            "SystemStarter",
+            "SystemHands",
+            "run_check(",
+            "watched(",
+            "local_source(",
+            "codex_home(",
+            "std::thread::",
+        ] {
+            assert!(
+                !source[start..end].contains(reach),
+                "a refusing hand reaches {reach}"
+            );
+        }
+    }
+
+    /// Seat proxy5g: the asked worlds of the four (ops_proxy5g.rs) hand car-adv's codes nothing of this PC's: each hand
+    /// the test set none of falls back to a refusing hand of this module, and none of them builds car-adv's own default.
+    #[test]
+    fn the_asked_worlds_of_the_four_fall_back_to_the_refusing_hands() {
+        let source = include_str!("ops_proxy5g.rs");
+        for reach in [
+            "SystemTimer",
+            "SystemPower",
+            "SystemEvents",
+            "system_timer(",
+            "system_flag(",
+            "managed_policy(",
+            "wake::thread_start",
+            "updatecheck::thread_start",
+            "WinRegistry",
+            "SystemStarter",
+            "SystemHands",
+            "updatecheck::run_check(",
+            "analytics::watched(",
+            "supervise::make(",
+            "wake::make(",
+            "updatecheck::make(",
+            "analytics::make(",
+            "capabilities::make(",
+        ] {
+            assert!(!source.contains(reach), "an asked world reaches {reach}");
+        }
+        for refusing in [
+            "refused::NoTimer",
+            "refused::NoKernel",
+            "refused::NoPower",
+            "refused::NoEvents",
+            "refused::NoFlag",
+            "refused::refused_start",
+            "refused::refused_managed",
+            "refused::refused_notice",
+            "refused::refused_homes",
+        ] {
+            assert!(
+                source.contains(refusing),
+                "an asked world never falls back to {refusing}"
+            );
+        }
     }
 
     #[test]

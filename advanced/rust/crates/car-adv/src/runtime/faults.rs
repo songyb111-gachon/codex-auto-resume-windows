@@ -80,6 +80,13 @@ pub fn install_class(class: Box<Class>) {
     let _ = CLASS.set(class);
 }
 
+/// Whether a test patched `method` to raise on the state's class (test seam, seat proxy5g: the state's own methods a
+/// code reaches through its Scoped - `restart_noted`, `restarts_since` - consult it, as the reference's patched class
+/// method raises for every caller). Always false in the product, which installs none.
+pub fn class_raises(method: &str) -> bool {
+    CLASS.get().is_some_and(|class| class(method))
+}
+
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.
 pub struct Faulted<'a> {
     pub inner: &'a dyn StatePort,
