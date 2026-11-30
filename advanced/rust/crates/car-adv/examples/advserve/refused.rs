@@ -8,11 +8,11 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::capabilities::Code;
+use car_adv::capabilities::{Code, Raised};
 use car_adv::codex::account::{self, Opener, Session};
 use car_adv::codex::authfile::Fault;
 use car_adv::codex::swap;
-use car_adv::engine::{account as watch, autoswitch};
+use car_adv::engine::{account as watch, autoswitch, fleet};
 use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
@@ -58,7 +58,13 @@ pub const ASKED: &[&str] = &[
 ];
 
 /// The codes made here with hands that refuse.
-pub const REFUSED: &[&str] = &["account_switch", "account_auto_switch"];
+pub const REFUSED: &[&str] = &[
+    "account_switch",
+    "account_auto_switch",
+    // seat proxy5k: no pass is ever started (its spawn refuses), no status is read, and the folders it guards are the
+    // test's home alone - never the Codex home of this PC's environment (guarded_homes)
+    "fleet_view",
+];
 
 /// The codes car-adv's own `make` makes here, each `make` read: no session (`no_session`, the `bare` worlds, a refusing
 /// opener), pure rules over the test's state, the told pair of the scratch home, or no code at all.
@@ -113,10 +119,6 @@ pub const WITHHELD: &[(&str, &str)] = &[
         "the managed policy in this user's registry",
     ),
     (
-        "fleet_view",
-        "the Codex home of this PC's environment (guarded_homes)",
-    ),
-    (
         "power_after_tasks",
         "the Codex home in use and its turns (supervise::codex_home)",
     ),
@@ -152,6 +154,7 @@ pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
     match id {
         "account_switch" => watch::make_with(account_seams(paths)),
         "account_auto_switch" => autoswitch::make_with(autoswitch_seams(paths)),
+        "fleet_view" => Some(Box::new(refusing_fleet(paths))),
         _ => None,
     }
 }
@@ -275,6 +278,24 @@ impl autoswitch::Worldly for NoSwap {
             sleep: &pause,
         }
     }
+}
+
+/// fleet_view's hands (seat proxy5k): its pass never starts - the spawn refuses, so no thread is made and nothing of
+/// any folder is read or written; its status refuses (`no_status`); the folders it guards are the test's home alone
+/// (never `guarded_homes`, which reads the Codex home of this PC's environment); its clock is still.
+pub fn refusing_fleet(paths: &Paths) -> fleet::FleetView {
+    let (status, spawn, clock, guarded) = refusing_fleet_hands();
+    fleet::FleetView::new(paths.clone(), status, spawn, clock, guarded)
+}
+
+/// The four hands of [`refusing_fleet`]: status, spawn, clock and the guarded folders.
+pub fn refusing_fleet_hands() -> (fleet::Status, fleet::Spawn, fleet::Clock, fleet::Guarded) {
+    (
+        Box::new(fleet::no_status),
+        Box::new(|_run| Err(Raised::new(REFUSAL))),
+        Box::new(|| 0.0),
+        Box::new(|paths: &Paths| vec![paths.home.clone()]),
+    )
 }
 
 /// account_switch's hands: the read and Credential Manager refused; core's hold and the saved accounts' record are the
@@ -485,6 +506,56 @@ mod tests {
             source[keep..keep + 300].contains("look_world(session"),
             "keep_going's looks are asked"
         );
+    }
+
+    /// Seat proxy5k: the refused fleet_view starts no pass (no thread, no folder touched), reads no status, and guards
+    /// the test's home alone - never the Codex home of this PC's environment.
+    #[test]
+    fn the_refused_fleet_starts_no_pass_and_reads_no_home() {
+        assert_eq!(made("fleet_view"), Made::Refused);
+        assert!(make("fleet_view", &paths()).is_some());
+        let source = include_str!("refused.rs");
+        let start = source
+            .find("pub fn refusing_fleet(")
+            .expect("refusing_fleet");
+        let end = source[start..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| start + at)
+            .expect("its end");
+        let body = &source[start..end];
+        for reach in [
+            "guarded_homes",
+            "thread_spawn",
+            "codex_home",
+            "fleet::make(",
+            "monotonic",
+        ] {
+            assert!(!body.contains(reach), "the refused fleet reaches {reach}");
+        }
+        let (status, spawn, clock, guarded) = refusing_fleet_hands();
+        let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = ran.clone();
+        assert!(
+            spawn(Box::new(move || seen.store(true, std::sync::atomic::Ordering::SeqCst))).is_err(),
+            "the refused spawn started a pass"
+        );
+        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst), "the pass ran");
+        assert!(status(1.0).is_err());
+        assert_eq!(clock(), 0.0);
+        let scratch = paths();
+        assert_eq!(guarded(&scratch), vec![scratch.home.clone()]);
+        // bound to no state, its tick defers
+        let mut code: Box<dyn Code> = Box::new(refusing_fleet(&scratch));
+        struct NoView;
+        impl car_policy::plug::View for NoView {}
+        assert!(matches!(
+            code.tick(&NoView),
+            Ok(car_adv::capabilities::Said::Defer)
+        ));
     }
 
     #[test]
