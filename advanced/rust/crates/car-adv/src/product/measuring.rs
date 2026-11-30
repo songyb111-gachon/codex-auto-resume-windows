@@ -328,7 +328,7 @@ fn run_engine(
     if let Some(env) = env {
         spawn = spawn.with_env(env);
     }
-    let child = SystemStarter.start(&spawn).ok()?;
+    let child = SystemStarter.start_listed(&spawn).ok()?;
     match crate::engine::updatecheck::communicate(child, seconds) {
         Ok((code, printed, _)) => Some((code, printed)),
         Err(late) => {

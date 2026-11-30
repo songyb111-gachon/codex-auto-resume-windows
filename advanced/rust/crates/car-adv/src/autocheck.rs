@@ -1083,7 +1083,7 @@ fn run_child(
         if keep { Stream::Piped } else { Stream::Null },
         Stream::Null,
     );
-    let mut child = SystemStarter.start(&spawn).ok()?;
+    let mut child = SystemStarter.start_listed(&spawn).ok()?;
     let reading = child.stdout.take().map(|mut stdout| {
         std::thread::spawn(move || {
             let mut bytes = Vec::new();

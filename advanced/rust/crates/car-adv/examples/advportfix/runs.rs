@@ -13,7 +13,7 @@ use car_machine::json::Value;
 struct Job;
 
 impl Jobs for Job {
-    fn adopt(&self, child: &mut std::process::Child) -> std::io::Result<()> {
+    fn adopt(&self, child: &mut car_platform::spawn::Child) -> std::io::Result<()> {
         car_platform::job::adopt(child)
     }
 }
@@ -94,7 +94,7 @@ pub fn finish(case: &Value) -> Value {
     let get = |index: usize| parts.get(index).cloned().unwrap_or(Value::Null);
     let started = Instant::now();
     let spawn = Spawn::new(texts(&get(0))).with_streams(Stream::Null, Stream::Piped, Stream::Piped);
-    let Ok(child) = SystemStarter.start(&spawn) else {
+    let Ok(child) = SystemStarter.start_listed(&spawn) else {
         return object([("raised", "OSError".into())]);
     };
     let done = car_adv::engine::anchor::finish_request(child, number(&get(1)));
