@@ -9523,3 +9523,15 @@ test_rust_install test_rust_instfix: 22 tests OK on the standard lane and on the
 The rediff runs of instfix and migundo skip nine installer proofs when the advanced workspace's release build is not there
 ("not built: advanced\rust\target\release\codex-auto-resume-setup.exe"): build both workspaces first (`cargo build --release --locked`
 in `rust/` and in `advanced/rust/`), as the last line above did. Nothing in the real install, the registry or the watcher was touched.
+
+**Gates, second step** (2026-12-01; product code at `126e69ba0`, the test fixes at `747d6eff5`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after two lints in the new tests); test --locked --no-fail-fast rc=0
+                (golden.rs's one-starter scan sent car-watcher's child start through car-platform's SystemStarter); cargo deny rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0 (the report mutex's raise compiles in car-adv)
+check_groundwork.py rc=0; check_rebuild.sh (on 8cb965341; the later commit changes #[cfg(test)] and tests/ only) rc=0
+rediff_portfixc.py --reference v0.6.26 --no-build rc=0: 12 diff runs (NoProfile x3, NoProfileMutex, DeepRunRecord x2, DeepManifest x2, DeepSweep,
+                DeepReport, WatchLoopDiff, SweepDiff) and car-bin table, car-config, car-platform lib, car-platform no_home, car-watcher api test
+test_rust_install test_rust_instfix: 22 OK on the standard and on the advanced lane, no skip, after cargo build --release in both workspaces
+```
