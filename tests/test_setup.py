@@ -612,10 +612,10 @@ class ReleaseTests(unittest.TestCase):
 
     def test_the_workflow_checks_each_one_before_the_audit_and_keeps_and_publishes_it(self):
         order = [WORKFLOW.index(marker) for marker in (
-            "run: python build/rust_release.py --edition advanced",
+            "run: python build/make_release.py --edition advanced",
             "run: python build/make_setup.py --check --edition standard",
             "run: python build/make_setup.py --check --edition advanced",
-            "run: python build/rust_edition_audit.py",
+            "run: python build/edition_audit.py",
             "- name: Keep the archives even when nothing is published")]
         self.assertEqual(order, sorted(order))
         self.assertIn("            build/dist/*.exe\n", WORKFLOW)

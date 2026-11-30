@@ -500,7 +500,10 @@ class BuildScriptTests(unittest.TestCase):
         self.assertEqual(steps.count("./build/make_gui.ps1 -Edition advanced"), 2, "built once, then again")
         self.assertEqual(len(re.findall(r"\./build/make_gui\.ps1(?! -Edition)", steps)), 2)
         self.assertIn("Get-ChildItem build/advanced -Filter *.exe", steps)
-        self.assertIn("if ($first.Count -ne 3)", steps)
+        # v0.6.27 (seat gate2ci): not a count but the one list of what make_gui leaves for the release (the windows, the
+        # host and the MCP launcher it places: build/rust_release.py GUI_EXECUTABLES), exactly.
+        self.assertIn("$wanted = @(python build/rust_release.py --gui-executables | Sort-Object)", steps)
+        self.assertIn("if (($found -join '|') -cne ($wanted -join '|')) {", steps)
         self.assertIn('"$($exe.Directory.Name)/$($exe.Name)"', steps)
 
 
