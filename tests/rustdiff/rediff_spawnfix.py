@@ -10,6 +10,10 @@ update check, autocheck, anchor, session, gh and measurement), then reruns, on t
 diffs of those callers and the platform's NoWindow diffs, and the Rust tests that hold the start itself (car-platform's
 listed, detached, inherit and golden tests), car-bin's launcher table, car-codex's, car-adv's and car-adv-bin's tests.
 Exit 0 only when all of them pass; a changed file is printed, not failed on.
+
+Seat spawnfix2 adds diffs_spawnfix2 (the start judged against Popen and .NET's Process.Start: lookup, command line,
+scripts, one NUL, a parent with no standard handle, the environment block), car-bin's relay_handles and car-adv-bin's
+hook relay tests (the two relays hand the core every inheritable handle, as the C# launchers did).
 """
 from __future__ import annotations
 
@@ -34,7 +38,7 @@ BASE = "v0.6.26"
 DIFFS = ("platform_live_diffs", "platform_diffs", "diffs_codex_appserver", "diffs_stdfix_launcher",
          "diffs_watcher_launcher", "diffs_advhook", "diffs_advtime_update", "diffs_advcourier",
          "diffs_advcodex_autocheck", "diffs_advcodex_session", "diffs_advtime_anchor", "diffs_advreport_github",
-         "diffs_advmeasure")
+         "diffs_advmeasure", "diffs_spawnfix2")
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -72,9 +76,10 @@ def main(argv=None) -> int:
     for name, folder, command in (
             ("platform start", "rust", ["-p", "car-platform", "--test", "listed", "--test", "detached", "--test",
                                         "inherit", "--test", "golden"]),
-            ("launcher table", "rust", ["-p", "car-bin", "--test", "table"]),
+            ("launcher table", "rust", ["-p", "car-bin", "--test", "table", "--test", "relay_handles"]),
             ("car-codex", "rust", ["-p", "car-codex"]),
-            ("car-adv", "advanced/rust", ["-p", "car-adv", "-p", "car-adv-bin"])):
+            ("car-adv", "advanced/rust", ["-p", "car-adv", "-p", "car-adv-bin"]),
+            ("hook relay", "advanced/rust", ["-p", "car-adv-bin", "--bin", "codex-auto-resume-hook"])):
         results[name] = run(["cargo", "test", "--locked", *command], cwd=ROOT / folder, env=environment)
     print("rediff against %s: %s" % (tag, "; ".join("%s %s" % (name, "pass" if code == 0 else "FAIL")
                                                     for name, code in results.items())))

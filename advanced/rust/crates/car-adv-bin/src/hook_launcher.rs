@@ -399,7 +399,7 @@ mod tests {
             .find(MARK)
             .unwrap_or_else(|| panic!("no mark in {text:?}"));
         let rest = &text[at + MARK.len()..];
-    rest[..rest.find(MARK).unwrap_or(rest.len())].to_owned()
+        rest[..rest.find(MARK).unwrap_or(rest.len())].to_owned()
     }
 
     #[test]
