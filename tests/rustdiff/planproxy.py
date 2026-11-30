@@ -40,8 +40,8 @@ _POPEN = subprocess.Popen
 def _lane_popen():
     """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
     subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
-    shim = sys.modules.get("rustdiff_shim")
-    return getattr(shim, "LANE_POPEN", None) or _POPEN
+    taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
+    return (taken() if callable(taken) else None) or _POPEN
 
 
 ROOT = Path(__file__).resolve().parents[2]

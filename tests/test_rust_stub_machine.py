@@ -36,6 +36,8 @@ def _load(name: str, file: str):
 
 
 shim = _load("rust_stub_machine_shim", "shim.py")
+# As install() does where the suite starts: the lane's Popen is taken before any test can patch it.
+shim.lane_popen()
 
 
 class EnvironmentTests(unittest.TestCase):
@@ -117,13 +119,13 @@ class RefusedToastTests(unittest.TestCase):
             raise AssertionError("a stub run started a thread")
 
         with mock.patch.object(shim, "_refused_toasts", lambda: calls.append(True)), \
-                mock.patch.object(shim, "LANE_POPEN", side_effect=started) as popen, \
+                mock.patch.object(shim, "lane_popen", return_value=mock.Mock(side_effect=started)) as taken, \
                 mock.patch("threading.Thread", no_thread):
             done = shim.run_stub(["bridge", "serve"], b"{}\n")
         self.assertEqual((done.returncode, done.stdout, done.stderr), (4, b"out", b"err"))
         self.assertEqual(given, [b"{}\n"])
         self.assertEqual(calls, [True])
-        self.assertEqual(popen.call_args.kwargs["env"]["CAR_NO_REAL_IPC"], "1")
+        self.assertEqual(taken.return_value.call_args.kwargs["env"]["CAR_NO_REAL_IPC"], "1")
 
 
 class LanePopenTests(unittest.TestCase):
@@ -138,12 +140,53 @@ class LanePopenTests(unittest.TestCase):
                                                                                  "planproxy")]
         real = subprocess.Popen
         with mock.patch.object(subprocess, "Popen", refused):
-            self.assertIs(shim.LANE_POPEN, real)
+            self.assertIs(shim.lane_popen(), real)
             for proxy in proxies:
                 with self.subTest(proxy.__name__):
                     self.assertIs(proxy._lane_popen(), real)
             with self.assertRaises(Refused):
                 subprocess.Popen(["nothing"])
+
+
+class TaggedPackageTests(unittest.TestCase):
+    """A tagged release's package (tests/released.py's `released-<tag>-*` folder) is left the reference: test_released_calls
+    runs v0.6.10's in a child that inherits CODEX_AR_CORE, and its worker died when the shim patched it."""
+
+    def test_only_a_released_tags_package_is_left_alone(self):
+        folder = Path(tempfile.gettempdir()) / "released-v0.6.10-abc123" / "src" / "codex_auto_resume" / "controlcli.py"
+        self.assertTrue(shim.tagged(str(folder)))
+        self.assertFalse(shim.tagged(str(ROOT / "src" / "codex_auto_resume" / "controlcli.py")))
+        self.assertFalse(shim.tagged(str(Path(tempfile.gettempdir()) / "released-calls-x" / "controlcli.py")))
+        self.assertFalse(shim.tagged(None))
+        module = types.ModuleType("codex_auto_resume.controlcli")
+        module.__file__ = str(folder)
+        module.main = lambda argv=None: 0
+        original = module.main
+        shim.patch(module)
+        self.assertIs(module.main, original, "a tagged package's entry point is not sent to Rust")
+
+
+class ProxyClassNamesTests(unittest.TestCase):
+    """The engine proxy's class reads a name it does not have from the reference class (test_conversation_message
+    reads the source of Engine._plugged_text), never an instance's: what an engine holds and does is car-engine's."""
+
+    def test_a_class_name_is_the_references_and_an_instances_is_not(self):
+        proxy = _load("rust_stub_machine_engineproxy_names", "engineproxy.py")
+
+        class Reference:
+            def _plugged_text(self):
+                return "the reference's"
+
+        with mock.patch.object(proxy.Engine, "__wrapped__", Reference, create=True):
+            self.assertIs(proxy.Engine._plugged_text, Reference._plugged_text)
+            with self.assertRaises(AttributeError):
+                proxy.Engine._no_such_name
+            with self.assertRaises(AttributeError):
+                proxy.Engine.__no_such_dunder__
+            instance = object.__new__(proxy.Engine)
+            with self.assertRaises(AttributeError):
+                instance._plugged_text
+        self.assertFalse(hasattr(proxy.Engine, "_plugged_text"), "without the reference there is nothing to read")
 
 
 def _stub() -> Path:

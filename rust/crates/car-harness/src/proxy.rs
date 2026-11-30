@@ -1094,6 +1094,8 @@ fn state(engine: &Engine) -> Value {
         ),
         ("handed_waits", Value::Object(engine.handed_waits.clone())),
         ("usage_cached", Value::Bool(engine.usage_cached().is_some())),
+        // Seat corefix: the hooks of the test's plug that raised, as car-policy's Guarded counts them (`plug.failures`).
+        ("plug_failures", Value::from(engine.plug.failures() as i64)),
     ])
 }
 
@@ -1146,6 +1148,14 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             };
             result(Ok(Value::Object(engine.activity(&threads))))
         }
+        // Seat corefix: `usage()` (engine/freshness.py), which test_rescan_usage reads through the engine itself.
+        "usage" => result(engine.usage()),
+        // Seat corefix: `waiting_state(row)` (engine/detect.py) and `compaction(row, turn)` (engine/compaction.py),
+        // which test_single_rules and test_compaction_core ask of the engine itself.
+        "waiting_state" => result(engine.waiting_state(&row(args, 0)).map(Value::from)),
+        "compaction" => result(Ok(Value::Bool(
+            engine.compaction(&row(args, 0), &row(args, 1)),
+        ))),
         "last_usage" => result(Ok(engine
             .last_usage()
             .map_or(Value::Null, |(at, windows)| {

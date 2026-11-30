@@ -38,8 +38,8 @@ _POPEN = subprocess.Popen
 def _lane_popen():
     """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
     subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
-    shim = sys.modules.get("rustdiff_shim")
-    return getattr(shim, "LANE_POPEN", None) or _POPEN
+    taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
+    return (taken() if callable(taken) else None) or _POPEN
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -178,7 +178,20 @@ class _HarnessGuard:
         return False
 
 
-class Engine:
+class _ReferenceNames(type):
+    """A name the proxy class does not have, read of the class itself (`Engine._plugged_text`), is the reference
+    class's (seat corefix): as the shim leaves a module's other names the reference's, so that a test reading them reads
+    Python's (shim.py), a test that reads the source of one of the reference engine's methods reads it. Never an
+    instance's attribute: what an engine holds and does is car-engine's (an instance's lookup does not come here)."""
+
+    def __getattr__(cls, name):
+        reference = cls.__dict__.get("__wrapped__")
+        if reference is None or name.startswith("__"):
+            raise AttributeError(name)
+        return getattr(reference, name)
+
+
+class Engine(metaclass=_ReferenceNames):
     """car-engine's `Engine`, with the reference's constructor."""
 
     def __init__(self, store, source, backend, *, dispatch_lock=nullcontext, clock=time.time, log=None,
@@ -277,6 +290,10 @@ class Engine:
             object.__setattr__(self, "handed_waits", state["handed_waits"])
         if "usage_cached" in state:
             object.__setattr__(self, "_usage_cached", bool(state["usage_cached"]))
+        if isinstance(state.get("plug_failures"), int) and hasattr(self.plug, "failures"):
+            # The hooks that raised are counted by car-policy's Guarded, which asks them; the reference's own Guarded
+            # (`engine.plug`) never does under the proxy, so its count is car-engine's (seat corefix).
+            self.plug.failures = state["plug_failures"]
 
     def _take_options(self, options):
         for name, value in options.items():
@@ -406,7 +423,7 @@ class Engine:
     def _plug_call(self, method, args):
         """A hook of the test's own plug, as car-policy's `Guarded` in car-engine asks it: the plug's own method, its
         answer said as car-harness reads it. What it answers with that core runs later is kept here by number."""
-        from codex_auto_resume.domain.plug import BACKEND, Edition, Point, Surface
+        from codex_auto_resume.domain.plug import BACKEND, Alternative, Edition, Point, Surface
         if method == "object":
             number, name, arguments = args
             return self._plug_object(self._plug_objects[number], name, arguments)
@@ -421,6 +438,10 @@ class Engine:
             args = [Surface(args[0]), args[1]]
         elif method == "edition_changed":
             args = [Edition(args[0])]
+        elif method == "admission" and args and isinstance(args[0], dict) and isinstance(args[0].get("takes"), list):
+            # P17's facts as the reference hands them (engine/relaxed.py): what core would take up is
+            # failures.takes' frozenset of Alternatives, not the words the pipe carries (seat corefix).
+            args = [dict(args[0], takes=frozenset(Alternative(word) for word in args[0]["takes"]))] + list(args[1:])
         return self._plug_said(getattr(raw, method)(*args))
 
     def _plug_said(self, answer):
@@ -442,8 +463,10 @@ class Engine:
             return {"value": plain(found.run(lambda: _HarnessGuard(self)))}
         if name == "send":
             thread_id, prompt, client_id = arguments
-            sent = found.send(thread_id, prompt) if client_id is None else found.send(thread_id, prompt,
-                                                                                    client_id=client_id)
+            # plughands.Channel.send: the guard was entered and let go by core (car-engine plugrecords.rs
+            # guarded_send), and the plug's own send is called with one already decided (seat corefix).
+            sent = (found.send(thread_id, prompt, launch_guard=nullcontext(True)) if client_id is None
+                    else found.send(thread_id, prompt, launch_guard=nullcontext(True), client_id=client_id))
             return {"value": plain(sent)}
         if name == "resume":
             thread_id, still, words, client_id = arguments
@@ -558,6 +581,18 @@ class Engine:
 
     def activity(self, threads=()):
         return self._call("activity", list(threads))
+
+    def waiting_state(self, row):
+        """`waiting_state(row)`: the wait a record goes back to (seat corefix)."""
+        return self._call("waiting_state", row)
+
+    def compaction(self, row, turn) -> bool:
+        """`compaction(row, turn)`: whether a later turn of a full window's record is a compaction alone (seat corefix)."""
+        return self._call("compaction", row, turn)
+
+    def usage(self):
+        """`usage()`: the backend's reading, reused for 30 seconds - car-engine's own cache (seat corefix)."""
+        return self._call("usage")
 
     def last_usage(self):
         found = self._call("last_usage")
