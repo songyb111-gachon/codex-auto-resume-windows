@@ -208,7 +208,13 @@ class Pipe:
         a test's answer may wait for a thread of its own that calls car-adv in the meantime (a probe of the saved
         accounts' lock started from a session_for, another switch started from a restart's hands). That call is a
         request advserve reads while it waits for this answer - nested, as any - and ends before this answer is
-        written, since writing it needs the pipe back."""
+        written, since writing it needs the pipe back.
+
+        Integration 15 part 2: an answer made on proxy5b4's pump thread (`advproxy-beside`: the asks of car-adv's own
+        server and poll threads) keeps the pipe - let go there, the test's own requests ran between that ask and its
+        answer, and test_advanced_telegram's resident lost its poller (its follow read False)."""
+        if threading.current_thread().name == "advproxy-beside":
+            return owner.answer(line)
         state = self.lock._release_save()
         try:
             return owner.answer(line)
