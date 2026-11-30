@@ -261,14 +261,18 @@ class ConditionReaderTests(unittest.TestCase):
 class BudgetCommandTests(unittest.TestCase):
     """`rust_release.py --check-budget`: the release run's size check, on two small archives made here."""
 
-    def archives(self, folder: Path, filler: int) -> tuple:
+    def archives(self, folder: Path, filler: int, app: int = 64 * 1024) -> tuple:
+        """Both archives: every binary the budget weighs, and an app of `app` bytes that do not pack (the same in
+        both editions, so the advanced edition adds nothing to the app)."""
+        import random
         made = []
         for edition in ("standard", "advanced"):
             path = folder / rust_release.archive_name(edition, "9.9.9")
             with zipfile.ZipFile(path, "w") as bundle:
                 for entry in (tuple(rust_release.edition_binaries(edition).values())
-                              + tuple(rust_release.LEGACY_BINARIES.values())):
+                              + tuple(rust_release.LEGACY_BINARIES.values()) + tuple(rust_release.LINK_BINARIES.values())):
                     bundle.writestr(entry, bytes(range(256)) * filler)
+                bundle.writestr("payload/app/assets/weight.bin", random.Random(7).randbytes(app))
             made.append(path)
         return tuple(made)
 
@@ -289,6 +293,23 @@ class BudgetCommandTests(unittest.TestCase):
             self.assertIn("standard_binaries_mib", over[0])
             over = rust_release.budget_findings(standard, advanced, "9.9.9", self.budget(folder, standard_app_mib=0.01))
             self.assertTrue(over and "standard_app_mib" in over[0], over)
+
+    def test_the_app_is_weighed_as_the_archives_carry_it_not_as_the_tree_stages_it(self):
+        """Review install2 note 6 (Integration 15): an archive whose app outweighs its budget is over it whatever the
+        tree would stage now; the binaries cargo built (app/bin, the MCP launcher) are not the app's."""
+        with tempfile.TemporaryDirectory(prefix="car-rust-budget-") as work:
+            folder = Path(work)
+            limits = json.loads(rust_release.BUDGET.read_text(encoding="utf-8"))
+            standard, advanced = self.archives(folder, 1, app=int((limits["standard_app_mib"] + 0.2) * 1024 * 1024))
+            over = rust_release.budget_findings(standard, advanced, "9.9.9")
+            self.assertEqual(len(over), 1, over)
+            self.assertIn("standard_app_mib", over[0])
+            standard, advanced = self.archives(folder, 1, app=1024)
+            with zipfile.ZipFile(standard, "a") as bundle:
+                bundle.writestr(rust_release.MCP_LAUNCHER, bytes(range(256)) * 4096)
+            with zipfile.ZipFile(standard) as bundle:
+                self.assertLess(rust_release.archive_app_weight(bundle), 2048)
+            self.assertEqual(rust_release.budget_findings(standard, advanced, "9.9.9"), [])
 
     def test_an_archive_that_is_missing_or_lacks_a_binary_is_a_finding(self):
         with tempfile.TemporaryDirectory(prefix="car-rust-budget-") as work:

@@ -43,7 +43,7 @@ install\\install.ps1 every other route ends in. The setup program inside the arc
 v0.6.26's handover's; the one-file Setup exe is what a person downloads, as for every Python release.
 
 `--check-budget` builds nothing: it holds the two archives already in --output to tests/data/rust_release_budget.json
-(the app as collect_app stages it, the binaries as the archives carry them) and ends with 1 when either is over - the
+(the app and the binaries, each as the archives carry them) and ends with 1 when either is over - the
 release run's size check, which does not wait for the test suite (a private pre-release run has none).
 
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
@@ -388,36 +388,37 @@ BUDGET = ROOT / "tests" / "data" / "rust_release_budget.json"
 MIB = 1024 * 1024
 
 
-def app_weight(edition: str, release: str) -> int:
-    """The app's packed bytes as the budget counts them: what collect_app stages, deflated as the archive packs it."""
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix="rust-release-budget-") as work:
-        stage = Path(work)
-        collect_app(stage, edition, release)
-        return sum(deflated(path.read_bytes()) for path in sorted((stage / "payload" / "app").rglob("*"))
-                   if path.is_file())
+def archive_app_weight(bundle) -> int:
+    """The app's packed bytes in an open archive (review install2 note 6: the archive's, not the tree's): every
+    payload/app entry but the binaries cargo built (app/bin and the MCP launcher), deflated as write_archive packs it."""
+    built_here = set(RUST_BUILT) | {HOST}
+    return sum(deflated(bundle.read(entry)) for entry in sorted(bundle.namelist())
+               if entry.startswith("payload/app/") and not entry.endswith("/")
+               and not entry.startswith("payload/app/bin/") and entry not in built_here)
 
 
 def budget_findings(standard: Path, advanced: Path, release: str, budget: Path | None = None) -> list:
-    """What is over tests/data/rust_release_budget.json (or `budget`), as sentences: the app by collect_app, and the
-    binaries (app/bin and car-legacy's runtime) as the two archives carry them."""
+    """What is over tests/data/rust_release_budget.json (or `budget`), as sentences: the app and the binaries (app/bin
+    and car-legacy's runtime), each as the two archives carry them."""
     import zipfile
     limits = json.loads((budget or BUDGET).read_text(encoding="utf-8"))
-    binaries = {}
+    binaries, apps = {}, {}
     for edition, archive in (("standard", standard), ("advanced", advanced)):
         if not archive.is_file():
             return ["missing %s" % archive]
         with zipfile.ZipFile(archive) as bundle:
             present = set(bundle.namelist())
-            wanted = tuple(edition_binaries(edition).values()) + tuple(LEGACY_BINARIES.values())
+            wanted = (tuple(edition_binaries(edition).values()) + tuple(LEGACY_BINARIES.values())
+                      + tuple(LINK_BINARIES.values()))
             missing = [entry for entry in wanted if entry not in present]
             if missing:
                 return ["%s has no %s" % (archive.name, missing[0])]
             binaries[edition] = {entry: deflated(bundle.read(entry)) for entry in wanted}
-    legacy = sum(binaries["standard"][entry] for entry in LEGACY_BINARIES.values())
+            apps[edition] = archive_app_weight(bundle)
+    # car-legacy and the link program: the standard workspace's, the same in both archives.
+    legacy = sum(binaries["standard"][entry] for entry in tuple(LEGACY_BINARIES.values()) + tuple(LINK_BINARIES.values()))
     edition_bins = {edition: sum(sizes[entry] for entry in edition_binaries(edition).values())
                     for edition, sizes in binaries.items()}
-    apps = {edition: app_weight(edition, release) for edition in ("standard", "advanced")}
     measured = (("the standard app", apps["standard"], "standard_app_mib"),
                 ("what the advanced edition adds to the app", apps["advanced"] - apps["standard"], "advanced_extra_mib"),
                 ("the standard binaries with car-legacy", edition_bins["standard"] + legacy, "standard_binaries_mib"),
