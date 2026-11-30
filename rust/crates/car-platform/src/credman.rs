@@ -349,7 +349,9 @@ mod tests {
             prefix: "Test/prefix/",
             calls: stand.clone(),
         };
-        backend.write("Test/prefix/t", "s3cr\u{eb}t").expect("write");
+        backend
+            .write("Test/prefix/t", "s3cr\u{eb}t")
+            .expect("write");
         assert_eq!(
             stand.written.lock().expect("written").get("Test/prefix/t"),
             Some(&(
@@ -359,7 +361,10 @@ mod tests {
                 "s3cr\u{eb}t".as_bytes().to_vec()
             ))
         );
-        assert_eq!(backend.read("Test/prefix/t"), Ok(Some("s3cr\u{eb}t".into())));
+        assert_eq!(
+            backend.read("Test/prefix/t"),
+            Ok(Some("s3cr\u{eb}t".into()))
+        );
         assert_eq!(*stand.freed.lock().expect("freed"), 1);
         assert_eq!(backend.delete("Test/prefix/t"), Ok(true));
         assert_eq!(backend.read("Test/prefix/t"), Ok(None));
