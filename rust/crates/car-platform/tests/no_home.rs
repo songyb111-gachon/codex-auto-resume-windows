@@ -24,11 +24,13 @@ fn raises(body: impl FnOnce() + std::panic::UnwindSafe) -> bool {
     }
 }
 
+type Call = (&'static str, Box<dyn FnOnce() + std::panic::UnwindSafe>);
+
 /// Every call that reads `Path.home()` in the reference, answered as it answers.
 fn every_call(expect_raise: bool) {
     let scratch = std::env::temp_dir().join("car-platform-no-home-test");
     let state = scratch.to_string_lossy().into_owned();
-    let calls: Vec<(&str, Box<dyn FnOnce() + std::panic::UnwindSafe>)> = vec![
+    let calls: Vec<Call> = vec![
         (
             "Mutex",
             Box::new({

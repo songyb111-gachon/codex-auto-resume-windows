@@ -902,11 +902,10 @@ mod tests {
                 "CODEX_HOME named"
             );
             unsafe { std::env::set_var("CODEX_HOME", "~nobody") };
-            assert_eq!(
+            assert!(
                 runtime_error(&mut || {
                     let _ = launcher.codex_home();
                 }),
-                true,
                 "an unexpandable ~"
             );
             if !raising {
@@ -940,30 +939,42 @@ mod tests {
             return;
         }
         for (mode, strip) in [("none", true), ("profile", false)] {
-            let mut command =
-                std::process::Command::new(std::env::current_exe().expect("this test binary"));
-            command
-                .args(["--exact", THIS, "--test-threads=1", "--quiet"])
-                .env(CHILD, mode)
-                .env(car_platform::powerdown::NO_POWER_ACTION, "1");
-            for name in [
+            // This binary again, through car-platform's one starter (no `Command::new` outside spawn.rs), in an
+            // environment made here: the profile variables gone, or only USERPROFILE given.
+            let removed = [
                 "USERPROFILE",
                 "HOMEPATH",
                 "HOMEDRIVE",
                 "LOCALAPPDATA",
                 "CODEX_HOME",
-            ] {
-                command.env_remove(name);
-            }
+            ];
+            let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
+                .filter(|(name, _)| !removed.iter().any(|gone| name.eq_ignore_ascii_case(gone)))
+                .collect();
+            env.push((CHILD.into(), mode.into()));
+            env.push((car_platform::powerdown::NO_POWER_ACTION.into(), "1".into()));
             if !strip {
-                command.env("USERPROFILE", std::env::temp_dir());
+                env.push(("USERPROFILE".into(), std::env::temp_dir().into_os_string()));
             }
-            let done = std::os::windows::process::CommandExt::creation_flags(
-                &mut command,
-                car_platform::spawn::CREATE_NO_WINDOW,
-            )
-            .output()
-            .expect("the child runs");
+            let exe = std::env::current_exe().expect("this test binary");
+            let spawn = car_platform::spawn::Spawn::new([
+                exe.to_string_lossy().into_owned(),
+                "--exact".to_owned(),
+                THIS.to_owned(),
+                "--test-threads=1".to_owned(),
+                "--quiet".to_owned(),
+            ])
+            .with_env(env)
+            .with_streams(
+                car_platform::spawn::Stream::Null,
+                car_platform::spawn::Stream::Piped,
+                car_platform::spawn::Stream::Piped,
+            );
+            let done = car_platform::spawn::SystemStarter
+                .start(&spawn)
+                .expect("the child starts")
+                .wait_with_output()
+                .expect("the child runs");
             assert!(
                 done.status.success(),
                 "{mode}: {} {}",
