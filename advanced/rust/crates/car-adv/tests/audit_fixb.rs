@@ -220,3 +220,54 @@ fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
     );
 }
 
+// ------------------------------------------------------------------------------------------------------------ F18
+#[test]
+fn f18_a_record_that_cannot_be_written_is_left_as_it_was() {
+    use car_adv::evidence::{self, Fault, MEASUREMENT_FORMAT};
+    use car_adv::vocabulary::Verdict;
+    let folder = scratch("f18");
+    let target = folder.join("measurement-m1.json");
+    // A blocked record whose loaded JSON holds a lone surrogate (escaped, as json.dumps writes one).
+    let body = format!(
+        "{{\r\n  \"format\": \"{MEASUREMENT_FORMAT}\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \
+         \"codex_version\": \"0.155.0\",\r\n  \"observed\": {{\r\n    \"loaded_listed\": true\r\n  }},\r\n  \
+         \"x\": \"\\udc80\"\r\n}}\r\n"
+    );
+    std::fs::write(&target, body.as_bytes()).expect("the record");
+    let completed = evidence::complete(
+        Measurement::M1,
+        Verdict::Fail,
+        "not_as_expected",
+        &Value::from("0.155.0"),
+        "2026-12-01T00:00:00Z",
+        Some(&folder),
+    );
+    assert_eq!(completed, Err(Fault::Raised("UnicodeEncodeError")));
+    assert_eq!(
+        std::fs::read(&target).expect("the record is still there"),
+        body.as_bytes(),
+        "the evidence is byte for byte as it was"
+    );
+    let left: Vec<_> = std::fs::read_dir(&folder)
+        .expect("the folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(left.len(), 1, "no temporary file is left: {left:?}");
+    // A record that can be written is written whole, CRLF as text mode writes it.
+    let clean = body.replace(",\r\n  \"x\": \"\\udc80\"", "");
+    std::fs::write(&target, clean.as_bytes()).expect("the record");
+    evidence::complete(
+        Measurement::M1,
+        Verdict::Fail,
+        "not_as_expected",
+        &Value::from("0.155.0"),
+        "2026-12-01T00:00:00Z",
+        Some(&folder),
+    )
+    .expect("the completion");
+    let written = std::fs::read_to_string(&target).expect("the record");
+    assert!(written.contains("\"completion\": {\r\n"), "{written}");
+    assert!(!written.replace("\r\n", "").contains('\n'), "every newline is CRLF");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+

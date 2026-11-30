@@ -5809,5 +5809,21 @@
    }
   },
   "summary": "A notification answered with a broken status line is kept and counted failed instead of counted delivered."
+ },
+ {
+  "id": "F18-record-kept",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F18 - a measurement record is written beside its file and moved over it, and a text holding a lone surrogate is refused before the file is touched, so the old record stays byte for byte (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advmeasure",
+  "test": "MeasureEvidenceDiff.test_complete_and_outcome",
+  "cases": {
+   "file ev_complete#bab0dbcd170b/measurement-m1.json": {
+    "reference": "",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": \"0.155.0\", \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"\\ud800\"}"
+   }
+  },
+  "summary": "A measurement record that cannot be written is left as it was instead of being emptied."
  }
 ]

@@ -4,8 +4,8 @@
 //! A record holds booleans, counts, the engine's own closed words, verdicts, and ids only as the aliases the
 //! diagnostics export writes; anything else is refused before a byte is written. The files are written as the
 //! reference's `Path.write_text` writes them: `json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False)` and a
-//! newline, in text mode (each `\n` written `\r\n`), UTF-8 - a lone surrogate fails after the file was opened (and so
-//! emptied), as Python's encoder does.
+//! newline, in text mode (each `\n` written `\r\n`), UTF-8. A lone surrogate is refused before the file is touched, and
+//! each record is written beside its file and moved over it (the audit's F18: the reference emptied the file first).
 //!
 //! The one change of place: the reference's default directory is four parents above its own source file. A Rust
 //! binary has no source file at run time and must not carry its build path (check_rebuild), so [`default_directory`]
@@ -333,17 +333,51 @@ fn dumps(record: &Map) -> Result<Option<String>, Fault> {
     }
 }
 
-/// `Path.write_text(text, encoding="utf-8")` in text mode on Windows: opened (emptied) first, each `\n` written
-/// `\r\n`; a text holding a lone surrogate (None) is a UnicodeEncodeError after the open.
+/// A counter that makes each temporary file's name its own within this process.
+static TEMPORARY: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// `Path.write_text(text, encoding="utf-8")`'s bytes as text mode writes them on Windows (each `\n` written `\r\n`),
+/// whole or not at all. The audit's F18 (seat fixb): the reference opened (emptied) the record first, so a text
+/// holding a lone surrogate (None) lost the evidence before its UnicodeEncodeError; here such a text is refused before
+/// anything is touched, and the rest is written beside the record and then moved over it (`write_json_atomic`'s way:
+/// car-platform's MoveFileExW), so the old record stays byte for byte until the new one is whole.
 fn write_text(target: &Path, text: Option<&str>) -> Result<(), Fault> {
-    let mut file =
-        std::fs::File::create(target).map_err(|error| Fault::Raised(os_class(&error)))?;
+    let os = |error: std::io::Error| Fault::Raised(os_class(&error));
     let Some(text) = text else {
         return Err(Fault::Raised("UnicodeEncodeError"));
     };
     let translated = text.replace('\n', "\r\n");
-    std::io::Write::write_all(&mut file, translated.as_bytes())
-        .map_err(|error| Fault::Raised(os_class(&error)))
+    let parent = target.parent().unwrap_or(Path::new("."));
+    let name = target
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let (mut file, temporary) = loop {
+        let candidate = parent.join(format!(
+            ".{name}.{}.{}.tmp",
+            std::process::id(),
+            TEMPORARY.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        match car_machine::pyfile::options()
+            .write(true)
+            .create_new(true)
+            .open(&candidate)
+        {
+            Ok(file) => break (file, candidate),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(os(error)),
+        }
+    };
+    let written = (|| {
+        std::io::Write::write_all(&mut file, translated.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        car_platform::files::replace(&temporary, target)
+    })();
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    written.map_err(os)
 }
 
 /// The OSError subclass Python raises for an I/O failure, as the diffs compare it.
