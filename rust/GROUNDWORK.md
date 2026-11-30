@@ -8285,3 +8285,10 @@ advanced edition every capability would have started off after such a reinstall.
   forbids the package's name and `advanced\` in rust/, so tests there take `Edition::Advanced.as_str()` and
   `edition::ADVANCED_PACKAGE`. The README of rustdiff and rediff_instfix.py's BUILD line are unchanged; add the advanced
   proof build to a release run's lines where it wants test_rust_edition_left (it skips with the build command otherwise).
+* **Gates** (both workspaces, after the last source commit `566a85292`): fmt --check, clippy --locked --all-targets -D warnings,
+  test --locked --no-fail-fast (rust/: 268 passed, 2 ignored; advanced/rust: 74 passed), deny --locked check: rc=0 in both;
+  check_groundwork rc=0; **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-edfix/rebuild) rc=0, profile-path scan none.
+  Diffs: `run.py --reference v0.6.26 --reference-python bundled -k diffs_edfix -k diffs_cli` rc=0 (CLI commands 35 runs, plugin_setup
+  192 runs, the uninstall note equal on both trees). test_rust_edition_left: standard lane Ran 4, OK, no skip (98 s, detached);
+  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 4, OK, no skip (107 s). Nothing of this seat is left
+  undone; the pictures are not touched (no drawing, panel, bridge answer or version changed).
