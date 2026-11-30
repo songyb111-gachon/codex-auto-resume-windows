@@ -234,6 +234,57 @@ class CompatLiveDiff(CliEngineBase):
         self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
 
 
+class ImportDiff(CliEngineBase):
+    """`compat --import FILE` (car-control SystemHost::compat_import): what it says, its exit code and the cache it
+    writes (read without its clock), for a document that passes, one that is refused, one that is not there and one
+    that is not JSON; and the next status's engine line, which reads that cache."""
+
+    def document(self, **extra):
+        bundled = json.loads((core.ROOT / "src" / "codex_auto_resume" / "data" / "codex_compat.json")
+                             .read_text(encoding="utf-8"))
+        value = {"format": bundled["format"], "sequence": bundled["sequence"] + 5,
+                 "published_at": "2026-09-18T00:00:00Z", "expires_at": "2099-06-01T00:00:00Z", "min_product": "0.6.4",
+                 "requires_signature": False, "engines": [], "advisories": []}
+        value.update(extra)
+        return value
+
+    def cache(self, home):
+        path = home / "config" / "compat-cache.json"
+        if not path.exists():
+            return None
+        found = json.loads(path.read_text(encoding="utf-8"))
+        found.pop("fetched_at", None)
+        return found
+
+    def test_documents_that_pass_and_that_are_refused(self):
+        claim = {"state": "VERIFIED", "evidence": ["docs/evidence/loaded-thread-delivery.json"]}
+        cases = {"verified": json.dumps(self.document(engines=[{"version": VERSION, "capabilities": {
+                     "engine_present": claim, "exact_thread_recovery": claim}}])),
+                 "advisory": json.dumps(self.document(advisories=[{
+                     "id": "CAR-2026-0100", "match": {"version_gte": "0.0.0"}, "state": "INCOMPATIBLE",
+                     "capabilities": ["exact_thread_recovery"], "reason": "queue_interface_changed"}])),
+                 "unknown_format": "{}", "not_json": "{not json", "unicode": json.dumps(self.document(
+                     advisories=[], engines=[], published_at="2026-09-18T00:00:00Z", min_product="0.6.4é"))}
+        for name, text in cases.items():
+            with self.subTest(name):
+                for home in self.homes():
+                    shutil.rmtree(home, ignore_errors=True)
+                download = self.place / ("%s.json" % name)
+                download.write_text(text, encoding="utf-8")
+                theirs, mine = self.both("compat", "--import", str(download), named=False)
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                self.assertEqual(self.cache(self.homes()[1]), self.cache(self.homes()[0]))
+                if name == "verified":
+                    self.assertTrue([line for line in theirs["out"] if line.startswith("imported registry data")],
+                                    theirs["out"])
+                theirs, mine = self.both("status")
+                lines = ("codex engine", "engine version", "compatibility")
+                self.assertEqual(self.starting(mine["out"], *lines), self.starting(theirs["out"], *lines))
+        with self.subTest("missing"):
+            theirs, mine = self.both("compat", "--import", str(self.place / "nothing.json"), named=False)
+            self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+
+
 class RunOnceDiff(CliEngineBase):
     def test_run_once_with_no_engine_fails_closed(self):
         theirs, mine = self.both("run", "--once", named=False)

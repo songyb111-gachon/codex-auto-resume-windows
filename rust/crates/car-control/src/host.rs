@@ -579,6 +579,53 @@ impl Host for SystemHost {
             .map_err(|error| Raised::new(error.class(), error.message()))
     }
 
+    fn compat_import(
+        &self,
+        state_dir: &Path,
+        target: &Str,
+        origin: &Value,
+    ) -> Result<Value, Raised> {
+        // `compatio.import_document(paths, target, origin=...)` (`compat --import`, the bridge's `compat-import`; seat
+        // coreport): the document validated and, only if it passes, written as the cache after `paths.ensure()` of the
+        // home the state folder is in.
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let data = Path::new(&self.project_root)
+            .join("src")
+            .join("codex_auto_resume")
+            .join("data");
+        let registry = car_codex::compat::views::Registry {
+            system: Arc::new(car_codex::system::Platform::new()),
+            config: car_config::Os::here(false, Arc::new(Probe)),
+            bundled: text(data.join("codex_compat.json")),
+            reported: text(data.join("reported.json")),
+            cache_file: text(state_dir.join("compat-cache.json")),
+            report_file: text(state_dir.join("compatibility.json")),
+            version: self.version(),
+        };
+        let home = state_dir
+            .parent()
+            .map(|home| home.to_string_lossy().into_owned());
+        let ensure = || {
+            let env = |name: &str| std::env::var(name).ok();
+            car_config::Paths::new(
+                home.as_deref(),
+                &self.project_root,
+                &env,
+                car_config::Os::here(false, Arc::new(Probe)),
+            )
+            .is_ok_and(|paths| paths.ensure().is_ok())
+        };
+        Ok(car_codex::compat::cache::import_document(
+            &registry.bundled,
+            &registry.cache_file,
+            &ensure,
+            target.as_str(),
+            origin,
+            &registry.product(),
+            self.now(),
+        ))
+    }
+
     fn state_access(&self, path: &Path) -> String {
         car_platform::acl::state_access(path).as_str().to_owned()
     }
