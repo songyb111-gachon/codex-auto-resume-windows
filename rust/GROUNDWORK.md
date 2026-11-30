@@ -8667,7 +8667,8 @@ depth with one mutant file put in both, every program compared, the checkout sca
 not rewritten) KILLED - car_core.dll, codex-auto-resume.exe and codex-auto-resume-setup.exe DIFFERENT, the hook and
 measure the same (a small program escapes by luck: the reason the proof compares all five); E3 (rustflags.sh without
 CAR_METASEED_ROOT, so the wrapper runs every call unchanged) KILLED - all five DIFFERENT; E4 (rustflags.sh without the
-/repo remap) still running at handback (log car-v0627-reprofix-E4.log; its verdict, and the checkout scan's, to be read). The fix undone as a whole is the reproduction above (`1d66d523e`: all five advanced programs
+/repo remap) KILLED twice over - car_core.dll, codex-auto-resume.exe and codex-auto-resume-measure.exe DIFFERENT, and
+the profile-path scan found each checkout folder's own absolute path (and its parts) in those three in both folders. The fix undone as a whole is the reproduction above (`1d66d523e`: all five advanced programs
 different).
 
 **For Integration 15 and later seats**
