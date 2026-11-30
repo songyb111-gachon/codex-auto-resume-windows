@@ -9228,3 +9228,107 @@ run.py --build --reference v0.6.26 --reference-python bundled -k swap      Ran 6
 run.py --reference v0.6.26 --reference-python bundled -k account           Ran 24 tests, OK (1667 s)
 privacy_scan.py on every file added or changed       clean
 ```
+
+## Seat updown: gate check 4's scratch half - v0.6.26 (Python) -> Rust -> back down keeps everything (branch `car-v0627-updown`, 2026-11-29)
+
+DECISIONS.md "When the port may go to dev and main", check 4: "Upgrade from v0.6.26 (Python) to Rust and back down keeps
+settings, history, arming and waiting recoveries, and repair works, on scratch homes and once live on this PC." This seat is
+the scratch half: `tests/test_rust_updown.py` (one module, both editions), re-diff `python -X utf8
+tests/rustdiff/rediff_updown.py --reference v0.6.26`. No product code changed: no step showed Rust losing or changing
+anything the reference keeps.
+
+### What the module proves (each step on a scratch home, test_rust_install's Scratch, stages and stand-ins)
+
+* **v0.6.26 installed and filled through its own code**: the tag's own install.ps1 (python_stage, the double as its
+  engine); then, run on the tag's package behind refguard, `config.update_settings` with ten values off their defaults
+  (the tray icon, notifications and the card off among them), one recovery in every state of `machine.STATES` (the
+  waiting ones are the waiting recoveries, the final ones the history) and a conversation switched off through the tag's
+  Store, a log line; advanced: `compat_report` turned on and kept on and `crash_restart` watched, each by the Dashboard's
+  own `advanced-list` + `advanced-arm` through the tag's bridge, a saved account and the adopted advanced registry
+  (#70 item 5). Variants: the same state taken to schema 4 and 3 by the tag's own `downgrade-state`.
+* **The reading** both sides are held to: the bridge's `serve` answers to `settings`, `pending-all`, `history` (and
+  `advanced-list`), and the command line's `pending --all --json` - the tag's on a copy of the home taken before the
+  update, the built Rust core (copied over the stub in the home's app\bin for that run alone, so it finds its edition and
+  files as an installed core does) on the home itself. The reference tree is laid out as an installation
+  (`<root>\app\src`, `<root>\runtime\python.exe`): v0.6.26 offers `python_choice` only on an installation
+  (registry.on_an_installation), and a reference run from a bare `src` hid it - the first advanced red was that, not Rust.
+* **Up**: the Rust installer (rust_stage, `-Silent`) as a person's update runs it: "Updated ... kept", the Rust watcher
+  running, every byte of config\, logs\ and accounts\ the same (state at its schema included); then the Rust reading
+  equals v0.6.26's, and its first reading leaves beside the state what v0.6.26's does (a schema-4/3 state: one
+  `state.v<N>-backup-<stamp>.sqlite`).
+* **Repair** (the same stage again): "Repaired ... kept", every file nothing of the product rewrites byte-equal, the log's
+  lines kept as its start, the Rust reading again equal; then the real Rust host (gui/host.sources compiled as
+  make_gui.ps1 does, the edition's car_core.dll from the payload) starts on a copy of the home - runtime.json rewritten to
+  name the copy, or the launcher runs on the home it was copied from (found: the first run's host ran on the original) -
+  says "watcher started", and the core's own `stop` ends it with 0.
+* **Down**: the bootstrap's own table (StateSchemaSince, StateReadableFrom, StateMarkSince) says `kept` for 0.6.26 (no
+  conversion: schema 5 is v0.6.26's own), Stop-WatcherBeforeOlder answers `stopped`, v0.6.26's own installer "Updated ...
+  kept" with its watcher; files as after the repair, and v0.6.26's own reading of the home equals its reading before the
+  update; its own watcher starts on a copy and its own `stop` ends it with 0.
+* **Further down** (standard): the bootstrap's table says `convert 4` for 0.6.14 and `convert 3` for 0.6.10; over the
+  Rust installation with the real core in app\bin, scripts/bootstrap.ps1's Convert-StateForOlder (its
+  Invoke-InstalledSetup: runtime\python.exe = car-legacy -> the core's `downgrade-state --to N --stop-watcher`) answers
+  the same `converted ...` line as v0.6.26's own `downgrade-state --to N --stop-watcher` over the same state, and
+  v0.6.14's and v0.6.10's own stores (tests/released.py) read both conversions the same, at schema 4 and 3.
+
+### Results
+
+Both workspaces' release build (rustc 1.100.0, `CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`), v0.6.26 from the tag on this
+PC's Python (the module's reference processes, as test_rust_install's), refguard on every one:
+
+```
+standard lane  python -m unittest test_rust_updown          Ran 5 tests in 1,996 s, OK
+advanced lane  (CODEX_AR_EDITION=advanced, src;advanced/src;tests)   Ran 5 tests in 1,243 s, OK
+standard lane  python -m unittest test_rust_install         Ran 11 tests in 645 s, OK
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py   rust groundwork: OK (17 standard crates, 3 advanced crates)
+bash advanced/rust/tools/check_rebuild.sh       rc=0, every standard binary the same; profile-path scan: none
+privacy_scan.py on the two added files          clean
+```
+
+Found on the way (the harness's, not the product's): the launcher's home is runtime.json's (a watcher on a copy must have its
+runtime.json rewritten), and v0.6.26's advanced registry offers python_choice only on an installation - both one line in
+AUDIT-v0628.md, kept.
+
+### Mutations (scratchpad `car-v0627-updown-mutate.py`: each alone in a tracked file, one test run, restored)
+
+Seven, each caught (the module FAILED), every file restored byte for byte (`git status` clean):
+
+| | mutation | where | caught by |
+|---|---|---|---|
+| 1 | the update drops a config file (Complete-Migration removes config\settings.json) | build/rust_install/install.ps1 | the bytes after the update |
+| 2 | a recovery row lost (the core's setup at the repair deletes a waiting one) | tests/install_double.py (the core's setup) | the Rust reading after the repair (pending-all) |
+| 3 | the arming reset (the core's setup at the repair turns every capability off) | tests/install_double.py | the Rust reading after the repair (advanced-list `on` 0) |
+| 4 | a downgrade that skips the conversion (Convert-StateForOlder answers `nothing`) | scripts/bootstrap.ps1 | further down: `nothing` != `converted 27 5 0 1 0` |
+| 5 | the repair rewrites a setting (theme dark -> light) | build/rust_install/install.ps1 | the bytes after the repair |
+| 6 | the way back drops the log (Stop-WatcherBeforeOlder removes it) | scripts/bootstrap.ps1 | "the way back keeps the log's lines" |
+| 7 | the Rust migration 4 -> 5 loses the waiting_reset rows | rust/crates/car-store/src/migrations.rs (release rebuilt, then restored and rebuilt) | the schema-4 test's Rust reading after the update |
+
+2 and 3 run only at the second `setup --keep-state` (a marker in the scratch folder), after the Rust side has read the state, so
+only the readers can tell.
+
+### REVIEW-install2 B1/B2 (instfix's): not met here
+
+The module never runs the real core's `setup` (the double answers the installers' setup, so no watcher host is started by a
+Rust `setup` with its caller's handles: B1) and never asks Start watcher / start_watcher / start with Codex (the host is
+started directly, the core's own `stop` ends it: B2); S1 and S2 are not walked either. No assertion waits for instfix's
+fix. Every step is bounded (each process 300-600 s, each watcher's start 120 s, its end 90 s). Once the real core's
+`setup` can run against a registry stand-in, a round trip with it in place of the double is what B1/B2 add to check 4.
+
+### What the live half must still check (the main session's acceptance on this PC)
+
+* The real core's `setup` (here the double answers it: the real one writes HKCU Run, the link handler, the entry): the
+  Run value, the link handler and the Apps entry on the Rust programs after the update and on the Python ones after the
+  way back; the installed host with its tray and a notification; the published Setup exe's update, and Install another
+  version... down to v0.6.26 through the Dashboard (the bootstrap whole, not its functions).
+* A person's real state (its own rows, not the fill's), the arming the Dashboard shows before and after, and the watcher
+  taking up a waiting recovery after each step.
+
+### For later seats
+
+* `test_rust_updown` needs both workspaces' release build (`cargo build --release --locked` in rust/ and advanced/rust/,
+  and `-p car-platform --example probe` in rust/) and the in-box C# compiler; five tests, about 25 minutes, detached.
+* A new store schema, a setting, a bridge read or an arming field changes what both sides read - the module compares
+  whole answers, so it holds a Rust change only where the reference makes the same.
+* Undo-Migration (seat migundo) is not walked here: every update in this module completes.
