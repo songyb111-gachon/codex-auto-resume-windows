@@ -432,22 +432,28 @@ fn name_order(left: &[u16], right: &[u16]) -> std::cmp::Ordering {
 }
 
 /// A Unicode environment block: `NAME=value` each ended by a NUL, sorted by name without regard to case (as Windows
-/// asks, and as `_winapi.CreateProcess` writes it: [`name_order`]), a later name that is the same without regard to
-/// case replacing the earlier (its spelling and value); the block ended by one more NUL.
+/// asks, and as `_winapi.CreateProcess` writes it: `name_order`); the block ended by one more NUL. The list is read as
+/// the reference's `env` dict: a name given twice in the same spelling keeps its first place and its last value; then,
+/// sorted (stably), a name that is the same as the one before it without regard to case replaces it (its spelling and
+/// value) - `normalize_environment`'s merge.
 pub fn environment_block(env: &[(OsString, OsString)]) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
-    let mut kept: Vec<(Vec<u16>, &OsString, &OsString)> = Vec::new();
+    let mut given: Vec<(Vec<u16>, &OsString, &OsString)> = Vec::new();
     for (name, value) in env {
         let key: Vec<u16> = name.encode_wide().collect();
-        match kept
-            .iter_mut()
-            .find(|(each, _, _)| name_order(each, &key).is_eq())
-        {
-            Some(found) => *found = (key, name, value),
-            None => kept.push((key, name, value)),
+        match given.iter_mut().find(|(each, _, _)| *each == key) {
+            Some(found) => found.2 = value,
+            None => given.push((key, name, value)),
         }
     }
-    kept.sort_by(|left, right| name_order(&left.0, &right.0));
+    given.sort_by(|left, right| name_order(&left.0, &right.0));
+    let mut kept: Vec<(Vec<u16>, &OsString, &OsString)> = Vec::new();
+    for each in given {
+        match kept.last_mut() {
+            Some(last) if name_order(&last.0, &each.0).is_eq() => *last = each,
+            _ => kept.push(each),
+        }
+    }
     let mut block = Vec::new();
     for (_, name, value) in kept {
         block.extend(name.encode_wide());

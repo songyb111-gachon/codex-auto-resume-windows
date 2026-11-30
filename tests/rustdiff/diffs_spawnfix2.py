@@ -94,9 +94,11 @@ static class SpawnStart {
         info.RedirectStandardInput = true; info.RedirectStandardOutput = true; info.RedirectStandardError = true;
         using (var process = Process.Start(info)) {
             process.StandardInput.Close();
-            string said = process.StandardOutput.ReadToEnd();
+            var said = new System.IO.MemoryStream();
+            process.StandardOutput.BaseStream.CopyTo(said);
             process.WaitForExit();
-            Console.Out.Write(said);
+            var bytes = said.ToArray();
+            Console.OpenStandardOutput().Write(bytes, 0, bytes.Length);
             return process.ExitCode;
         }
     }
@@ -282,7 +284,7 @@ class SpawnDiff(Base):
                     got = probe.ask("listed", argv=[program] + rest, quoted=True, streams=["piped", "piped", "piped"])
                     self.assertEqual(said(got)["line"], said({"stdout": dotnet.stdout.decode("utf-8"),
                                                               "code": dotnet.returncode})["line"], (program, rest))
-        RECORD.append("spawnfix2 line: %d Popen lines and 9 .NET lines equal" % len(cases))
+        RECORD.append("spawnfix2 line: %d Popen lines and 9 .NET Process.Start lines equal" % len(cases))
 
     def test_a_script_runs_as_popen_runs_it(self):
         root = self.layout("script")
@@ -306,7 +308,8 @@ class SpawnDiff(Base):
                 [["ä", "a"], ["B", "b"], ["Ä", "A"], ["a", "x"], ["Z", "z"], ["ǅ", "dz1"], ["ǆ", "dz2"], ["Ǆ", "dz3"]],
                 [["ß", "s"], ["SS", "t"], ["ẞ", "u"]], [["ı", "i1"], ["I", "i2"], ["i", "i3"], ["İ", "i4"]],
                 [["Ω", "o"], ["ω", "w"], ["Ω", "ohm"]], [["_", "u"], ["a", "a"], ["[", "b"]],
-                [["Path", "p1"], ["PATH", "p2"], ["path", "p3"]], [["Ꭰ", "cherokee"], ["ꭰ", "small"]],
+                [["Path", "p1"], ["PATH", "p2"], ["path", "p3"]], [["Path", "p1"], ["PATH", "p2"], ["Path", "p3"]],
+                [["Ꭰ", "cherokee"], ["ꭰ", "small"]],
                 [["Ａ", "wide"], ["ａ", "small wide"]], [["Σ", "1"], ["σ", "2"], ["ς", "3"]], [["Ⅷ", "8"], ["ⅷ", "viii"]]]
         cases = [{"argv": [str(self.bin / "envdump.exe")], "env": [["SystemRoot", system]] + pairs,
                   "streams": ["null", "piped", "null"]} for pairs in sets]

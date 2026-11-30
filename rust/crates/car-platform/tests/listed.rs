@@ -1168,6 +1168,13 @@ fn environment_names_are_ordered_and_merged_as_winapi_does_without_regard_to_cas
         ["i=i3", "İ=i4", "ı=i1"]
     );
     assert_eq!(block(&[("Ω", "o"), ("ω", "w")]), ["ω=w"]);
+    // A name given twice in one spelling is the dict's one key: its first place, its last value - then merged with
+    // the other case after it.
+    assert_eq!(block(&[("Ω", "o"), ("ω", "w"), ("Ω", "ohm")]), ["ω=w"]);
+    assert_eq!(
+        block(&[("Path", "p1"), ("PATH", "p2"), ("Path", "p3")]),
+        ["PATH=p2"]
+    );
     assert_eq!(
         block(&[("_", "u"), ("a", "a"), ("[", "b")]),
         ["a=a", "[=b", "_=u"]

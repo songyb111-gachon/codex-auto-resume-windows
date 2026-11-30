@@ -9634,7 +9634,10 @@ review of seat spawnfix (REVIEW-spawnfix.md: MINOR 1-3, NOTE 1-6) and REVIEW-int
 * **NOTEs 3-6 (648a2aa4c):** listed.rs: the empty-list start (no handle, bInheritHandles FALSE), 40 starts leaving the
   handle count flat, two threads at once, a child outliving its parent without holding its pipe.
 * **n2 (4ef88209b):** `environment_block` orders and merges names with `CompareStringOrdinal(bIgnoreCase TRUE)`
-  (`name_order`), as `_winapi` does: é/É merged (the later wins), ǅ apart from Ǆ/ǆ, ß/ẞ/SS apart, ı/İ apart from i/I.
+  (`name_order`), as `_winapi` does: é/É merged (the later wins), ǅ apart from Ǆ/ǆ, ß/ẞ/SS apart, ı/İ apart from i/I;
+  the list is read as the reference's `env` dict (a name given twice in one spelling keeps its first place and last
+  value), then sorted stably and merged with the name before it - the first diff run found `[Ω, ω, Ω]` answered `Ω`
+  where the reference answers `ω`.
 
 ### Tests and diffs
 
@@ -9647,8 +9650,8 @@ review of seat spawnfix (REVIEW-spawnfix.md: MINOR 1-3, NOTE 1-6) and REVIEW-int
 * car-bin tests/relay_handles.rs and car-adv-bin hook_launcher's tests: the relay's start hands the marker down, Popen's
   does not.
 * tests/rustdiff/diffs_spawnfix2.py (SpawnDiff, 6 tests): a C# report child built with the in-box compiler; Lookup (14
-  cases), Line (16 Popen lines, 9 .NET Process.Start lines from a C# starter), Script (16 .cmd/.bat starts), Environment
-  (12 blocks), Nul (4 mixes), Parentless (3 mixes from a detached parent) - each through the bundled 3.14.10 and the probe
+  cases), Line (8 Popen lines, 9 .NET Process.Start lines from a C# starter), Script (16 .cmd/.bat starts), Environment
+  (13 blocks), Nul (4 mixes), Parentless (3 mixes from a detached parent) - each through the bundled 3.14.10 and the probe
   (`listed`, `listed_parentless`).
 
 ### Mutations (scratchpad `car-v0627-spawnfix2-probe/mutate.py`, each alone in spawn.rs, restored byte for byte)
