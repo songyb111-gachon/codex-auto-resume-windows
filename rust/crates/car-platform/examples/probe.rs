@@ -730,6 +730,26 @@ fn handle(request: &Json) -> Result<Json, String> {
                 "flags": car_platform::spawn::last_started_flags(),
             })
         }
+        // Seat spawnfix2: one listed start as a request names it, with this process's own working folder and
+        // environment set for it first (and put back after) - what Windows finds, and what the child said or Windows'
+        // refusal.
+        "listed" => listed_start(request)?,
+        // The same start made by a parent with no standard handle at all: this probe again, detached
+        // (`--parentless <request>`), which starts it and waits; the child writes where it was told.
+        "listed_parentless" => {
+            let me = std::env::current_exe().map_err(|e| e.to_string())?;
+            let spawn = Spawn::new([
+                me.to_string_lossy().into_owned(),
+                "--parentless".to_owned(),
+                request.to_string(),
+            ])
+            .with_flags(car_platform::spawn::DETACHED_PROCESS);
+            json!(
+                SystemStarter
+                    .start_inheriting_nothing(&spawn, false)
+                    .map_err(|e| e.to_string())?
+            )
+        }
         "pid" => json!(std::process::id()),
         "process_identity" => {
             match kernel::process_identity(request["pid"].as_u64().unwrap_or(0) as u32) {
@@ -963,7 +983,108 @@ fn hive_policy(request: &Json) -> Result<Json, String> {
     Ok(json!({"raw": raw, "places": places}))
 }
 
+fn stream_named(word: &str) -> Stream {
+    match word {
+        "null" => Stream::Null,
+        "inherit" => Stream::Inherit,
+        "own" => Stream::Own,
+        _ => Stream::Piped,
+    }
+}
+
+/// The listed start a request names: `argv`, `streams` (three of null / inherit / own / piped), `quoted` (.NET's
+/// form), `env` (the child's, as `[name, value]` pairs), `cwd` (the child's).
+fn listed_spawn(request: &Json) -> Spawn {
+    let streams = strings(request, "streams");
+    let word = |at: usize| stream_named(streams.get(at).map_or("null", String::as_str));
+    let mut spawn = Spawn::new(strings(request, "argv")).with_streams(word(0), word(1), word(2));
+    if request["quoted"].as_bool() == Some(true) {
+        spawn = spawn.with_program_quoted();
+    }
+    if let Some(pairs) = request.get("env").and_then(Json::as_array) {
+        spawn = spawn.with_env(
+            pairs
+                .iter()
+                .map(|pair| {
+                    (
+                        pair[0].as_str().unwrap_or("").into(),
+                        pair[1].as_str().unwrap_or("").into(),
+                    )
+                })
+                .collect(),
+        );
+    }
+    if let Some(cwd) = optional(request, "cwd") {
+        spawn = spawn.with_cwd(cwd);
+    }
+    spawn
+}
+
+/// `listed`: the start made with this process's working folder (`parent_cwd`) and environment (`parent_env`, a value
+/// of null removes the name) set for it, both put back after. `{"stdout", "code"}`, or `{"error": <Windows' code>}`
+/// (`{"refused": <text>}` for a refusal of our own, which has none).
+fn listed_start(request: &Json) -> Result<Json, String> {
+    let saved_cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+    let mut saved_env = Vec::new();
+    if let Some(cwd) = optional(request, "parent_cwd") {
+        std::env::set_current_dir(cwd).map_err(|e| e.to_string())?;
+    }
+    if let Some(names) = request.get("parent_env").and_then(Json::as_object) {
+        for (name, value) in names {
+            saved_env.push((name.clone(), std::env::var_os(name)));
+            // SAFETY: the probe answers one request at a time on its one thread; nothing else reads the environment.
+            unsafe {
+                match value.as_str() {
+                    Some(value) => std::env::set_var(name, value),
+                    None => std::env::remove_var(name),
+                }
+            }
+        }
+    }
+    let started = SystemStarter.start_listed(&listed_spawn(request));
+    for (name, value) in saved_env {
+        // SAFETY: as above.
+        unsafe {
+            match value {
+                Some(value) => std::env::set_var(&name, value),
+                None => std::env::remove_var(&name),
+            }
+        }
+    }
+    std::env::set_current_dir(saved_cwd).map_err(|e| e.to_string())?;
+    Ok(match started {
+        Ok(child) => {
+            let output = child.wait_with_output().map_err(|e| e.to_string())?;
+            json!({"stdout": String::from_utf8_lossy(&output.stdout), "code": output.status.code()})
+        }
+        Err(SpawnError::Os(error)) => match error.raw_os_error() {
+            Some(code) => json!({"error": code}),
+            None => json!({"refused": error.to_string()}),
+        },
+        Err(other) => json!({"refused": other.to_string()}),
+    })
+}
+
+/// `--parentless <request>`: this probe started with no standard handle; the listed start the request names, waited
+/// for (a minute at most).
+fn parentless(request: &str) {
+    let Ok(request) = serde_json::from_str::<Json>(request) else {
+        return;
+    };
+    if let Ok(mut child) = SystemStarter.start_listed(&listed_spawn(&request)) {
+        drop(child.stdin.take());
+        if !matches!(child.wait_timeout(Duration::from_secs(60)), Ok(Some(_))) {
+            let _ = child.kill();
+        }
+    }
+}
+
 fn main() {
+    let words: Vec<String> = std::env::args().collect();
+    if words.len() == 3 && words[1] == "--parentless" {
+        parentless(&words[2]);
+        return;
+    }
     powerdown::refuse_power_actions();
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
