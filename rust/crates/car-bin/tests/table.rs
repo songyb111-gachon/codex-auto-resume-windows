@@ -161,3 +161,14 @@ fn a_notice_s_uris_are_read_as_notice_uris_reads_them() {
     );
     assert_eq!(parse("https://example.invalid/"), Activation::Malformed);
 }
+
+/// O2 (owner 2026-11-28): `watcher-running` answers 1 where it can prove nothing runs, 2 only where it cannot tell.
+#[test]
+fn watcher_running_tells_not_running_from_cannot_tell() {
+    use car_bin::setup::{EXIT_ERROR, EXIT_OK, EXIT_UNCONFIRMED, watcher_running_code};
+    assert_eq!(watcher_running_code(Some(true)), EXIT_OK);
+    assert_eq!(watcher_running_code(Some(false)), EXIT_ERROR);
+    assert_eq!(watcher_running_code(Some(false)), 1);
+    assert_eq!(watcher_running_code(None), EXIT_UNCONFIRMED);
+    assert_eq!(watcher_running_code(None), 2);
+}
