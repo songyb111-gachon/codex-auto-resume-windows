@@ -194,9 +194,17 @@ class _ReferenceNames(type):
 class Engine(metaclass=_ReferenceNames):
     """car-engine's `Engine`, with the reference's constructor."""
 
-    def __init__(self, store, source, backend, *, dispatch_lock=nullcontext, clock=time.time, log=None,
-                 options=None, notify=None, language=None, home_lock=None, engine_state=None, plug=None,
-                 connectivity=None, home_key="", open_store=None, once_words=None):
+    def __init__(self, *arguments, **keywords):
+        # Built as the reference's Engine is, through engine/options.py's OptionsMixin.__init__ (seat corefix), which
+        # install() makes this proxy's own `_open`: the harnesses that record a scenario's calls and hand it a plug
+        # (tests/neutral.py, tests/callrecord.py) patch that one function, and see this engine built as they see
+        # the reference's.
+        from codex_auto_resume.engine import options as reference_options
+        reference_options.OptionsMixin.__init__(self, *arguments, **keywords)
+
+    def _open(self, store, source, backend, *, dispatch_lock=nullcontext, clock=time.time, log=None,
+              options=None, notify=None, language=None, home_lock=None, engine_state=None, plug=None,
+              connectivity=None, home_key="", open_store=None, once_words=None):
         import random
         from codex_auto_resume.domain.plug import guard
         from codex_auto_resume import managed as admin, settings as policy
@@ -659,12 +667,25 @@ class Engine(metaclass=_ReferenceNames):
 
 
 Engine.rust_core = "car-engine"
+# The constructor says the parameters it hands on (a test reading its signature reads the reference's own).
+Engine.__init__.__signature__ = __import__("inspect").signature(Engine._open)
 
 
 def install(module) -> None:
-    """Put the proxy in place of `codex_auto_resume.engine.Engine` (the package just loaded)."""
+    """Put the proxy in place of `codex_auto_resume.engine.Engine` (the package just loaded).
+
+    Seat corefix: the reference's OptionsMixin.__init__ - which only the reference Engine runs, and the reference
+    Engine is never built once this is in place - becomes the proxy's `_open`, and the proxy's constructor calls it, so
+    a harness that patches that one function to count engines, record their backend's calls and hand them a plug
+    (tests/neutral.py, tests/callrecord.py) sees car-engine's engines built; and the class says it is the engine
+    package's Engine (its module and name), as tests/test_srcscan.py asks of the package's own names."""
     from codex_auto_resume.engine import options as reference_options
     Engine.WATCHER_OPTIONS = reference_options.WATCHER_OPTIONS
+    if not getattr(reference_options.OptionsMixin.__init__, "rust_core", None):
+        opened = Engine.__dict__["_open"]
+        opened.rust_core = "car-engine"
+        reference_options.OptionsMixin.__init__ = opened
+    Engine.__module__, Engine.__qualname__ = module.__name__, "Engine"
     if getattr(module, "Engine", None) is not Engine:
         Engine.__wrapped__ = getattr(module, "Engine", None)
         module.Engine = Engine
