@@ -95,6 +95,12 @@ class RustCode:
             return hooked
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
+    def __setattr__(self, name, value):
+        object.__setattr__(self, name, value)
+        if value is None and name in self.UNBINDS.get(self.capability, ()):
+            # seat proxy5h2: a fault of the capability's own (`code._scoped = None`), car-adv's code unbound too
+            self._runtime._call("code_call", self.capability, name, [None])
+
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     # seat proxy5c2: the pause's private `_mark()` a test calls (test_advanced_usage_switch), listed so it is no None
     METHODS = {"usage_pause": ("notices", "holding", "holds", "_mark"), "stop_hook_continuation": ("tick",)}
@@ -104,7 +110,11 @@ class RustCode:
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}
     # The hooks a test calls on the code by name, car-adv's (advserve `code_call`; seat proxy5a).
-    SAID = {"silent_continuation": ("delivery",)}
+    SAID = {"silent_continuation": ("delivery",),
+            # seat proxy5h: goal_continuation's P3 `gate(name, record, facts)` (advserve ops_proxy5h `code_call`)
+            "goal_continuation": ("gate",)}
+    # The state a test takes from a code (`code._scoped = None`), car-adv's too (advserve ops_proxy5h `code_call`).
+    UNBINDS = {"window_anchor": ("_scoped",)}
     # The hooks a test calls on the code whose route is the code itself (advserve `code_call`; seat proxy5a2).
     OWN = {"goal_continuation": ("unloaded",)}
     # What a test reaches on the code by name, made by a factory of the code (seat proxy5a3: proxy5a3_chat.MADE).
@@ -589,3 +599,6 @@ SEAMS.update(_PROXY5G_SEAMS)
 RustCode.METHODS.update(_PROXY5G_METHODS)
 from .proxy5k_fleet import SEAMS as _PROXY5K_SEAMS  # noqa: E402 - seat proxy5k's: fleet_view's world and file calls
 SEAMS.update(_PROXY5K_SEAMS)
+from .proxy5h_power import SEAMS as _PROXY5H_SEAMS, MODULES as _PROXY5H_MODULES  # noqa: E402 - seat proxy5h's: power_after_tasks' world
+SEAMS.update(_PROXY5H_SEAMS)
+MODULES.update(_PROXY5H_MODULES)

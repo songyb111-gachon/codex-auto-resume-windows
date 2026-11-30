@@ -149,8 +149,11 @@ class SaidTests(AnchorCase):
         with self.assertLogs(LOGGER_NAME, "INFO") as said:
             answer.run(lambda: nullcontext(True))
         line, = [record.getMessage() for record in said.records]
-        self.assertTrue(line.startswith("advanced window_anchor: a hook raised AttributeError at anchor.py:"), line)
-        self.assertIn(" look", line)
+        # Amended (owner 2026-11-30, DECISIONS.md; tests/tag_amendments.json): where it was raised is the reference's
+        # Python frame (`anchor.py:N look`) or the port's own location (`anchor.rs:N`) - Rust has no Python frames.
+        # The class and the words are the tag's.
+        self.assertRegex(line, r"^advanced window_anchor: a hook raised AttributeError at "
+                               r"anchor\.(py:\d+ .*look|rs:\d+\Z)")
         self.assertNotIn(str(self.home), line)
         self.assertNotIn("\\", line)
         self.assertNotIn("NoneType", line, "never the exception's message")

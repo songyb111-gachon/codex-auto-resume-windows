@@ -1650,10 +1650,21 @@ impl WindowAnchor {
         Some(Value::Object(map))
     }
 
+    /// The state it was bound to; AttributeError (where its caller asked: `Raised::here`) where none is, as the
+    /// reference's `self._scoped.<read>` raises on None.
+    #[track_caller]
     fn bound(&self) -> Answer<Bound> {
-        lock(&self.inner.bound)
-            .clone()
-            .ok_or_else(|| Raised::new("AttributeError"))
+        let bound = lock(&self.inner.bound).clone();
+        match bound {
+            Some(bound) => Ok(bound),
+            None => Err(Raised::here("AttributeError")),
+        }
+    }
+
+    /// **Test seam** (seat proxy5h2; the product never calls it): the reference's `code._scoped = None` - a fault of
+    /// the capability's own, its state gone, so its next read raises AttributeError as the reference's does.
+    pub fn unbind(&self) {
+        *lock(&self.inner.bound) = None;
     }
 
     fn stamped(&self, option: OptionKey) -> Answer<Value> {
@@ -1662,6 +1673,12 @@ impl WindowAnchor {
 
     /// `_stamp(key, value)`: Some(true) kept, Some(false) not kept (not on), None where the state could not be written.
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
+        if let Some(found) = self.replaced("_stamp", vec![key(option), Value::Int(value.into())]) {
+            return match found {
+                Ok(Value::Bool(kept)) => Some(kept),
+                _ => None,
+            };
+        }
         let bound = self.bound().ok()?;
         match bound.with(|scoped| scoped.stamp(&key(option), &Value::Int(value.into()))) {
             Some(Ok(kept)) => Some(kept),
@@ -1669,7 +1686,22 @@ impl WindowAnchor {
         }
     }
 
+    /// `WindowAnchor.<method>` as a test replaced it on the reference's class (test seam,
+    /// [`crate::capabilities::replaced`]): None where nothing replaced it, as in the product.
+    fn replaced(&self, method: &str, args: Vec<Value>) -> Option<Result<Value, Raised>> {
+        let on = |bound: Bound| bound.with(|scoped| scoped.on.is_some_and(|on| on()));
+        crate::capabilities::replaced::asked(
+            CAPABILITY,
+            method,
+            args,
+            self.bound().ok().and_then(on),
+        )
+    }
+
     fn unstamp(&self, option: OptionKey) {
+        if self.replaced("_unstamp", vec![key(option)]).is_some() {
+            return;
+        }
         if let Ok(bound) = self.bound() {
             let _ = bound.with(|scoped| scoped.unstamp(&key(option)));
         }
@@ -1685,6 +1717,7 @@ impl WindowAnchor {
         let _ = (self.inner.log)(&format!("{LOG_PREFIX}{line}"));
     }
 
+    #[track_caller]
     fn now(&self) -> Answer<f64> {
         self.bound()?.now()
     }
@@ -2574,7 +2607,7 @@ impl Errand for AnchorErrand {
         self.0
             .look(view, guards)
             .map(|()| Value::Null)
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

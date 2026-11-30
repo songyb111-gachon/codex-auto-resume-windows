@@ -50,6 +50,14 @@ impl<'a> Scoped<'a> {
         self.state.standin.as_deref()
     }
 
+    /// `state.<method>(capability, *rest)` as a test replaced it on this state (test seam, [`super::asked`]): None
+    /// where nothing replaced it, as in the product.
+    fn replaced(&self, method: &str, rest: Vec<Value>) -> Option<Result<Value>> {
+        let mut args = vec![self.capability.clone()];
+        args.extend(rest);
+        super::asked::asked(self.state, method, args)
+    }
+
     pub fn now(&self) -> f64 {
         self.state.clock_now()
     }
@@ -108,7 +116,13 @@ impl<'a> Scoped<'a> {
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call("count", vec![code.clone()])?));
         }
-        Ok(is_on(self.on) && self.state.counted(&self.capability, code, &Value::Null)?)
+        if !is_on(self.on) {
+            return Ok(false);
+        }
+        if let Some(found) = self.replaced("counted", vec![code.clone()]) {
+            return Ok(standin::truth(found?));
+        }
+        self.state.counted(&self.capability, code, &Value::Null)
     }
 
     /// `sample(code)`: counted today, no journal line, only while on.
@@ -171,6 +185,9 @@ impl<'a> Scoped<'a> {
         if let Some(standin) = self.standin() {
             return standin.call("stamped", vec![key.clone()]);
         }
+        if let Some(found) = self.replaced("stamped", vec![key.clone()]) {
+            return found;
+        }
         self.state.stamped(&self.capability, key)
     }
 
@@ -180,14 +197,26 @@ impl<'a> Scoped<'a> {
                 standin.call("stamp", vec![key.clone(), value.clone()])?,
             ));
         }
-        Ok(is_on(self.on) && self.state.stamp(&self.capability, key, value)?)
+        if !is_on(self.on) {
+            return Ok(false);
+        }
+        if let Some(found) = self.replaced("stamp", vec![key.clone(), value.clone()]) {
+            return Ok(standin::truth(found?));
+        }
+        self.state.stamp(&self.capability, key, value)
     }
 
     pub fn unstamp(&self, key: &Value) -> Result<bool> {
         if let Some(standin) = self.standin() {
             return Ok(standin::truth(standin.call("unstamp", vec![key.clone()])?));
         }
-        Ok(is_on(self.on) && self.state.unstamp(&self.capability, key)?)
+        if !is_on(self.on) {
+            return Ok(false);
+        }
+        if let Some(found) = self.replaced("unstamp", vec![key.clone()]) {
+            return Ok(standin::truth(found?));
+        }
+        self.state.unstamp(&self.capability, key)
     }
 
     pub fn stamped_of(&self, other: &Value, key: &Value) -> Result<Value> {
@@ -211,6 +240,9 @@ impl<'a> Scoped<'a> {
             return standin::whole(
                 standin.call("counted_since", vec![code.clone(), since.clone()])?,
             );
+        }
+        if let Some(found) = self.replaced("counted_since", vec![code.clone(), since.clone()]) {
+            return standin::whole(found?);
         }
         self.state.counted_since(&self.capability, code, since)
     }

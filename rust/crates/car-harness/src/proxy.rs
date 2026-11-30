@@ -21,7 +21,7 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap};
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -57,6 +57,16 @@ fn class(name: &str) -> &'static str {
     }
 }
 
+/// [`class`], for the P12 workers' answers (`workers.rs`).
+pub(crate) fn class_word(name: &str) -> &'static str {
+    class(name)
+}
+
+/// One line on stdout, for a P12 worker's ask (`workers.rs`): under stdout's lock, beside the tick thread's lines.
+pub(crate) fn write_worker_line(value: &Value) -> Py<()> {
+    write_line(value)
+}
+
 fn write_line(value: &Value) -> Py<()> {
     let text = to_string(value, &car_machine::json::Options::wire())
         .or_else(|_| to_string(value, &car_machine::json::Options::new()))
@@ -71,14 +81,10 @@ fn write_line(value: &Value) -> Py<()> {
 /// first one's send waits): it is answered here, nested, and the wait goes on.
 fn read_value() -> Py<Map> {
     loop {
-        let mut line = String::new();
-        let read = std::io::stdin()
-            .lock()
-            .read_line(&mut line)
-            .map_err(|_| "OSError")?;
-        if read == 0 {
+        // every line but a P12 worker's answer (seat proxy5h2: one reader of stdin, `workers.rs`)
+        let Some(line) = crate::workers::next_line() else {
             return Err("OSError");
-        }
+        };
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
             continue;
@@ -378,6 +384,26 @@ impl car_engine::Store for AskStore {
             "record_would_send",
             vec![s(interruption_id), gates(vector), f(now), f(next_retry_at)],
         ))
+    }
+    fn errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Py<bool>,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        // seat proxy5h: `with store.errand_guard(held=engine.errand_held) as permitted:` - entered on the Python side,
+        // which asks car-engine's `errand_held` back (`["errand_held"]`) only where the store permits and the test
+        // replaced nothing of it; `body` run here, then left.
+        let permitted = boolean(ask_with(
+            "store.errand_guard_enter",
+            Vec::new(),
+            &mut |arguments| match arguments.first().and_then(text) {
+                Some("errand_held") => held().map(Value::Bool),
+                _ => Err("TypeError"),
+            },
+        ))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        store("guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
     }
     fn submission_guard(
         &self,
@@ -829,6 +855,11 @@ impl Backend for AskBackend {
             Err(raised) => Some(Err(raised)),
         }
     }
+    /// P12 (seat proxy5h2): the test's backend's send from a worker of car-engine's pool, asked on that worker's own
+    /// Python thread with the worker's own store's launch guard (`workers.rs`), as the reference's workers send.
+    fn worker_send(&self) -> Option<car_engine::seam::WorkerSend> {
+        Some(crate::workers::send())
+    }
 }
 
 // ------------------------------------------------------------------ the words for this time, the local clock
@@ -1017,6 +1048,14 @@ fn options_map(options: &Options) -> Value {
 }
 
 fn open(request: &Map) -> Engine {
+    let mut engine = made(request);
+    // P12 (seat proxy5h2): what opens a worker's store - the test's `engine.open_store()`, asked of the Python side
+    // while `sync` says the engine has one (`open_store`)
+    engine.set_opener(crate::workers::opener(session_of(request)));
+    engine
+}
+
+fn made(request: &Map) -> Engine {
     let options = match request.get("options") {
         Some(Value::Object(options)) => options.clone(),
         _ => Map::new(),
@@ -1098,6 +1137,10 @@ fn sync(engine: &mut Engine, given: &Map) {
     // seat proxy5f2: a test's replacement of the reference's `_record_problem` on the engine, asked in its place
     if let Some(value) = given.get("record_problem") {
         engine.record_problem_replaced = truthy(value).then(|| Box::new(asked_record_problem) as _);
+    }
+    // seat proxy5h2: whether the test's engine has an `open_store` (P12's workers), as the reference reads it each tick
+    if let Some(value) = given.get("open_store") {
+        engine.open_store = truthy(value);
     }
     if let Some(value) = given.get("once_words") {
         // As `Engine::new` holds what it is handed: a panic inside is the exception at that call (caught.rs).
@@ -1235,6 +1278,8 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
         "allowed" => result(engine.allowed(&row(args, 0)).map(Value::Bool)),
         "observing" => result(Ok(Value::Bool(engine.observing(&row(args, 0))))),
         "quiet_until" => result(engine.quiet_until(number(args.first())).map(opt_f)),
+        // seat proxy5h: what holds P8's errand beyond the store's guard (engineproxy `errand_held`)
+        "errand_held" => result(engine.errand_held().map(Value::Bool)),
         "delay_for" => result(Ok(engine.delay_for(
             args.first()
                 .and_then(|value| car_engine::py::int_of(value).ok())

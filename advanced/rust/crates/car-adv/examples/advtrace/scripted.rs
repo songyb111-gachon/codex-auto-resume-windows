@@ -102,8 +102,21 @@ impl Errand for Thing {
             &self.asked,
             vec![text(&self.capability), text("errand.run")],
         );
-        if get(&self.spec, "raise").is_some() {
-            return Err(HookFailed);
+        if let Some(raise) = get(&self.spec, "raise") {
+            // the class the script names, as the reference's `CLASSES.get(name, RuntimeError)` (seat proxy5h2)
+            let class = match raise {
+                Value::Str(class) => class.as_str(),
+                _ => None,
+            };
+            let class = class
+                .filter(|class| {
+                    matches!(
+                        *class,
+                        "ValueError" | "TypeError" | "KeyError" | "RuntimeError" | "OSError"
+                    )
+                })
+                .unwrap_or("RuntimeError");
+            return Err(car_adv::capabilities::errand_failed(Raised::new(class)));
         }
         let asked = self.asked.clone();
         let capability = self.capability.clone();

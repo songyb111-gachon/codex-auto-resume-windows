@@ -105,6 +105,10 @@ pub const ASKED: &[&str] = &[
     // call of car-adv's engine::fleet asked too (ops_proxy5k.rs): no file call of advserve's reaches a folder itself;
     // its refusing hands (`refusing_fleet`) are what `make` gives where no world is asked
     "fleet_view",
+    // seat proxy5h: core's records (the code's `_records`, else the module's `core_records` as patched) and the turn
+    // history (the code's `_turns`, else `PowerAfterTasks.turns` as patched, else the run's own Codex home) asked of the
+    // test (ops_proxy5h.rs `power_code`); no power action is ever taken here - P21 only answers whether tasks ended
+    "power_after_tasks",
 ];
 
 /// The codes made here with hands that refuse.
@@ -137,10 +141,7 @@ pub const BARE: &[&str] = &[
 /// The codes withheld, with what car-adv's default reaches (the record the tests hold to car-adv's `MADE`; `made` withholds
 /// every id the other lists do not name).
 #[cfg_attr(not(test), allow(dead_code))]
-pub const WITHHELD: &[(&str, &str)] = &[(
-    "power_after_tasks",
-    "the Codex home in use and its turns (supervise::codex_home)",
-)];
+pub const WITHHELD: &[(&str, &str)] = &[];
 
 /// How `id`'s code is made here; an id no list names is withheld.
 pub fn made(id: &str) -> Made {

@@ -185,7 +185,7 @@ impl Errand for StopErrand {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner
             .run(view, guards, self.targets.clone(), self.window.clone())
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

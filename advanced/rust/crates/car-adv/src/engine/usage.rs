@@ -872,7 +872,7 @@ struct MeterErrand {
 impl Errand for MeterErrand {
     fn run(&self, _view: &dyn View, _guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
-        inner.look().map_err(|_| HookFailed)
+        inner.look().map_err(crate::capabilities::errand_failed)
     }
 }
 

@@ -13,6 +13,7 @@
 //! number), core's own backend handed back at P5, or one of the objects core carries out (a channel, a route, an
 //! errand, a start route; car-policy's traits). The runtime checks every answer as core would before it counts it.
 
+pub mod replaced;
 pub mod report;
 pub mod stophook;
 
@@ -20,7 +21,7 @@ use std::sync::{Arc, Weak};
 
 use car_config::Paths;
 use car_machine::json::Value;
-use car_policy::plug::{Alternative, Channel, Errand, Point, Route, StartRoute, View};
+use car_policy::plug::{Alternative, Channel, Errand, HookFailed, Point, Route, StartRoute, View};
 
 use crate::registry::CapabilityDef;
 use crate::state::scoped::Scoped;
@@ -50,6 +51,42 @@ impl Raised {
     pub fn missing() -> Raised {
         Raised::new("AttributeError")
     }
+
+    /// An exception of `class` raised at the caller's own place: `at` is Rust's location (`file name:line`) where
+    /// the reference's line names its Python frames (`anchor.py:N look`) - the port has none (owner 2026-11-30,
+    /// DECISIONS.md: test_advanced_window_anchor_state's SaidTests on the amendment list). Never a folder.
+    #[track_caller]
+    pub fn here(class: &str) -> Raised {
+        let location = std::panic::Location::caller();
+        let file = location
+            .file()
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or_default();
+        Raised {
+            class: class.to_owned(),
+            cause: None,
+            at: Some(format!("{file}:{}", location.line())),
+        }
+    }
+}
+
+thread_local! {
+    /// What the last errand that failed on this thread raised ([`errand_failed`]).
+    static ERRAND_RAISED: std::cell::RefCell<Option<Raised>> = const { std::cell::RefCell::new(None) };
+}
+
+/// An errand's `run` that raised `raised`: car-policy's `HookFailed` carries no class, so what it raised is kept, on
+/// this thread, for the runtime's `_Errands` that ran it - which says it in the watcher's log (`_said_raised`) with
+/// the errand's own class, as the reference's `except Exception: runtime._tripped(definition)` does.
+pub fn errand_failed(raised: Raised) -> HookFailed {
+    ERRAND_RAISED.with(|kept| *kept.borrow_mut() = Some(raised));
+    HookFailed
+}
+
+/// What the errand that just failed on this thread raised ([`errand_failed`]), taken; None where it said nothing.
+pub(crate) fn errand_raised() -> Option<Raised> {
+    ERRAND_RAISED.with(|kept| kept.borrow_mut().take())
 }
 
 /// What a hook said.

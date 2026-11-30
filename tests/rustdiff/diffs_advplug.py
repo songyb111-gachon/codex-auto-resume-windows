@@ -106,6 +106,11 @@ def corpus() -> list:
                  [ARM, ARM_OTHER, ["tick"], ["run"], ["states", True], ["tick"]]),
         scenario("an_errand_that_raises_trips_its_own", one, {"test_wake": {"tick": {"errand": {"raise": "OSError"}}}},
                  [ARM, ["tick"], ["run"], ["states", True]]),
+        # seat proxy5h2: the errand's own class in the watcher's log (`_said_raised`), never a bare "Exception"
+        scenario("an_errand_that_raises_is_said_with_its_class", [definition(), other(points=["tick"])],
+                 {"test_wake": {"tick": {"errand": {"raise": "OSError"}}},
+                  "test_other": {"tick": {"errand": {"raise": "KeyError"}}}},
+                 [ARM, ARM_OTHER, ["tick"], ["run"], ["states", True]], said=True),
         scenario("a_watched_tick_is_only_journalled", one, {"test_wake": {"tick": {"errand": {}}}},
                  [WATCH, ["tick"], ["run"]]),
         scenario("a_tick_that_is_no_errand_is_nothing", one, {"test_wake": {"tick": {"value": 3}}},
@@ -196,7 +201,8 @@ class AdvPlugDiff(unittest.TestCase):
         catalogs = scratch / "catalogs"
         reference = advplug.run_reference(made, scratch / "reference-home", catalogs, scratch)
         rust = advplug.run_rust(made, scratch / "rust-home", catalogs)
-        for part in ("results", "asked"):
+        # "said": the watcher's log lines (`_said_raised`), where a scenario asks for them (seat proxy5h2)
+        for part in ("results", "asked") + (("said",) if made.get("said") else ()):
             if json.dumps(reference[part]) != json.dumps(rust[part]):
                 self.fail("%s %s: %s" % (made["name"], part,
                                           advdiff.first_difference(reference[part], rust[part])))

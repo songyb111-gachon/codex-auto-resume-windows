@@ -529,6 +529,8 @@ pub fn make(
         "idle_update_check" => crate::ops_proxy5g::update_world(paths, session, &definition.id),
         "crash_restart" => crate::ops_proxy5g::restart_world(paths, session, &definition.id),
         "usage_analytics" => crate::ops_proxy5g::analytics_world(paths, session, &definition.id),
+        // seat proxy5h: core's records and the turn history asked of the test (ops_proxy5h.rs `power_code`)
+        "power_after_tasks" => crate::ops_proxy5h::power_code(paths, session, &definition.id),
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "stop_hook_continuation" => {
             return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));

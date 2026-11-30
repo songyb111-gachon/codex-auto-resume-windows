@@ -453,7 +453,7 @@ impl Errand for WakeErrand {
         self.0
             .run(view)
             .map(|()| Value::Null)
-            .map_err(|_| HookFailed)
+            .map_err(crate::capabilities::errand_failed)
     }
 }
 

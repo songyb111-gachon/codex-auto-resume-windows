@@ -9902,6 +9902,117 @@ forwarded (each run makes `p5g` calls), and each goes red under a mutation below
                    car-adv-bin's hook_launcher pipe test failed once under load (8.6 s) and passed alone (10 ok);
                    cargo deny --locked check rc=0
 ## rust            nothing of rust/ but this file changed: fmt --check rc=0; cargo deny rc=0
+## Seat proxy5h: the advanced proxy, completion part 5, the files that ran and differed (branch `car-v0627-proxy5h`, 2026-11-29)
+
+From `d347db336` (seat proxy5a, 116 GREEN). The seven RUN_WAITS files moved to this seat; each differing test was traced
+to a cause first (scratchpad `car-v0627-proxy5h-lane.py`: one file on one lane, `-v`, the tracebacks). GREEN after this
+seat: **120 of 281** (+4: goal_verified_resets, power_tasks, usagestop, window_anchor_retry; window_anchor_state, parallel and analytics wait, each for the reason below). None of the differences was a port difference: every one was a
+gap of the advanced proxy or of the engine proxy, so no car-adv rule changed and no diff case was added (AUDIT-v0628.md:
+no line of this seat's).
+
+A note on the ledger's printout: `--run` shows at most six differing ids (`differ[:6]`), so an "N of M equal" taken from
+it can be wrong - test_advanced_analytics's row said 17 of 23, and it was 6 of 23 (below).
+
+### What each file differed by, and what closed it
+
+* **test_advanced_goal_verified_resets** (5 of 5 on Rust). `UnverifiedTests...has_passed` calls `code.gate(...)` on the
+  runtime's code: worlds.py's RustCode forwarded no `gate` (AttributeError). Now RustCode `SAID` names
+  goal_continuation's `gate`, answered by advserve `code_call` (ops_proxy5h.rs `code_call`, one line in main.rs):
+  car-adv's GoalContinuation over its asked world (the clock the test set: `goal_world`'s `clock`).
+* **test_advanced_power_tasks** (24 of 24). `AnswerTests.test_only_an_armed_capability_is_asked_and_taken`:
+  power_after_tasks was WITHHELD (refused.rs: its default reads the Codex home in use), so P21 had no code. It is ASKED
+  now (refused.rs; worlds.rs `make` -> ops_proxy5h.rs `power_code`): core's records are the code's `_records` the test
+  set, else `powertasks.core_records(paths)` looked up at each call (the test's `patch.object(powertasks,
+  "core_records")`; the unpatched one reads core's store in the scratch paths); the turn history is the code's `_turns`,
+  else `PowerAfterTasks.turns` as the test patched it, else `Turns(inuse.home(paths))` through worlds.py `_not_this_pcs`
+  and `_inside_run` (this PC's Codex home is never read); its `status` and `latest` asked of the object by number
+  (advproxy `proxy5h_power.py`). No power action can be reached: P21 only answers whether the tasks ended.
+* **test_advanced_usagestop** (17 of 17). CoreGuardTests: car-harness's store had no `errand_guard` (car-engine's
+  default answers AttributeError) and advproxy's errand guard answered permitted for a harness guard without entering
+  it, so Observe only and an administrator's DisableAutoResume never held car-adv's stop or its start after the reset;
+  the administrator's test also patches `errand_held` on engineproxy's Engine, which had none (AttributeError).
+  - car-harness proxy.rs: AskStore's `errand_guard` - `store.errand_guard_enter` on the Python side (engineproxy
+    `_store_call`): the test's store's `errand_guard(held=...)`, entered and held while car-adv's body runs, as the
+    reference's `errand.run(lambda: self.store.errand_guard(held=self.errand_held))`; `held` is the engine class's
+    `errand_held` as the test has it - unpatched, car-engine's own, asked back by the callback `["errand_held"]`
+    (`ask_with`); patched, the test's. Left with `store.guard_exit`.
+  - car-harness proxyplug.rs `guard_entered`: a guard entered from the Python side (`["guard_enter"]`) is answered at
+    `["guard_exit"]` only once core's guard is left - leaving it asks the Python side (`store.guard_exit`), which
+    answers while it waits for that callback's answer; answered before, the two answers crossed.
+  - engineproxy.py: `Engine.errand_held` (car-engine's, `proxy.call errand_held`, one line in proxy.rs's call table).
+  - advproxy runtime.py: a harness guard is entered as any other guard (`held.__enter__()`), no longer answered
+    permitted.
+  - Found on the way: calling car-harness (`proxy.call`) from inside an ask car-harness is waiting on hangs the run (this
+    seat's first try did that from advproxy's errand guard); a callback is the only way back while it waits.
+* **test_advanced_window_anchor_retry** (27 of 27). HeldForTheCeilingTests' never-clearing ceiling replaces
+  `runtime.state.counted_since` with a lambda; NoFloodTests replaces `WindowAnchor._stamp` on the reference's class (one
+  counts the stamps asked for, the other keeps none): car-adv's Scoped read its own state, and its code its own method.
+  - **car-adv test seam `state::asked`** (new `state/asked.rs`, `Scoped::replaced` in `state/scoped.rs`): Scoped's
+    `stamped`, `stamp`, `unstamp`, `count` (its `counted`) and `counted_since` ask a hook installed once, for that
+    state, whether a test replaced the state's method - and if so its answer (the reference's arguments, the capability
+    first). The product installs none; each read is the state's own then.
+  - **car-adv test seam `capabilities::replaced`** (new `capabilities/replaced.rs`; anchor.rs `stamp`, `unstamp`,
+    `replaced`): WindowAnchor's `_stamp`/`_unstamp` ask a hook installed once whether the reference's class has them
+    replaced now, with whether its Scoped has the capability on (None without a Scoped).
+  - advserve ops_proxy5h.rs: `told` (runtime call `p5h_replaced`, from StateProxy's `__setattr__`/`__delattr__`, keyed by
+    the state's address, session and file), `methods` (every request's `p5h_methods`, pipe.py); the asks `p5h_state` and
+    `p5h_method` (runtime.py `answer` -> advproxy `proxy5h_state.py`). A replacement's own call of the method it
+    replaced reaches the state proxy's method, so car-adv's state directly - never a Scoped, never asked again; a
+    replaced `_stamp` is handed a stand-in whose `_scoped` writes as the reference's Scoped (`on() is True and
+    state.stamp(capability, key, value)`).
+* **test_advanced_window_anchor_state** (7 of 8; NOT GREEN). BusyStateTests (3) were the replaced state methods above
+  (their `fail()` overrides TestCase.fail, so a failing assertion said TypeError) - green now. **SaidTests'**
+  `test_a_hook_that_raises_is_said_in_the_watcher_s_log_with_its_type_and_where` waits: it sets `code._scoped = None`
+  (a RustCode attribute: car-adv's code stays bound) and wants the log line `a hook raised AttributeError at anchor.py:N
+  look...` - the reference's Python frames (`_said_raised`: file:line function of the edition's frames). car-adv's
+  `Raised.at` is never set by a code; matching it needs a decision (Rust naming the reference's Python source lines, or
+  the test's words amended by the owner) - not done, and not "fixed" by a stand-in line. A seam that unbinds car-adv's
+  code on `_scoped = None` is the easy half.
+* **test_advanced_parallel** (6 of 9; NOT GREEN). PaidTests: car-engine pools a send only where its backend hands a
+  worker send (`delivery.rs pooled`: `self.backend.worker_send().is_some()`); the engine proxy's backend is car-harness's
+  AskBackend (the test's FakeBackend over the pipe), whose `worker_send` is the default None - so CONCURRENCY is never
+  carried, nothing is paid, ACTED is never journalled and K7 never trips. **portfixa's a5 (`d74190a54`, read only) does
+  not close them**: its `Transport` (`Arc<Mutex<Backend>>`, `Backend::send_shared`) is car-engine's real transport, not
+  the harness's AskBackend. Closing them needs car-harness to hand a worker send that reaches the test's backend from a
+  worker thread. The Python side is one thread over one pipe, and a worker's own store guard (its `open_store`'s
+  `submission_guard`, a write transaction on a second connection) held while the tick thread asks the test's store would
+  wait on SQLite's lock inside that one thread - the reference's workers are Python threads. A worker-ask queue in
+  car-harness served by the tick thread while it waits for its workers (as advserve wire.rs `serve_workers` serves
+  car-adv's follower thread), with the worker's store opened on the Python side per launch, is the likely shape.
+* **test_advanced_analytics** (6 of 23; NOT GREEN). Not six AggregationTests as the row said: every AnalyticsCase test
+  (17) errors in setUp at `self.rt._code_of(USAGE_ANALYTICS)` - usage_analytics is WITHHELD (refused.rs: the watched
+  Codex homes of this PC). Its refusing and then asked world is **seat proxy5g's** (test_advanced_narrowing_parts,
+  engine.analytics.UsageAnalytics, its brief of 2026-11-29), so it was not built twice. What this file needs of that
+  world: the code's `_homes`, `_source` and `_local` the test sets (AnalyticsCase.setUp) and the rollouts read through
+  car-adv's codex::tokens over those homes; AggregationTests' patches of the card's `_homes`, `_source`, `_recent`
+  already send `control.analytics.view` to the reference's card (s73a `_Card._patched`).
+
+### Mutation checks (scratchpad `car-v0627-proxy5h-mutate.py`: each alone, advserve's debug build, its file on the Rust lane, restored)
+
+* M1 powertasks.rs: a completed task's end not counted as met -> test_advanced_power_tasks red (AnswerTests)
+* M2 goal.rs: a verified reset answered whatever the Goal's status -> test_advanced_goal_verified_resets red
+  (UnverifiedTests...has_passed)
+* M3 usagestop.rs: the stop made whatever core's errand guard permits -> test_advanced_usagestop red (CoreGuardTests:
+  the administrator's disable, Observe only) - the guard this seat put through car-harness holds
+* M4 anchor.rs: a day's ceiling of starts never met -> test_advanced_window_anchor_retry red (4: HeldForTheCeiling's
+  three, CeilingsStillCount)
+* M5 anchor.rs: `_show_retry`'s "already said" check dropped -> NOT caught: the card's "trying again until" is shown
+  only where a span opens or ends, so no test of these files reaches a second showing of the same end (a check none of
+  them holds; left as it is)
+* M6 anchor.rs: a passing failure ends its occasion at once instead of being held for a retry ->
+  test_advanced_window_anchor_retry red (14)
+* 5 of 6 caught; every source restored (git status clean), advserve rebuilt (rc=0).
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; code HEAD
+`3577f1e75`)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+                   (car-harness proxy.rs and proxyplug.rs changed)
 python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
 bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
@@ -11849,3 +11960,148 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 A first re-diff said 64 of 113: this worktree's rust/target had no car-harness or car-core-stub (the core shim's files
 ran no test, calls {}); after `cargo build --release --locked` in rust/, 113 of 113. A new seat's worktree builds
 rust/'s release binaries before a re-diff.
+                                                     scope changed: none; GREEN 119 of 120 - test_advanced_courier_mail_time
+                                                     NOT GREEN (below)
+run.py --reference v0.6.26 -k EngineTraceDiff -k EnginePlugDiff -k EnginePanicDiff (car-harness's guards changed)
+                                                     Ran 11, OK
+```
+
+**test_advanced_courier_mail_time (proxy4b4's GREEN file) went red in the re-diff, and it is not this seat's change**:
+`test_a_banner_that_never_ends_is_cut_at_the_time_in_all` takes 22-23 s on the Rust lane (want < 3 s; the reference
+lane passes), five runs out of five on 2026-11-30 - and the same with this seat's Python reverse-applied to `d347db336`
+(`git diff d347db336 HEAD -- tests/rustdiff`, re-applied after) and seat proxy5a's release advserve (`618ce8ac4`, none
+of this seat's Rust): 21.7 s. It was green in proxy5a's re-diff on 2026-11-29. So a change of this PC between the two
+days, or of something both trees share, is the suspect; the cause is not traced (car-adv's mail over the asked wire not
+cutting at the patched MAIL_SECONDS = 1.0). Its GREEN row is left as proxy4b4 wrote it; the next seat or integration to
+run it should trace it before trusting either way.
+
+### For later seats
+
+* A test that replaces a state method of the runtime's (`patch.object(runtime.state, name, function)`) reaches car-adv
+  for the five Scoped reads above; another Scoped read a test replaces needs one `self.replaced(...)` in scoped.rs and
+  its name in proxy5h_state.py `ASKED`.
+* A code method a test replaces on the reference's class: its capability, module, class and names in proxy5h_state.py
+  `METHODS`, and one `crate::capabilities::replaced::asked(...)` where car-adv's code makes that call. The replacement
+  is handed a stand-in of the code (`_Inner`): give it what the replaced method reads.
+* car-harness: never `proxy.call` from inside an ask car-harness waits on; send a callback (`ask_with`'s closure or
+  `ask_plug`'s loop) instead.
+
+## Seat proxy5h2: the advanced proxy, completion part 5 finished - the pooled sends and the amended SaidTests (branch `car-v0627-proxy5h`, 2026-11-30)
+
+From `f2006eabb` (seat proxy5h, 120 GREEN). GREEN after this seat: **122 of 281** (+2: test_advanced_window_anchor_state,
+test_advanced_parallel). test_advanced_analytics is seat proxy5g's (its UsageAnalytics world) and was not touched.
+
+### test_advanced_window_anchor_state (8 of 8 on both lanes; SaidTests amended by the owner)
+
+* **Port difference fixed (car-adv)**: car-policy's `HookFailed` carries no class, so car-adv's `_Errands` said every
+  errand that raised as `a hook raised Exception` - the reference's names the errand's own class. Now
+  `capabilities::errand_failed(raised)` keeps what an errand raised, on its thread, for the runtime's tick
+  (`capabilities::errand_raised`, taken in `runtime/tick.rs` right after the errand ran; a panic still says
+  Exception); every errand whose look answers a `Raised` hands it there (anchor, analytics, credits, fleet,
+  resetmessage, updatecheck, usage, usagestop, wake). Diff case: AdvPlugDiff `an_errand_that_raises_is_said_with_its_class`
+  (two capabilities' errands raising OSError and KeyError): the watcher's log lines are compared where a scenario sets
+  `said` (advplug.py's reference logs through a handler on `LOGGER_NAME`, advtrace writes `"said"` from its LogSink).
+* **Rust's own location**: `Raised::here(class)` (`#[track_caller]`) sets `at` to `file name:line` of its caller,
+  never a folder (the owner, 2026-11-30: Rust has no Python frames). WindowAnchor's `bound()` and `now()` are
+  `#[track_caller]`, so its unbound state raises AttributeError at the line of the read in `look`: the log line is
+  `advanced window_anchor: a hook raised AttributeError at anchor.rs:1868`.
+* **Test seam** `WindowAnchor::unbind()` (the product never calls it): the reference's `code._scoped = None`. worlds.py
+  RustCode `UNBINDS = {"window_anchor": ("_scoped",)}` and its `__setattr__` -> advserve ops_proxy5h `code_call`
+  `"_scoped"`.
+* **The amendment**: SaidTests' first test asserts `^advanced window_anchor: a hook raised AttributeError at
+  anchor\.(py:\d+ .*look|rs:\d+\Z)` in place of `startswith("... AttributeError at anchor.py:")` + `" look"`; every other
+  assertion (no home, no backslash, no NoneType, the trip to hook_exception) is the tag's. Shown: with the edit, Rust
+  lane 8/8 OK and the advanced (Python) lane 8/8 OK; without it (reverse-applied), the Rust lane FAILS
+  `False is not true : advanced window_anchor: a hook raised AttributeError at anchor.rs:1868`.
+* **For Integration 15** - the entry for tests/tag_amendments.json (car-v0627-gate2twin), the decision key and its text:
+
+```json
+"decisions": {"SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"},
+"amended": {
+  "advanced/tests/test_advanced_window_anchor_state.py": {
+    "class": "W-i",
+    "decision": "SaidTests",
+    "commits": ["c49d8cd5c"],
+    "sha256": "f5ad1ec6fa09033630e1e1c3e79abc6aaa960c7ca7e51c478c98c255e635499d",
+    "keeps": "every test is the tag's; SaidTests' log line keeps its class (AttributeError), its words and every assertNotIn and the trip; only where it was raised is the reference's `anchor.py:N ... look` or Rust's own `anchor.rs:N`"
+  }
+}
+```
+
+### test_advanced_parallel (9 of 9 on both lanes): P12's pooled sends through the engine proxy
+
+* **Cause** (proxy5h): car-engine pools a send only where its backend hands a worker send and it holds a store opener
+  with `open_store` (delivery.rs `workers`, `pooled`); car-harness's AskBackend handed none and its engine had
+  `open_store: false` and no opener, so CONCURRENCY was never carried. portfixa's a5 (`d74190a54`, read only) gives
+  car-engine's REAL transport a worker send (`Arc<Mutex<Backend>>`, `Backend::send_shared`) - not the harness's
+  AskBackend - so it does not close these three.
+* **The shape** (car-harness `workers.rs`, tests/rustdiff `engineworkers.py`): car-engine's worker threads are Rust
+  threads while the tick thread waits inside car-engine (the pool's spacing sleep, `take`'s poll, `close`'s join), so
+  a worker cannot ask through the tick thread. Each worker asks on its own: `{"worker": n, "session": s, "ask", "args"}`
+  written under stdout's lock beside the tick thread's lines; ONE reader thread of stdin (`workers::next_line`, now the
+  only reader: the serve loop, `engine::ask` and proxy.rs `read_value` read through it) hands `{"worker_answer": n, ...}`
+  to worker n and every other line to the tick thread. On the Python side engineproxy's `_pump` routes a worker's ask
+  to engineworkers.py's `Worker`, a Python thread per worker answering in order: `worker.open_store` (the engine's
+  `open_store()` as the test set it), `worker.send` (the test's backend's send with that store's
+  `submission_guard(key)`), `worker.guard_enter`/`guard_exit` (a channel's pooled send), `worker.close` - the
+  reference's `_work` on a Python thread, as its workers are. What the worker decides stays car-engine's
+  (`launches.rs work`). AskBackend `worker_send` is `workers::send()`; proxy.rs `open` sets `workers::opener(session)`;
+  `sync` carries `open_store` (engineproxy `_sync`: whether the engine has one now - the test sets it after building).
+  serve's stdout is locked per reply, never across the loop; engineproxy's `write` takes a lock (workers write too).
+* Nothing calls car-harness from inside an ask: a worker's asks never wait on the tick thread, the tick thread's never
+  on a worker; a worker's send holds the worker store's lock only inside its one `worker.send` (a channel's guard,
+  entered by `guard_enter`, is held across asks - no test pools a channel yet).
+* **Diff case** `tests/rustdiff/diffs_engine_pool.py` EnginePoolDiff (in-process, two worlds as EnginePanicDiff: the
+  checkout's Engine and car-engine through the proxy, a plug answering P12 = 2 and noting P11's `carried`): two pooled
+  and accepted (each claim carried CONCURRENCY), two pooled with an unknown fate (never sent again), a worker store that
+  cannot be opened (`worker_store_unavailable`, nothing sent). 3 tests OK.
+
+### Mutation checks (scratchpad `car-v0627-proxy5h2-mutate.py`: each alone, the debug binary rebuilt, restored)
+
+* M1 runtime/tick.rs: the errand's own class dropped (always Exception) -> test_advanced_window_anchor_state red
+  (SaidTests) AND AdvPlugDiff's new case red (`reference "advanced test_wake: a hook raised OSError", rust "... raised
+  Exception"` - the case fails without this seat's fix)
+* M2 anchor.rs: `unbind` leaves the state bound -> test_advanced_window_anchor_state red (no log line)
+* M3 capabilities/mod.rs: `Raised::here` names the file without its line -> test_advanced_window_anchor_state red
+* M4 car-harness proxy.rs: AskBackend hands no worker send (the base's behaviour) -> EnginePoolDiff red (3 of 3) and
+  test_advanced_parallel red (PaidTests' 3)
+* M5 car-harness proxy.rs: `sync` drops `open_store` -> EnginePoolDiff red (3) and test_advanced_parallel red (3)
+* M6 car-harness workers.rs: a worker's send asked as `worker.open_store` -> EnginePoolDiff red (2 failures, 2
+  errors) and test_advanced_parallel red
+* 6 of 6 caught; every source restored (git status clean), the debug advserve/advtrace and car-harness rebuilt (rc=0).
+
+### For later seats
+
+* car-harness serve has ONE reader of stdin now (`workers::next_line`, used by the serve loop, `engine::ask` and
+  proxy.rs `read_value`): never read `std::io::stdin()` directly there, and never hold stdout's lock across more than
+  one line (a P12 worker writes its own lines beside the tick thread's).
+* A thread of car-engine's pool may ask the Python side only through `workers::ask` (its thread-local worker and
+  session); `proxy::ask`/`ask_plug` from a worker thread would wait on the tick thread's channel. A channel's pooled
+  send (plugrecords `guarded_send` on a worker) enters the worker store's guard through `worker.guard_enter` but its
+  own `channel.send` goes through `ask_plug` - not routed yet, and no test pools a channel.
+* A new car-adv errand: map its failure with `crate::capabilities::errand_failed` so its own class reaches the
+  watcher's log; a raise whose place matters is `Raised::here(class)` (Rust's `file:line`, never a folder).
+* test_advanced_analytics is seat proxy5g's (UsageAnalytics' asked world); the seven RUN_WAITS files moved to proxy5h
+  are all settled: six GREEN, analytics proxy5g's.
+
+### Checks
+
+(`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; code HEAD
+`67986ea62`)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 67986ea62's Option::filter);
+                   test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+                   (car-harness: workers.rs, proxy.rs, engine.rs, main.rs)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+bash advanced/rust/tools/check_rebuild.sh HEAD       rc=0, every standard binary the same; profile-path scan: none
+python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build
+                                                     scope changed: none; GREEN 122 of 122 - every GREEN file green
+                                                     (test_advanced_courier_mail_time green again: proxy5h's red did
+                                                     not come back, cause still untraced)
+run.py --reference v0.6.26 --reference-python bundled -k EngineTraceDiff -k EnginePlugDiff -k EnginePanicDiff
+       -k EnginePoolDiff                             Ran 14, OK (3751 s)
+run.py ... -k AdvPlugDiff                            Ran 1, OK (every scenario, the new one included)
+```

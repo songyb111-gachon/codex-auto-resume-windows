@@ -17,7 +17,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io::{BufRead, Write};
+use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::rc::Rc;
@@ -60,11 +60,8 @@ pub fn ask(name: &str, args: Vec<Value>) -> Py<Value> {
         writeln!(out, "{text}").map_err(|_| "OSError")?;
         out.flush().map_err(|_| "OSError")?;
     }
-    let mut line = String::new();
-    std::io::stdin()
-        .lock()
-        .read_line(&mut line)
-        .map_err(|_| "OSError")?;
+    // every line but a P12 worker's answer (seat proxy5h2: one reader of stdin, `workers.rs`)
+    let line = crate::workers::next_line().ok_or("OSError")?;
     match from_str(line.trim()) {
         Ok(Value::Object(answer)) => {
             if let Some(Value::Str(raised)) = answer.get("raise") {
@@ -467,9 +464,5 @@ pub fn is_engine_call(line: &str) -> bool {
 
 /// Read one request line from stdin, the way the serve loop and the asker share it.
 pub fn read_line() -> Option<String> {
-    let mut line = String::new();
-    match std::io::stdin().lock().read_line(&mut line) {
-        Ok(0) | Err(_) => None,
-        Ok(_) => Some(line),
-    }
+    crate::workers::next_line()
 }

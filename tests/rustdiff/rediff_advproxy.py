@@ -98,7 +98,10 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/win/waketimer.py",
          "advanced/src/codex_auto_resume_advanced/win/stopflag.py",
          "advanced/src/codex_auto_resume_advanced/codex/tokens.py",
-         "scripts/watcher_launcher.py", "src/codex_auto_resume/logbook.py"]
+         "scripts/watcher_launcher.py", "src/codex_auto_resume/logbook.py",
+         # seat proxy5h2: P12's pool the engine proxy's workers send through (diffs_engine_pool.py)
+         "src/codex_auto_resume/engine/launches.py", "src/codex_auto_resume/engine/delivery.py",
+         "src/codex_auto_resume/engine/dispatch.py"]
 
 
 def main(argv=None) -> int:

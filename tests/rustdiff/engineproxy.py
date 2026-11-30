@@ -87,6 +87,8 @@ class _Pipe:
     def __init__(self):
         self.lock, self.process, self.next_session, self.next_id, self.depth = threading.RLock(), None, 0, 0, 0
         self.gone = []
+        # seat proxy5h2: P12's workers write beside the tick (one line at a time), each engine by its session
+        self.write_lock, self.engines, self.workers = threading.Lock(), weakref.WeakValueDictionary(), {}
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
@@ -101,8 +103,9 @@ class _Pipe:
 
     def write(self, message):
         process = self.start()
-        process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
-        process.stdin.flush()
+        with self.write_lock:
+            process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
+            process.stdin.flush()
 
     def read(self):
         line = self.process.stdout.readline()
@@ -130,6 +133,19 @@ class _Pipe:
 
 
 PIPE = _Pipe()
+
+
+def _workers():
+    """engineworkers.py (seat proxy5h2), loaded by path once, as shim.py loads this module."""
+    found = sys.modules.get("rustdiff_engineworkers")
+    if found is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rustdiff_engineworkers",
+                                                      Path(__file__).resolve().with_name("engineworkers.py"))
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["rustdiff_engineworkers"] = found
+        spec.loader.exec_module(found)
+    return found
 
 
 class _Exited(RuntimeError):
@@ -241,6 +257,7 @@ class Engine(metaclass=_ReferenceNames):
         self.detection_failed, self.handed_waits = None, {}
         set_(self, "options", {})
         set_(self, "_session", PIPE.session())
+        PIPE.engines[self._session] = self
         weakref.finalize(self, PIPE.let_go, self._session)
         given = dict(options or {})
         set_(self, "_plug_objects", {})
@@ -259,6 +276,10 @@ class Engine(metaclass=_ReferenceNames):
         """Read car-harness until a reply or a callback's answer, answering every question it asks meanwhile."""
         while True:
             message = PIPE.read()
+            if "worker" in message:
+                # seat proxy5h2: a P12 worker's ask, answered on that worker's own thread (engineworkers.py)
+                _workers().route(sys.modules[__name__], PIPE, message)
+                continue
             if "ask" in message:
                 PIPE.write(self._answer(message["ask"], message.get("args") or []))
                 continue
@@ -294,7 +315,7 @@ class Engine(metaclass=_ReferenceNames):
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
                 "home_key": self.home_key, "managed": _managed_fields(self.managed),
-                "record_problem": self._record_problem_replaced()}
+                "record_problem": self._record_problem_replaced(), "open_store": self.open_store is not None}
 
     # seat proxy5f2: the reference's private `_record_problem(record, app)` - car-engine's own look, called by name; a
     # test that sets its own on the engine (`engine._record_problem = broken`) has car-engine ask that one in its place
@@ -442,6 +463,15 @@ class Engine(metaclass=_ReferenceNames):
         if method == "reserve_record":
             record, now, quiet_until = args
             return store.reserve_record(record, now, ledger=self.plug, quiet_until=quiet_until)
+        if method == "errand_guard_enter":
+            # seat proxy5h: P8's errand guard as the reference's engine hands it (`store.errand_guard(held=
+            # self.errand_held)`): this class's `errand_held` as the test has it - car-engine's own, asked back while
+            # car-harness waits, unless the test replaced it
+            own = getattr(type(self).errand_held, "__advproxy_own__", False)
+            held = store.errand_guard(held=(lambda: bool(self._callback(["errand_held"]))) if own else self.errand_held)
+            permitted = held.__enter__()
+            self._guards.append(held)
+            return permitted
         if method == "guard_exit":
             return self._guards.pop().__exit__(None, None, None)
         if method == "reserve_detailed":
@@ -694,6 +724,14 @@ class Engine(metaclass=_ReferenceNames):
 
     def quiet_until(self, now):
         return self._call("quiet_until", now)
+
+    def errand_held(self):
+        """car-engine's `errand_held()` (seat proxy5h): what P8's errand guard asks besides the store's own reading, as
+        the reference's `store.errand_guard(held=self.errand_held)` - a test's patch of it on this class is what that
+        guard meets (`_store_call` "errand_guard_enter")."""
+        return self._call("errand_held")
+
+    errand_held.__advproxy_own__ = True
 
     def delay_for(self, attempt):
         return self._call("delay_for", attempt)

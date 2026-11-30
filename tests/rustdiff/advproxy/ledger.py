@@ -362,14 +362,19 @@ GREEN = {
     # proxy5k: fleet_view on car-adv - its world asked (ops_proxy5k.rs), every file call of engine::fleet the test's own
     # (fleet::with_folder), a pass on the test's thread answered there through the side channel (proxy5k_side.py)
     "test_advanced_fleet.py": "proxy5k (engine.fleet's functions and control.fleet's commands car-adv's, each file call asked of the test's os; fleet_view's code asked: _status, _spawn, the worker, _clock, _guarded; a pass on the test's thread answered there)",
+    # seat proxy5h: the files that ran and differed, each traced
+    "test_advanced_goal_verified_resets.py": "proxy5h (goal_continuation's P3 `gate` a test calls on the runtime's code: advserve code_call, RustCode SAID)",
+    "test_advanced_power_tasks.py": "proxy5h (power_after_tasks ASKED: core's records and the turn history asked of the test, ops_proxy5h.rs power_code)",
+    "test_advanced_usagestop.py": "proxy5h (core's errand guard entered through car-harness's store - Observe only and an administrator's disable hold the stop and the start; engineproxy errand_held)",
+    "test_advanced_window_anchor_retry.py": "proxy5h (a state method and WindowAnchor's _stamp replaced by the test reach car-adv: test seams state::asked, capabilities::replaced)",
+    # seat proxy5h2
+    "test_advanced_parallel.py": "proxy5h2 (P12's pooled sends: car-harness's backend hands car-engine a worker send and its engine a store opener, each worker's asks answered on a Python thread of its own - workers.rs, engineworkers.py)",
+    "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the owner 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
-                                              "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
-                                              "recorded_has_passed differs - trace it against the reference"),
     "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
     "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
@@ -380,8 +385,6 @@ RUN_WAITS = {
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
-    "test_advanced_power_tasks.py": ("S7.2e2", "23 of 24 equal; AnswerTests.test_only_an_armed_capability_is_asked_and_"
-                                     "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
                                        "switch the Rust bridge reaches through surfaces::World (the bare world here)"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
@@ -396,16 +399,6 @@ RUN_WAITS = {
     "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
                                    "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
                                    "file to the test's own connection (`state.attach`), which advserve cannot hold"),
-    "test_advanced_window_anchor_state.py": ("S7.2e2", "4 of 8 equal through window_anchor's asked world (proxy4a); "
-                                             "BusyStateTests patch runtime.state's stamped/stamp/unstamp to raise "
-                                             "(car-adv's code reads its own Scoped, not the proxy's methods: `faults` "
-                                             "names no stamp) and SaidTests sets `code._scoped = None` and reads the "
-                                             "reference's frames (`anchor.py:` in the log line)"),
-    "test_advanced_window_anchor_retry.py": ("S7.2e2", "24 of 27 equal through the asked world (proxy4a); "
-                                             "TheSecondReadTests reads `code._pending` (car-adv's memory, no accessor); "
-                                             "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
-    "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
-                                   "observe-only tests differ - not traced"),
     # proxy5a2's --run (bundled 3.14.10), traced
     "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
                                       "session its world opens); ScheduleTests call `code.schedule(...)` and read "
@@ -421,9 +414,6 @@ RUN_WAITS = {
                                                "class: waits for the integrated host, never a reference-only class "
                                                "(owner Q3 (c))"),
     # proxy4a2's --run (bundled 3.14.10)
-    "test_advanced_parallel.py": ("S7.2e1", "6 of 9 equal on car-adv's ParallelDispatch (proxy4a2); PaidTests' three "
-                                  "(core's pooled sends through the engine proxy, each paid and journalled) differ - "
-                                  "not traced"),
     # seat page's --run: red alike on both lanes, a test of the window's build and not of the proxy
     "test_advanced_page_standard.py": ("S6.2a (D18)", "both tests fail alike on both lanes: the v0.6.26 test reads "
                                        "build/codex-auto-resume-mcp.exe, which make_gui.ps1 no longer builds (S6.2a: "
@@ -461,6 +451,7 @@ RUN_WAITS = {
                                        "car-platform's starter as a std::process::Child, which no process the test started can be, "
                                        "and a seam that let the test's Popen start car-adv's gh would leave its pipes, its wait and "
                                        "its time limit in the test process: the reference's own run_process, hollow"),
+    # seat proxy5h's traces (debug advserve, bundled 3.14.10)
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }

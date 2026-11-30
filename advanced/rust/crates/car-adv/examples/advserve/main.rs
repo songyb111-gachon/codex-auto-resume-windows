@@ -45,6 +45,7 @@ mod ops_proxy5e_hook;
 mod ops_proxy5f;
 mod ops_proxy5f3;
 mod ops_proxy5g;
+mod ops_proxy5h;
 mod ops_proxy5k;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
@@ -230,6 +231,7 @@ fn main() {
     // seat proxy5b4: car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
     ops_proxy5b4::install();
     ops_proxy5c::install();
+    ops_proxy5h::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -244,6 +246,7 @@ pub fn handle(line: &Value) -> Value {
     let _replaced = ops_proxy5f3::Replaced::enter(line); // seat proxy5f3: a state method a test replaced
     build_of(line);
     hooked::set(line);
+    ops_proxy5h::methods(line);
     wire::serve_workers();
     ops_proxy5a::module_values(line);
     let reply = match car_machine::caught::catch(|| dispatch(line)) {
@@ -917,6 +920,10 @@ fn runtime_call(
             });
             Ok(Value::Null)
         }
+        // seat proxy5h: a state method the test replaced on this runtime's state (ops_proxy5h.rs `told`)
+        "p5h_replaced" => {
+            shared.enter(|runtime| ops_proxy5h::told(session.id, &runtime.state, args))
+        }
         "fault" => {
             let method = c.need(Some(0), "method")?;
             let raises = car_machine::pyval::truthy(&c.or(Some(1), "raises", Value::Bool(true)));
@@ -973,6 +980,10 @@ fn runtime_call(
                     return found
                         .map(|said| said_reply(session, said))
                         .map_err(|raised| Fault::class(&raised.class));
+                }
+                // seat proxy5h: the hooks it forwards (goal_continuation's `gate`)
+                if let Some(found) = ops_proxy5h::code_call(&mut **code, &method, &arguments) {
+                    return found;
                 }
                 // seat proxy4a2: the pause's P3 `holds(record)` as a test calls it on the code (its Code hook)
                 if word(&method) == Some("holds") {
