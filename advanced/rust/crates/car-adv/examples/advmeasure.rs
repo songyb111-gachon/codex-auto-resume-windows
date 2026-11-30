@@ -288,7 +288,14 @@ impl Clock {
             if !matches!(get(step, "at"), Some(Value::Int(at)) if at.as_i64() == Some(self.slept)) {
                 continue;
             }
-            if let Some(Value::Array(statements)) = get(step, "history_sql") {
+            // `goals_sql` (seat fixb): Codex's goals database, the goal's id the audit's F21 compares.
+            for (field, file) in [
+                ("history_sql", "thread_history_1.sqlite"),
+                ("goals_sql", "goals_1.sqlite"),
+            ] {
+                let Some(Value::Array(statements)) = get(step, field) else {
+                    continue;
+                };
                 for statement in statements {
                     let Value::Array(parts) = statement else {
                         continue;
@@ -296,9 +303,7 @@ impl Clock {
                     let Some(sql) = parts.first().and_then(|first| text_of(Some(first))) else {
                         continue;
                     };
-                    if let Ok(connection) =
-                        rusqlite::Connection::open(home.join("thread_history_1.sqlite"))
-                    {
+                    if let Ok(connection) = rusqlite::Connection::open(home.join(file)) {
                         let params: Vec<rusqlite::types::Value> =
                             parts[1..].iter().map(param).collect();
                         let _ = connection.execute(&sql, rusqlite::params_from_iter(params));

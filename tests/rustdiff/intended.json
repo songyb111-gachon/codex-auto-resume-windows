@@ -418,5 +418,4297 @@
    }
   },
   "summary": "The CLI's output into a pipe or file is UTF-8; v0.6.26 wrote the locale code page (or failed on text outside it)."
+ },
+ {
+  "id": "F21-m2b-goal-identity",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F21 - M2b's goal_active_after holds only where the goal that reads active after is the one read before the set, by the id Codex's goals database holds (read-only, never written); a replaced goal, or one whose id cannot be read, is no goal_active_after (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advmeasure",
+  "test": "MeasureProbeDiff.test_m2b",
+  "cases": {
+   "run#685f1ffad08f": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case009\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case009\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#2249397e9152": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case044\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case044\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#3af847636950": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case045\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case045\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#7f08e6439761": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case046\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case046\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#5245f787b202": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case047\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case047\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#198e7b851475": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case048\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case048\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#29658414dfe9": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case050\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case050\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#dd315cf274ce": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case051\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": true,
+        "queue_add_accepted": true,
+        "queued_turn_taken": false,
+        "thread_given": false
+       },
+       "recorded": "<dir>\\case051\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "00000000-0000-7000-8000-000000000000"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#1606cd95c524": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case071\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case071\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#e7689e1817ad": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case072\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case072\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#5c352d65c7c3": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case073\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case073\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "run#ced7e145b3a3": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": true,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case074\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "ok": {
+       "measurement": "m2b",
+       "observed": {
+        "goal_active_after": false,
+        "goal_found": true,
+        "goal_set_active": true,
+        "goal_was_active": false,
+        "queue_add_accepted": true,
+        "queued_turn_taken": true,
+        "thread_given": true
+       },
+       "recorded": "<dir>\\case074\\measurement-m2b.json",
+       "verdict": "blocked"
+      }
+     },
+     "log": [
+      [
+       "open",
+       "m2b",
+       null,
+       null
+      ],
+      [
+       "enter"
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/set",
+       {
+        "status": "active",
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/queue/add",
+       {
+        "clientUserMessageId": "00000000-0000-7000-8000-000000000002",
+        "input": [
+         {
+          "text": "Reply with the single word: ok.",
+          "type": "text"
+         }
+        ],
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "monotonic"
+      ],
+      [
+       "sleep",
+       1.0
+      ],
+      [
+       "call",
+       "thread/queue/list",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "call",
+       "thread/goal/get",
+       {
+        "threadId": "0a1b2c3d-0001-7000-8000-0000000000aa"
+       }
+      ],
+      [
+       "exit"
+      ],
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "file run#685f1ffad08f/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:14Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:14Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#2249397e9152/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#3af847636950/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#7f08e6439761/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#5245f787b202/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#198e7b851475/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#29658414dfe9/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#dd315cf274ce/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": true,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#1606cd95c524/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#e7689e1817ad/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#5c352d65c7c3/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   },
+   "file run#ced7e145b3a3/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n",
+    "rust": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-09-21T14:13Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch the conversation: confirm the queued turn ran and the goal stayed active and carried on after it, then set the verdict\"\r\n}\r\n"
+   }
+  },
+  "summary": "M2b no longer reports the goal as active after the queued turn when the goal was replaced mid-run or its identity could not be read from Codex's goals database."
  }
 ]

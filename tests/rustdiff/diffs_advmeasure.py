@@ -224,7 +224,31 @@ class MeasureProbeDiff(Compare):
                                   timing={"m2b_queue": 3.0, "m2b_poll": 1.0}))
         cases.append(run_case("M2b", {"replies": {"thread/goal/get": goals[0], "thread/queue/list": queues[0]}},
                               timing={"m2b_queue": 2.5, "m2b_poll": 0.7}, thread=THREAD))
+        cases += self.m2b_identity()
         self.held(cases)
+
+    @staticmethod
+    def m2b_identity():
+        """The audit's F21 (seat fixb): the goal that reads active after is the one the probe set - its id read from
+        Codex's goals database (never written), so a goal replaced mid-run, or one whose id cannot be read, is no
+        `goal_active_after`. The reference reads the status alone: those cases are intended differences."""
+        table = ("CREATE TABLE thread_goals (thread_id TEXT PRIMARY KEY NOT NULL, goal_id TEXT NOT NULL, "
+                 "status TEXT NOT NULL, updated_at_ms INTEGER NOT NULL)")
+        row = "INSERT OR REPLACE INTO thread_goals VALUES (?, ?, ?, ?)"
+        waiting = {"data": [{"clientUserMessageId": "00000000-0000-7000-8000-000000000002"}]}
+        statuses = [{"goal": {"status": "paused"}}, {"goal": {"status": "active"}}, {"goal": {"status": "active"}}]
+        session = {"replies": {"thread/goal/get": statuses, "thread/queue/list": [waiting, {"data": []}]}}
+        timing = {"m2b_queue": 3.0, "m2b_poll": 1.0}
+        home = {"goals_sql": [[table], [row, THREAD, "goal-one", "paused", 1000]]}
+        replaced = [{"at": 1, "goals_sql": [[row, THREAD, "goal-two", "active", 2000]]}]
+        same = [{"at": 1, "goals_sql": [[row, THREAD, "goal-one", "active", 2000]]}]
+        other = {"goals_sql": [[table], [row, OTHER, "goal-one", "paused", 1000]]}
+        return [run_case("M2b", session, timing=timing, thread=THREAD, home=home),
+                run_case("M2b", session, timing=timing, thread=THREAD, home=home, grow=same),
+                run_case("M2b", session, timing=timing, thread=THREAD, home=home, grow=replaced),
+                run_case("M2b", session, timing=timing, thread=THREAD, home={"goals_sql": [[table]]}),
+                run_case("M2b", session, timing=timing, thread=THREAD, home=other),
+                run_case("M2b", session, timing=timing, thread=THREAD)]
 
     def test_m6(self):
         cases = self.common("M6")
