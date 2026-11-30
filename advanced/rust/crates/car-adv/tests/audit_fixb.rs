@@ -1,0 +1,189 @@
+//! Seat fixb (stage 2, the audit's FIX groups in car-adv): each group's Rust test, failing before its fix.
+//!
+//! - F16: one tended capability whose `make` raises at P8 fails that capability's tend alone - the tick goes on to the
+//!   others (the reference let it out of the whole tick: AUDIT "S7.2a (runtime.py, kept): `_tick`'s
+//!   `_own(self._code_of(definition), "tend")` ... outside the try").
+//!
+//! Run: `cargo test --locked -p car-adv --test audit_fixb` (in advanced/rust). Every home is a scratch folder.
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use car_adv::capabilities::{Code, Raised, Said, Spoke};
+use car_adv::measured::Table;
+use car_adv::registry::{self, CapabilityDef};
+use car_adv::runtime::{self, Options, Shared};
+use car_adv::seam::{Edges, Unavailable};
+use car_adv::statement::Catalogs;
+use car_adv::vocabulary::{AutoResult, Measurement, OptionKey};
+use car_machine::json::{Map, Value};
+use car_policy::plug::{Point, View};
+
+const NOW: f64 = 1_800_000_000.0;
+
+#[derive(Debug)]
+struct Links;
+
+impl car_config::Links for Links {
+    fn is_symlink(&self, path: &Path) -> bool {
+        car_platform::links::is_symlink(path)
+    }
+}
+
+struct Counter(Mutex<u64>);
+
+impl car_adv::state::seam::Tokens for Counter {
+    fn hex(&self, count: usize) -> String {
+        let mut held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        *held += 1;
+        format!("{:0>width$x}", *held, width = count * 2)
+    }
+}
+
+/// Nothing of the machine: no view, no measurement, nothing follows.
+struct NoEdges;
+
+impl Edges for NoEdges {
+    fn default_view(&self) -> Result<Value, Unavailable> {
+        Err(Unavailable)
+    }
+    fn default_live_view(&self) -> Result<Value, Unavailable> {
+        Err(Unavailable)
+    }
+    fn table_for(&self, _engine: Option<&str>) -> Result<Table, Unavailable> {
+        Ok(Table::new())
+    }
+    fn checked_for(
+        &self,
+        _engine: Option<&str>,
+    ) -> Result<std::collections::BTreeMap<Measurement, AutoResult>, Unavailable> {
+        Ok(Default::default())
+    }
+    fn sending_points(&self) -> Vec<Point> {
+        Vec::new()
+    }
+    fn hook_follow(&self, _armed: bool) {}
+    fn power_tasks_follow(&self, _armed: bool) {}
+    fn account_forget(&self) {}
+    fn usage_touched(&self, _key: OptionKey) -> Vec<i64> {
+        Vec::new()
+    }
+    fn usage_order_problem(
+        &self,
+        _values: &std::collections::BTreeMap<String, std::collections::BTreeMap<OptionKey, i64>>,
+        _windows: &[i64],
+    ) -> (Option<String>, Option<String>) {
+        (None, None)
+    }
+    fn usage_previews(&self, _now: f64) -> Vec<(i64, Option<String>)> {
+        Vec::new()
+    }
+    fn wording_problem(&self, _words: &Value) -> Option<String> {
+        None
+    }
+    fn wording_limit(&self) -> i64 {
+        0
+    }
+    fn wording_placeholders(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+struct NoView;
+
+impl View for NoView {}
+
+fn scratch(name: &str) -> PathBuf {
+    let folder =
+        std::env::temp_dir().join(format!("car-adv-fixb-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("the scratch home");
+    folder
+}
+
+/// A runtime over the shipped registry on `home`, its codes made by `maker`; every capability stands off.
+fn runtime_on(home: &Path, maker: Arc<car_adv::capabilities::Maker>) -> Arc<Shared> {
+    let text = home.to_string_lossy().into_owned();
+    let paths = car_config::Paths::new(
+        Some(&text),
+        &text,
+        &|_| None,
+        car_config::Os::here(false, Arc::new(Links)),
+    )
+    .expect("the home's paths");
+    Shared::new(
+        paths,
+        Options {
+            registry: Arc::new(registry::shipped(false).expect("the shipped registry")),
+            clock: Arc::new(|| NOW),
+            policy: Arc::new(|| Ok(car_adv::policy::none())),
+            view: Some(Arc::new(|| Ok(Value::Object(Map::new())))),
+            measured: Some(Arc::new(|| Ok(Table::new()))),
+            live: None,
+            catalogs: Catalogs::new(String::new(), Box::new(|| "en".to_owned())),
+            edges: Box::new(NoEdges),
+            maker,
+            tokens: Arc::new(Counter(Mutex::new(0))),
+            log: None,
+            auto_check: None,
+        },
+    )
+}
+
+// ------------------------------------------------------------------------------------------------------------ F16
+static TENDED: AtomicUsize = AtomicUsize::new(0);
+
+/// A run kind's code whose clean-up is counted.
+struct Tends;
+
+impl Code for Tends {
+    fn tend(&mut self, _view: &dyn View) -> Option<Spoke> {
+        TENDED.fetch_add(1, Ordering::SeqCst);
+        Some(Ok(Said::Defer))
+    }
+}
+
+#[test]
+fn f16_a_tended_capability_whose_make_raises_fails_only_its_own_tend() {
+    let home = scratch("f16");
+    let shipped = registry::shipped(false).expect("the shipped registry");
+    let tended: Vec<String> = shipped
+        .at(Point::Tick)
+        .into_iter()
+        .map(|definition| definition.id.clone())
+        .filter(|id| runtime::tended(id))
+        .collect();
+    assert!(tended.len() >= 2, "two tended capabilities at P8: {tended:?}");
+    let faulty = tended[0].clone();
+    let maker_faulty = faulty.clone();
+    let maker = Arc::new(
+        move |definition: &CapabilityDef, _: &car_config::Paths| -> Option<Box<dyn Code>> {
+            if definition.id == maker_faulty {
+                runtime::make_raised(Raised::new("RuntimeError"));
+                return None;
+            }
+            Some(Box::new(Tends))
+        },
+    );
+    let shared = runtime_on(&home, maker);
+    TENDED.store(0, Ordering::SeqCst);
+    let ticked = shared.enter(|runtime| runtime.tick(&NoView).map(|errands| errands.is_some()));
+    assert_eq!(
+        ticked.ok(),
+        Some(false),
+        "the tick goes on past {faulty}'s raising make"
+    );
+    assert_eq!(
+        TENDED.load(Ordering::SeqCst),
+        tended.len() - 1,
+        "every other tended capability was tended"
+    );
+    // The next tick asks the faulty make again (nothing is cached of a raise) and still tends the rest.
+    let again = shared.enter(|runtime| runtime.tick(&NoView).map(|errands| errands.is_some()));
+    assert_eq!(again.ok(), Some(false));
+    assert_eq!(TENDED.load(Ordering::SeqCst), 2 * (tended.len() - 1));
+    drop(shared);
+    let _ = std::fs::remove_dir_all(&home);
+}
+

@@ -5508,5 +5508,33 @@
    }
   },
   "summary": "M2b no longer queues its turn when setting the goal active did not leave it active; it stops and says so."
+ },
+ {
+  "id": "F16-tend-make-raises",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F16 - one tended capability whose make raises at P8 fails only its own tend; the tick goes on to the other capabilities, every tick (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advfixb",
+  "test": "AdvFixbDiff.test_the_audit_fixes_and_nothing_else",
+  "cases": {
+   "F16.tick1": {
+    "reference": "RAISED RuntimeError",
+    "rust": "DEFER"
+   },
+   "F16.tended1": {
+    "reference": "0",
+    "rust": "1"
+   },
+   "F16.tick2": {
+    "reference": "RAISED RuntimeError",
+    "rust": "DEFER"
+   },
+   "F16.tended2": {
+    "reference": "0",
+    "rust": "2"
+   }
+  },
+  "summary": "A run kind whose code cannot be made no longer stops every other capability's clean-up in that tick."
  }
 ]
