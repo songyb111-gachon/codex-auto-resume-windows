@@ -315,6 +315,43 @@
   "summary": "A pass of an M2b record whose probe saw a prerequisite false is refused; a pass it saw through and every fail are taken as v0.6.26 took them."
  },
  {
+  "id": "O1-expired-fails",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 41995f2b6: O1 - an adopted advanced compatibility document that has expired keeps its FAIL verdicts"
+  },
+  "family": "diffs_audit0",
+  "test": "O1Diff.test_an_expired_documents_fails_stand",
+  "cases": {
+   "expired alone / codex-cli 0.165.0-alpha.9": {
+    "reference": {
+     "ok": [
+      [
+       "m2",
+       "pass",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    },
+    "rust": {
+     "ok": [
+      [
+       "m2",
+       "pass",
+       "codex-cli 0.165.0-alpha.9"
+      ],
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "An expired advanced compatibility document's fail verdict for the engine in force still narrows; its pass lapses, as v0.6.26 let both lapse."
+ },
+ {
   "id": "O4-power-action-turned-off",
   "source": {
    "file": "AUDIT-v0628.md",
