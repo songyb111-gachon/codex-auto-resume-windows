@@ -175,8 +175,12 @@ fn run() {
         Some("serve") => std::process::exit(serve()),
         // Seat R0: the baseline's Rust side (src/bench/mod.rs).
         Some("bench") => std::process::exit(car_harness::bench::run(&arguments[1..])),
+        // The emulation ratchet (src/ratchet.rs): the counts against the baseline file, or the file rewritten.
+        Some("ratchet") => std::process::exit(car_harness::ratchet::run(&arguments[1..])),
         _ => {
-            eprintln!("usage: car-harness serve | bench tick|host|stats ...");
+            eprintln!(
+                "usage: car-harness serve | bench tick|host|stats ... | ratchet [--write-baseline --base COMMIT]"
+            );
             std::process::exit(2);
         }
     }
