@@ -12,7 +12,7 @@
 
 use std::ffi::OsString;
 use std::os::windows::process::CommandExt;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
@@ -154,14 +154,18 @@ pub struct SystemStarter;
 
 impl SystemStarter {
     /// Start without waiting: the child is the caller's (a watcher left running, a Codex server).
-    pub fn start(&self, spawn: &Spawn) -> Result<Child, SpawnError> {
+    pub fn start(&self, spawn: &Spawn) -> Result<std::process::Child, SpawnError> {
         self.start_guarded(spawn, false)
     }
 
     /// [`SystemStarter::start`] with the caller's own `cfg!(test)` given as `test`: where the real-engine guard is on
     /// (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`), this PC's Codex engine or app is refused as a program
     /// that is not there (`realengine`).
-    pub fn start_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
+    pub fn start_guarded(
+        &self,
+        spawn: &Spawn,
+        test: bool,
+    ) -> Result<std::process::Child, SpawnError> {
         let (program, rest) = spawn.argv.split_first().ok_or_else(|| {
             SpawnError::Os(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -287,13 +291,9 @@ impl SystemStarter {
             CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
         };
         use windows::Win32::System::Threading::{
-            CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList,
-            EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess, InitializeProcThreadAttributeList,
-            LPPROC_THREAD_ATTRIBUTE_LIST, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-            PROCESS_CREATION_FLAGS, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-            STARTUPINFOW, UpdateProcThreadAttribute,
+            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
         };
-        use windows::core::{PCWSTR, PWSTR, w};
+        use windows::core::w;
         if spawn.argv.is_empty() {
             return Err(SpawnError::Os(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -372,70 +372,18 @@ impl SystemStarter {
             close_streams(&streams);
             return Err(SpawnError::Os(os_refusal(&error)));
         }
-        // The attribute list: its size asked first (the call that asks fails by design), then made in a buffer of
-        // pointers (aligned as the list must be).
-        let mut size = 0usize;
-        // SAFETY: a size query; nothing is written but `size`.
-        let _ = unsafe { InitializeProcThreadAttributeList(None, 1, None, &mut size) };
-        let mut buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>()).max(1)];
-        let list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
-        // SAFETY: `buffer` holds at least `size` bytes and outlives the list, which is deleted below.
-        if let Err(error) =
-            unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size) }
-        {
-            close_streams(&streams);
-            return Err(SpawnError::Os(os_refusal(&error)));
-        }
-        // SAFETY: the handle array outlives the list (CreateProcessW reads it); its size is the array's.
-        let listed = unsafe {
-            UpdateProcThreadAttribute(
-                list,
-                0,
-                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
-                Some(streams.as_ptr().cast()),
-                std::mem::size_of_val(&streams),
-                None,
-                None,
-            )
-        };
-        let made = listed.and_then(|()| {
-            let startup = STARTUPINFOEXW {
-                StartupInfo: STARTUPINFOW {
-                    cb: std::mem::size_of::<STARTUPINFOEXW>() as u32,
-                    dwFlags: STARTF_USESTDHANDLES,
-                    hStdInput: streams[0],
-                    hStdOutput: streams[1],
-                    hStdError: streams[2],
-                    ..Default::default()
-                },
-                lpAttributeList: list,
-            };
-            let mut started = PROCESS_INFORMATION::default();
-            LAST_FLAGS.store(flags, Ordering::SeqCst);
-            // SAFETY: every buffer handed over lives across the call and is NUL-terminated (the environment block
-            // twice); `line` is writable, as CreateProcessW asks; `startup` is a STARTUPINFOEXW, as
-            // EXTENDED_STARTUPINFO_PRESENT says; `started` is written by the call.
-            unsafe {
-                CreateProcessW(
-                    PCWSTR::null(),
-                    Some(PWSTR(line.as_mut_ptr())),
-                    None,
-                    None,
-                    true,
-                    PROCESS_CREATION_FLAGS(flags),
-                    block.as_ref().map(|block| block.as_ptr().cast()),
-                    folder
-                        .as_ref()
-                        .map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
-                    (&raw const startup).cast(),
-                    &mut started,
-                )
-            }
-            .map(|()| started)
+        LAST_FLAGS.store(flags, Ordering::SeqCst);
+        // The one CreateProcessW of the listed starts (`create_listed`): the three NUL duplicates in
+        // STARTF_USESTDHANDLES and in the handle list, nothing else inherited.
+        let made = create_listed(Creation {
+            application: None,
+            line: &mut line,
+            flags,
+            environment: block.as_deref(),
+            folder: folder.as_deref(),
+            streams,
+            listed: &streams,
         });
-        // SAFETY: the list initialised above, deleted once; `buffer` is dropped after it.
-        unsafe { DeleteProcThreadAttributeList(list) };
-        drop(buffer);
         close_streams(&streams);
         let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
         // SAFETY: the thread handle CreateProcessW gave, closed once; the process handle is owned from here on.
@@ -580,5 +528,923 @@ impl Starter for SystemStarter {
             }
             std::thread::sleep(Duration::from_millis(10));
         }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ the listed start
+//
+// Seat spawnfix (AUDIT-v0628 :419, AUDIT-CLASSIFY-2 P6): every v0.6.26 `subprocess.Popen` on Windows (close_fds=True,
+// 3.14.10's default) hands its child a PROC_THREAD_ATTRIBUTE_HANDLE_LIST naming only the three standard streams, so no
+// other inheritable handle of the parent reaches it. std's `Command` inherits every inheritable handle
+// (`bInheritHandles` TRUE, no list), and its `Child` cannot be made from a handle, so the start below is std's own -
+// the program found where std finds it, the command line std writes, the streams std makes, `CREATE_UNICODE_
+// ENVIRONMENT` as std adds it - with the one difference: the handle list.
+
+/// A child [`SystemStarter::start_listed`] started: what std's `Child` gives its caller - the three ends of the
+/// pipes the request asked for (`stdin`, `stdout`, `stderr`, std's own pipe types made from the handles), the id, a
+/// wait with and without a time limit, `try_wait` and a kill of this child only.
+#[derive(Debug)]
+pub struct Child {
+    process: std::os::windows::io::OwnedHandle,
+    _thread: std::os::windows::io::OwnedHandle,
+    pid: u32,
+    /// The write end of the child's standard input, where the request piped it.
+    pub stdin: Option<std::process::ChildStdin>,
+    /// The read end of the child's standard output, where the request piped it.
+    pub stdout: Option<std::process::ChildStdout>,
+    /// The read end of the child's standard error, where the request piped it.
+    pub stderr: Option<std::process::ChildStderr>,
+}
+
+impl Child {
+    fn raw(&self) -> windows::Win32::Foundation::HANDLE {
+        use std::os::windows::io::AsRawHandle;
+        windows::Win32::Foundation::HANDLE(self.process.as_raw_handle())
+    }
+
+    /// `Child::id`: the process id.
+    pub fn id(&self) -> u32 {
+        self.pid
+    }
+
+    fn status(&self) -> std::io::Result<std::process::ExitStatus> {
+        use std::os::windows::process::ExitStatusExt;
+        let mut code = 0u32;
+        // SAFETY: the process handle this value owns; `code` is written by the call.
+        unsafe { windows::Win32::System::Threading::GetExitCodeProcess(self.raw(), &mut code) }
+            .map_err(|error| os_refusal(&error))?;
+        Ok(std::process::ExitStatus::from_raw(code))
+    }
+
+    /// `Child::try_wait`: the exit status once it has ended, None while it runs.
+    pub fn try_wait(&mut self) -> std::io::Result<Option<std::process::ExitStatus>> {
+        self.wait_timeout(Duration::ZERO)
+    }
+
+    /// The exit status once it has ended within `limit`, None if it still runs then (`Popen.wait(timeout)` without
+    /// the raise). Standard input is left as it is.
+    pub fn wait_timeout(
+        &mut self,
+        limit: Duration,
+    ) -> std::io::Result<Option<std::process::ExitStatus>> {
+        use windows::Win32::Foundation::{WAIT_OBJECT_0, WAIT_TIMEOUT};
+        // A limit past u32::MAX - 1 milliseconds is as long as Windows can wait short of INFINITE.
+        let millis = u32::try_from(limit.as_millis()).unwrap_or(u32::MAX - 1);
+        // SAFETY: the process handle this value owns.
+        let answer =
+            unsafe { windows::Win32::System::Threading::WaitForSingleObject(self.raw(), millis) };
+        if answer == WAIT_OBJECT_0 {
+            return self.status().map(Some);
+        }
+        if answer == WAIT_TIMEOUT {
+            return Ok(None);
+        }
+        Err(std::io::Error::last_os_error())
+    }
+
+    /// `Child::wait`: standard input closed first (as std closes it, so a child reading it to its end can end),
+    /// then the exit status once it has ended.
+    pub fn wait(&mut self) -> std::io::Result<std::process::ExitStatus> {
+        use windows::Win32::Foundation::WAIT_OBJECT_0;
+        drop(self.stdin.take());
+        // SAFETY: the process handle this value owns.
+        let answer = unsafe {
+            windows::Win32::System::Threading::WaitForSingleObject(
+                self.raw(),
+                windows::Win32::System::Threading::INFINITE,
+            )
+        };
+        if answer != WAIT_OBJECT_0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        self.status()
+    }
+
+    /// `Child::kill`: TerminateProcess with exit code 1; a child already ended (Windows answers access denied then)
+    /// is not an error, as std has it.
+    pub fn kill(&mut self) -> std::io::Result<()> {
+        // SAFETY: the process handle this value owns.
+        let ended = unsafe { windows::Win32::System::Threading::TerminateProcess(self.raw(), 1) };
+        match ended {
+            Ok(()) => Ok(()),
+            Err(error) => {
+                let refused = os_refusal(&error);
+                if refused.raw_os_error() != Some(5) || self.try_wait().is_err() {
+                    return Err(refused);
+                }
+                Ok(())
+            }
+        }
+    }
+
+    /// `Child::wait_with_output`: standard input closed, standard output and error read to their ends (together,
+    /// where both are piped), then the exit status.
+    pub fn wait_with_output(mut self) -> std::io::Result<std::process::Output> {
+        use std::io::Read;
+        drop(self.stdin.take());
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        match (self.stdout.take(), self.stderr.take()) {
+            (None, None) => {}
+            (Some(mut out), None) => {
+                out.read_to_end(&mut stdout)?;
+            }
+            (None, Some(mut err)) => {
+                err.read_to_end(&mut stderr)?;
+            }
+            (Some(mut out), Some(mut err)) => {
+                let errors = std::thread::spawn(move || {
+                    let mut read = Vec::new();
+                    err.read_to_end(&mut read).map(|_| read)
+                });
+                let printed = out.read_to_end(&mut stdout);
+                stderr = errors.join().map_err(|_| {
+                    std::io::Error::other("the reader of standard error panicked")
+                })??;
+                printed?;
+            }
+        }
+        let status = self.wait()?;
+        Ok(std::process::Output {
+            status,
+            stdout,
+            stderr,
+        })
+    }
+}
+
+impl std::os::windows::io::AsRawHandle for Child {
+    fn as_raw_handle(&self) -> std::os::windows::io::RawHandle {
+        self.process.as_raw_handle()
+    }
+}
+
+/// std's refusal of a NUL in what it hands Windows (`ensure_no_nuls`).
+fn no_nuls(text: &std::ffi::OsStr) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    if text.encode_wide().any(|unit| unit == 0) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "nul byte found in provided data",
+        ));
+    }
+    Ok(())
+}
+
+/// std's `fill_utf16_buf`: a call that writes a wide string into the buffer it is handed and answers its length,
+/// asked again with a larger buffer while the answer does not fit; the string without its NUL.
+fn fill_wide(mut call: impl FnMut(&mut [u16]) -> u32) -> std::io::Result<Vec<u16>> {
+    use windows::Win32::Foundation::{GetLastError, SetLastError, WIN32_ERROR};
+    let mut size = 512usize;
+    loop {
+        let mut buffer = vec![0u16; size];
+        // SAFETY: only this thread's last error is set.
+        unsafe { SetLastError(WIN32_ERROR(0)) };
+        let written = call(&mut buffer) as usize;
+        if written == 0 {
+            // SAFETY: only this thread's last error is read.
+            let last = unsafe { GetLastError() };
+            if last.0 != 0 {
+                return Err(std::io::Error::from_raw_os_error(last.0 as i32));
+            }
+            return Ok(Vec::new());
+        }
+        if written >= size {
+            // Too small: the answer is the size it needs (with its NUL), or the buffer was filled to its end.
+            size = if written == size {
+                size.saturating_mul(2)
+            } else {
+                written
+            };
+            continue;
+        }
+        buffer.truncate(written);
+        return Ok(buffer);
+    }
+}
+
+/// `GetFullPathNameW` of a NUL-ended wide path, without its NUL.
+fn full_path(path: &[u16]) -> std::io::Result<Vec<u16>> {
+    // SAFETY: `path` is NUL-terminated and lives across the call; the buffer is the call's to fill.
+    fill_wide(|buffer| unsafe {
+        windows::Win32::Storage::FileSystem::GetFullPathNameW(
+            windows::core::PCWSTR(path.as_ptr()),
+            Some(buffer),
+            None,
+        )
+    })
+}
+
+fn system_folder() -> std::io::Result<Vec<u16>> {
+    // SAFETY: the buffer is the call's to fill.
+    fill_wide(|buffer| unsafe {
+        windows::Win32::System::SystemInformation::GetSystemDirectoryW(Some(buffer))
+    })
+}
+
+fn windows_folder() -> std::io::Result<Vec<u16>> {
+    // SAFETY: the buffer is the call's to fill.
+    fill_wide(|buffer| unsafe {
+        windows::Win32::System::SystemInformation::GetWindowsDirectoryW(Some(buffer))
+    })
+}
+
+const SEP: u16 = b'\\' as u16;
+const ALT_SEP: u16 = b'/' as u16;
+const COLON: u16 = b':' as u16;
+const QUERY: u16 = b'?' as u16;
+const VERBATIM: [u16; 4] = [SEP, SEP, QUERY, SEP];
+const NT_PREFIX: [u16; 4] = [SEP, QUERY, QUERY, SEP];
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().collect()
+}
+
+/// std's `get_long_path(path, false)`: an absolute path short of 248 units as it is, anything else made absolute
+/// (`GetFullPathNameW`) and given the verbatim prefix only where it is that long. `path` ends with its NUL.
+fn long_path(path: Vec<u16>) -> std::io::Result<Vec<u16>> {
+    const LEGACY_MAX_PATH: usize = 248;
+    const DOT: u16 = b'.' as u16;
+    if path.starts_with(&VERBATIM) || path.starts_with(&NT_PREFIX) || path == [0] {
+        return Ok(path);
+    }
+    if path.len() < LEGACY_MAX_PATH {
+        match path.as_slice() {
+            [drive, COLON, 0] | [drive, COLON, SEP | ALT_SEP, ..]
+                if *drive != SEP && *drive != ALT_SEP =>
+            {
+                return Ok(path);
+            }
+            [SEP | ALT_SEP, SEP | ALT_SEP, ..] => return Ok(path),
+            _ => {}
+        }
+    }
+    let absolute = full_path(&path)?;
+    let mut made = Vec::with_capacity(absolute.len() + 9);
+    let mut rest: &[u16] = &absolute;
+    if absolute.len() + 1 >= LEGACY_MAX_PATH {
+        let unc = wide(r"\\?\UNC\");
+        let prefix: &[u16] = match absolute.as_slice() {
+            [_, COLON, SEP, ..] => &VERBATIM,
+            [SEP, SEP, DOT, SEP, ..] => {
+                rest = &absolute[4..];
+                &VERBATIM
+            }
+            [SEP, SEP, QUERY, SEP, ..] | [SEP, QUERY, QUERY, SEP, ..] => &[],
+            [SEP, SEP, ..] => {
+                rest = &absolute[2..];
+                &unc
+            }
+            _ => &[],
+        };
+        made.extend_from_slice(prefix);
+    }
+    made.extend_from_slice(rest);
+    made.push(0);
+    Ok(made)
+}
+
+/// std's `to_user_path`: a path as the NUL-ended wide string a program is started by - a short verbatim path without
+/// its prefix where that names the same file, else [`long_path`].
+fn user_path(path: &std::ffi::OsStr) -> std::io::Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut path: Vec<u16> = path.encode_wide().collect();
+    if path.contains(&0) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "strings passed to WinAPI cannot contain NULs",
+        ));
+    }
+    path.push(0);
+    if path.len() > 260 {
+        return Ok(path);
+    }
+    let (u, n, c) = (u16::from(b'U'), u16::from(b'N'), u16::from(b'C'));
+    match path.as_slice() {
+        [SEP, SEP, QUERY, SEP, _, COLON, SEP, ..] => {
+            let full = full_path(&path[4..])?;
+            if full == path[4..path.len() - 1] {
+                let mut plain = full;
+                plain.push(0);
+                return Ok(plain);
+            }
+            Ok(path)
+        }
+        [SEP, SEP, QUERY, SEP, first, second, third, SEP, ..]
+            if (*first, *second, *third) == (u, n, c) =>
+        {
+            path[6] = SEP;
+            let full = full_path(&path[6..])?;
+            if full == path[6..path.len() - 1] {
+                let mut plain = full;
+                plain.push(0);
+                return Ok(plain);
+            }
+            path[6] = c;
+            Ok(path)
+        }
+        _ => long_path(path),
+    }
+}
+
+/// std's `program_exists`: the path as [`user_path`] writes it, where Windows has attributes for it.
+fn program_exists(path: &std::path::Path) -> Option<Vec<u16>> {
+    use windows::Win32::Storage::FileSystem::{GetFileAttributesW, INVALID_FILE_ATTRIBUTES};
+    let path = user_path(path.as_os_str()).ok()?;
+    // SAFETY: a NUL-terminated path that lives across the call.
+    let attributes = unsafe { GetFileAttributesW(windows::core::PCWSTR(path.as_ptr())) };
+    (attributes != INVALID_FILE_ATTRIBUTES).then_some(path)
+}
+
+/// std's `resolve_exe`: the program a start names, found as std finds it - a path (with a separator) as it is, `.exe`
+/// tried first where it has none; a bare name searched for in the child's PATH (where the request gives an
+/// environment of its own), this program's folder, the system folders and this process's PATH, `.exe` added where
+/// the name has no extension. The answer ends with its NUL.
+fn resolve_program(
+    program: &std::ffi::OsStr,
+    child_paths: Option<&std::ffi::OsStr>,
+) -> std::io::Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStringExt;
+    let bytes = program.as_encoded_bytes();
+    let verbatim = bytes.starts_with(br"\\?\");
+    let trailing = bytes
+        .last()
+        .is_some_and(|last| *last == b'\\' || (!verbatim && *last == b'/'));
+    if bytes.is_empty() || trailing {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "program path has no file name",
+        ));
+    }
+    let has_exe_suffix = bytes.len() >= 4 && bytes[bytes.len() - 4..].eq_ignore_ascii_case(b".exe");
+    if bytes.iter().any(|byte| *byte == b'\\' || *byte == b'/') {
+        if has_exe_suffix {
+            return user_path(program);
+        }
+        let mut with_exe = program.to_os_string();
+        with_exe.push(".exe");
+        if let Some(found) = program_exists(std::path::Path::new(&with_exe)) {
+            return Ok(found);
+        }
+        let mut path = std::path::PathBuf::from(with_exe);
+        path.set_extension("");
+        return user_path(path.as_os_str());
+    }
+    no_nuls(program)?;
+    let has_extension = bytes.contains(&b'.');
+    let exists = |mut folder: std::path::PathBuf| {
+        folder.push(program);
+        if !has_extension {
+            folder.set_extension("exe");
+        }
+        program_exists(&folder)
+    };
+    let usable = |paths: &std::ffi::OsStr| {
+        std::env::split_paths(paths)
+            .filter(|path| !path.as_os_str().is_empty())
+            .collect::<Vec<_>>()
+    };
+    // 1. The child's PATH.
+    if let Some(paths) = child_paths {
+        for folder in usable(paths) {
+            if let Some(found) = exists(folder) {
+                return Ok(found);
+            }
+        }
+    }
+    // 2. This program's folder.
+    if let Ok(mut own) = std::env::current_exe() {
+        own.pop();
+        if let Some(found) = exists(own) {
+            return Ok(found);
+        }
+    }
+    // 3, 4. The system folders.
+    for folder in [system_folder(), windows_folder()].into_iter().flatten() {
+        if let Some(found) = exists(std::ffi::OsString::from_wide(&folder).into()) {
+            return Ok(found);
+        }
+    }
+    // 5. This process's PATH.
+    if let Some(paths) = std::env::var_os("PATH") {
+        for folder in usable(&paths) {
+            if let Some(found) = exists(folder) {
+                return Ok(found);
+            }
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "program not found",
+    ))
+}
+
+/// Whether a NUL-ended wide path ends in `.bat` or `.cmd` (any case), as std asks before it hands a script to
+/// cmd.exe.
+fn is_script(program: &[u16]) -> std::io::Result<bool> {
+    let bare = &program[..program.len().saturating_sub(1)];
+    let named = if bare.starts_with(&VERBATIM) || bare.starts_with(&NT_PREFIX) {
+        bare.to_vec()
+    } else {
+        full_path(program)?
+    };
+    let Some(tail) = named.len().checked_sub(4).map(|start| &named[start..]) else {
+        return Ok(false);
+    };
+    let lower: Vec<u16> = tail
+        .iter()
+        .map(|unit| {
+            if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) {
+                unit + 32
+            } else {
+                *unit
+            }
+        })
+        .collect();
+    Ok(lower == wide(".bat") || lower == wide(".cmd"))
+}
+
+/// The application name and command line std hands `CreateProcessW` for `argv`: the program as [`resolve_program`]
+/// finds it, and `"argv[0]"` then the argument tail `list2cmdline` writes (one raw argument, as the start always
+/// passed it); for a `.bat`/`.cmd` script, cmd.exe and `cmd.exe /e:ON /v:OFF /d /c ""script" tail"`. Both end with
+/// their NUL.
+fn program_and_line(
+    argv: &[String],
+    child_paths: Option<&std::ffi::OsStr>,
+) -> std::io::Result<(Vec<u16>, Vec<u16>)> {
+    const QUOTE: u16 = b'"' as u16;
+    let (program, rest) = argv
+        .split_first()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no program"))?;
+    let resolved = resolve_program(std::ffi::OsStr::new(program), child_paths)?;
+    let tail = (!rest.is_empty()).then(|| list2cmdline(rest));
+    if is_script(&resolved)? {
+        let mut cmd = system_folder()?;
+        cmd.extend(wide("\\cmd.exe"));
+        cmd.push(0);
+        let script = &resolved[..resolved.len() - 1];
+        if script.contains(&QUOTE) || script.last() == Some(&SEP) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "Windows file names may not contain `\"` or end with `\\`",
+            ));
+        }
+        let mut line = wide("cmd.exe /e:ON /v:OFF /d /c \"\"");
+        line.extend_from_slice(script);
+        line.push(QUOTE);
+        if let Some(tail) = &tail {
+            no_nuls(std::ffi::OsStr::new(tail))?;
+            line.push(u16::from(b' '));
+            line.extend(wide(tail));
+        }
+        line.push(QUOTE);
+        line.push(0);
+        return Ok((cmd, line));
+    }
+    no_nuls(std::ffi::OsStr::new(program))?;
+    let mut line = vec![QUOTE];
+    line.extend(wide(program));
+    line.push(QUOTE);
+    if let Some(tail) = &tail {
+        no_nuls(std::ffi::OsStr::new(tail))?;
+        line.push(u16::from(b' '));
+        line.extend(wide(tail));
+    }
+    line.push(0);
+    Ok((resolved, line))
+}
+
+/// std's `make_dirp`: the working folder as a NUL-ended wide string, a verbatim prefix taken off where the folder is
+/// the same without it (a process's current folder takes no verbatim path).
+fn working_folder(cwd: &std::path::Path) -> std::io::Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStrExt;
+    no_nuls(cwd.as_os_str())?;
+    let mut folder: Vec<u16> = cwd.as_os_str().encode_wide().chain([0]).collect();
+    let exact = |path: &[u16]| full_path(path).is_ok_and(|full| full == path[..path.len() - 1]);
+    if folder.starts_with(&wide(r"\\?\UNC")) {
+        let start = r"\\?\UN".len();
+        folder[start] = SEP;
+        if exact(&folder[start..]) {
+            return Ok(folder[start..].to_vec());
+        }
+        folder[start] = u16::from(b'C');
+        return Ok(folder);
+    }
+    if folder.starts_with(&VERBATIM) && exact(&folder[4..]) {
+        return Ok(folder[4..].to_vec());
+    }
+    Ok(folder)
+}
+
+/// A pipe for one standard stream, as std makes it: this process's end a named pipe opened for overlapped I/O (what
+/// std's `ChildStdin`/`ChildStdout`/`ChildStderr` read and write with), 64 KiB each way, one instance, no remote
+/// client; the child's end opened on it for synchronous I/O, inheritable. Answers (ours, theirs).
+fn stream_pipe(
+    ours_readable: bool,
+) -> std::io::Result<(
+    std::os::windows::io::OwnedHandle,
+    std::os::windows::io::OwnedHandle,
+)> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, GENERIC_READ, GENERIC_WRITE, GetLastError,
+    };
+    use windows::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAG_FIRST_PIPE_INSTANCE, FILE_FLAG_OVERLAPPED,
+        FILE_FLAGS_AND_ATTRIBUTES, FILE_READ_ATTRIBUTES, FILE_SHARE_MODE, OPEN_EXISTING,
+        PIPE_ACCESS_INBOUND, PIPE_ACCESS_OUTBOUND,
+    };
+    use windows::Win32::System::Pipes::{
+        CreateNamedPipeW, PIPE_READMODE_BYTE, PIPE_REJECT_REMOTE_CLIENTS, PIPE_TYPE_BYTE, PIPE_WAIT,
+    };
+    const CAPACITY: u32 = 64 * 1024;
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let random = crate::random::token_hex(8).unwrap_or_default();
+        let mut name = wide(&format!(
+            r"\\.\pipe\car-spawn.{}.{}.{random}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ));
+        name.push(0);
+        let direction = if ours_readable {
+            PIPE_ACCESS_INBOUND
+        } else {
+            PIPE_ACCESS_OUTBOUND
+        };
+        // SAFETY: a NUL-terminated name that lives across the call; the handle is owned below.
+        let ours = unsafe {
+            CreateNamedPipeW(
+                windows::core::PCWSTR(name.as_ptr()),
+                direction | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
+                PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+                1,
+                CAPACITY,
+                CAPACITY,
+                0,
+                None,
+            )
+        };
+        if ours.is_invalid() {
+            // SAFETY: only this thread's last error is read.
+            let last = unsafe { GetLastError() };
+            if last == ERROR_ACCESS_DENIED && tries < 10 {
+                continue;
+            }
+            return Err(std::io::Error::from_raw_os_error(last.0 as i32));
+        }
+        // SAFETY: the handle CreateNamedPipeW just made, owned once.
+        let ours = unsafe { OwnedHandle::from_raw_handle(ours.0) };
+        let inheritable = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: std::ptr::null_mut(),
+            bInheritHandle: true.into(),
+        };
+        let access = if ours_readable {
+            GENERIC_WRITE.0 | FILE_READ_ATTRIBUTES.0
+        } else {
+            GENERIC_READ.0
+        };
+        // SAFETY: the pipe's NUL-terminated name and attributes that live across the call; the handle is owned below.
+        let theirs = unsafe {
+            CreateFileW(
+                windows::core::PCWSTR(name.as_ptr()),
+                access,
+                FILE_SHARE_MODE(0),
+                Some(&inheritable),
+                OPEN_EXISTING,
+                FILE_FLAGS_AND_ATTRIBUTES(0),
+                None,
+            )
+        }
+        .map_err(|error| os_refusal(&error))?;
+        // SAFETY: the handle CreateFileW just opened, owned once.
+        let theirs = unsafe { OwnedHandle::from_raw_handle(theirs.0) };
+        return Ok((ours, theirs));
+    }
+}
+
+/// NUL opened for a child's stream as std opens it: for reading (standard input) or writing (the others), shared,
+/// inheritable.
+fn stream_null(input: bool) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+    use windows::Win32::Security::SECURITY_ATTRIBUTES;
+    use windows::Win32::Storage::FileSystem::{
+        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+        FILE_SHARE_WRITE, OPEN_EXISTING,
+    };
+    let inheritable = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: std::ptr::null_mut(),
+        bInheritHandle: true.into(),
+    };
+    let access = if input {
+        GENERIC_READ.0
+    } else {
+        GENERIC_WRITE.0
+    };
+    // SAFETY: a NUL-terminated name and attributes that live across the call; the handle is owned below.
+    let nul = unsafe {
+        CreateFileW(
+            windows::core::w!(r"\\.\NUL"),
+            access,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            Some(&inheritable),
+            OPEN_EXISTING,
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            None,
+        )
+    }
+    .map_err(|error| {
+        let refused = os_refusal(&error);
+        std::io::Error::new(
+            refused.kind(),
+            format!("failed to open NUL device for a child's stream: {refused}"),
+        )
+    })?;
+    // SAFETY: the handle CreateFileW just opened, owned once.
+    Ok(unsafe { OwnedHandle::from_raw_handle(nul.0) })
+}
+
+/// This process's own standard stream handed to a child as std hands it: an inheritable duplicate, or no handle
+/// where this process has none.
+fn stream_inherited(
+    which: windows::Win32::System::Console::STD_HANDLE,
+) -> std::io::Result<Option<std::os::windows::io::OwnedHandle>> {
+    use std::os::windows::io::{FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+    // SAFETY: GetStdHandle only reads this process's standard handle.
+    let Ok(own) = (unsafe { windows::Win32::System::Console::GetStdHandle(which) }) else {
+        return Ok(None);
+    };
+    if own.0.is_null() {
+        return Ok(None);
+    }
+    let mut copy = HANDLE::default();
+    // SAFETY: this process's own handle duplicated into this process; the copy is owned below.
+    unsafe {
+        DuplicateHandle(
+            GetCurrentProcess(),
+            own,
+            GetCurrentProcess(),
+            &mut copy,
+            0,
+            true,
+            DUPLICATE_SAME_ACCESS,
+        )
+    }
+    .map_err(|error| os_refusal(&error))?;
+    // SAFETY: the duplicate just made, owned once.
+    Ok(Some(unsafe { OwnedHandle::from_raw_handle(copy.0) }))
+}
+
+/// `Popen._filter_handle_list`: no empty slot, no handle twice, and no console pseudo-handle (its low two bits set
+/// and a character device), which a handle list refuses.
+fn listed_handles(
+    handles: &[windows::Win32::Foundation::HANDLE],
+) -> Vec<windows::Win32::Foundation::HANDLE> {
+    use windows::Win32::Storage::FileSystem::{FILE_TYPE_CHAR, GetFileType};
+    let mut listed: Vec<windows::Win32::Foundation::HANDLE> = Vec::new();
+    for handle in handles {
+        if handle.0.is_null() || listed.contains(handle) {
+            continue;
+        }
+        // SAFETY: GetFileType only asks the type of a handle this process holds.
+        let console =
+            handle.0 as usize & 0x3 == 0x3 && unsafe { GetFileType(*handle) } == FILE_TYPE_CHAR;
+        if !console {
+            listed.push(*handle);
+        }
+    }
+    listed
+}
+
+/// One `CreateProcessW`: with `listed` an attribute list holding `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of exactly those
+/// handles and `bInheritHandles` TRUE; with `listed` empty no list and `bInheritHandles` FALSE, as `Popen` with
+/// close_fds=True starts a child it hands no stream. `streams` go to STARTF_USESTDHANDLES where any is set.
+struct Creation<'a> {
+    application: Option<&'a [u16]>,
+    line: &'a mut [u16],
+    flags: u32,
+    environment: Option<&'a [u16]>,
+    folder: Option<&'a [u16]>,
+    streams: [windows::Win32::Foundation::HANDLE; 3],
+    listed: &'a [windows::Win32::Foundation::HANDLE],
+}
+
+fn create_listed(
+    creation: Creation<'_>,
+) -> windows::core::Result<windows::Win32::System::Threading::PROCESS_INFORMATION> {
+    use windows::Win32::System::Threading::{
+        CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
+        InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST,
+        PROC_THREAD_ATTRIBUTE_HANDLE_LIST, PROCESS_CREATION_FLAGS, PROCESS_INFORMATION,
+        STARTF_USESTDHANDLES, STARTUPINFOEXW, STARTUPINFOW, UpdateProcThreadAttribute,
+    };
+    use windows::core::{PCWSTR, PWSTR};
+    let Creation {
+        application,
+        line,
+        mut flags,
+        environment,
+        folder,
+        streams,
+        listed,
+    } = creation;
+    let mut startup = STARTUPINFOEXW {
+        StartupInfo: STARTUPINFOW {
+            cb: std::mem::size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    if streams.iter().any(|each| !each.0.is_null()) {
+        startup.StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput = streams[0];
+        startup.StartupInfo.hStdOutput = streams[1];
+        startup.StartupInfo.hStdError = streams[2];
+    }
+    // The attribute list: its size asked first (the call that asks fails by design), then made in a buffer of
+    // pointers (aligned as the list must be).
+    let mut buffer: Vec<usize> = Vec::new();
+    let mut list = LPPROC_THREAD_ATTRIBUTE_LIST(std::ptr::null_mut());
+    if !listed.is_empty() {
+        let mut size = 0usize;
+        // SAFETY: a size query; nothing is written but `size`.
+        let _ = unsafe { InitializeProcThreadAttributeList(None, 1, None, &mut size) };
+        buffer = vec![0usize; size.div_ceil(std::mem::size_of::<usize>()).max(1)];
+        list = LPPROC_THREAD_ATTRIBUTE_LIST(buffer.as_mut_ptr().cast());
+        // SAFETY: `buffer` holds at least `size` bytes and outlives the list, which is deleted below.
+        unsafe { InitializeProcThreadAttributeList(Some(list), 1, None, &mut size) }?;
+        // SAFETY: the handle array outlives the list (CreateProcessW reads it); its size is the array's.
+        let updated = unsafe {
+            UpdateProcThreadAttribute(
+                list,
+                0,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+                Some(listed.as_ptr().cast()),
+                std::mem::size_of_val(listed),
+                None,
+                None,
+            )
+        };
+        if let Err(error) = updated {
+            // SAFETY: the list initialised above, deleted once.
+            unsafe { DeleteProcThreadAttributeList(list) };
+            return Err(error);
+        }
+        startup.StartupInfo.cb = std::mem::size_of::<STARTUPINFOEXW>() as u32;
+        startup.lpAttributeList = list;
+        flags |= EXTENDED_STARTUPINFO_PRESENT.0;
+    }
+    let mut started = PROCESS_INFORMATION::default();
+    // SAFETY: every buffer handed over lives across the call and is NUL-terminated (the environment block twice);
+    // `line` is writable, as CreateProcessW asks; `startup` is a STARTUPINFOEXW where EXTENDED_STARTUPINFO_PRESENT
+    // says so and its leading STARTUPINFOW otherwise (its cb says which); `started` is written by the call.
+    let made = unsafe {
+        CreateProcessW(
+            application.map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr())),
+            Some(PWSTR(line.as_mut_ptr())),
+            None,
+            None,
+            !listed.is_empty(),
+            PROCESS_CREATION_FLAGS(flags),
+            environment.map(|block| block.as_ptr().cast()),
+            folder.map_or(PCWSTR::null(), |folder| PCWSTR(folder.as_ptr())),
+            (&raw const startup).cast(),
+            &mut started,
+        )
+    };
+    if !listed.is_empty() {
+        // SAFETY: the list initialised above, deleted once; `buffer` is dropped after it.
+        unsafe { DeleteProcThreadAttributeList(list) };
+    }
+    drop(buffer);
+    made.map(|()| started)
+}
+
+impl SystemStarter {
+    /// [`SystemStarter::start_listed_guarded`] with the real-engine guard of this crate's own tests and
+    /// `CAR_NO_REAL_ENGINE` only.
+    pub fn start_listed(&self, spawn: &Spawn) -> Result<Child, SpawnError> {
+        self.start_listed_guarded(spawn, false)
+    }
+
+    /// Start `spawn` and hand back its [`Child`]: `subprocess.Popen(argv, ..., close_fds=True)` with its streams
+    /// (NUL, this process's own, or a pipe the caller reads or writes), started as std's `Command` starts it (the
+    /// program found as std finds it, `"argv[0]"` then the `list2cmdline` tail, the request's environment block,
+    /// working folder and flags - always with `CREATE_NO_WINDOW`, and `CREATE_UNICODE_ENVIRONMENT` as std adds it),
+    /// with the reference's one difference: `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names the child's stream handles and
+    /// nothing else, so no other inheritable handle of this process reaches it (with no stream handed at all,
+    /// nothing is inherited). The child's ends are closed here once it is started, so ours sees a stream's end when
+    /// the child closes its. Where the real-engine guard is on (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`),
+    /// this PC's Codex engine or app is refused as a program that is not there.
+    pub fn start_listed_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
+        use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Console::{
+            STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
+        };
+        use windows::Win32::System::Threading::CREATE_UNICODE_ENVIRONMENT;
+        if spawn.argv.is_empty() {
+            return Err(SpawnError::Os(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "no program",
+            )));
+        }
+        let on = test || cfg!(test) || crate::realengine::switched();
+        if crate::realengine::start_refused(on, &spawn.argv) {
+            return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
+        }
+        // The child's PATH is searched first only where the request gives an environment of its own (std's
+        // `env_clear` marks the PATH changed); the name is found whatever its case, the last of it kept.
+        let child_paths = spawn.env.as_ref().and_then(|env| {
+            env.iter()
+                .rev()
+                .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+                .map(|(_, value)| value.clone())
+        });
+        let (application, mut line) =
+            program_and_line(&spawn.argv, child_paths.as_deref()).map_err(SpawnError::Os)?;
+        let block = match &spawn.env {
+            Some(env) => {
+                for (name, value) in env {
+                    no_nuls(name).map_err(SpawnError::Os)?;
+                    no_nuls(value).map_err(SpawnError::Os)?;
+                }
+                Some(environment_block(env))
+            }
+            None => None,
+        };
+        let folder = spawn
+            .cwd
+            .as_deref()
+            .map(working_folder)
+            .transpose()
+            .map_err(SpawnError::Os)?;
+        // The three streams: the child's end of each (kept here until the start, then closed) and ours of a pipe.
+        let mut theirs: Vec<Option<OwnedHandle>> = Vec::with_capacity(3);
+        let mut ours: [Option<OwnedHandle>; 3] = [None, None, None];
+        for (slot, (stream, which)) in [
+            (spawn.stdin, STD_INPUT_HANDLE),
+            (spawn.stdout, STD_OUTPUT_HANDLE),
+            (spawn.stderr, STD_ERROR_HANDLE),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let input = slot == 0;
+            let made = match stream {
+                Stream::Null => stream_null(input).map(Some),
+                Stream::Inherit => stream_inherited(which),
+                Stream::Piped => stream_pipe(!input).map(|(mine, child)| {
+                    ours[slot] = Some(mine);
+                    Some(child)
+                }),
+            };
+            theirs.push(made.map_err(SpawnError::Os)?);
+        }
+        let streams: [HANDLE; 3] = std::array::from_fn(|slot| {
+            theirs[slot]
+                .as_ref()
+                .map_or(HANDLE(std::ptr::null_mut()), |handle| {
+                    HANDLE(handle.as_raw_handle())
+                })
+        });
+        let listed = listed_handles(&streams);
+        let flags = spawn.flags();
+        LAST_FLAGS.store(flags, Ordering::SeqCst);
+        let made = create_listed(Creation {
+            application: Some(&application),
+            line: &mut line,
+            flags: flags | CREATE_UNICODE_ENVIRONMENT.0,
+            environment: block.as_deref(),
+            folder: folder.as_deref(),
+            streams,
+            listed: &listed,
+        });
+        // The child's ends are its own now (or nobody's): closed here, so ours sees the end when the child closes its.
+        drop(theirs);
+        let started = made.map_err(|error| SpawnError::Os(os_refusal(&error)))?;
+        // SAFETY: the two handles CreateProcessW gave, each owned once from here on.
+        let (process, thread) = unsafe {
+            (
+                OwnedHandle::from_raw_handle(started.hProcess.0),
+                OwnedHandle::from_raw_handle(started.hThread.0),
+            )
+        };
+        let [stdin, stdout, stderr] = ours;
+        Ok(Child {
+            process,
+            _thread: thread,
+            pid: started.dwProcessId,
+            stdin: stdin.map(std::process::ChildStdin::from),
+            stdout: stdout.map(std::process::ChildStdout::from),
+            stderr: stderr.map(std::process::ChildStderr::from),
+        })
     }
 }
