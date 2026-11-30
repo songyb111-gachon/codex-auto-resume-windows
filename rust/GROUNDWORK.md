@@ -9410,3 +9410,301 @@ check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc
 **M-b (check_rebuild's mutant)**: a dangling commit off `e683dfb58` whose car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT`
 to the build's time and hook.rs prints it behind an env check: rc=1, `DIFFERENT codex-auto-resume-hook.exe`, every other
 advanced and standard program the same. Every check of the seat has run; nothing is left.
+## Seat gate2ci: gate check 2 on CI, and the tag tests the workflow and build text keep unedited (branch `car-v0627-gate2ci`, 2026-11-29)
+
+Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (owner 2026-11-29).
+Nothing pushed; no GitHub Actions run (the main session pushes and watches CI after Integration 15).
+
+### The Rust-core lanes (rust.yml)
+
+No lane of test.yml ran anything with CODEX_AR_CORE=rust (TEST-EDITS "Lanes"). rust.yml gains three jobs, each with the
+public-repository guard (test_private_release):
+
+| job | what | expected time |
+|---|---|---|
+| `rust-build` | both workspaces `. tools/rustflags.sh release && cargo build --release --locked`, and `-p car-adv --example advserve`; the `.exe`/`.dll` of both `target/release` and advserve kept as the artifact `rust-release-build` | about 25 min cold (12 min here, this PC) |
+| `rust-core` (16 jobs) | edition standard and advanced, parts 1-8: the WHOLE standard suite (tests/) on the Rust build, `tests/rustdiff/rust_lanes.py --lane E --part K/8 --must-run tests/test_hook_launcher.py`; outcomes and seconds kept as `rust-outcomes-E-K` | 40-46 min a part (8636 s and 10062 s of Python seconds in 8 parts = 1080 s and 1258 s, times the 2.2 measured here) |
+| `rust-proxy` | the advanced half (P7 Q3 (c), the files left after D8): every GREEN file of advproxy/ledger.py on both lanes on the bundled 3.14.10 (`--proxy --reference-python bundled --report`), then test_advanced_page_standard with `--must-run` (its real-launcher check reads `rust/target/release/codex-auto-resume-mcp.exe`); the report kept as `rust-proxy-report` | about 30 min (102 files, 507 s a lane on Python) |
+
+`tests/rustdiff/rust_lanes.py` runs scripts/test_parts.py's own functions (deal, workers, annotations, outcomes, seconds) on a
+private copy of the module whose lane table is tests/ alone (the advanced lane = test.yml's advanced lane without its second
+suite, whose files are the proxy's), with CODEX_AR_CORE=rust, CAR_NO_REAL_ENGINE=1 and CAR_NO_POWER_ACTION=1 in every worker.
+`--must-run FILE`: refuses to start when the build the file reads is missing (MUST_RUN maps the hook launcher test to
+`advanced/rust/target/release/codex-auto-resume-hook.exe` and test_advanced_page_standard to the MCP launcher), and fails the
+part when that file's tests skip there. The lanes never write `python scripts/test_parts.py` or `unittest discover`: the tag's
+test_workflow_privilege holds the set of workflows that run the suite to release/sync-ko/test (the lanes still fetch the tags
+and leave no token, which tests/test_rust_lanes.py holds instead). Artifacts are `rust-*`, so durations.yml's `seconds-*`
+never merges a Rust lane into the Python tables.
+
+Measured here (the rust lane on this PC, non-GUI files only): test_control, test_control_v3, test_mcp, test_engine,
+test_recovery, test_hook_launcher, test_outcomes, test_store - 497 tests in 857 s (Python table: 383 s); test_hook_launcher's
+10 tests all RAN (BuiltTests too). Found on Rust (for the gate, not fixed here): test_control 3 FAIL + 1 ERROR
+(BridgeTests.test_a_dashboard_part_that_fails_costs_only_that_part, BridgeTests.test_internal_failure_leaks_neither_traceback_nor_path,
+StopWatcherTests.test_the_bridge_answers_with_ok_and_the_same_result, StartWatcherTests.test_the_bridge_exposes_it); and
+test_wire_goldens ENDS ITS WORKER on Rust: wiregolden's ProcessRefused (a BaseException) meets the engine proxy's
+`car-harness serve` start in checkup.engine_for, so every later file of that worker goes unrun - the first CI part that holds it
+will say "died". A run of a part with GUI modules was stopped at once here (it was not under gui_lock); the GUI half of the
+lanes has only CI's word.
+
+### test.yml and the private repository
+
+test.yml is v0.6.26's byte for byte again (no job guard); the private pre-release repository disables it in its settings (Q5,
+the main session with gh). tests/test_split_runs.py is the tag's text. test_private_release: test.yml is DISABLED, held to the
+tag's lines, and has no repository condition; rust.yml's every job keeps the guard.
+
+### Tag test files restored verbatim (each passes on the standard and advanced lanes)
+
+* tests/test_split_runs.py, tests/test_release_notes_bound.py (release.yml: `--output build/dist/release-notes.md --repository
+  "$env:REPOSITORY"`), tests/test_build_tooling_audit.py (the tag's `git fetch --no-tags origin main` and FETCH_HEAD; the job's
+  own `github.token` goes to that one command through GIT_CONFIG_COUNT/KEY_0/VALUE_0 as an `http.https://github.com/.extraheader`
+  basic header, masked, never on disk; `secrets.` stays out of the build job), tests/test_installer_v0623_audit.py
+  (scripts/bootstrap.ps1 reads `$older` as `(Test-Path variable:older) -and $older -ceq 'stopped'`; the product always sets it),
+  tests/test_setup.py, tests/test_legacy_bootstraps.py.
+* tests/test_convergence.py: the workflow lines are the tag's; its `test_the_mcp_launcher_honours_the_same_home_override` still
+  reads car-bin's launcher.rs (gui/McpLauncher.cs is gone, D18) - that hunk is the amendment list's (gate2twin).
+* The release's entry points: release.yml runs `python build/make_release.py --edition E --rust ...`,
+  `python build/edition_audit.py --rust ...` and `python build/legacy_bootstraps.py --rust ...`; `--rust` hands the rest of the
+  line to rust_release / rust_edition_audit / rust_legacy_bootstraps (each file's `rust()`); without it each is v0.6.26's
+  (test_release_rust_payload EntryPointTests). The amended test_tooling_round2's `rust_release.py --edition standard|advanced`
+  anchors are read from the step's comment, which names the module those lines run.
+
+### The stale launcher refused by provenance (TEST-EDITS W-d test_tooling_round2)
+
+build/rust_release.py `check_cargo_built(exe, workspace)`: the cargo dep-info record beside the binary (`<name>.d`) must be
+there, be that binary's, name only files of this tree (or of CARGO_HOME's registry), none gone, and none - nor the workspace's
+Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml - newer than the binary. `stage_edition` runs `check_launchers`
+first, before anything is staged, on what it takes from the workspaces' builds: the MCP launcher (both editions, when neither
+`launcher` nor `legacy` is given) and the hook launcher (advanced, when `bins` is not given; not packed yet, S7.3d's). The
+rebuild (e) runs the scratch tree's own rust_release, so its record is that tree's. Twin: tests/test_launcher_provenance.py
+(the tag's case: a source edited after the build is refused, the launcher named).
+
+### For the next seats
+
+* Integration 15: merge, then the main session's CI. Expect the rust-core lanes RED until the port's remaining rows are done:
+  the failures above are gate findings, not lane faults. The first run's `rust-outcomes-*` seconds give the next part count.
+* The proxy seats: rust-proxy runs `sorted(ledger.GREEN)`; a file enters the lane by entering GREEN.
+* S7.3d (packing the hook launcher): check_launchers already refuses a stale one for the advanced edition.
+* gate2twin's amendment list: test_convergence's launcher.rs hunk and test_tooling_round2 (now satisfied by the release.yml
+  comment's anchors) are its entries; test_build_tooling_audit, test_release_notes_bound, test_installer_v0623_audit,
+  test_setup, test_legacy_bootstraps and test_split_runs leave the list (tag text again).
+
+### The main session's two CI items for seat ui4 (2026-11-29, in ffa59f109)
+
+* test.yml: both jobs restore `rust/target/release/codex-auto-resume-mcp.exe` (and its .d) from actions/cache, keyed by
+  hashFiles of rust/Cargo.toml, Cargo.lock, rust-toolchain.toml, .cargo/config.toml, tools/rustflags.sh and rust/crates/**,
+  and build only the launcher where the cache has none (`cargo build --release --locked -p car-bin --bin
+  codex-auto-resume-mcp` after `. tools/rustflags.sh release`; 5 min 20 s here; nothing in a tree without rust/). Chosen over
+  a whole-workspace build (the Python lanes read only the launcher) and over a shared build job (it would change the tag's
+  job shape). No step `if:` (the tag's test_split_runs lists them). test_private_release: test.yml is the tag's text plus
+  exactly these two steps in each job. On a commit that changes rust/, every job of the first run misses the cache and builds.
+* release.yml's reproducibility step wants exactly build/rust_release.py `GUI_EXECUTABLES` (`--gui-executables`):
+  build/CodexAutoResumeSettings.exe, build/CodexAutoResume.exe, build/codex-auto-resume-mcp.exe (ui4's placed launcher),
+  advanced/CodexAutoResumeSettings.exe. On this branch alone (no ui4) make_gui places no launcher, so the step would refuse
+  until Integration 15 merges ui4. tests/test_reproducible.py's count anchor (`-ne 3`; ui4 has `-ne 2`) is now the list's:
+  a conflict for Integration 15 to take as this branch's lines.
+
+### Checks run (this PC, standard lane, CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE=1)
+
+* test_split_runs, test_private_release, test_workflow_privilege, test_tooling_round2 (before the last edits): 165 tests, the
+  one FAIL was a release.yml comment naming persist-credentials (fixed).
+* test_rust_lanes, test_launcher_provenance, test_release_rust_payload, test_private_release, test_workflow_privilege,
+  test_split_runs, test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_legacy_bootstraps,
+  test_listing_scan, test_python315_encoding, test_rust_release: 348 tests in 7,674 s (a loaded PC), 2 FAIL: a
+  test_rust_lanes step-end anchor (fixed after) and test_rust_release BudgetTests.test_the_binaries_stay_inside_their_budget_
+  where_they_are_built (not this seat's: with real builds here the advanced binaries add 6.35 MiB against a 0.1 MiB budget
+  in tests/data/rust_release_budget.json; it skips without builds, which is how it passed before).
+* YAML: rust.yml, release.yml and test.yml load with PyYAML (Python 3.12's, which has it; the lanes' 3.13 does not here).
+
+### Left (the weekly limit came near; resume here)
+
+1. Rerun, one at a time: test_rust_lanes, test_launcher_provenance, test_release_rust_payload, test_private_release,
+   test_split_runs, test_workflow_privilege (standard lane); then through gui_lock.sh one by one: test_reproducible,
+   test_tooling_round2, test_build_tooling_audit, test_setup, test_edition_audit, test_repo_hygiene. The advanced lane
+   (CODEX_AR_EDITION=advanced, PYTHONPATH src;advanced/src;tests) for the restored tag files: test_build_tooling_audit,
+   test_release_notes_bound, test_installer_v0623_audit, test_convergence, test_setup, test_legacy_bootstraps, test_split_runs.
+2. Mutations: `python scratchpad/car-v0627-gate2ci-mutate.py` (twelve: must-run skips, CODEX_AR_CORE, the advanced lane's
+   environment, a dropped part, the dropped --must-run, the provenance's time, record, tree, call and hook checks, --rust
+   handed on, the bootstrap's unguarded $older) - each must print CAUGHT.
+3. Gates in both workspaces (cargo fmt --check passed; clippy, test, deny not run - no Rust source changed), check_groundwork,
+   check_rebuild.
+
+## Seat corefix: v0.6.26's whole standard suite on the Rust core (branch `car-v0627-corefix`, from gate2ci `d954bcf79`, 2026-11-30)
+
+Gate check 2's standard half: tests/ unedited with CODEX_AR_CORE=rust, as rust.yml's rust-core lanes deal it
+(tests/rustdiff/rust_lanes.py, 8 parts), after `cargo build --release --locked` in both workspaces and advserve. Run here
+file by file (each file its own rust_lanes.py `--files` worker, so a worker's death costs one file), the GUI set's
+files one at a time through plans/proof/gui_lock.sh, the rest through wait_quiet.sh, CODEX_AUTO_RESUME_CODEX_EXE at a
+missing path. The GUI set is the brief's grep plus every file that says it runs through gui_lock.sh and every file that
+imports one of those (281 files; the grep alone missed 43, test_gui_layout_audit_2-4 among them).
+
+### First: the Rust lane reached this PC's real per-user state (fixed before anything else)
+
+A test's stand-ins for `winreg`, the toast, the shortcuts and the default homes are Python patches; on the Rust core a
+bridge, MCP or command-line call is a run of car-core-stub, which cannot see them. So the lane could write the real
+registry (startup, protocol handler, AUMID, Apps entry), raise a real toast (test_downgrade's cancel: the 2026-10-22
+story again), write a Start-menu shortcut under the real APPDATA, and run a command against the real
+`%USERPROFILE%\.codex-auto-resume` where a test patched the default home (test_single_rules `controlcli.main(["status"])`
+with Control patched). Found on this PC, NOT written by this seat (its timestamps are before the seat started):
+`HKCU\Software\Classes\codex-auto-resume\shell\open\command` = `"...\AppData\Local\Temp\tmpyx6latah\home\app\bin\codex-auto-resume.exe" "--home" "...\tmpyx6latah\home" "activate" "%1"`,
+last written 2026-11-29 15:35:49 UTC (2026-11-30 00:35 KST), the format the Rust core writes, pointing at a deleted
+scratch home: an earlier Rust-core run's. The Run key (2026-11-12), the AUMID key (2026-11-27) and the Start-menu
+shortcut (2026-11-28) were untouched by this seat (checked before and after every run). The first full run was
+stopped at part 1 when this was seen; test_downgrade had run once (its cancel may have raised one real toast).
+
+`13d856cc7`: car-platform `registry::private_for_this_process` (CAR_NO_REAL_REGISTRY, an absolute folder: HKCU and HKLM
+of the process become two private hives, `RegLoadAppKey` + `RegOverridePredefKey`; the stub refuses to run, exit 3,
+where they cannot be made, and without the variable uses `%TEMP%\car-core-stub-registry`, its hour-old hives swept);
+car-platform `pwsh::run` refuses a toast script under CAR_NO_REAL_TOAST and appends one line to the file it names, which
+the shim hands to tests/no_real_toast.py (the test that reached it fails, as on the Python lane); the shim's
+`stub_environment` gives the stub CAR_NO_REAL_IPC, CAR_NO_REAL_ENGINE and scratch folders for CODEX_HOME,
+CODEX_AUTO_RESUME_HOME (only where no `--home` and no home variable is given), APPDATA (where it is this process's
+starting one) and CODEX_AUTO_RESUME_DESKTOP, keeping every value the test set itself. Twins: car-platform
+tests/registry_override.rs (the override proven before anything is written: a key every profile has must be gone),
+tests/toast_guard.rs, tests/test_rust_stub_machine.py.
+
+### The list (standard edition lane, the 349 windowless files, run 2; the final run is the section after it)
+
+Before any fix (run 2, 5359 tests in 349 files): 42 files failed. Classes: **HGAP** a gap of the lane or its proxies
+(fixed in the harness here, or named for a harness seat); **PATCH** the test patches a reference internal the Rust core
+cannot see (an instance's method or a module function the engine replaced, `edition.plug`, `Control.*`, `Store.*`,
+`startup._winreg`, `homelock.INSTALL_LOCK`, `threading.Thread`); **LEDGER** the test reads a Python internal (an
+`engine._x`, `vars(Engine)`, an object's identity across the pipe); **ENV** fails the same way on the Python lane with
+the brief's CODEX_AUTO_RESUME_CODEX_EXE (passes without it); **PORT** a port difference; **PICTURES** the main session's.
+
+| file | failed | class | what | now |
+|---|---|---|---|---|
+| test_wire_goldens | worker died | HGAP | wiregolden's ProcessRefused (a BaseException, so unittest's setUpClass let it end the worker) met the engine proxy's own `car-harness serve` start | fixed: the lane's own Popen (`13d856cc7`) - passes |
+| test_start_with_codex | hung (12 min), 3 F | HGAP, PATCH | the shim's `communicate` readers are threads, and the test patches threading.Thread; then Control.start_for_codex, config.PROJECT_ROOT, threading.Thread patched | hang fixed (`9a6e84146` thread-free stub run); 3 PATCH |
+| test_released_calls_1-4 | 4 | HGAP | the v0.6.10 reference child inherited CODEX_AR_CORE and the shim patched the TAG's package (worker died); then callrecord.py records the backend's calls by patching OptionsMixin.__init__, which the proxy never ran | fixed (`6acd00028` tagged packages left alone; `4e3ecd73a` the proxy built through OptionsMixin.__init__) - all 4 pass |
+| test_neutral_plug, _1-_4 | 5 | HGAP | neutral.py counts engines and hands its plug through the same OptionsMixin.__init__ | fixed (`4e3ecd73a`): base, _1, _2, _3 pass; _4 fails only through test_checkup's timing (below) |
+| test_conversation_message | 1 E | HGAP | `inspect.getsource(Engine._plugged_text)`: the proxy class had none of the reference's names | fixed (class-level names are the reference class's) - passes |
+| test_srcscan | 1 (2 sub) | HGAP | the proxy class's `__module__` was the proxy's, so the engine package defined no name python gives | fixed (`4e3ecd73a`) - passes |
+| test_rescan_usage | 1 E | HGAP | the proxy had no `engine.usage()` (car-engine freshness.rs has it) | fixed (proxy.rs "usage") - passes |
+| test_compaction_core | 3 E | HGAP | no `engine.compaction()` on the proxy | fixed (proxy.rs "compaction") - passes |
+| test_single_rules | 11 E | HGAP, PATCH | 6 x no `engine.waiting_state()` on the proxy; 4 x controlcli.Control / mcp Server patched (`made.call_args` None); 1 x sys.stdin a stand-in with `reconfigure` only (Server patched) | waiting_state fixed; 5 PATCH |
+| test_eligibility | 1 | HGAP | `engine.plug.failures`: car-policy's Guarded counts the hooks that raised, the reference's never did under the proxy | fixed (proxy.rs state "plug_failures", added to the Python count, `6418da78a`) - passes |
+| test_queue_for_open | 1 E | HGAP | the proxy called a plug channel's send with no launch_guard (plughands.Channel hands nullcontext(True)) | fixed - passes |
+| test_record_channel | 1 | HGAP | same channel guard | fixed - passes |
+| test_plug_points_2 | 18 | HGAP, PATCH, LEDGER | P17's facts handed `takes` as words, not failures.takes' frozenset of Alternatives (3); `_early_at`, `_sighted` (LEDGER); quiet_until / presend_problem instance patches; P16 routes (below) | 11 left |
+| test_plug_records | 7 | HGAP, PATCH, LEDGER | a P2 record sent through the test's backend went with no guard, so the ledger never heard the launch; `engine._record_problem` (LEDGER); quiet_until / offline instance patches | guard fixed (`6418da78a`, car-engine's RecordGuard entered around the backend's send); 4 left (PATCH/LEDGER) |
+| test_plug_record_pause_keeps | 2 | PATCH | `engine.managed` set on the instance (DisableAutoResume) | 1 left |
+| test_paused_residents | 2 | HGAP, PATCH | plug.failures (fixed); `engine.managed` on the instance | 1 left |
+| test_plug_points | 40 | HGAP, PATCH, LEDGER | a test's plug over the proxy: P8/P22 errand guards never entered, P16 unloaded routes never carried out (notLoaded where the route resumes), moved() order, the tick's view identity, tuples that arrive as lists (chain categories, last_usage); `engine._owner`; Engine.allowed / presend_problem / quiet_until patched | 32 left (with test_eligibility's file run): **a harness seat**: errands' and routes' guards and the view over the pipe |
+| test_launch_pool | 4 | HGAP | the proxy carries no `open_store`, so P12's pool never opens (car-engine has it, S7.2a2's `set_opener`); a pool over one synchronous pipe would also need the Python side to answer workers' callbacks on threads | **a harness seat** |
+| test_checkup | 1 (timing) | HGAP | checkup.SECONDS (10 s) runs out over 250 engines on the proxy under load (158 of 200 checked); passed when the PC was quieter | flaky by load; a proxy speed item |
+| test_continuation | 2 | PATCH | continuation.for_settings / build patched to raise | - |
+| test_control | 3 | PATCH | Control.get_status, Store.history, Control.watcher_running patched before controlcli.main (the fourth, test_the_bridge_exposes_it, passes on the lane's Popen) | - |
+| test_downgrade | 2 | PATCH, PORT | notifier.deliver patched; homelock.INSTALL_LOCK a name of the test's own (Rust upgrades under the test's lock). **PORT**: car-bin SystemOutside::announce_cancelled is the trait's no-op (GROUNDWORK "The seams that stay"): the Rust command line's cancel announces nothing | for P6's host seat |
+| test_cli | 13 | PATCH, ENV, PORT | 11 PATCH (startup._winreg FakeWinreg, notify / unregister_aumid mocks, the edition's plug, App.watcher_running, logging handlers); 1 ENV (DiscoveryTests: the only one that fails on the Python lane with the same environment); **PORT** `run --once` with no engine logs neither "initialising Codex adapter failed" nor "no submission was made" (car-bin's `run`, the P6 host's seat: GROUNDWORK "The seams that stay") | - |
+| test_codex_layouts | 13 | ENV | config.discover_codex_exe (Python, not Rust) reads CODEX_AUTO_RESUME_CODEX_EXE: fails the same on the Python lane with it, passes without | - |
+| test_compat_surfaces | 8 | PORT | car-bin's command line answers `engine_discovery_not_ported` (Outside's engine calls: backend, engine_word, doctor_live_view; GROUNDWORK "The seams that stay") | for the integration's engine row |
+| test_edition | 4 | PATCH | `edition.plug` patched | - |
+| test_json_writers | 1 | PATCH | controlcli.dispatch / Control patched for the one-shot form | - |
+| test_postpone_and_tiers | 2 | PATCH | `engine.quiet_until` set on the instance | - |
+| test_schema_v4 | 1 | PATCH | `engine.attempt` replaced on the instance | - |
+| test_power | 1 E | LEDGER | `engine._loaded_cache` | - |
+| test_engine_shape | 1 | LEDGER | `vars(Engine)` is the proxy class's namespace | - |
+| test_usage_surfaces | 1 | LEDGER | `assertIs` of a value that crossed the surface proxy's pipe (an equal copy comes back) | - |
+| test_no_real_toast | 1 | HGAP | the shim imported subprocess as it loaded, so a fresh child had it before the toast guard | fixed (the shim imports none; the lane's Popen is recorded as subprocess loads; its finder answers None to a finder that asks it back) - passes |
+| test_motion_fidelity | 7 | PICTURES | the motion APNGs' manifest bytes were drawn by the reference renderer; on Rust the host's plans draw them | the main session's pictures |
+| test_rustdiff_soak | 1 | known | SelfCheckTests (Integration 14: fails on every engine, the self-check's design) | the soak seat's |
+| test_python315_ready | 1 | not Rust | tests/rustdiff/advproxy/pipe.py:156 and proxy4b2_measure.py:240 use `__package__` (deprecated by 3.15): red on the Python lanes too | the advproxy seat's files (not edited here) |
+
+For the amendment list (gate2twin's tests/tag_amendments), by the owner's decision that the core is Rust (the port
+itself; PATCH and LEDGER above): a test that injects a failure or a stand-in by patching a reference internal, or reads
+one, cannot pass unedited on any core but the reference's. Each keeps its assertion if the injection goes through a seam
+the Rust core sees (a damaged state file for StoreError, the test's own mutex name through the environment, a plug the
+stub can load); none was edited here. The behaviours they hold have Rust twins where looked at: car-control's generic
+refusal and per-part `{key}_error` (commands.rs, tests/review_bridge.rs, tests/units.rs).
+
+### The budget (test_rust_release BudgetTests)
+
+`tests/data/rust_release_budget.json` `advanced_binaries_extra_mib` 0.1 came from Integration 11 (`39f981e49`,
+2026-11-27), when car-adv-bin's main named no car-adv code (LTO kept none: the advanced binaries were the standard ones).
+S7.3d's `101e50fb9` (2026-11-28) made both advanced entry points hand car-adv's plug; Integration 14 added MW's helper.
+Measured now (deflate 9): codex-auto-resume.exe 7.103 against 3.708, car_core.dll 6.876 against 4.104, measure 0.177,
+setup 0.145 both: +6.345 MiB. No crate is built twice (`cargo tree -d` prints none); strip = symbols, no PDB. The budget
+was stale, not the binaries grown by mistake: 6.4 by the file's margin rule (`b8fd40ca0`). BudgetTests pass.
+
+### Mutation checks (each alone, restored byte for byte)
+
+scratchpad `car-v0627-corefix-mutate.py` (Python side, 10) and `car-v0627-corefix-rmut.sh` (Rust, 2): the stub's
+registry guard dropped; a tagged package patched as this tree's; the stub run on threads; the proxy's servers on the
+test's Popen (test_wire_goldens); the proxy built past OptionsMixin.__init__ (test_neutral_plug); P17's alternatives as
+words (test_plug_points_2); the class without the reference's names (test_conversation_message); a channel's send
+without a decided guard (test_queue_for_open; the first form of this mutant touched only the branch without a client id
+and survived, so it was widened to the branch the test drives); the plug's failures not added (test_eligibility); a
+record's backend send with no decided guard (test_plug_records); the private registry without HKLM
+(registry_override.rs); the toast guard inverted (toast_guard.rs) - **12 of 12 caught**.
+
+### The final run (run 3, after every fix above; both workspaces' release builds of `eb8c43026`'s sources)
+
+| lane | files | tests | failures | errors | skips | files failing | seconds (sum of file walls) |
+|---|---|---|---|---|---|---|---|
+| standard, windowless | 347 | 5298 | 105 | 13 | 28 | 26 | 13,842 |
+| standard, GUI (71 of 281: below) | 71 | 1285 | 14 | 7 | 0 | 7 (+3 interrupted) | 21,032 (with lock waits) |
+| advanced, windowless | 347 | 5264 | 105 | 13 | 28 | 27 | 17,367 |
+
+Per part, standard windowless (files / tests / F / E / seconds): 1: 35/881/14/2/1842; 2: 33/434/4/0/780; 3: 42/791/12/2/1802;
+4: 96/971/2/0/1855; 5: 37/488/13/7/1169; 6: 33/445/0/0/1405; 7: 38/750/28/0/1615; 8: 33/538/32/2/3375. Advanced windowless:
+1: 34/408/6/2/902; 2: 38/603/18/8/4586; 3: 36/520/22/0/2213; 4: 40/871/4/0/2650; 5: 40/934/49/3/2616; 6: 93/991/3/0/2315;
+7: 33/450/2/0/881; 8: 33/487/1/0/1203. The 26 standard files are the "left" rows of the table above; the advanced lane fails
+the same 26 and **test_rust_release, which did not finish in 50 minutes there** (standard lane: 2,141 s, every test passing).
+
+Times for rust.yml (this PC, one file per worker, loaded by other seats): the slowest windowless parts are standard 8 (56 min,
+test_rust_release 36 of it) and advanced 2 (76 min, test_rust_release past 50). GUI files took 2-65 min each here
+(test_gui_layout 3,896 s, test_host_tray_live 2,699 s with lock waits). **Eight parts will not stay under 70 minutes on CI
+where test_rust_release and test_gui_layout land in one part**: the first CI run's `rust-outcomes-*` seconds should re-deal them.
+
+**The GUI set was not run whole here.** At 2-4 minutes a file through the GUI lock (other seats held it for up to two hours at a
+time) the 562 GUI files of the two lanes were a day's run. Run: the 71 standard-lane files where the core takes part (each
+that names corestandin, controlcli, mcpserver, car_core, codex-auto-resume.exe, CODEX_AR_CORE, rustdiff, the hook launcher,
+`cli.main` or `bridge serve`), test_hook_launcher among them (**the --must-run file: 10 of 10 ran and passed**). Left to CI's
+rust-core lanes and to a quiet window: the other 210 standard GUI files and the advanced lane's 281.
+
+GUI failures (standard): test_desktop_shortcut 1 (PATCH pwsh.run), test_bridge_set_aside_sweep 1 (PATCH controlcli.sweep_soon),
+test_add_remove 2 (PATCH startup._winreg: the Rust uninstall worked on its private hive), test_doctor_engine_elsewhere 12
+(PORT, the known engine-discovery seam), test_screenshots 1 (PICTURES: stale render inputs), test_host_row_menu 4 E
+(**HGAP** tests/rustdiff/hostpopup.py reads `model.now`, which the surface proxy's PopupModel lacks: the surface/host seats'),
+test_notice_stay 1 E (**host**: PlanProbe refused render `card_life` with a FormatException for the hold-until-clicked card:
+the UI seats'). Interrupted, not judged: test_gui_window_corner (stopped with the driver), test_gui_v0611_access (stopped after
+35 min with no test reported, while another seat's own `python -m unittest test_gui_v0611_access` ran beside it outside the
+GUI lock and its UI probe spun), test_bridge_encoding (rerun alone: 1 PATCH, controlcli.Control and the mcp Server patched to watch the streams' reconfigure).
+
+### What the final run leaves (each with its class; none edited, none skipped)
+
+* **Harness seats**: P12's pool over the proxy (test_launch_pool 4); a test's plug over the proxy (test_plug_points 32:
+  P8/P22 errands' guards, P16 unloaded routes, moved() order, the tick's view identity, tuples as lists); checkup's 10-second
+  budget over 250 proxy engines (test_checkup, test_neutral_plug_4 through it: load-dependent, passed once when the PC was
+  quiet); hostpopup's `model.now`.
+* **Port rows already named as seams** (GROUNDWORK "The seams that stay"): the command line's engine calls
+  (test_compat_surfaces 8, test_doctor_engine_elsewhere 12), `announce_cancelled` (test_downgrade), `run --once`
+  (test_cli 1). The host's PlanProbe FormatException (test_notice_stay).
+* **For the amendment list (the owner's)**: the PATCH and LEDGER rows (test_control 3, test_continuation 2, test_edition 4,
+  test_json_writers 1, test_postpone_and_tiers 2, test_schema_v4 1, test_single_rules 5, test_start_with_codex 3,
+  test_plug_records 4, test_plug_points_2 7, test_plug_record_pause_keeps 1, test_paused_residents 1, test_power 1,
+  test_engine_shape 1, test_usage_surfaces 1, test_downgrade 2, test_cli 11, and the GUI PATCH rows above).
+* **Not Rust's**: test_codex_layouts 13 and test_cli's DiscoveryTests (ENV: fail the same on the Python lane with the brief's
+  CODEX_AUTO_RESUME_CODEX_EXE, pass without), test_python315_ready (advproxy's `__package__`), test_rustdiff_soak (the
+  self-check's design), test_motion_fidelity and test_screenshots (the main session's pictures).
+
+### Gates (at `eb8c43026`'s sources)
+
+rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny --locked check: rc=0.
+advanced/rust: the same four: rc=0. check_groundwork: OK (17 standard crates, 3 advanced). check_rebuild (CAR_REBUILD_DIR on
+D:): every standard program the same with and without the advanced tree, profile-path scan clean, rc=0. privacy_scan: clean
+on every added file.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_corefix.py --reference v0.6.26`: the reference files the fixes stand in for, changed since
+the tag, then test_rust_stub_machine on the Python lane and the 22 files this seat made pass on the Rust core.
+
+### For the next seats
+
+* Every Rust-core run on a person's PC needs the stub's machine (`13d856cc7`): a new Rust entry point a test can reach must go
+  through the shim's `run_stub`, or set CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST itself.
+* The protocol handler found pointing at a deleted scratch home (`HKCU\Software\Classes\codex-auto-resume\shell\open\command`,
+  written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
+  notification buttons go nowhere until a Repair or reinstall registers it again).
+* test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.

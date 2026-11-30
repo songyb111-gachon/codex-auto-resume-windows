@@ -3183,8 +3183,9 @@ try {
     }
     # The Rust watcher stopped for the older installer runs again (review 9, S1), on whichever version is installed now:
     # the older one after its installer ended 0, or the one left after it failed - except where a failed pick's
-    # put-back above already started the version that was installed.
-    if ($older -ceq 'stopped' -and -not ($restored -ceq 'restored')) {
+    # put-back above already started the version that was installed. `$older` is set above on every route that reaches
+    # here; it is read only where it exists, so this region runs on its own as v0.6.26's tests run it (StrictMode 2.0).
+    if ((Test-Path variable:older) -and $older -ceq 'stopped' -and -not ($restored -ceq 'restored')) {
         $after = Start-WatcherAfterOlder -Home_ $installHome -NoStartup:$NoStartup
         if ($after -ceq 'started') { Ok 'The watcher that was stopped for the older version''s installer was started again' }
         elseif ($after -ceq 'not-started') {
