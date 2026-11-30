@@ -187,3 +187,36 @@ fn f16_a_tended_capability_whose_make_raises_fails_only_its_own_tend() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+// ------------------------------------------------------------------------------------------------------------ F17
+struct Replies(Option<i64>);
+
+impl car_adv::courier::http::Opener for Replies {
+    fn open(
+        &self,
+        _request: &car_adv::courier::http::Request,
+        _most: usize,
+    ) -> Result<car_adv::courier::http::Answer, car_adv::courier::http::Fault> {
+        Ok(car_adv::courier::http::Answer {
+            status: self.0,
+            body: Ok(b"ok".to_vec()),
+            expired: false,
+        })
+    }
+}
+
+#[test]
+fn f17_a_reply_whose_status_is_no_number_is_a_failed_request() {
+    use car_adv::courier::http::{self, Failure};
+    let url = "https://ntfy.example.com/a-topic-made-up";
+    assert_eq!(
+        http::post(url, b"x", &[], 5.0, &Replies(None)),
+        Err(Failure::failed("timeout", None)),
+        "never read as 200"
+    );
+    assert_eq!(http::post(url, b"x", &[], 5.0, &Replies(Some(200))), Ok("2xx"));
+    assert_eq!(
+        http::post(url, b"x", &[], 5.0, &Replies(Some(302))),
+        Err(Failure::failed("4xx", Some(302)))
+    );
+}
+
