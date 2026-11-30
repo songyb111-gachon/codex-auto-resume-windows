@@ -9669,3 +9669,16 @@ old named pipes - `no_pipe_of_a_start_has_a_name_anyone_can_open` (three names o
   Popen's (no option). `Stream::Inherit` is Popen's not-given stream; `Stream::Own` only where the reference had no child.
 * A bare program name or a relative path is looked for by Windows (the current folder included): pass an absolute path.
 * The pipe folder handle (`\Device\NamedPipe\`) is opened once per process and never closed, as std's.
+
+### Checks (detached, scratchpad `car-v0627-spawnfix2-gates.log` / `-rediff.log`, from `c456df5ee`; `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh      rc=0 (every program the same both builds; profile-path scan: none)
+python (standard lane, car_core.dll and the hook exe built) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK, no skip
+```
+rediff_spawnfix.py --reference v0.6.26: followed files changed: none; run.py on the bundled 3.14.10, 14 -k patterns (the 13
+of seat spawnfix and diffs_spawnfix2): Ran 99 OK; platform start, launcher table (with relay_handles), car-codex, car-adv,
+hook relay: pass; exit 0. None of these runs puts the Python tests on the Rust core or the shim (no CODEX_AR_CORE).
