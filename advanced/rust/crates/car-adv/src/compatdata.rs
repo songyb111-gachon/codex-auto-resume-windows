@@ -591,7 +591,7 @@ mod o1_tests {
             .map(|(name, verdict)| {
                 format!(
                     "\"{name}\": {{\"verdict\": \"{verdict}\", \"recorded_at\": \"{}\", \"evidence\": \"{}\"}}",
-                    format!("{}Z", &iso(published - 7200.0)[..16]),
+                    format_args!("{}Z", &iso(published - 7200.0)[..16]),
                     evidence_path(ENGINE, name)
                 )
             })
@@ -606,8 +606,7 @@ mod o1_tests {
     }
 
     fn folder(name: &str) -> PathBuf {
-        let folder =
-            std::env::temp_dir().join(format!("car-adv-o1-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("car-adv-o1-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder
@@ -621,7 +620,12 @@ mod o1_tests {
     #[test]
     fn an_expired_documents_fails_stand_and_its_passes_lapse() {
         let state = folder("expired");
-        let raw = document(5, NOW - 100.0 * DAY, NOW - DAY, &[("mimg", "fail"), ("mopen", "pass")]);
+        let raw = document(
+            5,
+            NOW - 100.0 * DAY,
+            NOW - DAY,
+            &[("mimg", "fail"), ("mopen", "pass")],
+        );
         assert!(validate(raw.as_bytes(), Some((0, 6, 27))).is_ok(), "{raw}");
         std::fs::write(state.join(ADOPTED), &raw).unwrap();
         let table = Table::new();
@@ -629,10 +633,22 @@ mod o1_tests {
         assert_eq!(verdict(&found, "mimg"), Some(Verdict::Fail));
         assert_eq!(verdict(&found, "mopen"), None);
         // Another engine: rule 2, nothing.
-        let other = table_for(Some(&state), Some("codex-cli 0.1.0"), &table, NOW, Some((0, 6, 27)));
+        let other = table_for(
+            Some(&state),
+            Some("codex-cli 0.1.0"),
+            &table,
+            NOW,
+            Some((0, 6, 27)),
+        );
         assert_eq!(verdict(&other, "mimg"), None);
         // Before it expired it was in force whole.
-        let before = table_for(Some(&state), Some(ENGINE), &table, NOW - 2.0 * DAY, Some((0, 6, 27)));
+        let before = table_for(
+            Some(&state),
+            Some(ENGINE),
+            &table,
+            NOW - 2.0 * DAY,
+            Some((0, 6, 27)),
+        );
         assert_eq!(verdict(&before, "mopen"), Some(Verdict::Pass));
         let _ = std::fs::remove_dir_all(&state);
     }
@@ -649,7 +665,13 @@ mod o1_tests {
             std::fs::write(&bundled, fresh).unwrap();
             let held = in_force(Some(&state), Some(&bundled), NOW, Some((0, 6, 27)));
             let laid = overlay(&Table::new(), held.as_ref(), Some(ENGINE));
-            let gone = lapsed(Some(&state), Some(&bundled), NOW, Some((0, 6, 27)), held.as_ref());
+            let gone = lapsed(
+                Some(&state),
+                Some(&bundled),
+                NOW,
+                Some((0, 6, 27)),
+                held.as_ref(),
+            );
             let kept = keep_fails(&laid, gone.as_ref(), Some(ENGINE));
             assert_eq!(verdict(&kept, "mimg"), wanted);
             let _ = std::fs::remove_dir_all(&state);
@@ -661,10 +683,22 @@ mod o1_tests {
         let state = folder("future");
         let future = document(5, NOW + 2.0 * DAY, NOW + 90.0 * DAY, &[("mimg", "fail")]);
         std::fs::write(state.join(ADOPTED), &future).unwrap();
-        let found = table_for(Some(&state), Some(ENGINE), &Table::new(), NOW, Some((0, 6, 27)));
+        let found = table_for(
+            Some(&state),
+            Some(ENGINE),
+            &Table::new(),
+            NOW,
+            Some((0, 6, 27)),
+        );
         assert_eq!(verdict(&found, "mimg"), None);
         std::fs::write(state.join(ADOPTED), b"{").unwrap();
-        let found = table_for(Some(&state), Some(ENGINE), &Table::new(), NOW, Some((0, 6, 27)));
+        let found = table_for(
+            Some(&state),
+            Some(ENGINE),
+            &Table::new(),
+            NOW,
+            Some((0, 6, 27)),
+        );
         assert_eq!(verdict(&found, "mimg"), None);
         let _ = std::fs::remove_dir_all(&state);
     }

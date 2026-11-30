@@ -54,7 +54,10 @@ fn the_variable_shows_every_action_as_not_available() {
                 );
             } else {
                 assert!(!powerdown::turned_off());
-                assert_eq!(powerdown::available_here(action), powerdown::available(action));
+                assert_eq!(
+                    powerdown::available_here(action),
+                    powerdown::available(action)
+                );
             }
         }
         assert_eq!(powerdown::available_here("other"), (false, None));

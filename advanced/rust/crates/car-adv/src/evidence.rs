@@ -500,7 +500,8 @@ pub fn outcome(record: &Value) -> Option<(Verdict, String)> {
             .cloned()
             .unwrap_or(Value::Null);
     }
-    let completed = matches!(get("verdict"), Some(Value::Str(found)) if found.as_bytes() == b"blocked");
+    let completed =
+        matches!(get("verdict"), Some(Value::Str(found)) if found.as_bytes() == b"blocked");
     let verdict = match &verdict {
         // O3: a person's pass (one written before the rule, too) never settles against what the probe saw.
         Value::Str(found)
@@ -541,7 +542,9 @@ pub fn write(record: &Map, directory: Option<&Path>) -> Result<PathBuf, Fault> {
 /// The measurement a record's `step` names, if it is one.
 fn measured_step(record: &Map) -> Option<Measurement> {
     match record.get(&Str::new("step")) {
-        Some(Value::Str(step)) => step.as_str().and_then(crate::vocabulary::parse::<Measurement>),
+        Some(Value::Str(step)) => step
+            .as_str()
+            .and_then(crate::vocabulary::parse::<Measurement>),
         _ => None,
     }
 }
@@ -552,10 +555,7 @@ mod o3_tests {
     use super::*;
 
     fn folder(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!(
-            "car-adv-o3-{name}-{}",
-            std::process::id()
-        ));
+        let folder = std::env::temp_dir().join(format!("car-adv-o3-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         folder
@@ -620,17 +620,23 @@ mod o3_tests {
                 Some(&here),
             );
             assert_eq!(refused, Err(Fault::Evidence(PASS_CONTRADICTED)), "{name}");
-            assert_eq!(std::fs::read(&path).unwrap(), before, "{name}: nothing written");
+            assert_eq!(
+                std::fs::read(&path).unwrap(),
+                before,
+                "{name}: nothing written"
+            );
             // A FAIL is the person's to record whatever the probe saw.
-            assert!(complete(
-                Measurement::M2b,
-                Verdict::Fail,
-                note,
-                &text("0.155.0"),
-                "2026-12-01T00:01:00Z",
-                Some(&here)
-            )
-            .is_ok());
+            assert!(
+                complete(
+                    Measurement::M2b,
+                    Verdict::Fail,
+                    note,
+                    &text("0.155.0"),
+                    "2026-12-01T00:01:00Z",
+                    Some(&here)
+                )
+                .is_ok()
+            );
             let _ = std::fs::remove_dir_all(&here);
         }
     }
@@ -690,15 +696,17 @@ mod o3_tests {
         );
         // A measurement with no prerequisite yet: the person's word stands.
         blocked(&here, Measurement::M6, &[("unsubscribed", false)]);
-        assert!(complete(
-            Measurement::M6,
-            Verdict::Pass,
-            note,
-            &text("0.155.0"),
-            "2026-12-01T00:01:00Z",
-            Some(&here)
-        )
-        .is_ok());
+        assert!(
+            complete(
+                Measurement::M6,
+                Verdict::Pass,
+                note,
+                &text("0.155.0"),
+                "2026-12-01T00:01:00Z",
+                Some(&here)
+            )
+            .is_ok()
+        );
         let _ = std::fs::remove_dir_all(&here);
     }
 
@@ -711,7 +719,10 @@ mod o3_tests {
         record.insert(Str::new("codex_version"), text("0.155.0"));
         let mut observed = Map::new();
         for (name, value) in M2B_ALL {
-            observed.insert(Str::new(name), Value::Bool(value && name != "queued_turn_taken"));
+            observed.insert(
+                Str::new(name),
+                Value::Bool(value && name != "queued_turn_taken"),
+            );
         }
         record.insert(Str::new("observed"), Value::Object(observed.clone()));
         let mut completion = Map::new();
@@ -726,7 +737,7 @@ mod o3_tests {
         );
         // A probe's own pass (not blocked) is not a person's.
         record.insert(Str::new("verdict"), text("pass"));
-        record.remove(&Str::new("completion"));
+        record.shift_remove(&Str::new("completion"));
         assert_eq!(
             outcome(&Value::Object(record)),
             Some((Verdict::Pass, "0.155.0".to_owned()))
