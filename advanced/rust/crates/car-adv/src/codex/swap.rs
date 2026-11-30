@@ -733,13 +733,26 @@ pub fn read_answer(
     read_real: &dyn Fn() -> Value,
     tries: usize,
 ) -> Result<Value, Fault> {
-    let mut found = read_real();
+    read_answer_reading(world, &|| Ok(read_real()), tries)
+}
+
+/// An account read that can raise, as the reference's `read_real` can (MSWAP's reads a session on the real home, whose
+/// open or call may raise AdapterError): what it raises leaves the function that made the read, unguarded.
+pub type Reading<'a> = dyn Fn() -> Result<Value, Fault> + 'a;
+
+/// [`read_answer`] over a read that may raise: the raise leaves at once, no further read and no pause.
+pub fn read_answer_reading(
+    world: &World,
+    read_real: &Reading,
+    tries: usize,
+) -> Result<Value, Fault> {
+    let mut found = read_real()?;
     for _ in 0..tries.saturating_sub(1) {
         if known(&found)? {
             break;
         }
         (world.sleep)(AFTER_PAUSE);
-        found = read_real();
+        found = read_real()?;
     }
     Ok(found)
 }
@@ -874,6 +887,30 @@ pub fn switch(
     read_real: &dyn Fn() -> Value,
     now: Option<f64>,
 ) -> Result<&'static str, Fault> {
+    switch_reading(
+        world,
+        store,
+        codex_home,
+        target_id,
+        restart,
+        &|| Ok(read_real()),
+        now,
+    )
+}
+
+/// [`switch`] over an account read that may raise (MSWAP's, on the real home): a raise out of the read before the
+/// restart leaves with no intent made; one out of the read inside the switch leaves as the reference lets it - the
+/// intent ended (`finally`), nothing kept, the error carried out as it was raised (a read inside the restart's
+/// `between` is swallowed by the restart, which then finds nothing swapped).
+pub fn switch_reading(
+    world: &World,
+    store: &Profiles,
+    codex_home: &Path,
+    target_id: &Value,
+    restart: &mut Restart,
+    read_real: &Reading,
+    now: Option<f64>,
+) -> Result<&'static str, Fault> {
     match locked(store, 0.0, || {
         switch_held(world, store, codex_home, target_id, restart, read_real, now)
     }) {
@@ -888,7 +925,7 @@ fn switch_held(
     codex_home: &Path,
     target_id: &Value,
     restart: &mut Restart,
-    read_real: &dyn Fn() -> Value,
+    read_real: &Reading,
     now: Option<f64>,
 ) -> Result<&'static str, Fault> {
     if authfile::usable(codex_home)? != authfile::USABLE {
@@ -903,7 +940,7 @@ fn switch_held(
         Err(fault) => return Err(fault),
     };
     let stamp = stamp_of(store, now);
-    let before = read_real();
+    let before = read_real()?;
     if !matches!(before, Value::Object(_)) {
         return Err(Fault::new(
             "AttributeError",
@@ -944,7 +981,7 @@ fn switch_held(
         }
         let mut latest = authfile::read(codex_home)?;
         if latest != current {
-            if account::identity(&read_real())? != account::identity(&before)? {
+            if account::identity(&read_real()?)? != account::identity(&before)? {
                 done.changed = true; // not the account being saved back: nothing is written
                 return Ok(());
             }
@@ -995,7 +1032,7 @@ fn switch_held(
         if !done.swapped {
             return Ok(FAILED);
         }
-        let after = read_answer(world, read_real, AFTER_TRIES)?;
+        let after = read_answer_reading(world, read_real, AFTER_TRIES)?;
         let wanted = match target.get("email") {
             Some(found) if pyval::truthy(found) => match found {
                 Value::Str(email) => {

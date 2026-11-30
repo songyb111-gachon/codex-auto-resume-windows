@@ -332,9 +332,12 @@ fn run_engine(
     match crate::engine::updatecheck::communicate(child, seconds) {
         Ok((code, printed, _)) => Some((code, printed)),
         Err(late) => {
-            let mut child = late.child;
+            // `run` kills the child and then `communicate()`s without a limit (Windows): where a program the child
+            // started holds its stdout the answer waits for it. None either way.
+            let crate::engine::updatecheck::Late { mut child, back } = *late;
             let _ = child.kill();
             let _ = child.wait();
+            let _ = back.finish();
             None
         }
     }
@@ -773,6 +776,28 @@ pub fn wake_after_with(hands: &mut dyn PowerHands, seconds: f64, bound: f64) -> 
 }
 
 // ------------------------------------------------------------------------------------------------ the other hands
+/// `not any(folder.iterdir())`: where the folder cannot be listed (gone, say) `iterdir` raises, out of the hand (its
+/// answer is then None).
+fn folder_is_empty(folder: &Path) -> Result<bool, Raised> {
+    let raised = |error: std::io::Error| {
+        Raised::Other(
+            match error.kind() {
+                std::io::ErrorKind::NotFound => "FileNotFoundError",
+                std::io::ErrorKind::PermissionDenied => "PermissionError",
+                std::io::ErrorKind::NotADirectory => "NotADirectoryError",
+                _ => "OSError",
+            }
+            .into(),
+        )
+    };
+    let mut entries = std::fs::read_dir(folder).map_err(raised)?;
+    match entries.next() {
+        None => Ok(true),
+        Some(Ok(_)) => Ok(false),
+        Some(Err(error)) => Err(raised(error)),
+    }
+}
+
 /// `finish_request`'s answer as the hand gives it, with `folder_empty_after`.
 pub fn finished_value(
     finished: &crate::engine::anchor::Finished,
@@ -1095,17 +1120,16 @@ fn busy_on(home: &Path) -> Result<Vec<&'static str>, Fault> {
                 .map_err(|error| Fault::new("OSError", &format!("{error:?}")))
         }
     }
+    // `LocalSource(Path(home))` is made before `busy` is called: what it raises leaves the hand (None), it is not the
+    // source's error `busy` would answer `unknown` for.
     let source = car_codex::source::LocalSource::new(
         Arc::new(car_codex::system::PolicyOs),
         &home.to_string_lossy(),
         None,
     )
     .map(Source)
-    .map_err(|error| Fault::new("OSError", &format!("{error:?}")));
-    let source: Result<&dyn Activity, Fault> = match &source {
-        Ok(found) => Ok(found),
-        Err(fault) => Err(fault.clone()),
-    };
+    .map_err(|error| Fault::new("OSError", &format!("{error:?}")))?;
+    let source: Result<&dyn Activity, Fault> = Ok(&source);
     restart::busy(Ok(&NoRecords), source, &Value::Float(super::now()), false)
 }
 
@@ -1150,6 +1174,28 @@ fn wait_for_look(home: &Path) -> bool {
     };
     let _ = std::fs::remove_file(&marker);
     looked
+}
+
+/// What an account read raised, kept to be carried out of `swap::switch_reading` as it was raised (an AdapterError with
+/// its code): the switch passes it on as a [`Fault`] of the same class.
+#[derive(Default)]
+struct Carried(RefCell<Option<Raised>>);
+
+impl Carried {
+    fn read(&self, read: Res<Value>) -> Result<Value, Fault> {
+        read.map_err(|error| {
+            let fault = raised_fault(&error);
+            *self.0.borrow_mut() = Some(error);
+            fault
+        })
+    }
+
+    fn out(&self, fault: Fault) -> Raised {
+        match self.0.borrow_mut().take() {
+            Some(error) if error.class() == fault.class => error,
+            _ => fault_raised(fault),
+        }
+    }
 }
 
 /// `_account_swap(backend, paths, home)`: MSWAP's hand - codex/swap.switch to the other saved account and back, with
@@ -1213,7 +1259,10 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         .map_err(fault_raised)?;
     found.insert(key("other_engine_alive_open"), Value::Bool(other));
     let _ = std::fs::remove_file(Path::new(&paths.home).join(MSWAP_LOOK_FILE));
-    let reader = || read_real().unwrap_or(Value::Null);
+    // The read's raise leaves `swap::switch_reading` as it leaves the reference's (its `finally` ends the intent) and
+    // the hand answers None (`_hand`).
+    let carried = Carried::default();
+    let reader = || carried.read(read_real());
     let mut restart =
         |between: &mut dyn FnMut() -> Result<(), Fault>| -> Result<Option<(Value, Value)>, Fault> {
             let mut read = || read_real();
@@ -1224,7 +1273,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
             let (outcome, how) = crate::codex::restart::restart(&hands, Some(&mut adapter))?;
             Ok(Some((text(outcome), how.map_or(Value::Null, text))))
         };
-    let outcome = swap::switch(
+    let outcome = swap::switch_reading(
         &world,
         &store,
         home,
@@ -1233,7 +1282,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         &reader,
         None,
     )
-    .map_err(fault_raised)?;
+    .map_err(|fault| carried.out(fault))?;
     found.insert(
         key("other_engine_alive"),
         Value::Bool(outcome == swap::ENGINE_ALIVE),
@@ -1256,7 +1305,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         key("looked"),
         Value::Bool(wait_for_look(Path::new(&paths.home))),
     );
-    let back = swap::switch(
+    let back = swap::switch_reading(
         &world,
         &store,
         home,
@@ -1265,7 +1314,7 @@ fn account_swap(used: &Used, paths: &Paths, home: &Path) -> Res<Value> {
         &reader,
         None,
     )
-    .map_err(fault_raised)?;
+    .map_err(|fault| carried.out(fault))?;
     found.insert(
         key("other_engine_alive"),
         Value::Bool(back == swap::ENGINE_ALIVE),
@@ -1453,8 +1502,7 @@ impl Live for SystemLive {
                 };
                 let finished =
                     crate::engine::anchor::finish_request(child, crate::engine::anchor::TIMEOUT);
-                let empty =
-                    std::fs::read_dir(&folder).is_ok_and(|mut entries| entries.next().is_none());
+                let empty = folder_is_empty(&folder)?;
                 Ok(finished_value(&finished, empty))
             }),
         );
@@ -1879,5 +1927,79 @@ mod tests {
         std::fs::write(app.join("bin").join(ROLE_PROGRAM), b"").unwrap();
         assert!(chain.launcher().unwrap().ends_with(ROLE_PROGRAM));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// REVIEW-adv2 P1: an account read that raised inside MSWAP's switch is carried out as it was raised (its class and
+    /// code), never read as the unknown account.
+    #[test]
+    fn a_read_that_raised_leaves_the_switch_as_it_was_raised() {
+        let carried = Carried::default();
+        let raised = Raised::Adapter {
+            class: "AdapterError".into(),
+            method: None,
+            code: text("no_backend"),
+        };
+        let fault = carried
+            .read(Err(raised.clone()))
+            .expect_err("the read's raise is the read's answer");
+        assert_eq!(fault.class, "AdapterError");
+        assert!(
+            matches!(carried.out(fault), Raised::Adapter { code, .. } if code == text("no_backend"))
+        );
+        // What the switch itself raises (a store's error) is its own, and the kept raise is gone once used.
+        assert!(
+            matches!(carried.out(Fault::new("OSError", "x")), Raised::Other(class) if class == "OSError")
+        );
+        assert!(carried.read(Ok(Value::Null)).is_ok());
+        // A class that is not the read's is not given the read's raise.
+        let _ = carried.read(Err(raised));
+        assert!(
+            matches!(carried.out(Fault::new("ValueError", "x")), Raised::Other(class) if class == "ValueError")
+        );
+    }
+
+    /// REVIEW-adv2: `not any(folder.iterdir())` raises where the folder cannot be listed - the hand answers None - and
+    /// answers by what is in it where it can.
+    #[test]
+    fn the_anchor_folder_that_cannot_be_listed_is_a_raise_not_a_folder_with_something_in_it() {
+        let base =
+            std::env::temp_dir().join(format!("car-adv-anchor-folder-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        assert!(matches!(folder_is_empty(&base), Ok(true)));
+        std::fs::write(base.join("left"), b"x").unwrap();
+        assert!(matches!(folder_is_empty(&base), Ok(false)));
+        let gone = base.join("gone");
+        assert!(
+            matches!(folder_is_empty(&gone), Err(Raised::Other(class)) if class == "FileNotFoundError")
+        );
+        assert!(matches!(
+            folder_is_empty(&base.join("left")),
+            Err(Raised::Other(class)) if class == "NotADirectoryError" || class == "OSError"
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// `subprocess.run(..., timeout=)`: a child past the limit is killed and answers None, one that ends in time answers
+    /// its exit code and what it printed. (The reference then waits, without a limit, for a program the child started
+    /// that holds the pipe: `run_engine` joins its readers as that does. Not shown here: a grandchild of cmd.exe or of
+    /// any std-spawned child never inherits std's pipe - measured, GROUNDWORK "Seat adv2fix" - so no program at hand
+    /// can hold it.) PING.EXE asks loopback only.
+    #[test]
+    fn a_child_past_the_limit_answers_none_and_one_in_time_its_output() {
+        let argv =
+            |words: &[&str]| -> Vec<String> { words.iter().map(|word| word.to_string()).collect() };
+        let started = std::time::Instant::now();
+        let answer = run_engine(
+            argv(&["PING.EXE", "-n", "30", "127.0.0.1"]),
+            None,
+            true,
+            1.0,
+        );
+        assert!(answer.is_none());
+        assert!(started.elapsed().as_secs_f64() < 20.0);
+        let answer = run_engine(argv(&["cmd.exe", "/d", "/c", "echo ok"]), None, true, 30.0);
+        let printed = answer.map(|(code, printed)| (code, stdout_text(&printed)));
+        assert_eq!(printed, Some((0, String::from("ok\n"))));
     }
 }

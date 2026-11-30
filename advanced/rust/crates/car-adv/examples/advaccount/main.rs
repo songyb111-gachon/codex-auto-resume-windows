@@ -192,6 +192,17 @@ pub fn reader(script: std::rc::Rc<std::cell::RefCell<Script>>) -> impl Fn() -> V
     }
 }
 
+/// The reference's `reads(script)` as it is: a scripted `raise` raises (out of `swap.switch` and `read_answer`, which
+/// take a read that can), where [`reader`] hands the product's infallible read (a raise becomes the null read).
+pub fn raising_reader(
+    script: std::rc::Rc<std::cell::RefCell<Script>>,
+) -> impl Fn() -> Result<Value, Fault> {
+    move || {
+        log(vec![text("read")]);
+        script.borrow_mut().take("read", account_unknown())
+    }
+}
+
 fn account_unknown() -> Value {
     object([
         ("present", Value::Null),
