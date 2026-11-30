@@ -415,29 +415,39 @@ fn os_refusal(error: &windows::core::Error) -> std::io::Error {
     }
 }
 
+/// Two names as `_winapi.CreateProcess` compares them (3.14.10's `normalize_environment`): `CompareStringOrdinal`
+/// with `bIgnoreCase` TRUE, which folds by Windows' own upper-case table - every letter it has a capital for, not
+/// only a-z (a-z alone was the fold before seat spawnfix2, REVIEW-int15a n2).
+fn name_order(left: &[u16], right: &[u16]) -> std::cmp::Ordering {
+    use windows::Win32::Globalization::{CSTR_EQUAL, CSTR_LESS_THAN, CompareStringOrdinal};
+    // SAFETY: two slices read for the call only.
+    let answer = unsafe { CompareStringOrdinal(left, right, true) };
+    if answer == CSTR_LESS_THAN {
+        std::cmp::Ordering::Less
+    } else if answer == CSTR_EQUAL {
+        std::cmp::Ordering::Equal
+    } else {
+        std::cmp::Ordering::Greater
+    }
+}
+
 /// A Unicode environment block: `NAME=value` each ended by a NUL, sorted by name without regard to case (as Windows
-/// asks, and as `_winapi.CreateProcess` writes it), a later name of the same spelling in another case replacing the
-/// earlier; the block ended by one more NUL.
+/// asks, and as `_winapi.CreateProcess` writes it: [`name_order`]), a later name that is the same without regard to
+/// case replacing the earlier (its spelling and value); the block ended by one more NUL.
 pub fn environment_block(env: &[(OsString, OsString)]) -> Vec<u16> {
     use std::os::windows::ffi::OsStrExt;
     let mut kept: Vec<(Vec<u16>, &OsString, &OsString)> = Vec::new();
     for (name, value) in env {
-        let key: Vec<u16> = name
-            .encode_wide()
-            .map(|unit| {
-                if (u16::from(b'a')..=u16::from(b'z')).contains(&unit) {
-                    unit - 32
-                } else {
-                    unit
-                }
-            })
-            .collect();
-        match kept.iter_mut().find(|(each, _, _)| *each == key) {
+        let key: Vec<u16> = name.encode_wide().collect();
+        match kept
+            .iter_mut()
+            .find(|(each, _, _)| name_order(each, &key).is_eq())
+        {
             Some(found) => *found = (key, name, value),
             None => kept.push((key, name, value)),
         }
     }
-    kept.sort_by(|left, right| left.0.cmp(&right.0));
+    kept.sort_by(|left, right| name_order(&left.0, &right.0));
     let mut block = Vec::new();
     for (_, name, value) in kept {
         block.extend(name.encode_wide());

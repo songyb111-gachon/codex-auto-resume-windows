@@ -1126,3 +1126,50 @@ fn a_child_outliving_its_parent_does_not_hold_the_parent_s_pipe() {
     }
     assert!(waited < Duration::from_secs(30), "{waited:?}");
 }
+
+#[test]
+fn environment_names_are_ordered_and_merged_as_winapi_does_without_regard_to_case() {
+    // REVIEW-int15a n2: 3.14.10's _winapi.CreateProcess compares names with CompareStringOrdinal(ignoreCase), which
+    // folds every letter Windows has a capital for. The answers are the bundled reference's (diffs_spawnfix2 Env).
+    let block = |pairs: &[(&str, &str)]| -> Vec<String> {
+        let env: Vec<(OsString, OsString)> = pairs
+            .iter()
+            .map(|(name, value)| ((*name).into(), (*value).into()))
+            .collect();
+        let wide = car_platform::spawn::environment_block(&env);
+        String::from_utf16(&wide)
+            .unwrap()
+            .split('\0')
+            .filter(|each| !each.is_empty())
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(block(&[("é", "1"), ("É", "2")]), ["É=2"]);
+    assert_eq!(block(&[("É", "2"), ("é", "1")]), ["é=1"]);
+    assert_eq!(
+        block(&[
+            ("ä", "a"),
+            ("B", "b"),
+            ("Ä", "A"),
+            ("a", "x"),
+            ("Z", "z"),
+            ("ǅ", "dz1"),
+            ("ǆ", "dz2"),
+            ("Ǆ", "dz3"),
+        ]),
+        ["a=x", "B=b", "Z=z", "Ä=A", "Ǆ=dz3", "ǅ=dz1"]
+    );
+    assert_eq!(
+        block(&[("ß", "s"), ("SS", "t"), ("ẞ", "u")]),
+        ["SS=t", "ß=s", "ẞ=u"]
+    );
+    assert_eq!(
+        block(&[("ı", "i1"), ("I", "i2"), ("i", "i3"), ("İ", "i4")]),
+        ["i=i3", "İ=i4", "ı=i1"]
+    );
+    assert_eq!(block(&[("Ω", "o"), ("ω", "w")]), ["ω=w"]);
+    assert_eq!(
+        block(&[("_", "u"), ("a", "a"), ("[", "b")]),
+        ["a=a", "[=b", "_=u"]
+    );
+}

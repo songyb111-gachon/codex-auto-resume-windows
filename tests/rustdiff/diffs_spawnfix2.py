@@ -103,6 +103,25 @@ static class SpawnStart {
 }
 '''
 
+# The child's environment block as Windows holds it, one `NAME=value` per line (GetEnvironmentStringsW).
+ENVDUMP_CS = r'''
+using System; using System.Runtime.InteropServices; using System.Text;
+static class SpawnEnv {
+    [DllImport("kernel32.dll")] static extern IntPtr GetEnvironmentStringsW();
+    static void Main() {
+        IntPtr at = GetEnvironmentStringsW(); var text = new StringBuilder();
+        while (true) {
+            string each = Marshal.PtrToStringUni(at);
+            if (each.Length == 0) break;
+            text.Append(each).Append('\n');
+            at = IntPtr.Add(at, (each.Length + 1) * 2);
+        }
+        var bytes = Encoding.UTF8.GetBytes(text.ToString());
+        Console.OpenStandardOutput().Write(bytes, 0, bytes.Length);
+    }
+}
+'''
+
 # The reference: what `subprocess.Popen` does with each case, run on the bundled 3.14.10.
 POPEN = r'''
 import json, os, subprocess, sys
@@ -171,7 +190,7 @@ class SpawnDiff(Base):
         super().setUpClass()
         cls.bin = cls.scratch / "bin"
         cls.bin.mkdir()
-        for name, source in (("report", REPORT_CS), ("start", START_CS)):
+        for name, source in (("report", REPORT_CS), ("start", START_CS), ("envdump", ENVDUMP_CS)):
             (cls.bin / (name + ".cs")).write_text(source, encoding="utf-8")
             built = subprocess.run([str(CSC), "-nologo", "-optimize", "-out:" + str(cls.bin / (name + ".exe")),
                                     str(cls.bin / (name + ".cs"))], capture_output=True, creationflags=NO_WINDOW)
@@ -278,6 +297,22 @@ class SpawnDiff(Base):
         for (want, got), case in zip(self.both(cases), cases):
             self.assertEqual(got, want, case)
         RECORD.append("spawnfix2 scripts: %d .cmd/.bat starts, the same output and code" % len(cases))
+
+    def test_the_environment_block_is_the_one_winapi_writes(self):
+        """REVIEW-int15a n2: names ordered and merged without regard to case as CompareStringOrdinal folds them, every
+        letter Windows has a capital for."""
+        system = os.environ.get("SystemRoot", r"C:\Windows")
+        sets = [[["é", "1"], ["É", "2"]], [["É", "2"], ["é", "1"]],
+                [["ä", "a"], ["B", "b"], ["Ä", "A"], ["a", "x"], ["Z", "z"], ["ǅ", "dz1"], ["ǆ", "dz2"], ["Ǆ", "dz3"]],
+                [["ß", "s"], ["SS", "t"], ["ẞ", "u"]], [["ı", "i1"], ["I", "i2"], ["i", "i3"], ["İ", "i4"]],
+                [["Ω", "o"], ["ω", "w"], ["Ω", "ohm"]], [["_", "u"], ["a", "a"], ["[", "b"]],
+                [["Path", "p1"], ["PATH", "p2"], ["path", "p3"]], [["Ꭰ", "cherokee"], ["ꭰ", "small"]],
+                [["Ａ", "wide"], ["ａ", "small wide"]], [["Σ", "1"], ["σ", "2"], ["ς", "3"]], [["Ⅷ", "8"], ["ⅷ", "viii"]]]
+        cases = [{"argv": [str(self.bin / "envdump.exe")], "env": [["SystemRoot", system]] + pairs,
+                  "streams": ["null", "piped", "null"]} for pairs in sets]
+        for (want, got), case in zip(self.both(cases), cases):
+            self.assertEqual(got, want, case["env"])
+        RECORD.append("spawnfix2 environment: %d blocks with names differing in case, the same order and merge" % len(sets))
 
     def test_the_nul_streams_are_popen_s_one_nul(self):
         cases = [{"argv": [str(self.report)], "streams": streams}
