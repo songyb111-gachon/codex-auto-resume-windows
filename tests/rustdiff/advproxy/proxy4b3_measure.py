@@ -48,15 +48,15 @@ def _replaced(module) -> list:
     return [name for name in LIVE if worlds._patched(module, name) is not None]
 
 
-def run_measurement(runtime, measurement, thread=None, may_spend=False):
+def measuring_fields(runtime, asker_class=_RunAsker):
+    """The fields of a request whose runtime's measurement seams car-adv asks back (advserve
+    `ops_proxy4b3::measuring_of`): (the asker, which the caller keeps for the request, and the fields)."""
     module = proxy4b2_measure._module()
     from codex_auto_resume import config
-    from codex_auto_resume_advanced.vocabulary import Measurement
-    measurement = Measurement(measurement)
     given = runtime._measure
     factory, hands = given["session_factory"], given["hands"]
-    asker = _RunAsker(runtime, clock=runtime.clock, factory=factory, launcher=given["launcher"],
-                      backend=given["backend"], cli=given["cli"], ipc=given["ipc"], hands=dict(hands or {}))
+    asker = asker_class(runtime, clock=runtime.clock, factory=factory, launcher=given["launcher"],
+                        backend=given["backend"], cli=given["cli"], ipc=given["ipc"], hands=dict(hands or {}))
     number = PIPE.session(asker)
     getter = getattr(sys, "getwindowsversion", None)
     windows = None
@@ -64,9 +64,8 @@ def run_measurement(runtime, measurement, thread=None, may_spend=False):
         running = getter()
         windows = "%d.%d.%d" % (running.major, running.minor, running.build)
     timing = {field: getattr(module, name) for field, name in proxy4b2_measure.TIMING.items() if hasattr(module, name)}
-    found = PIPE.request(
-        runtime._session, "p4b3", method="runtime.run_measurement", asker=number, measurement=str(measurement),
-        session_factory=factory is not None,
+    return asker, dict(
+        asker=number, session_factory=factory is not None,
         takes_home=factory is not None and proxy4b2_measure._takes(factory, "home"),
         takes_config=factory is not None and proxy4b2_measure._takes(factory, "config"),
         launcher=given["launcher"] is not None, ipc=given["ipc"] is not None, cli=given["cli"] is not None,
@@ -74,7 +73,16 @@ def run_measurement(runtime, measurement, thread=None, may_spend=False):
                and name != "codex_restart"],
         hands_given=hands is not None, backend=proxy4b2_measure._backend(given["backend"]),
         evidence_dir=None if given["evidence_dir"] is None else str(given["evidence_dir"]),
-        thread=plain(thread), thread_given=thread is not None, may_spend=bool(may_spend), timing=timing,
-        product_version=config.version(), windows_build=windows, live=_replaced(module),
+        timing=timing, product_version=config.version(), windows_build=windows, live=_replaced(module),
         run_replaced=module.run is not proxy4b2_measure.measure_run)
+
+
+def run_measurement(runtime, measurement, thread=None, may_spend=False):
+    from codex_auto_resume_advanced.vocabulary import Measurement
+    measurement = Measurement(measurement)
+    asker, fields = measuring_fields(runtime)
+    found = PIPE.request(
+        runtime._session, "p4b3", method="runtime.run_measurement", measurement=str(measurement),
+        thread=plain(thread), thread_given=thread is not None, may_spend=bool(may_spend), **fields)
+    del asker
     return dict(found)

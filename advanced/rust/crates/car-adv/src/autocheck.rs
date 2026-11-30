@@ -1070,6 +1070,52 @@ fn decode_text(bytes: &[u8]) -> String {
     text
 }
 
+/// A test seam of the advanced proxy (advserve `ops_proxy5d2`): the probe's engine as a test stands in for it - the
+/// signature's answer, core's engine check and the children. The product stands none in: car-codex's own and
+/// car-platform's starter answer ([`stand_in`] is never called outside advserve).
+pub trait Hands {
+    /// `pairing.official_engine(exe)[0] is True`; None: car-codex's own answer.
+    fn official(&self, exe: &str) -> Option<bool>;
+    /// `backend._compatible()` on the backend made for the scratch home: the `engine_version` it left (a value, as the
+    /// reference's `safe_version` reads it), or the class it raised.
+    fn compatible(&self, backend: &Backend) -> Result<Value, &'static str>;
+    /// `subprocess.run(argv, ...)` for one child (`keep`: its output piped as text, as `_child`'s; else
+    /// `_bare_schema`'s): (whether its `returncode == 0`, the `stdout` text it answered), None where it could not
+    /// start (OSError, SubprocessError, ValueError) or answered no text where it was kept, or the class of any other
+    /// raise.
+    fn child(
+        &self,
+        argv: &[String],
+        cwd: &Path,
+        env: &[(std::ffi::OsString, std::ffi::OsString)],
+        keep: bool,
+    ) -> Result<Option<(bool, String)>, &'static str>;
+}
+
+thread_local! {
+    /// The hands a test stands in for the probe's engine with, on this thread ([`stand_in`]).
+    static HANDS: std::cell::RefCell<Option<std::rc::Rc<dyn Hands>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// The hands stand while this lives; the ones before come back after.
+pub struct Standing(Option<std::rc::Rc<dyn Hands>>);
+
+impl Drop for Standing {
+    fn drop(&mut self) {
+        let before = self.0.take();
+        HANDS.with(|hands| *hands.borrow_mut() = before);
+    }
+}
+
+/// Stand `hands` in for the probe's engine on this thread (advserve's test seam).
+pub fn stand_in(hands: std::rc::Rc<dyn Hands>) -> Standing {
+    Standing(HANDS.with(|held| held.borrow_mut().replace(hands)))
+}
+
+fn hands() -> Option<std::rc::Rc<dyn Hands>> {
+    HANDS.with(|hands| hands.borrow().clone())
+}
+
 /// `subprocess.run(argv, stdin=DEVNULL, stdout=PIPE or DEVNULL, stderr=DEVNULL, cwd=..., env=..., timeout=60,
 /// creationflags=NO_WINDOW)`: the exit code and what it printed, or none where it could not start or ran out of time.
 fn run_child(
@@ -1114,12 +1160,23 @@ fn run_child(
     ))
 }
 
-/// `_child(backend, arguments, scratch)`: what the engine printed to one set of arguments, or none.
-fn child(backend: &Backend, arguments: &[String], scratch: &Path) -> Option<String> {
+/// `_child(backend, arguments, scratch)`: what the engine printed to one set of arguments, or none (Err: what a test's
+/// stand-in raised that `_child` does not catch).
+fn child(
+    backend: &Backend,
+    arguments: &[String],
+    scratch: &Path,
+) -> Result<Option<String>, &'static str> {
     let mut argv = backend.argv();
     argv.extend(arguments.iter().cloned());
-    let (code, bytes) = run_child(argv, scratch, backend.environment(), true)?;
-    (code == 0).then(|| decode_text(&bytes))
+    if let Some(hands) = hands() {
+        let answered = hands.child(&argv, scratch, &backend.environment(), true)?;
+        return Ok(answered.and_then(|(passed, printed)| passed.then_some(printed)));
+    }
+    let Some((code, bytes)) = run_child(argv, scratch, backend.environment(), true) else {
+        return Ok(None);
+    };
+    Ok((code == 0).then(|| decode_text(&bytes)))
 }
 
 /// What the check asks of the outside world: Windows' answers (car-codex's `System`) and the product's own version.
@@ -1164,14 +1221,27 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         false,
         &world.product_version,
     );
-    backend.compatible().map_err(|error| match error {
-        car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
-        other => AskError::Adapter(format!("{other:?}")),
-    })?;
-    let version = backend
-        .engine_version
-        .as_ref()
-        .and_then(|version| safe_version(&Value::from(version.as_str())).map(str::to_owned));
+    let engine = match hands() {
+        Some(hands) => {
+            let engine = hands.compatible(&backend).map_err(AskError::Raised)?;
+            backend.engine_version = match &engine {
+                Value::Str(text) => text.as_str().map(str::to_owned),
+                _ => None,
+            };
+            engine
+        }
+        None => {
+            backend.compatible().map_err(|error| match error {
+                car_codex::errors::Error::Adapter(code) => AskError::Adapter(code.to_owned()),
+                other => AskError::Adapter(format!("{other:?}")),
+            })?;
+            backend
+                .engine_version
+                .as_ref()
+                .map_or(Value::Null, |version| Value::from(version.as_str()))
+        }
+    };
+    let version = safe_version(&engine).map(str::to_owned);
     let mut asked = Asked {
         backend,
         home,
@@ -1190,7 +1260,9 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         .map(|each| (*each).to_owned())
         .collect();
     arguments.push(asked.out.to_string_lossy().into_owned());
-    asked.schema_answered = child(&asked.backend, &arguments, scratch).is_some();
+    asked.schema_answered = child(&asked.backend, &arguments, scratch)
+        .map_err(AskError::Raised)?
+        .is_some();
     let document = if asked.schema_answered {
         schema_of(&asked.out).map_err(AskError::Raised)?
     } else {
@@ -1204,7 +1276,7 @@ pub fn ask_engine(world: &World, exe: &str, scratch: &Path) -> Result<Asked, Ask
         .iter()
         .map(|each| (*each).to_owned())
         .collect();
-    let features = child(&asked.backend, &features_arguments, scratch);
+    let features = child(&asked.backend, &features_arguments, scratch).map_err(AskError::Raised)?;
     asked.features_answered = features.is_some();
     asked.answer = judge(&document, features.as_deref()).map_err(AskError::Raised)?;
     Ok(asked)
@@ -1249,16 +1321,25 @@ pub fn mkdtemp(prefix: &str) -> std::io::Result<PathBuf> {
     }
 }
 
-/// `_bare_schema(backend, arguments, scratch)`: whether one form of the schema's command runs at all.
-fn bare_schema(backend: &Backend, arguments: Vec<String>, scratch: &Path) -> bool {
+/// `_bare_schema(backend, arguments, scratch)`: whether one form of the schema's command runs at all (Err: what a
+/// test's stand-in raised that `_bare_schema` does not catch).
+fn bare_schema(
+    backend: &Backend,
+    arguments: Vec<String>,
+    scratch: &Path,
+) -> Result<bool, &'static str> {
     let out = scratch.join("schema-again");
     let _ = std::fs::remove_dir_all(&out);
     if std::fs::create_dir(&out).is_err() {
-        return false;
+        return Ok(false);
     }
     let mut argv = arguments;
     argv.push(out.to_string_lossy().into_owned());
-    run_child(argv, scratch, backend.environment(), false).is_some_and(|(code, _)| code == 0)
+    if let Some(hands) = hands() {
+        let answered = hands.child(&argv, scratch, &backend.environment(), false)?;
+        return Ok(answered.is_some_and(|(passed, _)| passed));
+    }
+    Ok(run_child(argv, scratch, backend.environment(), false).is_some_and(|(code, _)| code == 0))
 }
 
 /// Every file under `folder`, as `Path.rglob("*")` and `is_file()` find them.
@@ -1285,7 +1366,9 @@ fn files_under(folder: &Path) -> usize {
 
 /// `probe_engine(exe)`: the check's own commands on the real engine, for MAUTO, on a scratch home removed after.
 pub fn probe_engine(world: &World, exe: &str) -> Value {
-    let official = car_codex::pairing::official_engine(world.system.as_ref(), exe).0;
+    let official = hands()
+        .and_then(|hands| hands.official(exe))
+        .unwrap_or_else(|| car_codex::pairing::official_engine(world.system.as_ref(), exe).0);
     let mut found: Vec<(&str, Value)> = vec![
         ("official", Value::Bool(official)),
         ("engine_accepted", Value::Bool(false)),
@@ -1347,38 +1430,36 @@ pub fn probe_engine(world: &World, exe: &str) -> Value {
                 })
                 .collect();
             set(&mut found, "results", Value::Object(results));
-            if !asked.schema_answered {
-                let options = asked.backend.argv();
-                let mut without_flag = options.clone();
-                without_flag.extend(
-                    SCHEMA_ARGUMENTS
-                        .iter()
-                        .filter(|word| **word != "--experimental")
-                        .map(|word| (*word).to_owned()),
+            // what a test's stand-in raised in `_bare_schema` ends the probe's `try` there: the rest stays unsaid
+            let _raised = (|| -> Result<(), &'static str> {
+                if !asked.schema_answered {
+                    let options = asked.backend.argv();
+                    let mut without_flag = options.clone();
+                    without_flag.extend(
+                        SCHEMA_ARGUMENTS
+                            .iter()
+                            .filter(|word| **word != "--experimental")
+                            .map(|word| (*word).to_owned()),
+                    );
+                    let answered = bare_schema(&asked.backend, without_flag, &scratch)?;
+                    set(&mut found, "options_without_flag", Value::Bool(answered));
+                    let mut flag_only: Vec<String> = options.iter().take(1).cloned().collect();
+                    flag_only.extend(SCHEMA_ARGUMENTS.iter().map(|word| (*word).to_owned()));
+                    let answered = bare_schema(&asked.backend, flag_only, &scratch)?;
+                    set(&mut found, "flag_without_options", Value::Bool(answered));
+                }
+                set(
+                    &mut found,
+                    "scratch_home_files",
+                    Value::from(files_under(&asked.home) as i64),
                 );
                 set(
                     &mut found,
-                    "options_without_flag",
-                    Value::Bool(bare_schema(&asked.backend, without_flag, &scratch)),
+                    "scratch_home_signed_in",
+                    Value::Bool(asked.home.join(AUTH_FILE).exists()),
                 );
-                let mut flag_only: Vec<String> = options.iter().take(1).cloned().collect();
-                flag_only.extend(SCHEMA_ARGUMENTS.iter().map(|word| (*word).to_owned()));
-                set(
-                    &mut found,
-                    "flag_without_options",
-                    Value::Bool(bare_schema(&asked.backend, flag_only, &scratch)),
-                );
-            }
-            set(
-                &mut found,
-                "scratch_home_files",
-                Value::from(files_under(&asked.home) as i64),
-            );
-            set(
-                &mut found,
-                "scratch_home_signed_in",
-                Value::Bool(asked.home.join(AUTH_FILE).exists()),
-            );
+                Ok(())
+            })();
         }
         let _ = std::fs::remove_dir_all(&scratch);
     }

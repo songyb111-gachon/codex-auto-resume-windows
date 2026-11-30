@@ -61,11 +61,25 @@ def anchor_midnight(now, local=None) -> int:
 # ------------------------------------------------------------------ codex.protocol
 
 def protocol_methods_for(measurement) -> frozenset:
-    return frozenset(_op("protocol.methods_for", measurement))
+    # seat proxy5d: the row is the test's table as it stands (`patch.dict(protocol.MEASUREMENT_METHODS, ...)`), read as
+    # the reference reads it (`MEASUREMENT_METHODS[Measurement(measurement)]`); the rule car-adv's (advserve p5d)
+    import sys
+    from codex_auto_resume_advanced.vocabulary import Measurement
+    row = sys.modules["codex_auto_resume_advanced.codex.protocol"].MEASUREMENT_METHODS[Measurement(measurement)]
+    from .pipe import PIPE
+    return frozenset(PIPE.request(0, "p5d", method="protocol.methods_for_declared",
+                                  args=[[each for each in row if isinstance(each, str)]])["ok"])
 
 
 def protocol_methods_for_capability(capability) -> frozenset:
-    return frozenset(_op("protocol.methods_for_capability", capability))
+    # seat proxy5d: the row is the test's table as it stands (`patch.dict(protocol.CAPABILITY_METHODS, ...)`), the rule
+    # car-adv's (`protocol::methods_for_row`, advserve p5d); what cannot be hashed raises as `.get` does
+    import sys
+    table = sys.modules["codex_auto_resume_advanced.codex.protocol"].CAPABILITY_METHODS
+    row = table.get(capability, ())
+    from .pipe import PIPE
+    return frozenset(PIPE.request(0, "p5d", method="protocol.methods_for_row",
+                                  args=[[each for each in row if isinstance(each, str)]])["ok"])
 
 
 # ------------------------------------------------------------------ engine.resetmessage, engine.chat

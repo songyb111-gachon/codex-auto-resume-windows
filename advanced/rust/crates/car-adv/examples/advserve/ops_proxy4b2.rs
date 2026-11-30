@@ -194,6 +194,19 @@ impl MeasureSession for AskedSession {
     }
 }
 
+/// The test's session factory, asked (seat proxy5d2's bridge hands the live one the test's stand-ins build).
+pub(crate) fn asked_factory(
+    asker: &Value,
+    takes_home: bool,
+    takes_config: bool,
+) -> Box<dyn SessionFactory> {
+    Box::new(AskedFactory {
+        asker: asker.clone(),
+        takes_home,
+        takes_config,
+    })
+}
+
 struct AskedFactory {
     asker: Value,
     takes_home: bool,
@@ -324,7 +337,7 @@ pub fn timing(line: &Value) -> Timing {
 
 /// The backend the test handed, as the probes read it: its Codex home only inside the scratch tree (else refused
 /// before anything is run), its methods asked.
-fn backend(line: &Value, asker: &Value) -> Result<Option<BackendView>, crate::Fault> {
+pub(crate) fn backend(line: &Value, asker: &Value) -> Result<Option<BackendView>, crate::Fault> {
     let given = field(line, "backend");
     if !matches!(given, Value::Object(_)) {
         return Ok(None);

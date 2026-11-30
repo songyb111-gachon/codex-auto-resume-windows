@@ -312,6 +312,20 @@ GREEN = {
     "test_advanced_account_restart.py": "proxy5c2 (MALR's codex_restart(home, read) hand asked through p4b2, its read crossing back as `malr_read`)",
     "test_advanced_account_meters.py": "proxy5c2 (control.autoswitch._READING a view of car-adv's memory; Read usage's read_all asked of the test, car-adv test seam install_read_all)",
     "test_advanced_autoswitch_security.py": "proxy5c2 (AutoSwitch's waiting, _why_not, choose and swap.recover/switch a test replaced, and a stand-in store's intent and attempts, asked by name: car-adv test seam autoswitch::install_replaced; _not_finished, waiting and _why_not forwarded)",
+    # proxy5d (completion part 5, the S7.2c files): codex.ipc, compatdata, codex.wmi_escape, codex.sessions, codex.conversation,
+    # codex.threads, autocheck and win.stopflag forwarded through advserve's `p5d` (ops_proxy5d.rs, advproxy/proxy5d_*.py)
+    "test_advanced_ipc.py": "proxy5d (codex.ipc's Channel, stop/start/steer car-adv's over the test's scratch pipe, its own channel and gate asked, its patched limits)",
+    "test_advanced_ipc_server.py": "proxy5d (codex.ipc Channel at SECURITY_IDENTIFICATION and server_trusted car-platform's; a replaced server_trusted asked)",
+    "test_advanced_ipc_steer.py": "proxy5d (codex.ipc steer_turn car-adv's over the test's scratch pipe and gate)",
+    "test_advanced_start_unconfirmed.py": "proxy5d (codex.ipc start_turn car-adv's over a fake app's pipe; the usage family's world as before)",
+    "test_advanced_compat_data.py": "proxy5d (compatdata car-adv's: validate, overlay, in_force over the test's documents and folders)",
+    "test_advanced_measure_stage4.py": "proxy5d (codex.sessions Origins car-adv's over the test's home, a replaced _row asked; protocol.methods_for over the test's patched table; measure.run as proxy4b2's)",
+    "test_advanced_conversations.py": "proxy5d (the conversations card car-adv's over the test's patched inuse.home, asked; codex.threads Threads forwarded, its statements data)",
+    "test_advanced_autocheck_grade.py": "proxy5d (autocheck's grade, settled and record car-adv's over the test's tables and paths; compatdata car-adv's)",
+    # proxy5d2 (completion part 5 continued): the bridge's measure/measure-verdict over the runtime's seams (advserve `p5d2`,
+    # ops_proxy5d2.rs, advproxy/proxy5d2_*.py)
+    "test_advanced_measure.py": "proxy5d2 (the bridge's measure and measure-verdict car-adv's: the surfaces world's measuring over the runtime's given seams, asked; the live backend and session factory a test stood in for built over its stand-ins; proxy5d's wmi_escape and the probes' cli)",
+    "test_advanced_measure_mauto.py": "proxy5d2 (autocheck.probe_engine car-adv's on its own scratch home, the engine asked of the test's stand-ins: official_engine, Backend._compatible, subprocess.run - car-adv test seam autocheck::stand_in; nothing started; MAUTO through measure.run as p4b2's)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -332,8 +346,6 @@ RUN_WAITS = {
     # Integration 12: S7.3a2 made these two codes; advserve makes them with refusing hands (refused.rs), so a test's own
     # seams for them (a handler read, a PowerShell runner) do not reach car-adv's code - an asked world (worlds.rs) would.
     # S7.3a2's --run (debug advserve, bundled 3.14.10)
-    "test_advanced_conversations.py": ("S7.2c", "6 of 12 differ with the card's forwarder off too: they patch "
-                                       "codex.inuse.home and read codex.threads, which wait for their rows"),
     "test_advanced_analytics.py": ("S7.2e2", "17 of 23 equal; the six AggregationTests patch the card's _homes, "
                                    "_source and _recent (the reference's card answers them) over engine.analytics and "
                                    "codex.tokens, which wait for their rows"),
@@ -368,12 +380,6 @@ RUN_WAITS = {
                                              "HeldForTheCeilingTests and NoFloodTests' one each differ - not traced"),
     "test_advanced_usagestop.py": ("S7.2d", "14 of 17 equal (proxy4a); CoreGuardTests' administrator's disable and "
                                    "observe-only tests differ - not traced"),
-    "test_advanced_ipc.py": ("S7.2c", "codex.ipc's own channel, pipe and requests, called by name on the reference: "
-                             "THROUGH reaches only the worlds' seams - its forwarder waits"),
-    "test_advanced_ipc_server.py": ("S7.2c", "codex.ipc's server trust, called on the reference: its forwarder waits"),
-    "test_advanced_ipc_steer.py": ("S7.2c", "codex.ipc's steer request, called on the reference: its forwarder waits"),
-    "test_advanced_start_unconfirmed.py": ("S7.2c", "PipeTests calls ipc.start_turn over a fake app's pipe on the "
-                                           "reference: codex.ipc's forwarder waits"),
     # proxy5a2's --run (bundled 3.14.10), traced
     "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
                                       "session its world opens); ScheduleTests call `code.schedule(...)` and read "
@@ -407,6 +413,12 @@ RUN_WAITS = {
                                                 "no stream, both lanes run the reference's (calls {})"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
+    # proxy5d's --run (bundled 3.14.10)
+    "test_advanced_stage4_routes.py": ("S7.2c", "--run at Integration 15: passes on both lanes (proxy5d: EventsTests' "
+                                       "Origins car-adv's); RestoreTests call headless.Follower._restore - car-adv's "
+                                       "through proxy5d2_headless.restore once proxy5a's Follower takes it "
+                                       "(`_restore = staticmethod(proxy5d2_headless.restore)`); GREEN on a scratch "
+                                       "merge of car-v0627-proxy5a and proxy5d2 (tests 6, p5d 6, p5d2 2)"),
 }
 
 # Files that reach no advanced code at all - catalogs' files read as data, core's own words - and so prove nothing of

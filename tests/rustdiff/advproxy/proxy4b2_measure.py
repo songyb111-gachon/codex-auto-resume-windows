@@ -113,7 +113,7 @@ class _Asker:
         return self.ipc()
 
     def _cli(self, line):
-        return self.cli(list(line["arguments"]))
+        return self.cli(tuple(line["arguments"]))
 
     def _hand(self, line):
         name, args = line["hand"], list(line.get("args") or [])

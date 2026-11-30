@@ -72,7 +72,13 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "sessions", "parallel", "foropen", "keepgoing", "analytics", "wrapwords", "continued")] + [
          # proxy4a2: the codex layer's reads forwarded and the told registry
          "advanced/src/codex_auto_resume_advanced/codex/%s.py" % name for name in ("turns", "lineage", "inuse")] + [
-         "src/codex_auto_resume/codex/history.py"]
+         "src/codex_auto_resume/codex/history.py"] + [
+         # seat proxy5d: the S7.2c modules forwarded (proxy5d_*.py) and what their tests stand on
+         "advanced/src/codex_auto_resume_advanced/%s.py" % name for name in (
+             "compatdata", "autocheck", "codex/sessions", "codex/conversation", "codex/threads", "codex/wmi_escape")] + [
+         "advanced/tests/fakeipc.py", "src/codex_auto_resume/compat/model.py",
+         # seat proxy5d2: the bridge's measurement commands, the probe's engine, headless' restore
+         "advanced/src/codex_auto_resume_advanced/surfaces.py", "advanced/src/codex_auto_resume_advanced/codex/headless.py"]
 
 
 def main(argv=None) -> int:

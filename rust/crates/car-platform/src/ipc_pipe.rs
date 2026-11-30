@@ -63,6 +63,16 @@ unsafe impl Send for Pipe {}
 
 /// `Channel(name)`: the pipe opened, its server checked, its event made.
 pub fn open(name: &str) -> Result<Pipe, PipeError> {
+    open_with(name, &mut server_trusted)
+}
+
+/// [`open`] with the check of the pipe's server as the caller has it (the reference reads `server_trusted` from its
+/// module at the call, so a test's replacement is the one asked - seat proxy5d, the advanced proxy): `trusted` is
+/// handed the server's pid (None where it cannot be read) before anything is written.
+pub fn open_with(
+    name: &str,
+    trusted: &mut dyn FnMut(Option<u32>) -> bool,
+) -> Result<Pipe, PipeError> {
     if real_refused() && name.eq_ignore_ascii_case(DESKTOP_PIPE) {
         return Err(PipeError::NoPipe);
     }
@@ -87,7 +97,7 @@ pub fn open(name: &str) -> Result<Pipe, PipeError> {
         pipe: Some(pipe),
         event: None,
     };
-    if !server_trusted(server_pid(pipe)) {
+    if !trusted(server_pid(pipe)) {
         made.close();
         return Err(PipeError::NoPipe);
     }

@@ -240,10 +240,24 @@ fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
         crate::Kind::Runtime(shared) => shared.clone(),
         crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
     };
-    let asker = field(line, "asker").clone();
     let measurement = wire::word(field(line, "measurement"))
         .and_then(car_adv::vocabulary::parse::<Measurement>)
         .ok_or_else(|| crate::Fault::class("ValueError"))?;
+    let mut measuring = measuring_of(line)?;
+    let thread = field(line, "thread").clone();
+    let thread = flag(line, "thread_given").then_some(&thread);
+    let may_spend = flag(line, "may_spend");
+    shared
+        .enter(|runtime| runtime.run_measurement(&mut measuring, measurement, thread, may_spend))
+        .map(Value::Object)
+        .map_err(|raised| fault_of(&raised))
+}
+
+/// The runtime's measurement seams of request `line` (advproxy `proxy4b3_measure`'s fields): each seam the runtime
+/// was given asked of the test, the asked live builders, the test's stand-ins around `measure.run` (seat proxy5d2's
+/// bridge builds its `Measuring` here too).
+pub(crate) fn measuring_of(line: &Value) -> Result<Measuring, crate::Fault> {
+    let asker = field(line, "asker").clone();
     let mut given = seams(line, &asker)?;
     let mut readers = measure::Seams {
         resource_users: given.resource_users.take(),
@@ -275,13 +289,7 @@ fn run_measurement(line: &Value) -> Result<Value, crate::Fault> {
         run_replaced: flag(line, "run_replaced"),
         readers: Some(std::mem::take(&mut readers)),
     }));
-    let thread = field(line, "thread").clone();
-    let thread = flag(line, "thread_given").then_some(&thread);
-    let may_spend = flag(line, "may_spend");
-    shared
-        .enter(|runtime| runtime.run_measurement(&mut measuring, measurement, thread, may_spend))
-        .map(Value::Object)
-        .map_err(|raised| fault_of(&raised))
+    Ok(measuring)
 }
 
 // ------------------------------------------------------------------ courier.resident.Roles, car-adv's

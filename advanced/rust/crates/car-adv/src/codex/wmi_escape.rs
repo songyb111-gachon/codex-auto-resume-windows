@@ -17,6 +17,8 @@
 //! reference's. car-adv's `product::measuring::SystemChain` fills [`Chain`] with car-platform's job and process calls
 //! and `SystemRoleHands` fills [`RoleHands`]; the diffs' stand-ins record every call.
 
+use std::sync::{Mutex, PoisonError};
+
 use car_machine::json::{Map, Value};
 use car_platform::cmdline::quote_argument;
 use car_platform::paths::pathlib_text;
@@ -38,6 +40,44 @@ pub const ALIVE_ACCESS: u32 = 0x0010_0000 | 0x1000;
 pub const PROCESS_TERMINATE: u32 = 0x0001;
 pub const PROCESS_ALL_ACCESS: u32 = 0x1F_0FFF;
 pub const WAIT_TIMEOUT: u32 = 0x0000_0102;
+/// The module's waits as a test has them patched (`patch.object(wmi_escape, "_HEARTBEAT_SECONDS", 0.0)`): a test seam of
+/// the advanced proxy (seat proxy5d), read at each use as the reference reads its module's globals. Nothing in the
+/// product sets it ([`tune`]), so every use is the constant above there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tuned {
+    pub heartbeat_seconds: f64,
+    pub helper_seconds: f64,
+    pub wmi_timeout: f64,
+    pub settle_seconds: f64,
+}
+
+impl Tuned {
+    pub const SHIPPED: Tuned = Tuned {
+        heartbeat_seconds: HEARTBEAT_SECONDS,
+        helper_seconds: HELPER_SECONDS,
+        wmi_timeout: WMI_TIMEOUT,
+        settle_seconds: SETTLE_SECONDS,
+    };
+}
+
+static TUNED: Mutex<Option<Tuned>> = Mutex::new(None);
+
+/// From now on these waits (None: the shipped ones); the ones before, for the caller to put back.
+pub fn tune(found: Option<Tuned>) -> Option<Tuned> {
+    std::mem::replace(
+        &mut *TUNED.lock().unwrap_or_else(PoisonError::into_inner),
+        found,
+    )
+}
+
+/// The waits in force.
+pub fn tuned() -> Tuned {
+    TUNED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .unwrap_or(Tuned::SHIPPED)
+}
+
 /// The temporary folder's prefix (`tempfile.mkdtemp(prefix=...)`).
 pub const WORKDIR_PREFIX: &str = "car-mw-";
 
@@ -312,7 +352,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         }
         chain.resume_process(helper_handle);
         let Some(heartbeat) = chain
-            .await_json(&heartbeat_out, WMI_TIMEOUT)
+            .await_json(&heartbeat_out, tuned().wmi_timeout)
             .filter(|found| !matches!(found, Value::Null))
         else {
             return Ok(facts.clone());
@@ -327,7 +367,7 @@ pub fn probe(chain: &mut dyn Chain, src_paths: &str) -> Result<Facts, Raised> {
         let helper_alive_before = alive(chain, pid);
         chain.close_handle(job);
         job = 0;
-        chain.sleep(SETTLE_SECONDS);
+        chain.sleep(tuned().settle_seconds);
         facts.kill_on_close = helper_alive_before && !alive(chain, pid);
         facts.survived = match heartbeat_pid {
             Some(pid) => alive(chain, pid),
@@ -373,8 +413,57 @@ pub fn helper_plan(src_paths: &str, workdir: &str, launcher: &str, bootstrap: &s
             HEARTBEAT_VALUE.to_owned(),
             heartbeat_command_line(launcher, &options, bootstrap, src_paths, workdir),
         )],
-        timeout: WMI_TIMEOUT,
-        then_sleep: HELPER_SECONDS,
+        timeout: tuned().wmi_timeout,
+        then_sleep: tuned().helper_seconds,
+    }
+}
+
+/// `_helper_main(src_paths, workdir, pythonw, bootstrap)` on the reference's route: its plan ([`helper_plan`]) run
+/// over `hands` - `pwsh.run`, then the wait; whatever `pwsh.run` raised ends it at once, without the wait.
+pub fn python_helper_main(
+    hands: &mut dyn RoleHands,
+    src_paths: &str,
+    workdir: &str,
+    launcher: &str,
+    bootstrap: &str,
+) {
+    let plan = helper_plan(src_paths, workdir, launcher, bootstrap);
+    if hands
+        .pwsh_run(plan.script, &plan.values, plan.timeout)
+        .is_err()
+    {
+        return;
+    }
+    hands.sleep(plan.then_sleep);
+}
+
+/// Which hand `_role(role, src_paths, rest)` calls on the reference's route, nothing run: `_helper_main(src_paths,
+/// rest[0], rest[1], rest[2])`, `_heartbeat_main(rest[0])`, or nothing for another word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PythonRole {
+    Helper,
+    Heartbeat,
+    Nothing,
+}
+
+/// `_role`'s dispatch on the reference's route over `rest`'s length: IndexError where the hand's words are not all there.
+pub fn python_role(role: &Value, rest: usize) -> Result<PythonRole, Raised> {
+    match role {
+        Value::Str(word) if word.as_str() == Some(HELPER_ROLE) => {
+            if rest < 3 {
+                Err(Raised("IndexError"))
+            } else {
+                Ok(PythonRole::Helper)
+            }
+        }
+        Value::Str(word) if word.as_str() == Some(HEARTBEAT_ROLE) => {
+            if rest < 1 {
+                Err(Raised("IndexError"))
+            } else {
+                Ok(PythonRole::Heartbeat)
+            }
+        }
+        _ => Ok(PythonRole::Nothing),
     }
 }
 
@@ -410,10 +499,13 @@ pub fn helper_main(hands: &mut dyn RoleHands, workdir: &str, program: &str) {
         HEARTBEAT_VALUE.to_owned(),
         role_heartbeat_command_line(program, workdir),
     )];
-    if hands.pwsh_run(WMI_SCRIPT, &values, WMI_TIMEOUT).is_err() {
+    if hands
+        .pwsh_run(WMI_SCRIPT, &values, tuned().wmi_timeout)
+        .is_err()
+    {
         return;
     }
-    hands.sleep(HELPER_SECONDS);
+    hands.sleep(tuned().helper_seconds);
 }
 
 /// `_heartbeat_main(out_path)`: outside the job, write this process's own job words to `out_path + ".tmp"`, replace
@@ -426,7 +518,7 @@ pub fn heartbeat_main(hands: &mut dyn RoleHands, out_path: &str) -> Result<(), R
     let temporary = format!("{out_path}{TEMPORARY_SUFFIX}");
     hands.write_text(&temporary, &record)?;
     hands.replace(&temporary, out_path)?;
-    hands.sleep(HEARTBEAT_SECONDS);
+    hands.sleep(tuned().heartbeat_seconds);
     Ok(())
 }
 
