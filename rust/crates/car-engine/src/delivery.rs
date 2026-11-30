@@ -85,6 +85,15 @@ impl Engine {
         Ok(Some(client))
     }
 
+    /// `self.presend_problem(claim)` as dispatch and the route call it: a test's replacement on the engine where one
+    /// stands (`presend_problem_replaced`, S4.2's scenario proxy), else car-engine's own look below.
+    pub(crate) fn presend_look(&mut self, claim: Option<&Row>, forced: bool) -> Py<Option<Problem>> {
+        match self.presend_problem_replaced.as_mut() {
+            Some(replaced) => replaced(claim, forced),
+            None => self.presend_problem(claim, forced),
+        }
+    }
+
     /// `presend_problem(claim, forced)`: the last look before the queue process starts. (target, reason, delay) to
     /// give the claim back, or None to send. A person's Send now is not stopped by a postponement, which it passed.
     pub fn presend_problem(&mut self, claim: Option<&Row>, forced: bool) -> Py<Option<Problem>> {
