@@ -5861,5 +5861,1931 @@
    }
   },
   "summary": "A measurement record that cannot be written is left as it was instead of being emptied."
+ },
+ {
+  "id": "F8-registry-checks",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F8 - the registry's problems() also names a wording key given twice (wordings), a required id of no id's shape (requires) and a sends that disagrees with the points (sends) (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advpolicy_words",
+  "test": "RegistryDiff.test_registry",
+  "cases": {
+   "registry#56fb105cb520": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#f4eecba1c0e0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#57f2245f83b0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#9087bbc0af63": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#0059b3bb4790": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#cb857be8f4ca": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#7955df61d0ef": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#57db48341c28": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#de15ba0164fd": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#45511c497532": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#841a53efe3f5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#1078efd4af53": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#e70b7f502dd7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#561a1753eaa3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#62df9e43a21a": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#34e53ded6750": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#e653de9342f8": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0e096eb9e4d8": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#4230369a2a2b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#5dc2953d8498": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#c0454030abc8": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#42145b58bfef": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#069bb321cdd4": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#e30ab948aa9f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#47d9ecd27edb": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0349fac16fac": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#a3340b256823": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#d7c189aa2830": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#9d03188fb64e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#f177cf9bc983": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#061281d360f4": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#bb7053ebd0b6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#54af255903ff": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#636deb65cf5e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#fcd5328fe946": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#426f5cb51524": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#b3d0efa56b7b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ccf54ce68a36": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#931132a239cf": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#074f30865788": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#9b633981083f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#5907ade42b0a": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#4ed184db006f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#04372dbcc245": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#2786d6025636": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#402b1993d6f3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#56b6628698a1": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#8127077d58c5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#c88bc267d834": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#a5aeafde2983": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#1d9bfc0029f4": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#26c7eafa20e5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#17c1e3d18060": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#321fd6c0993a": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#01d6647319ae": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#92f5efc39ccb": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#ea514a376572": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#3c9de994c60d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#12ac079deee6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#a0829f4317f2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#177bd62e31b2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0bb32bb4996a": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#e5399336d975": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#a13cefd78cd4": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ac6340c8608a": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#59743ebbd2c4": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#ba68e07e645f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#15d222e783aa": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#d6d2b441da48": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#e495e8426edf": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#5300ab4292d3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#9b1763a76c32": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#77e7feec91e2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#57a3cd2e67f0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#9a25aeac54b7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#e9ad488d7ac2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ff2f15bfe979": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#86d21d6b4c7b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#2324858893d9": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#06108d1d90d2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0ef3e8e696e6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#d931e526231c": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#c1d9c19b672c": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#a076f371e069": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#85898c4a8e3d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#7d4c0a839767": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#93192a3b9607": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0611fe84cb70": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#eb0c86523bc9": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#d70aba1b2e79": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#a2250b20c861": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#8bbf0f1cc1e3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#02e77fff4a88": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#4ed04983467d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#966a93d03bdf": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#da7a4b8a9bb7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#3e92c657f4b8": {
+    "reference": {
+     "ok": [
+      "points the plug keeps for itself",
+      "a resident answers at P8 and P22 alone: it sends nothing to Codex"
+     ]
+    },
+    "rust": {
+     "ok": [
+      "points the plug keeps for itself",
+      "a resident answers at P8 and P22 alone: it sends nothing to Codex",
+      "sends"
+     ]
+    }
+   },
+   "registry#73a5d3c05037": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#a42a92279f1c": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#567b2259d5f5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#652f3298bda9": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#fa67509b4dd9": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#0be86e0f964e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#3a1dace83098": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#67789a7a8ef1": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#bb9f9d3a0f33": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#5c21390fd678": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#9f1e83273b57": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ef7c0e702842": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#c46f31d361c5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#ab78d859f8d3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#95521b7b2383": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#d317e040ca69": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#2f57e37357e7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#f0063ac30c0b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#84f9643bdfb6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#87e52cf216e0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#1fa57092226f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#e32f2298da5f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#aa706f27ca36": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#bf49962dd287": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#8645233153c7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#d08b9f4bc1b5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#425d150bbd4f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#57c0ecb03527": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#0511e45ca5c9": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#47ec58ac273d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#9fe20336cc6b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#31a0d5638373": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0a03c54d9b36": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#a177490cf786": {
+    "reference": {
+     "ok": [
+      "an action answers at no point",
+      "an action stands on no compatibility capability",
+      "an action has no ceilings: it spends nothing",
+      "an action rests on no measurement"
+     ]
+    },
+    "rust": {
+     "ok": [
+      "an action answers at no point",
+      "an action stands on no compatibility capability",
+      "an action has no ceilings: it spends nothing",
+      "an action rests on no measurement",
+      "sends"
+     ]
+    }
+   },
+   "registry#f0fc1d96cac0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#f7b1092cbe5d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ae2eb44752c5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#553b4f237269": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#039868f44a36": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#542a8207ad9b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#d17b31e44829": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#c506845a9f70": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#03736dfd0bb6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#3bb616b3bf47": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#85950cf34145": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#07eeac5a7ec0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#30f8caea7054": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#261e01a97622": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#b6df34df5fbe": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#68a9bead54dc": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#f50c8f7ae431": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#eebbbd66eb51": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#bd15125e0d3f": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#e3b66ec9588e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#cba92aec9108": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#8e7eac372eb3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#1c13260869b2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#6b5d294ff323": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#fd8385db69d5": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#c89c68ab34e0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#798300bafd15": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#40797b8c8e37": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#d00d0e1c4d9e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#5e4c131fb848": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#7e3245ae1958": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#89f3841acde3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#583a85e7514d": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#c775951163d7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#3b6555f6dc04": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#e12df1b52ddd": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#412ab89389c7": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#efa920ccc699": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#0ac0e6832d35": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#28678b1d8fd0": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#af7ce217c413": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#2cdcb6ddb55b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#49ef44d3169e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#fe9d660694aa": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#4a488409ed17": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#724f44a55662": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#f927c157a7f2": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#b8ee4f801f5e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#498df2fbf769": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#53d97f58e851": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#08b3ec6f88c6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#ef667219430e": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#31dc3eef10b3": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#ab1d47bbc88b": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#bf79ba7f67a6": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#6a01a3057364": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "sends"
+     ]
+    }
+   },
+   "registry#1443e68a2270": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "wordings"
+     ]
+    }
+   },
+   "registry#cae3b7887d98": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   },
+   "registry#66fc15653afd": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      "requires"
+     ]
+    }
+   }
+  },
+  "summary": "The capability registry's own check refuses three more kinds of malformed definition (shipped data only)."
  }
 ]

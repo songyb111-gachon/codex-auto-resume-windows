@@ -249,7 +249,10 @@ def mutants(d):
            m(options=[{"key": "days", "choices": [3], "default": 3, "custom": None}, {"key": "workers", "choices": [4], "default": 4, "custom": None}]),
            m(resends=True), m(resends=True, points=d["points"] + ["schedule"]), m(resends=False),
            m(requires=[d["id"]]), m(requires=["a_b", "a_b"]), m(requires=["no_such"]), m(requires=[]),
-           m(rules_editor=True, samples=True), m(sends=True), m(sends=False)]
+           m(rules_editor=True, samples=True), m(sends=True), m(sends=False),
+           # seat fixb, the audit's F8: a wording key named twice and a required id of no id's shape
+           m(wordings=["fleet_alias", "fleet_alias"]), m(wordings=["fleet_alias", "fleet_folder"]),
+           m(requires=["Not An Id"]), m(requires=[""])]
     return out
 for each in every:
     for variant in mutants(each):

@@ -311,3 +311,45 @@ fn f20_the_cards_that_raised_refuse_with_their_closed_codes() {
     let _ = std::fs::remove_dir_all(&home);
 }
 
+// ------------------------------------------------------------------------------------------------------------- F8
+#[test]
+fn f8_the_registry_checks_wordings_requires_and_sends() {
+    use car_adv::vocabulary::{CapabilityKind, WordingKey};
+    let shipped = registry::shipped(false).expect("the shipped registry");
+    for definition in &shipped.definitions {
+        assert_eq!(
+            registry::problems(definition),
+            Vec::<String>::new(),
+            "{}",
+            definition.id
+        );
+    }
+    let base = shipped
+        .definitions
+        .iter()
+        .find(|definition| definition.id == "headless_run")
+        .expect("headless_run")
+        .clone();
+    let mut twice = base.clone();
+    twice.wordings = vec![WordingKey::FleetAlias, WordingKey::FleetAlias];
+    assert_eq!(registry::problems(&twice), vec!["wordings".to_owned()]);
+    let mut malformed = base.clone();
+    malformed.requires = vec!["Not An Id".to_owned()];
+    assert_eq!(registry::problems(&malformed), vec!["requires".to_owned()]);
+    let mut quiet = base.clone();
+    quiet.sends = Some(false);
+    assert_eq!(registry::problems(&quiet), vec!["sends".to_owned()]);
+    let mut action = shipped
+        .definitions
+        .iter()
+        .find(|definition| definition.kind == CapabilityKind::Action)
+        .expect("an action")
+        .clone();
+    action.sends = Some(true);
+    assert_eq!(registry::problems(&action), vec!["sends".to_owned()]);
+    let mut all = base;
+    all.wordings = vec![WordingKey::WrapCustomWeekly, WordingKey::WrapCustomWeekly];
+    all.requires = vec![String::new()];
+    all.sends = Some(false);
+    assert_eq!(registry::problems(&all).len(), 3, "three problems, one each");
+}
