@@ -124,7 +124,7 @@ fn fields(paths: &Paths) -> Value {
 }
 
 /// What an uninstall may take, and what `Paths` says it owns, as one comparable answer.
-fn report(paths: &Paths, extra: &Value) -> Value {
+fn report(paths: &Paths, extra: &Value) -> Py<Value> {
     let by_depth = |dirs: Vec<String>| {
         // The Python's order among folders of one depth is a set's: group them, sort inside a group.
         let mut groups: Vec<(usize, Vec<String>)> = Vec::new();
@@ -154,18 +154,18 @@ fn report(paths: &Paths, extra: &Value) -> Value {
             .collect(),
         _ => Vec::new(),
     };
-    object(vec![
+    Ok(object(vec![
         ("fields", fields(paths)),
         ("owns_state", Value::Bool(paths.owns(&paths.state_dir))),
         ("owns_logs", Value::Bool(paths.owns(&paths.logs_dir))),
-        ("owns_home", Value::Bool(paths.owns_home())),
+        ("owns_home", Value::Bool(paths.owns_home()?)),
         ("state_files", strings(&paths.owned_state_files())),
         ("advanced_files", strings(&paths.owned_advanced_files())),
         ("account_files", strings(&paths.owned_account_files())),
         ("account_dirs", by_depth(paths.owned_account_dirs())),
         ("log_files", strings(&paths.owned_log_files())),
         ("confined", Value::Array(confined)),
-    ])
+    ]))
 }
 
 fn build(a: &Args) -> Py<Paths> {
@@ -206,7 +206,7 @@ fn clock(now: &Value, offset: &Value) -> Fixed {
 pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
     Some(match name {
         "paths.build" => build(a).map(|found| fields(&found)),
-        "paths.report" => build(a).map(|found| report(&found, a.get(5))),
+        "paths.report" => build(a).and_then(|found| report(&found, a.get(5))),
         // The reference catches ConfigError alone: an OSError of ensure()'s mkdir ends the case with its class.
         "paths.mutate" => build(a).and_then(|found| {
             let ensured = match found.ensure() {
@@ -218,7 +218,7 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
             Ok(object(vec![
                 ("ensure", ensured),
                 ("claim_home", Value::Bool(claimed)),
-                ("after", report(&found, a.get(5))),
+                ("after", report(&found, a.get(5))?),
             ]))
         }),
         "paths.installed_home" => a

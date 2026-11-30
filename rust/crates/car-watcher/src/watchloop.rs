@@ -123,7 +123,11 @@ pub trait World: crate::homes::HomesApp {
     /// `getattr(self, "_settings_good", True) is not False`.
     fn settings_good(&self) -> bool;
     fn failure_baseline(&mut self);
-    fn sweep_set_aside(&mut self);
+    /// `sweep_set_aside(self.paths, self.logger.info)`: `Err` is an exception the reference's sweep does not catch
+    /// (`owns_home`'s RecursionError), which leaves `_loop`.
+    fn sweep_set_aside(&mut self) -> Res<()>;
+    /// What the process says of an exception that left `_loop` (the traceback, on stderr).
+    fn uncaught(&mut self, _failed: &Failed) {}
     /// `_new_health()`, `Waking(...)`, `_new_afterwork()`.
     fn new_health(&mut self) -> Res<Health>;
     fn new_waking(&mut self) -> Option<Waking>;
@@ -751,7 +755,12 @@ fn run_loop(
     predecessor(world, &store, health.as_ref());
     if !once {
         world.failure_baseline();
-        world.sweep_set_aside();
+        // Outside every `try` of `_loop`: an exception from the sweep ends the run (code 1, the locks released as
+        // `run`'s `finally`s release them) with nothing after it done.
+        if let Err(failed) = world.sweep_set_aside() {
+            world.uncaught(&failed);
+            return EXIT_ERROR;
+        }
     }
     let icon = !once && world.start_tray();
     let mut waking = if once { None } else { world.new_waking() };

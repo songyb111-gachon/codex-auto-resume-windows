@@ -11,6 +11,7 @@
 use std::path::{Path, PathBuf};
 
 use car_config::Paths;
+use car_machine::pyval::Py;
 
 /// install.ps1 `$Journal`.
 pub const JOURNAL: &str = ".codex-auto-resume-install-journal.json";
@@ -197,18 +198,19 @@ fn remove_tree(folder: &Path) -> std::io::Result<()> {
 }
 
 /// `sweep(paths, log, installing=..., running=...)`: delete what an update set aside in `paths.home`, where nothing
-/// holds it. (swept, left in use).
-pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -> (i64, i64) {
+/// holds it. (swept, left in use). `Err("RecursionError")` where `owns_home` raises it (a runtime.json nested past
+/// what `json.loads` reads): the reference's sweep does not catch it either (portfixc).
+pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -> Py<(i64, i64)> {
     let home = &paths.home;
     let found = candidates(home);
     if found.is_empty() {
-        return (0, 0);
+        return Ok((0, 0));
     }
     if Path::new(home).join(JOURNAL).exists()
         || machine.installing() != Some(false)
-        || !paths.owns_home()
+        || !paths.owns_home()?
     {
-        return (0, 0);
+        return Ok((0, 0));
     }
     let mut images: Option<Option<Vec<String>>> = None;
     let (mut swept, mut left) = (0, 0);
@@ -254,7 +256,7 @@ pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -
             "set-aside copies an update left: {swept} removed, {left} still in use"
         ));
     }
-    (swept, left)
+    Ok((swept, left))
 }
 
 #[cfg(test)]

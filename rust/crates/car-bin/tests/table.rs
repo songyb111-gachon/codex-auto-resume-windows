@@ -161,3 +161,65 @@ fn a_notice_s_uris_are_read_as_notice_uris_reads_them() {
     );
     assert_eq!(parse("https://example.invalid/"), Activation::Malformed);
 }
+
+/// portfixc (AUDIT-v0628 417): `plugin_setup.runtime_home()` is `os.environ.get("USERPROFILE") or str(Path.home())`, and
+/// `Path.home()` raises RuntimeError("Could not determine home directory.") where neither USERPROFILE nor HOMEPATH is
+/// there: every command that needs the home ends with that traceback and code 1, before it has written anything. The
+/// working folder is never the profile.
+#[test]
+fn a_runtime_home_with_no_profile_is_the_reference_s_runtime_error() {
+    use car_bin::setup::{NO_HOME, runtime_home_text};
+    let with = |pairs: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            pairs
+                .iter()
+                .find(|(each, _)| each.eq_ignore_ascii_case(name))
+                .map(|(_, value)| (*value).to_owned())
+        }
+    };
+    let refused = |pairs: &'static [(&'static str, &'static str)]| {
+        runtime_home_text(&with(pairs)).unwrap_err().0
+    };
+    // Neither variable, either one empty, or a profile that is only a drive: Path.home() has no answer.
+    assert_eq!(refused(&[]), NO_HOME);
+    assert_eq!(
+        refused(&[("HOMEDRIVE", "C:"), ("USERNAME", "ExampleUser")]),
+        NO_HOME
+    );
+    assert_eq!(refused(&[("HOMEDRIVE", "C:")]), NO_HOME);
+    // An override that holds a `~` nobody can expand is the same RuntimeError (Path(override).expanduser()).
+    assert_eq!(
+        refused(&[
+            ("CODEX_AUTO_RESUME_PLUGIN_HOME", "~nobody"),
+            ("USERPROFILE", r"C:\Users\ExampleUser"),
+        ]),
+        NO_HOME
+    );
+    assert_eq!(refused(&[("CODEX_AUTO_RESUME_PLUGIN_HOME", "~")]), NO_HOME);
+    // What it still answers: USERPROFILE as it is; HOMEDRIVE + HOMEPATH where USERPROFILE is unset or empty (ntpath's
+    // `~`); an empty USERPROFILE with nothing else is `Path.home()` of "" (the working folder, as the reference has it
+    // for a variable that is set and empty); an override.
+    let ok =
+        |pairs: &'static [(&'static str, &'static str)]| runtime_home_text(&with(pairs)).unwrap();
+    assert_eq!(
+        ok(&[("USERPROFILE", r"C:\Users\ExampleUser")]),
+        r"C:\Users\ExampleUser\.codex-auto-resume"
+    );
+    assert_eq!(
+        ok(&[("HOMEDRIVE", "C:"), ("HOMEPATH", r"\Users\ExampleUser")]),
+        r"C:\Users\ExampleUser\.codex-auto-resume"
+    );
+    assert_eq!(
+        ok(&[
+            ("USERPROFILE", ""),
+            ("HOMEDRIVE", "C:"),
+            ("HOMEPATH", r"\Users\ExampleUser"),
+        ]),
+        r".\.codex-auto-resume",
+        "an empty USERPROFILE is ntpath's `~` too: Path.home() is '.'"
+    );
+    assert_eq!(
+        ok(&[("CODEX_AUTO_RESUME_PLUGIN_HOME", r"D:\Scratch\home")]),
+        r"D:\Scratch\home"
+    );
+}

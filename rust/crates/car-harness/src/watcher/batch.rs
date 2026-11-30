@@ -75,7 +75,8 @@ fn sweep(args: &[Value]) -> Result<Value, String> {
             installing,
             running,
         },
-    );
+    )
+    .map_err(str::to_owned)?;
     Ok(Value::Array(vec![
         Value::from(swept),
         Value::from(left),
