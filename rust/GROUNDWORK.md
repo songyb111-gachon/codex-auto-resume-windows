@@ -10842,6 +10842,84 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); r
 * Edges kept out, not in a GREEN file: in the asked SteerWorld a look's raise reads as its refusal (None / not held),
   where the reference's `_refusal` raise leaves the steer requested for the next tick (car-adv's SteerWorld looks return
   no Result); `inuse.home` raising is the same case.
+## Seat proxy5k: test_advanced_fleet on Rust (branch `car-v0627-proxy5k`, 2026-11-30)
+
+From `6041230b6` (proxy5f2, GREEN 112). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: test_advanced_fleet, all 78 tests on both lanes).
+
+### Step 1: a refusing FleetView (`2bb04e6da`)
+
+* fleet_view was WITHHELD (car-adv's defaults read the Codex home of this PC's environment through `guarded_homes` and
+  start a thread that touches a folder). refused.rs `refusing_fleet`: the spawn refuses (no thread, no folder read or
+  written), `no_status`, a still clock, the test's home alone guarded; a cargo test holds each hand and scans the body.
+  `make` keeps it (step 2 asks the world instead).
+
+### Step 2: car-adv test seams (`2ae7d7018`; the product installs none - diffs_advtime_fleet 3 OK after)
+
+* **`engine::fleet::Folder`** (lstat, stat, islink, isjunction, realpath, scandir, read, read_checked, temporary,
+  replace, unlink, makedirs, guarded, `replaced`): every file call of the module goes through `installed()`, the
+  product's `System` (the same std::fs / car-platform calls as before) unless a harness installs one for a thread
+  (`with_folder`). `Stat` carries st_mode, st_size (None where a stand-in has none: AttributeError as the reference's
+  `.st_size` raises), attributes, reparse tag, (st_dev, st_ino).
+* `Folder::replaced(name, args)`: where a test replaced `_linked`, `folder_problem`, `_read_one`, `read_peers` or
+  `write`, the replacement is asked at each of car-adv's own call sites of that name; `linked_own`, `folder_problem_own`,
+  `read_one_own`, `read_peers_own`, `write_own` are each function's own body (a forwarder's - a replacement that calls the
+  original back must not meet itself). A replaced `_read_one` raising what is no OSError leaves `read_peers`.
+* `FleetView::give_up_late_now()` (a test's `code._give_up_late()`); `control::fleet::with_access(bound, spawn, body)`
+  (a patched `fleet.BOUND`, how the save's access starts), `control::fleet::view_at(runtime, now)` (`view`'s `now=`).
+  `save` takes its guarded folders through `installed().guarded(paths)` (System: `guarded_homes`, as before).
+
+### Step 3: the asked world and the side channel (`596bae5c6`)
+
+* advserve ops_proxy5k.rs (`p5k`), registered in main.rs and worlds.rs; refused.rs lists fleet_view as ASKED.
+  `fleet_world`: status `code._status(now)` (else the reference's `_status_now`), spawn `code._spawn(run)` (else the
+  reference's `_thread`), the worker's `is_alive()`, `code._clock` (else `time.monotonic`), guarded = the reference's own
+  `_guarded(paths)` as the test patched `inuse.home` / `config.codex_home` (each but the home held to the run's temp tree,
+  worlds._inside_run). Every file call is the test's process's own (`p5k_fs`: its `os`, `open`, `tempfile`, as
+  patched) - so a share a test names reaches no network: the test's stand-ins answer.
+* **A pass where the test's spawn runs it.** `run` handed to the spawn: inline (the pipe's lock held by this thread)
+  -> `job.run`, the pass on the pipe's thread asking on the pipe; on a thread of the test's -> `job.start`, the pass on a
+  thread of advserve's whose questions go through **a side channel** (proxy5k_side.py: two named pipes of the test's
+  process, `side.open`) to that very thread, which answers them itself - a blocked `os.scandir` holds it, never the tick
+  (LateTests). The save's (and a direct `bounded`'s) access: a thread of advserve's answered by a thread of the test's
+  named `car-fleet-access` (`p5k_serve`), as the reference's `bounded` names its own.
+* advproxy proxy5k_fleet.py: engine.fleet's alias_valid, clean, document, shown, waiting_word, folder_problem, _linked,
+  _read_one, read_peers, write, remove_old_name, seen_path, read_seen, bounded and control.fleet's view, save forwarded
+  (table.py rows); each request names the replaced functions (`replaced`). worlds.py: two lines (SEAMS, and RustCode's
+  `_give_up_late`). Kept the reference's: `_status_now` (core's store, settings and version - the entry points' seam
+  S7.2e2 left), `_thread` (a spawn the test hands), the constants.
+
+### Gaps kept (no test reaches them; each is the proxy's, not car-adv's)
+
+* A replaced `read_peers` is handed a step that steps nothing (the reference hands the pass's `_step`); a replaced
+  `folder_problem` that raises is MISSING/HELD in the save as in the pass (the reference lets it out of `save`); a
+  replaced `_linked` that raises is "not a link".
+* The tick's own BOUND (`give_up_late`) is car-adv's constant: only the save's bound follows a patched `fleet.BOUND`.
+* Found, not changed (no diff can make it): car-adv's `System::scandir` (as the code before the seam) does not raise for an
+  unreadable 1025th directory entry, where the reference's iteration would; one line for a later seat to weigh.
+
+### For later seats
+
+* A test that blocks a thread of its own on a stand-in while the tick goes on: the side channel (proxy5k_side.py
+  `SIDE.ensure/register/serve`, ops_proxy5k `run_beside`/`side_ask`) - a thread of advserve's asking a thread of the
+  test's, never the pipe; proxy5a's `wire::serve_workers` queue is for a thread whose questions may wait for the next call.
+* A module whose file calls a test patches (`os.replace`, `os.lstat` ...): a Folder-like trait with a System impl and
+  a thread-installed asked one, as engine::fleet's.
+
+### Mutation checks (scratchpad `p5k/car-v0627-proxy5k-mutate.py`: each alone, advserve's release build, the file's Rust lane, restored)
+
+* M1 folder_problem never looks for a link -> 5 ConfinementTests red (the junctions)
+* M2 MOST 16 -> 17 -> PeerTests.test_at_most_sixteen_are_read_and_the_rest_counted red
+* M3 a file newer than this PC wrote taken for its own (`ours`) -> test_a_file_newer_than_it_wrote_... red
+* M4 an access given up only past BOUND + 10 -> LateTests' two share tests red
+* M5 the save's patched BOUND ignored (control::fleet) -> BoundedSaveTests.test_a_share_that_does_not_answer_... red
+* M6 a function the test replaced never asked (ops_proxy5k `Asked::replaced`) -> 7 tests red (slow pass, sync tool, links)
+* M7 a pass on the test's thread run on the pipe's thread (no side channel) -> LateTests' two share tests red
+* 7 of 7 caught; every source restored byte for byte (git status clean), advserve rebuilt (rc=0).
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds
+engine/fleet.py, control/fleet.py and core's statusfile.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv
+differed from the reference in what the file holds; the scandir line above is for a later seat.
 
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
@@ -11723,6 +11801,9 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
 ## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 2deb976c6: an unused import
                    in ops_proxy5f3's test); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## advanced/rust   fmt --check rc=0 (after `28439e2fa`, cargo fmt); clippy --locked --all-targets -D warnings rc=0;
+                   test --locked --no-fail-fast rc=0 (the asked-fleet test's literal fixed in 28439e2fa; car-adv-bin's
+                   hook_launcher passed this time); cargo deny --locked check rc=0
 ## rust            nothing of rust/ but this file changed since 6041230b6: fmt --check rc=0; cargo deny rc=0
 python -X utf8 rust/tools/check_groundwork.py        rc=0
 bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
@@ -11759,3 +11840,12 @@ No odd reference behaviour was kept by this seat: AUDIT-v0628.md has no line of 
   back as a nested request (`target.run`); never a car-adv thread that asks the test.
 * advanced/rust/** is LF (.gitattributes): a Python edit in text mode on Windows writes CRLF, and refused.rs's source
   scans (`find("\n}\n")` of worlds.rs) then fail - write bytes, or run `cargo fmt` (which rewrites only what it formats).
+                                                     (wait_quiet.sh) Ran 36, OK
+diffs_advtime_fleet (run.py -k, bundled 3.14.10)     Ran 3, OK (the System Folder makes car-adv's product calls as before)
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 113 of 113; every GREEN file green
+```
+
+A first re-diff said 64 of 113: this worktree's rust/target had no car-harness or car-core-stub (the core shim's files
+ran no test, calls {}); after `cargo build --release --locked` in rust/, 113 of 113. A new seat's worktree builds
+rust/'s release binaries before a re-diff.

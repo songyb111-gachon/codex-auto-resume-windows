@@ -45,6 +45,7 @@ mod ops_proxy5e_hook;
 mod ops_proxy5f;
 mod ops_proxy5f3;
 mod ops_proxy5g;
+mod ops_proxy5k;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -467,6 +468,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         // seat proxy5f3: steer_send's code and engine.steer's outcome (ops_proxy5f3.rs)
         "p5f3" => ops_proxy5f3::call(line),
         "p5g" => ops_proxy5g::call(line),
+        // seat proxy5k: fleet_view - engine/fleet.py's functions, control/fleet.py's commands, the passes (ops_proxy5k.rs)
+        "p5k" => ops_proxy5k::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {

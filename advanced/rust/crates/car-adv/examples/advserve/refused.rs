@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use car_adv::capabilities::Code;
+use car_adv::capabilities::{Code, Raised};
 use car_adv::codex::account::{self, Opener, Session};
 use car_adv::codex::authfile::Fault;
 use car_adv::codex::swap;
@@ -16,7 +16,7 @@ use car_adv::engine::analytics::UsageAnalytics;
 use car_adv::engine::supervise::{CrashRestart, Flag};
 use car_adv::engine::updatecheck::IdleUpdateCheck;
 use car_adv::engine::wake::{Timer, WakeForReset};
-use car_adv::engine::{account as watch, autoswitch};
+use car_adv::engine::{account as watch, autoswitch, fleet};
 use car_codex::system::System;
 use car_config::Paths;
 use car_machine::json::Value;
@@ -101,6 +101,10 @@ pub const ASKED: &[&str] = &[
     "idle_update_check",
     "crash_restart",
     "usage_analytics",
+    // seat proxy5k: its status, spawn, the worker's life, clock and guarded folders asked of the test, and every file
+    // call of car-adv's engine::fleet asked too (ops_proxy5k.rs): no file call of advserve's reaches a folder itself;
+    // its refusing hands (`refusing_fleet`) are what `make` gives where no world is asked
+    "fleet_view",
 ];
 
 /// The codes made here with hands that refuse.
@@ -133,16 +137,10 @@ pub const BARE: &[&str] = &[
 /// The codes withheld, with what car-adv's default reaches (the record the tests hold to car-adv's `MADE`; `made` withholds
 /// every id the other lists do not name).
 #[cfg_attr(not(test), allow(dead_code))]
-pub const WITHHELD: &[(&str, &str)] = &[
-    (
-        "fleet_view",
-        "the Codex home of this PC's environment (guarded_homes)",
-    ),
-    (
-        "power_after_tasks",
-        "the Codex home in use and its turns (supervise::codex_home)",
-    ),
-];
+pub const WITHHELD: &[(&str, &str)] = &[(
+    "power_after_tasks",
+    "the Codex home in use and its turns (supervise::codex_home)",
+)];
 
 /// How `id`'s code is made here; an id no list names is withheld.
 pub fn made(id: &str) -> Made {
@@ -192,6 +190,7 @@ pub fn make(id: &str, paths: &Paths) -> Option<Box<dyn Code>> {
             Box::new(car_platform::localclock::Crt),
             std::sync::Arc::new(car_codex::system::PolicyOs),
         ))),
+        "fleet_view" => Some(Box::new(refusing_fleet(paths))),
         _ => None,
     }
 }
@@ -439,6 +438,24 @@ impl autoswitch::Worldly for NoSwap {
             sleep: &pause,
         }
     }
+}
+
+/// fleet_view's hands (seat proxy5k): its pass never starts - the spawn refuses, so no thread is made and nothing of
+/// any folder is read or written; its status refuses (`no_status`); the folders it guards are the test's home alone
+/// (never `guarded_homes`, which reads the Codex home of this PC's environment); its clock is still.
+pub fn refusing_fleet(paths: &Paths) -> fleet::FleetView {
+    let (status, spawn, clock, guarded) = refusing_fleet_hands();
+    fleet::FleetView::new(paths.clone(), status, spawn, clock, guarded)
+}
+
+/// The four hands of [`refusing_fleet`]: status, spawn, clock and the guarded folders.
+pub fn refusing_fleet_hands() -> (fleet::Status, fleet::Spawn, fleet::Clock, fleet::Guarded) {
+    (
+        Box::new(fleet::no_status),
+        Box::new(|_run| Err(Raised::new(REFUSAL))),
+        Box::new(|| 0.0),
+        Box::new(|paths: &Paths| vec![paths.home.clone()]),
+    )
 }
 
 /// account_switch's hands: the read and Credential Manager refused; core's hold and the saved accounts' record are the
@@ -778,6 +795,119 @@ mod tests {
                 source.contains(refusing),
                 "an asked world never falls back to {refusing}"
             );
+        }
+    }
+
+    /// Seat proxy5k: the refused fleet_view starts no pass (no thread, no folder touched), reads no status, and guards
+    /// the test's home alone - never the Codex home of this PC's environment.
+    #[test]
+    fn the_refused_fleet_starts_no_pass_and_reads_no_home() {
+        // asked since its world was built (ops_proxy5k.rs); the refusing hands stay what `make` gives it
+        assert_eq!(made("fleet_view"), Made::Asked);
+        assert!(make("fleet_view", &paths()).is_some());
+        let source = include_str!("refused.rs");
+        let start = source
+            .find("pub fn refusing_fleet(")
+            .expect("refusing_fleet");
+        let end = source[start..]
+            .find(
+                "
+}
+",
+            )
+            .map(|at| start + at)
+            .expect("its end");
+        let body = &source[start..end];
+        for reach in [
+            "guarded_homes",
+            "thread_spawn",
+            "codex_home",
+            "fleet::make(",
+            "monotonic",
+        ] {
+            assert!(!body.contains(reach), "the refused fleet reaches {reach}");
+        }
+        let (status, spawn, clock, guarded) = refusing_fleet_hands();
+        let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let seen = ran.clone();
+        assert!(
+            spawn(Box::new(
+                move || seen.store(true, std::sync::atomic::Ordering::SeqCst)
+            ))
+            .is_err(),
+            "the refused spawn started a pass"
+        );
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "the pass ran"
+        );
+        assert!(status(1.0).is_err());
+        assert_eq!(clock(), 0.0);
+        let scratch = paths();
+        assert_eq!(guarded(&scratch), vec![scratch.home.clone()]);
+        // bound to no state, its tick defers
+        let mut code: Box<dyn Code> = Box::new(refusing_fleet(&scratch));
+        struct NoView;
+        impl car_policy::plug::View for NoView {}
+        assert!(matches!(
+            code.tick(&NoView),
+            Ok(car_adv::capabilities::Said::Defer)
+        ));
+    }
+
+    /// Seat proxy5k: the asked fleet_view's hands and its file calls ask the test - never car-adv's own `make`, the
+    /// product's file calls (`fleet::System`), its thread, its clock or the Codex home of this PC's environment.
+    #[test]
+    fn the_asked_fleet_reaches_nothing_of_this_pc() {
+        let source = include_str!("ops_proxy5k.rs");
+        let body = |start: &str, end: &str| {
+            let from = source.find(start).expect(start);
+            let to = source[from..].find(end).map(|at| from + at).expect(end);
+            source[from..to].to_owned()
+        };
+        let world = body(
+            "pub fn fleet_world(",
+            "
+}
+",
+        );
+        let calls = body(
+            "impl Folder for Asked {",
+            "
+}
+",
+        );
+        for part in [&world, &calls] {
+            for reach in [
+                "guarded_homes",
+                "thread_spawn",
+                "fleet::make(",
+                "codex_home",
+                "monotonic",
+                "System",
+                "std::fs::",
+                "car_platform::",
+            ] {
+                assert!(!part.contains(reach), "the asked fleet reaches {reach}");
+            }
+        }
+        assert!(world.contains(".call(\"p5k_spawn\""), "the spawn is asked");
+        assert!(
+            world.contains(".call(\"p5k_guarded\""),
+            "the guarded folders are asked"
+        );
+        for op in [
+            "lstat",
+            "stat",
+            "realpath",
+            "scandir",
+            "read",
+            "temporary",
+            "replace",
+            "unlink",
+            "makedirs",
+        ] {
+            assert!(calls.contains(&format!("\"{op}\"")), "{op} is asked");
         }
     }
 

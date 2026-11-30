@@ -359,6 +359,9 @@ GREEN = {
     "test_advanced_analytics.py": "proxy5g (usage_analytics car-adv's: the code's _homes, _source and _local asked, the rollouts read by car-adv's codex::tokens, tokens.PASS_BYTES as patched asked at each pass; the card's patched reads the reference's, s73a)",
     "test_advanced_rows.py": "Integration 15 part 2 (proxy5f3's patched surfaces readers asked; compact_continue ASKED as proxy5a made it, BARE no longer)",
     "test_advanced_reset_message.py": "Integration 15 part 2 (proxy5f2's replaced _record_problem; a function replacing state.record_moved asked where car-adv's runtime writes the move: proxy5f3_state, runtime/moved.rs)",
+    # proxy5k: fleet_view on car-adv - its world asked (ops_proxy5k.rs), every file call of engine::fleet the test's own
+    # (fleet::with_folder), a pass on the test's thread answered there through the side channel (proxy5k_side.py)
+    "test_advanced_fleet.py": "proxy5k (engine.fleet's functions and control.fleet's commands car-adv's, each file call asked of the test's os; fleet_view's code asked: _status, _spawn, the worker, _clock, _guarded; a pass on the test's thread answered there)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

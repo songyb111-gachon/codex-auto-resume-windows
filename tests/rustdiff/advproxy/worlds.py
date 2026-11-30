@@ -65,6 +65,9 @@ class RustCode:
         if made is not None:
             # seat proxy5a3: an attribute of the code a test reaches (codex_chat's `channel`), or a hook it calls
             return made(self)
+        own = __import__(__spec__.parent + ".proxy5k_fleet", fromlist=["x"]).code_attribute(self, name)   # seat proxy5k
+        if own is not None:
+            return own
         # seat proxy5c2: a listed method before the private-name test (the pause's `_mark()`)
         if name in self.METHODS.get(self.capability, ()):
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
@@ -584,3 +587,5 @@ SEAMS.update(_PROXY5F3_SEAMS)
 from .proxy5g_worlds import SEAMS as _PROXY5G_SEAMS, METHODS as _PROXY5G_METHODS  # noqa: E402 - seat proxy5g's: the withheld codes' hands
 SEAMS.update(_PROXY5G_SEAMS)
 RustCode.METHODS.update(_PROXY5G_METHODS)
+from .proxy5k_fleet import SEAMS as _PROXY5K_SEAMS  # noqa: E402 - seat proxy5k's: fleet_view's world and file calls
+SEAMS.update(_PROXY5K_SEAMS)

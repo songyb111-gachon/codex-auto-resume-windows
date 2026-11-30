@@ -65,6 +65,9 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/courier/page.py",
          # seat proxy5f: the reset cards the matrix calls by name, the catalogs' reader (the arm's cost)
          "advanced/src/codex_auto_resume_advanced/control/resets.py", "src/codex_auto_resume/l10n.py",
+         # seat proxy5k: fleet_view - the module and its card, and core's statusfile its documents are checked by
+         "advanced/src/codex_auto_resume_advanced/engine/fleet.py",
+         "advanced/src/codex_auto_resume_advanced/control/fleet.py", "src/codex_auto_resume/statusfile.py",
          # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
          "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (
