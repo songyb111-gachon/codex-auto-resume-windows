@@ -87,6 +87,8 @@ class _Pipe:
     def __init__(self):
         self.lock, self.process, self.next_session, self.next_id, self.depth = threading.RLock(), None, 0, 0, 0
         self.gone = []
+        # Seat coreharness: a line written whole, by the thread that holds the pipe or by a P12 worker's answer.
+        self.written = threading.Lock()
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
@@ -101,8 +103,9 @@ class _Pipe:
 
     def write(self, message):
         process = self.start()
-        process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
-        process.stdin.flush()
+        with self.written:
+            process.stdin.write((json.dumps(message, ensure_ascii=True) + "\n").encode("utf-8"))
+            process.stdin.flush()
 
     def read(self):
         line = self.process.stdout.readline()
@@ -130,6 +133,10 @@ class _Pipe:
 
 
 PIPE = _Pipe()
+
+
+# Seat coreharness: on a thread answering one of P12's workers, that worker's number and its inbox.
+_WORKER = threading.local()
 
 
 class _Exited(RuntimeError):
@@ -210,6 +217,8 @@ class Engine(metaclass=_ReferenceNames):
         from codex_auto_resume import managed as admin, settings as policy
         set_ = object.__setattr__
         set_(self, "_guards", [])
+        set_(self, "_workers", {})
+        set_(self, "_worker_stores", {})
         set_(self, "_raised", {})
         set_(self, "_usage_cached", False)
         self.store, self.source, self.backend = store, source, backend
@@ -236,7 +245,7 @@ class Engine(metaclass=_ReferenceNames):
         handed = None if self.plug.null else {"edition": str(getattr(self.plug.edition, "value", self.plug.edition)),
                                               "badge": str(self.plug.badge)}
         reply = self._request("proxy.open", options=plain(given), home_key=home_key, language=language,
-                              once_words=once_words is not None, plug=handed)
+                              once_words=once_words is not None, plug=handed, open_store=open_store is not None)
         self._raise_if(reply)
         # car-engine's own defaults with what was given applied, as it holds them; a name it does not know is kept as
         # given (the reference's dict keeps every name).
@@ -248,6 +257,9 @@ class Engine(metaclass=_ReferenceNames):
         """Read car-harness until a reply or a callback's answer, answering every question it asks meanwhile."""
         while True:
             message = PIPE.read()
+            if "worker" in message:
+                self._worker_ask(message)
+                continue
             if "ask" in message:
                 PIPE.write(self._answer(message["ask"], message.get("args") or []))
                 continue
@@ -257,8 +269,13 @@ class Engine(metaclass=_ReferenceNames):
         return PIPE.request(self, call, **fields)
 
     def _callback(self, args):
-        PIPE.write({"callback": plain(args)})
-        message = self._pump()
+        number = getattr(_WORKER, "number", None)
+        if number is not None:
+            PIPE.write({"callback": plain(args), "worker": number})
+            message = self._worker_next()
+        else:
+            PIPE.write({"callback": plain(args)})
+            message = self._pump()
         if "raise" in message:
             raise self._exception(message["raise"])
         return message.get("value")
@@ -282,7 +299,7 @@ class Engine(metaclass=_ReferenceNames):
 
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
-                "home_key": self.home_key}
+                "home_key": self.home_key, "open_store": self.open_store is not None}
 
     def _mirror(self, state):
         if not isinstance(state, dict):
@@ -319,10 +336,69 @@ class Engine(metaclass=_ReferenceNames):
     def _call(self, method, *args):
         with PIPE.lock:
             object.__setattr__(self, "_raised", {})
-            reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=self._sync())
+            try:
+                reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=self._sync())
+            finally:
+                self._workers_done()
             self._mirror(reply.get("state") if isinstance(reply, dict) else None)
             self._raise_if(reply)
             return reply.get("result")
+
+    # ------------------------------------------------------------------ P12's workers (seat coreharness)
+    def _worker_ask(self, message):
+        """A line from one of car-engine's pool workers (car-harness proxy.rs `next_for`): handed to the thread that
+        answers that worker - started at its first line, named "launch" as the reference's worker is - so its store,
+        opened on that thread, is used only there, and two workers' sends wait at once as the reference's do."""
+        number = message["worker"]
+        found = self._workers.get(number)
+        if found is None:
+            import queue
+            inbox = queue.SimpleQueue()
+            thread = threading.Thread(target=self._worker_loop, args=(number, inbox), name="launch", daemon=True)
+            found = self._workers[number] = (thread, inbox)
+            thread.start()
+        found[1].put(message)
+
+    def _worker_loop(self, number, inbox):
+        _WORKER.number, _WORKER.inbox = number, inbox
+        self._worker_next()
+
+    def _worker_next(self):
+        """The next line for this worker's thread that is not a question - each question is answered as it comes -
+        or None, which ends the thread."""
+        while True:
+            message = _WORKER.inbox.get()
+            if message is None or "ask" not in message:
+                return message
+            PIPE.write(dict(self._answer(message["ask"], message.get("args") or []), worker=_WORKER.number))
+
+    def _workers_done(self):
+        """Every worker's thread ended once car-engine answered: its pool joined every worker before the tick returned,
+        so none asks again (no thread outlives a tick, as the reference's pool)."""
+        while self._workers:
+            _number, (thread, inbox) = self._workers.popitem()
+            inbox.put(None)
+            thread.join()
+
+    def _worker_call(self, method, args):
+        """`open_store()` and the store it opened, for the worker asking: its launch guard and `close` (launches.py)."""
+        number = _WORKER.number
+        if method == "open":
+            opened = self.open_store()
+            self._worker_stores[number] = (opened, [])
+            return None
+        store, guards = self._worker_stores[number]
+        if method == "guard_enter":
+            held = store.submission_guard(args[0])
+            permitted = held.__enter__()
+            guards.append(held)
+            return permitted
+        if method == "guard_exit":
+            return guards.pop().__exit__(None, None, None)
+        if method == "close":
+            del self._worker_stores[number]
+            return store.close()
+        raise NotImplementedError("worker." + method)
 
     # ------------------------------------------------------------------ what car-engine asks
     def _answer(self, name, args):
@@ -349,6 +425,8 @@ class Engine(metaclass=_ReferenceNames):
             return self._backend_call(method, args)
         if kind == "once":
             return self._once_call(method, args)
+        if kind == "worker":
+            return self._worker_call(method, args)
         if name == "clock":
             return self.clock()
         if name == "log":
@@ -539,6 +617,10 @@ class Engine(metaclass=_ReferenceNames):
                 # A guard car-engine entered itself (a P2 record's): the backend is handed it decided (seat corefix).
                 guard = nullcontext(decided) if decided is not None else None
             return backend.send(thread, prompt, launch_guard=guard)
+        if method == "worker_send":
+            # P12: the bound send a worker calls, with its own store's launch guard (seat coreharness).
+            thread, prompt, key = args
+            return backend.send(thread, prompt, launch_guard=self._worker_stores[_WORKER.number][0].submission_guard(key))
         if method == "holder":
             holder = getattr(backend, "holder", None)
             return [False, None] if holder is None else [True, holder(args[0])]

@@ -107,7 +107,8 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
 }
 
 fn serve() -> i32 {
-    let mut stdout = std::io::stdout().lock();
+    // stdout locked for each line, not the whole run: a worker of P12's pool asks on it beside the tick (seat coreharness).
+    let stdout = std::io::stdout();
     // One line at a time, stdin locked only while a line is read: an engine step asks back on the same pipe.
     while let Some(line) = car_harness::engine::read_line() {
         let line = line.trim_start_matches('\u{feff}').trim();
@@ -145,10 +146,8 @@ fn serve() -> i32 {
         let text = to_string(&envelope, &Options::wire())
             .or_else(|_| to_string(&envelope, &Options::new()))
             .unwrap_or_else(|_| "{\"id\": null, \"reply\": {\"ok\": false}}".into());
-        if writeln!(stdout, "{text}")
-            .and_then(|_| stdout.flush())
-            .is_err()
-        {
+        let mut out = stdout.lock();
+        if writeln!(out, "{text}").and_then(|_| out.flush()).is_err() {
             return 1;
         }
     }
