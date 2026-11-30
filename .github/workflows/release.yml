@@ -375,7 +375,18 @@ jobs:
                                     'payload/CodexAutoResumeSettings.exe',
                                     'payload/codex-auto-resume.ico',
                                     'install/install.ps1',
-                                    'Install.cmd')) {
+                                    'Install.cmd',
+                                    # The Rust payload (v0.6.27, review install2 note 5): the core and its setup
+                                    # program, the handover marker the v0.6.26 bootstrap reads, the core the watcher
+                                    # host loads, the host, the program of the link handler and the windowless half of
+                                    # car-legacy (no apostrophe in these lines: the list is read between quotes).
+                                    'payload/app/bin/codex-auto-resume.exe',
+                                    'payload/app/bin/codex-auto-resume-setup.exe',
+                                    'payload/app/bin/car_core.dll',
+                                    'payload/app/bin/CodexAutoResume.exe',
+                                    'payload/app/bin/codex-auto-resume-link.exe',
+                                    'payload/runtime/pythonw.exe',
+                                    'setup-handover.json')) {
               if ($names -notcontains $required) { throw "the $edition archive is missing $required" }
             }
             # And what makes the advanced one advanced: its package beside core, without which a
@@ -383,6 +394,11 @@ jobs:
             $package = 'payload/app/src/codex_auto_resume_advanced/__init__.py'
             if ($edition -eq 'advanced' -and $names -notcontains $package) {
               throw "the advanced archive is missing $package"
+            }
+            # And the program only the advanced workspace builds: MW's helper, which its core looks for beside itself.
+            $helper = 'payload/app/bin/codex-auto-resume-measure.exe'
+            if ($edition -eq 'advanced' -and $names -notcontains $helper) {
+              throw "the advanced archive is missing $helper"
             }
             Write-Host "$edition archive verified: $actual"
           }

@@ -142,6 +142,21 @@ class TheBuildJobBuildsTheRustPayloadTests(unittest.TestCase):
             "- name: Keep the archives even when nothing is published")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_archive_check_lists_the_rust_payload(self):
+        """Review install2 note 5 (Integration 15): the step that opens each archive asks for every program of the Rust
+        payload and the handover marker by name, besides what the published Test-Archives require; the advanced one
+        for MW's helper too."""
+        step = _step(self.build, "Check each archive is what it claims to be")
+        listed = step[step.index("foreach ($required in @("):step.index("if ($names -notcontains $required)")]
+        required = set(re.findall(r"'([^']+)'", listed))
+        wanted = (set(rust_release.BINARIES) | {rust_release.SETUP, rust_release.MCP_LAUNCHER, rust_release.MARKER,
+                                                rust_release.LINK})
+        self.assertEqual(wanted - required, set())
+        for entry in rust_release.ADVANCED_BINARIES.values():
+            self.assertNotIn(entry, required)
+            self.assertRegex(step, r"\$helper = '%s'\s+if \(\$edition -eq 'advanced' -and \$names -notcontains \$helper\)"
+                             % re.escape(entry))
+
     def test_the_reproducibility_step_counts_the_watcher_host(self):
         step = _step(self.build, "Check the executables are reproducible")
         self.assertIn("if ($first.Count -ne 3)", step)
