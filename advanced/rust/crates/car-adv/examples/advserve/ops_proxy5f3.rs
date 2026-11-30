@@ -302,8 +302,6 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
     fn steer_send_is_asked_and_its_world_reaches_nothing_of_this_pc() {
         assert_eq!(
