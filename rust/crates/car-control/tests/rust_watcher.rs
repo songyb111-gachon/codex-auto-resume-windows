@@ -207,10 +207,12 @@ fn made(name: &str, rust: bool, launcher: bool) -> Made {
     }
 }
 
+/// The host's start as v0.6.26 makes its watcher's: from the resolved home (`Path(home).resolve()`, the control's
+/// paths), not the folder as the test spelled it - a runner's TEMP is an 8.3 name (`RUNNER~1`).
 fn the_host_start(made: &Made) -> Vec<String> {
     let home = made.control.paths.home.clone();
     vec![
-        made.home
+        Path::new(&home)
             .join("app")
             .join("bin")
             .join("CodexAutoResume.exe")
@@ -239,7 +241,8 @@ fn start_watcher_starts_the_host_of_a_rust_installation() {
         let launched = made.host.launched.lock().unwrap().clone();
         assert_eq!(launched.len(), 1, "one start");
         assert_eq!(launched[0].0, the_host_start(&made));
-        assert_eq!(launched[0].1, made.home);
+        // v0.6.26's Popen(cwd=str(self.paths.home)): the resolved home.
+        assert_eq!(launched[0].1, PathBuf::from(&made.control.paths.home));
         assert_eq!(launched[0].2, car_control::lifecycle::DETACHED);
     }
 }
@@ -271,8 +274,8 @@ fn start_at_sign_in_writes_the_value_setup_writes() {
         let value = car_platform::startup::current_value(&*made.host.registry.lock().unwrap())
             .unwrap()
             .expect("a Run value");
-        let host = made
-            .home
+        // startup.command_line's `Path(...).resolve()`: the resolved home's host, as the --home after it.
+        let host = Path::new(&home)
             .join("app")
             .join("bin")
             .join("CodexAutoResume.exe");
