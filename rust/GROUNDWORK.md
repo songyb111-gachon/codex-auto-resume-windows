@@ -8574,7 +8574,16 @@ rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh; shim asserted)   433 ledger
 rediff_host_surface.py --reference v0.6.26           exact (39), the host builds reproducibly (28)
 ```
 
-Left when this was written: the GUI set (every `grep -l guiscan tests/test_*.py` module and tests/test_host_*.py, 192 modules,
-both lanes, through gui_lock.sh) and the Python guard modules after the last commit - the return reports them.
+The GUI set - every `grep -l guiscan tests/test_*.py` module and every tests/test_host_*.py (192; test_gui_v066_dialog refused by
+rule), both lanes, one at a time through gui_lock.sh: 384 runs, 377 OK. Red:
+* test_screenshots and test_install_motion, both lanes: stale pictures (expected; the main session remakes them).
+* test_gui_first_frame standard (the first font's wait 252 ms against 250): alone under quiet.sh Ran 11 OK.
+* test_gui_mirrored_window advanced (MirrorAuditTests' setUpClass: the layout probe past its 2,700 s) and
+  test_gui_v0611_access advanced (TextSizeAuditTests' probe past 3,000 s): alone under quiet.sh the same timeouts - the two
+  CPU-bound PowerShell layout audits over the advanced window, on a PC shared with other seats' builds (the whole diff run took
+  39,098 s here against Integration 13's 4,949). Not believed and not "fixed": the standard lane of the same audits passed
+  (test_gui_mirrored_window Ran 16 OK in 2,009 s), Integration 13's advanced lane passed both, and the only window change here is
+  the Pythons card's removal, which makes the advanced window smaller. CI's runner judges them.
+The Python guard modules after the last commit: the return reports them.
 Seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d; the soak self-check's redesign (above);
 a make that answers None (above); test_advanced_courier_mail_tls_time's flake (proxy4b4's RUN_WAITS).
