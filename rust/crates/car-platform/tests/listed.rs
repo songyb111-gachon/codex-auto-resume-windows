@@ -164,6 +164,32 @@ fn helper() {
             writeln!(out, "cwd={}", std::env::current_dir().unwrap().display()).unwrap();
         }
         "hang" => std::thread::sleep(Duration::from_secs(60)),
+        // Whether this console program has a console window, and whether the console is its own (CREATE_NO_WINDOW
+        // gives it a new console with no window; without it, it would share its parent's - whose window, where the
+        // parent has one, is already there, so the check shows none).
+        "console" => {
+            // SAFETY: only asks this process's console window.
+            let window = unsafe { windows::Win32::System::Console::GetConsoleWindow() };
+            let mut attached = [0u32; 8];
+            // SAFETY: the list is written into this array, its length given.
+            let sharing =
+                unsafe { windows::Win32::System::Console::GetConsoleProcessList(&mut attached) };
+            write!(
+                out,
+                "{}, {}",
+                if window.0.is_null() {
+                    "no window"
+                } else {
+                    "window"
+                },
+                if sharing == 1 {
+                    "its own console"
+                } else {
+                    "a shared console"
+                }
+            )
+            .unwrap();
+        }
         // Which file this is.
         "where" => write!(out, "{}", std::env::current_exe().unwrap().display()).unwrap(),
         _ => {}
@@ -714,6 +740,22 @@ fn windows_is_handed_create_no_window_whatever_flag_is_added() {
         assert_eq!(handed & extra, extra, "{extra:#x}");
         // CREATE_UNICODE_ENVIRONMENT, as std adds it.
         assert_eq!(handed & 0x400, 0x400, "{extra:#x}");
+    }
+    // What Windows did, as the child sees it (the review of seat spawnfix, MINOR 3): a console program started with
+    // CREATE_NO_WINDOW has a console with no window, whatever flag is added.
+    for extra in [0, CREATE_NEW_PROCESS_GROUP] {
+        let child = SystemStarter
+            .start_listed(&helping("console", &[]).with_flags(extra).with_streams(
+                Stream::Null,
+                Stream::Piped,
+                Stream::Null,
+            ))
+            .unwrap();
+        assert_eq!(
+            said(&output(child).stdout),
+            b"no window, its own console",
+            "{extra:#x}"
+        );
     }
 }
 
