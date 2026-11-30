@@ -859,3 +859,13 @@ def install(module) -> None:
     if getattr(module, "Engine", None) is not Engine:
         Engine.__wrapped__ = getattr(module, "Engine", None)
         module.Engine = Engine
+    # Seat coreharness: `car-harness serve` is started here, as the engine package loads - before any test runs - and
+    # not at the first engine. Its start is this harness's cost, not an engine's (the reference's engine is a class,
+    # built in microseconds), and it was being paid inside the first engine's caller: checkup's 10-second budget
+    # (test_checkup, test_neutral_plug_4) counted it - 0.1 s warm, 1.7 s at a freshly built exe's first start and 7 s
+    # under load on this PC, measured with cProfile around checkup.run. One that cannot start here starts at the first
+    # engine instead, which then says why.
+    try:
+        PIPE.start()
+    except OSError:
+        pass
