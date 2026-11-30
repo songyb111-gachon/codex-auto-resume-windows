@@ -558,7 +558,7 @@ pub fn run(program: Program, plan: &Plan) -> i32 {
     if let Some(folder) = plan.program.parent() {
         spawn = spawn.with_cwd(folder);
     }
-    let started = match SystemStarter.start(&spawn) {
+    let started = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {
             if program == Program::Console {
