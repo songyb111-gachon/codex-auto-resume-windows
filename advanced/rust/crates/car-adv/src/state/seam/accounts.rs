@@ -135,7 +135,7 @@ pub fn write_atomic(host: &dyn Host, path: &Path, data: &[u8]) -> Result<(), Fai
         handle.sync_all()?;
         drop(handle);
         // `os.replace(temporary, path)`: MoveFileExW alone (car-platform), never std's POSIX retry.
-        car_platform::files::replace(&temporary, path)
+        crate::codex::authfile::replace_file(&temporary, path)
     })();
     let _ = std::fs::remove_file(&temporary);
     outcome.map_err(|error| Failure(error.to_string()))
@@ -222,11 +222,29 @@ pub struct Windows {
     pub directory: PathBuf,
 }
 
+/// A test seam (the advanced proxy, seat proxy5c): the seal (`true`) and its opening (`false`) the product's own host
+/// uses in place of DPAPI, so a harness never seals with Windows' data protection and reads what its own stand-in
+/// sealed. The product installs none: every seal is `win::dpapi`'s.
+pub type Seal = dyn Fn(&[u8], bool) -> Result<Vec<u8>, Failure> + Send + Sync;
+
+static SEAL: std::sync::OnceLock<Box<Seal>> = std::sync::OnceLock::new();
+
+/// Install the test seam [`Seal`], once (advserve).
+pub fn install_seal(seal: Box<Seal>) {
+    let _ = SEAL.set(seal);
+}
+
 impl Host for Windows {
     fn seal(&self, data: &[u8]) -> Result<Vec<u8>, Failure> {
+        if let Some(seal) = SEAL.get() {
+            return seal(data, true);
+        }
         crate::win::dpapi::protect(data).map_err(|error| Failure(format!("{error:?}")))
     }
     fn open(&self, blob: &[u8]) -> Result<Vec<u8>, Failure> {
+        if let Some(seal) = SEAL.get() {
+            return seal(blob, false);
+        }
         crate::win::dpapi::unprotect(blob).map_err(|error| Failure(format!("{error:?}")))
     }
     fn lock(&self, directory: &Path, seconds: f64) -> Result<Box<dyn std::any::Any>, Failure> {

@@ -174,7 +174,19 @@ impl Shared {
                 *held += 1;
                 format!("00000000-0000-4000-8000-{held:012}")
             }),
-            switched: Arc::new(move |_: &Paths| usage::number(at(&switched.world(), "switched"))),
+            // seat proxy5c2: with saved accounts in the world, the product's own `_switched_at` (the World's
+            // default) reads them in the home; else the world's `switched`
+            switched: {
+                let product = usage::World::installed().switched;
+                Arc::new(move |paths: &Paths| {
+                    let world = switched.world();
+                    if matches!(at(&world, "accounts"), Value::Null) {
+                        usage::number(at(&world, "switched"))
+                    } else {
+                        product(paths)
+                    }
+                })
+            },
             ipc: Arc::new(ScriptIpc(Arc::clone(self))),
         }
     }

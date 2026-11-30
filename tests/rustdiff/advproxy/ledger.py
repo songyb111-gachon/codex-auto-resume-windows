@@ -291,6 +291,27 @@ GREEN = {
     "test_advanced_local_api.py": "proxy5b4 (courier.api's server car-adv's on 127.0.0.1: every request car-adv's, its Service's layer, Secrets, clock, page and the module's DEADLINE, client_of, host_allowed and hmac.compare_digest asked from car-adv's request threads, answered by the pump; Gate, the pure rules and page.render car-adv's)",
     "test_advanced_local_api_lan.py": "proxy5b4 (a server told it is open to the network, car-adv's on 127.0.0.1; a start for every network binds nothing - the test's Server and Running stand-ins handed car-adv's bind_address)",
     "test_advanced_credentials.py": "proxy5b4 (credentials.Secrets car-adv's over the test's registry and backend by target; WindowsCredentials car-platform's credman rules over the test's advapi32 stand-in - credman::Through, a seam the product never makes)",
+    # proxy5c (completion part 5, the accounts and the auto-switch): the saved accounts, the sign-in file and the switch
+    # car-adv's through advserve's `p5c` (ops_proxy5c.rs, advproxy/proxy5c_accounts.py), every hand asked of the test
+    "test_advanced_autoswitch_profiles.py": "proxy5c (profiles.Profiles over an asked Host; codex.authfile; win.dpapi's stand-in seal keyed by the test's ENTROPY; os.replace's patched raise through authfile::install_replace_fault)",
+    "test_advanced_autoswitch_swap.py": "proxy5c (swap.read_profile, switch, recover over an asked World: the test's patched _inventory, _clock, _sleep; its session_for, restart with `between` crossing back, read_real)",
+    "test_advanced_autoswitch_unknown_read.py": "proxy5c (swap.switch/recover, account.parse car-adv's)",
+    "test_advanced_autoswitch_delete_pending.py": "proxy5c (Profiles.delete_all's put-back through swap.unwind; the test's patched _app_running and _PRIVATE; the card's delete the reference's over the test's own store)",
+    "test_advanced_autoswitch_ceiling_unread.py": "proxy5c (engine.autoswitch.AutoSwitch car-adv's: its store, hands and Scoped asked of the test's object)",
+    "test_advanced_autoswitch_quiet_wait.py": "proxy5c (AutoSwitch car-adv's, the test's `_restart` and `_read_real` set after it was made, asked at each use; codex.restart forwarded)",
+    "test_advanced_autoswitch_verified_later.py": "proxy5c (AutoSwitch car-adv's; control.autoswitch._in_use car-adv's; engine.usage's changed_at over the forwarded Profiles)",
+    "test_advanced_page_account_meters.py": "proxy5c (the card's meters words over profiles.Profiles car-adv's)",
+    "test_advanced_page_account_switch.py": "proxy5c (no advanced code: NO_CODE - the C# card's source and swap's, the engine's and Refusal's closed words, read as data)",
+    "test_advanced_account.py": "proxy5c (account_switch's code asked: the test's code._read, _secrets, _hold, _ours - none of its own refuses; codex.account's pure readings car-adv's)",
+    "test_advanced_account_narrowing.py": "proxy5c (control.account car-adv's: the card's offered/view over the test's reader, asked while its call stands)",
+    "test_advanced_failed_measurement_words.py": "proxy5c (control.account's view car-adv's, its reader asked)",
+    "test_advanced_account_switch.py": "proxy5c (control.account's switch car-adv's: the test's start, run and reader asked; its job crosses back when the test runs it)",
+    "test_advanced_autoswitch.py": "proxy5c (AutoSwitch car-adv's; account_switch's code asked - HoldTests' code._ours)",
+    # proxy5c2 (finishing proxy5c)
+    "test_advanced_usage_switch.py": "proxy5c2 (the port gap: car-adv's usage World `switched` is the product's `_switched_at` over the saved accounts; the pause's `_mark` through code_call)",
+    "test_advanced_account_restart.py": "proxy5c2 (MALR's codex_restart(home, read) hand asked through p4b2, its read crossing back as `malr_read`)",
+    "test_advanced_account_meters.py": "proxy5c2 (control.autoswitch._READING a view of car-adv's memory; Read usage's read_all asked of the test, car-adv test seam install_read_all)",
+    "test_advanced_autoswitch_security.py": "proxy5c2 (AutoSwitch's waiting, _why_not, choose and swap.recover/switch a test replaced, and a stand-in store's intent and attempts, asked by name: car-adv test seam autoswitch::install_replaced; _not_finished, waiting and _why_not forwarded)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -320,8 +341,6 @@ RUN_WAITS = {
                                      "taken drives engine.powertasks' P21 answer, which waits for its row"),
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
                                        "switch the Rust bridge reaches through surfaces::World (the bare world here)"),
-    "test_advanced_autoswitch_delete_pending.py": ("S7.2b", "reaches no advserve call: codex.swap and profiles' own "
-                                                   "functions wait for their rows"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
     "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
@@ -411,6 +430,7 @@ NO_CODE = {
     "test_advanced_probe_ended.py": "pagecase.ended's words over made-up processes",
     "test_advanced_page_standard.py": "the standard window's build and the edition audit's check (d)",
     "test_advanced_page_accounts.py": "the card's source against statement.PAGE_KEYS and surfaces.ARGUMENTS (constants)",
+    "test_advanced_page_account_switch.py": "the C# accounts card's source and swap's, the engine's and Refusal's closed words, read as data (proxy5c)",
 }
 
 
@@ -419,6 +439,8 @@ def page_file(name: str) -> bool:
     under the GUI lock - tests/rustdiff/rediff_page.py runs them; `run` leaves them out unless named."""
     path = ROOT / "advanced" / "tests" / name
     return path.is_file() and "pagecase" in path.read_text(encoding="utf-8", errors="replace")
+
+
 # Files whose test starts a child `sys.executable -c ...` that finds the edition by PYTHONPATH (seat proxy5b2): the
 # embeddable runtime ignores PYTHONPATH (its ._pth), so on it the child fails on both lanes - the runtime, not the
 # product (the product's children carry their import roots as arguments, launch.BOOTSTRAP). Seat proxy5b3: both lanes
@@ -472,6 +494,8 @@ HANDED_NAMES = {
     # proxy5b: the class a test's Secrets raises, which car-adv's asked backend says back
     "credentials": {"SecretError"},
     "courier.keep": {"NotSaved"},
+    # proxy5c2: the saved accounts' exceptions the forwarded Profiles raises are the reference's own classes
+    "profiles": {"Locked", "ProfileError"},
 }
 
 

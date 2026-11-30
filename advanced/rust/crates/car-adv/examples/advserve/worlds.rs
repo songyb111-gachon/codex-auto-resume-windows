@@ -427,7 +427,9 @@ pub fn refusing() -> usage::World {
         backend: Arc::new(|_: &Paths| Err(Raised::new("AdapterError"))),
         open: Arc::new(|_: &Paths, _: &str| Err(SessionError::Adapter("backend_unavailable"))),
         keys: Arc::new(String::new),
-        switched: Arc::new(|_: &Paths| None),
+        // car-adv's own `_switched_at` over the saved accounts of a home of the run's temp tree (proxy5c2); none read
+        // elsewhere
+        switched: Arc::new(crate::ops_proxy5c::switched_at),
         ipc: Arc::new(Refuse),
     }
 }
@@ -523,6 +525,8 @@ pub fn make(
         }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
+        // seat proxy5c: account_switch's read, salt, hold and record asked of the test (ops_proxy5c.rs)
+        "account_switch" => return Some(crate::ops_proxy5c::account_world(paths, session)),
         // seat proxy4b4: the status feed's start asked of the test (`code._launch`, else its patched start_due)
         "status_feed" => Box::new(car_adv::engine::feed::StatusFeed::new(
             paths.clone(),

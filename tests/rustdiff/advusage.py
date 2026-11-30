@@ -113,7 +113,40 @@ def home_of(paths_):
 
 
 inuse.home = home_of
-usage._switched_at = lambda paths_: WORLD.get("switched")
+# seat proxy5c2: with saved accounts in the world, the reference's own `_switched_at` reads them in the home (sealed with
+# the stand-in, never DPAPI); else the world's `switched`
+from codex_auto_resume_advanced import profiles as profiles_
+_SWITCHED_AT = usage._switched_at
+usage._switched_at = lambda paths_: _SWITCHED_AT(paths_) if "accounts" in WORLD else WORLD.get("switched")
+profiles_._seal = lambda data: b"SEALED:" + data
+
+
+def _stand_in_open(blob):
+    if blob.startswith(b"SEALED:"):
+        return blob[len(b"SEALED:"):]
+    raise OSError("not sealed")
+
+
+profiles_._open = _stand_in_open
+
+
+def write_accounts(files):
+    """The world's `accounts`: each file of the home's saved accounts folder - a value sealed as its JSON,
+    {"raw": text} written as it is (a damaged file), None removed."""
+    folder = Path(paths.home) / profiles_.FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, value in (files or {}).items():
+        target = folder / name
+        if value is None:
+            target.unlink(missing_ok=True)
+        elif isinstance(value, dict) and list(value) == ["raw"]:
+            target.write_bytes(str(value["raw"]).encode("utf-8"))
+        else:
+            target.write_bytes(b"SEALED:" + json.dumps(value, sort_keys=True).encode("utf-8"))
+
+
+if "accounts" in WORLD:
+    write_accounts(WORLD["accounts"])
 
 
 class Backend:
@@ -472,6 +505,8 @@ def operate(op):
             WORLD[key] = value
             for name in [name for name in CURSORS if name.startswith(key)]:
                 del CURSORS[name]
+            if key == "accounts":
+                write_accounts(value)
         return None
     if "switches" in op:
         SWITCHES.update(op["switches"])
@@ -480,6 +515,8 @@ def operate(op):
         found = list(LOG)
         LOG.clear()
         return found
+    if op.get("switched_at") is True:
+        return usage._switched_at(paths)
     if "method" in op:
         return getattr(state, op["method"])(*args, **kwargs)
     if "fn" in op:

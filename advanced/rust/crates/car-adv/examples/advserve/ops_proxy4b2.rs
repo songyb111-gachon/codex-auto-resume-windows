@@ -66,7 +66,7 @@ fn inside(path: &Path, root: &Path) -> bool {
 }
 
 /// The real homes of this PC no test may be answered with, whatever the scratch tree is.
-fn real_homes() -> Vec<PathBuf> {
+pub fn real_homes() -> Vec<PathBuf> {
     let mut found = Vec::new();
     for name in ["USERPROFILE", "HOME"] {
         if let Some(profile) = std::env::var_os(name).filter(|value| !value.is_empty()) {
@@ -408,6 +408,11 @@ pub fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault
         });
         seams.hands.insert(name, hand);
     }
+    // seat proxy5c2: MALR's `codex_restart(home, read)` hand, asked; its `read` crosses back as the nested call `p4b2`
+    // `malr_read` with this ask's token, which only the asking frame answers (ops_proxy5c's `ask_serving_as`)
+    if flag(line, "restart_hand") {
+        seams.restart = Some(restart_hand(asker.clone()));
+    }
     // never car-codex's readers of this PC (Restart Manager, the process list): the test's, asked, on a scratch path
     let users = asker.clone();
     seams.resource_users = Some(Box::new(move |path: &Path| {
@@ -435,6 +440,53 @@ pub fn seams(line: &Value, asker: &Value) -> Result<measure::Seams, crate::Fault
         .map(|found| car_machine::pyval::truthy(&found))
     }));
     Ok(seams)
+}
+
+thread_local! {
+    static READS: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+/// The test's `codex_restart(home, read)` (advproxy proxy4b2_measure `_restart`): the home is the test's backend's own
+/// `codex_home` on its side; `read()` is car-adv's probe read, served here while the ask stands. None handed: no hand.
+fn restart_hand(asker: Value) -> measure::RestartHand {
+    Box::new(
+        move |_home: Option<&Path>, read: &mut dyn FnMut() -> Res<Value>| {
+            let token = READS.with(|next| {
+                next.set(next.get() + 1);
+                next.get()
+            });
+            let mut serve = |line: &Value| -> Option<Value> {
+                let ours = wire::word(field(line, "call")) == Some("p4b2")
+                    && wire::word(field(line, "method")) == Some("malr_read")
+                    && crate::integer(field(line, "token")) == token;
+                ours.then(|| {
+                    let reply = match read() {
+                        Ok(value) => crate::object([("ok", value)]),
+                        Err(raised) => {
+                            let fault = fault_of(&raised);
+                            crate::object([
+                                ("raised", text(&fault.class)),
+                                ("message", text(&fault.message)),
+                                ("word", fault.word.as_deref().map_or(Value::Null, text)),
+                            ])
+                        }
+                    };
+                    crate::object([("id", field(line, "id").clone()), ("reply", reply)])
+                })
+            };
+            let answer = crate::ops_proxy5c::ask_serving_as(
+                "p4b2",
+                vec![
+                    ("session", asker.clone()),
+                    ("name", text("restart")),
+                    ("token", crate::proxied::int(token)),
+                ],
+                &mut serve,
+            )
+            .map_err(|raised| measure::Raised::Other(raised.class))?;
+            said(&answer)
+        },
+    )
 }
 
 /// What a raise out of car-adv's run says to the test: its class, and (an adapter's) its `method` and `code`.

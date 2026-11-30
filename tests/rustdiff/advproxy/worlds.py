@@ -64,13 +64,14 @@ class RustCode:
         if made is not None:
             # seat proxy5a3: an attribute of the code a test reaches (codex_chat's `channel`), or a hook it calls
             return made(self)
+        # seat proxy5c2: a listed method before the private-name test (the pause's `_mark()`)
+        if name in self.METHODS.get(self.capability, ()):
+            return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
         if name.startswith("_"):
             return None
         if name in self.POINTS.get(self.capability, {}):
             # a hook a test calls on the code itself, car-adv's (seat proxy5b2: the resident's tick)
             return self.POINTS[self.capability][name].__get__(self)
-        if name in self.METHODS.get(self.capability, ()):
-            return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
         if name in self.OWN.get(self.capability, ()):
             # seat proxy5a2: a hook whose route or channel is the code itself (`made.unloaded(record) is made`)
             from .proxy4a_codes import _said
@@ -85,7 +86,8 @@ class RustCode:
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    # seat proxy5c2: the pause's private `_mark()` a test calls (test_advanced_usage_switch), listed so it is no None
+    METHODS = {"usage_pause": ("notices", "holding", "holds", "_mark")}
     # {capability: {name: function(code, *arguments)}} the seats' own hooks of a code (proxy5b3_resident.py)
     POINTS = {}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held

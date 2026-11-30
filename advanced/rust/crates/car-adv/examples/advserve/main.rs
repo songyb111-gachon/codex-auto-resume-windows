@@ -35,6 +35,7 @@ mod ops_proxy5b;
 mod ops_proxy5b2;
 mod ops_proxy5b3;
 mod ops_proxy5b4;
+mod ops_proxy5c;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -218,6 +219,7 @@ fn main() {
     ops_proxy5a::install();
     // seat proxy5b4: car-adv's waits on this thread for its server's and poller's threads answer their asks meanwhile
     ops_proxy5b4::install();
+    ops_proxy5c::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -309,6 +311,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 ops_proxy5a2::forget(id);
                 ops_proxy5b3::forget(id);
                 ops_proxy5b4::forget(id);
+                ops_proxy5c::forget(id);
             }
             Ok(Value::Null)
         }
@@ -442,6 +445,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5b3" => ops_proxy5b3::call(line),
         // seat proxy5b4: the Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
         "p5b4" => ops_proxy5b4::call(line),
+        "p5c" => ops_proxy5c::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -1005,6 +1009,13 @@ fn runtime_call(
                         .with(|inner| inner.core.holding())
                         .map(Value::Bool)
                         .map_err(|raised| Fault::class(&raised.class)),
+                    // seat proxy5c2: the pause's P8 `_mark()` as a test calls it on the code
+                    "_mark" => Ok(Value::Array(
+                        stop.with(|inner| inner.core.mark())
+                            .into_iter()
+                            .map(Value::Object)
+                            .collect(),
+                    )),
                     other => Err(Fault::new("AttributeError", other)),
                 }
             })

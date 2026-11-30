@@ -341,8 +341,9 @@ pub fn system_backend(paths: &Paths) -> Result<car_codex::transport::Backend, in
 
 impl World {
     /// The installed world, or the product's defaults: the catalogs beside the executable, the C runtime's local
-    /// clock, the process's environment, car-codex's reads, the live backend and sessions. The saved accounts' switch
-    /// is read only where the entry point installed a world (S7.2b's host).
+    /// clock, the process's environment, car-codex's reads, the live backend and sessions, and the saved accounts'
+    /// switch of the product home ([`switched_at`]: the reference's `_switched_at(paths)` reads `Profiles(paths.home)`
+    /// wherever the meter, a stage or the meter's view asks; proxy5c2 found it answered None by every entry point).
     pub fn installed() -> World {
         if let Some(world) = WORLD.get() {
             return world.clone();
@@ -390,7 +391,7 @@ impl World {
             }),
             open: super::credits::system_opener(),
             keys: Arc::new(car_platform::ipc_pipe::uuid4),
-            switched: Arc::new(|_: &Paths| None),
+            switched: Arc::new(switched_at),
             ipc: Arc::new(super::usagestop::SystemIpc),
         }
     }
@@ -566,6 +567,34 @@ fn family_of_spend(spend: &Row) -> Family {
         cell(spend, "bucket").clone(),
         cell(spend, "minutes").clone(),
     )
+}
+
+/// `_switched_at(paths)`: when account_auto_switch last put another Codex account in (the saved accounts'
+/// `switch.last`), or when a switch still under way began (an intent that is not damaged), the later of the two whole
+/// seconds; None where neither is kept or the saved accounts cannot be read (any raise of the reference's is None). The
+/// product's [`World::switched`]: the saved accounts of `paths.home` with the product's own host.
+pub fn switched_at(paths: &Paths) -> Option<f64> {
+    switched_in(&crate::state::seam::accounts::live_profiles(
+        std::path::Path::new(&paths.home),
+    ))
+}
+
+/// `_switched_at` over the saved accounts `profiles`.
+pub fn switched_in(profiles: &crate::profiles::Profiles) -> Option<f64> {
+    let mut found = vec![profiles.last_switch_at().ok()?];
+    let intent = profiles.intent().ok()?;
+    if let Value::Object(intent) = &intent
+        && !intent
+            .get("damaged")
+            .is_some_and(car_machine::pyval::truthy)
+    {
+        found.push(intent.get("at").cloned().unwrap_or(Value::Null));
+    }
+    found
+        .iter()
+        .filter(|at| matches!(at, Value::Int(_)))
+        .filter_map(number)
+        .reduce(f64::max)
 }
 
 /// `changed_at(paths, stamped_of, profiles=True)`: when the Codex account in use last changed, as far as this edition

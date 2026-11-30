@@ -331,6 +331,58 @@ class StopDiff(AdvUsageDiff):
                       world=stop_world(ipc={"stop": ["stopped"], "start": start}))
 
 
+SWITCHED = {"switched_at": True}
+
+
+def accounts(last=None, intent=None):
+    """The saved accounts' `switch.last` and `switch.intent` files (advusage's world `accounts`): a value is sealed with
+    the stand-in, {"raw": text} unsealed (damaged), None absent."""
+    return {"switch.last": last, "switch.intent": intent}
+
+
+class AccountSwitchDiff(AdvUsageDiff):
+    """Seat proxy5c2's port gap (test_advanced_usage_switch): after account_auto_switch put another account in, the
+    forced stop marks nothing on the old account's reading and the wrap-up sends nothing - the product's own
+    `_switched_at` over the saved accounts in the home (car-adv's usage World default), never a world's answer."""
+
+    def stop_ops(self, switch):
+        ops = read_meter() + [{"make": "usage_pause", "as": "s"}, SWITCHED, world(accounts=switch), SWITCHED]
+        ops += [clock(30), hook("s", "tick", None), run("s"), kept("s"), LOG, clock(90), hook("m", "tick", None),
+                hook("s", "tick", None), run("s"), kept("s"), LOG]
+        return ops
+
+    def test_the_stop_after_a_switch(self):
+        cases = {
+            "last after the reading": accounts({"at": NOW + 5}),
+            "last at the reading": accounts({"at": NOW}),
+            "last before the reading": accounts({"at": NOW - 60}),
+            "last a float": accounts({"at": NOW + 5.0}),
+            "last a bool": accounts({"at": True}),
+            "last a string": accounts({"at": str(NOW + 5)}),
+            "last damaged, intent after": accounts({"raw": "not sealed"}, {"at": NOW + 5, "from": "a", "to": "b"}),
+            "intent under way": accounts(None, {"at": NOW + 5, "from": "a", "to": "b", "step": "swap", "tries": 0}),
+            "intent damaged": accounts({"at": NOW - 60}, {"raw": "not sealed"}),
+            "intent at a float": accounts({"at": NOW - 60}, {"at": NOW + 5.0, "from": "a", "to": "b"}),
+            "intent at a bool": accounts(None, {"at": True, "from": "a", "to": "b"}),
+            "intent says damaged": accounts(None, {"damaged": True, "at": NOW + 5}),
+            "intent damaged false": accounts(None, {"damaged": 0, "at": NOW + 5}),
+            "intent a list": accounts({"at": NOW - 60}, [NOW + 5]),
+            "both, the later wins": accounts({"at": NOW - 600}, {"at": NOW + 7}),
+            "last not an object": accounts([NOW + 5]),
+            "nothing kept": accounts(),
+            "last without at": accounts({"when": NOW + 5}),
+            "last far ahead": accounts({"at": NOW + 10 ** 6}),
+        }
+        for label, switch in cases.items():
+            self.same("stop, %s" % label, self.stop_ops(switch), world=stop_world(accounts={}))
+
+    def test_the_wrap_up_after_a_switch(self):
+        for label, switch in (("after", accounts({"at": NOW + 5})), ("before", accounts({"at": NOW - 60}))):
+            ops = read_meter() + [{"make": "usage_wrap_up", "as": "w"}, world(accounts=switch), SWITCHED]
+            ops += [clock(61), hook("w", "tick", None), hook("w", "records", None), kept("w"), LOG]
+            self.same("wrap-up, switch %s" % label, ops, world=wrap_world(accounts={}))
+
+
 def credit_world(**more):
     made = {"view": {"records": [{"category": "usage_limit", "state": "waiting_reset", "detected_at": NOW - 50}]},
             "session": {"replies": [reply((50, RESET5), credits=2), reply((100, RESET5), credits=2),
