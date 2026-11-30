@@ -225,7 +225,9 @@ pub fn handle(line: &Value) -> Value {
     build_of(line);
     hooked::set(line);
     // seat proxy5j2: the test process's language variables, which car-adv's surfaces read for `system`
-    let reply = match ops_proxy5j2::with_environ_of(line, || car_machine::caught::catch(|| dispatch(line))) {
+    let caught =
+        ops_proxy5j2::with_environ_of(line, || car_machine::caught::catch(|| dispatch(line)));
+    let reply = match caught {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
             ("raised", text(&fault.class)),

@@ -1097,7 +1097,8 @@ fn sync(engine: &mut Engine, given: &Map) {
     }
     // seat proxy5j2: a test's replacement of `presend_problem` on the engine, asked in car-engine's own look's place
     if let Some(value) = given.get("presend_problem") {
-        engine.presend_problem_replaced = truthy(value).then(|| Box::new(asked_presend_problem) as _);
+        engine.presend_problem_replaced =
+            truthy(value).then(|| Box::new(asked_presend_problem) as _);
     }
     if let Some(value) = given.get("retiring") {
         engine.retiring = truthy(value);

@@ -119,7 +119,10 @@ impl Elsewhere for Asked {
 }
 
 /// `body` handed a stand-in whose statements the test's connection of `session` runs.
-pub(crate) fn on_asked<R>(session: &Value, body: impl FnOnce(&Connection) -> R) -> Result<R, Fault> {
+pub(crate) fn on_asked<R>(
+    session: &Value,
+    body: impl FnOnce(&Connection) -> R,
+) -> Result<R, Fault> {
     let stand_in =
         Connection::open_in_memory().map_err(|_| Fault::new("OperationalError", "no stand-in"))?;
     let asked: Rc<dyn Elsewhere> = Rc::new(Asked {

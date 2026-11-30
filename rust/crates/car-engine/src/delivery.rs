@@ -87,7 +87,11 @@ impl Engine {
 
     /// `self.presend_problem(claim)` as dispatch and the route call it: a test's replacement on the engine where one
     /// stands (`presend_problem_replaced`, S4.2's scenario proxy), else car-engine's own look below.
-    pub(crate) fn presend_look(&mut self, claim: Option<&Row>, forced: bool) -> Py<Option<Problem>> {
+    pub(crate) fn presend_look(
+        &mut self,
+        claim: Option<&Row>,
+        forced: bool,
+    ) -> Py<Option<Problem>> {
         match self.presend_problem_replaced.as_mut() {
             Some(replaced) => replaced(claim, forced),
             None => self.presend_problem(claim, forced),

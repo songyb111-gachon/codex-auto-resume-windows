@@ -167,7 +167,10 @@ fn claim(line: &Value) -> Result<Value, Fault> {
                             ("live", Value::from(number)),
                             ("thread_id", thread.clone()),
                             ("now", Value::Float(now)),
-                            ("own", Value::Array(own.iter().map(|each| text(each)).collect())),
+                            (
+                                "own",
+                                Value::Array(own.iter().map(|each| text(each)).collect()),
+                            ),
                         ],
                     )?;
                     Ok(car_machine::pyval::truthy(&answer))
@@ -242,7 +245,9 @@ pub fn with_environ_of<R>(line: &Value, body: impl FnOnce() -> R) -> R {
     let environ = match field(line, "l10n_environ") {
         Value::Object(map) => Some(
             map.iter()
-                .filter_map(|(name, value)| Some((name.as_str()?.to_owned(), word(value)?.to_owned())))
+                .filter_map(|(name, value)| {
+                    Some((name.as_str()?.to_owned(), word(value)?.to_owned()))
+                })
                 .collect::<HashMap<String, String>>(),
         ),
         _ => None,
