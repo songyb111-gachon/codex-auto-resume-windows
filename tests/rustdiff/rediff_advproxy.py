@@ -59,6 +59,10 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/engine/remote.py",
          "advanced/src/codex_auto_resume_advanced/control/remote.py",
          "advanced/src/codex_auto_resume_advanced/engine/push.py",
+         # seat proxy5b4: the Telegram poller, the loopback API and its page (credentials.py is proxy5b's above)
+         "advanced/src/codex_auto_resume_advanced/courier/telegram.py",
+         "advanced/src/codex_auto_resume_advanced/courier/api.py",
+         "advanced/src/codex_auto_resume_advanced/courier/page.py",
          # proxy4a: the codes a test makes itself, the pure rules forwarded, window_anchor's world, the usage stop's ipc
          "advanced/src/codex_auto_resume_advanced/codex/ipc.py", "src/codex_auto_resume/codex/transport.py"] + [
          "advanced/src/codex_auto_resume_advanced/engine/%s.py" % name for name in (

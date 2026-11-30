@@ -299,6 +299,74 @@ mod tests {
         assert_eq!(memory.delete("t"), Ok(false));
     }
 
+    /// A stand-in for advapi32 (the reference test's `Advapi32`): what it was handed, and how often it freed.
+    #[derive(Default)]
+    struct Stand {
+        written: Mutex<BTreeMap<String, (u32, u32, String, Vec<u8>)>>,
+        freed: Mutex<usize>,
+    }
+
+    impl Calls for Stand {
+        fn cred_write(&self, credential: &Credential<'_>, _flags: u32) -> Result<(), u32> {
+            self.written.lock().expect("written").insert(
+                credential.target.to_owned(),
+                (
+                    credential.kind,
+                    credential.persist,
+                    credential.user.to_owned(),
+                    credential.blob.to_vec(),
+                ),
+            );
+            Ok(())
+        }
+        fn cred_read(&self, target: &str, _kind: u32, _flags: u32) -> Result<Found, u32> {
+            match self.written.lock().expect("written").get(target) {
+                Some((_, _, _, blob)) => Ok(Found {
+                    blob: blob.clone(),
+                    handle: 7,
+                }),
+                None => Err(NOT_FOUND),
+            }
+        }
+        fn cred_free(&self, found: Found) {
+            assert_eq!(found.handle, 7);
+            *self.freed.lock().expect("freed") += 1;
+        }
+        fn cred_delete(&self, target: &str, _kind: u32, _flags: u32) -> Result<(), u32> {
+            match self.written.lock().expect("written").remove(target) {
+                Some(_) => Ok(()),
+                None => Err(NOT_FOUND),
+            }
+        }
+    }
+
+    /// The rules the real backend runs, over a stand-in (seat proxy5b4's seam): a generic credential persisted on this
+    /// machine under this edition's user name, read and freed once, deleted, and none found read as none.
+    #[test]
+    fn the_rules_over_a_stand_in_write_a_generic_credential_read_it_and_free_it() {
+        let stand = std::sync::Arc::new(Stand::default());
+        let backend = Through {
+            prefix: "Test/prefix/",
+            calls: stand.clone(),
+        };
+        backend.write("Test/prefix/t", "s3cr\u{eb}t").expect("write");
+        assert_eq!(
+            stand.written.lock().expect("written").get("Test/prefix/t"),
+            Some(&(
+                GENERIC,
+                PERSIST_LOCAL_MACHINE,
+                USER.to_owned(),
+                "s3cr\u{eb}t".as_bytes().to_vec()
+            ))
+        );
+        assert_eq!(backend.read("Test/prefix/t"), Ok(Some("s3cr\u{eb}t".into())));
+        assert_eq!(*stand.freed.lock().expect("freed"), 1);
+        assert_eq!(backend.delete("Test/prefix/t"), Ok(true));
+        assert_eq!(backend.read("Test/prefix/t"), Ok(None));
+        assert_eq!(backend.delete("Test/prefix/t"), Ok(false));
+        assert_eq!(backend.read("Other/x"), Err(NOT_OURS));
+    }
+
     /// The real backend refuses a target outside its prefix before any call is made - the only part of it a test may
     /// reach (it makes no Windows call on this path).
     #[test]
