@@ -6,11 +6,12 @@ class raised) and every call the fakes saw in order, then every file left in the
 """
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import unittest
 
-from rustdiff import advmeasure
+from rustdiff import advmeasure, intended
 
 THREAD = "0a1b2c3d-0001-7000-8000-0000000000aa"
 OTHER = "0a1b2c3d-0001-7000-8000-0000000000bb"
@@ -23,6 +24,32 @@ RAISES = [{"$raise": {"class": "AdapterError", "code": "protocol_timeout"}},
           {"$raise": {"class": "EvidenceUnavailable"}}]
 ODD = [{}, [], None, "x", 3, {"data": []}, {"data": "x"}, {"goal": {"status": "active"}}, {"goal": {"status": 5}},
        {"goal": "x"}, {"turn": {"id": "t-1"}}, {"turn": {"id": 7}}]
+
+
+def case_name(case) -> str:
+    """A case's stable name for intended.json: its op and the first 12 hex digits of its content's sha256."""
+    text = json.dumps(case, sort_keys=True, ensure_ascii=True)
+    return "%s#%s" % (case.get("op"), hashlib.sha256(text.encode("ascii")).hexdigest()[:12])
+
+
+def file_name(path: str, names: list) -> str:
+    """`case003/measurement-m1.json` named by its case's name, not its index."""
+    head, _, tail = path.replace("\\", "/").partition("/")
+    for prefix in ("case", "missing"):
+        number = head[len(prefix):]
+        if head.startswith(prefix) and number.isdigit() and int(number) < len(names):
+            return "%s/%s" % (names[int(number)], tail)
+    return path
+
+
+def file_text(found):
+    """A left file as its text where it is UTF-8 (records are), else its hex; None where there is none."""
+    if found is None:
+        return None
+    try:
+        return bytes.fromhex(found).decode("utf-8")
+    except UnicodeDecodeError:
+        return {"hex": found}
 
 
 def run_case(measurement, session=None, **extra):
@@ -43,13 +70,16 @@ class Compare(unittest.TestCase):
         advmeasure.build()
 
     def held(self, cases):
+        """Every case and every file left through the intended differences' rails (intended.py): a case is named by its
+        op and a digest of its content (`case_name`), a file by its case's name and its own."""
         (want, want_files), (got, got_files) = advmeasure.both(cases)
         self.assertEqual(len(want), len(got))
+        names = [case_name(case) for case in cases]
         for index, (one, two) in enumerate(zip(want, got)):
-            if one != two:
-                self.fail("case %d differs: %s\nreference: %s\nprobe:     %s" % (
-                    index, json.dumps(cases[index])[:600], json.dumps(one)[:1500], json.dumps(two)[:1500]))
-        self.assertEqual(want_files, got_files)
+            intended.held(self, names[index], one, two, "case %d: %s" % (index, json.dumps(cases[index])[:600]))
+        for path in sorted(set(want_files) | set(got_files)):
+            intended.held(self, "file %s" % file_name(path, names), file_text(want_files.get(path)),
+                          file_text(got_files.get(path)))
         # Not vacuous: most cases must be answered, not refused at the door (a measurement's word is lower case).
         runs = [each for case, each in zip(cases, want) if case.get("op") == "run"]
         self.assertTrue(any("ok" in each["answer"] for each in want), "no case was answered")
