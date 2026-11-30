@@ -6669,3 +6669,23 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: test_advanced_
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds
 engine/fleet.py, control/fleet.py and core's statusfile.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv
 differed from the reference in what the file holds; the scandir line above is for a later seat.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0 (after `28439e2fa`, cargo fmt); clippy --locked --all-targets -D warnings rc=0;
+                   test --locked --no-fail-fast rc=0 (the asked-fleet test's literal fixed in 28439e2fa; car-adv-bin's
+                   hook_launcher passed this time); cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since 6041230b6: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
+                                                     (wait_quiet.sh) Ran 36, OK
+diffs_advtime_fleet (run.py -k, bundled 3.14.10)     Ran 3, OK (the System Folder makes car-adv's product calls as before)
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 113 of 113; every GREEN file green
+```
+
+A first re-diff said 64 of 113: this worktree's rust/target had no car-harness or car-core-stub (the core shim's files
+ran no test, calls {}); after `cargo build --release --locked` in rust/, 113 of 113. A new seat's worktree builds
+rust/'s release binaries before a re-diff.
