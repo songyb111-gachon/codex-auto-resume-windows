@@ -8663,10 +8663,12 @@ restored; `car-v0627-reprofix-mutants.py`, scratch): U1 a crate outside the root
 crate that links a rewritten one not rewritten, U3 the absolute source hashed, U4 the out dir hashed, U5 `-L` and the
 remaps hashed, U6 an extern hashed by its file, U7 the features left out, U8 the dependency's metadata left out: all 8
 KILLED. End to end (`car-v0627-reprofix-mutant.sh`, scratch: HEAD's advanced workspace built in two folders of different
-depth with one mutant file put in both, every program compared, the checkout scan run): NOT RUN - the harness and three mutant files are ready in the
-scratchpad (`car-v0627-reprofix-mutant.sh NAME [METASEED] [RUSTFLAGS]`; E2 = U2 end to end, E3 = rustflags.sh without
-CAR_METASEED_ROOT, E4 = rustflags.sh without the /repo remap, which the checkout scan must catch). The fix undone as a
-whole is the reproduction above (`1d66d523e`: all five advanced programs different).
+depth with one mutant file put in both, every program compared, the checkout scan run): E2 (a crate that links a rewritten one
+not rewritten) KILLED - car_core.dll, codex-auto-resume.exe and codex-auto-resume-setup.exe DIFFERENT, the hook and
+measure the same (a small program escapes by luck: the reason the proof compares all five); E3 (rustflags.sh without
+CAR_METASEED_ROOT, so the wrapper runs every call unchanged) KILLED - all five DIFFERENT; E4 (rustflags.sh without the
+/repo remap) still running at handback (log car-v0627-reprofix-E4.log; its verdict, and the checkout scan's, to be read). The fix undone as a whole is the reproduction above (`1d66d523e`: all five advanced programs
+different).
 
 **For Integration 15 and later seats**
 
