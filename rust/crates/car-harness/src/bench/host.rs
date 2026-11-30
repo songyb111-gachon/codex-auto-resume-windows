@@ -249,14 +249,33 @@ pub fn once(arguments: &[String]) -> Result<i32, String> {
     Ok(0)
 }
 
+/// Remove a finished child's scratch installation: its watcher thread held files until the process ended, so the child
+/// could not remove it itself. Its own folder only (named by the pid of the process this one started).
+fn remove_left(pid: u32) {
+    let folder = std::env::temp_dir().join(format!("car-bench-host-{pid}"));
+    for _ in 0..20 {
+        if std::fs::remove_dir_all(&folder).is_ok() || !folder.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 /// One child's numbers: (surfaces ns, snapshot ns, bridge ns).
 fn child(me: &Path, calls: usize) -> Result<(u64, u64, Vec<u64>), String> {
-    let done = std::process::Command::new(me)
+    let process = std::process::Command::new(me)
         .args(["bench", "host-once", "--bridge-calls", &calls.to_string()])
         .creation_flags(NO_WINDOW)
         .stdin(std::process::Stdio::null())
-        .output()
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
         .map_err(|why| format!("starting {}: {why}", me.display()))?;
+    let pid = process.id();
+    let done = process
+        .wait_with_output()
+        .map_err(|why| format!("waiting for {}: {why}", me.display()))?;
+    remove_left(pid);
     if !done.status.success() {
         return Err(format!(
             "host-once failed ({}): {}",
