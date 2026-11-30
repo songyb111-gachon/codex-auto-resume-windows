@@ -720,7 +720,9 @@ fn handle(request: &Json) -> Result<Json, String> {
                 Stream::Piped,
                 Stream::Null,
             );
-            let child = SystemStarter.start(&spawn).map_err(|e| e.to_string())?;
+            let child = SystemStarter
+                .start_listed(&spawn)
+                .map_err(|e| e.to_string())?;
             let output = child.wait_with_output().map_err(|e| e.to_string())?;
             json!({
                 "stdout": String::from_utf8_lossy(&output.stdout),

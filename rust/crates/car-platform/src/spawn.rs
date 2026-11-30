@@ -523,7 +523,7 @@ impl std::os::windows::io::AsRawHandle for Detached {
 
 impl Starter for SystemStarter {
     fn run(&self, spawn: &Spawn, timeout: Duration) -> Result<i32, SpawnError> {
-        let mut child = self.start(spawn)?;
+        let mut child = self.start_listed(spawn)?;
         let started = Instant::now();
         loop {
             match child.try_wait() {

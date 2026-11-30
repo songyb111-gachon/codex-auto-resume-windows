@@ -74,8 +74,26 @@ fn resume(process: HANDLE) -> std::io::Result<()> {
     Ok(())
 }
 
+/// A started child the job can take: its process handle, and a kill for one the job refuses.
+pub trait Adoptable: AsRawHandle {
+    /// End the child (`Popen.kill()`).
+    fn end(&mut self) -> std::io::Result<()>;
+}
+
+impl Adoptable for crate::spawn::Child {
+    fn end(&mut self) -> std::io::Result<()> {
+        self.kill()
+    }
+}
+
+impl Adoptable for std::process::Child {
+    fn end(&mut self) -> std::io::Result<()> {
+        self.kill()
+    }
+}
+
 /// `adopt(process)`: `child`, started suspended, put in the job and resumed - or ended, and the error.
-pub fn adopt(child: &mut std::process::Child) -> std::io::Result<()> {
+pub fn adopt<C: Adoptable>(child: &mut C) -> std::io::Result<()> {
     let process = HANDLE(child.as_raw_handle());
     let done = job().and_then(|job| {
         // SAFETY: the child's own handle (PROCESS_ALL_ACCESS, std's) and this process's job.
@@ -84,7 +102,7 @@ pub fn adopt(child: &mut std::process::Child) -> std::io::Result<()> {
         resume(process)
     });
     if done.is_err() {
-        let _ = child.kill();
+        let _ = child.end();
     }
     done
 }
@@ -129,7 +147,9 @@ mod tests {
         ])
         .with_flags(CREATE_SUSPENDED)
         .with_streams(Stream::Null, Stream::Null, Stream::Null);
-        let mut child = SystemStarter.start(&spawn).expect("the child starts");
+        let mut child = SystemStarter
+            .start_listed(&spawn)
+            .expect("the child starts");
         adopt(&mut child).expect("the job takes it");
         assert!(made());
         let status = child.wait().expect("it ends");
