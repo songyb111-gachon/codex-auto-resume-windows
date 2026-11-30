@@ -274,6 +274,19 @@ def check_entry(bootstraps, runtime: Path, core: Path) -> list:
 # v0.6.27 (S6.2b): the core the entry run reaches is the stub core, car-bin's car-core-proof.exe, built beside car-legacy
 # in the standard workspace - never the archive's real core, whose `setup` writes the Run value, the AUMID and the link
 # handler into the real HKCU, which the scratch profile does not redirect. Reaching it is what (c) proves (NOT_PORTED).
+#
+# Not the proof-registry core either (seat instfix's H1, asked of Integration 15): that is the real core with its registry
+# a scratch hive, and (c) stays on the stub because
+#   1. (c) proves a line REACHED the core by an answer only the stub gives (3, NOT_PORTED); the real core's answers to
+#      these lines (0 done, 1 not installed or an error, 2 a usage error) are car-legacy's own refusal (2) and a missing
+#      core (1) too, so its exit code cannot say the line got through;
+#   2. (c)'s home is not an installation (no payload, no host, no state), so the real `setup` answers "not installed"
+#      before it does anything - an installation per case would be test_rust_install's rust_stage for every line of every
+#      published tag, in both spellings of the home;
+#   3. the release run builds the archives and runs (c) on the runner: building the proof core there puts the one build
+#      rust_release.collect_binaries refuses (PROOF_REGISTRY) beside the archives it publishes.
+# What (c) leaves out - the real core's `setup` doing its work under v0.6.26's lines, into a scratch hive - is
+# tests/test_rust_instfix.py ProofCoreTests (install.ps1 over the proof core) and tests/test_rust_updown.py's.
 PROOF_CORE = "car-core-proof.exe"
 
 
