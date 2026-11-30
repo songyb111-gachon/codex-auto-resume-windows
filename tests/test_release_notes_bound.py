@@ -61,8 +61,7 @@ class BoundTests(unittest.TestCase):
 
     def test_the_workflow_makes_the_notes_with_it_before_it_publishes(self):
         workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        made = workflow.index('python build/release_notes.py "$env:VERSION" --repository "$env:REPOSITORY" '
-                              '--output build/dist/release-notes.md')
+        made = workflow.index('python build/release_notes.py "$env:VERSION" --output build/dist/release-notes.md')
         self.assertLess(made, workflow.index("gh release create"))
 
     def test_every_published_entry_is_under_the_bound(self):

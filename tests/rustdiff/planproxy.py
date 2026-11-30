@@ -34,6 +34,16 @@ import threading
 import unittest
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_POPEN = subprocess.Popen
+
+
+def _lane_popen():
+    """The lane's own process start (seat corefix): the shim's, taken before any test ran, so a test that patches
+    subprocess.Popen to refuse or count the product's starts (wiregolden's ProcessRefused) never meets this harness's."""
+    taken = getattr(sys.modules.get("rustdiff_shim"), "lane_popen", None)
+    return (taken() if callable(taken) else None) or _POPEN
+
+
 ROOT = Path(__file__).resolve().parents[2]
 DRIVER = Path(__file__).resolve().with_name("PlanProbe.cs")
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
@@ -107,7 +117,7 @@ class Probe:
                 environment = {name: value for name, value in os.environ.items() if name != "CODEX_AR_CORE"}
                 environment.update({name: home for name in ("USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "CODEX_HOME")})
                 environment["CODEX_AUTO_RESUME_CODEX_EXE"] = str(Path(home) / "no-codex" / "codex.exe")
-                self.process = subprocess.Popen([str(executable())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                self.process = _lane_popen()([str(executable())], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                                 stderr=subprocess.DEVNULL, env=environment, creationflags=NO_WINDOW)
                 atexit.register(self.stop)
             self.process.stdin.write((json.dumps(dict(fields, op=op), ensure_ascii=True) + "\n").encode("utf-8"))
