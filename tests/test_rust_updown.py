@@ -152,7 +152,22 @@ def rust(scratch, edition: str, *words: str, stdin: str | None = None, home: Pat
                               errors="replace", env=environment, cwd=str(scratch.folder), creationflags=NO_WINDOW,
                               timeout=timeout)
     finally:
-        stub.replace(program)
+        put_back(stub, program)
+
+
+def put_back(stub: Path, program: Path, seconds: float = 15.0) -> None:
+    """`stub.replace(program)`, waiting while Windows still holds the core that just ran (Integration 15: after the
+    host's `stop`, three runs of eight met WinError 5 here, the same module passing alone the next time and no other
+    process of that image seen). A hold longer than `seconds` is raised as before."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            stub.replace(program)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.25)
 
 
 def powershell(scratch, command: str, environment: dict) -> subprocess.CompletedProcess:
