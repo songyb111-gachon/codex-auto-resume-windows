@@ -8,6 +8,8 @@ version's updater requires of an archive, and what v0.6.26's setup handover read
   payload/app/bin/codex-auto-resume.exe                                the Rust core's console program (car-bin)
   payload/app/bin/codex-auto-resume-setup.exe                          its setup program, GUI subsystem (BRIDGE.md)
   payload/app/bin/car_core.dll                                         the core the watcher host loads (car-host)
+  payload/app/bin/codex-auto-resume-link.exe                           the link handler's windowless program (car-bin),
+                                                                       one file in both editions
   payload/app/bin/CodexAutoResume.exe                                  the watcher host (C#, make_gui.ps1), one file in
                                                                        both editions (P6-DESIGN Q3)
   payload/app/mcp/codex-auto-resume-mcp.exe, payload/app/.mcp.json     the MCP launcher and its declaration, as today
@@ -90,18 +92,24 @@ EDITION_BINARIES = {"codex-auto-resume.exe": "payload/app/bin/codex-auto-resume.
 ADVANCED_BINARIES = {"codex-auto-resume-measure.exe": "payload/app/bin/codex-auto-resume-measure.exe"}
 # car-legacy, from the standard workspace in both editions: one stand-in for every installation (D9).
 LEGACY_BINARIES = {"python.exe": "payload/runtime/python.exe", "pythonw.exe": "payload/runtime/pythonw.exe"}
+# The link handler's windowless program (seat instfix, review install2 note 3; shipped from Integration 15): car-bin's
+# codex-auto-resume-link.exe, from the standard workspace in both editions as car-legacy and the MCP launcher are. Setup
+# names it as the `codex-auto-resume:` handler where it is in app\bin (car-bin cli::protocol_command); without it the
+# handler is the console core, which the shell starts with a console window of its own while `activate` runs.
+LINK_BINARIES = {"codex-auto-resume-link.exe": "payload/app/bin/codex-auto-resume-link.exe"}
+LINK = LINK_BINARIES["codex-auto-resume-link.exe"]
 # The watcher host (P6-DESIGN 1.7, 1.10, Q3): C#, built once by make_gui.ps1's standard run, the same bytes in both
 # editions. It is not one of EDITION_BINARIES: those are what each edition's workspace builds for itself (the edition
 # audit's PER_EDITION), and the host is held identical across the two archives instead.
 HOST_EXE = "CodexAutoResume.exe"
 HOST = "payload/app/bin/" + HOST_EXE
 # Every executable of ours among the binaries (the edition audit's (d) reads each).
-BINARIES = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values()) + (HOST,)
+BINARIES = tuple(EDITION_BINARIES.values()) + tuple(LEGACY_BINARIES.values()) + (LINK, HOST)
 # car-bin's MCP launcher, from the standard workspace in both editions like car-legacy (D18): where the C# one was.
 MCP_LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
 # Every executable of the payload that cargo builds (the window is the C# one).
 RUST_BUILT = (tuple(EDITION_BINARIES.values()) + tuple(ADVANCED_BINARIES.values()) + tuple(LEGACY_BINARIES.values())
-              + (MCP_LAUNCHER,))
+              + (LINK, MCP_LAUNCHER))
 # The installer proofs' test forward, by the variable it reads, and the stub core, by the line only it says (car-bin).
 TEST_HOOK = b"CODEX_AUTO_RESUME_TEST_CORE"
 STUB_CORE = b"is not ported yet (stub core); nothing was done"
@@ -198,6 +206,8 @@ def collect_binaries(stage: Path, edition: str, bins: Path | None, legacy: Path 
     for name, entry in edition_binaries(edition).items():
         copy(bins / name, stage, entry)
     for name, entry in LEGACY_BINARIES.items():
+        copy(legacy / name, stage, entry)
+    for name, entry in LINK_BINARIES.items():
         copy(legacy / name, stage, entry)
     # PLAN 6.7 and BRIDGE.md 2.4: what Windows starts with no console is GUI, what a program reads the streams of is
     # console. A swapped pair would open a console window at sign-in, or be refused by the handover.

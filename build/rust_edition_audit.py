@@ -98,8 +98,9 @@ def plain_word(literal: str) -> bool:
 
 
 # ------------------------------------------------------------------------------------- what the core declares
-# The crates whose binaries the archive carries (rust_release.EDITION_BINARIES, LEGACY_BINARIES, MCP_LAUNCHER): car-bin
-# builds codex-auto-resume.exe, its setup program and the MCP launcher, car-host car_core.dll, car-legacy the runtime's two.
+# The crates whose binaries the archive carries (rust_release.EDITION_BINARIES, LEGACY_BINARIES, LINK_BINARIES,
+# MCP_LAUNCHER): car-bin builds codex-auto-resume.exe, its setup program, the link handler's program and the MCP launcher,
+# car-host car_core.dll, car-legacy the runtime's two.
 SHIPPED_CRATES = ("car-bin", "car-host", "car-legacy")
 STANDARD_WORKSPACE = "rust"
 # The C# executables of ours and the compile list each is made from (build/make_gui.ps1).

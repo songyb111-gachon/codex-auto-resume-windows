@@ -64,6 +64,7 @@ def stand_ins(folder: Path, edition: str, extra: dict | None = None) -> dict:
              bins / "codex-auto-resume-measure.exe": pe(2, filler=b"measure " + tag),
              legacy_bins / "python.exe": pe(3, filler=b"car-legacy console"),
              legacy_bins / "pythonw.exe": pe(2, filler=b"car-legacy windowless"),
+             legacy_bins / "codex-auto-resume-link.exe": pe(2, filler=b"link handler"),
              folder / ("window-" + edition + ".exe"): pe(2, filler=b"window " + tag),
              folder / "launcher.exe": pe(3, filler=b"launcher"),
              folder / "host.exe": pe(2, filler=b"watcher host")}
@@ -169,6 +170,17 @@ class LayoutTests(unittest.TestCase):
             self.assertEqual(runtime, ["payload/runtime/python.exe", "payload/runtime/pythonw.exe"])
         for entry in ("payload/runtime/python.exe", "payload/runtime/pythonw.exe"):
             self.assertEqual(read(self.standard, entry), read(self.advanced, entry))
+
+    def test_the_link_program_is_in_both_archives_the_same_and_windowless(self):
+        """Seat instfix note 3 (Integration 15): setup names app/bin/codex-auto-resume-link.exe as the link handler
+        where it is there, so both archives carry it - the standard workspace's one file, a Windows program."""
+        self.assertEqual(rust_release.LINK, "payload/app/bin/codex-auto-resume-link.exe")
+        self.assertIn(rust_release.LINK, rust_release.RUST_BUILT)
+        self.assertIn(rust_release.LINK, rust_release.BINARIES)
+        for archive in (self.standard, self.advanced):
+            self.assertIn(rust_release.LINK, names(archive))
+            self.assertEqual(rust_release.subsystem(read(archive, rust_release.LINK)), 2)
+        self.assertEqual(read(self.standard, rust_release.LINK), read(self.advanced, rust_release.LINK))
 
     def test_the_manifest_is_this_product_at_the_version_built(self):
         manifest = json.loads(read(self.standard, "payload/app/.codex-plugin/plugin.json"))
@@ -412,7 +424,7 @@ class AuditTests(unittest.TestCase):
         standard = build(self.folder / "leaked", "standard", extra={
             "car_core.dll": planted, "codex-auto-resume.exe": planted.decode("utf-8").encode("utf-16-le"),
             "codex-auto-resume-setup.exe": planted, "python.exe": planted, "pythonw.exe": planted,
-            "launcher.exe": planted,
+            "codex-auto-resume-link.exe": planted, "launcher.exe": planted,
             "host.exe": planted, "window-standard.exe": planted})
         found, _ = rust_edition_audit.check_executables(audit.entries(standard), self.tree, self.core)
         for entry in rust_edition_audit.RUST_EXECUTABLES:
