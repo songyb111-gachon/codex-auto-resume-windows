@@ -6625,6 +6625,11 @@ python -X utf8 rust/tools/check_groundwork.py        rc=0
 test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard
   test_rustdiff_engineproxy_presend test_rustdiff_advproxy_locale (wait_quiet.sh)        Ran 39, OK
 privacy_scan.py on every file added                  clean
-check_rebuild.sh                                     pending
-rediff_advproxy.py --reference v0.6.26 --build       pending
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 117 of 117; every GREEN file green
 ```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds core's
+engine/delivery.py, dispatch.py, routes.py, quiet.py, managed.py and control/policy.py; `--build` builds core's
+car-harness too). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv or car-engine differed from the
+reference; the three gaps were the proxy's.
