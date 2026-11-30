@@ -22,6 +22,7 @@ import sys
 import time
 
 from .pipe import PIPE, plain
+from . import proxy5d2_headless as _proxy5d2_headless
 
 MODULE = "codex_auto_resume_advanced.codex.headless"
 # The reference's defaults, bound where its functions are defined (`poll=POLL_SECONDS`,
@@ -61,6 +62,10 @@ class _Asked:
 
 class Follower(_Asked):
     """car-adv's Follower, one per instance."""
+
+    # Integration 15: `Follower._restore(session, thread_id, model)` is car-adv's codex::headless::restore (seat proxy5d2,
+    # test_advanced_stage4_routes' RestoreTests)
+    _restore = staticmethod(_proxy5d2_headless.restore)
 
     def __init__(self, clock=time.monotonic, poll=POLL_SECONDS):
         if clock is not time.monotonic:
