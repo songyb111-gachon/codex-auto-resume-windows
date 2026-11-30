@@ -54,6 +54,50 @@ fn helper() {
             std::fs::write(to, standard_kinds()).unwrap();
             std::process::exit(0);
         }
+        "marker" => {
+            // Whether the parent's marker reached this process; said in a file (this child may have no stream).
+            let value: usize = argument("car-marker").unwrap().parse().unwrap();
+            let found = car_platform::spawn::marker::mark_inherited(value);
+            std::fs::write(
+                argument("car-to").unwrap(),
+                if found {
+                    "inherited\n"
+                } else {
+                    "not inherited\n"
+                },
+            )
+            .unwrap();
+            std::process::exit(0);
+        }
+        "parentless-marker" => {
+            // With no standard handle and every stream its own, the start hands nothing (bInheritHandles FALSE): a
+            // marker this parent makes does not reach the child.
+            let marker = car_platform::spawn::marker::Marker::new().unwrap();
+            let argv = helper_argv(&[
+                "car-role=marker",
+                &format!("car-marker={}", marker.value()),
+                &format!("car-to={}", argument("car-to").unwrap()),
+            ]);
+            if let Ok(mut child) = SystemStarter.start_listed(&Spawn::new(argv).with_streams(
+                Stream::Own,
+                Stream::Own,
+                Stream::Own,
+            )) {
+                let _ = child.wait_timeout(Duration::from_secs(60));
+                let _ = child.kill();
+            }
+            std::process::exit(0);
+        }
+        "outlive" => {
+            // Start a child that outlives this one (no stream of its own asked), say its id, and end at once.
+            let child = SystemStarter
+                .start_listed(&Spawn::new(helper_argv(&["car-role=hang"])))
+                .unwrap();
+            let mut out = std::io::stdout().lock();
+            write!(out, "{MARK}{}", child.id()).unwrap();
+            out.flush().unwrap();
+            std::process::exit(0);
+        }
         "parentless" => {
             // Started with no standard handle at all: start `stdkind` with the streams the test names, and wait.
             let to = argument("car-to").unwrap();
@@ -942,4 +986,143 @@ fn no_pipe_of_a_start_has_a_name_anyone_can_open() {
         .filter(|name| name.starts_with(&prefix))
         .collect();
     assert!(named.is_empty(), "pipes of ours with a name: {named:?}");
+}
+
+#[test]
+fn a_start_handed_no_stream_inherits_nothing() {
+    let _one = one();
+    // The review of seat spawnfix, NOTE 3: a parent with no standard handle whose streams are all its own hands no
+    // handle, so no list and bInheritHandles FALSE - a marker it makes does not reach the child.
+    let folder = scratch("emptylist");
+    let to = folder.join("said.txt");
+    SystemStarter
+        .start_inheriting_nothing(
+            &Spawn::new(helper_argv(&[
+                "car-role=parentless-marker",
+                &format!("car-to={}", to.display()),
+            ]))
+            .with_flags(car_platform::spawn::DETACHED_PROCESS),
+            false,
+        )
+        .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(120);
+    let said = loop {
+        if let Ok(said) = std::fs::read_to_string(&to)
+            && said.ends_with('\n')
+        {
+            break said;
+        }
+        assert!(std::time::Instant::now() < deadline, "no answer");
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert_eq!(said, "not inherited\n");
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn many_starts_leave_the_parent_s_handle_count_as_it_was() {
+    let _one = one();
+    // The review of seat spawnfix, NOTE 4: every start, made or refused, closes what it opened.
+    let count = || {
+        let mut handles = 0u32;
+        // SAFETY: only counts this process's handles.
+        unsafe {
+            windows::Win32::System::Threading::GetProcessHandleCount(
+                windows::Win32::System::Threading::GetCurrentProcess(),
+                &mut handles,
+            )
+        }
+        .unwrap();
+        handles
+    };
+    let start = |streams: [Stream; 3]| {
+        let child = SystemStarter
+            .start_listed(&helping("", &[]).with_streams(streams[0], streams[1], streams[2]))
+            .unwrap();
+        let _ = output(child);
+    };
+    // Once first, so what a start keeps for good (the pipe folder) is open before the count.
+    start([Stream::Piped, Stream::Piped, Stream::Piped]);
+    let before = count();
+    for _ in 0..10 {
+        start([Stream::Piped, Stream::Piped, Stream::Piped]);
+        start([Stream::Null, Stream::Piped, Stream::Inherit]);
+        let _ = SystemStarter.start_listed(&Spawn::new([r"C:\car-no-such-folder\a.exe"]));
+        let _ =
+            SystemStarter.start_listed(&Spawn::new([r"C:\car-no-such-folder\a.exe"]).with_streams(
+                Stream::Piped,
+                Stream::Null,
+                Stream::Piped,
+            ));
+    }
+    let after = count();
+    assert!(
+        after <= before + 2,
+        "{before} handles before 40 starts, {after} after"
+    );
+}
+
+#[test]
+fn two_threads_starting_piped_children_at_once_each_see_their_own() {
+    let _one = one();
+    // The review of seat spawnfix, NOTE 5: each child's streams are its own, and each reads its end promptly.
+    let run = |tag: u8| {
+        std::thread::spawn(move || {
+            for round in 0..10u8 {
+                let mut child = SystemStarter
+                    .start_listed(&helping("echo", &[]).with_streams(
+                        Stream::Piped,
+                        Stream::Piped,
+                        Stream::Piped,
+                    ))
+                    .unwrap();
+                let sent = vec![tag, round, tag];
+                child.stdin.take().unwrap().write_all(&sent).unwrap();
+                let printed = within(60, move || child.wait_with_output().unwrap());
+                assert_eq!(said(&printed.stdout), sent);
+            }
+        })
+    };
+    let (first, second) = (run(b'a'), run(b'b'));
+    first.join().unwrap();
+    second.join().unwrap();
+}
+
+#[test]
+fn a_child_outliving_its_parent_does_not_hold_the_parent_s_pipe() {
+    let _one = one();
+    // The review of seat spawnfix, NOTE 6, for the Popen callers: this test reads a parent's output to its end; the
+    // parent starts a child that outlives it and ends. The end comes when the parent ends (the child holds none of
+    // the parent's pipe), not when the child does, a minute later.
+    let started = std::time::Instant::now();
+    let printed = within(90, move || {
+        std::process::Command::new(exe())
+            .args([
+                "--ignored",
+                "--exact",
+                "helper",
+                "--quiet",
+                "car-role=outlive",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .output()
+            .unwrap()
+    });
+    let waited = started.elapsed();
+    let pid: u32 = String::from_utf8(said(&printed.stdout))
+        .unwrap()
+        .parse()
+        .unwrap();
+    // The child that outlived it, ended here.
+    // SAFETY: a process this test's own child started, opened to end it and closed.
+    unsafe {
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_TERMINATE, TerminateProcess};
+        if let Ok(process) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+            let _ = TerminateProcess(process, 1);
+            let _ = CloseHandle(process);
+        }
+    }
+    assert!(waited < Duration::from_secs(30), "{waited:?}");
 }
