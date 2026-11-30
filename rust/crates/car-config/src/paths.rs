@@ -653,9 +653,9 @@ mod tests {
                 write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
                 assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} levels");
                 write(&format!(
-                    "{{\"home\": \"{named}\", \"x\": {}{}}}",
+                    "{{\"home\": \"{named}\", \"x\": {}1{}}}",
                     "{\"a\": ".repeat(levels),
-                    format!("1{}", "}".repeat(levels))
+                    "}".repeat(levels)
                 ));
                 assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} objects");
             }
