@@ -270,7 +270,11 @@ EXTERN_DEFINITION = re.compile(r'extern\s+"C"\s+fn\b')
 # S7.2a2: car-store defines the one callback SQLite calls back into while the plug's ledger is asked (P11,
 # store/ledger.py `_ledger_authorizer`, set with `sqlite3_set_authorizer` on the claim's own connection): a definition
 # SQLite calls, not a call into Windows or the C runtime. Held to its file and its one function's name.
-SQLITE_CALLBACKS = {"rust/crates/car-store/src/ledger.rs": "authorizer"}
+SQLITE_CALLBACKS = {"rust/crates/car-store/src/ledger.rs": ("authorizer",),
+                    # seat proxy5e: advserve's SQLite trace (a test example, never the product): the auto-extension
+                    # SQLite runs for each connection it opens and the trace callback it installs - definitions SQLite
+                    # calls back into, held to this file and these two names
+                    "advanced/rust/crates/car-adv/examples/advserve/ops_proxy5e.rs": ("opened", "statement")}
 # S6.4e: car-harness's opener stand-in (src/opener.rs) names the callback type of the copy of car-platform's handover.rs it
 # compiles over a scratch world (`EnumWindows(Some(each), ..)`): a fn type, which calls nothing and declares nothing; the
 # harness links no Windows crate, so no Windows function can be reached from it. Held to its file and to a fn type (no name):
@@ -338,8 +342,8 @@ def check_windows_calls_in_platform() -> None:
                     # Only when every extern on the line is an unnamed fn type: a block or a declaration beside one fails.
                     if source.relative_to(ROOT).as_posix() in FN_TYPES and not EXTERN_SYSTEM.search(FN_TYPE.sub("", line)):
                         continue
-                    callback = SQLITE_CALLBACKS.get(source.relative_to(ROOT).as_posix())
-                    if callback and re.search(r'extern\s+"C"\s+fn\s+%s\(' % callback, line):
+                    callbacks = SQLITE_CALLBACKS.get(source.relative_to(ROOT).as_posix(), ())
+                    if any(re.search(r'extern\s+"C"\s+fn\s+%s\(' % each, line) for each in callbacks):
                         continue
                     fail('%s:%d declares extern "%s": Windows calls live in car-platform (D3)'
                          % (source.relative_to(ROOT).as_posix(), number, found.group(1)))

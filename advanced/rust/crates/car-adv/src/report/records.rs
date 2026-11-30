@@ -67,6 +67,31 @@ pub struct World<'a> {
 /// claim times a feature paid a unit at}`, and the reach the earliest claim the ledger can still tell. None, {} and
 /// "every claim" where there is no ledger - every installation nothing was ever armed on.
 pub fn ledger(paths: &Paths, now: f64) -> Result<(Option<i64>, Paid, Reach), Refused> {
+    ledger_within(paths, now, Bounds::LEDGER)
+}
+
+/// The spend ledger's own bounds (`state/journal.py` `EVENT_MAX_AGE`, `EVENT_LIMIT`), which the reach is read by.
+/// TEST SEAM (seat proxy5e): the product reads [`Bounds::LEDGER`] only; the advanced proxy hands the values a test has
+/// patched on the reference's `journal` (the reference reads them at each call).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bounds {
+    pub max_age: f64,
+    pub limit: i64,
+}
+
+impl Bounds {
+    pub const LEDGER: Bounds = Bounds {
+        max_age: EVENT_MAX_AGE,
+        limit: EVENT_LIMIT,
+    };
+}
+
+/// `ledger(paths, now)` with the ledger's bounds handed in (test seam, [`Bounds`]).
+pub fn ledger_within(
+    paths: &Paths,
+    now: f64,
+    bounds: Bounds,
+) -> Result<(Option<i64>, Paid, Reach), Refused> {
     let path = Path::new(&paths.advanced_dir).join(FILE_NAME);
     if !reading::present(paths, &path, LEDGER_UNREADABLE)? {
         return Ok((None, Paid::new(), Reach::All));
@@ -148,7 +173,8 @@ pub fn ledger(paths: &Paths, now: f64) -> Result<(Option<i64>, Paid, Reach), Ref
         } else {
             Value::Null
         };
-        let reach = evidence::ledger_reach(units, &oldest, &given, now, EVENT_MAX_AGE, EVENT_LIMIT);
+        let reach =
+            evidence::ledger_reach(units, &oldest, &given, now, bounds.max_age, bounds.limit);
         Ok(Ok((found, paid, reach)))
     };
     match inside() {
@@ -319,6 +345,27 @@ pub fn read(
     now: f64,
     view: Option<&dyn WatcherView>,
 ) -> Result<Found, Refused> {
+    read_within(
+        paths,
+        world,
+        codex_home,
+        codex_version,
+        now,
+        view,
+        Bounds::LEDGER,
+    )
+}
+
+/// `read` with the ledger's bounds handed in (test seam, [`Bounds`]).
+pub fn read_within(
+    paths: &Paths,
+    world: &World<'_>,
+    codex_home: &Path,
+    codex_version: Option<&Value>,
+    now: f64,
+    view: Option<&dyn WatcherView>,
+    bounds: Bounds,
+) -> Result<Found, Refused> {
     let mut asked = None;
     if let Some(version) = codex_version {
         asked = evidence::canonical_version(version);
@@ -331,7 +378,7 @@ pub fn read(
     let (ledger_schema, paid, reach) = if rows.is_empty() {
         (None, Paid::new(), Reach::All)
     } else {
-        ledger(paths, now)?
+        ledger_within(paths, now, bounds)?
     };
     let (rows, routed, unknown) = evidence::by_route(rows, &paid, reach.bound());
     let lines = reading::log_lines(paths, world.clock);

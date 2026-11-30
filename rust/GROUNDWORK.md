@@ -10729,3 +10729,228 @@ codex/headless.py). Audit lines added (AUDIT-v0628.md): none.
   courier, but that is a suspect, not a cause.
 * Integration 15: one surfaces world (`ops_proxy5d2::with_measuring(card_world())`), proxy5a's Follower `_restore` line,
   then `ledger.py --run test_advanced_stage4_routes.py`.
+## Seat proxy5e: the advanced proxy, completion part 5 - S7.3c's files (branch `car-v0627-proxy5e`, 2026-11-29)
+
+From `8f97dfcda` (Integration 14 in progress), beside proxy5c/proxy5d (other files), proxy5a/proxy5b, page, migundo. This
+seat's files, exactly: test_advanced_report, _report_document, _report_github, _report_records, _own_report, _shots,
+_hook_decl, _hook_input. Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10 (`ledger.py --run`).
+**GREEN +5** (report_records, report_document, own_report, hook_input, hook_decl); report_github passes on both lanes but
+stays in RUN_WAITS (two JobTests do not reach car-adv); report and shots wait for the flow (below).
+
+### What is built (new modules of this seat, one line each in the shared tables)
+
+* advserve `ops_proxy5e.rs` (call `p5e`, `method` the dotted name, `asker` the test's side), `ops_proxy5e_github.rs`,
+  `ops_proxy5e_hook.rs`; advproxy `proxy5e_report.py`, `proxy5e_github.py`, `proxy5e_hook.py`, `proxy5e_side.py`.
+  Shared lines: main.rs (`mod` x3, the `p5e` arm, `code_call`'s `tick` branch), worlds.rs (stop_hook_continuation's
+  make), refused.rs (stop_hook_continuation BARE -> ASKED), worlds.py (`RustCode.METHODS` tick, the seam import),
+  table.py rows (report, report.records, report.document, report.github, hook, hook.format, hook.handler,
+  control.hookplugin, state.journal THROUGH, state.schema THROUGH), ledger.py (HANDED_NAMES of the report's and the
+  hook's classes, GREEN, RUN_WAITS of report_github), rediff_advproxy.py's scope.
+* **report.records.read** is car-adv's `records::read_within`: the journal's `EVENT_MAX_AGE`/`EVENT_LIMIT` read at each
+  call (a test's patch moves the reach), the view asked when car-adv reads it (the test's, else core's
+  `reading.watcher_view(paths)`; a raise of it given back as itself), ReadRefused/ReadRefusal core's classes with
+  car-adv's code.
+* **A traced `sqlite3.connect`** (`mock.patch("sqlite3.connect", side_effect=traced)`, ReadOnlyTests): while the
+  package's `sqlite3.connect` is not `dbapi2`'s, advserve records every connection SQLite opens during the call - an
+  auto-extension (`sqlite3_auto_extension`) installs `sqlite3_trace_v2` on each - with its file, `sqlite3_db_readonly`
+  and every statement expanded as Python's trace callback is handed it; the forwarder opens each again through the
+  test's connect (`file:` URI, `?mode=ro` exactly where SQLite opened it read-only) and runs each statement on it,
+  read-only. What the test sees is what Rust asked, never more (mutation M3: one more table read turns it red).
+* **report.document** assemble/check/check_login/encode car-adv's; `document.MAX_BYTES` read at each call; the product's
+  version and the Windows build asked (`config.version()`, the module's `windows_version`).
+* **report.github** find_gh (the test's PATH and `Path.cwd()` handed), environment (its `os.environ` handed), blob_sha,
+  inspect, publish (the test's runner asked for every gh: never a process, never the network; `before` told what was
+  written so far, which the test's `Ready.written` shows at each ask; a ReportRefused it raises comes back by its code),
+  run_process (the reference's own GhSession default: car-adv's ProcessRunner over car-platform's job object, a process
+  of the test's own argument list). Ready/Sent/Web/ReportRefused/GhTimeout are the reference's classes built from
+  car-adv's answers.
+* **hook.format, hook.handler, control.hookplugin** car-adv's. `pick` reads the test's document key by key (car-adv
+  `pick_from`: a Sentinel that fails any other read fails car-adv's too). The hands (the test's `handler.Hands`
+  subclass) are asked on **a second pipe of the call's own** (proxy5e_side.py: a named pipe the test makes, first
+  instance, local clients only, answered on a thread of the test's; advserve's `Side` opens it by name), so the worker's
+  `latest` held 30 s and main's 0.3 s answer cross as the reference's threads do (MainTests). The limits
+  (BUDGET/CLAIM_MARGIN/COMMIT_GRACE) read at each call. The declaration's write/removal car-adv's `Real` unless the test
+  replaced `WRITER`/`REMOVER` (asked then). stop_hook_continuation is ASKED now: its Codex home asked of the test
+  (worlds seam `p5e_hook_home`: `inuse.home(paths)` through `worlds._inside_run`, never a home outside the run); the
+  runtime's `hook_follow` edge reaches car-adv's follow through the test's `hookplugin.follow`.
+* car-adv test seams (product behaviour unchanged, each the product function's body moved): `report::records::{Bounds,
+  ledger_within, read_within}`, `report::document::{assemble_within, check_within}`, `report::github::{environment_from,
+  publish_told}`, `hook::handler::{pick_from, Budget, decide_within, main_within}`.
+* **A port difference fixed**: `hook::handler::read_input` kept a nested object whole; the reference's
+  `object_pairs_hook=_keep_allowed` keeps every object at every depth to the allowed keys (`keep_allowed`; three inputs
+  added to diffs_advhook_handler.py; AUDIT line).
+
+### What waits (exactly)
+
+* **report_github** (RUN_WAITS, S7.3d): 23 of 25 on car-adv's code. `JobTests.test_one_that_cannot_be_put_in_the_job_
+  is_ended_unrun_and_gh_failed` builds the reference's `GhSession` over its own `run_process` with `github._job`/
+  `_kernel` replaced and `subprocess.Popen` holding the started process: car-adv's ProcessRunner starts gh through
+  car-platform's starter (a `std::process::Child`), which a test's Popen cannot stand in for - a starter seam handing
+  car-platform's job a process the test started (by handle) is needed, then GhSession forwarded. `test_a_process_still_
+  running_when_its_starter_ends_is_ended_with_it` runs the module in a python.exe child of its own, where no proxy is
+  (the integrated host).
+* **report and shots** (report.flow): not started. The test's `make` builds `flow.Flow(paths, runner=, find_gh=,
+  sleep=, product_version=, windows=, codex_home=, view=)`; to be car-adv's: (1) a `Flow` forwarder holding car-adv's
+  `Flow::new(paths, Config)` with every Config hand asked - from the flow's job threads, so on a second pipe as the
+  hook's hands are (proxy5e_side.py works as is); the real `ReportMutex` (product/worlds.rs) over the scratch home's
+  advanced folder, which MutexTests' HOLDER child (core's Python Mutex) must see busy; (2) runtime.py `_make` answering
+  `{"flow": session}` for such a code and advserve's make path giving car-adv a `ReportCode { flow }`, so surfaces'
+  `report()` downcast finds it; (3) **the runtime's own asks from a job thread** (`seam::Runtime` = advserve's `Shared`:
+  policy, states, note, trip - the test's `policy=lambda: self.policy`) go through `wire::ask`, which only the
+  `car-headless` thread queues (proxy5a); a flow job thread must queue too, or its asks race the main thread on the pipe
+  - that is wire.rs (shared) and needs proxy5a's queue merged first; (4) `Flow.wait(job)` and `flows[-1]` read on the
+  Python side; `records.read`/`records.paused` patched with mocks (OffTests) must be asked by car-adv's flow (they are
+  the reference module's names: a patched-name seam as worlds._patched). shots' SeedTests run build/advanced_shots.py's
+  seed over the same flow.
+* `registry.problems` (test_advanced_report imports it): HANDED by table.py's note but not in HANDED_NAMES; the file
+  waits for report.flow anyway.
+
+### Mutation checks (scratchpad `car-v0627-proxy5e-mutate.py`: each alone, advserve's debug build, its file through the proxy, restored)
+
+* M1 the ledger's reach read with the journal's own bounds, never the handed ones -> report_records NOT GREEN (RouteTests)
+* M2 the report's size limit never checked -> report_document NOT GREEN (SelfCheckTests)
+* M3 the spend ledger's reader also asks the journal's table -> report_records NOT GREEN (ReadOnlyTests: the traced
+  statements - the SQLite trace is not hollow)
+* M4 a usage limit is a failure a hook may continue -> hook_input NOT GREEN (DecisionTests)
+* M5b a declaration of another's command removed as ours -> hook_decl NOT GREEN
+* M6 the login's other letters never refused -> report_github NOT GREEN (CheckTests)
+* M7 a nested object of the hook's input kept whole (the fix undone) -> hook_input NOT GREEN (AllowListTests)
+* 7 of 7 caught. M5 (a declaration with one of our commands among foreign ones removed: `any` for `all`) SURVIVED the
+  files - none of hook_decl's trees mixes the two; diffs_advhook_plugin's mixed declarations hold it (S7.3c).
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing; disk free C: 100 GB, D: 350 GB)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0
+                   (a first pass under load had car-adv-bin's hook_launcher 6 s timing test at 6.16 s; alone it passes);
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of rust/
+                   but GROUNDWORK.md and tools/check_groundwork.py changed)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates) - after
+                   SQLITE_CALLBACKS took advserve's two trace callbacks by file and name (`08416e10a`)
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+run.py --reference v0.6.26 --reference-python bundled -k advhook_handler   Ran 3 OK (hook input: 974 cases)
+privacy_scan.py on every added file: clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 106 of 107 - test_advanced_courier_mail_time
+                   (proxy4b4's) NOT GREEN once, its banner cut, while four other seats ran their ledgers beside it;
+                   alone under quiet.sh 3 of 3 GREEN (the timing of the cut under load, as mail_tls_time's)
+ledger GREEN after this seat: 107 (102 + report_records, report_document, own_report, hook_input, hook_decl)
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now lists the report,
+the Stop hook, control/hookplugin.py, engine/hookclaims.py and core's ownreport).
+
+### For later seats
+
+* proxy5e_side.py is a general second pipe for asks car-adv makes on a thread of its own: make `Side({name: fn})`, send
+  `side.name` as the request's `side`, open it in advserve with `ops_proxy5e_hook::Side::open(line)` and ask with
+  `side.ask(name, fields)` from any thread; the answers must not call advserve back.
+* The SQLite trace (ops_proxy5e.rs `sqltrace`) can serve any file whose test traces `sqlite3.connect`
+  (test_advanced_ledger's BothTablesTests): send `trace=True` with the request and replay `__p5e_traced__`.
+
+## Seat proxy5e2: the advanced proxy, completion part 5 continued - report.flow (branch `car-v0627-proxy5e`, 2026-11-29)
+
+Continues seat proxy5e in its worktree, from `7c62f636f`. **GREEN +1** (test_advanced_report: 108). test_advanced_shots
+and test_advanced_report_github stay in RUN_WAITS, each with its proved reason (below).
+
+### What is built
+
+* **wire.rs** (shared): proxy5a's queue for the asks of car-adv's own threads (`06f185e1e`, taken byte for byte from
+  `car-v0627-proxy5a`), with ONE name added to `beside()`: `compat-report`, report::flow `start`'s job thread (its
+  command's caller waits only until the job takes the mutex). main.rs gets proxy5a's `wire::mark_main()` and the two
+  `wire::serve_workers()` of `handle` (the same lines as proxy5a's, so Integration 15 merges them as one). The job
+  threads' runtime asks (car-adv's `Shared`: policy, states, note, trip, the view) queue and are asked as the test's next
+  request begins or ends - the test's `Flow.wait` polls `job`, so they are answered within 10 ms.
+* **advserve `ops_proxy5e_flow.rs`, advproxy `proxy5e_flow.py`**: `flow.Flow(paths, runner=, find_gh=, mutex=, sleep=,
+  clock=, product_version=, windows=, codex_home=, view=)` builds car-adv's `report::flow::Flow` in advserve (`p5e`
+  `flow.new`); every hand - and every default the reference reads at the time (`time.time()`, `config.version()`, the
+  document module's `windows_version`, `inuse.home(paths)` inside the run's temp tree, the records module's
+  `watcher_view`, the github module's `find_gh`) - is asked on **the flow's own second pipe** (proxy5e_side.py), so a
+  job's gh that holds (MutexTests' gate) and the test's next bridge command cross as the reference's threads do. The
+  home's mutex is car-platform's `KeptMutex`, named by `report::seam::mutex_name` for the test's `Path.home()` (asked
+  once as the flow is made: advserve's own USERPROFILE is the lane's, the test's is reportfixtures'), so the test's HOLDER
+  child makes car-adv busy and its death is told as abandoned. runtime.py `_make` answers `{"flow": session}` for such a
+  code and advserve's maker hands car-adv's runtime a `ReportCode` of that flow (`ops_proxy5e_flow::code_of`), which
+  surfaces' `report()` downcast finds. `job` is car-adv's; `wait` is the reference's loop over it, read here.
+* **The shipped make** (compat_report, `report.make(paths)`: build/advanced_shots.py's seed) is ASKED now (refused.rs):
+  its hands are the same defaults asked of the test's runtime as the world `p5e_flow` (main pipe, queued from the job
+  thread).
+* **gh never runs**: a runner the test handed is asked; the reference's own `run_process` answers as a gh that cannot be
+  started (OSError) - under the proxy no process is started for a flow.
+* **car-adv test seam** (`report::flow::Config.patched`, product `None`): a test's replacement of a reference function
+  the flow calls, asked by name where the flow calls it (`"publish"`), `Some(class)` its raise (StoppedTests'
+  `mock.patch.object(github, "publish", side_effect=KeyError(...))`). `product::worlds::report_config` and advreport's
+  ops_flow hand None.
+* The Side's answers may call advserve back (StoppedTests' `change()` disarms through the runtime from the side
+  thread) where the test's main thread does not hold the pipe across the side's wait: the flow's `wait` polls, so the
+  side's request goes in between.
+
+### What waits (exactly)
+
+* **test_advanced_report**: GREEN; DefinitionTests' `registry.problems` is the reference's, as proxy2 left it for every
+  file (test_advanced_hidden is GREEN with it too) - forwarding it turned six GREEN files red (proxy2). The ledger's
+  static column still names it ("waits for S7.1b registry.problems") until that row changes.
+* **test_advanced_shots** (RUN_WAITS "pictures"): NeedsTests, SeedTests (the shipped report written and checked to the
+  web on car-adv's flow), JobTests, ComposeTests and StalenessTests pass on both lanes alike. MadeTests fails on both
+  lanes: all 16 pictures' recorded inputs name a file of this tree that moved since they were made (the main session's
+  pictures to remake). On the Rust lane five of the Korean pictures (each one drawn with the advanced page) also read advanced-words/advanced-statement in English:
+  car-adv's `surfaces::locale` resolves `system` from advserve's own `CODEX_AUTO_RESUME_LANG` (std::env), never the
+  test process's (read_answers sets it) - a proxy world to hand (the test's language per request, e.g. a pipe field
+  advserve sets for the call), not a port difference. Traced with a dump of both lanes' `advanced-words` for ko
+  (scratchpad `car-v0627-proxy5e2-words.py`): `locale` 'ko' on the reference, 'en' on Rust, argument `{"locale":
+  "system"}`.
+* **test_advanced_report_github** (RUN_WAITS S7.3d), both JobTests for the integrated host:
+  `test_a_process_still_running_when_its_starter_ends_is_ended_with_it` - run as the test runs it on the lane
+  (scratchpad `car-v0627-proxy5e2-childprobe.py`: the worker's shim installed, `[sys.executable, "-c", ...]` with the
+  lane's environment): the child never loads the shim, on the bundled 3.14.10 nor on an installed 3.13 (only the worker
+  installs it; the child's path is src and advanced/src), and its run_process is the reference's.
+  `test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed`: its process is started by the test's
+  `subprocess.Popen` and its job failures are the reference module's `_job`/`_kernel`, all in the test process;
+  car-adv starts gh with car-platform's starter as a `std::process::Child`, which no process the test started can be,
+  and a starter seam that let the test's Popen start car-adv's gh would leave the pipes, the wait and the time limit in
+  the test process - the reference's own run_process, a hollow green. Not built.
+
+### Mutation checks (scratchpad `car-v0627-proxy5e2-mutate.py`: each alone, advserve's debug build, restored)
+
+* F1 a check or send while watched is not refused -> report NOT GREEN (WatchedTests x2, StoppedTests force_shadow)
+* F2 a second job is started while one runs -> report NOT GREEN (MutexTests one_job_at_a_time: the side pipe's held gh)
+* F3 a mutex handed on abandoned is not told -> report NOT GREEN (MutexTests: the test's HOLDER and car-adv's kept mutex
+  are one object)
+* F4 a test's raising publish is not raised (the `patched` seam) -> report NOT GREEN (StoppedTests fault_of_its_own)
+* F5 a check notes itself as built -> report NOT GREEN (SendTests: the journal through car-adv's runtime)
+* F6 a job's status does not name its job -> report NOT GREEN (SendTests, StoppedTests)
+* F7 the shipped report has no code under the proxy -> shots' SeedTests setUpClass ERROR (the seed's report is
+  car-adv's flow; caught on the Rust lane, MadeTests aside, since shots is not GREEN on this tree)
+* F8 the shipped report written with a clock a minute late -> SURVIVED shots: only MadeTests (red on both lanes here)
+  reads the report's bytes; test_advanced_report_document's stamps hold assemble's clock.
+* 7 of 8 caught.
+
+### Checks so far, and what is left (written at 98 % weekly, `aea8e42f3`)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after aea8e42f3's Patched alias);
+                   test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            fmt --check rc=0; cargo deny rc=0 (nothing of rust/ but this file changed: clippy and test as proxy5e's)
+python -X utf8 rust/tools/check_groundwork.py        rust groundwork: OK (17 standard crates, 3 advanced crates)
+ledger.py --run test_advanced_report.py             GREEN  tests 32  calls {"arming": 1, "open": 29, "p5e": 768, ...}
+ledger.py --run test_advanced_shots.py              NOT GREEN, no test differs between the lanes (MadeTests, above)
+privacy_scan.py ops_proxy5e_flow.rs proxy5e_flow.py  clean
+```
+
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)   Ran 32, OK
+
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 107 of 108 - test_advanced_courier_mail_time
+                   (proxy4b4's) NOT GREEN: its banner cut took 23-28 s, not under 3 s, in the re-diff and in four runs
+                   alone under quiet.sh (release and debug). Not this seat's: the same advserve with wire.rs and main.rs
+                   as they were at 7c62f636f (no queue, no serve_workers) fails it alike (26.4 s, debug, quiet.sh). The
+                   cut is car-adv's TcpWire timer thread (courier/channels/smtp.rs), which nothing here touches; proxy5e
+                   saw it green 3 of 3 alone on 11-29. To trace: why the whole-time shut no longer ends the read here. The gates script is scratchpad `car-v0627-proxy5e2-gates.sh`.
+
+### For later seats
+
+* A thread of car-adv's that asks the test while its caller has gone on (a job, a follower) is named in wire.rs
+  `beside()`; its asks are answered at the next request, so the test must be calling advserve (a poll) meanwhile.
+* `ops_proxy5e_flow::Ask` (a closure over a Side or a world) is the pattern for a car-adv object whose many hands are
+  the test's: one Python `_Hands.answer(name, line)` serves both the test's own object and the shipped make's world.

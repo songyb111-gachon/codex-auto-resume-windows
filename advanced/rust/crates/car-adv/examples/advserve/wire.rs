@@ -132,12 +132,14 @@ fn on_main() -> bool {
 /// loopback API's request threads (`local-api-request`, courier::api - each asks the test's layer, Secrets and clock)
 /// and the resident's Telegram poll (`telegram`, courier::resident - a test's poller started and watched). Any other
 /// thread (a document read on `car_machine::stack::spawn_deep`'s big stack, whose caller waits for it) asks on the
-/// pipe itself, as before - its caller is not using it.
+/// pipe itself, as before - its caller is not using it. Seat proxy5e2: the report's job threads (`compat-report`,
+/// report::flow `start`) queue too - their command's caller waits only until the job takes the mutex, then goes on with
+/// the pipe.
 fn beside() -> bool {
     !on_main()
         && matches!(
             std::thread::current().name(),
-            Some("car-headless" | "local-api-request" | "telegram")
+            Some("car-headless" | "local-api-request" | "telegram" | "compat-report")
         )
 }
 

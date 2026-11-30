@@ -38,6 +38,10 @@ mod ops_proxy5b4;
 mod ops_proxy5c;
 mod ops_proxy5d;
 mod ops_proxy5d2;
+mod ops_proxy5e;
+mod ops_proxy5e_flow;
+mod ops_proxy5e_github;
+mod ops_proxy5e_hook;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
 mod ops_pure;
@@ -315,6 +319,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
                 ops_proxy5b4::forget(id);
                 ops_proxy5c::forget(id);
                 ops_proxy5d::forget(id);
+                ops_proxy5e_flow::forget(id);
             }
             Ok(Value::Null)
         }
@@ -451,6 +456,7 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         "p5c" => ops_proxy5c::call(line),
         "p5d" => ops_proxy5d::call(line),
         "p5d2" => ops_proxy5d2::call(line),
+        "p5e" => ops_proxy5e::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {
@@ -621,6 +627,10 @@ fn open(line: &Value) -> Result<Value, Fault> {
                         };
                         if matches!(answer, Value::Null) {
                             return None;
+                        }
+                        // seat proxy5e2: the test's own report flow (proxy5e_flow.py), car-adv's code of it
+                        if let Some(made) = ops_proxy5e_flow::code_of(&answer) {
+                            return made;
                         }
                         let code: Box<dyn Code> = Box::new(ProxyCode {
                             session: id,
@@ -992,6 +1002,10 @@ fn runtime_call(
                             Fault::new("AttributeError", "no such method of this code")
                         })?;
                     return Ok(anchor.pending_seen().unwrap_or(Value::Null));
+                }
+                // seat proxy5e: stop_hook_continuation's P8 `tick(view)` as a test calls it on the code
+                if word(&method) == Some("tick") {
+                    return crate::ops_proxy5e_hook::tick(&mut **code, &view());
                 }
                 let stop = code
                     .as_any()

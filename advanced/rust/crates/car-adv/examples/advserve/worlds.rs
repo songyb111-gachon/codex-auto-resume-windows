@@ -524,6 +524,11 @@ pub fn make(
             ));
         }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
+        "stop_hook_continuation" => {
+            return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));
+        }
+        // seat proxy5e2: the shipped report flow, its hands asked of the test (ops_proxy5e_flow.rs `shipped`)
+        "compat_report" => return Some(crate::ops_proxy5e_flow::shipped(paths, session)),
         "open_codex_button" => Box::new(button_world(paths, session, &definition.id)),
         // seat proxy5c: account_switch's read, salt, hold and record asked of the test (ops_proxy5c.rs)
         "account_switch" => return Some(crate::ops_proxy5c::account_world(paths, session)),

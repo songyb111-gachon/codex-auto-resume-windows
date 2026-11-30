@@ -78,7 +78,11 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
              "compatdata", "autocheck", "codex/sessions", "codex/conversation", "codex/threads", "codex/wmi_escape")] + [
          "advanced/tests/fakeipc.py", "src/codex_auto_resume/compat/model.py",
          # seat proxy5d2: the bridge's measurement commands, the probe's engine, headless' restore
-         "advanced/src/codex_auto_resume_advanced/surfaces.py", "advanced/src/codex_auto_resume_advanced/codex/headless.py"]
+         "advanced/src/codex_auto_resume_advanced/surfaces.py", "advanced/src/codex_auto_resume_advanced/codex/headless.py",
+         # seat proxy5e: the report's reader, file and gh, the Stop hook, and core's ownreport they read through
+         "advanced/src/codex_auto_resume_advanced/report", "advanced/src/codex_auto_resume_advanced/hook",
+         "advanced/src/codex_auto_resume_advanced/control/hookplugin.py",
+         "advanced/src/codex_auto_resume_advanced/engine/hookclaims.py", "src/codex_auto_resume/ownreport"]
 
 
 def main(argv=None) -> int:

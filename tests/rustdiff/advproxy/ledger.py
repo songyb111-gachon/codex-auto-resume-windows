@@ -329,6 +329,15 @@ GREEN = {
     # Integration 15 part 2: the files the branches proved only together
     "test_advanced_chat.py": "Integration 15 part 2 (proxy5a3's asked chat channel + proxy5d's Conversation; codex_chat's sender and delivery on the code; the lanes' Codex home beside the profile)",
     "test_advanced_stage4_routes.py": "Integration 15 part 2 (proxy5d's Origins; proxy5a's Follower with proxy5d2's restore as `_restore`)",
+    # proxy5e (completion part 5, S7.3c's files): the report's reader and its file car-adv's (advserve `p5e`,
+    # ops_proxy5e.rs; advproxy proxy5e_report.py)
+    "test_advanced_report_records.py": "proxy5e (report.records.read car-adv's: the journal's bounds and the view as the test has them, a traced sqlite3.connect shown car-adv's own connections)",
+    "test_advanced_report_document.py": "proxy5e (report.document assemble/check/check_login/encode car-adv's; MAX_BYTES as patched; the version and Windows build asked)",
+    "test_advanced_own_report.py": "proxy5e (report.records.read car-adv's beside core's own report)",
+    "test_advanced_hook_input.py": "proxy5e (hook.handler car-adv's: the document asked key by key, the hands on the call's second pipe so the budget's answer crosses a held hand, the limits as patched; a port difference fixed: every nested object kept to the allowed keys)",
+    "test_advanced_hook_decl.py": "proxy5e (control.hookplugin and hook.format car-adv's, the test's WRITER/REMOVER asked; stop_hook_continuation's code asked its Codex home, its tick car-adv's)",
+    # proxy5e2: report.flow car-adv's (advserve ops_proxy5e_flow.rs; advproxy proxy5e_flow.py)
+    "test_advanced_report.py": "proxy5e2 (report.flow car-adv's: the test's Flow built in advserve, its hands on the flow's second pipe, its job threads' runtime asks queued on the main pipe, the home's kept mutex the test's HOLDER sees; DefinitionTests' registry.problems the reference's, as proxy2 left it for every file)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -409,6 +418,35 @@ RUN_WAITS = {
     "test_advanced_courier_stream_headers.py": ("retired", "tests courier.http.stream, whose only caller is "
                                                 "courier.pythonorg (D8: retired with the Python picker): car-adv has "
                                                 "no stream, both lanes run the reference's (calls {})"),
+    # proxy5e's --run (debug advserve, bundled 3.14.10): both lanes pass all 25, but two JobTests do not reach car-adv
+    "test_advanced_shots.py": ("pictures", "proxy5e2: the seed's report (report_replies: written, then checked to the web) is "
+                               "car-adv's shipped flow, compat_report ASKED (its hands the reference's defaults asked of "
+                               "the test: the pinned clock, the patched find_gh and windows_version); NeedsTests, SeedTests, "
+                               "JobTests, ComposeTests and StalenessTests pass on both lanes alike; MadeTests fails on both "
+                               "lanes - all 16 pictures' recorded inputs name a file of this tree that moved since they "
+                               "were made (the main session's pictures to remake; never here) - and on the Rust lane the "
+                               "five Korean ones also read advanced-words/advanced-statement in English: car-adv's surfaces "
+                               "resolve the locale 'system' from advserve's own CODEX_AUTO_RESUME_LANG (std::env), never "
+                               "the test process's, which read_answers sets - a proxy world to hand (the test's language "
+                               "per request), not a port difference"),
+    "test_advanced_report_github.py": ("S7.3d", "proxy5e: find_gh, environment, blob_sha, inspect, publish and run_process "
+                                       "car-adv's (23 of 25 on car-adv's code, the test's FakeGh asked); two JobTests do not "
+                                       "reach it - test_one_that_cannot_be_put_in_the_job_is_ended_unrun_and_gh_failed builds "
+                                       "the reference's GhSession over its own run_process with the test's subprocess.Popen "
+                                       "holding the started process (car-adv's ProcessRunner starts gh through car-platform's "
+                                       "starter, which a test's Popen cannot stand in for: a starter seam handing "
+                                       "car-platform's job a process the test started is needed), and "
+                                       "test_a_process_still_running_when_its_starter_ends_is_ended_with_it runs the module in "
+                                       "a python.exe child of its own, where no proxy is (the integrated host: proxy5e2 proved "
+                                       "it with the test's exact call on the lane - `[sys.executable, \"-c\", ...]` with the "
+                                       "lane's environment never loads the shim, on the bundled 3.14.10 nor on an installed "
+                                       "Python, since only the worker installs it and the child's path holds src and "
+                                       "advanced/src alone; its run_process is the reference's). The other one waits for the integrated host too "
+                                       "(proxy5e2): its processes are started by the test's subprocess.Popen and its job failures "
+                                       "are the reference module's _job/_kernel, both in the test process - car-adv starts gh with "
+                                       "car-platform's starter as a std::process::Child, which no process the test started can be, "
+                                       "and a seam that let the test's Popen start car-adv's gh would leave its pipes, its wait and "
+                                       "its time limit in the test process: the reference's own run_process, hollow"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
 }
@@ -500,6 +538,12 @@ HANDED_NAMES = {
     "courier.keep": {"NotSaved"},
     # proxy5c2: the saved accounts' exceptions the forwarded Profiles raises are the reference's own classes
     "profiles": {"Locked", "ProfileError"},
+    # proxy5e: core's classes the report re-exports, raised by the forwarders with car-adv's code
+    "report.records": {"ReadRefusal", "ReadRefused", "HistoryRead", "EngineSource"},
+    "report.document": {"DocumentError", "DocumentRefusal", "DocumentRefused"},
+    "report.github": {"Ready", "Sent", "Web", "ReportRefused", "GhTimeout", "GhSession"},
+    "hook.handler": {"Hands"},
+    "hook.format": {"HookFormat"},
 }
 
 

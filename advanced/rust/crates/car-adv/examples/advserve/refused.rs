@@ -77,6 +77,12 @@ pub const ASKED: &[&str] = &[
     // seat proxy5c: the account read, the salt's Credential Manager, core's hold and the switch's record asked of the
     // test (`code._read`, `_secrets`, `_hold`, `_ours`; ops_proxy5c.rs `account_world`): none of its own refuses
     "account_switch",
+    // seat proxy5e: the Codex home its declaration's upkeep writes into asked of the test (its `inuse.home`, inside the
+    // run's temp tree: ops_proxy5e_hook.rs `stop_hook`)
+    "stop_hook_continuation",
+    // seat proxy5e2: the shipped report flow's hands asked of the test (ops_proxy5e_flow.rs `shipped`): its gh found as
+    // the test has find_gh, never started (the reference's run_process refuses here), its Codex home inside the run
+    "compat_report",
 ];
 
 /// The codes made here with hands that refuse.
@@ -104,8 +110,6 @@ pub const BARE: &[&str] = &[
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",
-    "stop_hook_continuation",
-    "compat_report",
     "python_choice",
 ];
 

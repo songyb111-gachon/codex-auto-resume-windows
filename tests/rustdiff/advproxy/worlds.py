@@ -87,7 +87,7 @@ class RustCode:
 
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
     # seat proxy5c2: the pause's private `_mark()` a test calls (test_advanced_usage_switch), listed so it is no None
-    METHODS = {"usage_pause": ("notices", "holding", "holds", "_mark")}
+    METHODS = {"usage_pause": ("notices", "holding", "holds", "_mark"), "stop_hook_continuation": ("tick",)}
     # {capability: {name: function(code, *arguments)}} the seats' own hooks of a code (proxy5b3_resident.py)
     POINTS = {}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
@@ -563,3 +563,5 @@ RustCode.SAID.update(_proxy5a3.SAID)
 # test_advanced_chat_pause runs) is the session its world opens, as reset_credit's is
 SESSION_CLASSES.setdefault("reset_message", "ResetMessage")
 from . import proxy5b3_resident as _proxy5b3  # noqa: E402,F401 - seat proxy5b2's: the resident's hands (p5b3_*)
+from . import proxy5e_hook as _proxy5e  # noqa: E402,F401 - seat proxy5e's: the stop hook's Codex home (p5e_hook_home)
+from . import proxy5e_flow as _proxy5e2  # noqa: E402,F401 - seat proxy5e2's: the shipped report flow's hands (p5e_flow)
