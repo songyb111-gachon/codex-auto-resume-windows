@@ -776,14 +776,30 @@ impl Backend for AskBackend {
         backend("usage", Vec::new())
     }
     fn send(&self, thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard) -> Py<Value> {
-        backend(
-            "send",
-            vec![
-                s(thread_id),
-                Value::Str(prompt.clone()),
-                opt_s(launch_guard.key()),
-            ],
-        )
+        let asked = |decided: Value| {
+            backend(
+                "send",
+                vec![
+                    s(thread_id),
+                    Value::Str(prompt.clone()),
+                    opt_s(launch_guard.key()),
+                    decided,
+                ],
+            )
+        };
+        if launch_guard.key().is_some() {
+            return asked(Value::Null);
+        }
+        // Seat corefix: a guard that is no record's submission guard (a P2 record's, car-engine plugrecords.rs
+        // `RecordGuard`) cannot be rebuilt on the Python side from a key: it is entered here, around the test's
+        // backend's send, which is handed one already decided - the same consent, read under the same store lock,
+        // and the ledger told the launch as the reference's backend entering `store.record_guard` tells it.
+        let mut answer: Option<Py<Value>> = None;
+        launch_guard.enter(&mut |permitted| {
+            answer = Some(asked(Value::Bool(permitted)));
+            Value::Null
+        })?;
+        answer.unwrap_or_else(|| asked(Value::Bool(false)))
     }
     fn delete_queue(&self, thread_id: &str, queue_id: &str) -> Py<Value> {
         backend("delete_queue", vec![s(thread_id), s(queue_id)])

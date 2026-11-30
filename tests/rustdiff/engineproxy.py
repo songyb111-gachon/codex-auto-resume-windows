@@ -298,10 +298,15 @@ class Engine(metaclass=_ReferenceNames):
             object.__setattr__(self, "handed_waits", state["handed_waits"])
         if "usage_cached" in state:
             object.__setattr__(self, "_usage_cached", bool(state["usage_cached"]))
-        if isinstance(state.get("plug_failures"), int) and hasattr(self.plug, "failures"):
-            # The hooks that raised are counted by car-policy's Guarded, which asks them; the reference's own Guarded
-            # (`engine.plug`) never does under the proxy, so its count is car-engine's (seat corefix).
-            self.plug.failures = state["plug_failures"]
+        counted = state.get("plug_failures")
+        if isinstance(counted, int) and hasattr(self.plug, "failures"):
+            # The hooks car-engine asks are counted by car-policy's Guarded; the ones the test's store asks as its
+            # ledger (the reference's own Guarded, `engine.plug`) by that one. So `engine.plug.failures` is both: each
+            # new failure car-engine counted is added to it (seat corefix).
+            seen = self.__dict__.get("_rust_failures", 0)
+            if counted > seen:
+                self.plug.failures += counted - seen
+            object.__setattr__(self, "_rust_failures", counted)
 
     def _take_options(self, options):
         for name, value in options.items():
@@ -527,8 +532,12 @@ class Engine(metaclass=_ReferenceNames):
         if method == "getattr":
             return getattr(backend, args[0], None)
         if method == "send":
-            thread, prompt, key = args
-            guard = self.store.submission_guard(key) if key is not None else None
+            thread, prompt, key, decided = (list(args) + [None])[:4]
+            if key is not None:
+                guard = self.store.submission_guard(key)
+            else:
+                # A guard car-engine entered itself (a P2 record's): the backend is handed it decided (seat corefix).
+                guard = nullcontext(decided) if decided is not None else None
             return backend.send(thread, prompt, launch_guard=guard)
         if method == "holder":
             holder = getattr(backend, "holder", None)
