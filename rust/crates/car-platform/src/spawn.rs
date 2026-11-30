@@ -224,6 +224,11 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
+        // The Rust lane's guard (seat coreport2): nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
+        // answered as a started program (pid 0), as a test's `subprocess.Popen` stand-in answers.
+        if crate::realworld::launch_refused(&spawn.argv) {
+            return Ok(0);
+        }
         let mut line: Vec<u16> = list2cmdline(&spawn.argv).encode_utf16().collect();
         line.push(0);
         let folder: Option<Vec<u16>> = spawn.cwd.as_ref().map(|cwd| {
