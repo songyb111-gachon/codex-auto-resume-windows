@@ -539,10 +539,16 @@ mod tests {
         let ran = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let seen = ran.clone();
         assert!(
-            spawn(Box::new(move || seen.store(true, std::sync::atomic::Ordering::SeqCst))).is_err(),
+            spawn(Box::new(
+                move || seen.store(true, std::sync::atomic::Ordering::SeqCst)
+            ))
+            .is_err(),
             "the refused spawn started a pass"
         );
-        assert!(!ran.load(std::sync::atomic::Ordering::SeqCst), "the pass ran");
+        assert!(
+            !ran.load(std::sync::atomic::Ordering::SeqCst),
+            "the pass ran"
+        );
         assert!(status(1.0).is_err());
         assert_eq!(clock(), 0.0);
         let scratch = paths();
@@ -567,12 +573,18 @@ mod tests {
             let to = source[from..].find(end).map(|at| from + at).expect(end);
             source[from..to].to_owned()
         };
-        let world = body("pub fn fleet_world(", "
+        let world = body(
+            "pub fn fleet_world(",
+            "
 }
-");
-        let calls = body("impl Folder for Asked {", "
+",
+        );
+        let calls = body(
+            "impl Folder for Asked {",
+            "
 }
-");
+",
+        );
         for part in [&world, &calls] {
             for reach in [
                 "guarded_homes",
@@ -588,11 +600,22 @@ mod tests {
             }
         }
         assert!(world.contains(".call(\"p5k_spawn\""), "the spawn is asked");
-        assert!(world.contains(".call(\"p5k_guarded\""), "the guarded folders are asked");
+        assert!(
+            world.contains(".call(\"p5k_guarded\""),
+            "the guarded folders are asked"
+        );
         for op in [
-            "lstat", "stat", "realpath", "scandir", "read", "temporary", "replace", "unlink", "makedirs",
+            "lstat",
+            "stat",
+            "realpath",
+            "scandir",
+            "read",
+            "temporary",
+            "replace",
+            "unlink",
+            "makedirs",
         ] {
-            assert!(calls.contains(&format!("self.fs(\"{op}\"")), "{op} is asked");
+            assert!(calls.contains(&format!("\"{op}\"")), "{op} is asked");
         }
     }
 

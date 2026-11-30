@@ -331,8 +331,12 @@ pub trait Folder: Send + Sync {
     fn read(&self, path: &str, limit: u64) -> Result<Vec<u8>, Access>;
     /// The same, None where what was opened is not what `before` (its `os.lstat`) said (`os.path.samestat(before,
     /// os.fstat(stream))`): swapped for another since it was looked at.
-    fn read_checked(&self, path: &str, limit: u64, before: &Stat)
-    -> Result<Option<Vec<u8>>, Access>;
+    fn read_checked(
+        &self,
+        path: &str,
+        limit: u64,
+        before: &Stat,
+    ) -> Result<Option<Vec<u8>>, Access>;
     /// `tempfile.mkstemp(dir=folder, prefix, suffix)` and `bytes` written into it (`sync`: flushed and `os.fsync`ed).
     /// Err where no temporary could be made.
     fn temporary(
@@ -696,7 +700,11 @@ pub fn folder_problem_own(folder: &Value, guarded: &[String]) -> Option<&'static
     folder_problem_in(&*installed(), folder, guarded)
 }
 
-fn folder_problem_in(calls: &dyn Folder, folder: &Value, guarded: &[String]) -> Option<&'static str> {
+fn folder_problem_in(
+    calls: &dyn Folder,
+    folder: &Value,
+    guarded: &[String],
+) -> Option<&'static str> {
     let Value::Str(text) = folder else {
         return Some(INVALID);
     };
@@ -885,7 +893,12 @@ pub enum Wrote {
 /// replacement of `write` answers.
 pub fn write(folder: &str, alias: &str, value: &Value, wrote_before: &Value) -> Wrote {
     let calls = installed();
-    let args = [said(folder), said(alias), value.clone(), wrote_before.clone()];
+    let args = [
+        said(folder),
+        said(alias),
+        value.clone(),
+        wrote_before.clone(),
+    ];
     if let Some(found) = calls.replaced("write", &args) {
         return match found {
             Ok(Value::Str(found)) => Wrote::Word(word_said(&found)),
@@ -1039,7 +1052,11 @@ fn read_peers_in(
     let mut names: Vec<String> = Vec::new();
     let (mut ignored, mut held) = (0usize, 0usize);
     step();
-    for (count, name) in calls.scandir(folder, SCAN_MOST + 1)?.into_iter().enumerate() {
+    for (count, name) in calls
+        .scandir(folder, SCAN_MOST + 1)?
+        .into_iter()
+        .enumerate()
+    {
         if count >= SCAN_MOST {
             ignored += 1;
             break;

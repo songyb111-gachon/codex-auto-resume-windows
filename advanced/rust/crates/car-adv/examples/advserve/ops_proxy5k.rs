@@ -106,7 +106,10 @@ impl Asker {
             return Ok(value.clone());
         }
         let class = word(field(&found, "raised")).unwrap_or("Exception");
-        Err(note(class, matches!(field(&found, "os"), Value::Bool(true))))
+        Err(note(
+            class,
+            matches!(field(&found, "os"), Value::Bool(true)),
+        ))
     }
 }
 
@@ -150,7 +153,12 @@ pub struct Asked {
 }
 
 fn latin(bytes: &[u8]) -> Value {
-    text(&bytes.iter().map(|byte| char::from(*byte)).collect::<String>())
+    text(
+        &bytes
+            .iter()
+            .map(|byte| char::from(*byte))
+            .collect::<String>(),
+    )
 }
 
 fn bytes_of(value: &Value) -> Vec<u8> {
@@ -207,10 +215,12 @@ impl Asked {
 
 impl Folder for Asked {
     fn lstat(&self, path: &str) -> Result<Stat, Access> {
-        self.fs("lstat", vec![text(path)]).map(|found| stat_of(&found))
+        self.fs("lstat", vec![text(path)])
+            .map(|found| stat_of(&found))
     }
     fn stat(&self, path: &str) -> Result<Stat, Access> {
-        self.fs("stat", vec![text(path)]).map(|found| stat_of(&found))
+        self.fs("stat", vec![text(path)])
+            .map(|found| stat_of(&found))
     }
     fn islink(&self, path: &str) -> bool {
         self.fs("islink", vec![text(path)])
@@ -242,7 +252,8 @@ impl Folder for Asked {
             "read_checked",
             vec![text(path), int(limit as i64), stat_value(before)],
         )?;
-        Ok(matches!(field(&found, "same"), Value::Bool(true)).then(|| bytes_of(field(&found, "bytes"))))
+        Ok(matches!(field(&found, "same"), Value::Bool(true))
+            .then(|| bytes_of(field(&found, "bytes"))))
     }
     fn temporary(
         &self,
@@ -382,9 +393,7 @@ fn side_ask(job: u64, session: i64, seam: &str, args: Vec<Value>) -> Result<Valu
         lock(&side.waiting).remove(&asked);
         return Err(Raised::new("RuntimeError"));
     }
-    let found = receive
-        .recv()
-        .map_err(|_| Raised::new("RuntimeError"))?;
+    let found = receive.recv().map_err(|_| Raised::new("RuntimeError"))?;
     if let Value::Object(map) = &found {
         if let Some(answer) = map.get("answer") {
             return Ok(answer.clone());
@@ -438,7 +447,12 @@ fn take_job(job: u64) -> Result<Job, Fault> {
 }
 
 /// `job`'s run on a thread of advserve's, its questions to the test's thread through the side channel.
-fn run_beside(job: u64, run: Run, asker: Asker, name: &str) -> std::io::Result<std::thread::JoinHandle<()>> {
+fn run_beside(
+    job: u64,
+    run: Run,
+    asker: Asker,
+    name: &str,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
     std::thread::Builder::new()
         .name(name.to_owned())
         .spawn(move || {
@@ -676,8 +690,9 @@ fn function(method: &str, args: &[Value], asker: &Asker) -> Result<Value, Fault>
         "fleet.document" => fleet::document(&at(0), &at(1)).map_err(Fault::class),
         "fleet.shown" => Ok(fleet::shown(&at(0), float(&at(1)))),
         "fleet.waiting_word" => Ok(fleet::waiting_word(&at(0)).map_or(Value::Null, text)),
-        "fleet.folder_problem" => Ok(fleet::folder_problem_own(&at(0), &words(&at(1)))
-            .map_or(Value::Null, text)),
+        "fleet.folder_problem" => {
+            Ok(fleet::folder_problem_own(&at(0), &words(&at(1))).map_or(Value::Null, text))
+        }
         "fleet._linked" => Ok(Value::Bool(fleet::linked_own(&said(0)))),
         "fleet._read_one" => match fleet::read_one_own(&said(0), &said(1)) {
             Ok(found) => Ok(found.unwrap_or(Value::Null)),
@@ -695,7 +710,9 @@ fn function(method: &str, args: &[Value], asker: &Asker) -> Result<Value, Fault>
         }
         "fleet.write" => wrote(fleet::write_own(&said(0), &said(1), &at(2), &at(3))),
         "fleet.remove_old_name" => Ok(Value::Bool(fleet::remove_old_name(&said(0), &said(1)))),
-        "fleet.seen_path" => Ok(text(&fleet::seen_path(&paths_at(&at(0))?).to_string_lossy())),
+        "fleet.seen_path" => Ok(text(
+            &fleet::seen_path(&paths_at(&at(0))?).to_string_lossy(),
+        )),
         "fleet.read_seen" => Ok(fleet::read_seen(&paths_at(&at(0))?).unwrap_or(Value::Null)),
         other => Err(Fault::new("AttributeError", other)),
     }

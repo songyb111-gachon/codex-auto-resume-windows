@@ -34,7 +34,11 @@ thread_local! {
 }
 
 /// `body` with `bound` as `fleet.BOUND` and `spawn` as the access's start, for this thread (a harness's).
-pub fn with_access<R>(bound: Option<f64>, spawn: Option<AccessSpawn>, body: impl FnOnce() -> R) -> R {
+pub fn with_access<R>(
+    bound: Option<f64>,
+    spawn: Option<AccessSpawn>,
+    body: impl FnOnce() -> R,
+) -> R {
     struct Back(Option<f64>, Option<AccessSpawn>);
     impl Drop for Back {
         fn drop(&mut self) {
