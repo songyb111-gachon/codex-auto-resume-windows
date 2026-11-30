@@ -161,12 +161,16 @@ fn waiting(store: &Store) -> u64 {
     })
 }
 
+/// An engine over a fixture copy, the store it reads, and the backend's two counters (questions, sends).
+struct Ticking {
+    engine: Engine,
+    store: Rc<Store>,
+    calls: Arc<AtomicU64>,
+    sends: Arc<AtomicU64>,
+}
+
 /// The engine of a fixture copy at `root` (its `state/` and `codex-home/`), and the backend's counters.
-fn engine_of(
-    root: &Path,
-    clock: f64,
-    threads: HashSet<String>,
-) -> Result<(Engine, Rc<Store>, Arc<AtomicU64>, Arc<AtomicU64>), String> {
+fn engine_of(root: &Path, clock: f64, threads: HashSet<String>) -> Result<Ticking, String> {
     let options = car_store::Options {
         migrate: false,
         check: true,
@@ -217,7 +221,12 @@ fn engine_of(
         }),
         given,
     );
-    Ok((engine, store, calls, sends))
+    Ok(Ticking {
+        engine,
+        store,
+        calls,
+        sends,
+    })
 }
 
 /// One fixture's row: its ticks timed, then a few counted.
@@ -227,7 +236,12 @@ pub fn tick_row(fixture: &Path, plan: &Plan) -> Result<Row, String> {
     let _ = std::fs::remove_dir_all(&scratch.0);
     copy_tree(fixture, &scratch.0)
         .map_err(|why| format!("copying {}: {why}", fixture.display()))?;
-    let (mut engine, store, calls, sends) = engine_of(&scratch.0, found.clock, found.threads)?;
+    let Ticking {
+        mut engine,
+        store,
+        calls,
+        sends,
+    } = engine_of(&scratch.0, found.clock, found.threads)?;
     let budget = Duration::from_secs_f64(plan.budget_seconds);
     let tick = |engine: &mut Engine| {
         engine

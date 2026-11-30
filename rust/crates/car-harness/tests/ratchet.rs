@@ -297,7 +297,7 @@ fn a_baseline_of_other_words_is_refused() {
     let tree = Tree::new(&[("car-a", "src/lib.rs", "fn f() {}\n")]);
     let text =
         baseline_text("abc123", "PROVISIONAL", &tree.found()).replace("\"Raised\"", "\"Raisedd\"");
-    let refused = read_baseline(&text).err().expect("a refusal");
+    let refused = read_baseline(&text).expect_err("a refusal");
     assert!(refused.contains("write it again"), "{refused}");
 }
 
