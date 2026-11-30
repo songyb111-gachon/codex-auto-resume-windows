@@ -300,9 +300,12 @@ mod tests {
     }
 
     /// A stand-in for advapi32 (the reference test's `Advapi32`): what it was handed, and how often it freed.
+    /// (kind, persist, user name, blob) of a credential the stand-in was handed.
+    type Kept = (u32, u32, String, Vec<u8>);
+
     #[derive(Default)]
     struct Stand {
-        written: Mutex<BTreeMap<String, (u32, u32, String, Vec<u8>)>>,
+        written: Mutex<BTreeMap<String, Kept>>,
         freed: Mutex<usize>,
     }
 
