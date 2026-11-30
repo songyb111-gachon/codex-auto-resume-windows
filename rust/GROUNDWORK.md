@@ -9536,3 +9536,5 @@ check_rebuild.sh      rc=0 (every program the same both builds; profile-path sca
 python (standard lane) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK (10 skips: car_core.dll and the
                 hook exe unbuilt); after building both, test_host_shell test_hook_launcher: Ran 20 OK, no skip
 ```
+rediff_spawnfix.py --reference v0.6.26 (scratchpad `car-v0627-spawnfix-rediff.log`): followed files changed: none; run.py on
+                the bundled 3.14.10, 13 -k patterns: Ran 93 OK; platform start, launcher table, car-codex, car-adv: pass; exit 0
