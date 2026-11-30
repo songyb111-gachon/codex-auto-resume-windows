@@ -51,6 +51,23 @@ pub fn running(paths: &Paths) -> bool {
     mutex_name(paths).is_some_and(|name| car_platform::job::mutex_exists(&name))
 }
 
+/// How `Roles` waits for its poll's thread to end (`join(timeout=1)`'s looks): `std::thread::sleep` unless a harness
+/// set its own.
+static WAITER: std::sync::OnceLock<fn(std::time::Duration)> = std::sync::OnceLock::new();
+
+/// **Test seam** (seat proxy5b4): how `Roles` waits between its looks at the poll's thread - a harness whose poller
+/// asks the caller's thread back (advserve's pipe) answers those asks there. Set once; the product never sets it.
+pub fn set_waiter(waiter: fn(std::time::Duration)) {
+    let _ = WAITER.set(waiter);
+}
+
+fn wait(duration: std::time::Duration) {
+    match WAITER.get() {
+        Some(waiter) => waiter(duration),
+        None => std::thread::sleep(duration),
+    }
+}
+
 /// A server the resident started (`api::Running`): its own addresses beyond 127.0.0.1, and `close`.
 pub trait Served: Send {
     fn addresses(&self) -> Vec<String>;
@@ -268,13 +285,19 @@ impl Roles {
             // join(timeout=1): a read held open ends by itself and obeys nothing it brought.
             let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
             while !thread.is_finished() && std::time::Instant::now() < until {
-                std::thread::sleep(std::time::Duration::from_millis(10));
+                wait(std::time::Duration::from_millis(10));
             }
             if thread.is_finished() {
                 let _ = thread.join();
             }
         }
         self.counted(TELEGRAM, "stopped");
+    }
+
+    /// **Test seam** (seat proxy5b4): `roles.thread` as a test reads it - None while no poll runs, else whether its
+    /// thread is alive (`thread.is_alive()`).
+    pub fn thread_alive(&self) -> Option<bool> {
+        self.thread.as_ref().map(|thread| !thread.is_finished())
     }
 
     /// `roles.server`: the server it runs now, if any.

@@ -475,6 +475,16 @@ class _RustThing:
         self._runtime._guard = guard
         return self._ask("run")
 
+    @property
+    def errands(self):
+        """`_Errands.errands` (seat proxy5b4): (definition, errand) of each capability joined, in the order they run -
+        each errand car-adv's own, held inside the joined one (None here)."""
+        found = self.__dict__.get("_errand_ids")
+        if found is None:
+            raise AttributeError("errands")
+        registry = self._runtime.registry
+        return [(registry.get(each), None) for each in found]
+
     def send(self, thread_id, prompt, client_id=None):
         return self._ask("send", thread_id, prompt, client_id)
 
@@ -582,7 +592,10 @@ class Runtime(_Session):
         if "object" in reply:
             return self._objects[reply["object"]]
         if "rust" in reply:
-            return _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
+            made = _thing_class(reply["kind"])(self, reply["rust"], reply["kind"], view)
+            if "errands" in reply:
+                made._errand_ids = list(reply["errands"])     # `_Errands.errands`' capabilities (seat proxy5b4)
+            return made
         return reply.get("value")
 
     def states(self, *, fresh=False, live=()) -> dict:

@@ -24,7 +24,10 @@ _PACKAGE = "codex_auto_resume_advanced."
 
 
 def _module(name):
-    return sys.modules[_PACKAGE + name]
+    # imported where it is not yet (seat proxy5b4): the reference's `pair_start` imports control.courier itself, and a
+    # test that never did saw its pairing code fail (test_advanced_telegram's pairing card)
+    import importlib
+    return importlib.import_module(_PACKAGE + name)
 
 
 def _reference(module, name):

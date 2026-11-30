@@ -453,6 +453,7 @@ pub(crate) fn server_factory(
                         .map_or(0.0, |since| since.as_secs_f64())
                 }),
                 page: std::sync::Arc::new(|| Err(())),
+                replaced: None,
             };
             let running =
                 car_adv::courier::api::start_on(service, [127, 0, 0, 1], port).map_err(|_| ())?;
@@ -478,7 +479,7 @@ pub(crate) fn server_factory(
 }
 
 /// The session's runtime as the resident reads it (the test's patch of `runtime.states` standing).
-fn courier_runtime(line: &Value) -> Result<SharedRuntime, crate::Fault> {
+pub(crate) fn courier_runtime(line: &Value) -> Result<SharedRuntime, crate::Fault> {
     let shared = match &crate::session(line)?.kind {
         crate::Kind::Runtime(shared) => shared.clone(),
         crate::Kind::State(_) => return Err(crate::Fault::class("TypeError")),
@@ -499,8 +500,7 @@ fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
         flag(line, "server"),
         record.clone(),
     );
-    let poller: car_adv::courier::resident::Poller =
-        std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
+    let poller = poller_of(line);
     let mut roles = Roles::new(runtime, server, poller);
     roles.clock = Box::new(|| NOW.with(Cell::get));
     let number = NEXT.with(|next| {
@@ -510,6 +510,44 @@ fn roles_new(line: &Value) -> Result<Value, crate::Fault> {
     ROLES.with(|all| all.borrow_mut().insert(number, roles));
     MADE.with(|all| all.borrow_mut().insert(number, record));
     Ok(Value::from(number))
+}
+
+/// The resident's poller: a test's own (`poller=`, seat proxy5b4 - started, stopped and watched on the test's side,
+/// ops_proxy5b4 `asked_poller`), else none run.
+fn poller_of(line: &Value) -> car_adv::courier::resident::Poller {
+    if flag(line, "poller") {
+        return crate::ops_proxy5b4::asked_poller(field(line, "asker").clone());
+    }
+    std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {})
+}
+
+/// `roles.thread` (seat proxy5b4): None while no poll runs, else whether its thread is alive.
+fn roles_thread(line: &Value) -> Result<Value, crate::Fault> {
+    let number = match field(line, "roles") {
+        Value::Int(number) => number.as_i64().unwrap_or(0),
+        _ => 0,
+    };
+    ROLES
+        .with(|all| {
+            all.borrow()
+                .get(&number)
+                .map(|roles| roles.thread_alive().map_or(Value::Null, Value::Bool))
+        })
+        .ok_or_else(|| crate::Fault::new("RuntimeError", "no such roles"))
+}
+
+/// `roles.close()` (seat proxy5b4): its server closed and its poll stopped, the roles kept for a later look.
+fn roles_close(line: &Value) -> Result<Value, crate::Fault> {
+    let number = match field(line, "roles") {
+        Value::Int(number) => number.as_i64().unwrap_or(0),
+        _ => 0,
+    };
+    let mut taken = ROLES
+        .with(|all| all.borrow_mut().remove(&number))
+        .ok_or_else(|| crate::Fault::new("RuntimeError", "no such roles"))?;
+    taken.close();
+    ROLES.with(|all| all.borrow_mut().insert(number, taken));
+    Ok(Value::Null)
 }
 
 /// `roles.server` (seat proxy5b3): None while nothing is served; else `{"asked": n}` (the test's) or `{"port": p}`
@@ -551,8 +589,7 @@ fn resident_serve(line: &Value) -> Result<Value, crate::Fault> {
     let runtime = courier_runtime(line)?;
     let asker = field(line, "asker").clone();
     let server = server_factory(asker.clone(), flag(line, "server"), MadeRecord::default());
-    let poller: car_adv::courier::resident::Poller =
-        std::sync::Arc::new(|_runtime: SharedRuntime, _stop| {});
+    let poller = poller_of(line);
     // the test's sleep raising is the reference's raise out of serve: its roles closed, the raise said by class
     let sleep = |seconds: f64| {
         asked(&asker, "sleep", vec![("seconds", Value::Float(seconds))])
@@ -593,6 +630,8 @@ pub fn call(line: &Value) -> Result<Value, crate::Fault> {
         "resident.follow" => roles_follow(line),
         "resident.server" => roles_server(line),
         "resident.serve" => resident_serve(line),
+        "resident.thread" => roles_thread(line),
+        "resident.close" => roles_close(line),
         other => Err(crate::Fault::new("AttributeError", other)),
     }
 }

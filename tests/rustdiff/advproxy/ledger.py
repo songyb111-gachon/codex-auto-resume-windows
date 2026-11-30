@@ -202,6 +202,11 @@ GREEN = {
     "test_advanced_network_off.py": "proxy5b2 (the runtime's tick over every shipped definition, car-adv's - push_notices, local_api, telegram_remote asked; both lanes on the bundled runtime's run-private copy whose ._pth names the lane's folders, INSTALLED - proxy5b3: its child finds the edition by PYTHONPATH)",
     # proxy5b3 (bundled 3.14.10)
     "test_advanced_resident.py": "proxy5b3 (courier.resident's serve and Roles car-adv's: the test's server asked, none handed car-adv's own on 127.0.0.1 alone - roles.server an api.Running view; courier.main --serve under the resident's mutex of the test's side, server= and rounds; INSTALLED for its child)",
+    # proxy5b4 (bundled 3.14.10)
+    "test_advanced_telegram.py": "proxy5b4 (courier.telegram's Poller, parse, readable, updates and run car-adv's: Secrets, opener, layer, clock and stop asked on the test's thread; a test's poller in car-adv's Roles started, stopped and watched on the test's side through the pump; registry.problems the reference's, as proxy2 left it)",
+    "test_advanced_local_api.py": "proxy5b4 (courier.api's server car-adv's on 127.0.0.1: every request car-adv's, its Service's layer, Secrets, clock, page and the module's DEADLINE, client_of, host_allowed and hmac.compare_digest asked from car-adv's request threads, answered by the pump; Gate, the pure rules and page.render car-adv's)",
+    "test_advanced_local_api_lan.py": "proxy5b4 (a server told it is open to the network, car-adv's on 127.0.0.1; a start for every network binds nothing - the test's Server and Running stand-ins handed car-adv's bind_address)",
+    "test_advanced_credentials.py": "proxy5b4 (credentials.Secrets car-adv's over the test's registry and backend by target; WindowsCredentials car-platform's credman rules over the test's advapi32 stand-in - credman::Through, a seam the product never makes)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with

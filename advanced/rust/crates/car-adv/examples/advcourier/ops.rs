@@ -826,6 +826,7 @@ pub fn api_serve(args: &[Value]) -> Out {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         }),
         page: Arc::new(move || Ok(page.clone())),
+        replaced: None,
     };
     let mut running =
         api::start_on(service, api::LOOPBACK, 0).map_err(|_| Failure::new("OSError"))?;

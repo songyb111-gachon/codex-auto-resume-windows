@@ -18,6 +18,16 @@ pub struct Errands {
     errands: Vec<(String, Box<dyn Errand>)>,
 }
 
+impl Errands {
+    /// **Test seam** (seat proxy5b4): `_Errands.errands`' capabilities, in the order their errands run.
+    pub fn capabilities(&self) -> Vec<String> {
+        self.errands
+            .iter()
+            .map(|(capability, _)| capability.clone())
+            .collect()
+    }
+}
+
 impl Errand for Errands {
     fn run(&self, view: &dyn View, guards: &mut Guards<'_>) -> Result<Value, HookFailed> {
         for (capability, errand) in &self.errands {

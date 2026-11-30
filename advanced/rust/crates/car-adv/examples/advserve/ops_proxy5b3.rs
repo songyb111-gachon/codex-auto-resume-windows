@@ -473,8 +473,8 @@ fn card_call(method: &str, line: &Value) -> Result<Value, Fault> {
 
 /// Core's control layer as the rules use it, asked of the test's side (advproxy `proxy5b3_remote._LayerAsker`): the
 /// module's `pending_rows(layer)` and `status_document(layer, now)` as the test patched them, the layer's own methods.
-struct AskedLayer {
-    asker: Value,
+pub(crate) struct AskedLayer {
+    pub(crate) asker: Value,
 }
 
 fn failed(class: String) -> car_adv::control::remote::Failed {
