@@ -6610,8 +6610,12 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); r
   patches latest_status: the asker (proxy5f3_steer `_patched_seam`) hands the patch the reference's own
   `inuse.home(runtime.paths)` - a path computed on the test's side and handed only to the test's function - or says its
   raise. **The integration**: this hunk differs from int15's page hunk in three lines - take proxy5f3's.
-* **page_seams.py's last line** is `SEAMS.setdefault("patched", _seam)` (was `=`): page_seams -> worlds -> proxy5f3_steer
-  -> page_seams is an import cycle, and page's assignment ran after mine and dropped my wrapper.
+* **page_seams.py's last line** is `SEAMS.setdefault("patched", _seam)` (was `=`): proxy5f3_steer's wrapper of it is in
+  proxy5f3_steer.SEAMS, which worlds.py registers as it loads - always before page_seams' last line, since page_seams
+  imports worlds at its top - so the wrapper stays whichever loads first. proxy5f3_steer imports nothing of the proxy at
+  load (worlds and page_seams where it uses them) and the replaced-state rule is proxy5f3_state.py's (pipe.py loads it
+  with every request): `e932c5767` after the first re-diff found test_advanced_pace and test_advanced_codex_reads red
+  on an ImportError of that cycle (a file whose first pipe request came before worlds.py loaded).
 * **steer_send's code is car-adv's with an asked world** (refused.rs BARE -> ASKED, worlds.rs one arm; advserve
   `ops_proxy5f3.rs steer_world`, advproxy `proxy5f3_steer.py` seam `p5f3_steer`): status, started, holders, app_holds
   and the write are the reference's lookups at the time of the ask (`code._status or latest_status`, ...,
@@ -6627,7 +6631,7 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); r
   `engine.steer.outcome` forwarded (`p5f3 steer.outcome`).
 * **A state method replaced on the class with a function** (`patch.object(type(runtime.state), "claim_steer", lambda
   state, steer_id: False)`): StateProxy gets `claim_steer` as a class attribute (runtime.py), each request names a
-  replaced one (`state_replaced`, pipe.py one line, proxy5f3_steer `with_replaced`), advserve `ops_proxy5f3::Replaced`
+  replaced one (`state_replaced`, pipe.py one line, proxy5f3_state `with_replaced`), advserve `ops_proxy5f3::Replaced`
   installs a car-adv `asked` asker for that request, and **car-adv engine/steer.rs** asks `state.claim_steer` before its
   own claim (a test seam; the product installs no asker). Only `claim_steer` is in REPLACEABLE; the same pattern
   carries any other (reset_message's `record_moved`, proxy5f2's step 1 of "Not done").
@@ -6689,7 +6693,7 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); r
 * A module function a test patches that car-adv calls inside a surfaces call: answer it in proxy5f3_steer's
   `_patched_seam` (or a module it calls, as proxy5f3_rows) by its dotted name; car-adv asks `crate::asked::ask(name,
   args)` where it calls it.
-* A state method a test replaces on the class with a function: add it to proxy5f3_steer.REPLACEABLE and a
+* A state method a test replaces on the class with a function: add it to proxy5f3_state.REPLACEABLE and a
   `_proxy5f3_<name>` class attribute in runtime.py, and ask `state.<name>` in car-adv where it calls it.
 * Threads in a test that each call the product: the floor lets them through while one waits in a world answer; a wait in
   any other ask kind still holds the others (proxy5f3_floor.py says why).
@@ -6701,7 +6705,18 @@ proxy4a2's lane guard. GREEN after this seat: **113 of 281** (+1: steer_send); r
 
 ### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
 
-(the gates and the re-diff are being run: see the next commit)
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after 2deb976c6: an unused import
+                   in ops_proxy5f3's test); test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+## rust            nothing of rust/ but this file changed since 6041230b6: fmt --check rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard test_rustdiff_engineproxy_seams
+                                                     (wait_quiet.sh) Ran 36, OK (again after e932c5767)
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 113 of 113; every GREEN file green
+                                                     (after e932c5767; the run before it found pace and codex_reads red)
+```
 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26 --build` (its scope now adds
 engine/steer.py, control/steer.py and surfaces.py). Audit lines added (AUDIT-v0628.md): none - nothing of car-adv
