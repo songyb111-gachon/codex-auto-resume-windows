@@ -1020,9 +1020,33 @@ fn kind_of(
 
 // ------------------------------------------------------------------ the Dashboard
 
+thread_local! {
+    /// A test seam (seat proxy5j2, the advanced proxy; the product sets none): the environment of the process that asked
+    /// - the variables `l10n` reads - where it is another process than this one ([`with_environ`]).
+    static ENVIRON: std::cell::RefCell<Option<HashMap<String, String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// `body` with [`locale`] reading the language variables of `environ` (a name absent is unset), not this process's own.
+pub fn with_environ<R>(environ: Option<HashMap<String, String>>, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<HashMap<String, String>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            ENVIRON.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let before = ENVIRON.with(|held| std::mem::replace(&mut *held.borrow_mut(), environ));
+    let _restore = Restore(before);
+    body()
+}
+
 /// `_locale(asked)`: the Interface language the window names, else the one this process resolves to.
 fn locale(asked: &Value) -> &'static str {
-    let environ = |name: &str| std::env::var(name).ok();
+    let said = ENVIRON.with(|held| held.borrow().clone());
+    let environ = |name: &str| match &said {
+        Some(variables) => variables.get(name).cloned(),
+        None => std::env::var(name).ok(),
+    };
     let languages = world().windows_languages;
     let windows = || languages();
     match asked {
@@ -1573,4 +1597,44 @@ pub fn mcp(runtime: &Runtime, facts: &Value) -> Result<Option<Value>> {
             ])
         }
     }))
+}
+
+#[cfg(test)]
+mod proxy5j2_environ_tests {
+    use super::*;
+
+    #[test]
+    fn a_said_environment_is_read_in_place_of_this_process_s_own() {
+        let korean: HashMap<String, String> =
+            [("CODEX_AUTO_RESUME_LANG".to_owned(), "ko".to_owned())].into();
+        assert_eq!(
+            with_environ(Some(korean), || locale(&Value::from("system"))),
+            "ko"
+        );
+        let posix: HashMap<String, String> = [("LANG".to_owned(), "ja_JP.UTF-8".to_owned())].into();
+        assert_eq!(
+            with_environ(Some(posix), || locale(&Value::from("system"))),
+            "ja"
+        );
+        // a named language is the window's, whatever the environment says
+        let korean: HashMap<String, String> =
+            [("CODEX_AUTO_RESUME_LANG".to_owned(), "ko".to_owned())].into();
+        assert_eq!(
+            with_environ(Some(korean), || locale(&Value::from("de"))),
+            "de"
+        );
+    }
+
+    #[test]
+    fn the_said_environment_ends_with_its_call() {
+        let korean: HashMap<String, String> =
+            [("CODEX_AUTO_RESUME_LANG".to_owned(), "ko".to_owned())].into();
+        with_environ(Some(korean), || {
+            with_environ(None, || {
+                assert!(ENVIRON.with(|held| held.borrow().is_none()));
+            });
+            assert!(ENVIRON.with(|held| held.borrow().is_some()));
+        });
+        assert!(ENVIRON.with(|held| held.borrow().is_none()));
+    }
 }

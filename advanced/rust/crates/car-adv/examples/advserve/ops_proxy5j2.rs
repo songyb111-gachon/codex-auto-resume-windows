@@ -15,6 +15,9 @@
 //! * `live.sql` - one statement of a test's function on the claim's connection it was handed: the rows back, or the
 //!   class SQLite raised.
 //!
+//! * every request (`handle`, main.rs): car-adv's surfaces read the test process's language variables as it says them
+//!   now (`l10n_environ`, advproxy proxy5j2_locale.py), through car-adv's test seam `surfaces::with_environ`.
+//!
 //! Nothing here reaches this PC's Codex, registry or network: the files are the test's scratch folders, and the policy
 //! keys are what the test's process answers.
 
@@ -229,4 +232,20 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         }
         other => Err(Fault::new("AttributeError", other)),
     }
+}
+
+/// `body` with car-adv's surfaces reading the language variables the test process has now (`l10n_environ`, said with
+/// every request: advproxy pipe.py), not advserve's own - a test that sets `CODEX_AUTO_RESUME_LANG` after advserve
+/// started (build/advanced_shots.py `read_answers`) has its pages answered in that language, as the reference's
+/// `_locale` reads it in the test's own process. A request that says none reads advserve's own environment.
+pub fn with_environ_of<R>(line: &Value, body: impl FnOnce() -> R) -> R {
+    let environ = match field(line, "l10n_environ") {
+        Value::Object(map) => Some(
+            map.iter()
+                .filter_map(|(name, value)| Some((name.as_str()?.to_owned(), word(value)?.to_owned())))
+                .collect::<HashMap<String, String>>(),
+        ),
+        _ => None,
+    };
+    car_adv::surfaces::with_environ(environ, body)
 }
