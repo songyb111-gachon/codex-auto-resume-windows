@@ -41,7 +41,7 @@ shim.lane_popen()
 
 
 class EnvironmentTests(unittest.TestCase):
-    REAL = {"APPDATA": shim._APPDATA or "C:\\Users\\Someone\\AppData\\Roaming", "USERPROFILE": "C:\\Users\\Someone",
+    REAL = {"APPDATA": shim._APPDATA or "C:\\Users\\ExampleUser\\AppData\\Roaming", "USERPROFILE": "C:\\Users\\ExampleUser",
             "PATH": "C:\\Windows"}
 
     def test_the_registry_toast_ipc_and_engine_guards_are_always_on(self):
