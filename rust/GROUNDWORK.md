@@ -6587,3 +6587,132 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
 The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26`. Audit lines added (AUDIT-v0628.md):
 none - the loaded misses were the proxy's (advserve's start) and a port difference of order (the name before the
 greeting), fixed; nothing odd of the reference was met.
+
+## Seat proxy5b4: the advanced proxy, completion part 5, fourth sitting - Telegram, the loopback API, credentials (branch `car-v0627-proxy5b4`, 2026-11-30)
+
+From 34408a960 (proxy5b3, GREEN 114). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **118 of 281** (+4: telegram, local_api, local_api_lan, credentials).
+New forwarders in this seat's own modules: advproxy `proxy5b4_beside.py`, `proxy5b4_telegram.py`, `proxy5b4_api.py`,
+`proxy5b4_credentials.py`, advserve `ops_proxy5b4.rs` (call `p5b4`); one line each in main.rs (mod, dispatch, close,
+install), table.py rows (courier.telegram, courier.api, courier.page, credentials; courier.resident's Roles/serve now
+proxy5b4_telegram's), ledger.py GREEN.
+
+### Asks from car-adv's own threads (wire.rs `beside`, proxy5a's queue)
+
+* wire.rs carries proxy5a's mechanism **verbatim** (`mark_main`, `serve_workers`, the WORKERS queue; main.rs calls
+  `serve_workers` as each request begins and before its reply) so the integration merges one copy; this seat adds two
+  thread names to `beside()`: `local-api-request` (car-adv's request threads, now named: `api::start_on` spawns them
+  with `thread::Builder`, a failed spawn freeing its slot) and `telegram` (`Roles`' poll thread).
+* **The pump** (`proxy5b4_beside`): while a server or a test's poller in `Roles` runs, a thread of the test process
+  makes `p5b4` `beside.serve` requests (each serves the queue for up to 20 ms; 1 ms between them, so the test's own
+  thread takes the pipe's lock). The asks are answered on that thread, as the reference's server and poller call the
+  test's objects from threads of theirs. `serve(..., poller=)` holds no pump: it is one request that holds the pipe.
+* **car-adv test seam `resident::set_waiter`** (the product sets none): how `Roles`' join of its poll thread waits;
+  advserve's waiter serves the queue meanwhile (`ops_proxy5b4::install`).
+
+### test_advanced_telegram (68 of 68)
+
+* courier.telegram forwarded: `Poller` is car-adv's (one per forwarder, its listed/offered/name/alone kept in advserve
+  `POLLERS`), every read asked on the test's thread: the Secrets (proxy5b's `Asked`), the opener (proxy4b4's
+  `asked_opener` wrapped in `Seen`: after each answer the test's `once(stop)` Event is looked at - the reference reads
+  `stop.is_set()` once the read is over), the layer (proxy5b3's `AskedLayer`, made `pub(crate)`: the module's
+  `pending_rows` / `status_document` as patched; none handed: `remote.control(paths)`), the clock, `l10n.current()`.
+  The waits come back as Python's ints (IDLE, 0). `parse`, `readable`, `updates` car-adv's. A poller handed no opener
+  reaches no network: its read fails as one with no answer.
+* `run` is car-adv's loop: **car-adv test seam `telegram::run_with(once, stopped, wait)`** (`run` is it over car-adv's
+  own poller and Stop); the forwarder makes the poller with the module's `Poller` as it stands (a test's patch too) and
+  asks its `once`, the test's Event and its `wait`.
+* A test's poller in car-adv's `Roles` (`Roles(runtime, poller=)`, ResidentTests): ops_proxy5b4 `asked_poller` runs on
+  car-adv's `telegram` thread and asks the test's side to start the poller on a Python thread (`poller(runtime,
+  Event)`), to set that Event when car-adv's Stop is set, and whether it still runs; car-adv's thread ends when it has
+  ended. ops_proxy4b3 `roles_new` / `resident_serve` take it (`poller_of`), and two calls are new: `resident.thread`
+  (**car-adv test seam `Roles::thread_alive`**: `roles.thread` read as None or alive; the forwarder's `thread.join`
+  waits for car-adv's thread) and `resident.close`.
+* Two proxy gaps closed: proxy5b's `_Asker` drew the pairing code from `sys.modules["...control.courier"]`, which a test
+  that never imported it does not have (CardTests' pair_start answered state_unavailable): now `importlib.import_module`,
+  as the reference's `pair_start` imports it. The runtime's joined errands (`resident({})`, `tick`) read `.errands`:
+  **car-adv test seam `tick::Errands::capabilities`**, carried in advserve's reply; advproxy `_RustThing.errands` gives
+  (definition, None) pairs (car-adv's errands stay inside the joined one).
+* `registry.problems` stays the reference's (proxy2's table decision; PausedTests' one call; test_advanced_hidden is
+  GREEN the same way).
+
+### test_advanced_local_api (66 of 66) and test_advanced_local_api_lan (11 of 11)
+
+* courier.api forwarded: `start(runtime, port, lan, service=)` is car-adv's `start_on` at `bind_address(lan)` - start's
+  own `lan`, as the reference binds - and a start for every network is refused (PermissionError: the proxy binds this
+  PC's loopback alone; no test asks it). A test that replaced `Server` / `Running` (local_api_lan's stand-ins) is handed
+  car-adv's `bind_address` and its own classes, as the reference's `start` builds them. `Service` is the test's side;
+  car-adv's `api::Service` asks it from the request thread: the Secrets (none handed: the test's patch of
+  `keep.secrets_of`, else an empty one - never Credential Manager), the layer as it stands at the ask (RealControlTests
+  sets `service._layer` after the start), the clock, the page's catalog in `l10n.current()`.
+* **car-adv test seam `api::Service::replaced: Option<Arc<dyn api::Replaced>>`** (None in every product and probe
+  constructor): `DEADLINE` (read as a connection is set up), `client_of`, `host_allowed` (a replacement that raises
+  leaves the request unanswered, as socketserver does) and `hmac.compare_digest` as a test patched them, each None where
+  it did not (the forwarder answers `{"default": true}`).
+* A port difference fixed: `start_on` gave the server its LAN addresses by the service's `lan`; the reference's `start`
+  by its own `lan` (where it binds) - now `bind == EVERYWHERE`. The product's `start` hands the same to both.
+* `Gate` (its clock asked), `client_of`, `host_allowed`, `route_of`, `bind_address` and courier.page's `render` are
+  car-adv's; the constants, `Handler`, `Server`, `Running` and `lan_addresses` are the reference's names.
+
+### test_advanced_credentials (7 of 7)
+
+* credentials forwarded: `Secrets(registry, backend)` is car-adv's over the test's definitions (runtime.py's dump,
+  advserve `registry_of`) and its backend asked by target; what the backend raised is raised again as it came.
+* `WindowsCredentials(library)`: **car-platform test seam `credman::Calls` / `credman::Through`** (the product never
+  makes a `Through`): `Windows`' rules - `_ours`, a generic credential persisted on this machine under
+  `codex-auto-resume`, CredReadW / CredFree once / UTF-8, ERROR_NOT_FOUND read as none - now run over a `Calls`, the
+  product's `System` (the same Win32 calls as before) or the harness's. advserve's `AskedCalls` asks each call of the
+  forwarder, which calls the test's advapi32 stand-in with the reference's `_CREDENTIAL`, `ctypes.byref` and
+  `ctypes.get_last_error()`. A `WindowsCredentials()` handed no library touches no Credential Manager: every call fails.
+  check_rebuild holds the standard binaries the same with and without advanced/.
+
+### Kept edges, in no GREEN file
+
+* car-adv's `start_on` gives the Gate the service's clock; the reference's `start` gives it its own `clock` argument -
+  they differ only where a test hands a service with one clock and `start` another (the product makes both one).
+* A replaced `client_of` or `compare_digest` that raises: car-adv answers (the client "None", a wrong token) where the
+  reference leaves the request unanswered.
+* A test's poller in `serve(..., poller=)` (one request) has its asks answered only as car-adv's roles close.
+
+### Mutation checks (scratchpad `car-v0627-proxy5b4-mutate.py`: each alone, advserve's debug build, its tests on the Rust lane, restored)
+
+* M1 a credential persisted for the session alone (credman write, persist 1) -> credentials NOT GREEN (Tuples differ:
+  persist 1 != 2; the script's first look read no line - a cp949 console refused the "ë" of the failure - rerun alone)
+* M2 the credential read never freed (credman read, no `cred_free`) -> credentials NOT GREEN
+* M3 no room ahead of this PC's clock (telegram `-AHEAD <= age` -> `0 <= age`) -> telegram NOT GREEN (failures=4)
+* M4 the test's compare_digest never asked (api `replaced.compare` ignored) -> local_api NOT GREEN
+* M5 one wrong token more before the lock (`LOCK_AFTER` 11) -> local_api NOT GREEN
+* M6 an address taken as a host off the network too (`host_allowed` without `lan &&`) -> local_api NOT GREEN
+* M7 the poll's stop never set when telegram_remote is turned off (resident `stop_poll`) -> telegram NOT GREEN
+* M8 the test's DEADLINE never read (api `replaced.deadline` ignored) -> local_api NOT GREEN (errors=1)
+* 8 of 8 caught; every source restored byte for byte, advserve's debug build rebuilt (rc=0). The LAN-address fix is
+  held by diffs_advcourier_state's `api.addresses` cases (both lanes equal, 5 cases with serve1-3; not rerun on the pre-fix tree - this PC resolves its own name to 3 LAN
+  addresses, which the pre-fix rule listed for a service told `lan` on a loopback start).
+
+### For later seats
+
+* A thread of car-adv's that must ask the test: name it, add the name to wire.rs `beside()`, and hold the pump
+  (`proxy5b4_beside.Held()`) while it can ask; a wait of car-adv's on the main thread for such a thread goes through a
+  waiter that calls `wire::serve_workers()` (resident's `set_waiter`, headless's).
+* A test's Credential Manager at the target level (`Secrets(registry, backend)`): ops_proxy5b4 `TargetAsked`; at the
+  advapi32 level: `credman::Through` over `AskedCalls`.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0; clippy rc=0 (after 0590761c6's type alias); test --locked --no-fail-fast rc=0;
+                   cargo deny rc=0 (car-platform's credman changed: Calls, System, Through, a stand-in test)
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+bash advanced/rust/tools/check_rebuild.sh            rc=0, every standard binary the same; profile-path scan: none
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard (wait_quiet.sh)  Ran 32, OK
+ledger.py --run telegram local_api local_api_lan credentials (release)   GREEN 4 of 4
+diffs_advcourier_state test_loopback_api (bundled 3.14.10)               OK (5 cases)
+privacy_scan.py on every file added                  clean
+rediff_advproxy.py --reference v0.6.26 --build       (running at this commit; its result follows)
+```
+
+The re-diff: `python -X utf8 tests/rustdiff/rediff_advproxy.py --reference v0.6.26` (its scope now adds courier/telegram.py,
+courier/api.py and courier/page.py). Audit lines added (AUDIT-v0628.md): none - the differences met were the proxy's
+(the import, the errands' read) and one port difference (the LAN addresses by the bind), fixed.
