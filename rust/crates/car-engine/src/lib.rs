@@ -436,7 +436,14 @@ impl Engine {
         let ran = {
             let engine = &*self;
             let view = engine.view(now);
+            // `plughands.Errand.run`: one errand asks for at most ERRAND_GUARDS guards a tick; each one past them is
+            // `nullcontext(False)` - refused, no transaction. (Each call here is one guard, entered once: `_Once`.)
+            let mut asked = 0_usize;
             let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                asked += 1;
+                if asked > car_policy::plug::hands::ERRAND_GUARDS {
+                    return Ok(body(false));
+                }
                 engine
                     .store
                     .errand_guard(&mut || engine.errand_held(), body)

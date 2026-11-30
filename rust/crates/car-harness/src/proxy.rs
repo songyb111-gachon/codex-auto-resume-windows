@@ -673,6 +673,23 @@ impl car_engine::Store for AskStore {
     fn early_check_taken(&self) -> Py<()> {
         store("early_check_taken", Vec::new()).map(|_| ())
     }
+    /// `with store.errand_guard(held=engine.errand_held) as permitted:` (P8/P22's errand, seat coreharness) - entered on
+    /// the Python side, where the store calls `held` inside its transaction: asked back here, car-engine's own
+    /// `errand_held` (an administrator, Observe only as the settings say it, quiet hours); `body` run here, then left.
+    fn errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Py<bool>,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        let permitted = boolean(ask_with(
+            "store.errand_guard_enter",
+            Vec::new(),
+            &mut |_| held().map(Value::Bool),
+        ))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        store("guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
+    }
     /// `reserve_record(record, now, ledger=plug, quiet_until=...)`: the test's store with the engine's own plug as
     /// its ledger (the plug the test handed the engine, kept on the Python side), its answer as `reserve_detailed`'s.
     fn reserve_record(
@@ -1235,6 +1252,14 @@ fn sync(engine: &mut Engine, given: &Map) {
     if let Some(value) = given.get("open_store") {
         engine.open_store = truthy(value);
     }
+    // Seat coreharness: what a test assigns of the engine's adopted policy (`engine.policy_values`, `engine.managed`), as
+    // the reference's attributes it reads every time.
+    if let Some(Value::Object(values)) = given.get("policy_values") {
+        engine.policy_values = values.clone();
+    }
+    if let Some(held) = given.get("managed").and_then(managed) {
+        engine.managed = held;
+    }
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
     }
@@ -1325,6 +1350,12 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             .map_or(Value::Null, |(at, windows)| {
                 Value::Array(vec![f(at), Value::Array(windows)])
             }))),
+        // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
+        "chain_categories" => result(
+            engine
+                .chain_categories(&row(args, 0))
+                .map(|found| found.map_or(Value::Null, |kinds| strings(&kinds))),
+        ),
         "limits" => result(Ok(Value::Object(engine.limits()))),
         "capacity_limits" => result(Ok(Value::Object(engine.capacity_limits()))),
         "recovers" => result(Ok(Value::Bool(engine.recovers(&word(args, 0))))),
