@@ -16,8 +16,11 @@ v0.6.27 alpha and, built OFFLINE from its tag, for v0.6.26.
   tree is taken out of git into a scratch folder (`git archive`, as tests/released.py does), the runtime zip is the one
   already in a build/cache of this repository (`refpython.bundled_zip`, its sha256 checked; never downloaded - the
   build's proxy is a dead local address, so an attempt fails at once), the tag's own `make_gui.ps1` compiles its windows
-  and `make_release.py` packs and compiles the Setup. `--compare-dist DIR` compares each file's digest with the sidecar a
-  published (or candidate) folder holds: a Python release is reproducible, so a mismatch is news.
+  and `make_release.py` packs and compiles the Setup. It then says how the standard and advanced zips stand to the
+  published pins of this tree's scripts/release.json and, with `--compare-dist DIR`, how many bytes they differ from the
+  files of a published (or candidate) folder. A local build is not the published bytes - the windows are C# compiled by this
+  PC's csc, and two builds of the in-box compiler can emit other IL - and the size says how far apart they are (measured
+  2026-12-01: v0.6.26's standard zip built here is 12,871,298 bytes, the candidate's 12,870,080).
 * `build-alpha` is the workflow's sequence for this tree: `make_gui.ps1` for both editions and `rust_release.py` for each
   with `--setup` (`--build` also builds both Rust workspaces first, the way the release run does), into `--out`.
 * `report` is the sheet: v0.6.26 -> alpha for each file, and the goals (standard zip at most 5 MiB, advanced at most 6.5
@@ -30,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -91,6 +95,37 @@ def archives(dist: Path) -> dict:
 
 def digest(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def pinned(version: str) -> dict:
+    """The published archives' pinned digests for `version`, from this tree's scripts/release.json (the update check's own
+    table): {"standard zip": sha256, "advanced zip": sha256}, for the editions that list it."""
+    table = json.loads((ROOT / "scripts" / "release.json").read_text(encoding="utf-8"))
+    found = {"standard zip": table.get("sha256", {}).get(version),
+             "advanced zip": table.get("advanced", {}).get("sha256", {}).get(version)}
+    return {key: value for key, value in found.items() if value}
+
+
+def comparison(built: dict, published: dict, pins: dict) -> list:
+    """Lines saying how the files just built stand to the published ones: the size difference and, for each archive, whether
+    its digest is the pinned one. A local build is not expected to be the published bytes (the windows are C# compiled by
+    this PC's csc, and two builds of the in-box compiler can emit other IL: make_gui.ps1's own comment); the size says how
+    far apart they are."""
+    lines = []
+    for key, each in built.items():
+        if not each:
+            continue
+        other = published.get(key)
+        delta = "" if not other else ", %+d bytes against the published file" % (each["bytes"] - other["bytes"])
+        pin = pins.get(key)
+        verdict = "" if pin is None else ("; its digest IS the pinned one" if digest_of(each) == pin
+                                          else "; its digest is not the pinned one (a local build)")
+        lines.append("%s: %d bytes%s%s" % (key, each["bytes"], delta, verdict))
+    return lines
+
+
+def digest_of(found: dict) -> str | None:
+    return found.get("sha256")
 
 
 # ------------------------------------------------------------------------------------------------ the tag, offline
@@ -240,13 +275,11 @@ def main(argv=None) -> int:
         written = build_tag(args.tag, Path(args.out), editions)
         for path in written:
             print("%s  %s bytes  %s" % (path.name, path.stat().st_size, digest(path)[:16] if path.suffix != ".sha256" else ""))
-        if args.compare_dist:
-            published = archives(Path(args.compare_dist))
-            for key, each_ in archives(Path(args.out)).items():
-                other = published.get(key)
-                if each_ and other and other["sha256"]:
-                    print("%s: %s the digest of %s" % (key, "equals" if digest(Path(args.out) / each_["name"]) == other["sha256"]
-                                                       else "DIFFERS from", args.compare_dist))
+        built = archives(Path(args.out))
+        published = archives(Path(args.compare_dist)) if args.compare_dist else {}
+        version = args.tag.lstrip("v")
+        for line in comparison(built, published, pinned(version)):
+            print(line)
         return 0
     if args.command == "build-alpha":
         build_alpha(Path(args.out), args.build)

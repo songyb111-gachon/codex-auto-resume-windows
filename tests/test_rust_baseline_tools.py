@@ -180,6 +180,24 @@ class SizesTests(Scratch):
                     "codex-auto-resume.exe"):
             self.assertIn(key, text)
 
+    def test_the_published_pin_of_v0_6_26_is_read_from_the_update_checks_table(self):
+        pins = baseline_sizes.pinned("0.6.26")
+        self.assertEqual(set(pins), {"standard zip", "advanced zip"})
+        for value in pins.values():
+            self.assertRegex(value, "^[0-9a-f]{64}$")
+        self.assertEqual(baseline_sizes.pinned("0.0.0"), {})
+
+    def test_a_build_is_compared_by_size_and_by_the_pin(self):
+        built = {"standard zip": {"name": "a.zip", "bytes": 1010, "sha256": "aa" * 32}, "advanced zip": None}
+        published = {"standard zip": {"name": "a.zip", "bytes": 1000, "sha256": "bb" * 32}}
+        same = baseline_sizes.comparison(built, published, {"standard zip": "aa" * 32})
+        self.assertEqual(len(same), 1)
+        self.assertIn("+10 bytes", same[0])
+        self.assertIn("IS the pinned one", same[0])
+        other = baseline_sizes.comparison(built, published, {"standard zip": "cc" * 32})
+        self.assertIn("not the pinned one", other[0])
+        self.assertNotIn("pinned", baseline_sizes.comparison(built, {}, {})[0])
+
     def test_the_tags_build_is_offline_and_leaves_no_bytecode(self):
         environment = baseline_sizes.offline_environment()
         for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY"):
