@@ -22,10 +22,12 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 FOLLOWED = ("scripts/plugin_setup.py", "src/codex_auto_resume/config.py", "src/codex_auto_resume/addremove.py",
             "src/codex_auto_resume/setaside.py", "src/codex_auto_resume/runtime/loop.py", "src/codex_auto_resume/cli.py",
-            "scripts/watcher_launcher.py")
+            "scripts/watcher_launcher.py", "src/codex_auto_resume/win/sync.py", "src/codex_auto_resume/win/homelock.py",
+            "src/codex_auto_resume/shortcut.py", "src/codex_auto_resume/runtime/app.py")
 BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-CARGO_TESTS = (("car-bin", "--test", "table"), ("car-config", "--lib"), ("car-platform", "--lib"))
+CARGO_TESTS = (("car-bin", "--test", "table"), ("car-config", "--lib"), ("car-platform", "--lib"),
+               ("car-platform", "--test", "no_home"), ("car-watcher", "--lib", "without_a_profile"))
 
 
 def run(*argv, cwd=ROOT) -> int:

@@ -9454,15 +9454,27 @@ traceback's last line with those two removed from the reference's.
 | car-config paths.rs `Paths::new` | `expanduser(root)` | config.py:88 | already `Err` for a `~` that cannot be expanded |
 | car-codex pairing.rs:652 | USERPROFILE only | pairing.py:442 `os.environ.get("USERPROFILE")` | as the tag (None = no VS Code extension folder) |
 | car-bin lib.rs `install_home`, launcher.rs `install_home` | USERPROFILE / Windows' profile folder | install.ps1 and gui/McpLauncher.cs (not Python) | not this seat's reference; unchanged |
-| car-platform paths.rs `home_text` / `home_identity` / `home_dir` | USERPROFILE, HOMEDRIVE+HOMEPATH | `Path.home()` of win/sync.py, homelock.py, shortcut.py | model "no home" as None; callers below |
-| car-watcher api.rs:196-199, app.rs:234 | USERPROFILE `unwrap_or_default` | config.codex_home() raises | **not changed** (the watcher, not setup/uninstall); see "Seen, not fixed" |
+| car-platform paths.rs `home_text` / `home_identity` / `home_dir` | USERPROFILE, HOMEDRIVE+HOMEPATH | `Path.home()` (ntpath.expanduser) | `home_text` is now `Path("~").expanduser()` through car-machine's `winpath` (HOMEDRIVE joined to HOMEPATH as ntpath.join does; an empty USERPROFILE is `.`); `path_home` / `path_home_identity` raise RuntimeError where Python's does |
+| car-platform sync.rs `home()` (Mutex, StopEvent, WakeEvent, DemoEvent `new`) | `Path.home().resolve()` | win/sync.py:28,69,133,175 | **fixed (portfixc, second step)**: raised RuntimeError, was `AdapterError("windows_required")` |
+| car-platform names.rs `watcher_names`, `lock_root` | `Path.home()` | sync.py; homelock.py:75 `LOCALAPPDATA or Path.home()` | **fixed**: raise; was None / empty |
+| car-platform shortcut.rs `start_menu_dir` | `APPDATA` else `~\AppData\Roaming` | shortcut.py:127 | **fixed**: raises; was the empty profile |
+| car-watcher app.rs `lock_dir` | `LOCALAPPDATA` else USERPROFILE `unwrap_or_default` | runtime/app.py:115 `Path(LOCALAPPDATA or Path.home())`, read in `App.__init__` | **fixed**: `path_home()` raises |
+| car-bin cli.rs `App::new` | (none) | the same `lock_dir` line: every command that builds an App raises with no LOCALAPPDATA and no profile | **fixed**: reads it and raises |
+| car-watcher api.rs `codex_home` (the launcher's) | CODEX_HOME, USERPROFILE `unwrap_or_default` | watcher_launcher.py:96-101 | **fixed**: an unexpandable `~` and a missing profile raise |
+| advanced worlds.rs `report_config` mutex | `home_identity().unwrap_or_default()` | report/flow.py `Mutex(...)`, whose constructor reads `Path.home()` | **fixed**: `path_home_identity()` raises (no test of its own: the report job's flow is the advanced seats'; the raise is the one `no_home.rs` holds) |
+| car-bin launcher.rs `install_home`, advanced hook_launcher.rs `install_home`, car-bin lib.rs `install_home` | USERPROFILE, else Windows' profile folder / `Path.combine` | gui/McpLauncher.cs, the C# hook launcher, install.ps1 (C# and PowerShell, whose empty-profile answers are those of .NET, not Python's) | not the tag's Python: unchanged, held by their own table tests |
+| car-machine winpath.rs `HOMEDRIVE` `unwrap_or_default` | HOMEDRIVE | ntpath.expanduser `os.environ.get('HOMEDRIVE', '')` | as the tag |
 
-**Seen, not fixed** (outside setup and uninstall; an AUDIT candidate for a later seat): with a `CODEX_AUTO_RESUME_PLUGIN_HOME` set
-and no profile at all, the reference's `watcher-running` (and every other command that builds a mutex) raises RuntimeError from
-`win/sync.py` (`Path.home().resolve()` in `Mutex.__init__`, outside any `except AdapterError`); car-platform sync.rs answers
-`AdapterError("windows_required")` for the same case. car-harness's world has no real mutex, so no diff can show it. The watcher's own
-codex-home default (api.rs / app.rs above) is the same family. Both are the watcher's path with no profile - an environment no
-installed product has.
+**Fixed afterwards (the port rule: a difference an odd environment reaches is fixed, never an AUDIT line).** With a
+`CODEX_AUTO_RESUME_PLUGIN_HOME` set and no profile, the tag's `watcher-running` and every other mutex user raise RuntimeError from
+`win/sync.py` (`Path.home().resolve()` in each constructor, outside any `except AdapterError`), the App raises at construction for
+want of LOCALAPPDATA and a profile, and the launcher's codex home and the Start menu folder raise the same way; car-platform
+answered `AdapterError("windows_required")`, an empty string or the empty profile. Now `car_platform::paths::raise_no_home()` raises a
+`car_machine::caught::Raised` (class RuntimeError, text "Could not determine home directory.") with `resume_unwind` (D15; no hook, no
+panic location in the binary), so every caller's own catch decides as the tag's `except` does; car-bin's process boundary prints the
+two-line traceback for a `Raised` and ends with code 1. `codex-auto-resume.exe run` is the seam's stub (it returns 1; the watcher runs
+in the host), so the watcher's own mutex step is held by car-platform's `tests/no_home.rs` and car-watcher's api.rs test, not by a CLI diff.
+The `Raised` arrives at the watcher host's boundary as every panic does (car-host abi `catch`).
 
 **Held by** `tests/rustdiff/diffs_portfixc.py`: `NoProfile` (the tag's plugin_setup.py and car-bin on a scratch working folder with
 the profile variables removed: 19 commands x 3 environments refused as the tag refuses, 3 overrides x 4 commands, and the answers
@@ -9475,13 +9487,15 @@ reference's `app.run` exception is read as the process's code 1). Cargo: car-bin
 `a_runtime_home_with_no_profile_is_the_reference_s_runtime_error`, car-config
 `a_runtime_json_past_the_reader_s_depth_leaves_owns_home`, car-platform `a_manifest_past_the_reader_s_depth_leaves_display_name`.
 
+**Held by, the no-profile mutex**: `diffs_portfixc.py` `NoProfileMutex` (the tag's plugin_setup.py / cli.main and the real `codex-auto-resume.exe` on one scratch home and working folder, USERPROFILE and HOMEPATH removed, with and without LOCALAPPDATA: 20 command lines, 10 end in the tag's RuntimeError traceback; exit code, stdout, the traceback's last line, files left); car-platform `tests/no_home.rs` (every constructor and folder function in a child with the profile variables made here: raises RuntimeError with a profile absent, not with one present); car-watcher `api::tests::without_a_profile_the_launchers_codex_home_and_the_apps_lock_folder_raise_runtime_error`.
+
 **Mutations** (scratchpad `car-v0627-portfixc-mutate.py`: each alone in one tracked file, the debug harness rebuilt, the diffs and the
 crate's tests run, the file restored): M1 the home falls back to the working folder again (NoProfile and the table test fail); M2
 refuse only where USERPROFILE is unset, HOMEPATH ignored (the "still answer" cases and the table test fail); M3 create the
 runtime folder before refusing (the working-folder listing differs); M4 owns_home swallows the depth error (DeepRunRecord,
 DeepSweep, DeepReport, the unit test); M5 display_name swallows it (DeepManifest, the unit test); M6 a depth error at 3,000 levels,
 where the reference parses 14,000 (the below-the-limit runs and the unit test); M7 the watcher ignores the sweep's error
-(WatchLoopDiff). All seven fail what they should; each file was restored byte for byte (`git status` clean after).
+(WatchLoopDiff). All seven fail what they should; each file was restored byte for byte (`git status` clean after). Second set (`car-v0627-portfixc-mutate2.py`, no-profile mutex): N1 sync.rs answers `windows_required` again (NoProfileMutex, no_home.rs); N2 api.rs falls back to the empty profile (the api.rs test); N3 app.rs falls back to the empty profile (the api.rs test); N4 `lock_root` falls back to empty (no_home.rs); N5 `start_menu_dir` falls back to empty (no_home.rs); N6 car-bin's App reads no lock folder (NoProfileMutex); N7 the process boundary prints no traceback (NoProfileMutex). All seven fail.
 
 **Re-diff**: `python -X utf8 tests/rustdiff/rediff_portfixc.py --reference v0.6.26` (lists the scope files changed since the tag:
 plugin_setup.py, config.py, addremove.py, setaside.py, runtime/loop.py, cli.py, watcher_launcher.py; then the seat's diffs,
@@ -9493,7 +9507,7 @@ plugin_setup.py, config.py, addremove.py, setaside.py, runtime/loop.py, cli.py, 
   default at the call (the "not ours" / default-name answers hid this for two seats).
 * A rustdiff case that removes a variable from the environment must start `car-harness` with that variable gone as well: the
   harness's Machine reads the world's `environ` first and then its own process environment (`car-harness cli.rs machine_for`).
-* The reference's `watcher-running` and the other mutex users with no profile: see "Seen, not fixed".
+* `car_platform::paths::path_home()` / `path_home_identity()` are Python's `Path.home()`: use them (never `home_text().unwrap_or_default()`) wherever the tag reads it.
 
 **Gates** (2026-11-30; code at `a75936c3d`, the clippy-only test fixes at `16264815b`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
 
