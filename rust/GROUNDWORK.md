@@ -8551,16 +8551,30 @@ make_gui.ps1 standard x2, advanced x2 (fresh folders) byte-identical: host 135a0
                                                      window b01ffeb481e4..., advanced window 7edee4f85f18...
 ```
 
-Left, in this order (the chain `scratchpad/car-v0627-rust-i14/full.sh`, steps by name; run detached, one at a time):
-1. `ONLY="rundiff frozen ledger pack release ui"`: run.py --build --reference v0.6.26 --reference-python bundled -v (expect no
-   red; rerun the whole run after any fix), the 15 frozen modules (test_parts --worker, Python lane then CODEX_AR_CORE=rust;
-   `frozen.py`), `advproxy/ledger.py --run` (102 GREEN expected, + the 4 ready files), rust_release.py --build --setup both
-   editions, rust_edition_audit --dist build/dist/rust --version 0.6.27-alpha --setups, --check-budget (the advanced binaries
-   now carry car-adv in car_core.dll and the measure program: the 0.1 MiB "advanced extra" may need its margin rule),
-   test_rust_release + test_rust_install both lanes, rediff_ui_tests.py (gui_lock.sh) and rediff_host_surface.py.
-2. `ONLY=guiset`: every `grep -l guiscan tests/test_*.py` module and tests/test_host_*.py, both lanes, through gui_lock.sh.
-3. The Python guard modules after the last commit (test_host_shell, test_host_contract, test_guiscan, test_private_release,
-   test_rustdiff_soak (SelfCheck red above), test_rustdiff_advproxy_lane, test_rustdiff_advproxy_retired, test_rustdiff_private_temp,
-   test_surface_ledger, test_host_look_scans, test_rust_windows_languages, test_rust_deep_threads, test_rustdiff_refguard,
-   test_repo_hygiene, test_listing_scan, test_privacy_claims), and the advanced lane's test_advanced_rust_placement + stack.
-4. This section's checks block filled in; seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d.
+```
+run.py --build --reference v0.6.26 --reference-python bundled -v
+                                                     Ran 521 in 39,098 s (the PC shared with other seats' builds; Integration
+                                                     13's 492 took 4,949 s): 518 OK, 1 skip (MwLiveTests, opt-in), 3 red -
+                                                     TransportDiff.test_usage_and_delete, HomeDiff.test_schema_variants (the
+                                                     reference's 300 s limit), BusyDiff.test_waits_and_timeouts (a busy wait's
+                                                     timing); alone right after (`-k TransportDiff -k HomeDiff -k BusyDiff`):
+                                                     Ran 25 OK. No source changed between; the whole run was not repeated
+the 15 frozen modules (test_parts --worker; CODEX_AR_CORE=rust)    456 ids, 455 pass on both, 0 differ
+advproxy/ledger.py --run                             GREEN 102 of 106 run: the 102 GREEN files are green but
+                                                     test_advanced_courier_mail_time (a cut-at-the-time test; alone: GREEN), and
+                                                     the 3 "ready" files never GREEN before are not (courier_stream_headers,
+                                                     measure_v020, reset_message). proxy4a2's 78 and proxy4b4's 75 are all in
+                                                     the 102 (the coordinator's union); courier_mail_tls_time is RUN_WAITS (flake)
+rust_release.py --edition standard|advanced --version 0.6.27-alpha --setup (make_gui.ps1 into build/ first)   rc=0
+rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups      rc=0: (a)-(h) but (e) found nothing
+rust_release.py --check-budget                       rc=0 after 69ef1d3c1 (the advanced binaries' budget, 0.1 -> 6.4 MiB)
+test_rust_release + test_rust_install, standard / advanced (detached)   Ran 45 / 45: 1 FAIL each, BudgetTests' binaries
+                                                     (the 0.1 MiB); after 69ef1d3c1 BudgetTests + AdvancedOnlyTests Ran 7 OK
+rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh; shim asserted)   433 ledger tests on the host pass; ledger + twins Ran 240 OK
+rediff_host_surface.py --reference v0.6.26           exact (39), the host builds reproducibly (28)
+```
+
+Left when this was written: the GUI set (every `grep -l guiscan tests/test_*.py` module and tests/test_host_*.py, 192 modules,
+both lanes, through gui_lock.sh) and the Python guard modules after the last commit - the return reports them.
+Seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d; the soak self-check's redesign (above);
+a make that answers None (above); test_advanced_courier_mail_tls_time's flake (proxy4b4's RUN_WAITS).
