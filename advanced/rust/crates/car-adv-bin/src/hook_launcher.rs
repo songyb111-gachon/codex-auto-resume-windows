@@ -121,7 +121,7 @@ impl Write for Kept {
 /// once it ended or [`JOIN`] passed - the C# launcher's `output.Join(2000)` then `answer.ToArray()`, kept as it was:
 /// a child that ended 0 while something it started still held the pipe open is relayed as far as it was read.
 pub fn answer(spawn: &Spawn, input: Box<dyn Read + Send>, bound: Duration) -> Option<Vec<u8>> {
-    let mut child = SystemStarter.start(spawn).ok()?;
+    let mut child = SystemStarter.start_listed(spawn).ok()?;
     let kept = Kept::default();
     let output = child.stdout.take().map(|mut from| {
         let mut to = kept.clone();
