@@ -87,10 +87,10 @@ fn the_baseline_holds_every_shipped_crate_of_the_standard_workspace() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let text = std::fs::read_to_string(baseline_path(manifest)).expect("the baseline file");
     let baseline = read_baseline(&text).expect("the baseline reads");
+    // PROVISIONAL until the main session resets it at the alpha's commit (`--write-baseline --base <sha> --status ALPHA`).
     assert!(
-        ["PROVISIONAL", "FINAL"].contains(&baseline.status.as_str()),
-        "{}",
-        baseline.status
+        !baseline.status.is_empty() && !baseline.base.is_empty(),
+        "{baseline:?}"
     );
     let standard = baseline
         .workspaces
