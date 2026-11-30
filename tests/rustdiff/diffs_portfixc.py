@@ -87,7 +87,7 @@ class Harness(core.Harness):
 
 
 # -------------------------------------------------------------------------------------------------- P4: no profile
-class NoProfile(unittest.TestCase):
+class NoProfileBase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tree = gen_cli.tree(reference.TAG)
@@ -99,9 +99,15 @@ class NoProfile(unittest.TestCase):
         environment = reference.scratch_environment(side / "profile")
         for name in PROFILE_VARIABLES:
             environment.pop(name, None)
-        environment.update(extra(side) if callable(extra) else extra)
+        for name, value in (extra(side) if callable(extra) else extra).items():
+            if value is None:
+                environment.pop(name, None)
+            else:
+                environment[name] = value
         return environment
 
+
+class NoProfile(NoProfileBase):
     def run_both(self, argv: list, extra, label: str):
         results, sides = [], []
         for name in ("reference", "rust"):
@@ -192,6 +198,74 @@ class NoProfile(unittest.TestCase):
             for argv in (["verify-home"], ["claim-home"]):
                 with self.subTest(label=label, argv=argv):
                     self.run_both(argv, extra, label)
+
+
+# -------------------------------------------------------------------------------------------------- P4b: no profile, the mutex
+RUN_CLI = r'''
+import sys
+from codex_auto_resume import cli
+sys.exit(cli.main(sys.argv[1:]))
+'''
+
+
+class NoProfileMutex(NoProfileBase):
+    """The same environment as NoProfile - USERPROFILE and HOMEPATH gone - but with an installation named
+    (CODEX_AUTO_RESUME_PLUGIN_HOME): every object name win/sync.py makes starts from `Path.home().resolve()`, which raises
+    RuntimeError out of the constructor (outside any `except AdapterError`); `runtime.app.App.__init__` reads
+    `os.environ.get("LOCALAPPDATA") or Path.home()` the same way. The real `codex-auto-resume.exe` (car-platform's sync.rs,
+    the real Host) and the tag's own commands run on the same scratch home and working folder: exit code, stdout, the
+    traceback's last line, the files left behind. Nothing here reaches a kernel object or the registry on either side:
+    where the home cannot be told both end before the first call."""
+
+    def run_real(self, argv: list, extra, label: str, *, cli: bool):
+        results, sides = [], []
+        for name in ("reference", "rust"):
+            side = Path(tempfile.mkdtemp(prefix="%s-" % name, dir=str(self.base)))
+            sides.append(str(side))
+            (side / "profile").mkdir()
+            (side / "cwd").mkdir()
+            environment = self.environment(side, dict(extra, CODEX_AUTO_RESUME_PLUGIN_HOME=str(side / "home")))
+            asked = [each.replace("@HOME", str(side / "home")) for each in argv]
+            if name == "reference":
+                script = RUN_CLI if cli else RUN_SETUP
+                arguments = asked if cli else [str(self.tree / "scripts" / "plugin_setup.py"), *asked]
+                done = subprocess.run(
+                    reference.command(script, *arguments, paths=[self.tree / "src", self.tree / "scripts"]),
+                    env=environment, cwd=str(side / "cwd"), capture_output=True, stdin=subprocess.DEVNULL,
+                    creationflags=NO_WINDOW, timeout=300)
+            else:
+                done = subprocess.run([str(core.binary("car-harness").parent / "codex-auto-resume.exe"), *asked],
+                                      env=environment, cwd=str(side / "cwd"), capture_output=True,
+                                      stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
+            results.append((done.returncode, done.stdout.replace(str(side).encode("utf-8"), b"@"), done.stderr,
+                            tree_listing(side / "cwd"), tree_listing(side / "home") if (side / "home").exists() else None))
+        (code, out, err, files, home), (code2, out2, err2, files2, home2) = results
+        where = "%s: %s" % (label, " ".join(argv))
+        self.assertEqual(out2.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
+                         "%s: stdout differs (reference stderr %r, rust %r)" % (where, err[-300:], err2[-300:]))
+        self.assertEqual(code2, code, "%s: the exit code differs (reference stderr %r, rust %r)" % (where, err[-300:], err2[-300:]))
+        if b"Traceback" in err:
+            self.assertEqual(last_line(err2), last_line(err), "%s: the traceback's last line differs" % where)
+            self.assertTrue(err2.decode("utf-8", "replace").startswith("Traceback (most recent call last):"), where)
+        self.assertEqual((files2, home2), (files, home), "%s: files differ" % where)
+        return code, out, err
+
+    COMMANDS = ([["watcher-running"], ["stop"], ["logs"], ["pending"], ["disable"], ["cancel", T1], ["verify-home"]], False)
+    CLI_COMMANDS = ([["--home", "@HOME", "stop"], ["--home", "@HOME", "logs"],
+                     ["--home", "@HOME", "pending"]], True)
+
+    def test_a_mutex_with_no_profile_raises_as_the_tag_does(self):
+        ran, raised = 0, 0
+        for label, extra in (("no profile", {}), ("no profile, no LOCALAPPDATA", {"LOCALAPPDATA": None})):
+            for commands, cli in (self.COMMANDS, self.CLI_COMMANDS):
+                for argv in commands:
+                    with self.subTest(label=label, argv=argv):
+                        code, out, err = self.run_real(argv, extra, label, cli=cli)
+                        ran += 1
+                        raised += int(b"Traceback" in err)
+        self.assertGreater(raised, 6, "the tag no longer raises where it did")
+        RECORD.append("no profile, a named home: %d command lines through the real core (%d end in the tag's RuntimeError "
+                      "traceback) equal to the tag's" % (ran, raised))
 
 
 # -------------------------------------------------------------------------------------------------- P7: deep documents

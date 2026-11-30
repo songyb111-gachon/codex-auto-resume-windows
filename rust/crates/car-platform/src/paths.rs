@@ -303,15 +303,34 @@ pub fn resolve_wide(text: &[u16]) -> Result<Vec<u16>, &'static str> {
     }
 }
 
-/// `Path.home()` as text, from the environment as Python reads it: USERPROFILE, else HOMEDRIVE and HOMEPATH.
+/// `Path.home()` as text, as Python reads it (`Path("~").expanduser()`, car-machine's `winpath`): USERPROFILE as it is,
+/// else HOMEDRIVE joined with HOMEPATH; None where Python raises RuntimeError("Could not determine home directory.").
 pub fn home_text() -> Option<String> {
-    if let Some(profile) = std::env::var_os("USERPROFILE") {
-        return Some(pathlib_text(&profile.to_string_lossy()));
-    }
-    let path = std::env::var_os("HOMEPATH")?;
-    let mut joined = std::env::var_os("HOMEDRIVE").unwrap_or_default();
-    joined.push(&path);
-    Some(pathlib_text(&joined.to_string_lossy()))
+    let env = |name: &str| std::env::var(name).ok();
+    car_machine::winpath::expanduser("~", &env).ok()
+}
+
+/// The text of the RuntimeError `Path.home()` raises.
+pub const NO_HOME_TEXT: &str = "Could not determine home directory.";
+
+/// The exception `Path.home()` raises where no home can be told, raised as the port raises an exception where a result
+/// cannot carry it (D15: a panic carrying [`car_machine::caught::Raised`], read at each boundary as the class). No
+/// panic location: `resume_unwind` calls no hook and names no source file in the binary.
+pub fn raise_no_home() -> ! {
+    std::panic::resume_unwind(Box::new(car_machine::caught::Raised {
+        class: "RuntimeError",
+        message: NO_HOME_TEXT.to_owned(),
+    }))
+}
+
+/// `str(Path.home())`, raising where Python does ([`raise_no_home`]).
+pub fn path_home() -> String {
+    home_text().unwrap_or_else(|| raise_no_home())
+}
+
+/// `os.path.normcase(str(Path.home().resolve()))`, raising where Python does ([`raise_no_home`]).
+pub fn path_home_identity() -> String {
+    normcase(&realpath(&path_home()))
 }
 
 /// `Path.home()`.

@@ -288,10 +288,23 @@ fn main_on_this_thread(extra: &[Role], factory: car_watcher::api::Factory) -> i3
     // Not locked for the process's life: a role that reads standard input on a thread of its own (the advanced
     // edition's Stop hook handler, within its budget) takes `std::io::stdin()` there, and each read here locks it.
     let mut input = std::io::stdin();
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         dispatch(&machine, extra, &argv, &mut io, &mut input)
-    }))
-    .unwrap_or(1)
+    })) {
+        Ok(code) => code,
+        Err(payload) => {
+            // An exception nothing caught ends the process as Python's does: its traceback on stderr, code 1. What
+            // the port raised ([`car_machine::caught::Raised`]) has a class and a text; any other panic is silent.
+            if let Some(raised) = car_machine::caught::raised(&*payload) {
+                let _ = writeln!(
+                    io.err,
+                    "Traceback (most recent call last):\n{}: {}",
+                    raised.class, raised.message
+                );
+            }
+            1
+        }
+    }
 }
 
 /// The value a role's answer says nothing with (for tests of the table).

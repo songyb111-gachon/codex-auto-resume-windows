@@ -231,7 +231,8 @@ impl App {
         let lock_dir = std::env::var("LOCALAPPDATA")
             .ok()
             .filter(|found| !found.is_empty())
-            .unwrap_or_else(|| std::env::var("USERPROFILE").unwrap_or_default());
+            // `Path(os.environ.get("LOCALAPPDATA") or Path.home())`: raises RuntimeError where no home can be told.
+            .unwrap_or_else(car_platform::paths::path_home);
         let mut app = App {
             paths: start.paths,
             project_root: start.project_root,
