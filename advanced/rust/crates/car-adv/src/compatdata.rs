@@ -7,7 +7,9 @@
 //! 3. a data fail on that engine narrows;
 //! 4. a data pass on that engine stands in only where this build has no verdict for that engine;
 //! 5. a document that is expired, malformed in any part, meant for a newer product, or older than what is in force is
-//!    ignored whole, and the table alone stands.
+//!    ignored whole, and the table alone stands - except (O1, the owner's answer of 2026-11-28, an intended difference
+//!    from v0.6.26, as the standard data's G6) that an EXPIRED document keeps its FAIL verdicts for the exact engine
+//!    until a fresh document with a higher sequence is in force; only its PASS verdicts lapse ([`lapsed`]).
 //!
 //! [`table_for`] is the one seam `arming` reads (`seam::Edges::table_for`); [`in_force`] and [`adopt`] judge the file the
 //! bootstrap downloads (`config/compat-advanced.download.json`) and adopt it into `config/compat-advanced.json`. The
@@ -423,8 +425,56 @@ pub fn overlay(table: &Table, document: Option<&Document>, engine: Option<&str>)
     found
 }
 
+/// O1: the newest valid document among the adopted and the bundled ones that has EXPIRED (published no later than a
+/// day ahead, `now` at or past its `expires_at`) and that no fresh document in force supersedes (a higher sequence), or
+/// none.
+pub fn lapsed(
+    state_dir: Option<&Path>,
+    bundled: Option<&Path>,
+    now: f64,
+    product: Option<Product>,
+    in_force: Option<&Document>,
+) -> Option<Document> {
+    let mut candidates: Vec<Option<Document>> = Vec::new();
+    if let Some(bundled) = bundled {
+        candidates.push(read(bundled, product));
+    }
+    if let Some(folder) = state_dir {
+        candidates.push(read(&folder.join(ADOPTED), product));
+    }
+    let mut best: Option<Document> = None;
+    for document in candidates.into_iter().flatten() {
+        let expired = document.published_at <= now + 86_400.0 && now >= document.expires_at;
+        if !expired || in_force.is_some_and(|held| held.sequence >= document.sequence) {
+            continue;
+        }
+        if best
+            .as_ref()
+            .is_none_or(|held| document.sequence > held.sequence)
+        {
+            best = Some(document);
+        }
+    }
+    best
+}
+
+/// O1: `table` with the FAIL verdicts `lapsed` holds for exactly `engine` kept (its passes count for nothing). Pure.
+pub fn keep_fails(table: &Table, lapsed: Option<&Document>, engine: Option<&str>) -> Table {
+    let mut found = table.clone();
+    let (Some(document), Some(engine)) = (lapsed, engine) else {
+        return found;
+    };
+    for (measurement, (verdict, _recorded)) in document.engine(engine).into_iter().flatten() {
+        if *verdict == Verdict::Fail {
+            found.insert(*measurement, (Verdict::Fail, engine.to_owned()));
+        }
+    }
+    found
+}
+
 /// `table_for(paths, engine, table=table, now=now)`: this build's table with the data in force laid over it, for the
-/// Codex `engine` in force on the installation whose state folder is `state_dir`.
+/// Codex `engine` in force on the installation whose state folder is `state_dir` - and (O1) the fails of an expired
+/// document nothing newer supersedes.
 pub fn table_for(
     state_dir: Option<&Path>,
     engine: Option<&str>,
@@ -432,9 +482,11 @@ pub fn table_for(
     now: f64,
     product: Option<Product>,
 ) -> Table {
-    overlay(
-        table,
-        in_force(state_dir, None, now, product).as_ref(),
+    let found = in_force(state_dir, None, now, product);
+    let laid = overlay(table, found.as_ref(), engine);
+    keep_fails(
+        &laid,
+        lapsed(state_dir, None, now, product, found.as_ref()).as_ref(),
         engine,
     )
 }
@@ -501,4 +553,119 @@ pub fn dumps(document: &Value) -> Option<String> {
 /// Where the paths of an installation keep the data: its state folder (`paths.state_dir`).
 pub fn state_dir(paths: &car_config::Paths) -> PathBuf {
     PathBuf::from(&paths.state_dir)
+}
+
+#[cfg(test)]
+mod o1_tests {
+    //! O1: an expired document keeps its FAILs for the exact engine until a fresh, newer one is in force.
+    use super::*;
+
+    const ENGINE: &str = "codex-cli 0.165.0-alpha.9";
+    const DAY: f64 = 86_400.0;
+    const NOW: f64 = 1_790_000_000.0;
+
+    fn iso(seconds: f64) -> String {
+        let days = (seconds / DAY).floor() as i64;
+        let rest = seconds as i64 - days * 86_400;
+        // Civil from days (Howard Hinnant's algorithm).
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let y = yoe + era * 400 + i64::from(m <= 2);
+        format!(
+            "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+            rest / 3600,
+            rest % 3600 / 60,
+            rest % 60
+        )
+    }
+
+    fn document(sequence: i64, published: f64, expires: f64, verdicts: &[(&str, &str)]) -> String {
+        let measurements: Vec<String> = verdicts
+            .iter()
+            .map(|(name, verdict)| {
+                format!(
+                    "\"{name}\": {{\"verdict\": \"{verdict}\", \"recorded_at\": \"{}\", \"evidence\": \"{}\"}}",
+                    format!("{}Z", &iso(published - 7200.0)[..16]),
+                    evidence_path(ENGINE, name)
+                )
+            })
+            .collect();
+        format!(
+            "{{\"format\": \"{FORMAT}\", \"sequence\": {sequence}, \"published_at\": \"{}\", \"expires_at\": \"{}\", \
+             \"min_product\": \"0.6.20\", \"engines\": [{{\"version\": \"{ENGINE}\", \"measurements\": {{{}}}}}]}}",
+            iso(published),
+            iso(expires),
+            measurements.join(", ")
+        )
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("car-adv-o1-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn verdict(table: &Table, name: &str) -> Option<Verdict> {
+        let measurement = crate::vocabulary::parse::<Measurement>(name).unwrap();
+        table.get(&measurement).map(|(verdict, _)| *verdict)
+    }
+
+    #[test]
+    fn an_expired_documents_fails_stand_and_its_passes_lapse() {
+        let state = folder("expired");
+        let raw = document(5, NOW - 100.0 * DAY, NOW - DAY, &[("mimg", "fail"), ("mopen", "pass")]);
+        assert!(validate(raw.as_bytes(), Some((0, 6, 27))).is_ok(), "{raw}");
+        std::fs::write(state.join(ADOPTED), &raw).unwrap();
+        let table = Table::new();
+        let found = table_for(Some(&state), Some(ENGINE), &table, NOW, Some((0, 6, 27)));
+        assert_eq!(verdict(&found, "mimg"), Some(Verdict::Fail));
+        assert_eq!(verdict(&found, "mopen"), None);
+        // Another engine: rule 2, nothing.
+        let other = table_for(Some(&state), Some("codex-cli 0.1.0"), &table, NOW, Some((0, 6, 27)));
+        assert_eq!(verdict(&other, "mimg"), None);
+        // Before it expired it was in force whole.
+        let before = table_for(Some(&state), Some(ENGINE), &table, NOW - 2.0 * DAY, Some((0, 6, 27)));
+        assert_eq!(verdict(&before, "mopen"), Some(Verdict::Pass));
+        let _ = std::fs::remove_dir_all(&state);
+    }
+
+    #[test]
+    fn a_fresh_newer_document_supersedes_it() {
+        let expired = document(5, NOW - 100.0 * DAY, NOW - DAY, &[("mimg", "fail")]);
+        let newer = document(6, NOW - 3600.0, NOW + 80.0 * DAY, &[("mimg", "pass")]);
+        let older = document(4, NOW - 3600.0, NOW + 80.0 * DAY, &[("mimg", "pass")]);
+        for (fresh, wanted) in [(&newer, Some(Verdict::Pass)), (&older, Some(Verdict::Fail))] {
+            let state = folder("supersede");
+            let bundled = state.join("bundled.json");
+            std::fs::write(state.join(ADOPTED), &expired).unwrap();
+            std::fs::write(&bundled, fresh).unwrap();
+            let held = in_force(Some(&state), Some(&bundled), NOW, Some((0, 6, 27)));
+            let laid = overlay(&Table::new(), held.as_ref(), Some(ENGINE));
+            let gone = lapsed(Some(&state), Some(&bundled), NOW, Some((0, 6, 27)), held.as_ref());
+            let kept = keep_fails(&laid, gone.as_ref(), Some(ENGINE));
+            assert_eq!(verdict(&kept, "mimg"), wanted);
+            let _ = std::fs::remove_dir_all(&state);
+        }
+    }
+
+    #[test]
+    fn a_future_dated_or_damaged_document_keeps_nothing() {
+        let state = folder("future");
+        let future = document(5, NOW + 2.0 * DAY, NOW + 90.0 * DAY, &[("mimg", "fail")]);
+        std::fs::write(state.join(ADOPTED), &future).unwrap();
+        let found = table_for(Some(&state), Some(ENGINE), &Table::new(), NOW, Some((0, 6, 27)));
+        assert_eq!(verdict(&found, "mimg"), None);
+        std::fs::write(state.join(ADOPTED), b"{").unwrap();
+        let found = table_for(Some(&state), Some(ENGINE), &Table::new(), NOW, Some((0, 6, 27)));
+        assert_eq!(verdict(&found, "mimg"), None);
+        let _ = std::fs::remove_dir_all(&state);
+    }
 }
