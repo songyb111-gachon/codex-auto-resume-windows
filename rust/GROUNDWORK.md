@@ -6540,3 +6540,91 @@ green (the reference's engine.hookclaims).
   reverse-asked connection advserve serves), and spent_on on the test's connection (step 1's route).
 
 ### Checks: pending (proved so far on the debug advserve only: the five files run on the Rust lane alone)
+
+## Seat proxy5j2: the advanced proxy, completion part 5 - ledger's last test, hook_claim, the Korean pictures (branch `car-v0627-proxy5j2`, 2026-11-30)
+
+From `dfecf8509` (proxy5j, GREEN 115). Reference: the v0.6.26 tag's advanced tests on the bundled 3.14.10, under
+proxy4a2's lane guard. GREEN after this seat: **117 of 281** (+2: test_advanced_ledger, test_advanced_hook_claim).
+
+### Step 1: core's engine proxy asks a replaced pre-send look (`00b8a67b2`)
+
+* ledger's last test (SpendTests held_claim) sets `engine.presend_problem = lambda claim: (...)` on core's engine; on
+  the Rust lane the instance attribute shadowed only the Python proxy's method and car-engine sent anyway (the same gap
+  proxy5f2 closed for `_record_problem` on car-v0627-proxy5f, d02eee9a2 - read, not merged; this seat's lines sit
+  elsewhere in the same files so the two merge).
+* **car-engine test seam `Engine::presend_problem_replaced`** (`PresendProblem`, None in the product): dispatch's and
+  the route's send call `Engine::presend_look`, which asks it in car-engine's own `presend_problem`'s place.
+  car-harness proxy.rs sets it from each call's sync (`"presend_problem"`) and asks `engine.presend_problem` (claim,
+  forced) back; engineproxy.py `_presend_problem_replaced` says whether a function other than the engine's own bound
+  method stands on it, and calls it as the reference's dispatch does - `forced=True` only where forced - its tuple
+  back, a 2-tuple ValueError, a non-text TypeError. tests/test_rustdiff_engineproxy_presend.py (5) holds the Python side.
+
+### Step 2: engine.hookclaims forwarded (`37db78a07`)
+
+* advproxy `proxy5j2_hookclaims.py` (table row `engine.hookclaims`: claim, blocked_at, spent_on), advserve
+  `ops_proxy5j2.rs` (call `p5j2`): car-adv's `engine::hookclaims` over the test's paths (every folder and file the
+  test's Paths has, state_dir replaced as HookClaimCase replaces it) and registry (runtime.py `definitions`). The
+  default `busy` is the reference function's own `__kwdefaults__`; a busy that is not a number is None, as the
+  reference's sqlite3 TypeError is caught.
+* The claim's world asked of the test: `control.managed_policy()` as the test has it (World.managed: a patch of it
+  included; unpatched it is the reference's own read, as on the Python lane); the local clock is car-platform's Crt.
+* **car-adv test seam `hookclaims::with_replaced` (`Replaced`)**, the product installs none: a test's replacement of
+  `quiet.quiet_until` (asked per source, `p5j2_quiet`) and of the advanced ledger's `held_by_records` (`p5j2_held`) in
+  car-adv's own place. The replaced held_by_records is handed `Live`: the claim's own rusqlite connection lent by number
+  (ops_proxy5j2 `lent`, a raw pointer valid only while the ask runs, one thread), each statement of the test's
+  function run there (`live.sql`, inside the claim's BEGIN IMMEDIATE) - OwnPacedTests' recording function calls the
+  reference's held_by_records on it, whose spent_on is the forwarder again (on `Live`).
+* `spent_on(connection, ...)` on a test's own sqlite3 connection runs on proxy5j's asked route (`on_asked`, now
+  pub(crate)). Replaced-ness is read at each call by the function's module and qualname.
+
+### Step 3: the Korean pictures' reads (`a88ddb0eb`)
+
+* test_advanced_shots' five Korean advanced pictures read advanced-words/advanced-statement in English on Rust:
+  car-adv's `surfaces::locale` resolved `system` from advserve's own environment, never the test process's
+  (`read_answers` sets CODEX_AUTO_RESUME_LANG after advserve started) - a proxy world, not a port difference.
+* **car-adv test seam `surfaces::with_environ`** (the product sets none): `locale` reads the language variables the
+  caller says. advproxy `proxy5j2_locale.py` says them with every request (`l10n_environ`, one line in pipe.py:
+  CODEX_AUTO_RESUME_LANG, LC_ALL, LC_MESSAGES, LANG as the test has them now); advserve's `handle` wraps each request in
+  them (ops_proxy5j2 `with_environ_of`). Rust unit tests in surfaces.rs (2), tests/test_rustdiff_advproxy_locale.py (2).
+* Proof (scratchpad `car-v0627-proxy5j2-words.py` + `-compare.py`, both lanes as ledger.py runs a file):
+  `read_answers("advanced", variant, locale, report=False)` for base and near_limit in en and ko - 452 reads, every
+  one equal; without the seam 102 ko reads differ (M8). report=False: the report's reads are proxy5e's flow, not on
+  this base. **test_advanced_shots stays not green**: MadeTests fails on both lanes (the 16 pictures' recorded inputs
+  moved - the main session's pictures to remake), and its SeedTests need proxy5e2's report flow (car-v0627-proxy5e,
+  not on this base); no ledger row was added (proxy5e2's "pictures" row is the one the integration keeps).
+
+### Mutation checks (scratchpad `car-v0627-proxy5j2-mutate.py`: each alone, its binary rebuilt, its file run, restored)
+
+* M1 a replaced pre-send look never asked (car-engine presend_look) -> ledger NOT GREEN (held_claim)
+* M2 the test's look's answer read as None (car-harness asked_presend_problem) -> ledger NOT GREEN (held_claim)
+* M3 a replaced held_by_records never asked (hookclaims core_holds) -> hook_claim NOT GREEN (OwnPacedTests)
+* M4 a replaced quiet_until never asked (hookclaims policy) -> hook_claim NOT GREEN (CoreHoldsTests' quiet hours)
+* M5 the administrator's keys never asked (managed answers none) -> hook_claim NOT GREEN (CoreHoldsTests, both subtests)
+* M6 once a turn not held (decide blocks the turn's second id) -> hook_claim NOT GREEN (once_an_interruption_and_once_a_turn)
+* M7 spent_on counts the other capabilities (capability<>?) -> hook_claim NOT GREEN (core_s_claims_..._hold_core)
+* M8 the test's language never handed (with_environ_of hands none) -> 102 of the ko reads differ
+* 8 of 8 caught; every source restored byte for byte (git status clean), the release harness and debug advserve rebuilt.
+
+### For later seats
+
+* A test that replaces a method on core's engine proxy: give car-engine an Option seam asked at the call sites (as
+  presend_problem_replaced / record_problem_replaced), set from `_call`'s sync, asked back by name in `_asked`.
+* A test function handed one of car-adv's own connections: lend it as ops_proxy5j2 `lent` and give the test `Live`.
+* A module function that calls a patched name of core's (`quiet.quiet_until`, `control.managed_policy`): ask it only
+  where replaced (module + qualname), else let car-adv run its own rule.
+* Seams a test reaches only through the proxy (the product installs none): car-engine `presend_problem_replaced`,
+  car-adv `hookclaims::with_replaced`, `surfaces::with_environ`.
+
+### Checks (`CARGO_BUILD_JOBS=4`, `CARGO_INCREMENTAL=0`, `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0;
+                   cargo deny --locked check rc=0
+## rust            fmt --check rc=0 (after 99364a099); clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+python -X utf8 rust/tools/check_groundwork.py        rc=0
+test_rustdiff_advproxy_lane test_listing_scan test_repo_hygiene test_rustdiff_refguard
+  test_rustdiff_engineproxy_presend test_rustdiff_advproxy_locale (wait_quiet.sh)        Ran 39, OK
+privacy_scan.py on every file added                  clean
+check_rebuild.sh                                     pending
+rediff_advproxy.py --reference v0.6.26 --build       pending
+```
