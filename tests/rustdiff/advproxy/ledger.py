@@ -326,6 +326,9 @@ GREEN = {
     # ops_proxy5d2.rs, advproxy/proxy5d2_*.py)
     "test_advanced_measure.py": "proxy5d2 (the bridge's measure and measure-verdict car-adv's: the surfaces world's measuring over the runtime's given seams, asked; the live backend and session factory a test stood in for built over its stand-ins; proxy5d's wmi_escape and the probes' cli)",
     "test_advanced_measure_mauto.py": "proxy5d2 (autocheck.probe_engine car-adv's on its own scratch home, the engine asked of the test's stand-ins: official_engine, Backend._compatible, subprocess.run - car-adv test seam autocheck::stand_in; nothing started; MAUTO through measure.run as p4b2's)",
+    # Integration 15 part 2: the files the branches proved only together
+    "test_advanced_chat.py": "Integration 15 part 2 (proxy5a3's asked chat channel + proxy5d's Conversation; codex_chat's sender and delivery on the code; the lanes' Codex home beside the profile)",
+    "test_advanced_stage4_routes.py": "Integration 15 part 2 (proxy5d's Origins; proxy5a's Follower with proxy5d2's restore as `_restore`)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -358,11 +361,6 @@ RUN_WAITS = {
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
-    # proxy5a3: the asked codex_chat channel world it waited for is in this branch; codex.conversation's Conversation
-    # is proxy5d's (car-v0627-proxy5d 33a1900ea), so the file is proved where both meet
-    "test_advanced_chat.py": ("Integration", "the chat channel's world is asked (proxy5a3: the code's `channel._open`); "
-                              "codex.conversation's Conversation is forwarded on car-v0627-proxy5d (proxy5d_reads), not "
-                              "here - run it at the integration that takes both"),
     "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
                                       "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
                                       "reset family's rows"),
@@ -413,12 +411,6 @@ RUN_WAITS = {
                                                 "no stream, both lanes run the reference's (calls {})"),
     "test_advanced_shots_render.py": ("S6.2a", "the Advanced page drawn offscreen by the C# window (a GUI set, "
                                       "gui_lock.sh): the window's seat; a proxy seat runs no GUI test"),
-    # proxy5d's --run (bundled 3.14.10)
-    "test_advanced_stage4_routes.py": ("S7.2c", "--run at Integration 15: passes on both lanes (proxy5d: EventsTests' "
-                                       "Origins car-adv's); RestoreTests call headless.Follower._restore - car-adv's "
-                                       "through proxy5d2_headless.restore once proxy5a's Follower takes it "
-                                       "(`_restore = staticmethod(proxy5d2_headless.restore)`); GREEN on a scratch "
-                                       "merge of car-v0627-proxy5a and proxy5d2 (tests 6, p5d 6, p5d2 2)"),
 }
 
 # Files that reach no advanced code at all - catalogs' files read as data, core's own words - and so prove nothing of
