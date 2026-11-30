@@ -295,6 +295,14 @@ fn the_three_streams_carry_what_they_carry_and_end_when_the_child_ends_them() {
     assert_eq!(said(&printed.stdout), vec![b'o'; 1024 * 1024]);
     assert_eq!(printed.stderr, vec![b'e'; 1024 * 1024]);
 
+    // `wait` closes standard input first, as std's does: a child reading it to its end then ends.
+    let mut child = SystemStarter
+        .start_listed(&helping("echo", &[]).with_streams(Stream::Piped, Stream::Null, Stream::Null))
+        .unwrap();
+    child.stdin.as_mut().unwrap().write_all(b"x").unwrap();
+    let status = within(60, move || child.wait().unwrap());
+    assert_eq!(status.code(), Some(0));
+
     // Standard input on NUL reads its end at once.
     let child = SystemStarter
         .start_listed(&helping("echo", &[]).with_streams(
@@ -538,4 +546,43 @@ fn windows_is_handed_create_no_window_whatever_flag_is_added() {
         // CREATE_UNICODE_ENVIRONMENT, as std adds it.
         assert_eq!(handed & 0x400, 0x400, "{extra:#x}");
     }
+}
+
+#[test]
+fn a_bare_name_is_looked_for_in_the_child_s_path_first_as_std_looks() {
+    let _one = one();
+    let folder = std::env::temp_dir().join(format!("car-listed-path-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::copy(exe(), folder.join("car-listed-only-here.exe")).unwrap();
+    let mut env = environment("", &[("CAR_LISTED_CODE", "9")]);
+    env.retain(|(name, _)| !name.eq_ignore_ascii_case("PATH"));
+    env.push(("Path".into(), folder.clone().into_os_string()));
+    let mut argv = helper_argv(&[]);
+    argv[0] = "car-listed-only-here".into();
+    let child = SystemStarter
+        .start_listed(&Spawn::new(argv.clone()).with_env(env.clone()))
+        .unwrap();
+    assert_eq!(output(child).status.code(), Some(9));
+    let std_ran = within(60, move || {
+        std::process::Command::new(&argv[0])
+            .raw_arg(list2cmdline(&argv[1..]))
+            .env_clear()
+            .envs(env)
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .unwrap()
+    });
+    assert_eq!(std_ran.code(), Some(9));
+    // Without an environment of its own, the child's PATH is this process's and the name is nowhere.
+    let Err(SpawnError::Os(missing)) =
+        SystemStarter.start_listed(&Spawn::new(["car-listed-only-here"]))
+    else {
+        panic!("found without the PATH that names its folder")
+    };
+    assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
+    let _ = std::fs::remove_dir_all(&folder);
 }
