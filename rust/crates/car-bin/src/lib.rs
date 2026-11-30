@@ -91,11 +91,9 @@ fn test_double(words: &[String]) -> Option<i32> {
     if let Ok(me) = std::env::current_exe() {
         env.push((TEST_CORE_EXE.into(), me.into_os_string()));
     }
-    let spawn = Spawn::new(argv).with_env(env).with_streams(
-        Stream::Inherit,
-        Stream::Inherit,
-        Stream::Inherit,
-    );
+    let spawn = Spawn::new(argv)
+        .with_env(env)
+        .with_streams(Stream::Own, Stream::Own, Stream::Own);
     match SystemStarter.start_listed(&spawn) {
         Ok(mut child) => Some(
             child

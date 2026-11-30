@@ -9,8 +9,10 @@
 //! always ORed with `CREATE_NO_WINDOW`: a caller can add one (`CREATE_BREAKAWAY_FROM_JOB`, `DETACHED_PROCESS`) but
 //! never take it away.
 //!
-//! The command line a child sees is the argument tail `list2cmdline` writes (`crate::cmdline`), as Python's
-//! `subprocess` writes it; the program itself is quoted (always) as std quotes it, which no program of ours parses.
+//! The command line a child sees is the whole list as `list2cmdline` writes it (`crate::cmdline`), as Python's
+//! `subprocess` writes it - or, for a start that replaces a C# launcher's, the program always quoted as .NET's
+//! `Process.Start` writes it ([`Spawn::with_program_quoted`]) - and no start names its program to `CreateProcessW`:
+//! Windows finds it from the command line, as it does for `Popen` and `Process.Start` (seat spawnfix2).
 
 use std::ffi::OsString;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -28,10 +30,16 @@ pub const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
 /// Where a child's standard stream goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stream {
-    /// NUL (`subprocess.DEVNULL`).
+    /// NUL (`subprocess.DEVNULL`): one NUL opened for reading and writing per start, each stream that asks for it an
+    /// inheritable copy of that one handle (`Popen._get_devnull`, `_make_inheritable`).
     Null,
-    /// This process's own.
+    /// This process's own, as `subprocess.Popen` hands a stream it is not given (`stdin=None` beside a stream that is):
+    /// an inheritable copy of `GetStdHandle`'s handle, and where this process has none (a windowless parent), one end
+    /// of a new pipe whose other end is closed at once - the child reads its input's end at once, and cannot write.
     Inherit,
+    /// This process's own where it has one, and no handle where it has none: for a start that stands in for a script
+    /// the replaced program ran in its own process (car-legacy), whose streams were that process's own.
+    Own,
     /// A pipe the caller reads or writes.
     Piped,
 }
@@ -66,6 +74,7 @@ pub struct Spawn {
     pub stdout: Stream,
     pub stderr: Stream,
     cwd: Option<std::path::PathBuf>,
+    program_quoted: bool,
 }
 
 impl Spawn {
@@ -79,7 +88,16 @@ impl Spawn {
             stdout: Stream::Null,
             stderr: Stream::Null,
             cwd: None,
+            program_quoted: false,
         }
+    }
+
+    /// The command line .NET Framework's `Process.Start` writes (`ProcessStartInfo` with `UseShellExecute` false), for
+    /// a start that replaces a C# launcher's: the program trimmed and always in quotes (left as it is where it is quoted
+    /// already), then the argument tail; `list2cmdline` quotes it only where it must.
+    pub fn with_program_quoted(mut self) -> Self {
+        self.program_quoted = true;
+        self
     }
 
     /// Replace the child's whole environment (`env=` of `subprocess.run`).
@@ -119,9 +137,27 @@ impl Spawn {
         self.extra_flags | CREATE_NO_WINDOW
     }
 
-    /// The command line as `subprocess.list2cmdline(argv)` writes it.
+    /// The command line the child is started with: `subprocess.list2cmdline(argv)`, or, where the request asks for
+    /// .NET's form ([`Spawn::with_program_quoted`]), `"<program>"` and the `list2cmdline` of the rest.
     pub fn command_line(&self) -> String {
-        list2cmdline(&self.argv)
+        if !self.program_quoted {
+            return list2cmdline(&self.argv);
+        }
+        let Some((program, rest)) = self.argv.split_first() else {
+            return String::new();
+        };
+        // `BuildCommandLine`: `fileName.Trim()`, quoted unless it starts and ends with a quote already.
+        let program = program.trim();
+        let mut line = if program.starts_with('"') && program.ends_with('"') {
+            program.to_owned()
+        } else {
+            format!("\"{program}\"")
+        };
+        if !rest.is_empty() {
+            line.push(' ');
+            line.push_str(&list2cmdline(rest));
+        }
+        line
     }
 }
 
@@ -330,7 +366,6 @@ impl SystemStarter {
         // The one CreateProcessW of the listed starts (`create_listed`): the three NUL duplicates in
         // STARTF_USESTDHANDLES and in the handle list, nothing else inherited.
         let made = create_listed(Creation {
-            application: None,
             line: &mut line,
             flags,
             environment: block.as_deref(),
@@ -688,283 +723,27 @@ fn full_path(path: &[u16]) -> std::io::Result<Vec<u16>> {
     })
 }
 
-fn system_folder() -> std::io::Result<Vec<u16>> {
-    // SAFETY: the buffer is the call's to fill.
-    fill_wide(|buffer| unsafe {
-        windows::Win32::System::SystemInformation::GetSystemDirectoryW(Some(buffer))
-    })
-}
-
-fn windows_folder() -> std::io::Result<Vec<u16>> {
-    // SAFETY: the buffer is the call's to fill.
-    fill_wide(|buffer| unsafe {
-        windows::Win32::System::SystemInformation::GetWindowsDirectoryW(Some(buffer))
-    })
-}
-
 const SEP: u16 = b'\\' as u16;
-const ALT_SEP: u16 = b'/' as u16;
-const COLON: u16 = b':' as u16;
 const QUERY: u16 = b'?' as u16;
 const VERBATIM: [u16; 4] = [SEP, SEP, QUERY, SEP];
-const NT_PREFIX: [u16; 4] = [SEP, QUERY, QUERY, SEP];
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
-/// std's `get_long_path(path, false)`: an absolute path short of 248 units as it is, anything else made absolute
-/// (`GetFullPathNameW`) and given the verbatim prefix only where it is that long. `path` ends with its NUL.
-fn long_path(path: Vec<u16>) -> std::io::Result<Vec<u16>> {
-    const LEGACY_MAX_PATH: usize = 248;
-    const DOT: u16 = b'.' as u16;
-    if path.starts_with(&VERBATIM) || path.starts_with(&NT_PREFIX) || path == [0] {
-        return Ok(path);
+/// The command line `CreateProcessW` is handed, NUL-ended: [`Spawn::command_line`], with no application name - so
+/// Windows finds the program as it does for `Popen` and `Process.Start`: a name with no folder in the folder of this
+/// program, the current folder (unless `NoDefaultCurrentDirectoryInExePath` is set), the system folders and this
+/// process's PATH - never the child's - with `.exe` added only where the name has no extension; a path with a folder
+/// as it is (a relative one searched for as Windows searches); a `.bat`/`.cmd` run by `cmd.exe /c` as Windows runs it.
+/// A NUL in any argument is refused, as std refused it.
+fn launch_line(spawn: &Spawn) -> std::io::Result<Vec<u16>> {
+    for each in &spawn.argv {
+        no_nuls(std::ffi::OsStr::new(each))?;
     }
-    if path.len() < LEGACY_MAX_PATH {
-        match path.as_slice() {
-            [drive, COLON, 0] | [drive, COLON, SEP | ALT_SEP, ..]
-                if *drive != SEP && *drive != ALT_SEP =>
-            {
-                return Ok(path);
-            }
-            [SEP | ALT_SEP, SEP | ALT_SEP, ..] => return Ok(path),
-            _ => {}
-        }
-    }
-    let absolute = full_path(&path)?;
-    let mut made = Vec::with_capacity(absolute.len() + 9);
-    let mut rest: &[u16] = &absolute;
-    if absolute.len() + 1 >= LEGACY_MAX_PATH {
-        let unc = wide(r"\\?\UNC\");
-        let prefix: &[u16] = match absolute.as_slice() {
-            [_, COLON, SEP, ..] => &VERBATIM,
-            [SEP, SEP, DOT, SEP, ..] => {
-                rest = &absolute[4..];
-                &VERBATIM
-            }
-            [SEP, SEP, QUERY, SEP, ..] | [SEP, QUERY, QUERY, SEP, ..] => &[],
-            [SEP, SEP, ..] => {
-                rest = &absolute[2..];
-                &unc
-            }
-            _ => &[],
-        };
-        made.extend_from_slice(prefix);
-    }
-    made.extend_from_slice(rest);
-    made.push(0);
-    Ok(made)
-}
-
-/// std's `to_user_path`: a path as the NUL-ended wide string a program is started by - a short verbatim path without
-/// its prefix where that names the same file, else [`long_path`].
-fn user_path(path: &std::ffi::OsStr) -> std::io::Result<Vec<u16>> {
-    use std::os::windows::ffi::OsStrExt;
-    let mut path: Vec<u16> = path.encode_wide().collect();
-    if path.contains(&0) {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "strings passed to WinAPI cannot contain NULs",
-        ));
-    }
-    path.push(0);
-    if path.len() > 260 {
-        return Ok(path);
-    }
-    let (u, n, c) = (u16::from(b'U'), u16::from(b'N'), u16::from(b'C'));
-    match path.as_slice() {
-        [SEP, SEP, QUERY, SEP, _, COLON, SEP, ..] => {
-            let full = full_path(&path[4..])?;
-            if full == path[4..path.len() - 1] {
-                let mut plain = full;
-                plain.push(0);
-                return Ok(plain);
-            }
-            Ok(path)
-        }
-        [SEP, SEP, QUERY, SEP, first, second, third, SEP, ..]
-            if (*first, *second, *third) == (u, n, c) =>
-        {
-            path[6] = SEP;
-            let full = full_path(&path[6..])?;
-            if full == path[6..path.len() - 1] {
-                let mut plain = full;
-                plain.push(0);
-                return Ok(plain);
-            }
-            path[6] = c;
-            Ok(path)
-        }
-        _ => long_path(path),
-    }
-}
-
-/// std's `program_exists`: the path as [`user_path`] writes it, where Windows has attributes for it.
-fn program_exists(path: &std::path::Path) -> Option<Vec<u16>> {
-    use windows::Win32::Storage::FileSystem::{GetFileAttributesW, INVALID_FILE_ATTRIBUTES};
-    let path = user_path(path.as_os_str()).ok()?;
-    // SAFETY: a NUL-terminated path that lives across the call.
-    let attributes = unsafe { GetFileAttributesW(windows::core::PCWSTR(path.as_ptr())) };
-    (attributes != INVALID_FILE_ATTRIBUTES).then_some(path)
-}
-
-/// std's `resolve_exe`: the program a start names, found as std finds it - a path (with a separator) as it is, `.exe`
-/// tried first where it has none; a bare name searched for in the child's PATH (where the request gives an
-/// environment of its own), this program's folder, the system folders and this process's PATH, `.exe` added where
-/// the name has no extension. The answer ends with its NUL.
-fn resolve_program(
-    program: &std::ffi::OsStr,
-    child_paths: Option<&std::ffi::OsStr>,
-) -> std::io::Result<Vec<u16>> {
-    use std::os::windows::ffi::OsStringExt;
-    let bytes = program.as_encoded_bytes();
-    let verbatim = bytes.starts_with(br"\\?\");
-    let trailing = bytes
-        .last()
-        .is_some_and(|last| *last == b'\\' || (!verbatim && *last == b'/'));
-    if bytes.is_empty() || trailing {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "program path has no file name",
-        ));
-    }
-    let has_exe_suffix = bytes.len() >= 4 && bytes[bytes.len() - 4..].eq_ignore_ascii_case(b".exe");
-    if bytes.iter().any(|byte| *byte == b'\\' || *byte == b'/') {
-        if has_exe_suffix {
-            return user_path(program);
-        }
-        let mut with_exe = program.to_os_string();
-        with_exe.push(".exe");
-        if let Some(found) = program_exists(std::path::Path::new(&with_exe)) {
-            return Ok(found);
-        }
-        let mut path = std::path::PathBuf::from(with_exe);
-        path.set_extension("");
-        return user_path(path.as_os_str());
-    }
-    no_nuls(program)?;
-    let has_extension = bytes.contains(&b'.');
-    let exists = |mut folder: std::path::PathBuf| {
-        folder.push(program);
-        if !has_extension {
-            folder.set_extension("exe");
-        }
-        program_exists(&folder)
-    };
-    let usable = |paths: &std::ffi::OsStr| {
-        std::env::split_paths(paths)
-            .filter(|path| !path.as_os_str().is_empty())
-            .collect::<Vec<_>>()
-    };
-    // 1. The child's PATH.
-    if let Some(paths) = child_paths {
-        for folder in usable(paths) {
-            if let Some(found) = exists(folder) {
-                return Ok(found);
-            }
-        }
-    }
-    // 2. This program's folder.
-    if let Ok(mut own) = std::env::current_exe() {
-        own.pop();
-        if let Some(found) = exists(own) {
-            return Ok(found);
-        }
-    }
-    // 3, 4. The system folders.
-    for folder in [system_folder(), windows_folder()].into_iter().flatten() {
-        if let Some(found) = exists(std::ffi::OsString::from_wide(&folder).into()) {
-            return Ok(found);
-        }
-    }
-    // 5. This process's PATH.
-    if let Some(paths) = std::env::var_os("PATH") {
-        for folder in usable(&paths) {
-            if let Some(found) = exists(folder) {
-                return Ok(found);
-            }
-        }
-    }
-    Err(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        "program not found",
-    ))
-}
-
-/// Whether a NUL-ended wide path ends in `.bat` or `.cmd` (any case), as std asks before it hands a script to
-/// cmd.exe.
-fn is_script(program: &[u16]) -> std::io::Result<bool> {
-    let bare = &program[..program.len().saturating_sub(1)];
-    let named = if bare.starts_with(&VERBATIM) || bare.starts_with(&NT_PREFIX) {
-        bare.to_vec()
-    } else {
-        full_path(program)?
-    };
-    let Some(tail) = named.len().checked_sub(4).map(|start| &named[start..]) else {
-        return Ok(false);
-    };
-    let lower: Vec<u16> = tail
-        .iter()
-        .map(|unit| {
-            if (u16::from(b'A')..=u16::from(b'Z')).contains(unit) {
-                unit + 32
-            } else {
-                *unit
-            }
-        })
-        .collect();
-    Ok(lower == wide(".bat") || lower == wide(".cmd"))
-}
-
-/// The application name and command line std hands `CreateProcessW` for `argv`: the program as [`resolve_program`]
-/// finds it, and `"argv[0]"` then the argument tail `list2cmdline` writes (one raw argument, as the start always
-/// passed it); for a `.bat`/`.cmd` script, cmd.exe and `cmd.exe /e:ON /v:OFF /d /c ""script" tail"`. Both end with
-/// their NUL.
-fn program_and_line(
-    argv: &[String],
-    child_paths: Option<&std::ffi::OsStr>,
-) -> std::io::Result<(Vec<u16>, Vec<u16>)> {
-    const QUOTE: u16 = b'"' as u16;
-    let (program, rest) = argv
-        .split_first()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no program"))?;
-    let resolved = resolve_program(std::ffi::OsStr::new(program), child_paths)?;
-    let tail = (!rest.is_empty()).then(|| list2cmdline(rest));
-    if is_script(&resolved)? {
-        let mut cmd = system_folder()?;
-        cmd.extend(wide("\\cmd.exe"));
-        cmd.push(0);
-        let script = &resolved[..resolved.len() - 1];
-        if script.contains(&QUOTE) || script.last() == Some(&SEP) {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "Windows file names may not contain `\"` or end with `\\`",
-            ));
-        }
-        let mut line = wide("cmd.exe /e:ON /v:OFF /d /c \"\"");
-        line.extend_from_slice(script);
-        line.push(QUOTE);
-        if let Some(tail) = &tail {
-            no_nuls(std::ffi::OsStr::new(tail))?;
-            line.push(u16::from(b' '));
-            line.extend(wide(tail));
-        }
-        line.push(QUOTE);
-        line.push(0);
-        return Ok((cmd, line));
-    }
-    no_nuls(std::ffi::OsStr::new(program))?;
-    let mut line = vec![QUOTE];
-    line.extend(wide(program));
-    line.push(QUOTE);
-    if let Some(tail) = &tail {
-        no_nuls(std::ffi::OsStr::new(tail))?;
-        line.push(u16::from(b' '));
-        line.extend(wide(tail));
-    }
+    let mut line = wide(&spawn.command_line());
     line.push(0);
-    Ok((resolved, line))
+    Ok(line)
 }
 
 /// std's `make_dirp`: the working folder as a NUL-ended wide string, a verbatim prefix taken off where the folder is
@@ -1080,70 +859,45 @@ fn stream_pipe(
     }
 }
 
-/// NUL opened for a child's stream as std opens it: for reading (standard input) or writing (the others), shared,
-/// inheritable.
-fn stream_null(input: bool) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+/// NUL as `Popen._get_devnull` opens it, once for the whole start (`os.open(os.devnull, os.O_RDWR)`): for reading and
+/// writing, shared for both, not inheritable - each stream that asks for NUL is handed an inheritable copy of it
+/// (`inheritable_copy`), so the child's NUL streams are one open NUL, as `Popen`'s are.
+fn open_nul() -> std::io::Result<std::os::windows::io::OwnedHandle> {
     use std::os::windows::io::{FromRawHandle, OwnedHandle};
     use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
-    use windows::Win32::Security::SECURITY_ATTRIBUTES;
     use windows::Win32::Storage::FileSystem::{
-        CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-        FILE_SHARE_WRITE, OPEN_EXISTING,
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
     };
-    let inheritable = SECURITY_ATTRIBUTES {
-        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
-        lpSecurityDescriptor: std::ptr::null_mut(),
-        bInheritHandle: true.into(),
-    };
-    let access = if input {
-        GENERIC_READ.0
-    } else {
-        GENERIC_WRITE.0
-    };
-    // SAFETY: a NUL-terminated name and attributes that live across the call; the handle is owned below.
+    // SAFETY: a NUL-terminated name; no attributes (not inheritable); the handle is owned below.
     let nul = unsafe {
         CreateFileW(
-            windows::core::w!(r"\\.\NUL"),
-            access,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            Some(&inheritable),
+            windows::core::w!("nul"),
+            GENERIC_READ.0 | GENERIC_WRITE.0,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            None,
             OPEN_EXISTING,
-            FILE_FLAGS_AND_ATTRIBUTES(0),
+            FILE_ATTRIBUTE_NORMAL,
             None,
         )
     }
-    .map_err(|error| {
-        let refused = os_refusal(&error);
-        std::io::Error::new(
-            refused.kind(),
-            format!("failed to open NUL device for a child's stream: {refused}"),
-        )
-    })?;
+    .map_err(|error| os_refusal(&error))?;
     // SAFETY: the handle CreateFileW just opened, owned once.
     Ok(unsafe { OwnedHandle::from_raw_handle(nul.0) })
 }
 
-/// This process's own standard stream handed to a child as std hands it: an inheritable duplicate, or no handle
-/// where this process has none.
-fn stream_inherited(
-    which: windows::Win32::System::Console::STD_HANDLE,
-) -> std::io::Result<Option<std::os::windows::io::OwnedHandle>> {
+/// `Popen._make_inheritable`: an inheritable copy of a handle this process holds, with the same access.
+fn inheritable_copy(
+    handle: windows::Win32::Foundation::HANDLE,
+) -> std::io::Result<std::os::windows::io::OwnedHandle> {
     use std::os::windows::io::{FromRawHandle, OwnedHandle};
     use windows::Win32::Foundation::{DUPLICATE_SAME_ACCESS, DuplicateHandle, HANDLE};
     use windows::Win32::System::Threading::GetCurrentProcess;
-    // SAFETY: GetStdHandle only reads this process's standard handle.
-    let Ok(own) = (unsafe { windows::Win32::System::Console::GetStdHandle(which) }) else {
-        return Ok(None);
-    };
-    if own.0.is_null() {
-        return Ok(None);
-    }
     let mut copy = HANDLE::default();
-    // SAFETY: this process's own handle duplicated into this process; the copy is owned below.
+    // SAFETY: a handle of this process duplicated into this process; the copy is owned below.
     unsafe {
         DuplicateHandle(
             GetCurrentProcess(),
-            own,
+            handle,
             GetCurrentProcess(),
             &mut copy,
             0,
@@ -1153,7 +907,52 @@ fn stream_inherited(
     }
     .map_err(|error| os_refusal(&error))?;
     // SAFETY: the duplicate just made, owned once.
-    Ok(Some(unsafe { OwnedHandle::from_raw_handle(copy.0) }))
+    Ok(unsafe { OwnedHandle::from_raw_handle(copy.0) })
+}
+
+/// This process's own standard handle (`GetStdHandle`), or None where it has none (NULL; `INVALID_HANDLE_VALUE` reads
+/// the same here - see GROUNDWORK "Seat spawnfix2").
+fn own_standard(
+    which: windows::Win32::System::Console::STD_HANDLE,
+) -> Option<windows::Win32::Foundation::HANDLE> {
+    // SAFETY: GetStdHandle only reads this process's standard handle.
+    let own = unsafe { windows::Win32::System::Console::GetStdHandle(which) }.ok()?;
+    (!own.0.is_null()).then_some(own)
+}
+
+/// [`Stream::Own`]: this process's own standard stream as an inheritable copy, or no handle where it has none.
+fn stream_own(
+    which: windows::Win32::System::Console::STD_HANDLE,
+) -> std::io::Result<Option<std::os::windows::io::OwnedHandle>> {
+    own_standard(which).map(inheritable_copy).transpose()
+}
+
+/// [`Stream::Inherit`], as `Popen._get_handles` hands a stream it is not given: this process's own as an inheritable
+/// copy; where it has none, `CreatePipe(None, 0)`, its other end closed at once and the child's end (the read end
+/// for standard input, the write end otherwise) handed as an inheritable copy.
+fn stream_inherited(
+    which: windows::Win32::System::Console::STD_HANDLE,
+    input: bool,
+) -> std::io::Result<std::os::windows::io::OwnedHandle> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows::Win32::Foundation::HANDLE;
+    if let Some(own) = own_standard(which) {
+        return inheritable_copy(own);
+    }
+    let (mut read, mut write) = (HANDLE::default(), HANDLE::default());
+    // SAFETY: both ends are written by the call and owned below, each closed once.
+    unsafe { windows::Win32::System::Pipes::CreatePipe(&mut read, &mut write, None, 0) }
+        .map_err(|error| os_refusal(&error))?;
+    // SAFETY: the two ends CreatePipe just made, each owned once.
+    let (read, write) = unsafe {
+        (
+            OwnedHandle::from_raw_handle(read.0),
+            OwnedHandle::from_raw_handle(write.0),
+        )
+    };
+    let (kept, closed) = if input { (read, write) } else { (write, read) };
+    drop(closed);
+    inheritable_copy(HANDLE(kept.as_raw_handle()))
 }
 
 /// `Popen._filter_handle_list`: no empty slot, no handle twice, and no console pseudo-handle (its low two bits set
@@ -1177,11 +976,10 @@ fn listed_handles(
     listed
 }
 
-/// One `CreateProcessW`: with `listed` an attribute list holding `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of exactly those
+/// One `CreateProcessW`, with no application name (the command line names the program): with `listed` an attribute list holding `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of exactly those
 /// handles and `bInheritHandles` TRUE; with `listed` empty no list and `bInheritHandles` FALSE, as `Popen` with
 /// close_fds=True starts a child it hands no stream. `streams` go to STARTF_USESTDHANDLES where any is set.
 struct Creation<'a> {
-    application: Option<&'a [u16]>,
     line: &'a mut [u16],
     flags: u32,
     environment: Option<&'a [u16]>,
@@ -1201,7 +999,6 @@ fn create_listed(
     };
     use windows::core::{PCWSTR, PWSTR};
     let Creation {
-        application,
         line,
         mut flags,
         environment,
@@ -1262,7 +1059,7 @@ fn create_listed(
     // says so and its leading STARTUPINFOW otherwise (its cb says which); `started` is written by the call.
     let made = unsafe {
         CreateProcessW(
-            application.map_or(PCWSTR::null(), |name| PCWSTR(name.as_ptr())),
+            PCWSTR::null(),
             Some(PWSTR(line.as_mut_ptr())),
             None,
             None,
@@ -1290,14 +1087,16 @@ impl SystemStarter {
     }
 
     /// Start `spawn` and hand back its [`Child`]: `subprocess.Popen(argv, ..., close_fds=True)` with its streams
-    /// (NUL, this process's own, or a pipe the caller reads or writes), started as std's `Command` starts it (the
-    /// program found as std finds it, `"argv[0]"` then the `list2cmdline` tail, the request's environment block,
-    /// working folder and flags - always with `CREATE_NO_WINDOW`, and `CREATE_UNICODE_ENVIRONMENT` as std adds it),
-    /// with the reference's one difference: `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names the child's stream handles and
-    /// nothing else, so no other inheritable handle of this process reaches it (with no stream handed at all,
-    /// nothing is inherited). The child's ends are closed here once it is started, so ours sees a stream's end when
-    /// the child closes its. Where the real-engine guard is on (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`),
-    /// this PC's Codex engine or app is refused as a program that is not there.
+    /// (NUL, this process's own, or a pipe the caller reads or writes): `CreateProcessW` with no application name and
+    /// [`Spawn::command_line`] (Windows finds the program, as for `Popen` - see `launch_line`), the request's
+    /// environment block, working folder and flags (always with `CREATE_NO_WINDOW` and `CREATE_UNICODE_ENVIRONMENT`),
+    /// and `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` naming the child's stream handles and nothing else, so no other
+    /// inheritable handle of this process reaches it (with no stream handed at all, nothing is inherited). NUL is
+    /// opened once for every stream that asks for it; a stream of this process's own that it does not have is a pipe
+    /// whose other end is closed ([`Stream::Inherit`]) or none ([`Stream::Own`]). The child's ends are closed here
+    /// once it is started, so ours sees a stream's end when the child closes its. Where the real-engine guard is on
+    /// (`test`, this crate's tests or `CAR_NO_REAL_ENGINE`), this PC's Codex engine or app is refused as a program that
+    /// is not there.
     pub fn start_listed_guarded(&self, spawn: &Spawn, test: bool) -> Result<Child, SpawnError> {
         use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
         use windows::Win32::Foundation::HANDLE;
@@ -1315,16 +1114,7 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
-        // The child's PATH is searched first only where the request gives an environment of its own (std's
-        // `env_clear` marks the PATH changed); the name is found whatever its case, the last of it kept.
-        let child_paths = spawn.env.as_ref().and_then(|env| {
-            env.iter()
-                .rev()
-                .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
-                .map(|(_, value)| value.clone())
-        });
-        let (application, mut line) =
-            program_and_line(&spawn.argv, child_paths.as_deref()).map_err(SpawnError::Os)?;
+        let mut line = launch_line(spawn).map_err(SpawnError::Os)?;
         let block = match &spawn.env {
             Some(env) => {
                 for (name, value) in env {
@@ -1342,20 +1132,28 @@ impl SystemStarter {
             .transpose()
             .map_err(SpawnError::Os)?;
         // The three streams: the child's end of each (kept here until the start, then closed) and ours of a pipe.
+        let streams_asked = [spawn.stdin, spawn.stdout, spawn.stderr];
+        let nul = if streams_asked.contains(&Stream::Null) {
+            Some(open_nul().map_err(SpawnError::Os)?)
+        } else {
+            None
+        };
         let mut theirs: Vec<Option<OwnedHandle>> = Vec::with_capacity(3);
         let mut ours: [Option<OwnedHandle>; 3] = [None, None, None];
-        for (slot, (stream, which)) in [
-            (spawn.stdin, STD_INPUT_HANDLE),
-            (spawn.stdout, STD_OUTPUT_HANDLE),
-            (spawn.stderr, STD_ERROR_HANDLE),
-        ]
-        .into_iter()
-        .enumerate()
+        for (slot, (stream, which)) in streams_asked
+            .into_iter()
+            .zip([STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE])
+            .enumerate()
         {
             let input = slot == 0;
             let made = match stream {
-                Stream::Null => stream_null(input).map(Some),
-                Stream::Inherit => stream_inherited(which),
+                // `nul` is open wherever a stream asks for it.
+                Stream::Null => nul
+                    .as_ref()
+                    .map(|nul| inheritable_copy(HANDLE(nul.as_raw_handle())))
+                    .transpose(),
+                Stream::Inherit => stream_inherited(which, input).map(Some),
+                Stream::Own => stream_own(which),
                 Stream::Piped => stream_pipe(!input).map(|(mine, child)| {
                     ours[slot] = Some(mine);
                     Some(child)
@@ -1363,6 +1161,8 @@ impl SystemStarter {
             };
             theirs.push(made.map_err(SpawnError::Os)?);
         }
+        // `Popen` closes its own NUL once the copies are made (the copies are the child's).
+        drop(nul);
         let streams: [HANDLE; 3] = std::array::from_fn(|slot| {
             theirs[slot]
                 .as_ref()
@@ -1374,7 +1174,6 @@ impl SystemStarter {
         let flags = spawn.flags();
         LAST_FLAGS.store(flags, Ordering::SeqCst);
         let made = create_listed(Creation {
-            application: Some(&application),
             line: &mut line,
             flags: flags | CREATE_UNICODE_ENVIRONMENT.0,
             environment: block.as_deref(),

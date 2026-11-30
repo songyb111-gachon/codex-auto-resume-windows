@@ -1,12 +1,13 @@
 //! The listed start hands its child only its three stream handles, as v0.6.26's `subprocess.Popen(..., close_fds=True)`
-//! does (seat spawnfix, AUDIT-v0628 :419), and is otherwise std's `Command`: the same program, command line,
-//! environment, working folder, streams and refusals.
+//! does (seat spawnfix, AUDIT-v0628 :419), and starts it as `Popen` starts it (seat spawnfix2): no application name, so
+//! Windows finds the program from the `list2cmdline` command line (or .NET's quoted one), one NUL for every stream on
+//! NUL, and a stream of this process's own that it does not have handed as a pipe whose other end is closed.
 //!
 //! A test binary of its own: the proof makes an inheritable event, and a std `Command` start on another thread at that
 //! moment would inherit it too, so the tests here run one at a time (`ONE`). The child is this binary again in its
-//! `helper` role (an ignored test run by name, its role in `CAR_LISTED_HELPER`); what it says on standard output comes
-//! after `MARK` (libtest says a line of its own first). Every wait has a time limit, so a stream that never ends fails
-//! the test instead of holding it.
+//! `helper` role (an ignored test run by name, its role in `CAR_LISTED_HELPER` or a `car-role=` argument); what it says
+//! on standard output comes after `MARK` (libtest says a line of its own first). Every wait has a time limit, so a
+//! stream that never ends fails the test instead of holding it.
 
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -33,13 +34,87 @@ fn one() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// The child: one role, chosen by `CAR_LISTED_HELPER`.
+/// A `name=value` argument this run was given after the test's own words.
+fn argument(name: &str) -> Option<String> {
+    let prefix = format!("{name}=");
+    std::env::args().find_map(|each| each.strip_prefix(&prefix).map(str::to_owned))
+}
+
+/// The child: one role, chosen by `CAR_LISTED_HELPER` or a `car-role=` argument.
 #[test]
 #[ignore = "the child the proofs start, never a test of its own"]
 fn helper() {
-    let Ok(role) = std::env::var(ROLE) else {
+    let Some(role) = argument("car-role").or_else(|| std::env::var(ROLE).ok()) else {
         return;
     };
+    // The roles that answer in a file (their standard output may be none, or a pipe nobody reads).
+    match role.as_str() {
+        "stdkind" => {
+            let to = argument("car-to").unwrap();
+            std::fs::write(to, standard_kinds()).unwrap();
+            std::process::exit(0);
+        }
+        "parentless" => {
+            // Started with no standard handle at all: start `stdkind` with the streams the test names, and wait.
+            let to = argument("car-to").unwrap();
+            let streams: Vec<Stream> = argument("car-streams")
+                .unwrap()
+                .split(',')
+                .map(|each| match each {
+                    "inherit" => Stream::Inherit,
+                    "own" => Stream::Own,
+                    "null" => Stream::Null,
+                    _ => Stream::Piped,
+                })
+                .collect();
+            let argv = helper_argv(&["car-role=stdkind", &format!("car-to={to}")]);
+            let said = match SystemStarter
+                .start_listed(&Spawn::new(argv).with_streams(streams[0], streams[1], streams[2]))
+            {
+                Ok(mut child) => {
+                    drop(child.stdin.take());
+                    let _ = child.wait_timeout(Duration::from_secs(60));
+                    let _ = child.kill();
+                    None
+                }
+                Err(error) => Some(format!("error={error}")),
+            };
+            if let Some(said) = said {
+                std::fs::write(to, said).unwrap();
+            }
+            std::process::exit(0);
+        }
+        "pick" => {
+            // Start the program `CAR_LISTED_PICK` names in its `where` role (its own environment, or one whose PATH is
+            // `CAR_LISTED_PICK_PATH`): which file ran, or Windows' refusal.
+            let pick = std::env::var("CAR_LISTED_PICK").unwrap();
+            let mut argv = helper_argv(&["car-role=where"]);
+            argv[0] = pick;
+            let mut spawn =
+                Spawn::new(argv).with_streams(Stream::Null, Stream::Piped, Stream::Null);
+            if let Ok(path) = std::env::var("CAR_LISTED_PICK_PATH") {
+                let mut env: Vec<(OsString, OsString)> = std::env::vars_os()
+                    .filter(|(name, _)| !name.eq_ignore_ascii_case("PATH"))
+                    .collect();
+                env.push(("PATH".into(), path.into()));
+                spawn = spawn.with_env(env);
+            }
+            let answer = match SystemStarter.start_listed(&spawn) {
+                Ok(child) => {
+                    let printed = output(child);
+                    String::from_utf8(said(&printed.stdout)).unwrap()
+                }
+                Err(SpawnError::Os(error)) => format!("error={:?}", error.raw_os_error()),
+                Err(error) => format!("error={error}"),
+            };
+            let mut out = std::io::stdout().lock();
+            out.write_all(MARK.as_bytes()).unwrap();
+            out.write_all(answer.as_bytes()).unwrap();
+            out.flush().unwrap();
+            std::process::exit(0);
+        }
+        _ => {}
+    }
     let mut out = std::io::stdout().lock();
     out.write_all(MARK.as_bytes()).unwrap();
     match role.as_str() {
@@ -89,6 +164,8 @@ fn helper() {
             writeln!(out, "cwd={}", std::env::current_dir().unwrap().display()).unwrap();
         }
         "hang" => std::thread::sleep(Duration::from_secs(60)),
+        // Which file this is.
+        "where" => write!(out, "{}", std::env::current_exe().unwrap().display()).unwrap(),
         _ => {}
     }
     out.flush().unwrap();
@@ -98,6 +175,89 @@ fn helper() {
         .and_then(|code| code.parse().ok())
         .unwrap_or(0);
     std::process::exit(code);
+}
+
+/// What this process was handed as its three standard streams, one `name=value` per line: each handle's kind (`none`,
+/// `pipe`, `console` - a console of its own, which a console program started with `CREATE_NO_WINDOW` and no handle is
+/// given - `char` for NUL, `disk`, `other`), whether two of them are one open file (`CompareObjectHandles`), what a one-byte
+/// write to standard input and to standard error does, and what a read of standard input reads (`eof` for nothing).
+fn standard_kinds() -> String {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::CompareObjectHandles;
+    use windows::Win32::Storage::FileSystem::{
+        FILE_TYPE_CHAR, FILE_TYPE_DISK, FILE_TYPE_PIPE, GetFileType, ReadFile, WriteFile,
+    };
+    let handles = [
+        HANDLE(std::io::stdin().as_raw_handle()),
+        HANDLE(std::io::stdout().as_raw_handle()),
+        HANDLE(std::io::stderr().as_raw_handle()),
+    ];
+    let mut said = String::new();
+    for (name, handle) in ["in", "out", "err"].iter().zip(handles) {
+        let kind = if handle.0.is_null() {
+            "none"
+        } else {
+            // SAFETY: only asks the type of a handle this process was handed.
+            match unsafe { GetFileType(handle) } {
+                FILE_TYPE_PIPE => "pipe",
+                FILE_TYPE_CHAR if console(handle) => "console",
+                FILE_TYPE_CHAR => "char",
+                FILE_TYPE_DISK => "disk",
+                _ => "other",
+            }
+        };
+        said.push_str(&format!("{name}={kind}\n"));
+    }
+    let same = |a: HANDLE, b: HANDLE| {
+        // SAFETY: compares two handles this process holds.
+        !a.0.is_null() && !b.0.is_null() && unsafe { CompareObjectHandles(a, b) }.as_bool()
+    };
+    said.push_str(&format!("same_in_out={}\n", same(handles[0], handles[1])));
+    said.push_str(&format!("same_out_err={}\n", same(handles[1], handles[2])));
+    let write = |handle: HANDLE| {
+        if handle.0.is_null() {
+            return "none".to_owned();
+        }
+        let mut written = 0u32;
+        // SAFETY: one byte written through a handle this process was handed.
+        match unsafe { WriteFile(handle, Some(b"x"), Some(&mut written), None) } {
+            Ok(()) => "ok".to_owned(),
+            Err(error) => format!("fail {}", win32(&error)),
+        }
+    };
+    said.push_str(&format!("write_in={}\n", write(handles[0])));
+    said.push_str(&format!("write_err={}\n", write(handles[2])));
+    let read = if handles[0].0.is_null() {
+        "none".to_owned()
+    } else if console(handles[0]) {
+        // Nobody types into a console no window shows: a read would never end.
+        "console".to_owned()
+    } else {
+        let mut buffer = [0u8; 16];
+        let mut read = 0u32;
+        // SAFETY: a read into this function's buffer through a handle this process was handed.
+        match unsafe { ReadFile(handles[0], Some(&mut buffer), Some(&mut read), None) } {
+            Ok(()) if read == 0 => "eof".to_owned(),
+            Ok(()) => format!("data {read}"),
+            // ERROR_BROKEN_PIPE: the writer's end is closed, nothing will come.
+            Err(error) if win32(&error) == 109 => "eof".to_owned(),
+            Err(error) => format!("fail {}", win32(&error)),
+        }
+    };
+    said.push_str(&format!("read_in={read}\n"));
+    said
+}
+
+/// Whether a handle is a console's (GetConsoleMode answers only for one).
+fn console(handle: HANDLE) -> bool {
+    let mut mode = windows::Win32::System::Console::CONSOLE_MODE::default();
+    // SAFETY: only asks the mode of a handle this process holds.
+    unsafe { windows::Win32::System::Console::GetConsoleMode(handle, &mut mode) }.is_ok()
+}
+
+/// A Windows error's own code.
+fn win32(error: &windows::core::Error) -> u32 {
+    (error.code().0 as u32) & 0xFFFF
 }
 
 fn exe() -> String {
@@ -344,11 +504,9 @@ fn exit_codes_waits_and_a_kill_of_a_hung_child() {
 }
 
 #[test]
-fn what_the_child_is_given_is_what_std_gives_it() {
+fn what_the_child_is_given_is_what_popen_gives_it() {
     let _one = one();
-    let folder = std::env::temp_dir().join(format!("car-listed-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = scratch("given");
     let args = [
         "plain",
         "two words",
@@ -362,119 +520,139 @@ fn what_the_child_is_given_is_what_std_gives_it() {
     let argv = helper_argv(&args);
     let value = "값 ünïcode";
 
-    let listed = SystemStarter
-        .start_listed(
-            &Spawn::new(argv.clone())
-                .with_env(environment("report", &[("CAR_LISTED_VALUE", value)]))
-                .with_cwd(&folder)
-                .with_streams(Stream::Null, Stream::Piped, Stream::Null),
-        )
-        .unwrap();
-    let listed = String::from_utf8(said(&output(listed).stdout)).unwrap();
-    assert_eq!(
-        last_started_flags(),
-        CREATE_NO_WINDOW,
-        "the flags the request asked"
-    );
-
-    let std_said = within(60, {
-        let argv = argv.clone();
-        let folder = folder.clone();
-        move || {
-            std::process::Command::new(&argv[0])
-                .raw_arg(list2cmdline(&argv[1..]))
-                .env_clear()
-                .envs(environment("report", &[("CAR_LISTED_VALUE", value)]))
-                .current_dir(&folder)
-                .creation_flags(CREATE_NO_WINDOW)
-                .stdin(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .output()
-                .unwrap()
+    for quoted in [false, true] {
+        let mut spawn = Spawn::new(argv.clone())
+            .with_env(environment("report", &[("CAR_LISTED_VALUE", value)]))
+            .with_cwd(&folder)
+            .with_streams(Stream::Null, Stream::Piped, Stream::Null);
+        if quoted {
+            spawn = spawn.with_program_quoted();
         }
-    });
-    let std_said = String::from_utf8(said(&std_said.stdout)).unwrap();
-    assert_eq!(listed, std_said);
-    assert!(listed.contains(&format!("args={args:?}")), "{listed}");
-    assert!(listed.contains(&format!("value={value}")), "{listed}");
-    assert!(
-        listed.contains(&format!(
-            "line=\"{}\" {}",
-            argv[0],
-            list2cmdline(&argv[1..])
-        )),
-        "{listed}"
+        let listed = SystemStarter.start_listed(&spawn).unwrap();
+        let listed = String::from_utf8(said(&output(listed).stdout)).unwrap();
+        assert_eq!(
+            last_started_flags(),
+            CREATE_NO_WINDOW,
+            "the flags the request asked"
+        );
+        // The arguments, the environment and the working folder as std's Command hands them.
+        let std_said = within(60, {
+            let argv = argv.clone();
+            let folder = folder.clone();
+            move || {
+                std::process::Command::new(&argv[0])
+                    .raw_arg(list2cmdline(&argv[1..]))
+                    .env_clear()
+                    .envs(environment("report", &[("CAR_LISTED_VALUE", value)]))
+                    .current_dir(&folder)
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .stdin(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .output()
+                    .unwrap()
+            }
+        });
+        let std_said = String::from_utf8(said(&std_said.stdout)).unwrap();
+        let without_line = |text: &str| {
+            text.lines()
+                .filter(|line| !line.starts_with("line="))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert_eq!(without_line(&listed), without_line(&std_said));
+        assert!(listed.contains(&format!("args={args:?}")), "{listed}");
+        assert!(listed.contains(&format!("value={value}")), "{listed}");
+        // The command line itself: `list2cmdline` of the whole list, as `Popen` writes it (the program quoted only
+        // where it must be); .NET's form quotes the program always.
+        let line = if quoted {
+            format!("\"{}\" {}", argv[0], list2cmdline(&argv[1..]))
+        } else {
+            list2cmdline(&argv)
+        };
+        assert!(
+            listed.contains(&format!("line={line}\n")),
+            "{quoted}: {listed}"
+        );
+    }
+    // .NET's form: the program trimmed, and left as it is where it is quoted already.
+    assert_eq!(
+        Spawn::new([" C:\\a b\\x.exe ", "1"])
+            .with_program_quoted()
+            .command_line(),
+        "\"C:\\a b\\x.exe\" 1"
+    );
+    assert_eq!(
+        Spawn::new(["\"C:\\x.exe\""])
+            .with_program_quoted()
+            .command_line(),
+        "\"C:\\x.exe\""
+    );
+    assert_eq!(
+        Spawn::new(["C:\\x.exe", "a b"]).command_line(),
+        "C:\\x.exe \"a b\""
     );
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
-fn a_script_and_a_bare_name_start_as_std_starts_them() {
+fn a_script_is_run_by_windows_as_popen_runs_it() {
     let _one = one();
-    let folder = std::env::temp_dir().join(format!("car-listed-script-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).unwrap();
+    let folder = scratch("script");
     let script = folder.join("say.cmd");
-    std::fs::write(&script, "@echo off\r\necho [%*]\r\nexit /b 4\r\n").unwrap();
-    for argv in [
-        vec![
-            script.to_string_lossy().into_owned(),
-            "one".into(),
-            "two words".into(),
-            "x=y,z".into(),
-        ],
-        vec![
-            "cmd".into(),
-            "/d".into(),
-            "/c".into(),
-            "echo bare& exit 3".into(),
-        ],
-        vec![
-            "cmd.exe".into(),
-            "/d".into(),
-            "/c".into(),
-            "echo dotted".into(),
-        ],
-    ] {
+    std::fs::write(&script, "@echo off\r\necho [%0] [%*]\r\nexit /b 4\r\n").unwrap();
+    let script = script.to_string_lossy().into_owned();
+    assert!(!script.contains(' '), "a folder with no space: {script}");
+    // Windows runs the script through `cmd.exe /c` with the command line as it was handed: `%0` is the script as the
+    // line names it, unquoted (std wrote `cmd.exe /e:ON /v:OFF /d /c ""script" ..."`, a quoted `%0`).
+    let listed = SystemStarter
+        .start_listed(
+            &Spawn::new([
+                script.clone(),
+                "one".into(),
+                "two words".into(),
+                "x=y,z".into(),
+            ])
+            .with_streams(Stream::Null, Stream::Piped, Stream::Piped),
+        )
+        .unwrap();
+    let listed = output(listed);
+    assert_eq!(
+        String::from_utf8_lossy(&listed.stdout),
+        format!("[{script}] [one \"two words\" x=y,z]\r\n")
+    );
+    assert_eq!(listed.status.code(), Some(4));
+    // A bare cmd, found by Windows in the system folder.
+    for program in ["cmd", "cmd.exe"] {
         let listed = SystemStarter
-            .start_listed(&Spawn::new(argv.clone()).with_streams(
-                Stream::Null,
-                Stream::Piped,
-                Stream::Piped,
-            ))
+            .start_listed(
+                &Spawn::new([program, "/d", "/c", "echo bare& exit 3"]).with_streams(
+                    Stream::Null,
+                    Stream::Piped,
+                    Stream::Piped,
+                ),
+            )
             .unwrap();
         let listed = output(listed);
-        let std_ran = within(60, {
-            let argv = argv.clone();
-            move || {
-                let mut command = std::process::Command::new(&argv[0]);
-                command.raw_arg(list2cmdline(&argv[1..]));
-                command
-                    .creation_flags(CREATE_NO_WINDOW)
-                    .stdin(std::process::Stdio::null())
-                    .output()
-                    .unwrap()
-            }
-        });
-        assert_eq!(listed.stdout, std_ran.stdout, "{argv:?}");
-        assert_eq!(listed.stderr, std_ran.stderr, "{argv:?}");
-        assert_eq!(listed.status.code(), std_ran.status.code(), "{argv:?}");
-        assert!(!listed.stdout.is_empty(), "{argv:?}");
+        assert_eq!(listed.stdout, b"bare\r\n", "{program}");
+        assert_eq!(listed.status.code(), Some(3), "{program}");
     }
     let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]
-fn what_is_refused_is_what_std_refuses() {
+fn what_is_refused_is_what_windows_refuses() {
     let _one = one();
     let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
-    let cases: Vec<(Vec<String>, Option<PathBuf>)> = vec![
-        (vec![r"C:\car-no-such-folder\a.exe".into()], None),
-        (vec![r"C:\car-no-such-folder\a".into()], None),
-        (vec!["car-no-such-program-anywhere".into()], None),
-        (vec!["car-no-such-program.cmd".into()], None),
-        (vec![r"folder\".into()], None),
-        (vec!["nul\0inside".into()], None),
+    // Measured with `subprocess.Popen` on this PC: FileNotFoundError 2, OSError 87, PermissionError 5,
+    // NotADirectoryError 267.
+    let cases: Vec<(Vec<String>, Option<PathBuf>, i32)> = vec![
+        (vec![r"C:\car-no-such-folder\a.exe".into()], None, 2),
+        (vec![r"C:\car-no-such-folder\a".into()], None, 2),
+        (vec!["car-no-such-program-anywhere".into()], None, 2),
+        (vec!["car-no-such-program.cmd".into()], None, 2),
+        (vec![r"folder\".into()], None, 2),
+        (vec!["".into()], None, 87),
+        (vec![system.clone()], None, 5),
         (
             vec![
                 format!(r"{system}\System32\cmd.exe"),
@@ -482,13 +660,10 @@ fn what_is_refused_is_what_std_refuses() {
                 "exit".into(),
             ],
             Some(PathBuf::from(r"C:\car-no-such-folder")),
-        ),
-        (
-            vec![format!(r"{system}\System32\cmd.exe"), "a\0b".into()],
-            None,
+            267,
         ),
     ];
-    for (argv, cwd) in cases {
+    for (argv, cwd, code) in cases {
         let mut spawn = Spawn::new(argv.clone());
         if let Some(cwd) = &cwd {
             spawn = spawn.with_cwd(cwd);
@@ -496,26 +671,20 @@ fn what_is_refused_is_what_std_refuses() {
         let Err(SpawnError::Os(listed)) = SystemStarter.start_listed(&spawn) else {
             panic!("{argv:?} started")
         };
-        let mut command = std::process::Command::new(&argv[0]);
-        if argv.len() > 1 {
-            command.raw_arg(list2cmdline(&argv[1..]));
-        }
-        if let Some(cwd) = &cwd {
-            command.current_dir(cwd);
-        }
-        let ours = std::process::Stdio::null;
-        let refused = command
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(ours())
-            .stdout(ours())
-            .stderr(ours())
-            .spawn()
-            .expect_err("std refuses it too");
-        assert_eq!(listed.kind(), refused.kind(), "{argv:?}");
-        assert_eq!(listed.raw_os_error(), refused.raw_os_error(), "{argv:?}");
-        assert_eq!(listed.to_string(), refused.to_string(), "{argv:?}");
+        assert_eq!(listed.raw_os_error(), Some(code), "{argv:?}");
     }
-    // An empty request, refused before anything is asked of Windows.
+    // A NUL anywhere in the list, and an empty request, refused before anything is asked of Windows.
+    for argv in [
+        vec!["nul\0inside".to_owned()],
+        vec![format!(r"{system}\System32\cmd.exe"), "a\0b".into()],
+    ] {
+        let Err(SpawnError::Os(refused)) = SystemStarter.start_listed(&Spawn::new(argv.clone()))
+        else {
+            panic!("{argv:?} started")
+        };
+        assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput, "{argv:?}");
+        assert_eq!(refused.to_string(), "nul byte found in provided data");
+    }
     let Err(SpawnError::Os(empty)) = SystemStarter.start_listed(&Spawn::new(Vec::<String>::new()))
     else {
         panic!("an empty request started")
@@ -548,41 +717,160 @@ fn windows_is_handed_create_no_window_whatever_flag_is_added() {
     }
 }
 
-#[test]
-fn a_bare_name_is_looked_for_in_the_child_s_path_first_as_std_looks() {
-    let _one = one();
-    let folder = std::env::temp_dir().join(format!("car-listed-path-{}", std::process::id()));
+/// A scratch folder of this test's own, made empty.
+fn scratch(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("car-listed-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    std::fs::copy(exe(), folder.join("car-listed-only-here.exe")).unwrap();
-    let mut env = environment("", &[("CAR_LISTED_CODE", "9")]);
-    env.retain(|(name, _)| !name.eq_ignore_ascii_case("PATH"));
-    env.push(("Path".into(), folder.clone().into_os_string()));
-    let mut argv = helper_argv(&[]);
-    argv[0] = "car-listed-only-here".into();
-    let child = SystemStarter
-        .start_listed(&Spawn::new(argv.clone()).with_env(env.clone()))
-        .unwrap();
-    assert_eq!(output(child).status.code(), Some(9));
-    let std_ran = within(60, move || {
-        std::process::Command::new(&argv[0])
-            .raw_arg(list2cmdline(&argv[1..]))
-            .env_clear()
-            .envs(env)
+    folder
+}
+
+#[test]
+fn a_program_is_found_where_windows_finds_it_for_popen() {
+    let _one = one();
+    // The layout: the parent's own folder, its working folder, a folder on its PATH, and one only the child's PATH
+    // names - each with a copy of this binary under the same name, so the copy that answers says where it was found.
+    let root = scratch("lookup");
+    let [app, cwd, path, child_path] = ["app", "cwd", "path", "childpath"].map(|name| {
+        let folder = root.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    });
+    std::fs::create_dir_all(path.join("sub")).unwrap();
+    let parent = app.join("car-listed-parent.exe");
+    for copy in [
+        parent.clone(),
+        app.join("carpick.exe"),
+        cwd.join("carpick.exe"),
+        path.join("carpick.exe"),
+        child_path.join("onlychild.exe"),
+        path.join("sub").join("rel.exe"),
+        cwd.join("noext"),
+        cwd.join("noext.exe"),
+    ] {
+        std::fs::copy(exe(), copy).unwrap();
+    }
+    let system = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    let ask = |pick: &str, no_current: bool, child: Option<&PathBuf>| -> String {
+        let mut command = std::process::Command::new(&parent);
+        command
+            .args(["--ignored", "--exact", "helper", "--quiet", "car-role=pick"])
+            .env("CAR_LISTED_PICK", pick)
+            .env(
+                "PATH",
+                format!(r"{};{system}\System32;{system}", path.display()),
+            )
+            .env_remove("NoDefaultCurrentDirectoryInExePath")
+            .env_remove(ROLE)
+            .current_dir(&cwd)
             .creation_flags(CREATE_NO_WINDOW)
             .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status()
-            .unwrap()
-    });
-    assert_eq!(std_ran.code(), Some(9));
-    // Without an environment of its own, the child's PATH is this process's and the name is nowhere.
-    let Err(SpawnError::Os(missing)) =
-        SystemStarter.start_listed(&Spawn::new(["car-listed-only-here"]))
-    else {
-        panic!("found without the PATH that names its folder")
+            .stderr(std::process::Stdio::null());
+        if no_current {
+            command.env("NoDefaultCurrentDirectoryInExePath", "1");
+        }
+        if let Some(child) = child {
+            command.env("CAR_LISTED_PICK_PATH", child);
+        }
+        let printed = within(120, move || command.output().unwrap());
+        String::from_utf8(said(&printed.stdout)).unwrap()
     };
-    assert_eq!(missing.kind(), std::io::ErrorKind::NotFound);
+    let at = |folder: &PathBuf, name: &str| folder.join(name).display().to_string();
+    // A bare name: the parent's own folder first, then its working folder, then its PATH.
+    assert_eq!(ask("carpick", false, None), at(&app, "carpick.exe"));
+    std::fs::remove_file(app.join("carpick.exe")).unwrap();
+    assert_eq!(ask("carpick", false, None), at(&cwd, "carpick.exe"));
+    // ... the working folder not where NoDefaultCurrentDirectoryInExePath is set.
+    assert_eq!(ask("carpick", true, None), at(&path, "carpick.exe"));
+    // Never the child's own PATH.
+    assert_eq!(ask("onlychild", false, Some(&child_path)), "error=Some(2)");
+    // A relative path with a folder is looked for along the same search.
+    assert_eq!(
+        ask(r"sub\rel.exe", false, None),
+        at(&path.join("sub"), "rel.exe")
+    );
+    // A full path with no extension is that file, even with a `.exe` of the same name beside it.
+    assert_eq!(ask(&at(&cwd, "noext"), false, None), at(&cwd, "noext"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// The standard streams a `stdkind` child reports, started by the listed start with `streams`.
+fn kinds_of(streams: [Stream; 3]) -> String {
+    let folder = scratch("kinds");
+    let to = folder.join("said.txt");
+    let child = SystemStarter
+        .start_listed(
+            &Spawn::new(helper_argv(&[
+                "car-role=stdkind",
+                &format!("car-to={}", to.display()),
+            ]))
+            .with_streams(streams[0], streams[1], streams[2]),
+        )
+        .unwrap();
+    let _ = output(child);
+    let said = std::fs::read_to_string(&to).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    said
+}
+
+#[test]
+fn the_streams_on_nul_are_one_nul_open_for_reading_and_writing() {
+    let _one = one();
+    let said = kinds_of([Stream::Null; 3]);
+    assert!(said.contains("in=char\nout=char\nerr=char\n"), "{said}");
+    assert!(
+        said.contains("same_in_out=true\nsame_out_err=true\n"),
+        "{said}"
+    );
+    assert!(said.contains("write_in=ok\nwrite_err=ok\n"), "{said}");
+    assert!(said.contains("read_in=eof\n"), "{said}");
+    // Two on NUL and one piped: the two are still one.
+    let said = kinds_of([Stream::Null, Stream::Piped, Stream::Null]);
+    assert!(said.contains("in=char\nout=pipe\nerr=char\n"), "{said}");
+    assert!(said.contains("write_in=ok\nwrite_err=ok\n"), "{said}");
+}
+
+#[test]
+fn a_parent_with_no_standard_handle_hands_popen_s_closed_pipe_or_none() {
+    let _one = one();
+    let folder = scratch("parentless");
+    let ask = |streams: &str| -> String {
+        let to = folder.join(format!("{}.txt", streams.replace(',', "-")));
+        // The parent: this binary started detached (no console) with no standard handle at all.
+        let started = SystemStarter
+            .start_inheriting_nothing(
+                &Spawn::new(helper_argv(&[
+                    "car-role=parentless",
+                    &format!("car-streams={streams}"),
+                    &format!("car-to={}", to.display()),
+                ]))
+                .with_flags(car_platform::spawn::DETACHED_PROCESS),
+                false,
+            )
+            .unwrap();
+        assert!(started > 0);
+        let deadline = std::time::Instant::now() + Duration::from_secs(120);
+        loop {
+            if let Ok(said) = std::fs::read_to_string(&to)
+                && (said.contains("read_in=") || said.starts_with("error="))
+            {
+                return said;
+            }
+            assert!(std::time::Instant::now() < deadline, "{streams}: no answer");
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    };
+    // Popen's: standard input a pipe at its end, standard error a pipe nobody reads (a write fails, ERROR_NO_DATA).
+    let said = ask("inherit,piped,inherit");
+    assert!(said.contains("in=pipe\nout=pipe\nerr=pipe\n"), "{said}");
+    assert!(said.contains("write_err=fail 232\n"), "{said}");
+    assert!(said.contains("read_in=eof\n"), "{said}");
+    // car-legacy's: no handle where the parent has none - so the child, a console program given CREATE_NO_WINDOW, reads
+    // and writes the console of its own that has no window (where Popen's would have read its input's end).
+    let said = ask("own,piped,own");
+    assert!(
+        said.contains("in=console\nout=pipe\nerr=console\n"),
+        "{said}"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }

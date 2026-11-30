@@ -139,7 +139,9 @@ pub fn run() -> i32 {
         ));
         return 1;
     }
+    // gui/McpLauncher.cs's `Process.Start`: the program in quotes, as .NET writes it.
     let spawn = Spawn::new(arguments(&home))
+        .with_program_quoted()
         .with_flags(CREATE_NO_WINDOW)
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(&home);
