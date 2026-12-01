@@ -9825,3 +9825,45 @@ check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the s
 | 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
 | 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
 | 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
+
+## Seat fix72: issue #72, window_anchor refused "state" after any recovery claim (branch `car-v0627-fix72`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
+
+A BETA seat (merged after the v0.6.27-alpha; the owner, DECISIONS.md "#72 and the first beta's scope": no Python hotfix, the fix
+ships in the v0.6.27 beta). Re-diff: `python -X utf8 tests/rustdiff/rediff_fix72.py --reference v0.6.26`.
+
+### The cause (v0.6.26, carried by the port)
+
+Core's claim asks the plug's ledger on core's own connection (store/ledger.py `_ledger_holds`, car-store `ledger_holds`), and
+the ledger ATTACHes advanced.sqlite there "once per connection" (advanced ledger.py `ClaimLedger.claim`/`record` ->
+state/session.py `AdvancedState.attach`; car-adv `ledger.rs` -> `state/session.rs` `attach`). It stays attached for the rest of
+the process, so every `BEGIN IMMEDIATE` core takes on that connection reserves advanced.sqlite too. P8's errand makes its one
+irrevocable request inside core's errand guard (store/plugclaims.py `errand_guard`; car-store `Store::errand_guard`), one such
+transaction. window_anchor's start stamps `anchor_started_at` INSIDE it (anchor.py `_start` :648-659; anchor.rs `start`
+:1990-2003) on AdvancedState's OWN connection, which waits out its 10 s busy time on the reservation its own thread holds:
+"database is locked" -> StateError -> `_stamp` None -> refused `state`, held open and retried every 5 minutes, skipped
+`anchor.skip_state` at the span's end - from the first claim until the watcher restarts. Reproduced end to end on both sides
+(advtime's `an` with core's real errand guard: the reference, and car-adv before the fix, both log "could not start the window
+now (state); trying again every 5 minutes" after a 10.5 s wait).
+
+### Every site of the class (a write on advanced.sqlite through a connection other than core's, made inside a transaction of
+core's on the connection advanced.sqlite is attached to)
+
+Core's transactions that run plug code inside them: the errand guard, the launch guard (`submission_guard`), the record guard,
+and the claims (`reserve_detailed`, `reserve_record`). Reference lines are the v0.6.26 tag's; Rust lines this branch's base.
+
+| # | where (reference / Rust) | what runs inside core's transaction | reachable |
+|---|---|---|---|
+| 1 | anchor.py `_start` :648-659 / anchor.rs `start` :1990-2003 | `_stamp(ANCHOR_STARTED_AT)` (:653 / :1995), and `_unstamp` when the request cannot start (:658 / :1999): AdvancedState's own connection | YES - #72 |
+| 2 | usagestop.py `_carry` :447-457 (`launch`) / usagestop.rs `Launch::enter` :113-123, entered from :818 | `resets.carry_message` (state/resets.py :411-432 / resets.rs :800-842): the record in flight and the rule launching, AdvancedState's own connection | YES - after any claim the reset message carried by the forced stop's own turn (v0.6.26) is never launched: the gate answers no, the message waits again |
+| 3 | anchor.py `_again` :719-721 / anchor.rs `again` :2077-2082 | the plain request started; no state write | no |
+| 4 | credits.py `_ask` :286-289 / credits.rs :624-631 | `submit(CONSUME)` on the session; the spend is written before and after, outside | no |
+| 5 | fallback.py :163-167 / fallback.rs :307-318 | `thread/settings/update` on the session | no |
+| 6 | opentarget.py :215-216 / opentarget.rs :363 | the link opened; `add_open` before and `settle_open` after, outside | no |
+| 7 | usagestop.py `stop_all` :213 and `after_reset` :380 (ipc.py `_request` :336) / usagestop.rs :417, :715 | the stop's or start's one pipe write | no |
+| 8 | steer.py :181 (ipc.py :336) / product/worlds.rs :407 | the steer's pipe write | no |
+| 9 | core's `errand_held` (engine/options.py :254 / car-engine options.rs :365), asked inside the errand guard | core's own reads | no |
+| 10 | submission_guard (store/claims.py :64): headless.py :344, goal.py `_opened` :324-331, markerfree.py :159-166; core's routes.py :161 | the guard's answer read; a session opened and its first request written - no state write. In Rust (car-engine plugrecords.rs :98 `guarded_send`, dispatch.rs :95, routes.rs :239/:271) the guard is entered with `Value::Bool` and the channel or route runs after it is let go | no |
+| 11 | record_guard (store/plugclaims.py :69 / car-store plugclaims.rs :124) | the ledger's `record` with phase "launch" writes the launch through core's connection, on the attached schema - the transaction's own; the channel sends nothing to the state | no (core's own connection) |
+| 12 | the claims (`reserve_detailed` -> `ClaimLedger.claim`, `reserve_record` -> `record`) | every read and write through core's connection; `attach` opens AdvancedState's own connection only while it is not open (`_open`), which is before the first attach (the watcher never closes it: `close` is the hook handler's, another process, hookclaims.py :224, hook/handler.py :113) | no |
+| 13 | the mirror (an advanced `_transaction` whose body calls core's store) | advanced transaction bodies are SQL on the connection they are handed; none calls core | no |
+| 14 | P23 (GF1's seam, car-scheduler `withdraw_reason`) | asked from the watch, outside every store transaction | no (GF2: keep `verify` out of core's transactions) |
