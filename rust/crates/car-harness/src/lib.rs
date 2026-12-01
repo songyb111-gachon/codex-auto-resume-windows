@@ -5,6 +5,7 @@
 
 pub mod acting;
 pub mod appserver;
+pub mod bench;
 pub mod bridge;
 pub mod classify;
 pub mod cli;
@@ -19,6 +20,7 @@ pub mod opener;
 pub mod plugscript;
 pub mod policy;
 pub mod proxy;
+pub mod ratchet;
 pub mod registry;
 pub mod store;
 pub mod surface;
