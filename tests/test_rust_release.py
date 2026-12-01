@@ -515,6 +515,18 @@ const AFTER: &str = "after the tests";
         self.assertEqual(found, ["(f) payload/app/docs/x.md differs in the advanced archive",
                                  "(f) the advanced archive adds payload/app/extra.txt outside its own places"])
 
+    def test_an_advanced_archive_with_the_standard_core_is_refused(self):
+        """Seat relsmoke: the core and the DLL link car-adv in the advanced build; the standard bytes there are an
+        advanced archive without the advanced edition."""
+        standard = {name: b"standard " + name.encode() for name in rust_edition_audit.ADVANCED_CORES}
+        advanced = dict(standard, **{rust_edition_audit.REQUIRED_ADVANCED[0]: b"#"})
+        found = rust_edition_audit.check_superset(standard, advanced)
+        self.assertEqual(found, ["(f) the advanced archive's %s is the standard edition's: it carries no car-adv" % name
+                                 for name in rust_edition_audit.ADVANCED_CORES])
+        advanced = {name: b"advanced" for name in standard}
+        advanced[rust_edition_audit.REQUIRED_ADVANCED[0]] = b"#"
+        self.assertEqual(rust_edition_audit.check_superset(standard, advanced), [])
+
 
 class AdvancedOnlyTests(unittest.TestCase):
     """MW's helper program (car-adv-bin's codex-auto-resume-measure.exe, Integration 14): packed in the advanced archive
