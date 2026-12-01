@@ -10272,6 +10272,18 @@ file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. Th
   * In the earlier run with no forced collections (host3) it grew 0.39 -> 1.70 MiB over the same span.
 * So the growth was garbage between the CLR's rare gen0 collections, bounded by the gen0 budget. Nothing is kept alive.
 
+**The full 2-hour rerun** (22:36-00:42; scratchpad `car-v0627-soakmem-accel-hostgc.log`, probe file
+`soak-rust-2h-20261201-223629-probe.jsonl`, 173 events, 239 host lines) says the same:
+
+* the managed heap after a full collection was 0.061-0.063 MiB for the whole run;
+* the CLR made no collection of its own: 716 gen0 collections against 717 forced (239 lines times 3);
+* the 384 MiB reservation held 0.33-0.39 MiB from 824 s to 7200 s;
+* the rest grew as before: Rust 0.10 -> 0.40 MiB (the capped collections), SQLite 0.25 -> 0.66 MiB, the process heap
+  committed 2.8 -> 8.8 MiB against 2.0 -> 2.8 MiB allocated;
+* private commit's median rose 16.4 -> 17.7 MiB (8 %). The run was not judged: it had no v0.6.26 run beside it.
+
+The run answered 155 of 173 events, on a loaded PC.
+
 **The finding is (b) whole:** the Rust core's capped collections and SQLite cache, the process heap's high-water mark, and
 the CLR's collection timing. No leak for a host seat.
 
@@ -10289,26 +10301,29 @@ same script plus 1 MiB. Handles stay within +25 and threads within +8.
 * `test_rustdiff_soak`: 52 tests OK, 1 skipped (the self-check). One run showed a transient StandIn PermissionError while
   the PC was loaded; it passed on the rerun.
 * A 0.08 h `--paired` check worked end to end: the reference report was loaded and both rises were reported.
-* Note for the owner: the rule is literal, so a negative reference rise (noise) lowers the allowance below 1 MiB. That
-  0.08 h check allowed 0.35 MiB.
+* The reference's rise is floored at 0 before the 1 MiB (`7c3ae276f`, the main session's reading of the owner's rule,
+  DECISIONS.md). A reference that fell by noise, such as the -0.65 MiB of the 0.08 h check, which had allowed only
+  0.35 MiB, now allows exactly 1 MiB. Test: `test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib`.
+  Mutation (scratchpad `car-v0627-soakmem-mutate3.py`): without the floor, 3 tests fail.
 
-**The 24-hour pair for gate check 6.** Not started here, as the coordinator asked. Run it on a quiet PC:
+**Gate check 6's command, in this order** (not started here; on a quiet PC, nothing else running; each detached with
+CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path):
 
 ```
-cargo build --release --locked -p car-host        (in rust/)
+cargo build --release --locked -p car-host                         (in rust/)
+# 1. the one-hour pair at the default slot (150 s): are two worlds at once sound?
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 1 --report-dir <folder outside the repository>
+# 2a. both reports answer every event: the 24-hour pair
 python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
+# 2b. otherwise: the two 24-hour runs one after the other, the Rust one judged against the Python one's report
+python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir <folder>
+python -X utf8 tests/rustdiff/soak.py --engine rust --hours 24 --reference-report <folder>/soak-python-24h-<stamp>.json --report-dir <folder>
 ```
 
-Run it detached, with CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1, and CODEX_AUTO_RESUME_CODEX_EXE at
-a missing path.
-
-**Open point before the pair.** In every accelerated run with several worlds at once, on a loaded PC, the Rust and the
-Python worlds alike left about 28 % of their events unanswered, many as "waiting_for_app". The 24-hour run alone answered
-574 of 574. So run a 1-hour `--paired` run at the default slot (150 s) on a quiet PC first:
-
-* if both worlds answer everything, the pair is sound;
-* if "waiting_for_app" shows in both, the worlds see each other's app processes; then run the two 24-hour runs one after
-  the other, with `--reference-report`.
+Why step 1 comes first. In every accelerated run here with several worlds at once on a loaded PC, the Rust and the Python
+worlds alike left about 28 % of their events unanswered, many as "waiting_for_app". The 24-hour run alone answered 574 of
+574. In step 1, "waiting_for_app" in both reports means the worlds see each other's app processes (or the PC is not
+quiet); then take 2b. The Rust verdict passes only with every event answered AND its memory at parity.
 
 ### GUI checks for the HostMain.cs change
 
@@ -10318,5 +10333,11 @@ Python worlds alike left about 28 % of their events unanswered, many as "waiting
   * test_gui_first_frame (2: the first-frame budget, the first font's wait) failed under load. These are timing tests of
     the settings window, not the host.
   * test_gui_reopen_behind_finish (1) also failed under load.
-* The rerun of those two alone under quiet.sh (scratchpad `car-v0627-soakmem-quiet.log`) was still running at this
-  hand-back. The change itself is a block that is compiled out without SOAK_PROBE.
+* Each of the two alone under quiet.sh (scratchpad `car-v0627-soakmem-quiet.log`):
+  * test_gui_reopen_behind_finish: OK (7 tests).
+  * test_gui_first_frame: failed again (first frame 4267 ms against 2500; first font 726 ms against 250).
+* Revert proof (`car-v0627-soakmem-quiet2.log`): this seat's HostMain.cs diff reverse-applied, test_gui_first_frame
+  under quiet.sh fails the same way (2812 ms; 683 ms); the patch was then restored.
+* So that failure is the PC's load (this seat's soak and other seats' work), not this change. The change is compiled out
+  without SOAK_PROBE, and HostMain.cs is not in gui/window.sources, which is what that test builds and times. It needs a
+  rerun on a quiet PC.
