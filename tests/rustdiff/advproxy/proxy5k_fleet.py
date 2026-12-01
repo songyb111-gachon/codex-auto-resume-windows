@@ -105,7 +105,17 @@ def waiting_word(stamp):
 
 
 def folder_problem(folder, paths):
-    return _direct("fleet.folder_problem", folder, _guarded_of(paths))
+    # Integration 15 part 2: the reference reads `_guarded(paths)` only once the folder's shape passed, so a folder
+    # refused by its shape is INVALID even where `paths` cannot be read (test_advanced_remote_reach hands None). Where
+    # the guarded homes raise, car-adv is asked with none: its shape's INVALID is the answer, anything else the raise.
+    try:
+        guarded = _guarded_of(paths)
+    except Exception:
+        found = _direct("fleet.folder_problem", folder, [])
+        if found == "invalid":
+            return found
+        raise
+    return _direct("fleet.folder_problem", folder, guarded)
 
 
 def _linked(path):

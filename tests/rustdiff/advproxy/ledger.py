@@ -385,6 +385,7 @@ GREEN = {
     # proxy5j2: core's engine proxy asks a replaced pre-send look; the Stop hook's shared claim car-adv's
     "test_advanced_ledger.py": "proxy5j2 (proxy5j's P11 on core's own connection; `engine.presend_problem = lambda claim: ...` asked by car-engine in its own look's place: Engine::presend_problem_replaced, engineproxy.py)",
     "test_advanced_hook_claim.py": "proxy5j2 (engine.hookclaims car-adv's: claim, blocked_at, spent_on; managed_policy asked, a replaced quiet_until and held_by_records asked through hookclaims::with_replaced, the latter on the claim's own connection)",
+    "test_advanced_remote_reach.py": "Integration 15 part 2 (proxy5b4's remote card, courier api and keep with proxy5k's fleet; folder_problem's shape answered before its guarded homes are read)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
