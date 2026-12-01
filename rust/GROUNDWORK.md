@@ -9939,3 +9939,131 @@ profile-path scan clean, rc=0. privacy_scan: clean on every added file.
 `python -X utf8 tests/rustdiff/rediff_coreport.py --reference v0.6.26`: the reference files these seams stand in for,
 changed since the tag; diffs_coreport (9) through run.py on the bundled reference; on the Rust core test_cli's
 `run --once` and test_notice_stay (through gui_lock.sh).
+
+## Seat coreport2: the SystemOutside seams the real product still answered with the trait's defaults (branch `car-v0627-coreport2`, from coreport `0b66ec28b`, 2026-12-01)
+
+car-bin's `SystemOutside` is codex-auto-resume.exe's outside world as well as car-core-stub's: each seam below made the
+real Rust product differ from v0.6.26 for every user. Each is now the reference's behaviour (`git show v0.6.26:...`),
+one commit per seam with a Rust test that fails before it, a diff (tests/rustdiff/diffs_coreport2.py) and a mutation.
+
+### First: two more guards (`96eb503ef`, `4f1adce36`)
+
+Before wiring a power stop and the Dashboard's openers, car-platform `realworld` (seat corefix's pattern):
+`CAR_NO_REAL_POWER` - `powerdown::act` refuses before anything else and appends `power\t<action>`; `CAR_NO_REAL_LAUNCH`
+- `handover::hand_over` answers false and appends `hand_over\t<exe>\t<page>\t<row>`, `SystemStarter::start_inheriting_
+nothing` (the Dashboard's and the chat's start, its only product caller) starts nothing, appends `start\t<command line>`
+and answers pid 0 (as a test's `Popen` stand-in). A variable that names no absolute file refuses without recording.
+`CAR_NO_POWER_ACTION` still refuses on its own. Twin: car-platform tests/realworld_guard.rs (the power half also sets
+CAR_NO_POWER_ACTION and `refuse_power_actions()`, so a broken guard still cannot act; the launch half uses a cmd.exe
+that would leave a file). car-harness build.rs: the opener harness's copy of handover.rs calls car-platform's guard.
+
+### The seams
+
+| seam | v0.6.26 | Rust before | Rust now (commit) |
+|---|---|---|---|
+| a `app_paired` (`status`, `doctor`) | `_app_paired`: `backend.app_identity()` of the kept backend; where none and `app.engine_moved()`, `app.backend()` again (`ask_app=bool(self._elsewhere_seen)`) and its `app_identity()`; ConfigError/AdapterError -> (None, first backend) | "unmatched": every real doctor failed "ChatGPT app : running, but its Codex server could not be matched", exit 1, install.ps1's last word "[!] The health check reported a problem" | car-watcher `cliengine::app_paired` over `pairing_of` (`f228526ae`): the backend kept with its file stamp; `engine_moved` as a fresh App's (file stamp changed, or the backend's - else the plug's - `served_elsewhere`, official and stamped, none where an engine is named); the lines it and the second `backend()` log go to the App's log (and stderr unless --quiet). `App.backend()` now also tells the plug the Codex found (`plug.codex`), as the reference does |
+| b `app_running_now` | `pairing.app_running_now()` | None: no engine -> "codex.exe : FAIL" | car-codex `pairing::app_running_now` (`cb8ce3f51`) |
+| c `resource_users` | `windows.resource_users(probe)`, `str(AdapterError)` | "restart_manager_not_ported" | car-platform `inventory::resource_users` (`cd8620802`) |
+| d `history` | `app.source().latest_failures(now - 60)`: `LocalSource(codex_home, chains=chain_memory(split_chains_file))`; HistoryNotYet; else `type(exc).__name__` | NotImplementedError | car-watcher `cliengine::history` (`1df1496f2`); the trait's `history` takes the App |
+| e `official_engine` (`engine-trusted`) | install.ps1's probe `official_engine(p) == (True, 'openai_signature')` | None: always exit 1, the Store engine never trusted by signature (#58) | car-codex `pairing::official_engine` (`f3107f5f6`): the signature read, nothing started |
+| f `power_stop`, `open_dashboard`, `open_chat` | `notifier.activate(uri, control=Control(paths), announce=deliver(inbox=None, setting=False), log=app.logger.info, stay=chosen(settings))`; `tray.open_dashboard(home, page)` / `open_chat`, an exception ending the command | "refused" / false | car-surface `notifier::activate` over car-control's Control (car-watcher `surface::CardButtons`, now public) with the toast delivered as Windows' and the lines logged; car-watcher `dashboard::open_dashboard` / `open_chat`, a raise -> exit 1 with nothing logged (`e3d099436`). The trait's `power_stop` takes the App and a log, the openers answer `Result` |
+| g `run` without `--quiet` | `setup_logging(console=True)`: every line on stderr too | the log file only | car-config `Logbook::with_console` (a sink per formatted line), car-watcher `App::for_command_line(start, codex_exe, console)` with a stderr sink (CR LF), `cliengine::run(..., console)` (`7dfea15f0`) |
+
+Rust tests: car-watcher cliengine's `pairing_of` over a script (4: paired at once; unmatched/closed/never looked, and an
+empty identity, with the engine where it was; moved and paired with the engine found now; discovery failing again);
+car-bin tests/outside_seams.rs (one in-process test: the real-engine guard, a private registry, the toast/launch/power
+guards, scratch homes; b, c, d, e, f: each assertion fails on the trait's default); car-config logbook's console mirror;
+car-platform tests/realworld_guard.rs.
+
+### Diffs (tests/rustdiff/diffs_coreport2.py, v0.6.26 on the bundled 3.14.10): 9 of 9 equal
+
+The reference hands its own lookups (refguard's documented way, never discovery mode): `pairing.processes_named` is
+the tag's own (`__car_refguard_original__`) with every row outside the case's scratch profile left out - as the stub's
+CAR_NO_REAL_ENGINE leaves this PC's Codex out of its list - `package_roots` none, `process_identity` and
+`resource_users` the tag's own, refused outside the profile; `startup.current_value`/`protocol_value` "not registered"
+(the stub's private registry is empty; the real HKCU is never read for the comparison). The "running app" is a copy of
+car-fake-codex started as `<profile>\WindowsApps\OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe`
+(ProgramW6432 the profile on both sides), ended with the case. Whole outputs, codes and logs are compared:
+PairingDiff (status and doctor, the app closed; the app's main running with no server of the engine: both say
+"running, but its Codex server could not be matched", exit 1, and the same last line), AppRunningNowDiff (no engine,
+the app closed and running), RestartManagerDiff (the lock file missing, free, held open), HistoryDiff (no database,
+codexsim's three, no history yet, a damaged history), EngineTrustedDiff (the product's codex-auto-resume.exe against
+install.ps1's probe: missing, a folder, the official location, unsigned, another publisher, a unicode path; no path: 2),
+ActivateDiff (power stop: armed, pressed again, another batch, nothing armed, damaged - code, log, toasts, the file;
+open pending/settings and chat with and without the Dashboard - code, log, what was started), RunConsoleDiff (run
+--once with and without --quiet: stderr's lines equal the log's / none). Not diffed: a paired ("matched") app and an
+app serving from another engine - the planted main cannot start a server child; `pairing_of`'s tests hold that flow,
+and car-codex's pairing is diffed by S3.3's diffs. An OpenAI-signed engine (exit 0) is not diffed: it would read the
+owner's real Codex engine.
+
+### Mutation checks (scratchpad `car-v0627-coreport2-mutate.py`, each alone in a target of its own on D:, restored)
+
+Through a diff (a debug car-core-stub of the mutant): the pairing never looked (an unmatched look answered whatever
+the app) - PairingDiff; `app_running_now` None - AppRunningNowDiff; the Restart Manager inverted - RestartManagerDiff;
+HistoryNotYet read as readable - HistoryDiff; the power stop announcing nothing - ActivateDiff power stop; the
+Dashboard opened on no page - ActivateDiff openers; `run` mirroring nothing - RunConsoleDiff. Through a Rust test:
+`pairing_of` never asking again - cliengine's tests; the engine's signature unread - outside_seams.rs; the launch
+guard dropped (the cmd.exe ran and left its file) - realworld_guard.rs. **10 of 10 caught**; neither guard recorded
+anything during the runs (no power action or window was reached).
+
+### Rust-core tests (h)
+
+CODEX_AR_CORE=rust, release builds of these sources, CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE,
+CAR_NO_POWER_ACTION, CAR_NO_REAL_POWER and CAR_NO_REAL_LAUNCH set (corefix's tests/test_rust_stub_machine first: 12 OK
+on the Python lane, the guard on):
+
+* test_cli (wait_quiet.sh): 48 tests, 12 F + 1 E, as coreport's 13. The PORT row
+  `test_a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast` now does the stop: both refused URIs
+  exit 1 with nothing written, the batch's URI exits 0 and writes `stop_at` (every assertion up to the toast passes); it
+  fails only where it patched `notify.show` (Python), which the Rust core cannot see - its toast is refused by
+  CAR_NO_REAL_TOAST and counted by no_real_toast. It is a PATCH row now. The rest as coreport's table.
+* test_doctor_engine_elsewhere (gui_lock.sh): 9 tests, 9 F + 2 E (coreport: 11). SetupsLastWordTests
+  `test_the_app_s_own_official_engine_ends_on_the_ok_line` passes, `test_an_unofficial_one_still_warns` fails: the
+  module plants engines that are not programs and stands in for the process list and `authenticode.signer` in Python,
+  so on the Rust core no engine is found and the app reads closed (the guard leaves this PC's app out) - the doctor
+  says "codex.exe : not found while the ChatGPT app is closed" and exits 0. The pass is for that reason, not a pairing;
+  both rows stay PATCH (the owner's amendment list). Not edited.
+
+### install.ps1's last word now
+
+Not run: a scratch install runs install.ps1 and the product's setup against the registry, which this seat's rules
+keep away from. What decides it changed: the last word is "[!] The health check reported a problem" exactly when
+`doctor` exits 1. Before this seat every Rust doctor that found an engine exited 1 ("could not be matched"); now it
+exits 1 only where the reference's does - PairingDiff holds the unmatched case equal (both "[!]") and the closed app
+equal (both OK), and SetupsLastWordTests' OK-line case passes on the Rust core. A real install with the app serving
+the engine found now ends on the OK line (the matched pairing is car-codex's `desktop_pair`, S3.3's diffs).
+
+### For coreharness
+
+* tests/rustdiff/shim.py `stub_environment`: add `environment.setdefault("CAR_NO_REAL_POWER", str(folder / "power.txt"))`
+  and `environment.setdefault("CAR_NO_REAL_LAUNCH", str(folder / "launches.txt"))` beside CAR_NO_REAL_TOAST (and, if
+  wanted, fail the test that reached either as no_real_toast does). Every run this seat started set both itself.
+* rediff_coreport's `-k coreport` now also selects diffs_coreport2's classes (the names contain it).
+
+### Seams left
+
+* `pairing_of` treats an `app_identity` error the reference would not catch (a Python class other than AdapterError,
+  OSError, KeyError, TypeError) as no identity: the reference's command ends in a traceback there.
+* `history`'s class for an OSError is car-codex's "OSError" where the reference names the subclass (none reachable from
+  LocalSource's reads, which turn OS errors into SourceError).
+* car-watcher's `Joined::served_elsewhere` (the watcher's own engine_moved) reads the backend's list only; the
+  reference falls back to the plug's `served_elsewhere` (v0.6.26 final S5). The command line's (this seat) does.
+
+### Gates
+
+At `9b8256b4e`'s sources (this section only after): rust: fmt --check, clippy --locked --all-targets -D warnings,
+deny --locked check: rc=0; test --locked --no-fail-fast: 89 binaries ok, car-platform tests/inherit.rs 2 FAIL only
+because the gate's environment set CAR_NO_REAL_LAUNCH (its two tests start real programs on purpose); rerun without the
+variable, as CI runs it: 2 of 2 ok. advanced/rust: fmt --check, clippy, test --locked --no-fail-fast, deny: rc=0.
+check_groundwork: OK. check_rebuild (CAR_REBUILD_DIR on D:): every standard program the same with and without the
+advanced tree, profile-path scan clean, rc=0. privacy_scan: clean on every added file.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_coreport2.py --reference v0.6.26`: the reference files these seams stand in for,
+changed since the tag; diffs_coreport2 (9) through run.py on the bundled reference, with CAR_NO_REAL_POWER and
+CAR_NO_REAL_LAUNCH set. `rediff_coreport.py --reference v0.6.26` (its `-k coreport` takes both files): diffs_coreport's
+DoctorDiff failing-engine case first differed - its reference refused the process lookups, so "cannot tell" met the
+Rust core's truthful "closed" - and its reference now hands the profile-filtered list as this seat's does
+(`diffs_coreport.py`); then diffs_coreport 9 of 9, diffs_coreport2 9 of 9, its Rust-core part (test_cli `run --once`,
+test_notice_stay through gui_lock.sh) 19 OK.
