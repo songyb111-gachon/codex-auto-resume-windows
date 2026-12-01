@@ -10117,6 +10117,17 @@ since the tag; test_tag_amendments' Shape/Judge tests and its judge over this se
 eight amended files on the Python lane; on the Rust core the same but test_control (after guardfix only, `--after-guardfix`),
 where only LEFT may fail: the five LEDGER tests, test_compat_surfaces' two BUNDLED rows and test_control's dashboard row.
 
+Final runs (release builds of `7cea08b22`'s sources): rediff_amend - Python lane 445 tests OK (test_tag_amendments' Shape and
+Judge tests, test_rust_stub_machine, the eight files), the judge clean for this seat's files (the eight lines it prints are
+the integration's housekeeping above); Rust core 303 tests of the seven files (test_control held for guardfix), 3 F + 4 E,
+exactly LEFT. Gates: rust - fmt --check, clippy --locked --all-targets -D warnings, deny --locked check rc=0; test --locked
+--no-fail-fast rc=101 only through car-platform tests/inherit.rs (2 tests), which start their own `cmd /c pause` and are
+refused by coreport2's CAR_NO_REAL_LAUNCH guard this seat's runs set; run without the two guard variables: 2 of 2 OK.
+advanced/rust - fmt, clippy, test, deny rc=0. check_groundwork OK (17 standard crates, 3 advanced). check_rebuild
+(CAR_REBUILD_DIR on D:): every standard program the same with and without the advanced tree, the advanced workspace built
+twice the same, profile-path scan none, rc=0 (a first attempt failed at its scratch folder's clean-up, `with/advanced/rust`
+busy, before any build; a fresh folder passed). privacy_scan clean on every file this seat added or edited. Nothing pushed.
+
 
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
