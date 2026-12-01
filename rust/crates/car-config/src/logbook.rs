@@ -323,7 +323,12 @@ pub struct Logbook {
     mark: String,
     said: Option<Vec<(String, String)>>,
     state_codes: Vec<String>,
+    /// `setup_logging(console=True)`'s `StreamHandler(sys.stderr)`: each formatted line handed here as well.
+    console: Option<Console>,
 }
+
+/// Where a console mirror writes each formatted line, its terminator included (`StreamHandler.emit`).
+pub type Console = std::sync::Arc<dyn Fn(&str) + Send + Sync>;
 
 impl Logbook {
     /// `setup_logging(log_file, mark=...)`: the folder made, the file opened for appending when the first line is written.
@@ -340,7 +345,15 @@ impl Logbook {
             mark: mark.to_owned(),
             said: None,
             state_codes: state_codes.iter().map(|each| (*each).to_owned()).collect(),
+            console: None,
         }
+    }
+
+    /// `setup_logging(..., console=True)`: every line also handed to `console` (the binary's stderr), formatted as the
+    /// file's and ended with a newline, as `logging.StreamHandler(sys.stderr)` writes it. None: the file alone.
+    pub fn with_console(mut self, console: Option<Console>) -> Logbook {
+        self.console = console;
+        self
     }
 
     /// The `os.rename` the rollover moves files with: car-platform's `files::rename`, handed in by the binary.
@@ -396,6 +409,10 @@ impl Logbook {
             // The handler's text stream: every "\n" of the record and its terminator written as "\r\n".
             let _ = open.write_all(format!("{message}\n").replace('\n', "\r\n").as_bytes());
             let _ = open.flush();
+        }
+        drop(stream);
+        if let Some(console) = &self.console {
+            console(&format!("{message}\n"));
         }
     }
 
@@ -517,5 +534,33 @@ mod tests {
         );
         let none = from_str("null").unwrap();
         assert_eq!(safe_detail(&none), "");
+    }
+
+    #[test]
+    fn a_console_mirror_gets_each_line_as_the_file_has_it() {
+        let folder =
+            std::env::temp_dir().join(format!("car-coreport2-logbook-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let file = folder.join("auto-resume.log");
+        let seen: std::sync::Arc<Mutex<Vec<String>>> = std::sync::Arc::default();
+        let sink = std::sync::Arc::clone(&seen);
+        let book =
+            Logbook::open(&file.to_string_lossy(), "(doctor, pid 7) ", &[]).with_console(Some(
+                std::sync::Arc::new(move |line: &str| sink.lock().unwrap().push(line.to_owned())),
+            ));
+        book.info("one", &Tokyo);
+        book.info("two\nlines", &Tokyo);
+        let written = fs::read_to_string(&file).unwrap();
+        assert_eq!(seen.lock().unwrap().concat().replace('\n', "\r\n"), written);
+        assert_eq!(
+            seen.lock().unwrap()[0],
+            "[2023-11-15 07:13:20] (doctor, pid 7) one\n"
+        );
+        // Without one, the file alone (the default, and `--quiet`).
+        let quiet = Logbook::open(&file.to_string_lossy(), "", &[]).with_console(None);
+        quiet.info("three", &Tokyo);
+        assert_eq!(seen.lock().unwrap().len(), 2);
+        drop((book, quiet));
+        let _ = fs::remove_dir_all(&folder);
     }
 }

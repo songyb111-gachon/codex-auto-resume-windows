@@ -45,14 +45,16 @@ fn the_stand_ins_refuse() {
     let host = SystemHost::new(".");
     let nowhere = Path::new("Z:\\car-v0627-bridge6-never");
     assert!(host.compat_refresh(nowhere).is_err());
+    // Seat coreport: `compatio.import_document` and `live_view` are wired in (tests/rustdiff/diffs_coreport.py holds
+    // them against v0.6.26). An import of a file that is not there is refused in its answer and writes nothing; the
+    // live view is not asked here, as it discovers and starts the engine.
+    let answer = host
+        .compat_import(nowhere, &Str::from("x.json"), &Value::from("file"))
+        .expect("an answer, not an exception");
     assert!(
-        host.compat_import(nowhere, &Str::from("x.json"), &Value::from("file"))
-            .is_err()
+        matches!(&answer, Value::Object(map) if matches!(map.get("imported"), Some(Value::Bool(false))))
     );
-    assert!(
-        host.compat_live_view(nowhere, "Z:\\codex", &Value::Null)
-            .is_err()
-    );
+    assert!(!nowhere.exists());
     assert!(host.checkup(nowhere).is_err());
     assert!(host.checkup_for_bundle(nowhere, &[0; 16]).is_err());
     assert!(host.rescan_judge(nowhere).is_err());

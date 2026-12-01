@@ -16,6 +16,8 @@ use std::path::Path;
 
 use car_machine::json::Value;
 
+use crate::cli::App;
+
 /// What a call raised: the Python class and `str(exc)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Raised {
@@ -129,18 +131,25 @@ pub trait Outside: Send + Sync {
     }
 
     // ------------------------------------------------------------------ the engine and the watcher (S3.3, P6)
-    /// `App.backend()`: the engine, or the ConfigError/AdapterError it raised (`str(exc)`).
-    fn backend(&self, codex_exe: Option<&str>, codex_home: &str) -> Result<Backend, Raised> {
-        let _ = (codex_exe, codex_home);
+    /// `app.backend()`: the engine, or the ConfigError/AdapterError it raised (`str(exc)`). `app` names the override
+    /// (`app.codex_exe_override`) and the Codex home.
+    fn backend(&self, app: &App) -> Result<Backend, Raised> {
+        let _ = app;
         Err(Raised::new("AdapterError", "engine_discovery_not_ported"))
     }
-    /// `compatio.engine_word(paths, version)`.
-    fn engine_word(&self, state_dir: &Path, version: &str) -> Option<String> {
-        let _ = (state_dir, version);
+    /// The lines the last [`Outside::backend`] logged through `app.logger` (in order), each once: the caller logs
+    /// them, so that the console mirrors them as it mirrors every line of the App's.
+    fn backend_logged(&self) -> Vec<String> {
+        Vec::new()
+    }
+    /// `compatio.engine_word(app.paths, version)`.
+    fn engine_word(&self, app: &App, version: &str) -> Option<String> {
+        let _ = (app, version);
         None
     }
-    /// `_app_paired(app, backend)`.
-    fn app_paired(&self, backend: &Backend) -> Paired {
+    /// `_app_paired(app, backend)`: the lines the App logged meanwhile are [`Outside::backend_logged`]'s after it.
+    fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        let _ = app;
         Paired {
             identity: None,
             looked: backend.clone(),
@@ -156,32 +165,37 @@ pub trait Outside: Send + Sync {
         let _ = path;
         Some("restart_manager_not_ported".to_owned())
     }
-    /// `app.source().latest_failures(now - 60)`.
-    fn history(&self, codex_home: &str, since: f64) -> History {
-        let _ = (codex_home, since);
+    /// `app.source().latest_failures(now - 60)`: `app.source()` is `LocalSource(app.codex_home,
+    /// chains=chain_memory(app.paths.split_chains_file))`.
+    fn history(&self, app: &App, since: f64) -> History {
+        let _ = (app, since);
         History::Failed("NotImplementedError".to_owned())
     }
-    /// `App.run(once=..., poll=...)`: the watcher in the foreground (P6's host is the watcher).
-    fn run_watcher(&self, home: &str, once: bool, poll: Option<i128>) -> i32 {
-        let _ = (home, once, poll);
+    /// `app.run(once=..., poll=...)`: the watcher in the foreground.
+    fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
+        let _ = (app, once, poll);
         1
     }
-    /// `notifier.deliver(notifier.with_open_codex(notifier.build_cancelled(thread, stay), open_codex), ...)`.
-    fn announce_cancelled(&self, thread_id: &str, open_codex: bool) {
-        let _ = (thread_id, open_codex);
+    /// `notifier.deliver(notifier.with_open_codex(notifier.build_cancelled(thread, notice_kinds.chosen(app.settings)),
+    /// open_codex), inbox=None, setting=False)`: Windows' toast, never a card (this process has no icon).
+    fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
+        let _ = (app, thread_id, open_codex);
     }
-    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`.
-    fn open_dashboard(&self, home: &str, page: &str) -> bool {
+    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`: whether a window took it or was
+    /// started, or what they raised (which ends the reference's command).
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         let _ = (home, page);
-        false
+        Ok(false)
     }
-    fn open_chat(&self, home: &str, thread_id: &str) -> bool {
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
         let _ = (home, thread_id);
-        false
+        Ok(false)
     }
-    /// `notifier.activate(uri, control=..., announce=..., log=..., stay=...)` for a power-stop URI: "stopped" or not.
-    fn power_stop(&self, home: &str, uri: &str) -> String {
-        let _ = (home, uri);
+    /// `notifier.activate(uri, control=Control(app.paths), announce=lambda notice: notifier.deliver(notice, inbox=None,
+    /// setting=False), log=app.logger.info, stay=notice_kinds.chosen(app.settings))` for a power-stop URI: its word
+    /// ("stopped" or another), each line it logged handed to `log`.
+    fn power_stop(&self, app: &App, uri: &str, log: &mut dyn FnMut(&str)) -> String {
+        let _ = (app, uri, log);
         "refused".to_owned()
     }
     /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told (S3.3's).
@@ -190,13 +204,8 @@ pub trait Outside: Send + Sync {
         None
     }
     /// `compatio.live_view(app.paths, app.codex_home, backend=backend, discovery={}, source=app.source())`.
-    fn doctor_live_view(
-        &self,
-        state_dir: &Path,
-        codex_home: &str,
-        backend: &Backend,
-    ) -> Result<Value, Raised> {
-        let _ = (state_dir, codex_home, backend);
+    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
+        let _ = (app, backend);
         Err(Raised::new(
             "NotImplementedError",
             "compat_live_view_not_ported",
@@ -213,8 +222,18 @@ impl Drop for Held {
     }
 }
 
-/// The real machine: car-platform's registrations over `HKCU`; the engine's calls refused until the integration.
+/// The real machine: car-platform's registrations over `HKCU`; the engine found, checked and asked as the reference's
+/// command line does (car-watcher `cliengine`, seat coreport), the watcher run in this process, and the cancel's
+/// notice raised as Windows' toast. The pairing, the Restart Manager, the history, the Dashboard and the power stop are
+/// still the trait's defaults (GROUNDWORK "Seat coreport"); seat coreport2 hands each of them in, one by one.
 pub struct SystemOutside;
+
+/// The lines the last `backend()` of this process logged, until the caller takes them.
+static LOGGED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn raised(refusal: car_watcher::cliengine::Refusal) -> Raised {
+    Raised::new(&refusal.class, refusal.message)
+}
 
 fn startup_error(error: car_platform::startup::StartupError) -> Raised {
     Raised::new("StartupError", error.0)
@@ -316,5 +335,191 @@ impl Outside for SystemOutside {
     }
     fn addremove_remove_kept(&self, home: &str) -> bool {
         car_platform::addremove::remove_kept(Path::new(home))
+    }
+
+    fn backend(&self, app: &App) -> Result<Backend, Raised> {
+        let (found, logged) = car_watcher::cliengine::backend(
+            &app.machine.project_root,
+            &app.state_dir(),
+            app.codex_exe_override.as_deref(),
+            &app.codex_home,
+            &app.machine.plugs.get(&app.paths),
+        );
+        *LOGGED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = logged;
+        found
+            .map(|found| Backend {
+                codex_exe: found.codex_exe,
+                engine_version: found.engine_version,
+            })
+            .map_err(raised)
+    }
+    fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        let (pairing, logged) = car_watcher::cliengine::app_paired(
+            &app.machine.project_root,
+            &app.state_dir(),
+            app.codex_exe_override.as_deref(),
+            &app.codex_home,
+            &app.machine.plugs.get(&app.paths),
+            &car_watcher::cliengine::Found {
+                codex_exe: backend.codex_exe.clone(),
+                engine_version: backend.engine_version.clone(),
+            },
+        );
+        LOGGED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(logged);
+        // `identity["pid"]`, `identity["server"]["pid"]` (`%d`).
+        let pid = |value: Option<&Value>| match value {
+            Some(Value::Int(number)) => number.as_i64(),
+            _ => None,
+        };
+        let identity = pairing.identity.as_ref().and_then(|found| {
+            let Value::Object(map) = found else {
+                return None;
+            };
+            let server = match map.get("server") {
+                Some(Value::Object(server)) => pid(server.get("pid")),
+                _ => None,
+            };
+            Some((pid(map.get("pid"))?, server?))
+        });
+        Paired {
+            identity,
+            looked: Backend {
+                codex_exe: pairing.looked.codex_exe,
+                engine_version: pairing.looked.engine_version,
+            },
+            app_look: pairing.app_look.unwrap_or("None").to_owned(),
+        }
+    }
+    fn app_running_now(&self) -> Option<bool> {
+        car_watcher::cliengine::app_running_now()
+    }
+    fn official_engine(&self, path: &Path) -> Option<(bool, String)> {
+        Some(car_watcher::cliengine::official_engine(
+            &path.to_string_lossy(),
+        ))
+    }
+    fn history(&self, app: &App, since: f64) -> History {
+        match car_watcher::cliengine::history(&app.paths.split_chains_file, &app.codex_home, since)
+        {
+            Ok(()) => History::Readable,
+            Err(class) if class == "HistoryNotYet" => History::NotYet,
+            Err(class) => History::Failed(class),
+        }
+    }
+    fn resource_users(&self, path: &Path) -> Option<String> {
+        car_platform::inventory::resource_users(&[&path.to_string_lossy()])
+            .err()
+            .map(|refused| refused.0.to_owned())
+    }
+    fn backend_logged(&self) -> Vec<String> {
+        std::mem::take(
+            &mut *LOGGED
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+    fn engine_word(&self, app: &App, version: &str) -> Option<String> {
+        car_watcher::cliengine::engine_word(&app.machine.project_root, &app.state_dir(), version)
+    }
+    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
+        car_watcher::cliengine::doctor_live_view(
+            &app.machine.project_root,
+            &app.state_dir(),
+            &app.codex_home,
+            &backend.codex_exe,
+        )
+        .map_err(|class| Raised::new(&class, ""))
+    }
+    fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
+        car_watcher::cliengine::run(
+            app.paths.clone(),
+            &app.machine.project_root,
+            &app.codex_home,
+            app.codex_exe_override.as_deref(),
+            app.machine.plugs.get(&app.paths),
+            std::sync::Arc::clone(&app.machine.host),
+            once,
+            poll.map(|each| {
+                i64::try_from(each).unwrap_or(if each < 0 { i64::MIN } else { i64::MAX })
+            }),
+            app.console(),
+        )
+    }
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
+        car_watcher::dashboard::open_dashboard(Path::new(home), Some(page), None)
+            .map_err(|refused| Raised::new(refused.class(), ""))
+    }
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
+        car_watcher::dashboard::open_chat(Path::new(home), &Value::from(thread_id))
+            .map_err(|refused| Raised::new(refused.class(), ""))
+    }
+    fn power_stop(&self, app: &App, uri: &str, log: &mut dyn FnMut(&str)) -> String {
+        let host = std::sync::Arc::clone(&app.machine.host);
+        let environ = |name: &str| host.environ(name);
+        let windows = || host.windows_languages();
+        let locale = car_words::l10n::current(&environ, &windows);
+        let clock = car_platform::localclock::Crt;
+        let speech = car_surface::speech::Speech::new(locale, &clock);
+        let stay = Value::Array(
+            car_policy::settings::notice_kinds::chosen(&Value::Object(app.settings.clone()))
+                .into_iter()
+                .map(Value::from)
+                .collect(),
+        );
+        let said = std::cell::RefCell::new(Vec::new());
+        let logged = |line: &str| -> Result<(), car_surface::seam::Raised> {
+            said.borrow_mut().push(line.to_owned());
+            Ok(())
+        };
+        let announce =
+            |notice: car_surface::notifier::Notice| -> Result<(), car_surface::seam::Raised> {
+                car_watcher::notices::deliver(&notice, None, &Value::Bool(false))
+                    .map(|_| ())
+                    .map_err(|failed| car_surface::seam::Raised::new(&failed.class))
+            };
+        let buttons = car_watcher::surface::CardButtons(&app.control);
+        let with = car_surface::notifier::Activation {
+            control: Some(&buttons),
+            open_dashboard: None,
+            announce: Some(&announce),
+            log: Some(&logged),
+            open_link: None,
+            stay,
+            open_chat: None,
+        };
+        let word = car_surface::notifier::activate(&speech, &Value::from(uri), &with)
+            .unwrap_or_else(|class| class.to_owned());
+        for line in said.into_inner() {
+            log(&line);
+        }
+        word
+    }
+    fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
+        let host = std::sync::Arc::clone(&app.machine.host);
+        let environ = |name: &str| host.environ(name);
+        let windows = || host.windows_languages();
+        let locale = car_words::l10n::current(&environ, &windows);
+        let clock = car_platform::localclock::Crt;
+        let speech = car_surface::speech::Speech::new(locale, &clock);
+        let stay = Value::Array(
+            car_policy::settings::notice_kinds::chosen(&Value::Object(app.settings.clone()))
+                .into_iter()
+                .map(Value::from)
+                .collect(),
+        );
+        let Ok(notice) =
+            car_surface::notifier::build_cancelled(&speech, &Value::from(thread_id), &stay)
+        else {
+            return;
+        };
+        let Ok(notice) = car_surface::notifier::with_open_codex(&notice, open_codex) else {
+            return;
+        };
+        let _ = car_watcher::notices::deliver(&notice, None, &Value::Bool(false));
     }
 }

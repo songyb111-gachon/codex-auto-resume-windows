@@ -182,12 +182,68 @@ namespace CodexAutoResume
                 { "cases", new List<object> { task } } }), new UTF8Encoding(false));
             if (File.Exists(found)) File.Delete(found);
             SurfaceRender.RunJob(job, found);
-            var answer = (Dictionary<string, object>)Json.Parse(File.ReadAllText(found, new UTF8Encoding(false)));
+            var answer = (Dictionary<string, object>)ParseNonFinite(File.ReadAllText(found, new UTF8Encoding(false)));
             object error;
             if (answer.TryGetValue("error", out error)) throw new InvalidDataException((string)error);
             var only = (Dictionary<string, object>)((List<object>)answer["cases"])[0];
             if (only.TryGetValue("error", out error)) throw new InvalidDataException((string)error);
             return only["plan"];
+        }
+
+        // Seat coreport: the render mode's answer is written by SurfaceJson, which spells a number JSON cannot carry as
+        // Python's json does (Infinity, -Infinity, NaN: a card held until it is clicked has an infinite hold_left), and
+        // which its own reader refuses (FormatException). Python's json reads them back, so the answer is read as the
+        // reference reads it: each such word outside a string becomes that number again.
+        private static readonly string[] NonFinite = { "-Infinity", "Infinity", "NaN" };
+
+        private static object ParseNonFinite(string text)
+        {
+            var marked = new StringBuilder(text.Length);
+            bool inString = false, escaped = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (inString)
+                {
+                    marked.Append(c);
+                    if (escaped) escaped = false;
+                    else if (c == '\\') escaped = true;
+                    else if (c == '"') inString = false;
+                    continue;
+                }
+                if (c == '"') { inString = true; marked.Append(c); continue; }
+                string word = null;
+                foreach (string each in NonFinite)
+                    if (string.CompareOrdinal(text, i, each, 0, each.Length) == 0) { word = each; break; }
+                if (word == null) { marked.Append(c); continue; }
+                marked.Append("\"\\u0000").Append(word).Append('"');
+                i += word.Length - 1;
+            }
+            return Restored(Json.Parse(marked.ToString()));
+        }
+
+        private static object Restored(object value)
+        {
+            string word = value as string;
+            if (word != null && word.Length > 1 && word[0] == '\0')
+            {
+                if (word == "\0Infinity") return double.PositiveInfinity;
+                if (word == "\0-Infinity") return double.NegativeInfinity;
+                if (word == "\0NaN") return double.NaN;
+            }
+            var map = value as Dictionary<string, object>;
+            if (map != null)
+            {
+                foreach (string key in new List<string>(map.Keys)) map[key] = Restored(map[key]);
+                return map;
+            }
+            var list = value as List<object>;
+            if (list != null)
+            {
+                for (int i = 0; i < list.Count; i++) list[i] = Restored(list[i]);
+                return list;
+            }
+            return value;
         }
 
         // ------------------------------------------------------------- objects kept between questions (plans, renderers)
