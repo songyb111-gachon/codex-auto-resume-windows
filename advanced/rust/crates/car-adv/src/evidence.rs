@@ -636,6 +636,57 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("turn_started", Is(true)),
             ("queued_keeps_all", Isnt(false)),
         ],
+        // measure_accounts.rs. MAL and MALR ask the person about a switch made outside the app: signed in before, the
+        // sign-out and the sign-in after it seen on fresh reads (MALR then the product's own restart made, on an idle
+        // Codex).
+        M::Mal => &[
+            ("account_read", Is(true)),
+            ("signed_in_before", Is(true)),
+            ("signed_out_seen", Is(true)),
+            ("signed_in_again_seen", Is(true)),
+        ],
+        M::Malr => &[
+            ("account_read", Is(true)),
+            ("signed_in_before", Is(true)),
+            ("signed_out_seen", Is(true)),
+            ("signed_in_again_seen", Is(true)),
+            ("busy_turn_running", Is(false)),
+            ("busy_queued", Is(false)),
+            ("busy_unknown", Is(false)),
+            (
+                "restart_outcome",
+                Word(&["restarted", "restarted_signed_out"]),
+            ),
+        ],
+        // MPROFILE and MAUTO settle their own pass.
+        M::Mprofile => &[
+            ("store_word", WordOrNull(&["usable"])),
+            ("profile_given", Is(true)),
+            ("app_unchanged", Is(true)),
+            ("real_file_unchanged", Isnt(false)),
+            ("real_still_signed_in", Isnt(false)),
+            ("account_read", Is(true)),
+            ("own_account", Is(true)),
+            ("usage_read", Is(true)),
+        ],
+        M::Mauto => &[
+            ("engine_accepted", Is(true)),
+            ("experimental_taken", Is(true)),
+            ("schema_whole", Is(true)),
+            ("features_answered", Is(true)),
+        ],
+        // MSWAP asks the person once both switches were made, each signed in as its account where that could be told,
+        // and someone looked at the other account before the switch back.
+        M::Mswap => &[
+            ("store_word", WordOrNull(&["usable"])),
+            ("profiles_given", Is(true)),
+            ("swapped", Is(true)),
+            ("signed_in_as_target", Isnt(false)),
+            ("signed_in_as_first", Isnt(false)),
+            ("first_usage_read", IsntWhere("swapped_back", false)),
+            ("swapped_back", IsWhere("signed_in_as_target", true)),
+            ("looked", Is(true)),
+        ],
         _ => &[],
     }
 }
