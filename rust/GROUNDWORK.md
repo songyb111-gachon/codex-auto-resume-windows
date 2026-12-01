@@ -10410,7 +10410,7 @@ Two proposed intended entries (the port cannot print the tag's traceback, whose 
   (exit 1); Rust reads it as no identity and prints the rest ("not running / not paired" or the unmatched line).
 * `activate`'s Dashboard/chat openers raising: v0.6.26 prints a traceback (exit 1); Rust exits 1 with nothing on stderr.
 
-### 8. The process guard (after seat coreharness round 3; `PROCESS_COMMIT`)
+### 8. The process guard (after seat coreharness round 3; `5e406cb33`)
 
 On the Rust core the doctor read this PC's real ChatGPT app: `kernel::processes_named` lists a process named as asked
 whose facts it cannot open with no path or family, so the real-engine filter (by path or family) let it through, and
