@@ -447,6 +447,7 @@ impl Outside for SystemOutside {
             poll.map(|each| {
                 i64::try_from(each).unwrap_or(if each < 0 { i64::MIN } else { i64::MAX })
             }),
+            app.console(),
         )
     }
     fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {

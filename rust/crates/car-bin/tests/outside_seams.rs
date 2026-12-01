@@ -141,23 +141,14 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
         None
     );
     let (_, said, _) = doctor();
-    assert!(
-        said.contains(
-            "restart manager  : ok
-"
-        ),
-        "{said}"
-    );
+    assert!(said.contains("restart manager  : ok\n"), "{said}");
 
     // (d) `app.source().latest_failures(now - 60)`: read, not refused as unported. A Codex home with no state database
     // at all is v0.6.26's SourceError (only a state database holding no conversation makes it HistoryNotYet; the
     // diff's HistoryDiff has that home and a readable one).
     let (_, said, _) = doctor();
     assert!(
-        said.contains(
-            "local history    : FAIL (SourceError)
-"
-        ),
+        said.contains("local history    : FAIL (SourceError)\n"),
         "{said}"
     );
 
@@ -246,10 +237,7 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
     assert_eq!(
         std::fs::read_to_string(place.join("launches.txt")).unwrap(),
         format!(
-            "hand_over	{exe}	pending	
-start	{}
-start	{}
-",
+            "hand_over\t{exe}\tpending\t\nstart\t{}\nstart\t{}\n",
             line(&["--page=pending"]),
             line(&[
                 "--page=advanced",

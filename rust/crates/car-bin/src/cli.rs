@@ -282,6 +282,11 @@ impl App {
         }
     }
 
+    /// `console=not args.quiet`: whether the log is mirrored on stderr.
+    pub fn console(&self) -> bool {
+        self.console
+    }
+
     pub fn host(&self) -> &dyn Host {
         &*self.machine.host
     }

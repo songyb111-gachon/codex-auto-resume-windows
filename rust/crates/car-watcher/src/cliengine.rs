@@ -463,7 +463,8 @@ fn registry(
 
 /// `app.run(once=..., poll=...)` of the App `run` builds (`commands/watcher.cmd_run`): the watch loop in this process,
 /// in the foreground, over the engine joined as the host joins it ([`crate::join::Joined`]), with the edition's plug
-/// of the home and the command line's `--codex-exe` and `--codex-home`. No icon: nothing draws one here.
+/// of the home and the command line's `--codex-exe` and `--codex-home`. No icon: nothing draws one here. `console`
+/// (not `--quiet`): the watcher's log mirrored on stderr.
 #[allow(clippy::too_many_arguments)]
 pub fn run(
     paths: car_config::Paths,
@@ -474,8 +475,9 @@ pub fn run(
     host: Arc<dyn car_control::host::Host>,
     once: bool,
     poll: Option<i64>,
+    console: bool,
 ) -> i32 {
-    let mut app = crate::app::App::with_codex_exe(
+    let mut app = crate::app::App::for_command_line(
         crate::app::Start {
             paths,
             project_root: project_root.to_owned(),
@@ -487,6 +489,7 @@ pub fn run(
             popup: crate::surface::new_popup(),
         },
         codex_exe.map(str::to_owned),
+        console,
     );
     let mut state = crate::watchloop::Loop::new();
     crate::watchloop::run(&mut app, &mut state, once, poll)

@@ -203,6 +203,17 @@ pub struct App {
     codex_exe_arg: Option<String>,
 }
 
+/// `logging.StreamHandler(sys.stderr)`: a line as the text stream writes it (each newline as CR LF), flushed; nothing
+/// where stderr cannot be written (a windowless start has none).
+fn stderr_console() -> car_config::logbook::Console {
+    Arc::new(|line: &str| {
+        use std::io::Write;
+        let mut stderr = std::io::stderr().lock();
+        let _ = stderr.write_all(line.replace('\n', "\r\n").as_bytes());
+        let _ = stderr.flush();
+    })
+}
+
 fn stamp(path: &str) -> Option<(u128, u64)> {
     let meta = std::fs::metadata(path).ok()?;
     let modified = meta
@@ -222,6 +233,12 @@ impl App {
     /// `App(paths, codex_exe=...)`: the command line's `run` (seat coreport), whose `--codex-exe` comes before the
     /// `codex_exe` setting, now and at every read of the settings after (`self._codex_exe_arg or ...`).
     pub fn with_codex_exe(start: Start, codex_exe: Option<String>) -> App {
+        App::for_command_line(start, codex_exe, false)
+    }
+
+    /// `App(paths, codex_exe=..., console=not args.quiet)` of the command line's `run`: with `console`, every line of
+    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`, seat coreport2).
+    pub fn for_command_line(start: Start, codex_exe: Option<String>, console: bool) -> App {
         let codex_exe_arg = codex_exe.filter(|named| !named.is_empty());
         let _ = start.paths.ensure();
         // The engine's transitions are said by their state (logbook.STATE_CODES), in the one log of the watcher.
@@ -231,7 +248,8 @@ impl App {
                 "",
                 car_machine::vocab_gen::domain_states::STATES,
             )
-            .with_rename(car_platform::files::rename),
+            .with_rename(car_platform::files::rename)
+            .with_console(console.then(stderr_console)),
             crate::clock::LogClock::here(),
         );
         let sink = log.clone();

@@ -193,7 +193,7 @@ class OutsideBase(CliEngineBase):
                    if not line.startswith(("TOASTS ", "STARTED "))]
             starts = None if starts is None else [line.replace(str(home), "<home>") for line in starts]
             out.append({"code": done.returncode, "out": self.lines(done.stdout, home), "toasts": toasts,
-                        "starts": starts, "log": self.log(home), "stderr": [STAMP.sub("", line) for line in err],
+                        "starts": starts, "log": self.log(home), "stderr": [STAMP.sub("", line) for line in err if STAMP.match(line)],
                         "err": done.stderr[-3000:]})
         return out
 
@@ -419,6 +419,24 @@ class ActivateDiff(OutsideBase):
                     self.same(theirs, mine)
                     self.assertEqual(theirs["code"], 0 if installed else 1, theirs["err"])
                     self.assertEqual(len(theirs["starts"]), 1 if installed else 0, theirs["starts"])
+
+
+
+class RunConsoleDiff(OutsideBase):
+    """(g) `run` without `--quiet`: the watcher's log lines mirrored on stderr (`setup_logging(console=True)`), as the
+    log has them; with `--quiet`, none."""
+
+    def test_run_once_mirrors_its_log_unless_quiet(self):
+        for quiet in (False, True):
+            with self.subTest(quiet=quiet):
+                for home in self.homes():
+                    shutil.rmtree(home, ignore_errors=True)
+                theirs, mine = self.both("run", "--once", named=False, quiet=quiet)
+                self.assertEqual(mine["code"], theirs["code"], mine["err"])
+                self.assertEqual(mine["log"], theirs["log"])
+                self.assertEqual(mine["stderr"], theirs["stderr"])
+                self.assertEqual(theirs["stderr"], [] if quiet else theirs["log"], theirs["err"])
+                self.assertTrue(theirs["log"], theirs["err"])
 
 
 if __name__ == "__main__":
