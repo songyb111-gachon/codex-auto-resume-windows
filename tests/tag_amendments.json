@@ -111,7 +111,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "ca63cfbe0"
       ],
       "sha256": "c3475ee1d6f43a0779334e6eaf810dc3dbabd68d97121be7684540ffbb9c6d5e",
       "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type and the watcher loop's patched source_checks recorder are skipped; the edition plug's conversation_off row and the advanced edition's edition-left note stay unedited (port gaps), as does DiscoveryTests",
@@ -191,6 +191,16 @@
       "sha256": "0f7424c55070f32cd9c93c7957e2ccdc20596f2c19481b24d697c3661c398cd2",
       "keeps": "every check is the tag's on the Python lane, and SetupsLastWordTests (coreport2's) runs on both; on the Rust core AnotherOfficialEngineTests and StillAProblemTests, which stand in for Windows' signature answer, the process list and the pairing identities, are skipped",
       "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not"
+    },
+    "tests/test_downgrade.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "feaf9b645ab55dd65fac8e68cf06da3354c61e8a983a82ef7f7cf7aa2e850457",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core ConvertedStateUnderTheInstallLockTests' two checks that hold an install lock of the test's own name (homelock.INSTALL_LOCK patched) - the notification's cancel and the commands under the lock (its notice caught at notifier.deliver), and the installer's own setup switching through the older store - are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_downgrade.rs (car-bin's command line in process, the install-lock question answered as held): over a schema-3 state made by downgrade-state --to 3, a notification's cancel and a pause work (exit 0) through the older store, a status is refused, exactly one notice - the cancel's, keyed by its conversation - is announced, nothing is upgraded; enable under the lock upgrades nothing, openers that do not ask for the hold and the watcher's own open upgrade it once, and the switch made through the older store holds"
     },
     "tests/test_edition.py": {
       "class": "W-d",
