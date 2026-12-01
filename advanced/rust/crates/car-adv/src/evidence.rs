@@ -423,13 +423,14 @@ pub enum Want {
 /// The measurements whose probe sees nothing a person's PASS could contradict: the step is the person's alone, and no
 /// observation of the record is the step failing (rust/GROUNDWORK.md "Seat O3" says why for each). Every other
 /// measurement has a row in [`prerequisites`].
-pub const PERSON_ONLY: [Measurement; 6] = [
+pub const PERSON_ONLY: [Measurement; 7] = [
     Measurement::M6,
     Measurement::Mp2,
     Measurement::Mp3,
     Measurement::Mipc,
     Measurement::Maws,
     Measurement::Mcloud,
+    Measurement::M6b,
 ];
 
 /// O3: what the probe itself must have seen before a person's PASS can complete its blocked record - each observed field

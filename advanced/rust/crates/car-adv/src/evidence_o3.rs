@@ -341,3 +341,18 @@ fn looks_are_the_persons_alone() {
             "thread_given": false}"#,
     );
 }
+
+// ------------------------------------------------------------------------------------------------ measure_stage4.rs
+#[test]
+fn m6b_is_the_persons_alone() {
+    // As M6: the turn is followed only to a bound, and what the person confirms - no window or console, the turn in
+    // Codex afterwards, the app's view during a second run - is nothing the record sees; the shipped PASS has
+    // approvals_declined 0.
+    person_only(
+        "m6b",
+        Measurement::M6b,
+        r#"{"sandbox": "other", "approval_policy": "other", "reviewer": "other", "permission_profile_set": false,
+            "approvals_declined": 0, "turn_ended_by_itself": false, "unsubscribed": false,
+            "app_running_after": false, "thread_given": true}"#,
+    );
+}
