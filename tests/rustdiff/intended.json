@@ -788,5 +788,29 @@
    }
   },
   "summary": "The shipped installer script holds no control byte in its comment."
+ },
+ {
+  "id": "F13-config-is-a-file-error-line",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F13 - the command line over a home whose `config` is a file ends with an `error:` line, where v0.6.26 let FileExistsError out as a traceback; both end with code 1 (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_fixa_cli",
+  "test": "F13Diff.test_a_config_that_is_a_file_ends_the_command_with_an_error_line",
+  "cases": {
+   "status over a home whose config is a file": {
+    "reference": {
+     "exit": 1,
+     "stderr": "traceback",
+     "stdout": ""
+    },
+    "rust": {
+     "exit": 1,
+     "stderr": "error line",
+     "stdout": ""
+    }
+   }
+  },
+  "summary": "The command line says `error:` where a home's config is a file, not a traceback."
  }
 ]
