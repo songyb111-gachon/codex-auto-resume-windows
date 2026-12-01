@@ -9917,32 +9917,35 @@ tick: a full car-engine run with the advanced plug is GF4's diff family (it has 
 | F13 | f13_a_clock_moved_back_is_not_taken |
 | F15 | f15_nothing_planted_reaches_the_file_or_the_journal (thread, goal, queue ids, words and interruption ids absent from the file and every journal column; the journal holds `verify` / `not_confirmed`). Diagnostics and the export are GF3's |
 | F16 | f16_off_and_watched_never_try_and_never_answer_p23 (off and watched: core's own send, `expired` at 300 s; off: `wants(Verify)` false) |
-| also | a_fallen_back_interruption_is_never_tried_again_and_never_held; the_take_back_trips_neither_queue_for_open_nor_other_sessions (other_sessions armed, the row's thread_available `["PASS", "session"]`); f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626 |
+| also | a_fallen_back_interruption_is_never_tried_again_and_never_held; the_take_back_trips_neither_queue_for_open_nor_other_sessions (other_sessions armed, the row's thread_available `["PASS", "session"]`); f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered |
 | units | engine::goaltry::tests (9: E3 over every input, round trip, caps 8/16, 24 h drop, damaged forms, unwritable, counts, the real file), engine::goal::tests (m2b_word is the route table; P23 is goal_continuation's beta point) |
 
-### F2 against GF1's finding: an owner's question (not changed here)
+### F2 against GF1's finding: decided (a) and built (DECISIONS.md "GF2's F2 question", main session's pick 2026-12-01)
 
 GF1 found that `store.release_withdrawn` (v0.6.26 `store/claims.py`, car-store alike) keeps the first send's
 `recovery_client_id`, and the watch's `guard_queued` (car-scheduler `watch.rs:326`) sets it from the queued item only
-while it is None. The goal channel always queues under a client id (P15's, or its own uuid4), so after a take-back
-the row keeps the try's client id; where Codex gives core's own `codex queue` item a client id too (codexsim gives every
-item one; whether real Codex does is what the live check L2 shows), `correlate` (`watch.rs:650`) finds the ordinary
-continuation's turn under another client id and ends the record `submission_unknown` `ambiguous_receipt`: the
-continuation was sent once and runs, nothing is ever sent again, but the interruption is shown unknown instead of
-recovered (and the try's DID_NOT is still recorded; goal_continuation stays on - the fallback's claim is not the one the
-capability paid for). Test: `f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626`. The design's
-F2 ("released ... one codex queue") holds; a RECOVERED fallback does not, wherever Codex tags `codex queue` items.
+while it is None. The goal channel always queues under a client id (P15's, or its own uuid4), so after a take-back the
+row kept the try's client id; where Codex gives core's own `codex queue` item a client id too (codexsim gives every item
+one), `correlate` (`watch.rs:650`) found the ordinary continuation's turn under another id and ended the record
+`submission_unknown` `ambiguous_receipt`.
 
-Making the fallback end recovered needs a core change:
-* **(a) recommended**: core's release of a P23 take-back (`withdraw_reason not_delivered_on_open` AND `last_error
-  channel_not_taken`, a row only the beta writes) also clears `recovery_client_id` - car-store's `release_withdrawn` (or
-  car-scheduler's settle passing it), GF1's seam, one intended difference (`GF2-release-clears-client-id`) with its own
-  test; no row v0.6.26 or the standard edition writes changes.
-* (b) clear it on every release (Pause, Observe only, queue_for_open, other_sessions too): fixes v0.6.26's own
-  `ambiguous_receipt` after any release, but changes what v0.6.26 does for rows the standard edition writes - the
-  owner's call, and a standard-edition behaviour change.
-* (c) keep it: the fallback stays `ambiguous_receipt` where Codex tags the item; the live check L2 says how often.
-Not done here (the brief: STOP on a change to v0.6.26 rows; (a) is in GF1's files, not this seat's).
+Built (pick (a)): **car-store `claims.rs` `release_clears_client_id(row)`** - true only for a row whose `last_error` is
+`channel_not_taken` and whose `withdraw_reason` is `not_delivered_on_open` (a row only the beta's Goal try writes) -
+and `release_withdrawn` adds `recovery_client_id=NULL` to its UPDATE for that row alone. The watch then takes the
+ordinary item's own client id, and F2 ends as the design says: the turn started, recovered.
+* `rust/crates/car-store/tests/release_channel.rs`: `a_goal_try_taken_back_gives_up_its_client_id_when_released` (fails
+  before: mutation "the clause left out"), `every_other_release_keeps_the_client_id_as_v0626` (paused, observe_only,
+  window_ended, queue_for_open's / other_sessions' `not_delivered_on_open`, and `paused` with a `channel_not_taken`
+  last error; fails under mutation "clear on every release", option (b)).
+* The world (`goaltry_world.rs`) uses the same function in its store:
+  `f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered` (was `..._ends_ambiguous_as_v0626`):
+  the release clears the id, the watch takes the ordinary item's, the turn started, recovered; did_not 1, goal stays on.
+* Every other release stays v0.6.26's: `run.py -k diffs_store` - every store diff EQUAL (BusyDiff's lock timing failed
+  once under load, then passed alone); `diffs_engine_channel`: v0.6.26 and car-engine (NULL) settle the beta's world
+  equal step for step up to the release, equal at the release but for `recovery_client_id`, and what follows is the
+  intended difference **`GF2-release-clears-client-id`** (tests/rustdiff/intended.json; reference: kept, ends
+  `submission_unknown` / `ambiguous_receipt` / attempt 2 - a downgraded v0.6.26 watcher still never sends again; Rust:
+  cleared, ends `turn_completed` / attempt 2). `-k ChannelTakeBack -k ntended`: OK, 4 EQUAL, 1 INTENDED, 0 DIFFER.
 
 ### For the integration
 
@@ -10027,6 +10030,8 @@ advproxy/ledger.py --run (the guard first: test_rust_stub_machine 12 OK, nothing
 | 2 | the window's `>=` made never | goaltry e3_decides..., f2_and_f2c, f7, f2-clients |
 | 3 | the window put back to 60 s (F2b) | goaltry e3, f2b_the_window_is_150_seconds, f2_and_f2c, f8 |
 | 4 | E6 recording WORKED | f2_and_f2c, f7, f8, f2-clients, tripwires |
+| 13 | car-store's release left the try's client id (the clause left out) | car-store release_channel a_goal_try_taken_back... |
+| 14 | every release clears it (option (b)) | car-store release_channel every_other_release_keeps... |
 | 5 | FELL_BACK not consulted at P5 | a_fallen_back_interruption..., f8 |
 | 6 | the digest replaced by the raw goal id | goaltry round trip, caps, real file, keys... |
 | 7 | a recorded did_not makes P5 DEFER (F2, F2c) | f2_and_f2c |
@@ -10042,7 +10047,7 @@ core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reu
 ### Left for others / not done
 
 * GF1's seam stays as built; the record P14 gets at the take-back has no `last_error` (see above), handled in car-adv.
-* The F2 owner's question (recovered fallback where Codex tags `codex queue` items): recommended (a), core's.
+* F2's fallback: decided (a) and built (car-store `release_clears_client_id`, intended entry GF2-release-clears-client-id).
 * Journal codes for the try (`tried`, `worked`, ...) wait for GF3's registry entry; Diagnostics / export / statement are GF3's.
 
 ### Gates
