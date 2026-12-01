@@ -2145,6 +2145,17 @@ Mutation checks (a rule broken in car-adv, the example rebuilt, the named diff r
 * The real home mutex, the job object around gh, `Hands.live`, the plug-side `StopHook`, and the hook launcher binary are seams (above), not diffed: each needs Windows state or the plug of S7.2a.
 * The tag's own default `find_gh` and `inuse.home` (the process's PATH and Codex home) are the cases' to name; the diffs name them.
 
+### Guards (the main session's safety message of 2026-12-01, after a stub core wrote the real protocol handler)
+
+Every program these tools start carries seat corefix's variables over the scratch tree: `CAR_NO_REAL_REGISTRY` (a private hive folder),
+`CAR_NO_REAL_TOAST`, `CAR_NO_REAL_IPC`, `CODEX_AUTO_RESUME_DESKTOP`, with `CAR_NO_REAL_ENGINE` and a scratch Codex home, profile and
+application data as before: `baseline_common.guards` (the CLI's Rust runs and the Python reference's `status`/MCP runs), `GuardedWorld`
+(soak's `World` for the host and memory tools), `bench_reference.environment` (the reference's ticks) and `bench/host.rs` `scratch()`
+(the `host-once` child). The variables are only effective where car-platform reads them - seat corefix's `car-v0627-corefix`, not merged
+into this branch (a product crate's `src/` is not this seat's); on this branch they do nothing and the tools rely on what they
+start: the `run` role, `bridge status` and `mcp` (reads only; no `setup`, `startup`, `activate` or link registration is ever started).
+Nothing real was changed by any smoke run; `test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe` holds each place.
+
 ### For later seats
 
 * S7.2a: implement `report::seam::Runtime` over the real `Arming` and `AdvancedState`; `Flow::new(paths, Config)` is `report.make(paths)`; `StopHook` calls `hookclaims::blocked_at` (P3) and `hookplugin::follow_real` (P8).
@@ -9825,3 +9836,162 @@ check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the s
 | 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
 | 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
 | 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
+
+
+## Seat R0: the restructure's baseline tools and rails (branch `car-v0627-r0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 3.3 "Baseline (R0)", 4 "R0", 5): merged only after the v0.6.27-alpha, touching no product crate's
+`src/`. What it adds is new files, plus the wiring of car-harness (one dependency edge, two subcommands, a counting allocator) and
+the one line of `rust/tools/check_groundwork.py` that lets the harness name car-host. **Nothing here is a baseline**: the PC was
+loaded (the parity integration's long checks), every tool ran once in a short smoke mode against dev builds to prove it works, and
+those numbers are not recorded as results. Section "To take the baselines" is the exact list the main session runs on a quiet PC.
+
+### What is built
+
+| Piece | Where | What it does |
+|---|---|---|
+| `car-harness bench tick` | `rust/crates/car-harness/src/bench/{mod,tick,alloc}.rs` | `Engine::tick` of car-engine over a COPY of each fixture (10/100/1,000 waiting records), at the fixture's clock; `--samples` (200), `--warmup` (20), `--budget` seconds per size (60: after three samples a slow size stops); p50/p90/p99/min/max/mean in ms, nearest-rank (`ceil(p/100*n)`); then 5 ticks with the counting allocator on: allocations and bytes per tick; the stand-in backend's questions per tick; the waiting records after. A send fails the run (the records wait for a reset an hour away). `--json FILE` writes `car-bench/1` |
+| `car-harness bench host` | `src/bench/host.rs` | R children of `bench host-once`, each a process that hosts one watcher as the C# host does: a scratch installation (every home variable inside it, a Codex home of its own, no codex.exe where the engine looks, `CAR_NO_REAL_ENGINE=1` and the power-action guard), `car_core`'s six exports in-process (car-host is a dependency of the harness now), `tray_started` and `closed` answered as the surfaces would. Rows: `surfaces` (car_start to the `surfaces` event), `start` (car_start to the first `snapshot`: the core's share of a host start), `bridge` (`get_status` through `car_bridge`, 200 calls after 20 warm-up, pooled over the runs). The parent removes each child's scratch folder after the child ends (its watcher held files until then) |
+| counting allocator | `src/bench/alloc.rs`, registered in `src/main.rs` only | `GlobalAlloc` over `System`: counts allocations (a `realloc` is one, of its new size) and bytes while `start()`..`stop()`; one relaxed load per allocation otherwise. In no shipped crate; car-harness is not in any archive and `check_rebuild` builds it like the rest |
+| `bench stats` | `src/bench/mod.rs` | the row of a list of nanoseconds, so the tests can hold the Rust and the Python percentile rules to each other |
+| the reference's side | `tests/rustdiff/bench_reference.py` | `fixtures` (the reference makes `records-N/`: the tag's own `tests/codexsim.py` Codex home with N conversations each failed on a usage limit whose reset is an hour away, and one tick that records them WAITING), `tick` (v0.6.26's `Engine.tick` on a copy of each, on the bundled 3.14.10 behind refguard, TZ=UTC0, the same stand-in answers, the same warm-up, budget and row), `compare REF.json RUST.json` (row by row, with the ratio), `smoke`. Reference default `v0.6.26` (not `reference.TAG`, still `v0.6.26-beta.2`) |
+| the ratchet | `src/ratchet.rs`, `tests/ratchet.rs`, `tests/data/emulation_baseline.json` | see below |
+| host start | `tests/rustdiff/baseline_host.py` | soak.py's scratch `World` (stand-in app and engine, every surface off); N cold starts after a warm-up; from just before the process is created to the log's NEW "watcher started" line (polled every 5 ms from the size the log had) and to the first heartbeat (`watcher_status`, polled every 20 ms; the host emits the first `snapshot` at that tick, which nothing outside shows). Rust: the C# host + `car_core.dll`; Python: v0.6.26's watcher on the bundled runtime |
+| command line | `tests/rustdiff/baseline_cli.py` | `bridge --home H status` round trip (checks `"ok": true`) and the MCP server's first reply to one `initialize` line, N runs, median and p90. Python: `controlcli.main` / `mcpserver.main` through `reference.command` (refguard's boot is in every Python number; the `boot` row is that floor) |
+| memory | `tests/rustdiff/baseline_memory.py` | the watcher's PrivateUsage, working set, handles, threads and CPU seconds from `soak.sample_process` (ctypes on the one pid the script started), `--first` (10 s) after "watcher started" and every `--sample-seconds` until `--after` (default 3,600); the table prints the first, the last and one in ten, the JSON all |
+| sizes | `tests/rustdiff/baseline_sizes.py` | `binaries` (raw bytes of `car_core.dll` and `codex-auto-resume.exe`, both editions), `archives` (the four release files by name, with their sidecar digests), `build-tag` (v0.6.26's own files OFFLINE: `git archive` of the tag into a scratch folder, the runtime zip from a build/cache checked by its sha256, the build's proxy a dead local address, the tag's `make_gui.ps1` and `make_release.py`; says how they stand to the pin in `scripts/release.json` and, with `--compare-dist`, to a folder), `build-alpha` (the release workflow's sequence for this tree), `report` (v0.6.26 -> alpha, with the stage-3 goals) |
+| tests | `tests/test_rust_baseline_tools.py` (36), `car-harness` `tests/ratchet.rs` (13), `tests/bench_alloc.rs` (4), `bench::tests` (4) | the statistics against the Rust side's, the size reader, the marks on stand-ins, the safety rails, one fixture ticked by both sides; the ratchet in scratch workspaces |
+
+Smoke (dev builds, loaded PC; numbers are not results): `bench_reference.py fixtures`/`tick` on 10 records (reference p50 about 1 s: 130
+SQLite opens per tick); `bench tick` on the same fixture (debug build: p50 2.5 s, 44,625 allocations and 3.6 MB per tick, 10
+waiting, 0 backend questions, equal to the reference's 10 waiting and 0 questions); `bench host --runs 2` (debug: surfaces 180 ms,
+start 324 ms, bridge p50 1.4 ms); `baseline_cli.py` both engines (3 runs); `baseline_host.py` both engines (2 starts: Rust started
+0.2 s, heartbeat 1.0 s; Python 1.7 s and 2.4 s); `baseline_memory.py` both engines (25 s: Rust host debug 14.4 MiB private, Python
+28.9 MiB); `baseline_sizes.py archives` on plans/v0626-candidate-3 (12.27/12.81/14.35/14.89 MiB, the design's figures) and `build-tag
+--edition standard` (offline, 12,871,298-byte zip against the candidate's 12,870,080: the window's C# compiled by this PC's csc
+differs; its digest is not the pin's, as expected).
+
+### The ratchet (`car-harness ratchet`, `tests/ratchet.rs`)
+
+Per shipped crate of both workspaces (16 standard, 3 advanced; car-harness is not shipped), the LINES of `src/` that spell
+`TypeError`, `Raised`, `Py<` or `unsafe` at identifier boundaries (`unsafe_code` and `RaisedAgain` are not them), one count per line
+per word, comment-only lines (`//`, `///`, `//!`) counting for nothing, only `src/` (tests, examples, benches and `build.rs` are not
+what ships). The design's grep numbers are therefore a few percent higher. The baseline,
+`rust/crates/car-harness/tests/data/emulation_baseline.json`, is **PROVISIONAL at `710599294`** and is written only by
+
+```
+cd rust && cargo run --locked -p car-harness -- ratchet --write-baseline --base <the alpha's commit> --status ALPHA
+```
+
+(no flag: the counts and the comparison, exit 1 when a count grew, a crate is not in the baseline, or a crate in the baseline is
+gone; `--root` names the `rust/` folder, else it is found from the working directory upward - never from the build: a program
+that read `CARGO_MANIFEST_DIR` would carry the checkout's path, and the test `the_program_names_no_source_path_of_the_checkout`
+holds that). A count may fall without a rewrite. Counts at `710599294` (TypeError, Raised, Py<, unsafe):
+
+```
+standard  car-bin 3 28 0 0 | car-brand 0 1 100 2 | car-codex 13 10 38 0 | car-config 0 0 3 0 | car-control 6 101 10 0 | car-engine 19 3 313 0
+          car-host 0 0 0 53 | car-legacy 0 0 0 0 | car-machine 12 4 42 0 | car-platform 0 2 2 310 | car-policy 18 16 83 0 | car-scheduler 6 0 33 0
+          car-store 2 0 1 6 | car-surface 12 44 123 0 | car-watcher 10 84 88 3 | car-words 5 0 7 0
+advanced  car-adv 73 820 66 11 | car-adv-bin 0 0 0 0 | car-adv-host 0 0 0 3
+```
+
+It reads the advanced workspace where it stands beside the standard one and, without it (the rebuild check deletes it), compares
+the standard crates only. check_groundwork's rule that the standard workspace never spells the other edition's folder holds: the
+path is joined from its parts in `ratchet.rs`, and the baseline is a `.json` (not scanned).
+
+### To take the baselines (the main session, on a quiet PC)
+
+Not now: the PC is loaded and a baseline taken on it is a wrong number that stays. Everything below runs from the worktree at the
+commit being measured, through `quiet.sh` (the GUI lock, so no other window test runs beside it), one tool at a time, after
+`Get-PSDrive C` shows room. `R=<outputs>`, `W=$R/<the worktree>`, `B=$R/plans/v0627-rust/baseline` (outside the repository: the
+JSON of each tool and a `BASELINE.md` the main session writes from the tables; RUSTIFY-DESIGN section 5's "to take" cells are
+filled from it; the fixtures stay in `$B/fixtures`), `Q="bash $R/plans/proof/quiet.sh"`.
+
+```
+# 0. untimed: the builds of the commit measured (a release harness, core and host; the windows and the host)
+cd $W/rust          && . tools/rustflags.sh release && cargo build --release --locked
+cd $W/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked
+cd $W && powershell -NoProfile -File build/make_gui.ps1 && powershell -NoProfile -File build/make_gui.ps1 -Edition advanced
+mkdir -p $B/fixtures $B/v0626 $B/alpha
+
+# 1. v0.6.26 (the reference: the tag on the bundled 3.14.10, behind refguard)
+cd $W
+python -X utf8 tests/rustdiff/bench_reference.py fixtures --out $B/fixtures                       # once; the reference makes them
+$Q python -X utf8 tests/rustdiff/bench_reference.py tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/v0626/tick.json
+$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine python --runs 20 --json $B/v0626/host.json
+$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine python --runs 50 --json $B/v0626/cli.json
+$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine python --after 3600 --json $B/v0626/memory.json
+python -X utf8 tests/rustdiff/baseline_sizes.py build-tag --tag v0.6.26 --out $B/v0626/dist --compare-dist $R/plans/v0626-candidate-3
+$Q python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir $B/v0626/soak     # the 24 h rows (memory slope, CPU)
+
+# 2. the alpha (this tree at its commit)
+$Q rust/target/release/car-harness.exe bench tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/alpha/tick.json
+$Q rust/target/release/car-harness.exe bench host --runs 20 --bridge-calls 200 --json $B/alpha/core.json
+$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine rust --runs 20 --core-dir rust/target/release --json $B/alpha/host.json
+$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine rust --exe rust/target/release/codex-auto-resume.exe --runs 50 --json $B/alpha/cli.json
+$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine rust --after 3600 --core-dir rust/target/release --json $B/alpha/memory.json
+python -X utf8 tests/rustdiff/baseline_sizes.py build-alpha --out $B/alpha/dist                    # make_gui.ps1 is already built; --build rebuilds both workspaces
+python -X utf8 tests/rustdiff/baseline_sizes.py binaries
+python -X utf8 tests/rustdiff/baseline_sizes.py report --v0626 $B/v0626/dist --alpha $B/alpha/dist --json $B/sizes.json
+$Q python -X utf8 tests/rustdiff/soak.py --engine rust --hours 24 --report-dir $B/alpha/soak
+
+# 3. side by side
+python -X utf8 tests/rustdiff/bench_reference.py compare $B/v0626/tick.json $B/alpha/tick.json
+```
+
+Where each of RUSTIFY-DESIGN section 5's rows comes from: host start = `host.json` (`started`, `heartbeat`) and the core's share
+`core.json` (`start`); command line = `cli.json` (`bridge`, `mcp`; the Python `boot` row is the guard's floor); memory after
+start and after 1 h = `memory.json` (the first and last sample); memory and CPU over 24 h = the soak's reports (`samples`: private,
+handles, threads, `cpu_seconds`; its slope is reported in bytes per day); tick latency and allocations per tick = `tick.json` (the
+alpha's `allocs`; the reference has none: CPython has no counting allocator); archive and binary sizes = `sizes.json`; the build
+row is not built (not a gate). A debug build, a PC with another test running, fewer than 20 / 50 runs, or a `samples` below the
+asked number (the budget ended a size early: it says so in the row) is not a baseline. After the stage-3 seats the same commands
+run again with `$B/after/`. The R seats' own done-checks use `bench tick` at a size or two and `ratchet`.
+
+Not built, on purpose: wake-ups per idle minute (RUSTIFY-DESIGN 5, CPU row) needs a thread-context-switch reading, a Windows call
+that belongs in car-platform (D3) and so in seat R2; the soak already gives CPU seconds. The build row (clean build time and `target/`
+size) is not scripted: it is a stopwatch and `du` on the day.
+
+### Mutation checks (scratchpad `car-v0627-r0-mutate.py`, `-built.py`: each alone, one test run, restored byte for byte, tree clean)
+
+All 23 failed the test named: the ratchet (growth by one allowed; a crate in the baseline and gone not found; car-harness counted
+as shipped; the boundary after a word dropped; a new crate missing from the list passes; comment-only lines counted; the checkout's path
+read out of the build) in `ratchet`; the counting allocator (counts while not counting; `realloc` not counted) in `bench_alloc`; the
+nearest rank rounding down in Rust (`bench::tests`) and in `bench_reference` and `baseline_common`; the row losing p90; the Rust
+side's p90 computed as the median (the Python test against the built harness); the waiting records not counted (the tick parity
+test); advanced archives taken for standard; a goal exactly met counted as missed; the tag's build reaching the network; an old log line
+taken as a start; any process's heartbeat taken as this one's; the scratch PC leaving the real engine on; the bridge's answer not checked;
+the Python side skipping refguard.
+
+### Checks (`CARGO_BUILD_JOBS=4`; rustc 1.100.0; code at `a8e2ed163`, then docs)
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of advanced/ changed; the ratchet reads it)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (a74aa48fa, CAR_REBUILD_DIR on D:, 4 jobs) rc=0   standard with/without advanced/: 12 programs the same (car-harness.exe
+                7d1cad8c..., car_core.dll 50185d0f..., codex-auto-resume.exe d15021a1...); advanced twice: 5 the same; profile-path scan: none
+                (the harness's later commit 4681a2302 only adds four set_var lines to bench/host.rs and was not rebuilt there)
+python (wait_quiet.sh)  test_no_console_windows test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_split_runs
+                test_durations_refresh test_rustdiff_private_temp test_rustdiff_refguard test_rustdiff_soak test_rustdiff_script_command
+                test_rust_power_guard test_tooling_round2 test_build_tooling_audit test_rust_baseline_tools: Ran 284, OK (skipped=1:
+                test_split_runs' own `not here`; nothing of this seat's is skipped where the harness is built)
+```
+
+The gate chain's first standard run failed twice on this seat's own work, both found by the gates and fixed before the last run: clippy's
+`type_complexity` on `bench::tick::engine_of` (a `Ticking` struct now) and car-platform's `golden::only_the_starter_makes_a_command`,
+which found a `Command::new` in `bench/host.rs` (the children now start through car-platform's `SystemStarter`, the one place a process
+is made). The whole standard chain was then run again from fmt. Two earlier slips, caught by the seat's own tests: a ratchet that read its
+checkout's path out of the build (`CARGO_MANIFEST_DIR`: the rebuild check would have found the path in a release `car-harness.exe`), and
+`bench host` leaving each child's scratch installation behind (its watcher held files until the process ended).
+
+### For later seats
+
+* Each R seat's done-check runs `car-harness bench tick --fixtures $B/fixtures --records 100 --samples 20` (a release build) and
+  `car-harness ratchet`; a seat that removes emulation lowers a count and may leave the baseline as it is, and R9 rewrites it
+  with `--write-baseline` when crates are split (the test names every crate that is not in the file).
+* A fixture built once is the same for every side and every seat: do not rebuild it between measurements (`fixtures` keeps a
+  whole one).
+* `bench host` and `baseline_host.py` need `car_core.dll`; the first needs nothing else, the second the C# compiler (the host and the
+  stand-ins are compiled each run into the scratch tree).
+* The reference tag is `v0.6.26` in these tools; `reference.TAG` is still the stand-in `v0.6.26-beta.2` for the diffs.
