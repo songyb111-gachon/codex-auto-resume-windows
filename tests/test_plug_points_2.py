@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -28,6 +29,66 @@ from codex_auto_resume import ladder, machine, managed, settings  # noqa: E402
 from codex_auto_resume.domain import ids  # noqa: E402
 from codex_auto_resume.domain.plug import DEFER, Alternative, Point, guard  # noqa: E402
 from codex_auto_resume.machine import TERMINAL, WAITING  # noqa: E402
+
+
+# Amended for the Rust core (tests/tag_amendments.json, DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the
+# amendment list"): what a case changes goes through what the engine asks back - its settings, its clock, the test's
+# store and its home-lock question - where the engine's own quiet_until or presend_problem was replaced on the instance.
+def quiet_hours(h, start, length=180):
+    """Quiet hours from `start` minutes past local midnight for `length` minutes, as the settings say them."""
+    start, end = ("%02d:%02d" % divmod(minutes % (24 * 60), 60) for minutes in (start, start + length))
+    h.engine.apply_policy(dict(h.engine.policy_values, quiet_hours_start=start, quiet_hours_end=end,
+                               quiet_hours_days="every_day"))
+
+
+def half_hour(moment):
+    now = time.localtime(moment)
+    return (now.tm_hour * 60 + now.tm_min) // 30 * 30
+
+
+def quiet_now(h):
+    """Quiet hours from the half hour before now for three hours."""
+    quiet_hours(h, half_hour(h.now) - 30)
+    assert h.engine.quiet_until(h.now) is not None
+
+
+def after_each_claim(h, then):
+    """`then()` each time the engine's claim (the test's store's reserve_detailed) has returned."""
+    reserve = h.store.reserve_detailed
+
+    def claimed(*arguments, **keywords):
+        found = reserve(*arguments, **keywords)
+        then()
+        return found
+    h.store.reserve_detailed = claimed
+
+
+def quiet_after_the_claim(h):
+    """Quiet hours that begin after now, reached as the first claim returns: the last look sees them."""
+    quiet_hours(h, half_hour(h.now) + 60)
+    assert h.engine.quiet_until(h.now) is None
+    jumped = []
+
+    def jump():
+        if not jumped:
+            jumped.append(h.now)
+            h.now += 3600
+    after_each_claim(h, jump)
+
+
+def pause_after_the_look(h):
+    """A Pause that commits as the last look before the send ends - in its last question, the home lock - after a
+    claim: the launch guard is what stops the send."""
+    armed, lock = [], h.engine.home_lock
+    after_each_claim(h, lambda: armed.append(True))
+
+    def lock_then_pause():
+        found = lock()
+        if armed:
+            armed.clear()
+            h.store.set_enabled(False, h.now)
+        return found
+    h.engine.home_lock = lock_then_pause
 
 
 class CapacityTests(PluggedCase):
@@ -278,7 +339,7 @@ class EarlyTests(PluggedCase):
                 if how == "postponed":
                     self.assertTrue(h.store.postpone(row["interruption_id"], T1, h.now + 7200, h.now)[0])
                 else:
-                    engine.quiet_until = lambda now: now + 3600
+                    quiet_now(h)
                 h.tick(advance=60)
                 self.assertEqual(h.backend.send_calls, [])
                 self.assertEqual(plug.hooks().count("schedule"), 0)
@@ -573,17 +634,11 @@ class ResendTests(PluggedCase):
                 key = first["interruption_id"]
                 before = len(h.store.events(key))
                 if how == "pre-send look":
-                    h.engine.presend_problem = lambda claim: ("waiting_retry", "released_before_send", 60)
+                    quiet_after_the_claim(h)
                 elif how == "not started":
                     h.backend.default_outcome = "not_started"
                 else:
-                    real = h.engine.presend_problem
-
-                    def look_then_pause(claim):
-                        found = real(claim)
-                        h.store.set_enabled(False, h.now)
-                        return found
-                    h.engine.presend_problem = look_then_pause
+                    pause_after_the_look(h)
                 h.tick(advance=1)
                 h.tick(advance=900)
                 row = h.record()
@@ -822,7 +877,7 @@ class SendNowTests(PluggedCase):
                     _row, plug = self.waiting(h)
                 self.asks(plug)
                 if how == "quiet hours":
-                    h.engine.quiet_until = lambda now: now + 3600
+                    quiet_now(h)
                 elif how == "daily five":
                     h.store.recent_claim_count = lambda *arguments: 5
                 elif how == "paused":

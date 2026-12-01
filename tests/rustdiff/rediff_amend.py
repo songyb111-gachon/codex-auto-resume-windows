@@ -1,0 +1,135 @@
+"""Re-run seat amend (gate check 2's PATCH/LEDGER rows on the owner's amendment list) against a tag: the final's one command.
+
+    python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26
+    python -X utf8 tests/rustdiff/rediff_amend.py                        # v0.6.26
+
+The owner decided (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01) that a tag test
+which patched or read a reference internal the Rust core cannot see is amended so its injection goes through a seam the
+Rust core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (rust/GROUNDWORK.md "Seat
+amend"). This says which of the reference files the amended injections stand in for differ between v0.6.26 and the tag
+(`git diff --stat v0.6.26 TAG`), then runs test_tag_amendments and test_rust_stub_machine on the Python lane, every
+amended file on the Python lane (the reference), and every amended file on the Rust core (tests/rustdiff/rust_lanes.py
+--files, the rust workspace's release build needed), where the only failures allowed are LEFT: the rows of the same
+files that still wait for a harness forward or for the owner (the section names each). Exit 0 only when all pass.
+CODEX_AUTO_RESUME_CODEX_EXE is kept at a missing path, CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1 and CAR_NO_REAL_LAUNCH=1,
+as every Rust seat's run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+BASE = "v0.6.26"
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# The amended files (each one commit of seat amend, each in tests/tag_amendments.json).
+AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "test_control", "test_plug_points_2",
+           "test_plug_points", "test_engine_shape", "test_compat_surfaces"]
+# Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
+# `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
+# Rust core makes. Its Python lane runs always.
+AFTER_GUARDFIX = ["test_control"]
+# What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
+STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
+             "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
+             "src/codex_auto_resume/engine/freshness.py", "src/codex_auto_resume/engine/plugrecords.py",
+             "src/codex_auto_resume/engine/routes.py", "src/codex_auto_resume/engine/resend.py",
+             "src/codex_auto_resume/quiet.py", "src/codex_auto_resume/power.py",
+             "src/codex_auto_resume/control/watcher.py", "src/codex_auto_resume/control/state.py",
+             "src/codex_auto_resume/win/sync.py",
+             "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/store/validate.py",
+             "src/codex_auto_resume/compat/cache.py", "src/codex_auto_resume/compat/views.py",
+             "tests/test_compat_characterization.py"] + \
+            ["tests/%s.py" % name for name in AMENDED]
+# The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
+# or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
+LEFT = {
+    "test_control.BridgeTests.test_a_dashboard_part_that_fails_costs_only_that_part",
+    "test_plug_points.ChainTests.test_a_recovery_turn_the_watch_correlated_is_the_chain_where_owner_alone_finds_none",
+    "test_plug_points.ChainTests.test_chain_parent_and_register_agree_on_every_kind_of_parent",
+    "test_plug_points.MovedTests.test_null_is_never_told",
+    "test_plug_points_2.EarlyTests.test_only_a_record_waiting_for_a_usage_reset_is_looked_at_early",
+    "test_plug_points_2.ResendTests.test_one_seen_in_codexs_queue_and_gone_from_it_is_never_resent",
+    "test_compat_surfaces.CommandLineTests.test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it",
+    "test_compat_surfaces.CommandLineTests.test_the_reported_line_says_the_dashboards_words_in_every_state",
+}
+
+
+def failed_tests(document: dict) -> set:
+    """The test ids (a subtest's base id) that did not pass."""
+    return {key.split(" ", 1)[0] for key, word in (document.get("outcomes") or {}).items()
+            if word not in ("pass", "skip", "expected_failure")}
+
+
+def judged(environment) -> int:
+    """test_tag_amendments' judge over the branch, failing only on a problem with one of this seat's files: the list's
+    other entries (gate2ci's restored files, ui4's digests) are the integration's to settle, and are printed."""
+    code = ("import sys; sys.path.insert(0, 'tests'); import test_tag_amendments as m; listing = m.load(); "
+            "tagged = m.tag_blobs(listing['tag']); here = m.here_blobs(tagged); "
+            "print(chr(10).join(m.judge(listing, tagged, here, {p: m.here_digest(p) for p in tagged})))")
+    found = subprocess.run([sys.executable, "-X", "utf8", "-c", code], cwd=ROOT, capture_output=True, encoding="utf-8",
+                           errors="replace", env=dict(environment, PYTHONPATH=os.pathsep.join(("src", "tests"))),
+                           stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    if found.returncode != 0:
+        print(found.stderr.strip())
+        return 1
+    ours = 0
+    for line in filter(None, found.stdout.splitlines()):
+        mine = any(line.startswith("tests/%s.py " % name) for name in AMENDED)
+        ours += mine
+        print("tag_amendments: %s%s" % ("" if mine else "(not this seat's) ", line))
+    return 1 if ours else 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--reference", metavar="TAG", default=BASE)
+    parser.add_argument("--after-guardfix", action="store_true", help="also run %s on the Rust core" % AFTER_GUARDFIX)
+    args = parser.parse_args(argv)
+    tag = args.reference
+    changed = subprocess.run(["git", "diff", "--stat", BASE, tag, "--", *STOOD_FOR], cwd=ROOT, capture_output=True,
+                             encoding="utf-8", errors="replace", creationflags=NO_WINDOW)
+    if changed.returncode != 0:
+        print(changed.stderr.strip())
+        return 2
+    print("reference files changed from %s to %s:\n%s" % (BASE, tag, changed.stdout.strip() or "  none"))
+    sys.stdout.flush()
+    with tempfile.TemporaryDirectory(prefix="car-rediff-amend-") as scratch:
+        environment = dict(os.environ, CAR_NO_REAL_ENGINE="1", CAR_NO_REAL_POWER="1", CAR_NO_REAL_LAUNCH="1",
+                           CODEX_AUTO_RESUME_CODEX_EXE=str(Path(scratch) / "no-codex" / "codex.exe"))
+        environment.pop("CODEX_AR_CORE", None)
+        environment.pop("CODEX_AR_EDITION", None)
+        python = subprocess.run([sys.executable, "-X", "utf8", "-m", "unittest", "test_tag_amendments.ShapeTests",
+                                 "test_tag_amendments.JudgeTests", "test_rust_stub_machine", *AMENDED], cwd=ROOT,
+                                env=dict(environment, PYTHONPATH=os.pathsep.join(("src", "tests"))),
+                                stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
+        listed = judged(environment)
+        python = python or listed
+        environment.pop("PYTHONPATH", None)
+        record = str(Path(scratch) / "amended.json")
+        subprocess.run([sys.executable, "-X", "utf8", str(HERE / "rust_lanes.py"), "--lane", "standard", "--files",
+                        *("tests/%s.py" % name for name in AMENDED
+                          if args.after_guardfix or name not in AFTER_GUARDFIX), "--outcomes", record], cwd=ROOT, env=environment,
+                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        try:
+            document = json.loads(Path(record).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            document = {}
+        ran = bool(document.get("outcomes"))
+        unexpected = sorted(failed_tests(document) - LEFT)
+        for name in unexpected:
+            print("rust core: not a row left for a forward or the owner: %s" % name)
+        rust = ran and not unexpected
+    print("rediff against %s: python lane %s, rust core %s" % (
+        tag, "OK" if python == 0 else "FAILED", "OK (only the rows left fail)" if rust else "FAILED"))
+    return 0 if python == 0 and rust else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

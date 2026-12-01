@@ -41,6 +41,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -71,6 +72,52 @@ POLL = 60
 # The gates core puts to the plug, in the order it does - each once core's own has passed.
 ASKED_GATES = ("submission_safe", "known_failure", "chain_budget", "no_progress_budget",
                "thread_available", "attempt_budget", "usage")
+
+
+# Amended for the Rust core (tests/tag_amendments.json, DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the
+# amendment list"): what a case changes goes through what the engine asks back - its settings, the test's store, the
+# test's Codex home and the engine's home-lock question - where Engine.presend_problem, Engine.allowed or quiet_until
+# was replaced on the class or the instance.
+def quiet_now(h):
+    """Quiet hours from the half hour before now for three hours, as the settings say them."""
+    now = time.localtime(h.now)
+    start = (now.tm_hour * 60 + now.tm_min) // 30 * 30 - 30
+    start, end = ("%02d:%02d" % divmod(minutes % (24 * 60), 60) for minutes in (start, start + 180))
+    h.engine.apply_policy(dict(h.engine.policy_values, quiet_hours_start=start, quiet_hours_end=end,
+                               quiet_hours_days="every_day"))
+    assert h.engine.quiet_until(h.now) is not None
+
+
+def after_each_claim(h, then):
+    """`then()` each time the engine's claim (the test's store's reserve_detailed) has returned one."""
+    reserve = h.store.reserve_detailed
+
+    def claimed(*arguments, **keywords):
+        found = reserve(*arguments, **keywords)
+        if found[0]:
+            then()
+        return found
+    h.store.reserve_detailed = claimed
+
+
+def pause_after_the_look(h):
+    """A Pause that commits as the last look before the send ends - in its last question, the home lock - after a
+    claim: what stops the send then is the launch guard."""
+    armed, lock = [], h.engine.home_lock
+    after_each_claim(h, lambda: armed.append(True))
+
+    def lock_then_pause():
+        found = lock()
+        if armed:
+            armed.clear()
+            h.store.set_enabled(False, h.now)
+        return found
+    h.engine.home_lock = lock_then_pause
+
+
+def queued_after_the_claim(h):
+    """Someone else's message queued in Codex as the claim returns: the last look before the send finds it."""
+    after_each_claim(h, lambda: h.home.enqueue(T1, "someone else's"))
 
 
 class Asked(Plug):
@@ -352,8 +399,8 @@ class SenderTests(PluggedCase):
     def test_the_pre_send_look_still_stops_a_channel(self):
         self.due()
         channel = Channel(self.h)
-        engine = self.plugged(Asked(sender=channel))
-        engine.presend_problem = lambda claim: ("waiting_retry", "released_before_send", POLL)
+        self.plugged(Asked(sender=channel))
+        queued_after_the_claim(self.h)
         self.h.tick()
         self.assertEqual(channel.calls, [])
         self.assertEqual(self.h.record()["state"], "waiting_retry")
@@ -367,14 +414,8 @@ class SenderTests(PluggedCase):
             h = self.fresh()
             self.due(h)
             careless = Careless()
-            engine = self.plugged(Asked(sender=careless) if label != "backend" else None, h)
-            looked = engine.presend_problem
-
-            def presend(claim, _h=h, _looked=looked):
-                problem = _looked(claim)
-                _h.store.set_enabled(False, _h.now)            # the person pauses right here
-                return problem
-            engine.presend_problem = presend
+            self.plugged(Asked(sender=careless) if label != "backend" else None, h)
+            pause_after_the_look(h)                             # the person pauses right here
             h.tick()
             seen[label] = (len(h.backend.send_calls) + len(careless.calls), h.record()["state"],
                            h.record()["attempt_count"])
@@ -397,14 +438,8 @@ class SenderTests(PluggedCase):
                 with contextlib.suppress(AttributeError):
                     backend.send = _careless.send            # wrap core's backend, carelessly
                 return DEFER if _label == "deferred" else backend
-            engine = self.plugged(Asked(sender=sender) if label != "backend" else None, h)
-            looked = engine.presend_problem
-
-            def presend(claim, _h=h, _looked=looked):
-                problem = _looked(claim)
-                _h.store.set_enabled(False, _h.now)            # the person pauses right here
-                return problem
-            engine.presend_problem = presend
+            self.plugged(Asked(sender=sender) if label != "backend" else None, h)
+            pause_after_the_look(h)                             # the person pauses right here
             h.tick()
             seen[label] = (len(h.backend.send_calls) + len(careless.calls), h.record()["state"])
         self.assertEqual(seen["deferred"], seen["backend"])
@@ -805,14 +840,8 @@ class UnloadedTests(PluggedCase):
         self.due_unloaded()
         route = Resume()
         self.plugged(Asked(unloaded=route))
-        look = Engine.presend_problem
-
-        def look_then_pause(engine, claim):
-            found = look(engine, claim)
-            engine.store.set_enabled(False, engine.clock())
-            return found
-        with patch.object(Engine, "presend_problem", look_then_pause):
-            self.h.tick()
+        pause_after_the_look(self.h)
+        self.h.tick()
         self.assertEqual(route.calls, [], "the route is never called once consent has gone")
         row = self.h.record()
         self.assertIn(row["state"], WAITING)
@@ -1298,7 +1327,6 @@ class TickTests(PluggedCase):
         is never asked, so the standard edition reads neither, as v0.6.10 did not: its trace
         is the one there always was, and a read that failed there could not raise out of a
         transition whose state had already been written."""
-        real = Engine.allowed
         for plug, expected in ((None, 0), (Asked(), 1)):
             with self.subTest(plugged=plug is not None):
                 h = self.fresh()
@@ -1306,14 +1334,17 @@ class TickTests(PluggedCase):
                 self.plugged(plug, h)
                 h.tick()
                 asked = []
+                switch = h.store.thread_enabled
 
-                def allowed(engine, row, _asked=asked):
-                    _asked.append(row["interruption_id"])
-                    return real(engine, row)
+                def thread_enabled(thread_id, *arguments, _asked=asked, _switch=switch, **keywords):
+                    # Consent read (Engine.allowed: the settings, then the conversation's switch), counted at the
+                    # test's store, where Engine.allowed was replaced on the class.
+                    _asked.append(thread_id)
+                    return _switch(thread_id, *arguments, **keywords)
+                h.store.thread_enabled = thread_enabled
                 statements = []
                 h.store._connection.set_trace_callback(statements.append)
-                with patch.object(Engine, "allowed", allowed):
-                    self.follow(h)
+                self.follow(h)
                 h.store._connection.set_trace_callback(None)
                 self.assertEqual(h.record()["state"], "recovered")
                 self.assertEqual(len(asked), expected)
@@ -1471,7 +1502,7 @@ class ErrandTests(PluggedCase):
                 elif how == "policy_observe_only":
                     h.engine.policy_values = dict(h.engine.policy_values, observe_only=True)
                 else:
-                    h.engine.quiet_until = lambda now: now + 3600
+                    quiet_now(h)
                 h.tick()
                 self.assertEqual(seen, [False])
 
@@ -1594,13 +1625,7 @@ class MovedTests(PluggedCase):
             h.store.reserve_detailed = claim_then_cancel
             h.tick()
         elif name == "refused at the launch guard":
-            original = h.engine.presend_problem
-
-            def look_then_pause(claim):
-                found = original(claim)
-                h.store.set_enabled(False, h.now)
-                return found
-            h.engine.presend_problem = look_then_pause
+            pause_after_the_look(h)
             h.tick()
         elif name == "sent into another's turn":
             h.backend.after_accept = "queue"

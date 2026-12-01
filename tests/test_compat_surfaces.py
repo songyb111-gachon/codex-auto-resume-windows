@@ -21,7 +21,7 @@ from unittest.mock import MagicMock, patch
 _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from test_compat_characterization import FakeCodex, Fixture  # noqa: E402
+from test_compat_characterization import FakeCodex, Fixture as TagFixture  # noqa: E402
 import languages  # noqa: E402
 import srcscan  # noqa: E402
 from codex_auto_resume import (compat, compatio, config, control, controlcli, diagnostics,  # noqa: E402
@@ -121,6 +121,41 @@ def status_disclosure_gaps(texts, korean: bool = True) -> list:
         elif not re.search(r"(?i)\bcodes\b|코드", item):
             gaps.append("%s: get_status's item does not say the summary is codes only" % name)
     return gaps
+
+
+# Amended for the Rust core (tests/tag_amendments.json, DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment
+# list"): the fixture's engine answers its FakeCodex's script through the patched subprocess.run, which a core that starts
+# the engine as a process never reaches. On that lane (CODEX_AR_CORE=rust) the engine is also a program answering the same
+# script - the harness's car-fake-codex, copied to the fixture's codex.exe with that script beside it - and what it was
+# asked is held, as FakeCodex holds it, to `--version` and `queue --help`. On the Python lane nothing changes.
+RUST_CORE = os.environ.get("CODEX_AR_CORE") == "rust"
+FAKE_ENGINE = ((Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR")
+                else Path(__file__).resolve().parents[1] / "rust" / "target") / "release" / "car-fake-codex.exe")
+ASKED_OF_THE_ENGINE = (["--version"], ["queue", "--help"])
+
+
+class Fixture(TagFixture):
+    def __init__(self, case, **keywords):
+        super().__init__(case, **keywords)
+        if RUST_CORE and self.exe.is_file():
+            self.stand_in(case)
+
+    def stand_in(self, case):
+        import shutil
+        if not FAKE_ENGINE.is_file():
+            raise AssertionError("not built: car-fake-codex (the Rust lane's release build of rust/)")
+        shutil.copyfile(FAKE_ENGINE, self.exe)
+        folder = self.exe.parent
+        (folder / "fake.json").write_text(json.dumps({
+            "version": {"stdout": self.codex.version + chr(10)},
+            "help": {"stdout": self.codex.help_text, "code": self.codex.help_rc}}), encoding="utf-8")
+
+        def only_what_fakecodex_answers():
+            log = folder / "fake.log.jsonl"
+            lines = log.read_text(encoding="utf-8").splitlines() if log.is_file() else []
+            for line in lines:
+                case.assertIn(json.loads(line)["args"], ASKED_OF_THE_ENGINE, "an unexpected Codex command was run")
+        case.addCleanup(only_what_fakecodex_answers)
 
 
 class BridgeTests(unittest.TestCase):

@@ -10,6 +10,7 @@ pub mod api;
 pub mod app;
 pub mod checkhost;
 pub mod checkup;
+pub mod cliengine;
 pub mod clock;
 pub mod dashboard;
 pub mod demo;

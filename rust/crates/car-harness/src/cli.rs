@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use car_bin::cli::{Io, Machine};
+use car_bin::cli::{App, Io, Machine};
 use car_bin::seam::{Backend, History, Opens, Outside, Paired, Raised, ShortcutFailure};
 use car_control::host::Host;
 use car_machine::json::{Map, Str, Value};
@@ -181,12 +181,14 @@ impl Outside for WorldOutside {
             )),
         }
     }
-    fn backend(&self, codex_exe: Option<&str>, codex_home: &str) -> Result<Backend, Raised> {
+    fn backend(&self, app: &App) -> Result<Backend, Raised> {
         self.acts.call(
             "backend",
             vec![
-                codex_exe.map_or(Value::Null, Value::from),
-                Value::from(codex_home),
+                app.codex_exe_override
+                    .as_deref()
+                    .map_or(Value::Null, Value::from),
+                Value::from(app.codex_home.as_str()),
             ],
         );
         let found = self.answer("backend", Value::Null)?;
@@ -198,13 +200,13 @@ impl Outside for WorldOutside {
             engine_version: map.get("engine_version").and_then(text).unwrap_or_default(),
         })
     }
-    fn engine_word(&self, _state_dir: &Path, version: &str) -> Option<String> {
+    fn engine_word(&self, _app: &App, version: &str) -> Option<String> {
         self.acts.call("engine_word", vec![Value::from(version)]);
         self.answer("engine_word", Value::Null)
             .ok()
             .and_then(|value| text(&value))
     }
-    fn app_paired(&self, backend: &Backend) -> Paired {
+    fn app_paired(&self, _app: &App, backend: &Backend) -> Paired {
         self.acts
             .call("app_paired", vec![Value::from(backend.codex_exe.as_str())]);
         let found = self.get("app_paired");
@@ -259,7 +261,7 @@ impl Outside for WorldOutside {
             .err()
             .map(|raised| raised.message)
     }
-    fn history(&self, _codex_home: &str, _since: f64) -> History {
+    fn history(&self, _app: &App, _since: f64) -> History {
         self.acts.call("history", vec![]);
         match self.get("history") {
             Value::Str(word) if word.as_str() == Some("not_yet") => History::NotYet,
@@ -268,47 +270,42 @@ impl Outside for WorldOutside {
             _ => History::Readable,
         }
     }
-    fn run_watcher(&self, home: &str, once: bool, poll: Option<i128>) -> i32 {
+    fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
         self.acts.call(
             "run_watcher",
             vec![
-                Value::from(home),
+                Value::from(app.paths.home.as_str()),
                 Value::Bool(once),
                 poll.map_or(Value::Null, |each| Value::from(each as i64)),
             ],
         );
         0
     }
-    fn announce_cancelled(&self, thread_id: &str, open_codex: bool) {
+    fn announce_cancelled(&self, _app: &App, thread_id: &str, open_codex: bool) {
         self.acts.call(
             "announce_cancelled",
             vec![Value::from(thread_id), Value::Bool(open_codex)],
         );
     }
-    fn open_dashboard(&self, home: &str, page: &str) -> bool {
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         self.acts
             .call("open_dashboard", vec![Value::from(home), Value::from(page)]);
-        matches!(self.get("open_dashboard"), Value::Bool(true))
+        Ok(matches!(self.get("open_dashboard"), Value::Bool(true)))
     }
-    fn open_chat(&self, home: &str, thread_id: &str) -> bool {
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
         self.acts
             .call("open_chat", vec![Value::from(home), Value::from(thread_id)]);
-        matches!(self.get("open_chat"), Value::Bool(true))
+        Ok(matches!(self.get("open_chat"), Value::Bool(true)))
     }
-    fn power_stop(&self, _home: &str, uri: &str) -> String {
+    fn power_stop(&self, _app: &App, uri: &str, _log: &mut dyn FnMut(&str)) -> String {
         self.acts.call("power_stop", vec![Value::from(uri)]);
         text(&self.get("power_stop")).unwrap_or_else(|| "refused".to_owned())
     }
-    fn doctor_live_view(
-        &self,
-        _state_dir: &Path,
-        codex_home: &str,
-        backend: &Backend,
-    ) -> Result<Value, Raised> {
+    fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
         self.acts.call(
             "doctor_live_view",
             vec![
-                Value::from(codex_home),
+                Value::from(app.codex_home.as_str()),
                 Value::from(backend.codex_exe.as_str()),
             ],
         );
