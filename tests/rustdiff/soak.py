@@ -295,6 +295,34 @@ def sample_process(pid: int) -> dict | None:
         k.CloseHandle(handle)
 
 
+# ------------------------------------------------------------------------------------ files another reads
+
+# How long a whole-file write waits out a reader that holds the file. The stand-in's reads take milliseconds.
+SHARED_WRITE_PATIENCE = 10.0
+
+
+def write_shared(path: Path, text: str, encoding: str) -> None:
+    """Replace `path` whole with `text` while another process may be reading it.
+
+    The stand-in Codex (SoakWorld.cs) polls loaded.txt and usage.json with File.ReadAllLines / ReadAllText, which open
+    with FileShare.Read only, and a watcher may read its settings file the same way. A write or a replace that lands
+    inside one of those reads is refused with a sharing violation (PermissionError): the early soak of 2026-11-30 ended
+    on one after 6900 s, the watcher healthy. The reader already tolerates the writer (it catches IOException and
+    reads again on its next turn); this writer waits the read out, and still raises after SHARED_WRITE_PATIENCE.
+    """
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding=encoding)
+    deadline = time.monotonic() + SHARED_WRITE_PATIENCE
+    while True:
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
 # --------------------------------------------------------------------------------------------- the world
 
 
@@ -387,9 +415,7 @@ class World:
             self.style = style
         values = {"show_tray": False, "notifications": False, "notification_card": False,
                   "continuation_style": self.style}
-        temporary = self.settings_file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(values), encoding="utf-8")
-        os.replace(temporary, self.settings_file)
+        write_shared(self.settings_file, json.dumps(values), "utf-8")
 
     # -- the app
     def app_open(self) -> bool:
@@ -522,14 +548,11 @@ class Codex:
         windows_ = {slot: {"usedPercent": used if slot == "primary" else 8, "windowDurationMins": 300 if slot == "primary" else 10080,
                            "resetsAt": resets} for slot in ("primary", "secondary")}
         text = json.dumps({"rateLimitsByLimitId": {"codex": dict(windows_)}})
-        path = self.world.driver / "usage.json"
-        temporary = path.with_suffix(".tmp")
-        temporary.write_text(text, encoding="utf-8")
-        os.replace(temporary, path)
+        write_shared(self.world.driver / "usage.json", text, "utf-8")
 
     def load(self, thread: str) -> None:
         self.loaded.append(thread)
-        (self.world.driver / "loaded.txt").write_text("\n".join(self.loaded) + "\n", encoding="ascii")
+        write_shared(self.world.driver / "loaded.txt", "\n".join(self.loaded) + "\n", "ascii")
 
     # -- turns
     def usage_failure(self, thread: str, reset_ahead: int) -> None:
