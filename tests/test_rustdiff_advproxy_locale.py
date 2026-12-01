@@ -39,8 +39,8 @@ class LanguageVariablesTests(unittest.TestCase):
 
     def test_every_name_is_one_the_reference_s_l10n_reads(self):
         locale = _module()
-        from codex_auto_resume import l10n
-        source = Path(l10n.__file__).read_text(encoding="utf-8")
+        import srcscan   # the package's text read as the suite reads it (test_srcscan: never through `__file__`)
+        source = "".join(srcscan.read(path) for path in srcscan.files_of("codex_auto_resume.l10n"))
         for name in locale.NAMES[1:]:
             self.assertIn('"%s"' % name, source)
 
