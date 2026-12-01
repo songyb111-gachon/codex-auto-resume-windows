@@ -496,6 +496,71 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("second_outcome", Word(&["already_redeemed"])),
             ("count_unchanged_on_retry", Is(true)),
         ],
+        // measure_held.rs. M4 settles its own pass: a trusted plugin Stop hook ran after the failed turn it made, and
+        // the history said failed when the hook ran.
+        M::M4 => &[
+            ("holders_read", Is(true)),
+            ("held_before", Is(false)),
+            ("plugin_stop_hooks_trusted", AtLeast(1)),
+            ("turn_status", Word(&["failed"])),
+            ("hook_noted", Is(true)),
+            ("history_status_when_hook_ran", Word(&["failed"])),
+        ],
+        // MQO and MQG ask the person once their item was queued while nothing held the conversation and the app took
+        // it (MQG's goal found and set active first).
+        M::Mqo => &[
+            ("holders_read", Is(true)),
+            ("held_before", Is(false)),
+            ("add_accepted", Is(true)),
+            ("queued_while_not_held", Is(true)),
+            ("taken", Is(true)),
+        ],
+        M::Mqg => &[
+            ("holders_read", Is(true)),
+            ("held_before", Is(false)),
+            ("goal_found", Is(true)),
+            ("goal_set_active", Is(true)),
+            ("add_accepted", Is(true)),
+            ("queued_while_not_held", Is(true)),
+            ("taken", Is(true)),
+        ],
+        // MQP: every add accepted, in its own queue and in no other, and taken, for every conversation named.
+        M::Mqp => &[
+            ("conversations", AtLeast(2)),
+            ("held_before", AtMost(0)),
+            ("accepted", SameAs("conversations")),
+            ("queued_in_own", SameAs("conversations")),
+            ("queued_elsewhere", AtMost(0)),
+            ("taken", SameAs("conversations")),
+        ],
+        // MC1: the add accepted, taken, and a turn started after it.
+        M::Mc1 => &[
+            ("add_accepted", Is(true)),
+            ("taken", Is(true)),
+            ("turn_started", Is(true)),
+        ],
+        // MOPEN asks the person once the link was handed over and a process took the conversation's lock in time.
+        M::Mopen => &[
+            ("holders_read", Is(true)),
+            ("held_before", Is(false)),
+            ("link_opened", Is(true)),
+            ("holders", AtLeast(1)),
+        ],
+        // MSTEER and MSTEER2 ask the person where the one steer was accepted or its answer did not come, on a turn the
+        // history said was running (MSTEER2's pipe not refusing it).
+        M::Msteer => &[
+            ("history_read", Is(true)),
+            ("turn_in_progress", Is(true)),
+            ("steer_calls", AtLeast(1)),
+            ("steer_accepted", OrTrue("answer_uncertain")),
+        ],
+        M::Msteer2 => &[
+            ("history_read", Is(true)),
+            ("turn_in_progress", Is(true)),
+            ("steer_calls", AtLeast(1)),
+            ("steer_accepted", OrTrue("answer_uncertain")),
+            ("app_refused", Is(false)),
+        ],
         _ => &[],
     }
 }
