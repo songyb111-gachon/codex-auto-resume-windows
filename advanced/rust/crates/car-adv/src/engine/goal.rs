@@ -605,6 +605,15 @@ impl Code for GoalContinuation {
         Ok(Said::Word(Alternative::NotConfirmed))
     }
 
+    /// Whether core is taking `record` back for this try's P23 answer (its entry is TAKING_BACK).
+    fn taking_back(&mut self, record: &Value) -> Option<bool> {
+        let now = self.now();
+        Some(
+            self.entry(record, now)
+                .is_some_and(|(_, entry)| entry.phase == Phase::TakingBack),
+        )
+    }
+
     /// P14 (E5-E8): what the try came to, once core moved its record.
     fn moved(&mut self, record: &Value, state: &str) -> Option<Result<(), Raised>> {
         let now = self.now();
