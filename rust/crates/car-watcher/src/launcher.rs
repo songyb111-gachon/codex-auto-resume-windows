@@ -33,6 +33,12 @@ pub const LAUNCH_LOG: &str = "launcher.log";
 /// v0.6.26: 200, not 50 - a supervised start writes about four lines.
 pub const LAUNCH_LOG_LINES: usize = 200;
 
+/// What the launcher says where the host has no program of its own to start (F14, AUDIT-v0628: v0.6.26 named the
+/// `pythonw.exe` of a Python install, which a Rust installation does not have; the program is the host, CodexAutoResume.exe).
+pub const NO_HOST_SUPERVISED: &str =
+    "no CodexAutoResume.exe to run a supervised watcher under; running it here";
+pub const NO_HOST_NEWER: &str = "the state is newer than this engine, and there is no CodexAutoResume.exe to start the installed copy with; not starting again";
+
 /// A supervised child, started.
 pub trait Child {
     fn pid(&self) -> u32;
@@ -330,11 +336,7 @@ fn supervised(
     mut held: Option<String>,
 ) -> Option<i32> {
     let Some(program) = world.child_program() else {
-        note(
-            world,
-            here,
-            "no pythonw.exe to run a supervised watcher under; running it here",
-        );
+        note(world, here, NO_HOST_SUPERVISED);
         return None;
     };
     let arguments = vec![
@@ -452,11 +454,7 @@ fn relaunch_once(world: &mut dyn LauncherWorld, here: &Path, command: &[String])
         return;
     }
     let Some(program) = world.child_program() else {
-        note(
-            world,
-            here,
-            "the state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again",
-        );
+        note(world, here, NO_HOST_NEWER);
         return;
     };
     note(
@@ -588,5 +586,96 @@ pub fn guarded(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
             );
             EXIT_ERROR
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A world with no host program: nothing is asked of the machine but the launcher's own folder and its clock.
+    struct NoHost;
+
+    impl LauncherWorld for NoHost {
+        fn here(&self) -> PathBuf {
+            PathBuf::new()
+        }
+        fn pid(&self) -> u32 {
+            1
+        }
+        fn env(&self, _name: &str) -> Option<String> {
+            None
+        }
+        fn take_env(&mut self, _name: &str) -> Option<String> {
+            None
+        }
+        fn sleep(&mut self, _seconds: f64) {}
+        fn monotonic(&mut self) -> f64 {
+            0.0
+        }
+        fn stamp(&self) -> String {
+            String::new()
+        }
+        fn usable(&self, _root: &Path) -> bool {
+            false
+        }
+        fn codex_home(&self) -> PathBuf {
+            PathBuf::new()
+        }
+        fn supervise(&mut self, _home: &Path, _facts: &Value) -> Option<String> {
+            None
+        }
+        fn plug_is_null(&mut self, _home: &Path) -> bool {
+            true
+        }
+        fn supervise_held(&mut self, _home: &Path) -> Value {
+            Value::Null
+        }
+        fn ended_cleanly(&mut self, _home: &Path) -> Option<bool> {
+            None
+        }
+        fn probe_available(&mut self, _home: &Path) -> bool {
+            false
+        }
+        fn watcher_running(&mut self, _home: &Path) -> Option<bool> {
+            None
+        }
+        fn run_watcher(&mut self, _home: &Path, _command: &[String]) -> i32 {
+            0
+        }
+        fn child_program(&self) -> Option<PathBuf> {
+            None
+        }
+        fn start_child(&mut self, _arguments: &[String]) -> Result<Box<dyn Child>, String> {
+            Err("no child".to_owned())
+        }
+        fn relaunch(&mut self, _arguments: &[String]) -> Result<(), String> {
+            Err("no relaunch".to_owned())
+        }
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("car-watcher-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("scratch");
+        folder
+    }
+
+    /// F14 (AUDIT-v0628): where the host has no program to start, launcher.log (which Diagnostics shows) no longer says
+    /// there is no `pythonw.exe` - a Rust installation has no Python - and no line of the launcher names it.
+    #[test]
+    fn the_launcher_log_names_no_python_where_the_host_has_no_program() {
+        let here = scratch("launcher-words");
+        let mut world = NoHost;
+        assert_eq!(supervised(&mut world, &here, &here, None), None);
+        relaunch_once(&mut world, &here, &["run".to_owned()]);
+        let log =
+            std::fs::read_to_string(here.join("logs").join(LAUNCH_LOG)).expect("launcher.log");
+        assert!(log.contains(NO_HOST_SUPERVISED), "{log}");
+        assert!(log.contains(NO_HOST_NEWER), "{log}");
+        assert!(!log.to_lowercase().contains("pythonw"), "{log}");
+        assert!(!NO_HOST_SUPERVISED.contains("pythonw") && !NO_HOST_NEWER.contains("pythonw"));
+        let _ = std::fs::remove_dir_all(&here);
     }
 }

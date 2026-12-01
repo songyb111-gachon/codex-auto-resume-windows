@@ -730,5 +730,45 @@
    }
   },
   "summary": "A memory warning whose notice failed is said again at the next look, until one notice has gone out."
+ },
+ {
+  "id": "F14-launcher-log-words",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F14 - launcher.log says there is no CodexAutoResume.exe where the host has no program to start, where v0.6.26's words named a pythonw.exe a Rust installation does not have (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_watcher_launcher",
+  "test": "LauncherDiff.test_launcher",
+  "cases": {
+   "supervised, no program": {
+    "reference": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nno pythonw.exe to run a supervised watcher under; running it here\r\n",
+     "unsupervised.txt": null
+    },
+    "rust": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nno CodexAutoResume.exe to run a supervised watcher under; running it here\r\n",
+     "unsupervised.txt": null
+    }
+   },
+   "newer state, no program": {
+    "reference": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nthe state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again\r\n",
+     "unsupervised.txt": null
+    },
+    "rust": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nthe state is newer than this engine, and there is no CodexAutoResume.exe to start the installed copy with; not starting again\r\n",
+     "unsupervised.txt": null
+    }
+   }
+  },
+  "summary": "launcher.log names no pythonw.exe where the host has no program to start."
  }
 ]
