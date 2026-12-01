@@ -9825,3 +9825,235 @@ check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the s
 | 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
 | 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
 | 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
+
+## Seat GF2: #70's Goal try, verify and fall back in car-adv (branch `car-v0627-gf2`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF2, with the
+owner's answers (try again every time, a 150 s window, no 10-minute hold after a take-back, the statement's revision
+kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py --reference v0.6.26`.
+
+### The try as built
+
+* **`engine/goaltry.rs` (new)**: `goaltries.json` (format `car-goal-tries/1`) beside `autocheck.json`, written whole by
+  car-machine's writer (`write_json_atomic`) after the folder checks `autocheck::write` makes; `engines[]` (per engine:
+  worked, did_not, unknown, last, last_at; capped at 8, oldest dropped) is a record only - nothing reads it to decide;
+  `pending[]` (key = sha-256("goal-try:" + interruption id)[:32], goal = sha-256(goal id)[:16], engine, at, phase
+  `sent`/`taking_back`/`fell_back`, why; capped at 16, dropped at 24 h on every read). `decide(entry, now, engine,
+  goal)` is E3 as a pure function (engine changed, then goal another or not active, then `now - at >= 150` or `now <
+  at`; what cannot be read decides nothing; a `taking_back` entry keeps its why; a `fell_back` one is never judged).
+  `GoalTries` reads the file once per process (E9), writes every change at once, and one failed write makes it
+  unwritable until the watcher restarts (condition 5). A damaged file is read as empty (E10). `TriesFile`: `RealFile`
+  (the installation's) and `MemoryFile` (tests).
+* **`engine/goal.rs`**: `GoalWorld` gains `held` (`app_holds`), `engine` (the view's version) and `tries`; `m2b` is an
+  `M2bWord` {Pass, Fail, Unsettled, Unknown} - `m2b_word(version, table, checked)` over `autocheck::settled` (HERE a pass;
+  FAILED or GONE a fail; STANDS_IN or UNSETTLED unsettled - the automatic check never stands in for M2b; no version
+  Unknown). P5 asks `m2b` first (v0.6.26's order); Pass -> v0.6.26's channel (no entry, nothing written); Fail/Unknown ->
+  DEFER; an interruption with any entry -> DEFER (one try per interruption, FELL_BACK); Unsettled -> a try where the
+  tries are writable, the engine known and the app holds the conversation (`Some(true)`), then v0.6.26's `limited`.
+  A world with no tries asks nothing new at all - not the entry, not even the clock - so the examples' worlds (and the
+  proxy's) see exactly the reference's seam calls. `GoalChannel { hands, attempt }`; `send` with a try writes the entry once the goal is read (`usage_limited`) and before
+  the session opens - a failed write is `not_started` `queue_preflight_failed` - then v0.6.26's set + add exactly; an
+  answer of `not_started` drops the entry (VOID). `verify` (P23, E3) reads core's `now`, writes `taking_back` + why and
+  answers NOT_CONFIRMED. `moved` (P14): `turn_started` -> WORKED (same goal digest, active or complete) or DID_NOT;
+  `submission_unknown` -> UNKNOWN; a move out of `withdrawn_unconfirmed` with `last_error` `channel_not_taken` to a
+  non-terminal state while `taking_back` -> DID_NOT (why `not_taken`) or VOID (goal/engine changed), entry FELL_BACK;
+  any other end -> VOID; a FELL_BACK entry is dropped at its record's terminal state. P3's thread_available HOLD is
+  skipped for an interruption whose entry is `taking_back` or `fell_back` (the owner's Q3).
+* **`capabilities/mod.rs`**: `Code::verify` (default DEFER - a code with no try has nothing to say at P23, so not the
+  raise the other points default to), and the optional `Code::moved` and `Code::taking_back`.
+* **`runtime/ask.rs`**: `hook()` routes `Point::Verify` to `Code::verify`; `sending(Verify)` is None (no ceiling, no
+  claim); `taken()` reads `alternatives(Verify)` = [NotConfirmed].
+* **`plug.rs`**: `AdvancedPlug::verify` = `decided(ask(Verify, [record]))`.
+* **`runtime/moved.rs`**: P14 handed on to the codes at P23 (`verify_moved`): a code already made is told; one not made
+  is made where its capability last stood on or watched, or for a row a P23 take-back moved (after a restart no P23 is
+  asked of a row already taken back). Nothing new is read for a v0.6.26 row. The two `not_delivered_on_open` tripwires
+  (queue_for_open's override, other_sessions' SESSION gate) skip a row the try took back (`taken_back_by_a_try`): its
+  `last_error` is `channel_not_taken` (a row read from the store: the release), or a made code at P23 says so through
+  the new optional `Code::taking_back` (the try's entry is TAKING_BACK). The smallest correct answer: a goal row has no
+  queue_for_open override and needs no SESSION gate, but either can stand on it (a released for_open; a thread_available
+  that passed for a session - the world's tripwire test holds exactly that), and the stored word alone cannot tell whose
+  take-back it is. **Correction to GF1's section**: the record core tells P14 at the take-back
+  (`watch.rs` `withdraw`'s `told`) is the row plus `withdraw_reason` only - NOT `last_error` (v0.6.15-beta's shape, as
+  the reference); so the shown reason is only on the rows read back from the store (the release's P14, the settle). A
+  first version of this seat read `last_error` alone and other_sessions tripped; the world's test caught it once its
+  gate word was written `PASS` (upper case, as `decode_gates` takes it).
+* **`runtime/mod.rs`** `journal_word` and **`state/journal.rs`** `points()`/`answers()`: the journal's closed sets know
+  `Point::BETA` and `Alternative::BETA` (a P23 line reads `verify` / `not_confirmed`, not "other"); advanced.sqlite schema
+  9 is untouched (no CHECK on them).
+* **`registry.rs` `BETA_POINTS`** = [("goal_continuation", Verify)]: `CapabilityDef::answers_at` reads it, so `Registry::at`
+  and the plug's `wants(Verify)` ask goal_continuation alone - but the definition's `points` and `capability_points()`
+  stay the tag's, so the listing, the statement and diffs_advpolicy_words' `registry.constants` / `registry.definitions`
+  stay EQUAL (GF1 suggested taking `Point::BETA` into CAPABILITY_POINTS; that would DIFFER both tables for nothing).
+* **`product/worlds.rs`**: `m2b_word_of(edges)` (view, `table_for`, `checked_for`; any failure Unknown, the check
+  unreadable as none found), `engine_of(view)`, `goal_world` with `held` = `app_holds`, `engine` from `default_view`,
+  `tries` = `GoalTries::real(paths)`. The examples' worlds (advturns, advserve) give `held`/`engine` None and no tries:
+  v0.6.26's worlds have no seam for the try, so nothing is tried there and every v0.6.26 diff stays the tag's.
+
+### F1-F16, each with its test (`advanced/rust/crates/car-adv/tests/goaltry_world.rs` unless named)
+
+The scenario world: car-adv's real `AdvancedPlug` (runtime, arming, journal in a scratch home; goal_continuation armed
+through the Dashboard's `arm` with its warnings confirmed) inside car-policy's real `Guarded`, asked by car-scheduler's
+real `watch` (P23 through `channel_reason_of`, P14 from every move) over a fake Codex (goals, an app server whose set
+and add act on it, queue, history, scripted deletes); the engine's tick around it (P3, P5, the claim's `submitting`, the
+channel's send or core's own `codex queue`, counted) is done step by step in the engine's order. Not car-engine's whole
+tick: a full car-engine run with the advanced plug is GF4's diff family (it has the harness's engine).
+
+| | test |
+|---|---|
+| F1 | f1_taken_in_time_worked_and_the_next_interruption_tries_again |
+| F2, F2c | f2_and_f2c_never_taken_falls_back_every_time_and_counts_each_did_not (5 interruptions: 5 adds, 5 deletes, 5 releases, 5 ordinary sends, did_not 1..5; then a measured PASS uses v0.6.26's channel, a FAIL defers) |
+| F2b | f2b_the_window_is_150_seconds (taken at 149 s: worked, no delete; queued at 60 s and 149.9 s: nothing; 150 s: taken back) |
+| F3, F14 | f3_and_f14_taken_with_no_turn_ends_unknown_and_is_never_sent_again (no delete; `submission_unknown`; UNKNOWN; 25 h of passes send nothing). The capability turning itself off is arming's `settle` on the paid claim, unchanged and tested by the arming suite; the try adds nothing there |
+| F4 | f4_a_goal_ended_while_queued_is_taken_back_at_once_and_counts_nothing (complete, paused; a cleared goal decides nothing and the window does) |
+| F4b | f4b_a_goal_ended_after_the_turn_started_did_not_and_nothing_more_is_sent |
+| F5 | f5_a_goal_replaced_while_queued_is_taken_back_and_neither_id_is_kept |
+| F6 | f6_a_delete_that_fails_ends_unknown_after_five_and_never_sends |
+| F7 a-c | f7_deletes_that_are_not_confirmed_never_send_twice |
+| F8 | f8_a_restart_mid_verify_and_mid_take_back_keeps_one_add_and_one_ordinary_send (restarts after the add, after NOT_CONFIRMED and after the release) |
+| F9 | f9_the_engine_changed_mid_attempt_is_taken_back_and_counted_for_neither |
+| F10 | f10_an_unwritable_file_sends_nothing_and_a_damaged_one_ends_as_v0626 |
+| F11 | f11_core_reasons_win_during_verify (Pause, Observe only, cancel; thread off is core's same branch, GF1's channel.rs) |
+| F12 | f12_no_try_where_a_condition_fails (not held, cannot tell, engine unknown, M2b unknown, goal not usage_limited, for_open / to_session rows never asked) |
+| F13 | f13_a_clock_moved_back_is_not_taken |
+| F15 | f15_nothing_planted_reaches_the_file_or_the_journal (thread, goal, queue ids, words and interruption ids absent from the file and every journal column; the journal holds `verify` / `not_confirmed`). Diagnostics and the export are GF3's |
+| F16 | f16_off_and_watched_never_try_and_never_answer_p23 (off and watched: core's own send, `expired` at 300 s; off: `wants(Verify)` false) |
+| also | a_fallen_back_interruption_is_never_tried_again_and_never_held; the_take_back_trips_neither_queue_for_open_nor_other_sessions (other_sessions armed, the row's thread_available `["PASS", "session"]`); f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626 |
+| units | engine::goaltry::tests (9: E3 over every input, round trip, caps 8/16, 24 h drop, damaged forms, unwritable, counts, the real file), engine::goal::tests (m2b_word is the route table; P23 is goal_continuation's beta point) |
+
+### F2 against GF1's finding: an owner's question (not changed here)
+
+GF1 found that `store.release_withdrawn` (v0.6.26 `store/claims.py`, car-store alike) keeps the first send's
+`recovery_client_id`, and the watch's `guard_queued` (car-scheduler `watch.rs:326`) sets it from the queued item only
+while it is None. The goal channel always queues under a client id (P15's, or its own uuid4), so after a take-back
+the row keeps the try's client id; where Codex gives core's own `codex queue` item a client id too (codexsim gives every
+item one; whether real Codex does is what the live check L2 shows), `correlate` (`watch.rs:650`) finds the ordinary
+continuation's turn under another client id and ends the record `submission_unknown` `ambiguous_receipt`: the
+continuation was sent once and runs, nothing is ever sent again, but the interruption is shown unknown instead of
+recovered (and the try's DID_NOT is still recorded; goal_continuation stays on - the fallback's claim is not the one the
+capability paid for). Test: `f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626`. The design's
+F2 ("released ... one codex queue") holds; a RECOVERED fallback does not, wherever Codex tags `codex queue` items.
+
+Making the fallback end recovered needs a core change:
+* **(a) recommended**: core's release of a P23 take-back (`withdraw_reason not_delivered_on_open` AND `last_error
+  channel_not_taken`, a row only the beta writes) also clears `recovery_client_id` - car-store's `release_withdrawn` (or
+  car-scheduler's settle passing it), GF1's seam, one intended difference (`GF2-release-clears-client-id`) with its own
+  test; no row v0.6.26 or the standard edition writes changes.
+* (b) clear it on every release (Pause, Observe only, queue_for_open, other_sessions too): fixes v0.6.26's own
+  `ambiguous_receipt` after any release, but changes what v0.6.26 does for rows the standard edition writes - the
+  owner's call, and a standard-edition behaviour change.
+* (c) keep it: the fallback stays `ambiguous_receipt` where Codex tags the item; the live check L2 says how often.
+Not done here (the brief: STOP on a change to v0.6.26 rows; (a) is in GF1's files, not this seat's).
+
+### For the integration
+
+* Files of fixb's or int15b's this seat touched (kept to what the try needs): `runtime/moved.rs` (the two tripwires'
+  `taken_back_by_a_try` early return and `verify_moved`), `runtime/mod.rs` (`journal_word` knows `Alternative::BETA`),
+  `state/journal.rs` (`points()` / `answers()`), `registry.rs` (`BETA_POINTS`, `answers_at`),
+  `capabilities/mod.rs` (`Code::verify`, `Code::moved`, `Code::taking_back`), `product/worlds.rs` (goal parts only), and the two example
+  worlds (`advturns/world.rs`, `advserve/worlds.rs`: `M2bWord::of_pass`, held/engine None, no tries).
+* `GoalWorld.m2b` is now `Fn() -> M2bWord` (not bool): any other seat that builds a `GoalWorld` gives `M2bWord::of_pass(bool)`
+  and `held: Arc::new(|_| None)`, `engine: Arc::new(|| None)`, `tries: None` to stay v0.6.26's.
+* `GoalHands::send` takes a fifth argument (the try, None for v0.6.26's send).
+* fix72 (#72: advanced.sqlite stays ATTACHed to core's connection after a recovery claim, so a write to it on its own
+  connection inside a launch guard waits on its own thread's lock): the try writes NO advanced.sqlite inside a launch
+  guard. Inside `GoalChannel::send` (core's launch guard) its one write is `goaltries.json` (a JSON file, car-machine's
+  writer, no SQLite). P23's journal line (`Runtime::once`, advanced.sqlite) is written in the watch pass, which holds
+  only the engine's in-process dispatch Mutex (`watch.rs:171`), no BEGIN IMMEDIATE. P14's `moved` / `taking_back` read
+  and write only `goaltries.json`. Not tested "after a claim attached the file": this seat's world has no core store or
+  connection; GF4's car-engine diff (real claims) is where that test belongs - name it there.
+
+### For GF3 (surfaces)
+
+* The results: `GoalTries::results(now)` -> `Vec<Results>` (engine, worked, did_not, unknown, last: `Came`, last_at) for the
+  statement's `tried` block, Diagnostics' `goal_tries` row and the export; the product's file is
+  `GoalTries::real(paths)` (`paths.advanced_dir/goaltries.json`), or read it with `Tries::read(&value)`. The window is
+  `goaltry::WINDOW_SECONDS` (150) for the `{seconds}` texts. The purge: the file is directly in `advanced_dir`, so
+  `owned_advanced_files()` takes it (check it in GF3's purge test).
+* The registry's beta entry (`narrowed_by=(M2b,)`, `codes=("tried", "worked", "did_not", "unknown", "taken_back")`) is
+  GF3's; once those codes exist, `goal.rs`'s `verify`/`moved` can journal them through the binding (not done: the codes
+  are not in the registry yet, and a code outside them journals as "other").
+* The listing's `points` for goal_continuation stay the tag's ([gates, sender, unloaded]); showing `verify` there is GF3's
+  choice and an intended difference of the listing.
+* `reason.channel_not_taken` (car-words beta) for the timeline.
+
+### For GF4 (diffs and ledger)
+
+* The intended differences of this seat (each now unequal to v0.6.26 only where the try's seams exist, i.e. in the
+  product's world and in GF4's own goal corpus): `sender` on an unsettled engine with the app holding the conversation
+  (a channel with a try instead of DEFER); P23 answered by goal_continuation; P14's results in `goaltries.json`; the
+  journal's `verify` / `not_confirmed` words; P3's hold skipped for a taken-back interruption; the two tripwires not
+  firing on a `channel_not_taken` take-back. The examples' worlds give no try, so `diffs_advturns_cont` and the proxy's
+  `test_advanced_goal*.py` stay the tag's; GF4's `diffs_advturns_goaltry.py` needs a world with `held`, `engine` and a
+  tries file (MemoryFile, or RealFile in the scratch home) - advturns' `goal_world` can take them from new seams.
+* The proxy ledger lines for `test_advanced_goal.py:393` (`{}` and `PASS on codex-cli 0.1.0`): through advserve's world
+  those stay DEFER (no held/engine seams); a ledger line is needed only if GF4 gives advserve the try's seams.
+
+### For GF5 (the M2b-try probe)
+
+* The probe drives the real `GoalChannel` with a try: `GoalContinuation`'s `sender` over a world with `held` Some(true),
+  `engine` the probe's engine text and `tries` a `GoalTries` over a scratch `MemoryFile` (never the installation's file -
+  O3: a try is never M2b's record), then `verify` each second with `now` and `moved` with core's states; `decide` is the
+  pure E3 for its own window report.
+
+### For the beta changelog
+
+"Advanced: on a Codex version that measurement M2b was not made on, goal continuation now tries the Goal channel while
+the app has the conversation open, takes the continuation back if Codex has not taken it within 150 seconds, and then
+sends the ordinary continuation; what each try came to is kept on this PC only."
+
+### Results
+
+```
+cargo test -p car-adv --test goaltry_world      20 passed (F1-F16 and the three above); --lib engine::goal* 11 passed
+run.py --build --reference v0.6.26 --reference-python bundled -k advturns -k advplug -k advpolicy -k advstore -k advmake
+        -k ntended -k ChannelTakeBack           Ran 34 tests in 4,397 s: 33 OK, 1 ERROR = diffs_advpolicy_words
+        StatementDiff, advprobe's 900 s timeout under the PC's load (statement.rs untouched); alone after the last code
+        change, -k StatementDiff -k diffs_advplug -k ntended: Ran 6 in 1,481 s, OK (1,901 statement cases equal);
+        intended differences 6 EQUAL, 0 INTENDED, 0 DIFFER, 0 STALE. registry.constants / registry.definitions EQUAL
+        (BETA_POINTS keeps the listed points the tag's); engine channel (GF1) equal over 21 steps
+advproxy/ledger.py --run (the guard first: test_rust_stub_machine 12 OK, nothing skipped)
+        GREEN: test_advanced_goal_set_race, test_advanced_registry, test_advanced_other_sessions,
+        test_advanced_queue_for_open, test_advanced_keep_on_every, test_advanced_arming (other_sessions, queue_for_open
+        and goal_set_race again on the last advserve). NOT GREEN, as before this seat: test_advanced_goal_verified_resets
+        (4 FAIL + the known 1 ERROR) - the same five with GF1's own advserve (c1344341e, CODEX_AR_ADVSERVE_EXE), so not
+        this seat's; the ledger's note ("4 of 5 equal, proxy3") is stale since then - for the integration to look at
+```
+
+### Mutations (scratchpad `car-v0627-gf2-mutate.py`: each alone in a tracked file, `cargo test -p car-adv --lib --test goaltry_world --no-fail-fast`, restored; `git status` clean after)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P5 tries on a FAIL engine (`m2b_word` FAILED -> Unsettled) | goal::tests m2b_word_is_the_route_table |
+| 2 | the window's `>=` made never | goaltry e3_decides..., f2_and_f2c, f7, f2-clients |
+| 3 | the window put back to 60 s (F2b) | goaltry e3, f2b_the_window_is_150_seconds, f2_and_f2c, f8 |
+| 4 | E6 recording WORKED | f2_and_f2c, f7, f8, f2-clients, tripwires |
+| 5 | FELL_BACK not consulted at P5 | a_fallen_back_interruption..., f8 |
+| 6 | the digest replaced by the raw goal id | goaltry round trip, caps, real file, keys... |
+| 7 | a recorded did_not makes P5 DEFER (F2, F2c) | f2_and_f2c |
+| 8 | the P23 take-back trips other_sessions (`taken_back_by_a_try` removed) | the_take_back_trips_neither... (first MISSED: the test wrote the gate `pass`; with `PASS` it caught a real bug, now fixed) |
+| 9 | the owner's Q3 hold skip removed | f2_and_f2c, f15, f2-clients |
+| 10 | a restart's take-back move not handed on | f8 |
+| 11 | the goal not compared at P23 | goaltry e3, f4, f5 |
+| 12 | P23 left the trait's DEFER (hook not routed) | f7, f8, f2-clients, ... |
+
+The design's other two (the stored reason left `channel_not_taken`; release allowed with `withdraw_deleted` false) are
+core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reuses the reference's release checks.
+
+### Left for others / not done
+
+* GF1's seam stays as built; the record P14 gets at the take-back has no `last_error` (see above), handled in car-adv.
+* The F2 owner's question (recovered fallback where Codex tags `codex queue` items): recommended (a), core's.
+* Journal codes for the try (`tried`, `worked`, ...) wait for GF3's registry entry; Diagnostics / export / statement are GF3's.
+
+### Gates
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test --locked
+                   --no-fail-fast: 1 FAIL in parallel - car-adv-bin hook_launcher's held-pipe test (its 6 s bound under the
+                   PC's load, as Integration 14 saw); alone 3 of 3 OK (10 passed each); nothing of it changed here
+## rust            nothing but this file changed since c1344341e: fmt --check rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+privacy_scan.py on every file the seat added or wrote   clean
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
+                      built twice the same; profile-path scan: none
+```

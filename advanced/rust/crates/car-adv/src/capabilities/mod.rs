@@ -314,6 +314,12 @@ pub trait Code {
     fn moved(&mut self, _record: &Value, _state: &str) -> Option<Result<(), Raised>> {
         None
     }
+    /// `taking_back(record)` (v0.6.27 beta, no reference): whether this code's P23 answer is what core is taking
+    /// `record` back for - read by the runtime's `not_delivered_on_open` tripwires, since the record core tells P14 at the
+    /// take-back carries the stored word but not the shown reason.
+    fn taking_back(&mut self, _record: &Value) -> Option<bool> {
+        None
+    }
     /// `acted_when_told(later)`: at P9, the journal's `acted` line is written when the route says it acted (`told`).
     fn acted_when_told(&mut self, _told: Box<dyn FnOnce() + Send>) -> Option<Result<(), Raised>> {
         None

@@ -1567,7 +1567,7 @@ fn the_take_back_trips_neither_queue_for_open_nor_other_sessions() {
             "i",
             &row_of(&[(
                 "gate_eval",
-                Value::from(r#"{"thread_available": ["pass", "session"]}"#),
+                Value::from(r#"{"thread_available": ["PASS", "session"]}"#),
             )]),
             None,
             None,

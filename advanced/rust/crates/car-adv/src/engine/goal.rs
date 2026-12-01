@@ -458,15 +458,22 @@ impl GoalContinuation {
         (self.hands.world.clock)()
     }
 
-    /// The try's entry for `record`'s interruption, if one is in flight or fell back.
-    fn entry(&self, record: &Value, now: f64) -> Option<(String, super::goaltry::Entry)> {
+    /// The try's entry for `record`'s interruption, if one is in flight or fell back, with the key and the moment it
+    /// was read at (`now`, else the world's clock). A world with no tries asks nothing at all - not even the clock - so
+    /// every v0.6.26 world sees exactly the calls the reference makes.
+    fn entry(
+        &self,
+        record: &Value,
+        now: Option<f64>,
+    ) -> Option<(String, super::goaltry::Entry, f64)> {
         let tries = self.hands.world.tries.as_ref()?;
         let Value::Str(id) = field(record, "interruption_id") else {
             return None;
         };
         let key = key_of(id.as_str()?);
+        let now = now.unwrap_or_else(|| self.now());
         let entry = tries.entry(&key, now)?;
-        Some((key, entry))
+        Some((key, entry, now))
     }
 
     /// E1, conditions 2-5 of 2.2 (condition 1 is the caller's `limited`): the try P5 may name for `record`, if any.
@@ -529,8 +536,8 @@ impl Code for GoalContinuation {
         // The owner's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
         // not carry the conversation on - so the ordinary continuation goes as soon as core releases it.
         if self
-            .entry(record, self.now())
-            .is_some_and(|(_, entry)| entry.phase != Phase::Sent)
+            .entry(record, None)
+            .is_some_and(|(_, entry, _)| entry.phase != Phase::Sent)
         {
             return Ok(Said::Defer);
         }
@@ -561,7 +568,7 @@ impl Code for GoalContinuation {
         if word != M2bWord::Pass && word != M2bWord::Unsettled {
             return Ok(Said::Defer);
         }
-        if self.entry(record, self.now()).is_some() {
+        if self.entry(record, None).is_some() {
             return Ok(Said::Defer);
         }
         let attempt = match word {
@@ -584,11 +591,11 @@ impl Code for GoalContinuation {
     /// DEFER for a row no try of this process's file knows (a v0.6.26 send, a damaged file: core's own `expired`).
     fn verify(&mut self, record: &Value) -> Spoke {
         let now = match field(record, "now") {
-            Value::Float(now) => *now,
-            Value::Int(now) => now.as_i64().map_or_else(|| self.now(), |now| now as f64),
-            _ => self.now(),
+            Value::Float(now) => Some(*now),
+            Value::Int(now) => now.as_i64().map(|now| now as f64),
+            _ => None,
         };
-        let Some((key, entry)) = self.entry(record, now) else {
+        let Some((key, entry, now)) = self.entry(record, now) else {
             return Ok(Said::Defer);
         };
         let (engine, goal) = if entry.phase == Phase::Sent {
@@ -605,10 +612,17 @@ impl Code for GoalContinuation {
         Ok(Said::Word(Alternative::NotConfirmed))
     }
 
+    /// Whether core is taking `record` back for this try's P23 answer (its entry is TAKING_BACK).
+    fn taking_back(&mut self, record: &Value) -> Option<bool> {
+        Some(
+            self.entry(record, None)
+                .is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack),
+        )
+    }
+
     /// P14 (E5-E8): what the try came to, once core moved its record.
     fn moved(&mut self, record: &Value, state: &str) -> Option<Result<(), Raised>> {
-        let now = self.now();
-        let (key, entry) = self.entry(record, now)?;
+        let (key, entry, now) = self.entry(record, None)?;
         let tries = self.hands.world.tries.as_ref()?;
         if entry.phase == Phase::FellBack {
             if TERMINAL.contains(&state) {

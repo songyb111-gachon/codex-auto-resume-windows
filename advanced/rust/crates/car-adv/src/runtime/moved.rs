@@ -77,9 +77,29 @@ impl Runtime {
 
     /// A row core took back because the Goal try's P23 said Codex did not take it in time (`last_error`
     /// `channel_not_taken`, seat GF1): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
-    /// take-back, but neither of theirs - their tripwires never read it (v0.6.26 never writes that reason).
+    /// take-back, but neither of theirs (v0.6.26 never writes that reason). A row read from the store says so itself.
     fn channel_taken_back(record: &Value) -> bool {
         field(record, "last_error").as_str_value() == Some(CHANNEL_NOT_TAKEN)
+    }
+
+    /// [`Self::channel_taken_back`], or - for the record core tells P14 at the take-back itself, which is the row as
+    /// it was plus the stored `withdraw_reason` and no shown reason (v0.6.15-beta's shape, kept) - a code that answers
+    /// at P23 saying the take-back is its own (the Goal try's entry is TAKING_BACK). Only a code already made is asked:
+    /// the one that answered P23 in this process is.
+    fn taken_back_by_a_try(&self, record: &Value) -> bool {
+        if Self::channel_taken_back(record) {
+            return true;
+        }
+        self.registry
+            .at(Point::Verify)
+            .into_iter()
+            .any(|definition| {
+                self.code.borrow().contains_key(&definition.id)
+                    && matches!(
+                        self.call_own(definition, |code| code.taking_back(record).map(Ok)),
+                        Ok(Some(Ok(true)))
+                    )
+            })
     }
 
     /// `_words_sent(record)` (v0.6.18): a claim that carried a capability's words committed - it is told so.
@@ -125,7 +145,7 @@ impl Runtime {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
-            || Self::channel_taken_back(record)
+            || self.taken_back_by_a_try(record)
         {
             return Ok(false);
         }
@@ -156,7 +176,7 @@ impl Runtime {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
-            || Self::channel_taken_back(record)
+            || self.taken_back_by_a_try(record)
         {
             return false;
         }
