@@ -10279,3 +10279,109 @@ privacy_scan.py on every file the seat added or wrote   clean
 check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
                       built twice the same; profile-path scan: none
 ```
+
+## Seat GF5: #70's m2b-try probe and the live checklist (branch `car-v0627-gf5`, from `car-v0627-o3` `20784fdf3` + `car-v0627-gf2` `de361207b`, 2026-12-01)
+
+A BETA seat (GOAL-FALLBACK-DESIGN.md section 7 row GF5; 5.3's live check). Step 0 merged car-v0627-gf2 at `de361207b`
+(`--no-ff`, both sides of GROUNDWORK and intended.json kept). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf5.py
+--reference v0.6.26`. The live checklist: `outputs/plans/v0627-m2btry-live-checklist.md` (outside the repo, for the
+main session to hand to the measurement session).
+
+### The probe as built
+
+* **`vocabulary.rs`**: the beta's `Measurement` - the tag's 53 members in the tag's order, then `M2bTry` (`m2b-try`);
+  `Measurement::BETA`, `WORDS`; and `ENUMS` / `parse_member` shadowing `vocabulary_gen`'s (an item defined in the module
+  wins over the glob import), so every reader of `crate::vocabulary` - parse, the bridge's `measure` / `measure-verdict`,
+  evidence, O3's table-wide tests - sees the beta's list. `vocabulary_gen.rs` stays the tag's (`gen_advpolicy.py
+  --check`).
+* **`measure.rs` `m2b_try`**: needs the session factory's `shared()` opener (the live `LiveFactory` has one; none: "no
+  session was provided", not reached). Reads the goal (`thread/goal/get`; none: blocked `goal_found` false) and its
+  identity (F21's `goal_identity`, never written), then builds the product's `GoalContinuation` over a `GoalWorld` of its
+  own: the channel's session through `shared(M2bTry)` (`TryChannel`, a `codex::session::Channel` over a
+  `MeasureSession`), the goals database read as the product reads it with a **paused** goal standing in for a
+  usage-limited one (the person cannot make Codex pause a goal for a limit), M2b `Unsettled`, `held` Some(true), the
+  clock and the engine in force as the probe last set them, and a `GoalTries` over a `MemoryFile` - **never**
+  `GoalTries::real`. P5 (`sender`) on a usage-limit record of a fresh interruption id: no channel (goal not paused) is
+  blocked `tried` false, nothing set or queued. The channel's send (v0.6.26's set + read back + add, the entry written
+  first); not accepted: blocked with `send_outcome` (`not_started`/`unknown`). Then core's watch: every `m2b_poll` the
+  item looked for in `thread/queue/list`; gone = taken (P14 `turn_started`); while there, P23 `verify` with core's `now`
+  (`goaltry::decide`, 150 s). NOT_CONFIRMED: core's take-back over the probe's session - `thread/queue/delete`
+  (`queuedSubmissionId`) at most 5, `m2b_try_delete_gap` (10 s) apart, an adapter error as a refusal; one that says
+  deleted, then `m2b_try_settle` (300 s, core's delivery window), then the item must be gone. Confirmed: P14 the
+  release (`withdrawn_unconfirmed` + `channel_not_taken` -> `waiting`), then ONE ordinary continuation (a plain queued
+  turn, no goal) followed M2b's 60 s. Not confirmed (or undecided): P14 `submission_unknown`, nothing more sent.
+* **Observed** (booleans and counts only - the record's closed words stay the tag's: a first version wrote `worked` /
+  `not_taken` and evidence refused them as not closed): `goal_found`, `goal_was_active`, `tried`, `goal_set_active`,
+  `queue_add_accepted`, `queued_turn_taken`, `taken_seconds`, `taken_back`, `window_passed`, `goal_changed`,
+  `engine_changed`, `deletes`, `withdrawal_confirmed`, `ordinary_sent`, `ordinary_taken`, `came_worked`,
+  `came_did_not`, `came_unknown` (none: void), `goal_active_after` (F21: the same goal id before and after). Verdict
+  always blocked.
+* **`evidence.rs`**: `M::M2b | M::M2bTry` share one prerequisites row (O3): a PASS needs the try's turn taken with the
+  same goal active after it. A try is never M2b's record and `measured_gen.rs` gets no m2b-try row.
+* **`codex/protocol.rs`**: `MEASUREMENT_METHODS` gains m2b-try's row (M2b's four and `thread/queue/delete`, already in
+  core's `PROTOCOL_METHODS`, so `ADVANCED_METHODS` is unchanged and no capability's allowed calls widen - no
+  `CAPABILITY_METHODS` row names it). Side effect: `evidence::closed` counts measured methods, so the method name
+  `thread/queue/delete` is now a closed word an observation may hold.
+* **`Timing`**: `m2b_try_delete_gap` 10.0, `m2b_try_settle` 300.0. A hand `engine_in_force` (tests only; the live
+  `SystemLive` gives none, so the run's engine is the record's version throughout).
+
+### Outcomes and tests (`measure::gf5_m2b_try_tests`, a scratch fake Codex: goal + goals_1.sqlite + queue + scripted deletes)
+
+| outcome | test |
+|---|---|
+| taken | taken_in_time_worked_and_nothing_is_taken_back (5 s, worked, no delete, one add, set before add, record content-free, O3 PASS taken) |
+| not taken | not_taken_is_taken_back_at_150_seconds_then_the_ordinary_continuation_goes_once (delete at exactly +150 s, did_not, ordinary after >= 300 s, two adds, O3 PASS refused / FAIL taken) |
+| withdrawn | withdrawn_on_a_later_delete_once_one_says_deleted (false, adapter error, true: 3 deletes 10 s apart, did_not, ordinary sent) |
+| withdrawal refused | a_withdrawal_refused_five_times_ends_unknown_and_sends_nothing_more (5 deletes, unknown, one add only) |
+| goal replaced | a_goal_replaced_while_queued_is_taken_back_at_once_and_counts_nothing (goal_changed, void, goal_active_after false, neither goal id in the record) |
+| engine changed | the_engine_changed_while_queued_is_taken_back_and_counts_for_neither (engine_changed, void) |
+| no try | no_goal_or_a_goal_not_paused_makes_no_try |
+| listing | m2b_try_is_a_measurement_of_its_own_beside_the_tags (the tag's members first, m2b-try last, ENUMS, parse_member, the methods, the shared row) |
+
+O3's `every_measurement_has_a_row_or_is_the_persons_alone` and `every_field_a_row_names_is_one_its_probe_writes` pass
+with m2b-try on M2b's row. `cargo test -p car-adv --lib -- measure evidence vocabulary protocol`: 31 passed.
+
+### Mutations (scratchpad `car-v0627-gf5-mutate.py`, each alone, the file put back byte for byte; all CAUGHT)
+
+taken: the item gone never seen (6 tests); not taken: P23 never asked (5); withdrawn: the first delete taken as
+deleted (withdrawn, refused); withdrawal refused: the ordinary continuation sent without a confirmed take-back
+(refused); goal replaced: the goal's id not read (replaced); engine changed: the engine not handed to P23 (engine);
+O3: m2b-try without M2b's row (every_measurement_has_a_row..., the listing test, no_goal...).
+
+### Diffs
+
+The reference has no m2b-try: nothing of the probe itself is diffed. Where the beta's member shows, two intended
+entries (tests/rustdiff/intended.json, source DECISIONS.md "Goal continuation on unmeasured engines"):
+`GF5-m2b-try-listed` (VocabularyDiff `vocab.enums`: Measurement 53 -> 54, `m2b-try` last) and `GF5-m2b-try-methods`
+(InuseDiff.test_protocol `pr.tables`: the `m2b-try` row, and `measured` gains `thread/queue/delete`). To route the
+second, `tests/rustdiff/advcodex.py` `compare` goes through `intended.held_where_named` (advdiff's way, seat fixb);
+equal cases pass as before. Filled by the README's way (scratchpad `car-v0627-gf5-fill.py`: exactly those two cases
+differed). AUDIT-v0628.md has one GF5 line.
+`run.py --reference v0.6.26 --reference-python bundled -k test_protocol -k VocabularyDiff -k diffs_advmeasure -k O3Diff
+-k diffs_intended -k ntended`: Ran 38 tests in 801 s, OK; intended differences: tests 33 EQUAL, 5 INTENDED, 0 DIFFER;
+cases through the rails 11570 EQUAL, 87 INTENDED, 0 DIFFER, 0 STALE (M2b's probe and every completion the tag's, with
+F21/F22/O3's entries as before).
+Advanced proxy (`advproxy/ledger.py --run`, the guard first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7.
+
+### Gates
+
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0. check_groundwork OK (17 standard, 3
+advanced crates); check_rebuild rc=0 (every program the same, no profile path in any binary). privacy_scan clean on
+every file added or changed.
+
+### For the integration
+
+* Files touched beyond the probe: `vocabulary.rs` (the beta enum; GF3/GF4 seats reading `Measurement::ALL` now see 54
+  members), `evidence.rs` (one match arm), `codex/protocol.rs` (one row), `tests/rustdiff/advcodex.py` (`compare`
+  through the intended rails, advdiff's way) and two intended entries.
+* The main session's at the beta (dev's product has no m2b-try yet, so `plan.py` would refuse now): car-measure's
+  `bridge.ps1` (`m2b-try` in `$script:CarIds`, a Rust boot for the beta) and car-advanced-compat's `catalog.json` (an
+  `m2b-try` id: its `plan.py` refuses while the catalog and the product's `Measurement` differ).
+* The record lands only from a source tree (`evidence::default_directory`); the checklist says how.
+
+### For the beta changelog
+
+"Advanced: a measurement of its own, m2b-try, lets the Goal try be checked on a Codex version M2b was not made on; it
+never counts as M2b."
