@@ -101,6 +101,14 @@ class MemoryRuleTests(unittest.TestCase):
         self.assertFalse(over["flat"])
         self.assertIn("more than its rise + 1 MiB", over["why"])
 
+    def test_a_reference_that_fell_is_floored_at_zero_so_the_room_is_never_under_a_mib(self):
+        fell = self.climb(-int(0.65 * self.MIB), base=30 << 20)
+        edge = self.judge(self.climb(self.MIB), fell)
+        self.assertEqual(edge["reference_rise"], -int(0.65 * self.MIB))
+        self.assertEqual(edge["allowed_rise"], self.MIB)
+        self.assertTrue(edge["flat"], edge)
+        self.assertFalse(self.judge(self.climb(self.MIB + 1), fell)["flat"])
+
     def test_a_leak_fails_against_a_flat_reference_and_the_reference_s_rise_is_its_own(self):
         leak = samples(60, private=lambda m: (20 << 20) + m * (200 << 10))
         self.assertFalse(self.judge(leak, samples(60))["flat"])

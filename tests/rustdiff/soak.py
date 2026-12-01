@@ -45,7 +45,7 @@ Verdict: no crash, memory at parity (`parity_verdict`), every event answered. Th
 
 The memory rule (the owner, DECISIONS.md "Two owner answers (2026-12-01 ~19:35)"): PARITY with v0.6.26. On the same script,
 the Rust watcher's private-commit rise - the last window's median against the reference window's - is at most the v0.6.26
-watcher's rise plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
+watcher's rise, floored at 0, plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
 v0.6.26 run is made beside the Rust one by `--paired` (its own world, the same script, `<report>-reference.json`), or an
 earlier one is named by `--reference-report`. A Rust run with neither is "not judged", never passed. A `--engine python`
 run is the reference: its memory is reported, not judged.
@@ -230,7 +230,9 @@ def parity_verdict(memory: dict, reference) -> dict:
         why = "no v0.6.26 run" if reference is None else "the v0.6.26 run has %s" % reference.get("why")
         out.update(flat=None, judged=False, why="not judged: %s to compare with" % why)
         return out
-    allowed = reference["rise"] + PARITY_SLACK_BYTES
+    # The main session's reading of the owner's rule (DECISIONS.md "Two owner answers"): v0.6.26's rise is floored at 0
+    # first, so a reference that fell by noise never leaves the Rust run less than PARITY_SLACK_BYTES of room.
+    allowed = max(reference["rise"], 0) + PARITY_SLACK_BYTES
     reasons = []
     if memory["rise"] > allowed:
         reasons.append("private commit rose %.2f MiB (%.1f -> %.1f), v0.6.26 %.2f MiB on the same script: more than its rise "
