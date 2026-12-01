@@ -9932,3 +9932,106 @@ core; test_plug_points with only the ten amendment-list ids allowed to fail; the
   needs nothing more. Never hold stdout's lock across an engine call in car-harness serve.
 * test_checkup / test_neutral_plug_4 stay load-dependent on both lanes (the reference's reading): a CI red there is the
   test's budget, not the core's - compare with the Python lane's same part before calling it Rust's.
+
+## Seat amend: gate check 2's PATCH/LEDGER rows on the owner's amendment list (branch `car-v0627-amend`, from coreharness `6935457f5`, 2026-12-01)
+
+The owner's decision (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01): a tag test that
+patches or reads a reference internal the Rust core cannot see is AMENDED so its injection goes through a seam the Rust
+core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (decision `PATCH/LEDGER`, class
+W-i) and frozen by test_tag_amendments. No product code, no harness file (shim, engineproxy, planproxy, rust_lanes, proxy.rs)
+and no GUI file was changed. corefix's guard was checked first (test_rust_stub_machine 12 OK); every run kept
+CODEX_AUTO_RESUME_CODEX_EXE at a missing path with CAR_NO_REAL_ENGINE/POWER/LAUNCH=1.
+
+### The list at this base (Rust core, release builds of `6935457f5`, `rust_lanes.py --lane standard --files`, 17 windowless files)
+
+721 tests, 73 not passing: test_cli 14, test_plug_points 13, test_plug_points_2 10, test_compat_surfaces 8, test_plug_records 6,
+test_edition 4, test_single_rules 4, test_control 3, test_start_with_codex 3, test_continuation 2, test_downgrade 2,
+test_engine_shape 1, test_json_writers 1, test_power 1, test_usage_surfaces 1 (test_postpone_and_tiers 2 and test_schema_v4 1
+already ran amended there and passed). test_compat_surfaces 8 and test_cli's `run --once` / power-stop rows are PORT at this
+base (coreport's seams are not merged here); test_cli's DiscoveryTests is ENV.
+
+### Amended (one commit each, with its entry; Python lane OK and Rust core as said)
+
+| file | before (Rust) | after (Rust) | the injection now goes through | stays asserted |
+|---|---|---|---|---|
+| test_postpone_and_tiers (`83139fb98`) | 2 F | OK | quiet hours as settings, reached by the clock while a tick runs: at the test backend's `usage` answer (after the gates) or as the test store's `reserve_detailed` returns (before the last look) | WAIT quiet_hours, nothing claimed; released_before_send, attempt 1, never submitted, no queue start |
+| test_schema_v4 (`26061fb04`) | 1 F | OK | the store's authorizer around the whole tick (the send in it), not `engine.attempt` | interruptions read, notices never (stricter) |
+| test_control (`c4491df8c`) | 3 F | 1 F (dashboard, below) | status fails on a stored record whose thread id is the home's path (both stores refuse it); a watcher still holding on is a test thread holding its mutex and its stop event | code 1, no path, no traceback; still-finishing, the bridge's result equal to the control layer's |
+| test_plug_records (`338b834ad`) | 6 | OK | quiet hours and wait-for-network as settings with the engine's asked-back `connectivity` saying none; the switch-off at the launch in the last look's home-lock question after the claim; the raising look raises in the source's `marker_presence` after the claim | every gate's (gate, reason), no send, the moves and phases, plug_record_released |
+| test_plug_points_2 (`d5af70ca8`) | 10 | 2 (LEDGER, below) | quiet hours as settings (now, or reached as the first claim returns); a Pause in the pre-send look's home-lock question after a claim | every Early/SendNow/Resend assertion |
+| test_plug_points (`f9c8483b8`) | 13 | 3 (below) | someone else's message queued in Codex as the claim returns; a Pause in the pre-send look's home-lock question after a claim; quiet hours as settings; consent reads counted at the test store's `thread_enabled` | every Sender/Moved/Unloaded/Errand/Tick assertion |
+| test_engine_shape (`958b53a6d`) | 1 | OK | class Engine's own names read from engine/__init__.py with ast (the same set as `vars(Engine)` on the Python lane, checked) | every method named, none extra |
+
+Python lane: the seven files 377 tests OK (then test_control 114 OK after its stop-event change). Rust core: 302 tests of the
+five later files, only the rows below failing; test_control alone 114, only the dashboard row.
+
+### Mutation checks (scratchpad `car-v0627-amend-mutate.py`, restored byte for byte, tree clean after)
+
+Each file's amended injection put back to the reference's patch, on the Rust core (rust_lanes, the seven files): every one
+fails again - test_postpone_and_tiers (quiet_until lambda), test_schema_v4 (engine.attempt), test_plug_records (offline),
+test_plug_points (presend_problem lambda), test_plug_points_2 (look_then_pause), test_engine_shape (vars(Engine)), and
+test_control (Control.get_status patched, the damaged record taken out: run alone) - **7 of 7 caught**. Hollow checks on the
+Python lane (the injection removed, the rest kept): the clock jump at the backend's usage answer (test_postpone_and_tiers
+1 F) and the Pause in the home-lock question (test_plug_points 4 F) - the amended tests would not pass without them. A
+planted edit in tests/test_engine_shape.py: test_tag_amendments "edited after the list froze it" - caught, reverted.
+Under the mutation run's load test_control's WatcherConfirmationTests (a 0.05 s window, pure Python, unedited) failed
+twice; alone on the Rust core 3 of 3 OK.
+
+test_tag_amendments' BranchTests also report, at this base and untouched here, the list's own housekeeping gate2twin left for
+the integration: gate2ci's six restored files are the tag's again (their `restored` entries must go), test_convergence is
+its `pending` text, test_reproducible changed under `recompute` (ui4). rediff_amend prints those and fails only on this
+seat's files.
+
+### For coreharness (a harness forward that does not exist; rows left as the tag's)
+
+* test_plug_points ChainTests x2: `engine._owner(thread, turn)` - forward car-engine's owner read as a proxy call.
+* test_plug_points MovedTests `test_null_is_never_told`: Guarded.moved patched to see NULL told - car-policy's Guarded would
+  have to hand the proxy a count of moves told to NULL.
+* test_plug_points_2 EarlyTests (`_early_at`, `_early_look`) and ResendTests forgotten (`_sighted`, `_seen_queued_cleared_at`):
+  mirror/forward those engine fields.
+* test_power `_usage_cache` / `_loaded_cache` set and read (`usage_cached` is mirrored read-only).
+* test_edition EditionFromTests 4: a test's Plug object handed to the stub's `install --edition-from` (the stub's plugs are
+  `Plugs::null()`).
+* test_cli 11 PATCH rows: the private hive read back by the test (startup Run key, AUMID, protocol handler), notify /
+  unregister_aumid, the edition's plug, App.watcher_running, logging handlers, compat_probes.source_checks.
+* test_downgrade 2: the stub's refused toast handed back with its kind and key (not as a failure), and an install-lock name of
+  the test's that the stub honours (a product read of the name: also the owner's).
+* test_single_rules InstalledHomeTests and test_start_with_codex SurfaceTests: the stub's machine gives a scratch home where
+  none is named; a forward needs config.PROJECT_ROOT as CODEX_AR_PROJECT_ROOT and the home the stub chose reported back.
+* test_compat_surfaces 8: PORT at this base; after coreport its FakeCodex (subprocess.run patched) needs car-fake-codex
+  planted where the fixture writes its codex.exe (coreport's "For coreharness").
+* GUI files not run here: test_add_remove (hive read-back), test_desktop_shortcut (pwsh.run's exit code), test_bridge_set_aside_sweep
+  (controlcli.sweep_soon).
+
+### Back to the owner (the only honest amendment would drop or weaken an assertion; not amended)
+
+* test_control `test_a_dashboard_part_that_fails_costs_only_that_part`: no input fails the history part alone - a damaged record
+  fails history AND week (statistics reads every record) on both cores; amending means "week" present -> "week_error".
+* test_continuation 2 (`for_settings` / `build` raising): no setting or record makes either continuation builder fail on either
+  core (Python's is total over every odd value tried); only a patch reaches the fallback.
+* test_json_writers `test_the_one_shot_form_refuses_what_it_cannot_write`: a reply that is not JSON cannot be built in Rust (as
+  the 2026-11-30 "closed Rust types" decision: counts as passing, if the owner says so).
+* test_usage_surfaces: `assertIs` of a value that crossed the pipe; `assertEqual` would be weaker.
+* test_single_rules Utf8Tests (mcp), test_bridge_encoding (GUI): `reconfigure` calls on the test's Python stream objects.
+* test_start_with_codex PlugReasonTests `test_the_mcp_server_asks_for_the_look` (threading.Thread's kwargs) and
+  StarterThreadTests (a Python daemon thread object): no Rust object to read.
+
+Counts: 7 files amended (tests now passing on the Rust core: 2 + 1 + 2 + 6 + 8 + 10 + 1 = 30); left: 5 LEDGER tests of
+amended files and 20 PATCH/LEDGER tests of 6 other windowless files for coreharness (test_cli 11, test_edition 4,
+test_downgrade 2, test_power 1, test_single_rules 1, test_start_with_codex 1); 8 windowless tests of 6 files back to the
+owner (test_control 1, test_continuation 2, test_json_writers 1, test_usage_surfaces 1, test_single_rules 1,
+test_start_with_codex 2); test_compat_surfaces 8 (PORT here, then coreharness); test_cli's PORT/ENV 3; the GUI rows.
+
+### The commits field
+
+`commits` must name a commit that edited the file, and a commit cannot name itself: each file's commit carries its
+entry with a placeholder, the next commit names it, and the last (this section's) names test_engine_shape's
+(`958b53a6d`). test_tag_amendments passes at the last commit only.
+
+### Re-run command, gates
+
+`python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26`: the reference files the injections stand in for, changed
+since the tag; test_tag_amendments' Shape/Judge tests and its judge over this seat's files, test_rust_stub_machine and the
+seven amended files on the Python lane; the seven on the Rust core, where only the five LEDGER tests and test_control's
+dashboard row (LEFT) may fail.
+
