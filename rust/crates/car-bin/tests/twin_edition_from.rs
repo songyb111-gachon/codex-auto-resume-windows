@@ -99,8 +99,7 @@ fn install(
 }
 
 fn scratch() -> PathBuf {
-    let place =
-        std::env::temp_dir().join(format!("car-v0627-amend-from-{}", std::process::id()));
+    let place = std::env::temp_dir().join(format!("car-v0627-amend-from-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&place);
     std::fs::create_dir_all(place.join("codex")).unwrap();
     // SAFETY: this file's one test, before anything else runs.

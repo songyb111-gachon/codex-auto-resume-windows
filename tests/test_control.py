@@ -1073,6 +1073,10 @@ class StartWatcherTests(ControlTestCase):
         return code, json.loads(stream.getvalue())
 
     def test_the_bridge_exposes_it(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test patches subprocess.Popen for the launch the Rust core makes itself, which the launch guard refuses;
+        # the Rust twin is rust/crates/car-control/tests/rust_watcher.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-control/tests/rust_watcher.rs")
         (self.home / "watcher-launcher.py").write_text("# launcher" + chr(10), encoding="utf-8")
         with patch("subprocess.Popen"):
             code, payload = self.run_bridge("start-watcher")

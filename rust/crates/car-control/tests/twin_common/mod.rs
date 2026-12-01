@@ -1,6 +1,7 @@
 //! The scratch installation seat amend's Rust twins run car-control on (tests/tag_amendments.json, class W-d): a home and
 //! a Codex home under %TEMP%, a host that reads and writes files through SystemHost but answers every question about
-//! this PC itself (the registry, the watcher's mutex probe, the clock, the environment) and starts nothing.
+//! this PC itself (the registry, the watcher's mutex probe, the clock, the environment) and starts nothing: a start
+//! asked of it is recorded and answered as a program that ended at once.
 
 #![allow(dead_code)]
 
@@ -20,6 +21,20 @@ pub struct Scratch {
     inner: SystemHost,
     codex: String,
     registry: Mutex<FakeRegistry>,
+    /// Every start asked of this host (argv, folder, flags): recorded, never made.
+    pub launched: Mutex<Vec<(Vec<String>, PathBuf, u32)>>,
+}
+
+/// What a recorded start answers: a program that ended at once.
+struct Ended;
+
+impl Launched for Ended {
+    fn pid(&self) -> u32 {
+        4242
+    }
+    fn poll(&mut self) -> Option<i64> {
+        Some(0)
+    }
 }
 
 impl Windows for Scratch {
@@ -134,19 +149,19 @@ impl Host for Scratch {
             "no launcher in a twin's scratch home",
         ))
     }
-    fn launch(
-        &self,
-        _argv: &[String],
-        _cwd: &Path,
-        _flags: u32,
-    ) -> Result<Box<dyn Launched>, Raised> {
-        Err(Raised::new("OSError", "a twin starts nothing"))
+    fn launch(&self, argv: &[String], cwd: &Path, flags: u32) -> Result<Box<dyn Launched>, Raised> {
+        self.launched
+            .lock()
+            .unwrap()
+            .push((argv.to_vec(), cwd.to_path_buf(), flags));
+        Ok(Box::new(Ended))
     }
 }
 
 pub struct Made {
     pub folder: PathBuf,
     pub control: Control,
+    pub host: Arc<Scratch>,
 }
 
 impl Drop for Made {
@@ -171,7 +186,12 @@ pub fn made(name: &str) -> Made {
         inner: SystemHost::new(&text),
         codex: folder.join("codex").to_string_lossy().into_owned(),
         registry: Mutex::new(FakeRegistry::new()),
+        launched: Mutex::new(Vec::new()),
     });
-    let control = Control::new(paths, host, Arc::new(Guarded::null()));
-    Made { folder, control }
+    let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
+    Made {
+        folder,
+        control,
+        host,
+    }
 }

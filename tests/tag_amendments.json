@@ -141,9 +141,9 @@
         "c4491df8c",
         "14687a4ca"
       ],
-      "sha256": "e4305fac222b3350cff8cd64e635b30b23677cab536a839523c846894594c171",
-      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; the dashboard-part check (Store.history patched) is skipped on the Rust core alone (W-d)",
-      "twin": "rust/crates/car-control/tests/twin_control_dashboard.rs: on a scratch home, a finished record the store refuses fails the history (and the week) of the dashboard command, which still answers ok with the status and the pending list, the history as the generic error, and no path anywhere"
+      "sha256": "2498a406b5aa95f9a59cbf372e5c18de3522e7f33a44bf5c81a9fba8cfa69d13",
+      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; on the Rust core the dashboard-part check (Store.history patched) and StartWatcherTests' bridge check (subprocess.Popen patched, the start refused by the launch guard) are skipped (W-d)",
+      "twin": "rust/crates/car-control/tests/twin_control_dashboard.rs (a refused finished record fails history and week; the Overview still answers with status and pending, history_error generic, no path) and rust/crates/car-control/tests/twin_bridge_start_watcher.rs (the bridge's start-watcher answers ok, started true, one start of the installation's own watcher recorded by a host that makes none)"
     },
     "tests/test_convergence.py": {
       "class": "W-i",
@@ -183,7 +183,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "1ac72804a"
       ],
       "sha256": "ae80a8e20f9465dfda388237bbd56f87cc1732e7e9aa1081e6f681321a98af28",
       "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped",
