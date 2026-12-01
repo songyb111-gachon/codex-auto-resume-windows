@@ -35,7 +35,7 @@ AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "te
            "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex",
            "test_edition"]
 # W-d files of the GUI set: their Python lane runs through plans/proof/gui_lock.sh, printed here, not run.
-GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere"]
+GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere", "test_bridge_set_aside_sweep"]
 # The Rust twins of the W-d files (tests/tag_amendments.json "twin"): cargo test of each, in the rust workspace.
 TWINS = [("car-bin", "twin_edition_from"), ("car-control", "twin_bridge_start_watcher"), ("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
          ("car-control", "twin_utf8_streams"), ("car-surface", "twin_usage_surfaces"),
@@ -43,7 +43,7 @@ TWINS = [("car-bin", "twin_edition_from"), ("car-control", "twin_bridge_start_wa
 # Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
 # `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
 # Rust core makes. Its Python lane runs always.
-AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere"]
+AFTER_GUARDFIX = []   # seat guardfix landed (round 4): every file runs on the Rust core
 # What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
 STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
              "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
@@ -58,10 +58,7 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
             ["tests/%s.py" % name for name in AMENDED]
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
 # or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
-LEFT = {
-    # waiting for seat amend's next round (rust/GROUNDWORK.md "Seat amend" -> "Round 4", Left), run with --after-guardfix
-    "test_start_with_codex.SurfaceTests.test_the_mcp_server_starts_it_only_for_an_installation",
-}
+LEFT = set()   # round 4: every row of the amended files passes or is a W-d skip on the Rust core
 
 
 def failed_tests(document: dict) -> set:

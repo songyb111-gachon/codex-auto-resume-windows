@@ -90,7 +90,8 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "9975cbd2a"
+        "9975cbd2a",
+        "bdf2e56cf"
       ],
       "sha256": "94c8058d5650b251acb004630c8da12b09a2c00e647462281b926739d3d78891",
       "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's bridge serve start (S6.2a, 9975cbd2a); on the Rust core ServeTests' check that patches controlcli.sweep_soon and serve is skipped (W-d)",

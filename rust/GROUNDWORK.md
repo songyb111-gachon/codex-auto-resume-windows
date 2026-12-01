@@ -10220,27 +10220,33 @@ every check):
 | test_edition (`1ac72804a`) | EditionFromTests x4 (a Python Plug through `edition.plug`) | car-bin tests/twin_edition_from.rs: `install` in process with plugs of its own through the edition factory, guards and a private registry first (the bridge_set_aside.rs pattern): NULL notes the change, the new edition's plug is told the edition it replaced once, a damaged package refuses, a failing plug fails the install without its reason | the plug not told: caught |
 | test_control (`6222efb0e`) | StartWatcherTests `test_the_bridge_exposes_it` (W-d beside round 2's dashboard row) | car-control tests/twin_bridge_start_watcher.rs: the bridge's `start-watcher` over a scratch host that records starts (tests/twin_common now records them): ok, started true, one start of the installation's own watcher | start-watcher starting nothing: caught |
 
-Left (written so the next round can start at once):
-* **test_bridge_set_aside_sweep** `test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not`: the edit is in the
-  working tree (W-d, twin guardfix's car-bin tests/bridge_set_aside.rs, which already holds serve sweeping and status not)
-  but NOT committed: its Python-lane and Rust-core runs (GUI file) were queued behind the GUI lock (held by another seat's
-  advanced layout run from 01:29). Commit it with its entry once both runs pass; its twin's mutation (serve not starting
-  the sweep) is guardfix's own ("it FAILED while car-bin's serve left the sweep to the watcher").
+Also done: test_start_with_codex (`792dea204`, SurfaceTests: twins twin_start_with_codex.rs and twin_installed_home.rs;
+mutation "the start for a checkout too" caught) and test_bridge_set_aside_sweep (`bdf2e56cf`, its patched-serve row: twin
+guardfix's car-bin tests/bridge_set_aside.rs; Python lane 12 OK through gui_lock, Rust core 11 pass + that one skipped).
+
+GUI files on the Rust core (gui_lock, standard lane): test_desktop_shortcut 53 tests, 1 failing
+(`test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read`: `pwsh.run` patched to fail, over `uninstall`);
+test_add_remove 73, 2 failing (WiringTests `test_the_engines_uninstall_removes_the_entry_and_says_so`,
+`test_asked_to_keep_the_entry_the_engines_uninstall_leaves_it_for_the_installer`: the Apps entry under startup._winreg);
+test_doctor_engine_elsewhere 9: round 2's W-d skips 7, 1 pass, 1 failing - SetupsLastWordTests
+`test_an_unofficial_one_still_warns` (the setup's last word says "Repaired." where v0.6.26 warns "[!] The health check
+reported a problem" for an unofficial engine): **coreport2's row, and it looks like a port gap**, not a patch - for the
+coordinator.
+
+Left for the next round (each with its plan):
 * **test_cli** (13): StartupTests x2 and UninstallSafetyTests x5 (FakeWinreg, `aumid_registration`, `unregister_aumid`,
   `shortcut.uninstall`, `App.watcher_running` patched) - twins in car-bin in process on a private registry, as
-  twin_edition_from.rs does: install --startup registers the Run value once and pins the home; uninstall aborts on an unknown
-  or running watcher and removes no registration; the notification identity and Start-menu entry are removed only when
-  ours (the private hive's AUMID value written by the test first). `test_switching_a_conversation_off_tells_the_editions_plug...`
-  (edition plug) - a twin as twin_edition_from.rs with a recording plug. `test_logs_command_and_rotation_setup` (logging
-  handlers), `test_the_watcher_loop_reads_only_this_tests_codex_home`, `test_a_power_stop_from_a_toast...` - to classify
-  (each failed on this run; the last two may be ports, not patches). DiscoveryTests is ENV (fails on the Python lane too).
+  twin_edition_from.rs does: install --startup registers the Run value once and pins the home; uninstall aborts on an
+  unknown or running watcher (the watcher's mutex held by the test) and removes no registration; the notification
+  identity and Start-menu entry are removed only when ours. `test_switching_a_conversation_off_tells_the_editions_plug...`:
+  a twin as twin_edition_from.rs with a recording plug. `test_logs_command_and_rotation_setup`,
+  `test_the_watcher_loop_reads_only_this_tests_codex_home`, `test_a_power_stop_from_a_toast...`: to classify first (any that
+  is a port difference goes to the coordinator as a gap). DiscoveryTests is ENV.
 * **test_downgrade** x2: the cancel's notice (`notifier.deliver` patched; the refused toast now fails the test) and the
-  installer's lock renamed by the test - W-d with twins in car-bin (the cancel announcing exactly one `cancelled` notice
-  of the thread; the command line under a held install lock upgrading nothing).
-* **test_start_with_codex** SurfaceTests `test_the_mcp_server_starts_it_only_for_an_installation`: W-d, twin
-  car-bin tests/twin_start_with_codex.rs (only for a home) and twin_installed_home.rs.
-* **GUI, queued behind the lock**: test_desktop_shortcut, test_add_remove, test_doctor_engine_elsewhere (its Rust-core run of
-  round 2's amendment).
+  installer's lock renamed by the test - W-d with twins in car-bin (the cancel announcing one `cancelled` notice of the
+  thread; the command line under a held install lock upgrading nothing).
+* **test_desktop_shortcut** 1 and **test_add_remove** 2 above: twins in car-bin's uninstall in process on a private registry
+  (a shortcut it cannot read: a warning, and the uninstall goes on; the Apps entry removed, or kept when asked).
 
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
