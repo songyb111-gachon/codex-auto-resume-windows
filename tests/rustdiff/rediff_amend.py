@@ -36,13 +36,15 @@ AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "te
 # W-d files of the GUI set: their Python lane runs through plans/proof/gui_lock.sh, printed here, not run.
 GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere"]
 # The Rust twins of the W-d files (tests/tag_amendments.json "twin"): cargo test of each, in the rust workspace.
-TWINS = [("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
+TWINS = [("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
          ("car-control", "twin_utf8_streams"), ("car-surface", "twin_usage_surfaces"),
          ("car-engine", "twin_continuation"), ("car-bin", "twin_start_with_codex"), ("car-codex", "twin_doctor_signer")]
 # Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
 # `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
 # Rust core makes. Its Python lane runs always.
-AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere"]
+AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere",
+                  # its doctor-and-compat test reads this PC's real ChatGPT app process (round 3)
+                  "test_compat_surfaces"]
 # What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
 STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
              "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
@@ -58,16 +60,8 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
 # or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
 LEFT = {
-    "test_control.BridgeTests.test_a_dashboard_part_that_fails_costs_only_that_part",
-    "test_plug_points.ChainTests.test_a_recovery_turn_the_watch_correlated_is_the_chain_where_owner_alone_finds_none",
-    "test_plug_points.ChainTests.test_chain_parent_and_register_agree_on_every_kind_of_parent",
-    "test_plug_points.MovedTests.test_null_is_never_told",
-    "test_plug_points_2.EarlyTests.test_only_a_record_waiting_for_a_usage_reset_is_looked_at_early",
-    "test_plug_points_2.ResendTests.test_one_seen_in_codexs_queue_and_gone_from_it_is_never_resent",
+    # test_compat_surfaces (run with --after-guardfix only): its doctor line reads this PC's ChatGPT app on the Rust core
     "test_compat_surfaces.CommandLineTests.test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it",
-    "test_compat_surfaces.CommandLineTests.test_the_reported_line_says_the_dashboards_words_in_every_state",
-    # the stub gives a scratch home where none is named (coreharness's forward)
-    "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home",
 }
 
 

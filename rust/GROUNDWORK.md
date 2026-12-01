@@ -10166,6 +10166,38 @@ caught** (each its twin failing).
 Counts after round 2: 16 files on the amendment list by this seat (8 W-i, 8 W-d with twins); left on the Rust core only the
 coreharness rows above (now seat coreharness round 3's) and the three files waiting for guardfix's runs.
 
+### Round 3: after seat coreharness's round 3 (2026-12-01/02)
+
+`a4993a83f` merges car-v0627-coreharness `c4c7b0256` (--no-ff, no conflict): its forwards make test_plug_points ChainTests,
+test_plug_points_2's `_early_at`/`_sighted` tests, test_power and test_compat_surfaces' reported.BUNDLED row pass on the Rust
+core unedited. The rows it left with no Rust seam, done here as W-d with a twin (one commit per file):
+
+| file (commit) | dropped on the Rust core | Rust twin |
+|---|---|---|
+| test_plug_points (`640238e0c`) | MovedTests `test_null_is_never_told` (Guarded.moved patched) | car-engine tests/twin_null_never_told.rs: core's moves are told from `Engine::moved` alone, only where the plug is not NULL and the state changed (the plug's own P2 records, which NULL never hands, from `record_told`); `Guarded::null()` is NULL |
+| test_single_rules (`4299ecc0a`) | InstalledHomeTests (the home the patched `Control` was made with) | car-bin tests/twin_installed_home.rs: `installed_home` answers the folder above `app` and nothing for a checkout; the bridge and MCP roles both take it where no `--home` is given |
+
+Not amended, by the coordinator's list (each named in its own words):
+* **test_bridge_set_aside_sweep** `test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not`: NOT a PATCH row.
+  The Rust `bridge serve` starts no set-aside sweep at all (car-bin roles.rs: "the set-aside sweep of the long-lived bridge
+  (`sweep_soon`) is the watcher's (setaside.py, P6)"; REVIEW-bridge note 8; GROUNDWORK S5.2 "What P6's host and the
+  integration must hand in": "the set-aside sweep of `bridge serve`"). v0.6.24's reason for it (the module docstring: an
+  in-app update over a STOPPED watcher starts no watcher, so only the Dashboard's bridge sweeps the `.old-<stamp>` exe)
+  is not met by the watcher's sweep. A port gap for the integration or the owner, never an amendment: a W-d here would hide
+  it.
+* **test_desktop_shortcut**: its `pwsh.run` row (`test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read`) runs
+  `uninstall` on the Rust core - waits for guardfix with the install/uninstall rows.
+* **Waiting for guardfix** (the launch guard everywhere and a real-process-list guard): test_edition x4, test_cli x11,
+  test_downgrade x2, test_add_remove, test_desktop_shortcut, test_start_with_codex (its Rust-core run), test_control's and
+  test_doctor_engine_elsewhere's Rust-core runs, and test_compat_surfaces `test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it`
+  (the Rust doctor reads this PC's real ChatGPT app process). rediff_amend holds all of them behind `--after-guardfix`.
+
+Runs (round 3): release build of the merged sources; Python lane test_plug_points and test_single_rules 146 OK; Rust core
+(standard lane) test_plug_points, test_single_rules, test_plug_points_2, test_power: 226 tests, 223 pass, 3 skipped (the W-d
+checks), none failing. The two twins pass; mutations (scratchpad `twin_mutate3.py`, each restored): NULL told a move
+(announce.rs's guard dropped), the MCP role ignoring the installed home - **2 of 2 caught**. rediff_amend's LEFT is now the
+one doctor-and-compat row, run only with `--after-guardfix`.
+
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
 ### Step 0: corefix merged (`2e5407650`)

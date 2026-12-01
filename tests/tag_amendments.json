@@ -434,11 +434,12 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "16f6e49d9"
+        "16f6e49d9",
+        "4299ecc0a"
       ],
       "sha256": "1793af961d85f3b74bcc6e26fd42a9f68f5334448ef858722385555842128210",
       "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP reconfigure check (round 2) and InstalledHomeTests, which reads the home the patched Control was made with, are skipped",
-      "twin": "rust/crates/control-and-bin: rust/crates/car-control/tests/twin_utf8_streams.rs (UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line) and rust/crates/car-bin/tests/twin_installed_home.rs (installed_home is the folder above app, nothing for a checkout; the bridge and MCP roles both take it where no --home is given)"
+      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs (UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line) and rust/crates/car-bin/tests/twin_installed_home.rs (installed_home is the folder above app, nothing for a checkout; the bridge and MCP roles both take it where no --home is given)"
     },
     "tests/test_start_with_codex.py": {
       "class": "W-d",
