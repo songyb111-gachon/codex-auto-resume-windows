@@ -14,5 +14,2195 @@
    }
   },
   "summary": "The plug interface is version 9 in the beta (P23, verify, for the Goal channel's try): an advanced crate written for v0.6.26's 8 is not loaded; nothing a person sees changes."
+ },
+ {
+  "id": "GF4-f10-the-tries-file",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_file",
+  "cases": {
+   "f10_unwritable_file_never_sends #3 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f10_unwritable_file_never_sends #4 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "not_started",
+      "error_code": "queue_preflight_failed"
+     }
+    }
+   },
+   "f10_unwritable_file_never_sends calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f10_unwritable_file_never_sends journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   },
+   "f10_damaged_file_reads_as_empty #3 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f10_damaged_file_reads_as_empty #4 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f10_damaged_file_reads_as_empty #5 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "f10_damaged_file_reads_as_empty #7 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f10_damaged_file_reads_as_empty #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f10_damaged_file_reads_as_empty calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f10_damaged_file_reads_as_empty journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   },
+   "f10_file_of_the_wrong_shape_reads_as_empty #3 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f10_file_of_the_wrong_shape_reads_as_empty #4 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f10_file_of_the_wrong_shape_reads_as_empty #5 tries": {
+    "reference": {
+     "ok": {
+      "format": "car-goal-tries/1",
+      "engines": 3,
+      "pending": "x"
+     }
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "f10_file_of_the_wrong_shape_reads_as_empty calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "f10_file_of_the_wrong_shape_reads_as_empty journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "The tries' file cannot be written: the send is not started (nothing asked of Codex) and the next interruption is not tried until the watcher restarts; v0.6.26 has no file. A damaged or wrong-shaped tries file is read as empty and replaced whole by the first write."
+ },
+ {
+  "id": "GF4-f1-taken-in-time",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f1_taken_in_time_worked #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f1_taken_in_time_worked #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f1_taken_in_time_worked #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "f1_taken_in_time_worked #6 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f1_taken_in_time_worked #11 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 0,
+        "engine": "0.155.0",
+        "last": "worked",
+        "last_at": 1800000008.0,
+        "unknown": 0,
+        "worked": 1
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f1_taken_in_time_worked #12 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f1_taken_in_time_worked #13 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 0,
+        "engine": "0.155.0",
+        "last": "worked",
+        "last_at": 1800000008.0,
+        "unknown": 0,
+        "worked": 1
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f1_taken_in_time_worked calls": {
+    "reference": [
+     "[\"goals\",\"read\",\"T41\"]"
+    ],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T42\"]"
+    ]
+   },
+   "f1_taken_in_time_worked journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation gates hold None @8.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation gates hold None @8.0",
+     "acted goal_continuation sender sender None @8.0"
+    ]
+   }
+  },
+  "summary": "Taken in time: the beta tries the channel, finds it taken (a turn started on the same goal) and counts it worked; the next interruption tries again. v0.6.26 sends the ordinary continuation."
+ },
+ {
+  "id": "GF4-f2-never-taken",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f2_never_taken_taken_back_at_150_s #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #7 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #9 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #10 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #13 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 1,
+        "engine": "0.155.0",
+        "last": "did_not",
+        "last_at": 1800000150.0,
+        "unknown": 0,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "fell_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s #16 ask": {
+    "reference": {
+     "ok": {
+      "word": "hold"
+     }
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f2_never_taken_taken_back_at_150_s calls": {
+    "reference": [
+     "[\"goals\",\"read\",\"T41\"]"
+    ],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f2_never_taken_taken_back_at_150_s journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation gates hold None @150.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   }
+  },
+  "summary": "Not taken: the beta takes it back at 150 s, records did_not, sends the ordinary continuation once released and does not hold it for the goal's runtime. v0.6.26 has no verify and no hold-skip."
+ },
+ {
+  "id": "GF4-f2c-tried-every-time",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Owner picks 2026-11-29 (live acceptance of the alpha; #70 Goal try-verify-fallback)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f2c_not_taken_every_time_is_tried_every_time #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #7 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #8 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #10 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #12 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #13 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #15 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time #17 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 3,
+        "engine": "0.155.0",
+        "last": "did_not",
+        "last_at": 1800000480.0,
+        "unknown": 0,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "3a27862deee830e042720f724c043ebc",
+        "phase": "fell_back",
+        "why": "not_taken"
+       },
+       {
+        "at": 1800000160.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "4b067a210aa761897e79d64f85bf12e8",
+        "phase": "fell_back",
+        "why": "not_taken"
+       },
+       {
+        "at": 1800000320.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "604f126f709215b91f777a85f46193fd",
+        "phase": "fell_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f2c_not_taken_every_time_is_tried_every_time calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T42\"}]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T42\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T43\"]",
+     "[\"goals\",\"read\",\"T43\"]",
+     "[\"goals\",\"read\",\"T43\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T43\"}]",
+     "[\"goals\",\"read\",\"T43\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T43\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T43\"]"
+    ]
+   },
+   "f2c_not_taken_every_time_is_tried_every_time journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @160.0",
+     "acted goal_continuation sender sender None @160.0",
+     "acted goal_continuation sender sender None @320.0"
+    ]
+   }
+  },
+  "summary": "Three untaken tries in a row: each is tried, taken back and counted (did_not 3); nothing a try recorded stops the next one (the owner's 'try again every time')."
+ },
+ {
+  "id": "GF4-f3-taken-no-turn",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f3_taken_with_no_turn_unknown #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f3_taken_with_no_turn_unknown #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f3_taken_with_no_turn_unknown #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f3_taken_with_no_turn_unknown #7 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 0,
+        "engine": "0.155.0",
+        "last": "unknown",
+        "last_at": 1800000030.0,
+        "unknown": 1,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f3_taken_with_no_turn_unknown calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f3_taken_with_no_turn_unknown journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "Taken with no turn: counted unknown and never sent again; v0.6.26 has no try."
+ },
+ {
+  "id": "GF4-f4-goal-ended-while-queued",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f4_goal_ended_while_queued #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #4 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #5 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #7 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #8 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f4_goal_ended_while_queued #11 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "fell_back",
+        "why": "goal_changed"
+       },
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "7ced52d0df22fc9cd3a7beba40d61830",
+        "phase": "fell_back",
+        "why": "goal_changed"
+       }
+      ]
+     }
+    }
+   },
+   "f4_goal_ended_while_queued calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T42\"}]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T42\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T42\"]"
+    ]
+   },
+   "f4_goal_ended_while_queued journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @5.0"
+    ]
+   },
+   "f4_goal_cleared_decides_nothing #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f4_goal_cleared_decides_nothing #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f4_goal_cleared_decides_nothing #6 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f4_goal_cleared_decides_nothing #8 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f4_goal_cleared_decides_nothing #9 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f4_goal_cleared_decides_nothing calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f4_goal_cleared_decides_nothing journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   },
+   "f4b_goal_ended_after_the_turn_started #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f4b_goal_ended_after_the_turn_started #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f4b_goal_ended_after_the_turn_started #7 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 1,
+        "engine": "0.155.0",
+        "last": "did_not",
+        "last_at": 1800000005.0,
+        "unknown": 0,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f4b_goal_ended_after_the_turn_started calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f4b_goal_ended_after_the_turn_started journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "The goal ended while the try was queued: taken back at once and counted for nothing. The goal ended after the turn started: counted did_not."
+ },
+ {
+  "id": "GF4-f5-goal-replaced",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f5_goal_replaced_while_queued #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f5_goal_replaced_while_queued #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f5_goal_replaced_while_queued #6 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f5_goal_replaced_while_queued #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "8448bc9c1e36056b",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "fell_back",
+        "why": "goal_changed"
+       }
+      ]
+     }
+    }
+   },
+   "f5_goal_replaced_while_queued calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f5_goal_replaced_while_queued journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @5.0"
+    ]
+   }
+  },
+  "summary": "Another goal replaced it while queued: taken back; neither id is kept (digests only)."
+ },
+ {
+  "id": "GF4-f6-f7-take-back-unconfirmed",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f6_f7_a_take_back_that_cannot_be_confirmed #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f6_f7_a_take_back_that_cannot_be_confirmed #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f6_f7_a_take_back_that_cannot_be_confirmed #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f6_f7_a_take_back_that_cannot_be_confirmed #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 0,
+        "engine": "0.155.0",
+        "last": "unknown",
+        "last_at": 1800000150.0,
+        "unknown": 1,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f6_f7_a_take_back_that_cannot_be_confirmed calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f6_f7_a_take_back_that_cannot_be_confirmed journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   },
+   "f7c_deleted_but_it_ran_anyway #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f7c_deleted_but_it_ran_anyway #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f7c_deleted_but_it_ran_anyway #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f7c_deleted_but_it_ran_anyway #6 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f7c_deleted_but_it_ran_anyway #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 0,
+        "engine": "0.155.0",
+        "last": "worked",
+        "last_at": 1800000150.0,
+        "unknown": 0,
+        "worked": 1
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f7c_deleted_but_it_ran_anyway calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f7c_deleted_but_it_ran_anyway journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   }
+  },
+  "summary": "A take-back core could not confirm ends unknown; nothing is sent twice. Deleted but it ran anyway: counted worked, nothing more is sent."
+ },
+ {
+  "id": "GF4-f11-core-reason-void",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f11_core_reasons_end_the_try_void #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f11_core_reasons_end_the_try_void #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f11_core_reasons_end_the_try_void #4 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f11_core_reasons_end_the_try_void #5 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f11_core_reasons_end_the_try_void #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "f11_core_reasons_end_the_try_void calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T42\"}]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T42\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "f11_core_reasons_end_the_try_void journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "A cancelled or superseded record ends the try with nothing counted."
+ },
+ {
+  "id": "GF4-f9-engine-changed",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f9_engine_changed_mid_attempt #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f9_engine_changed_mid_attempt #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f9_engine_changed_mid_attempt #6 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f9_engine_changed_mid_attempt #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "fell_back",
+        "why": "engine_changed"
+       }
+      ]
+     }
+    }
+   },
+   "f9_engine_changed_mid_attempt calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f9_engine_changed_mid_attempt journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @5.0"
+    ]
+   }
+  },
+  "summary": "The Codex changed mid-attempt: taken back, counted for neither engine."
+ },
+ {
+  "id": "GF4-f13-clock-moved-back",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "f13_clock_moved_back #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f13_clock_moved_back #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f13_clock_moved_back #5 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f13_clock_moved_back #6 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f13_clock_moved_back calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f13_clock_moved_back journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @-30.0"
+    ]
+   }
+  },
+  "summary": "A clock moved back counts as not taken: taken back."
+ },
+ {
+  "id": "GF4-send-not-started",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_lifecycle",
+  "cases": {
+   "send_refused_by_codex_drops_the_entry #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "send_refused_by_codex_drops_the_entry #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "not_started",
+      "error_code": "queue_preflight_failed"
+     }
+    }
+   },
+   "send_refused_by_codex_drops_the_entry #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": []
+     }
+    }
+   },
+   "send_refused_by_codex_drops_the_entry calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "send_refused_by_codex_drops_the_entry journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   },
+   "send_with_the_goal_changed_under_it_is_unknown #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "send_with_the_goal_changed_under_it_is_unknown #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "unknown",
+      "error_code": "queue_result_unknown"
+     }
+    }
+   },
+   "send_with_the_goal_changed_under_it_is_unknown #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "send_with_the_goal_changed_under_it_is_unknown #6 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "send_with_the_goal_changed_under_it_is_unknown calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "send_with_the_goal_changed_under_it_is_unknown journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @5.0"
+    ]
+   }
+  },
+  "summary": "A set Codex refused drops the entry and counts nothing. A goal that is not active after the set leaves an unknown send and an entry P23 judges."
+ },
+ {
+  "id": "GF4-f8-restart",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_restart",
+  "cases": {
+   "f8_restart_1 #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "f8_restart_1 #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "f8_restart_1 #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "f8_restart_1 #7 ask": {
+    "reference": {
+     "error": "ValueError"
+    },
+    "rust": {
+     "ok": {
+      "word": "not_confirmed"
+     }
+    }
+   },
+   "f8_restart_1 #8 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "taking_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f8_restart_1 #12 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [
+       {
+        "did_not": 1,
+        "engine": "0.155.0",
+        "last": "did_not",
+        "last_at": 1800000300.0,
+        "unknown": 0,
+        "worked": 0
+       }
+      ],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "fell_back",
+        "why": "not_taken"
+       }
+      ]
+     }
+    }
+   },
+   "f8_restart_1 #15 ask": {
+    "reference": {
+     "ok": {
+      "word": "hold"
+     }
+    },
+    "rust": {
+     "ok": "DEFER"
+    }
+   },
+   "f8_restart_1 calls": {
+    "reference": [
+     "[\"goals\",\"read\",\"T41\"]"
+    ],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "f8_restart_1 journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation gates hold None @300.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation verify not_confirmed None @150.0"
+    ]
+   }
+  },
+  "summary": "A restart (a new process over the same home) after the add and again after the take-back loses nothing: the file drives P23 and P14 and the interruption is not tried twice. v0.6.26 has neither the entry nor P23."
+ },
+ {
+  "id": "GF4-route-try-on-unmeasured-engine",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_route",
+  "cases": {
+   "route_no_verdict #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_no_verdict #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "route_no_verdict #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "route_no_verdict calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "route_no_verdict journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   },
+   "route_pass_on_another_codex #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_pass_on_another_codex #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "route_pass_on_another_codex #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "route_pass_on_another_codex calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "route_pass_on_another_codex journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   },
+   "route_automatic_check_pass_is_no_pass #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_automatic_check_pass_is_no_pass calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "route_automatic_check_pass_is_no_pass journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   },
+   "route_two_interruptions_each_try #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_two_interruptions_each_try #3 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_two_interruptions_each_try calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "route_two_interruptions_each_try journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "Where M2b was never made on this Codex and the app holds the conversation, the goal channel is tried (the goal set active, the continuation queued, an entry kept) where v0.6.26 sends the ordinary continuation."
+ },
+ {
+  "id": "GF4-route-reads-the-goal-first",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_route",
+  "cases": {
+   "route_the_goal_is_not_usage_limited calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T42\"]",
+     "[\"goals\",\"read\",\"T43\"]",
+     "[\"goals\",\"read\",\"T44\"]"
+    ]
+   }
+  },
+  "summary": "On a Codex M2b was not made on, the beta reads the conversation's goal before deciding there is nothing to try; v0.6.26 does not look (the answer is the same: the ordinary continuation)."
+ },
+ {
+  "id": "GF4-route-watched-would-try",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_route",
+  "cases": {
+   "route_watched calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]"
+    ]
+   },
+   "route_watched journal": {
+    "reference": [
+     "watched goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "watched goal_continuation None None None @0.0",
+     "would_have goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "Watched (not on): where the beta would try, the journal says it would have and the goal is read; nothing is sent or written. v0.6.26 answers DEFER and journals nothing."
  }
 ]
