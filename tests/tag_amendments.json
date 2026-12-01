@@ -336,7 +336,8 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "f9c8483b8"
+        "f9c8483b8",
+        "640238e0c"
       ],
       "sha256": "b71945e562326ed89b433a1e697a84406329d12a688e419dff23462dade70af5",
       "keeps": "every assertion is the tag's; the pre-send, errand and consent rows inject through the test's Codex home, store and the engine's home lock (PATCH/LEDGER, f9c8483b8); MovedTests test_null_is_never_told (Guarded.moved patched) is skipped on the Rust core alone (W-d)",
@@ -435,9 +436,9 @@
       "commits": [
         "16f6e49d9"
       ],
-      "sha256": "9c1ddae0f0ed25ea657e660ecf73c9f7c7da276e3b8b96dd927ca47f41b9cdab",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP server check (reconfigure calls on Python stream objects) is skipped",
-      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
+      "sha256": "1793af961d85f3b74bcc6e26fd42a9f68f5334448ef858722385555842128210",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP reconfigure check (round 2) and InstalledHomeTests, which reads the home the patched Control was made with, are skipped",
+      "twin": "rust/crates/control-and-bin: rust/crates/car-control/tests/twin_utf8_streams.rs (UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line) and rust/crates/car-bin/tests/twin_installed_home.rs (installed_home is the folder above app, nothing for a checkout; the bridge and MCP roles both take it where no --home is given)"
     },
     "tests/test_start_with_codex.py": {
       "class": "W-d",

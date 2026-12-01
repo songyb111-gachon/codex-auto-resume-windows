@@ -411,6 +411,10 @@ class InstalledHomeTests(unittest.TestCase):
         return found
 
     def test_the_bridge_and_the_mcp_server_find_the_same_home(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test reads the home the bridge's patched Control was made with, which no output of the Rust core says;
+        # the Rust twin is rust/crates/car-bin/tests/twin_installed_home.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_installed_home.rs")
         def bridge():
             with patch.object(controlcli, "Control") as made, \
                     patch.object(controlcli, "dispatch", return_value={"ok": True}):
