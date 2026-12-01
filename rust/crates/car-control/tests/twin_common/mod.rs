@@ -1,0 +1,177 @@
+//! The scratch installation seat amend's Rust twins run car-control on (tests/tag_amendments.json, class W-d): a home and
+//! a Codex home under %TEMP%, a host that reads and writes files through SystemHost but answers every question about
+//! this PC itself (the registry, the watcher's mutex probe, the clock, the environment) and starts nothing.
+
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use car_control::Control;
+use car_control::host::{Boot, Host, Launched, Probe, Raised, SystemHost};
+use car_machine::json::{Map, Value};
+use car_platform::registry::FakeRegistry;
+use car_policy::plug::Guarded;
+use car_policy::settings::managed::Managed;
+use car_policy::settings::os::Os;
+use car_store::open::{AdapterError, Windows};
+
+pub struct Scratch {
+    inner: SystemHost,
+    codex: String,
+    registry: Mutex<FakeRegistry>,
+}
+
+impl Windows for Scratch {
+    fn install_in_progress(&self) -> Option<bool> {
+        Some(false)
+    }
+    fn watcher_mutex(&self, state_dir: &Path) -> Result<Box<dyn std::any::Any>, AdapterError> {
+        self.inner.watcher_mutex(state_dir)
+    }
+    fn links(&self) -> Arc<dyn car_store::session::Links> {
+        self.inner.links()
+    }
+}
+
+impl Host for Scratch {
+    fn now(&self) -> f64 {
+        1_790_000_000.0
+    }
+    fn os(&self) -> Arc<dyn Os + Send + Sync> {
+        self.inner.os()
+    }
+    fn version(&self) -> String {
+        "0.6.27-alpha".into()
+    }
+    fn codex_home(&self) -> String {
+        self.codex.clone()
+    }
+    fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock> {
+        Box::new(car_control::localclock::UtcClock)
+    }
+    fn managed(&self) -> Managed {
+        Managed::default()
+    }
+    fn environ(&self, _name: &str) -> Option<String> {
+        None
+    }
+    fn windows_languages(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn watcher_running(&self, _state_dir: &Path) -> Option<bool> {
+        Some(false)
+    }
+    fn startup_value(&self) -> Option<String> {
+        self.startup_read().ok().flatten()
+    }
+    fn boot(&self) -> Boot {
+        Boot::default()
+    }
+    fn compat_view(&self, _state_dir: &Path, _settings: &Map) -> Value {
+        Value::Null
+    }
+    fn state_access(&self, _path: &Path) -> String {
+        "owner_only".into()
+    }
+    fn host_app(&self, _pid: Option<u32>, _started_by: Option<f64>) -> Value {
+        Value::Null
+    }
+    fn edition_name(&self) -> String {
+        "standard".into()
+    }
+    fn superseded(&self) -> bool {
+        false
+    }
+    fn installed(&self) -> bool {
+        true
+    }
+    fn account_codex_home(&self) -> Option<String> {
+        None
+    }
+    fn app_homes(&self) -> Vec<String> {
+        Vec::new()
+    }
+    fn is_symlink(&self, path: &Path) -> bool {
+        self.inner.is_symlink(path)
+    }
+    fn file_id(&self, path: &Path) -> Option<u128> {
+        self.inner.file_id(path)
+    }
+    fn read_file(&self, path: &Path) -> std::io::Result<Vec<u8>> {
+        self.inner.read_file(path)
+    }
+    fn open_file(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        self.inner.open_file(path)
+    }
+    fn create_file(&self, path: &Path) -> std::io::Result<std::fs::File> {
+        self.inner.create_file(path)
+    }
+    fn replace(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        self.inner.replace(from, to)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> std::io::Result<()> {
+        self.inner.rename(from, to)
+    }
+    fn lock(&self, name: &str, timeout: f64) -> Result<Box<dyn std::any::Any>, AdapterError> {
+        self.inner.lock(name, timeout)
+    }
+    fn startup_read(&self) -> Result<Option<String>, Raised> {
+        car_platform::startup::current_value(&*self.registry.lock().unwrap())
+            .map_err(|error| Raised::new("StartupError", error.0))
+    }
+    fn startup_install(&self, command: &str) -> Result<bool, Raised> {
+        car_platform::startup::install(&*self.registry.lock().unwrap(), command)
+            .map_err(|error| Raised::new("StartupError", error.0))
+    }
+    fn startup_uninstall(&self) -> Result<bool, Raised> {
+        car_platform::startup::uninstall(&*self.registry.lock().unwrap())
+            .map_err(|error| Raised::new("StartupError", error.0))
+    }
+    fn python_launcher(&self) -> Result<PathBuf, Raised> {
+        Err(Raised::new(
+            "FileNotFoundError",
+            "no launcher in a twin's scratch home",
+        ))
+    }
+    fn launch(
+        &self,
+        _argv: &[String],
+        _cwd: &Path,
+        _flags: u32,
+    ) -> Result<Box<dyn Launched>, Raised> {
+        Err(Raised::new("OSError", "a twin starts nothing"))
+    }
+}
+
+pub struct Made {
+    pub folder: PathBuf,
+    pub control: Control,
+}
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+/// A scratch home and Codex home named after the twin, and a Control over them.
+pub fn made(name: &str) -> Made {
+    let folder =
+        std::env::temp_dir().join(format!("car-v0627-amend-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    let home = folder.join("home");
+    std::fs::create_dir_all(home.join("config")).unwrap();
+    std::fs::create_dir_all(folder.join("codex")).unwrap();
+    let text = home.to_string_lossy().into_owned();
+    let no_env = |_: &str| None;
+    let os = car_config::Os::here(false, Arc::new(Probe));
+    let paths = car_config::Paths::new(Some(&text), &text, &no_env, os).expect("scratch paths");
+    let host = Arc::new(Scratch {
+        inner: SystemHost::new(&text),
+        codex: folder.join("codex").to_string_lossy().into_owned(),
+        registry: Mutex::new(FakeRegistry::new()),
+    });
+    let control = Control::new(paths, host, Arc::new(Guarded::null()));
+    Made { folder, control }
+}

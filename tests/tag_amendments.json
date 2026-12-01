@@ -115,13 +115,14 @@
       "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name"
     },
     "tests/test_control.py": {
-      "class": "W-i",
-      "decision": "PATCH/LEDGER",
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
         "c4491df8c"
       ],
-      "sha256": "51039e8696f04547b629f152ba01afb168c891e7d0593243e1d77ef4eb9db156",
-      "keeps": "every assertion is the tag's; two injections move: the bridge's internal failure is a stored record the store refuses whose bad value is the home's path (where Control.get_status was patched to raise with it), and a watcher still holding on is a thread of the test holding the watcher's mutex and stop event (where watcher_running was patched and the stop event stood in for); the dashboard part row is unchanged (back to the owner)"
+      "sha256": "e4305fac222b3350cff8cd64e635b30b23677cab536a839523c846894594c171",
+      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; the dashboard-part check (Store.history patched) is skipped on the Rust core alone (W-d)",
+      "twin": "rust/crates/car-control/tests/twin_control_dashboard.rs: on a scratch home, a finished record the store refuses fails the history (and the week) of the dashboard command, which still answers ok with the status and the pending list, the history as the generic error, and no path anywhere"
     },
     "tests/test_convergence.py": {
       "class": "W-i",
@@ -423,7 +424,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "e6d72d2ae"
       ],
       "sha256": "d91b7a3710d752601a52ae45aa3a2ee4c5ac6aa93645b8e73e870e7250b2c991",
       "keeps": "every check is the tag's on the Python lane; on the Rust core the two assertIs of the watcher's own reading are assertEqual (across the pipe a reading has no identity)",
