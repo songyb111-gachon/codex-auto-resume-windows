@@ -108,7 +108,7 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "000000000"
+        "c4491df8c"
       ],
       "sha256": "51039e8696f04547b629f152ba01afb168c891e7d0593243e1d77ef4eb9db156",
       "keeps": "every assertion is the tag's; two injections move: the bridge's internal failure is a stored record the store refuses whose bad value is the home's path (where Control.get_status was patched to raise with it), and a watcher still holding on is a thread of the test holding the watcher's mutex and stop event (where watcher_running was patched and the stop event stood in for); the dashboard part row is unchanged (back to the owner)"
@@ -270,6 +270,15 @@
       ],
       "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
+    },
+    "tests/test_plug_records.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "33e7892a8fc4355095d8a9643af195799e69342206ba90d42b4bdfcef345b29c",
+      "keeps": "every assertion is the tag's; the gate cases quiet hours and offline are the engine's settings (quiet hours now; wait for a network with the engine's asked-back connectivity saying none), the conversation switched off at the launch happens in the last look's last question (the engine's home lock) after the claim, and the look that raises raises in its own read of Codex's state (the test source's marker_presence) after the claim - where quiet_until, offline and _record_problem were replaced on the instance"
     },
     "tests/test_postpone_and_tiers.py": {
       "class": "W-i",
