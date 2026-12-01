@@ -493,9 +493,15 @@ pub fn say_expired_fails(
 ) -> bool {
     let failed: Vec<Measurement> = rests_on(definition, true)
         .into_iter()
-        .filter(|measurement| table.get(measurement).map(|(verdict, _)| *verdict) == Some(Verdict::Fail))
+        .filter(|measurement| {
+            table.get(measurement).map(|(verdict, _)| *verdict) == Some(Verdict::Fail)
+        })
         .collect();
-    if failed.is_empty() || !failed.iter().all(|measurement| lapsed.contains(measurement)) {
+    if failed.is_empty()
+        || !failed
+            .iter()
+            .all(|measurement| lapsed.contains(measurement))
+    {
         return false;
     }
     let Some(Value::Object(warnings)) = statement.get_mut("warnings") else {
@@ -2213,7 +2219,13 @@ impl<'a> Arming<'a> {
             if !lapsed.is_empty()
                 && let Some(said) = self.catalogs.text(EXPIRED_FAIL_KEY, locale, &[])?
             {
-                say_expired_fails(&mut statement, definition, &self.table(&view), &lapsed, &said);
+                say_expired_fails(
+                    &mut statement,
+                    definition,
+                    &self.table(&view),
+                    &lapsed,
+                    &said,
+                );
             }
         }
         statement.insert(
@@ -2468,7 +2480,10 @@ mod o1_words_tests {
             .find(|definition| rests_on(definition, true).len() >= 2)
             .expect("a capability resting on two measurements");
         let rests = rests_on(&definition, true);
-        let said = catalogs.text(EXPIRED_FAIL_KEY, Some("ko"), &[]).unwrap().expect("the Korean words");
+        let said = catalogs
+            .text(EXPIRED_FAIL_KEY, Some("ko"), &[])
+            .unwrap()
+            .expect("the Korean words");
         let plain = catalogs
             .text("warning.measurement_failed", Some("ko"), &[])
             .unwrap()
@@ -2482,16 +2497,40 @@ mod o1_words_tests {
         // Every fail only the expired data keeps: its words.
         let mut statement = statement_of(&definition, &catalogs);
         assert_eq!(item_text(&statement), text(&plain));
-        assert!(say_expired_fails(&mut statement, &definition, &failing, &rests, &said));
+        assert!(say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &rests,
+            &said
+        ));
         assert_eq!(item_text(&statement), text(&said));
         // One fail the data in force (or this build) says: as before.
         let mut statement = statement_of(&definition, &catalogs);
-        assert!(!say_expired_fails(&mut statement, &definition, &failing, &rests[1..], &said));
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &rests[1..],
+            &said
+        ));
         assert_eq!(item_text(&statement), text(&plain));
         // Nothing lapsed, or nothing failing: as before.
         let mut statement = statement_of(&definition, &catalogs);
-        assert!(!say_expired_fails(&mut statement, &definition, &failing, &[], &said));
-        assert!(!say_expired_fails(&mut statement, &definition, &Table::new(), &rests, &said));
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &failing,
+            &[],
+            &said
+        ));
+        assert!(!say_expired_fails(
+            &mut statement,
+            &definition,
+            &Table::new(),
+            &rests,
+            &said
+        ));
         assert_eq!(item_text(&statement), text(&plain));
     }
 }

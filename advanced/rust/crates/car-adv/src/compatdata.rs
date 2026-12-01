@@ -722,13 +722,8 @@ mod o1_tests {
         // A fail this build's own table says is not the expired data's.
         let mut built = Table::new();
         built.insert(mimg, (Verdict::Fail, ENGINE.to_owned()));
-        let (_, named) = table_and_lapsed(
-            Some(&state),
-            Some(ENGINE),
-            &built,
-            NOW,
-            Some((0, 6, 27)),
-        );
+        let (_, named) =
+            table_and_lapsed(Some(&state), Some(ENGINE), &built, NOW, Some((0, 6, 27)));
         assert!(named.is_empty());
         // While it is in force its fail is the data in force's, not an expired one's.
         let (_, named) = table_and_lapsed(
