@@ -1023,8 +1023,10 @@ fn everything_written(case: &Case) -> String {
         } else if let Ok(bytes) = std::fs::read(path) {
             into.push_str(&String::from_utf8_lossy(&bytes));
             let wide: Vec<u16> = bytes
-                .chunks_exact(2)
-                .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|pair| u16::from_le_bytes(*pair))
                 .collect();
             into.push_str(&String::from_utf16_lossy(&wide));
         }
