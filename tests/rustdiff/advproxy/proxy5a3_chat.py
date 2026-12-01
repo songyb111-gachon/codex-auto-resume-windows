@@ -22,6 +22,8 @@ Both reference classes subclass engine.markerfree's MarkerFreeContinuation, whic
 """
 from __future__ import annotations
 
+import contextlib
+
 from .pipe import PIPE, plain
 from .proxy5a2_goal import _LIVE, MarkerFreeContinuation
 
@@ -74,8 +76,10 @@ class _ChannelOf:
 
     def send(self, thread_id, prompt, *, launch_guard=None, client_id=None):
         thing = self.__dict__.get("_thing")
-        if thing is not None and launch_guard is None:
-            # car-adv's channel the code named: core hands it no guard (car-policy's Channel::send takes none)
+        if thing is not None and (launch_guard is None or isinstance(launch_guard, contextlib.nullcontext)):
+            # car-adv's channel the code named: core hands it no guard (car-policy's Channel::send takes none) - or,
+            # through core's engine proxy since seat corefix, the guard core already entered and let go
+            # (`nullcontext(True)`, Integration 15 part 2)
             return thing.send(thread_id, prompt, client_id)
         self._guard = launch_guard
         try:
