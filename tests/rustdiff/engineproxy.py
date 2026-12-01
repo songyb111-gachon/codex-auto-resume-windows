@@ -46,7 +46,7 @@ ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = object()
 # car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD names them (seat coreharness; this file loads
 # by path, alone): set, the server refuses a power action and a launch of ours, keeping no record.
-REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
+REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"}
 
 
 def harness() -> Path:

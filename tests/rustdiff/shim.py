@@ -49,8 +49,11 @@ VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
 # Seat coreharness, for seat coreport2's guards: car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
 # launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set, and appends what it refused to the file either
 # names - for the stub, these files of its machine folder, beside the toasts' (the proxies' servers and the lane's
-# workers are given "1": refused, nothing kept).
-REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt"}
+# workers are given "1": refused, nothing kept). Seat guardfix (REVIEW-gate2 FIX 3): the same for this PC's Credential
+# Manager (CAR_NO_REAL_SECRETS) and the network beyond 127.0.0.1, gh among it (CAR_NO_REAL_NETWORK), which the advanced
+# lane's stub reaches through car-adv's plug.
+REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt",
+              "CAR_NO_REAL_SECRETS": "secrets.txt", "CAR_NO_REAL_NETWORK": "network.txt"}
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}

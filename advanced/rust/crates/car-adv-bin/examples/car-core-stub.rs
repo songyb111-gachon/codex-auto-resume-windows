@@ -9,11 +9,21 @@
 //! `product::plug` finds its own there, above the program. In the repository the advanced package is `advanced/src`
 //! (the Python lane's PYTHONPATH="src;advanced/src"), so the plug is made over `advanced/` - `product::plug_in`, the
 //! same factory with that root - and the core's own installation stays the repository (plugin.json, `src/`).
+//!
+//! What the advanced plug reaches outside this process is never this PC's (seat guardfix, REVIEW-gate2 FIX 3): the
+//! Python tests stand in for `credentials.Secrets`' backend, the report's gh and the cards' hands with patches this
+//! program cannot see. So before anything runs, CAR_NO_REAL_SECRETS and CAR_NO_REAL_NETWORK are set where the shim did
+//! not name a file for them (car-platform's Credential Manager reads, writes and deletes nothing - its targets are not
+//! per home, so a scratch home's secret would be the installed advanced edition's -; WinHTTP reaches nothing but
+//! 127.0.0.1; gh and Codex's sign-in and sign-out are not started: each refused and recorded), and the cards' world is
+//! the product's with every hand that acts outside answered as car-adv's bare world answers it ([`stub_world`]): the
+//! courier's start and run, the account's read, switch and Add, a saved account's read and put-in, the restart, and
+//! the measurements.
 
 #[path = "../../../../../rust/crates/car-harness/src/corestub.rs"]
 mod corestub;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The folder whose `src` holds the advanced package: `CODEX_AR_PROJECT_ROOT`'s `advanced`, else the `advanced` five
@@ -31,8 +41,30 @@ fn advanced_root() -> PathBuf {
         .unwrap_or_default()
 }
 
+/// The cards' world of this stub: the product's (`product::surfaces::world`), with each hand that acts outside this
+/// process - a program started, Codex asked, an account switched, Codex restarted, a measurement run - answered as
+/// car-adv's bare world answers it. Its Credential Manager is the product's, refused by CAR_NO_REAL_SECRETS (`main`).
+fn stub_world(paths: &car_config::Paths, root: &Path) -> car_adv::surfaces::World {
+    let bare = car_adv::surfaces::World::bare();
+    car_adv::surfaces::World {
+        start: bare.start,
+        run: bare.run,
+        account_read: bare.account_read,
+        account_switch: bare.account_switch,
+        restart_run: bare.restart_run,
+        accounts_add: bare.accounts_add,
+        accounts_read_one: bare.accounts_read_one,
+        accounts_put_in: bare.accounts_put_in,
+        measuring: bare.measuring,
+        ..car_adv::product::surfaces::world(paths, root)
+    }
+}
+
 fn advanced_plug(paths: &car_config::Paths) -> car_policy::plug::Guarded {
-    car_adv::product::plug_in(paths, &advanced_root())
+    let root = advanced_root();
+    // Installed first, so the plug's own `surfaces::install` (the product's world) finds the world already given.
+    let _ = car_adv::surfaces::install_world(stub_world(paths, &root));
+    car_adv::product::plug_in(paths, &root)
 }
 
 fn advanced_plugs() -> Arc<car_bin::cli::Plugs> {
@@ -40,7 +72,20 @@ fn advanced_plugs() -> Arc<car_bin::cli::Plugs> {
     Arc::new(car_bin::cli::Plugs::new(advanced_plug))
 }
 
+/// The guards the advanced plug's reach needs, set where the environment did not name them (the shim names a file for
+/// each, where the refusals are kept): "1" refuses without recording.
+const GUARDS: [&str; 2] = [
+    car_platform::realworld::NO_REAL_SECRETS,
+    car_platform::realworld::NO_REAL_NETWORK,
+];
+
 fn main() {
+    for name in GUARDS {
+        if std::env::var_os(name).is_none_or(|value| value.is_empty()) {
+            // SAFETY: the first thing this program does, before any thread is started.
+            unsafe { std::env::set_var(name, "1") };
+        }
+    }
     // advanced/rust/target/release/examples/car-core-stub.exe: the repository is six folders up.
     corestub::main_with(advanced_plugs, 6);
 }
