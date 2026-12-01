@@ -284,7 +284,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "fd493942a"
       ],
       "sha256": "6deac5c5118737fa4f6d1491de96c700314ae95b9561551c4e45a2234791ff7d",
       "keeps": "every check is the tag's on the Python lane; on the Rust core the one-shot form's refusal of a reply holding a Python object is skipped (the reply cannot exist there)",
@@ -418,6 +418,16 @@
       "sha256": "991f3ce84997b108487be459fb92c90a73790c1f72aa24486d1cd0b6ebc948fa",
       "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host'",
       "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)"
+    },
+    "tests/test_usage_surfaces.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "d91b7a3710d752601a52ae45aa3a2ee4c5ac6aa93645b8e73e870e7250b2c991",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the two assertIs of the watcher's own reading are assertEqual (across the pipe a reading has no identity)",
+      "twin": "rust/crates/car-surface/tests/twin_usage_surfaces.rs: newest_reading hands the watcher's own reading back whole, a field core's shape lacks included, where it is newer or there is no meter, and the meter's where that is newer"
     },
     "tests/test_workflow_privilege.py": {
       "class": "S",
