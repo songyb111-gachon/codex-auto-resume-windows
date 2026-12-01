@@ -177,6 +177,41 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(summary["last"]["heaps_committed"], 14 << 20)
         self.assertEqual(summary["sizes_changed"], {"told": [1, 9]})
 
+    def test_the_host_lines_are_read_apart_and_summarised(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            path = Path(folder) / "p.jsonl"
+            host = lambda t, before, after, gen2: json.dumps({"host": {"t": t, "managed_before": before,
+                                                                       "managed_after": after, "gen0": 9, "gen1": 3,
+                                                                       "gen2": gen2}})
+            path.write_text("\n".join([self.line(0.0, 5 << 20, {}), host(30.0, 3 << 20, 1 << 20, 0),
+                                       self.line(60.0, 6 << 20, {}), host(60.0, 4 << 20, 1 << 20, 2)]) + "\n",
+                            encoding="utf-8")
+            summary = soak.probe_summary(path)
+        self.assertEqual(summary["lines"], 2)
+        self.assertEqual(summary["last"]["rust_live"], 6 << 20)
+        self.assertEqual(summary["host"]["lines"], 2)
+        self.assertEqual(summary["host"]["managed_after_max"], 1 << 20)
+        self.assertEqual(summary["host"]["freed_by_collection_median"], (2.5 * (1 << 20)))
+        verdict = soak.verdict_of([], samples(60), None, 3600.0, [])
+        report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
+                  "queue": {"continuations_sent": 0, "deletes": 0}, "probe": summary}
+        self.assertIn("host probe: 2 lines", soak.text_report(report))
+
+    @unittest.skipUnless(soak.CSC.is_file(), "needs the in-box C# compiler")
+    def test_the_shipped_host_carries_no_host_probe_and_the_probe_host_does(self):
+        """HostMain.cs HostSoakProbe is compiled only with /define:SOAK_PROBE: make_gui.ps1 never passes it, and a host
+        built as it builds carries neither the probe's variable nor its field names (C# literals are UTF-16)."""
+        self.assertNotIn("SOAK_PROBE", (ROOT / "build" / "make_gui.ps1").read_text(encoding="utf-8"))
+        wires = [word.encode("utf-16-le") for word in ("CAR_SOAK_PROBE", "managed_after")]
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            for probe in (False, True):
+                built = Path(folder) / ("probe" if probe else "shipped")
+                built.mkdir()
+                data = soak.compile_host(built, probe=probe).read_bytes()
+                for wire in wires:
+                    with self.subTest(probe=probe, wire=wire):
+                        self.assertEqual(wire in data, probe)
+
     def test_a_core_without_the_probe_is_said_so(self):
         with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
             summary = soak.probe_summary(Path(folder) / "none.jsonl")

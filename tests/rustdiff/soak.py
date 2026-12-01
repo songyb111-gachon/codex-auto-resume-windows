@@ -399,10 +399,12 @@ def host_sources() -> list:
     return names
 
 
-def compile_host(folder: Path) -> Path:
-    """CodexAutoResume.exe from gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it."""
+def compile_host(folder: Path, probe: bool = False) -> Path:
+    """CodexAutoResume.exe from gui/host.sources, as make_gui.ps1 and tests/test_host_shell.py compile it; with `probe`
+    (--probe, seat soakmem) also /define:SOAK_PROBE, the host's managed-memory probe (HostMain.cs HostSoakProbe)."""
     exe = folder / "CodexAutoResume.exe"
-    done = subprocess.run([str(CSC), "-nologo", "-target:winexe", "-platform:x64", "-optimize+", "-warnaserror",
+    done = subprocess.run([str(CSC), "-nologo", "-target:winexe", "-platform:x64", "-optimize+", "-warnaserror"]
+                          + (["-define:SOAK_PROBE"] if probe else []) + [
                            "-reference:System.dll", "-reference:System.Drawing.dll", "-out:" + str(exe),
                            "-win32manifest:" + str(GUI / "host.manifest")] + [str(ROOT / name) for name in host_sources()],
                           capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
@@ -779,7 +781,7 @@ class Soak:
         self.world.probe = getattr(options, "probe_file", None)
         self.world.install_stand_ins(compile_world(tools))
         if options.engine == "rust":
-            self.world.install_rust(compile_host(tools))
+            self.world.install_rust(compile_host(tools, probe=self.world.probe is not None))
         elif options.engine == "rust-console":
             self.world.install_console()
         # The state is made with the product's own store (this tree's src, the tag's): the Rust watcher opens the same file.
@@ -1029,8 +1031,9 @@ class Soak:
         return report
 
 
-def read_probe(path) -> list:
-    """The probe's lines (car-watcher's src/probe.rs), each a dict; a damaged line is skipped."""
+def read_probe(path, host: bool = False) -> list:
+    """The probe's lines (car-watcher's src/probe.rs), each a dict; a damaged line is skipped. With `host`, the C# host's
+    own lines instead ({"host": {...}}, HostMain.cs HostSoakProbe), each the inner dict."""
     lines = []
     try:
         text = Path(path).read_text(encoding="utf-8")
@@ -1041,8 +1044,8 @@ def read_probe(path) -> list:
             found = json.loads(line)
         except ValueError:
             continue
-        if isinstance(found, dict):
-            lines.append(found)
+        if isinstance(found, dict) and ("host" in found) == host:
+            lines.append(found["host"] if host else found)
     return lines
 
 
@@ -1066,6 +1069,12 @@ def probe_summary(path) -> dict:
     summary["sizes_changed"] = {name: [sizes_first.get(name), sizes_last.get(name)]
                                 for name in sorted(set(sizes_first) | set(sizes_last))
                                 if sizes_first.get(name) != sizes_last.get(name)}
+    host = read_probe(path, host=True)
+    if host:
+        summary["host"] = {"lines": len(host), "first": host[0], "last": host[-1],
+                           "managed_after_max": max(each.get("managed_after", 0) for each in host),
+                           "freed_by_collection_median": statistics.median(
+                               each.get("managed_before", 0) - each.get("managed_after", 0) for each in host)}
     return summary
 
 
@@ -1108,6 +1117,14 @@ def text_report(report: dict) -> str:
                          mib(first["process_heap_committed"]), mib(last["process_heap_committed"]),
                          mib(first["heaps_committed"]), mib(last["heaps_committed"]), first["heaps"], last["heaps"]))
         lines.append("probe sizes that changed: %s" % (json.dumps(probe["sizes_changed"]) or "none"))
+        host = probe.get("host")
+        if host:
+            lines.append("host probe: %d lines; managed MiB after a full collection %s -> %s (most %s); before it %s -> %s; "
+                         "a collection freed %s MiB (median); gen2 collections %s -> %s" % (
+                             host["lines"], mib(host["first"].get("managed_after")), mib(host["last"].get("managed_after")),
+                             mib(host["managed_after_max"]), mib(host["first"].get("managed_before")),
+                             mib(host["last"].get("managed_before")), mib(host["freed_by_collection_median"]),
+                             host["first"].get("gen2"), host["last"].get("gen2")))
     return "\n".join(lines) + "\n"
 
 

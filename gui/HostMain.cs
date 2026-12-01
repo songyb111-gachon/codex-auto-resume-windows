@@ -92,6 +92,9 @@ namespace CodexAutoResume
             window.Pump = pump;
             window.Surfaces = MakeSurfaces(home);
             window.Ended = code => exitCode = code;
+#if SOAK_PROBE
+            HostSoakProbe.Start();
+#endif
             pump.Start();
             HostWindow.Loop();
             return exitCode;
@@ -408,4 +411,60 @@ namespace CodexAutoResume
             }
         }
     }
+
+#if SOAK_PROBE
+    /// The soak's managed-memory probe (seat soakmem), compiled only with /define:SOAK_PROBE, which tests/rustdiff/soak.py
+    /// passes for `--probe` and build/make_gui.ps1 never does (tests/test_rustdiff_soak.py reads a host built without it for
+    /// the probe's variable). With CAR_SOAK_PROBE naming a file, every 30 s one line is appended to it: the managed heap
+    /// as GC.GetTotalMemory(false) counts it, the same after GC.Collect(), WaitForPendingFinalizers() and Collect() again
+    /// (GetTotalMemory(true)), and each generation's collection count before the forced ones. Numbers only.
+    internal static class HostSoakProbe
+    {
+        private static System.Threading.Timer timer;
+        private static readonly System.Diagnostics.Stopwatch Since = System.Diagnostics.Stopwatch.StartNew();
+
+        internal static void Start()
+        {
+            string path = Environment.GetEnvironmentVariable("CAR_SOAK_PROBE");
+            if (string.IsNullOrEmpty(path)) return;
+            timer = new System.Threading.Timer(unused => Write(path), null, 30000, 30000);
+        }
+
+        private static void Write(string path)
+        {
+            try
+            {
+                long before = GC.GetTotalMemory(false);
+                int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                long after = GC.GetTotalMemory(true);
+                string line = string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                    "{{\"host\": {{\"t\": {0:F1}, \"managed_before\": {1}, \"managed_after\": {2}, \"gen0\": {3}, " +
+                    "\"gen1\": {4}, \"gen2\": {5}}}}}\n", Since.Elapsed.TotalSeconds, before, after, gen0, gen1, gen2);
+                byte[] bytes = Encoding.ASCII.GetBytes(line);
+                for (int attempt = 0; attempt < 50; attempt++)
+                {
+                    try
+                    {
+                        using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write,
+                                                           FileShare.ReadWrite | FileShare.Delete))
+                        {
+                            stream.Write(bytes, 0, bytes.Length);
+                        }
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        System.Threading.Thread.Sleep(20);
+                    }
+                }
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+#endif
 }
