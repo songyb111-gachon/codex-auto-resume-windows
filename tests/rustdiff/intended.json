@@ -2810,5 +2810,2232 @@
    }
   },
   "summary": "An error whose tag word has no text names no code of Codex's."
+ },
+ {
+  "id": "F5-damaged-originator-skipped",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F5 - a rollout whose first line holds a list or a dict as its `originator` is skipped as an unreadable file is, a rate-limit snapshot whose numbers no float can hold leaves `reset_hint` with the unknown hint, and a turn with no ordinal comes last in `later_turns`, where v0.6.26 raised TypeError, OverflowError and TypeError out of the call and stopped the tick's read of every conversation (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_codex_homes",
+  "test": "HomeDiff.test_eligibility_damaged_originators",
+  "cases": {
+   "damaged originators case 0, call 6 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 13 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 14 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 15 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 16 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 17 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 18 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 19 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 20 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 22 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 24 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 2,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      }
+     ],
+     "seen": 2,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 28 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 30 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 1,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      }
+     ],
+     "seen": 3,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 34 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 90 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 91 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 92 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 93 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 94 (_ids)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000835"
+    ]
+   },
+   "damaged originators case 0, call 95 (turn_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000835"
+    ]
+   },
+   "damaged originators case 0, call 96 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 99 (projection)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "fresh": true,
+     "table": true
+    }
+   },
+   "damaged originators case 0, call 100 (owner_of)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 101 (_owner)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000835",
+     [
+      "other_kind",
+      "file"
+     ],
+     0
+    ]
+   },
+   "damaged originators case 0, call 103 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 104 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 110 (written_by)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 112 (newer_than_engine)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 113 (newer_than_engine)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 114 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 115 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 116 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 117 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 118 (_ids)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000836"
+    ]
+   },
+   "damaged originators case 0, call 119 (turn_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000836"
+    ]
+   },
+   "damaged originators case 0, call 120 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 123 (projection)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "fresh": true,
+     "table": true
+    }
+   },
+   "damaged originators case 0, call 124 (owner_of)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 125 (_owner)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000836",
+     [
+      "other_kind",
+      "file"
+     ],
+     0
+    ]
+   },
+   "damaged originators case 0, call 127 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 128 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 134 (written_by)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 136 (newer_than_engine)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 137 (newer_than_engine)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 224 (reset_hint)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "limit_type": "unknown",
+     "reset_at": null,
+     "uncertain": true
+    }
+   },
+   "damaged originators case 0, call 225 (turn_progress)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 226 (turn_item_counts)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "agentMessage": 0,
+     "commandExecution": 0,
+     "fileChange": 0,
+     "mcpToolCall": 0,
+     "other": 0,
+     "userMessage": 0
+    }
+   },
+   "damaged originators case 0, call 227 (_owner)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000835",
+     [
+      "other_kind",
+      "file"
+     ],
+     0
+    ]
+   },
+   "damaged originators case 0, call 230 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 231 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 232 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 234 (turn_markers)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": []
+   },
+   "damaged originators case 0, call 235 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 236 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 237 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 238 (reset_hint)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "limit_type": "unknown",
+     "reset_at": null,
+     "uncertain": true
+    }
+   },
+   "damaged originators case 0, call 239 (turn_progress)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 240 (turn_item_counts)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "agentMessage": 0,
+     "commandExecution": 0,
+     "fileChange": 0,
+     "mcpToolCall": 0,
+     "other": 0,
+     "userMessage": 0
+    }
+   },
+   "damaged originators case 0, call 241 (_owner)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     "0a1b2c3d-0001-7000-8000-000000000836",
+     [
+      "other_kind",
+      "file"
+     ],
+     0
+    ]
+   },
+   "damaged originators case 0, call 244 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 245 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 246 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 248 (turn_markers)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": []
+   },
+   "damaged originators case 0, call 249 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 250 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 251 (turn_observation)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "branded_user_messages": 0,
+     "compaction_only": false,
+     "completed_at": 1788628000,
+     "foreign_user_messages": 0,
+     "found": true,
+     "later_started": false,
+     "later_terminal": false,
+     "ordinal": 5,
+     "progress": false,
+     "progress_before_foreign": false,
+     "status": "failed"
+    }
+   },
+   "damaged originators case 0, call 271 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 272 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 273 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 274 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 275 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 276 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 277 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 278 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 283 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 284 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 285 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 291 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 292 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 293 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 294 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 295 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 296 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 297 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 298 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 303 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 304 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 305 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 311 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 312 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 313 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 314 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 315 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 316 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 317 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 318 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 323 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 324 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 325 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 331 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 332 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 333 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 334 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 335 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 336 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 337 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 338 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 343 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 344 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 345 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   },
+   "damaged originators case 0, call 351 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 352 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000835"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 353 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 354 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 355 (_eligibility)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 356 (_chain)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     null,
+     [
+      "0a1b2c3d-0001-7000-8000-000000000836"
+     ],
+     [
+      "other_kind",
+      "file"
+     ]
+    ]
+   },
+   "damaged originators case 0, call 357 (latest)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": null
+   },
+   "damaged originators case 0, call 358 (taken)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": false
+   },
+   "damaged originators case 0, call 363 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 364 (latest_failures)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": [
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "f149c1ef4e801b1327d81c106e14a17ab7b4a6d9ca2b63cb201e6a8a5b26d626",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c"
+     },
+     {
+      "category": "server_5xx",
+      "completed_at": 1788628000,
+      "interruption_id": "bacafe60d407a686474fa443da102e19aae5d912d329ff4ae8f116164b03fe6e",
+      "ordinal": 5,
+      "shape": {
+       "code": "serverOverloaded",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627900,
+      "status": "failed",
+      "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+      "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f"
+     }
+    ]
+   },
+   "damaged originators case 0, call 365 (passed_over)": {
+    "reference": {
+     "message": "",
+     "raised": "TypeError"
+    },
+    "rust": {
+     "more": 0,
+     "passed": [
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000834",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1c",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000835",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1d",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": "file",
+       "reason": "other_kind",
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000836",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1e",
+       "turns_id": null
+      },
+      {
+       "category": "server_5xx",
+       "completed_at": 1788628000,
+       "kind": null,
+       "reason": null,
+       "status": "failed",
+       "thread_id": "0a1b2c3d-0001-7000-8000-000000000837",
+       "turn_id": "0a1b2c3d-0001-7000-8000-000000000c1f",
+       "turns_id": null
+      }
+     ],
+     "seen": 4,
+     "unchecked": 0
+    }
+   }
+  },
+  "summary": "One rollout whose first line is damaged no longer stops the read of every conversation."
+ },
+ {
+  "id": "F5-reset-hint-huge-number",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F5 - a rollout whose first line holds a list or a dict as its `originator` is skipped as an unreadable file is, a rate-limit snapshot whose numbers no float can hold leaves `reset_hint` with the unknown hint, and a turn with no ordinal comes last in `later_turns`, where v0.6.26 raised TypeError, OverflowError and TypeError out of the call and stopped the tick's read of every conversation (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_codex_homes",
+  "test": "HomeDiff.test_reset_hints_and_rescan",
+  "cases": {
+   "reset hints case 12, call 138 (reset_hint)": {
+    "reference": {
+     "message": "",
+     "raised": "OverflowError"
+    },
+    "rust": {
+     "limit_type": "unknown",
+     "reset_at": null,
+     "uncertain": true
+    }
+   },
+   "reset hints case 13, call 138 (reset_hint)": {
+    "reference": {
+     "message": "",
+     "raised": "OverflowError"
+    },
+    "rust": {
+     "limit_type": "unknown",
+     "reset_at": null,
+     "uncertain": true
+    }
+   }
+  },
+  "summary": "A rate-limit snapshot with a number no float can hold leaves a conversation with the unknown reset hint."
  }
 ]
