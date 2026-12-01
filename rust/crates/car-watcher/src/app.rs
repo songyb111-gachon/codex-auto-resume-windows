@@ -233,7 +233,8 @@ impl App {
         let lock_dir = std::env::var("LOCALAPPDATA")
             .ok()
             .filter(|found| !found.is_empty())
-            .unwrap_or_else(|| std::env::var("USERPROFILE").unwrap_or_default());
+            // `Path(os.environ.get("LOCALAPPDATA") or Path.home())`: raises RuntimeError where no home can be told.
+            .unwrap_or_else(car_platform::paths::path_home);
         let mut app = App {
             paths: start.paths,
             project_root: start.project_root,
@@ -653,13 +654,22 @@ impl World for App {
             self.info(&format!("failure baseline not written ({})", failed.class));
         }
     }
-    fn sweep_set_aside(&mut self) {
+    fn sweep_set_aside(&mut self) -> Res<()> {
         let lines = std::cell::RefCell::new(Vec::new());
         let log = |line: &str| lines.borrow_mut().push(line.to_owned());
-        crate::setaside::sweep(&self.paths, Some(&log), &crate::setaside::ThisMachine);
+        let swept = crate::setaside::sweep(&self.paths, Some(&log), &crate::setaside::ThisMachine);
         for line in lines.into_inner() {
             self.info(&line);
         }
+        swept
+            .map(|_| ())
+            .map_err(|class| Failed::new(class, car_machine::compat::RECURSION_TEXT.to_owned()))
+    }
+    fn uncaught(&mut self, failed: &Failed) {
+        eprintln!(
+            "Traceback (most recent call last):\n{}: {}",
+            failed.class, failed.message
+        );
     }
     fn new_health(&mut self) -> Res<Health> {
         Ok(Health::new(

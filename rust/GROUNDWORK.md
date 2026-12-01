@@ -12949,4 +12949,128 @@ python (standard lane) test_repo_hygiene test_listing_scan test_privacy_bare_hos
                 no codex-auto-resume-mcp.exe in rust/target)
 check_rebuild.sh, ELSEWHERE=1 (7e0204451): rc=0 - the proof above
 rediff_reprofix.py --reference v0.6.26 (without --rebuild): clean; privacy_scan: clean on every added file
+
+## Seat portfixc: setup's home with no profile, and the nesting limit in owns_home / display_name / the sweep (branch `car-v0627-portfixc`, from Integration 15 part 1 `710599294`, 2026-11-30)
+
+Two differences the earlier seats had kept under an "oddity" label although the two sides answered differently
+(AUDIT-CLASSIFY-2 P4 = AUDIT-v0628:417 and P7 = AUDIT-v0628:88). Both are the reference's answer now.
+
+**P4 - USERPROFILE and HOMEPATH both unset.** v0.6.26's `plugin_setup.runtime_home()` is `os.environ.get("USERPROFILE") or
+str(Path.home())`, and `Path.home()` raises `RuntimeError("Could not determine home directory.")`. Measured on the bundled
+3.14.10 with a scratch working folder (`runpy` of the tag's file, both variables removed): every command that calls
+`runtime_home()` - setup, status, pending, enable, disable, cancel, watcher-running, verify-home, claim-home, uninstall,
+remove-entry, desktop-shortcut, downgrade-state, stop, doctor, logs - ends with exit code 1, nothing on stdout, a traceback on
+stderr whose last line is `RuntimeError: Could not determine home directory.`, and nothing written. car-bin's `setup::runtime_home`
+now returns `Result<String, CliError>`: the text is made by `runtime_home_text(env)` (pure; car-bin's table test holds it), and a `~`
+that `winpath::expanduser` cannot expand is `CliError("RuntimeError: Could not determine home directory.")`, which the
+dispatcher prints as its two-line traceback (S5.2) and ends with code 1. The same RuntimeError for a
+`CODEX_AUTO_RESUME_PLUGIN_HOME` that holds a `~` nobody can expand (`~`, `~name`: `Path(override).expanduser()` raises it too; the
+code took the text unexpanded before). What still answers is unchanged and held by the diff: USERPROFILE as it is;
+HOMEDRIVE + HOMEPATH where USERPROFILE is unset or empty (ntpath's `~`); an empty USERPROFILE with nothing else is `Path.home()`
+= `.` (the working folder, as the reference has it for a variable that is set and empty).
+
+**P7 - json.loads past 3.14.10's nesting limit.** `config.Paths.owns_home()` and `addremove.display_name()` catch OSError,
+ValueError, KeyError, TypeError (and AttributeError); a RecursionError is none of them, so it leaves the call. car-config
+`Paths::owns_home()` now returns `Py<bool>` (`Err("RecursionError")`), car-platform `addremove::display_name` returns
+`Py<Str>`, car-watcher `setaside::sweep` returns `Py<(i64, i64)>`. The callers end as the reference's do: `verify-home` and
+`claim-home` (car-bin) and `setup` (after the registrations that come before the Add or remove programs entry, as the tag orders
+them) end with the traceback form and code 1; the watcher's sweep is outside every `try` of `_loop`, so `World::sweep_set_aside`
+returns `Res<()>` and `run_loop` returns `EXIT_ERROR` at once (the locks released as `run`'s `finally`s release them; the
+tray, the waking and the loop are never reached) after `World::uncaught(&Failed)` (default no-op; car-watcher's `App` writes the
+traceback to stderr). car-harness: `paths.report`'s `owns_home` and `watcher.batch`'s `sweep` carry the error class; the
+scripted watcher world has a `sweeps` list. The limits are car-machine's (`LOADS_LIST_LEVELS` / `LOADS_OBJECT_LEVELS`, the
+owner's per-kind decision); nothing there changed. A depth error is what `loads` says (`LoadsError::Recursion`); its text is
+`car_machine::compat::RECURSION_TEXT` ("Stack overflow while decoding a JSON document from a unicode string"): CPython adds the C
+stack it used ("(used 2912 kB)") and the kind of container it was in, which the port does not have, so the diffs compare the
+traceback's last line with those two removed from the reference's.
+
+**Where else the profile is read** (checked against the tag for setup and uninstall):
+
+| Place | Reads | The tag | Verdict |
+|---|---|---|---|
+| car-bin setup.rs `runtime_home` | USERPROFILE, `~` | plugin_setup.py:122 | fixed (P4) |
+| car-config codex.rs `codex_home` | CODEX_HOME, USERPROFILE, `~` | config.py:387-388 (RuntimeError from `Path.home()`) | already `Err("RuntimeError")`, as the tag |
+| car-config paths.rs `Paths::new` | `expanduser(root)` | config.py:88 | already `Err` for a `~` that cannot be expanded |
+| car-codex pairing.rs:652 | USERPROFILE only | pairing.py:442 `os.environ.get("USERPROFILE")` | as the tag (None = no VS Code extension folder) |
+| car-bin lib.rs `install_home`, launcher.rs `install_home` | USERPROFILE / Windows' profile folder | install.ps1 and gui/McpLauncher.cs (not Python) | not this seat's reference; unchanged |
+| car-platform paths.rs `home_text` / `home_identity` / `home_dir` | USERPROFILE, HOMEDRIVE+HOMEPATH | `Path.home()` (ntpath.expanduser) | `home_text` is now `Path("~").expanduser()` through car-machine's `winpath` (HOMEDRIVE joined to HOMEPATH as ntpath.join does; an empty USERPROFILE is `.`); `path_home` / `path_home_identity` raise RuntimeError where Python's does |
+| car-platform sync.rs `home()` (Mutex, StopEvent, WakeEvent, DemoEvent `new`) | `Path.home().resolve()` | win/sync.py:28,69,133,175 | **fixed (portfixc, second step)**: raised RuntimeError, was `AdapterError("windows_required")` |
+| car-platform names.rs `watcher_names`, `lock_root` | `Path.home()` | sync.py; homelock.py:75 `LOCALAPPDATA or Path.home()` | **fixed**: raise; was None / empty |
+| car-platform shortcut.rs `start_menu_dir` | `APPDATA` else `~\AppData\Roaming` | shortcut.py:127 | **fixed**: raises; was the empty profile |
+| car-watcher app.rs `lock_dir` | `LOCALAPPDATA` else USERPROFILE `unwrap_or_default` | runtime/app.py:115 `Path(LOCALAPPDATA or Path.home())`, read in `App.__init__` | **fixed**: `path_home()` raises |
+| car-bin cli.rs `App::new` | (none) | the same `lock_dir` line: every command that builds an App raises with no LOCALAPPDATA and no profile | **fixed**: reads it and raises |
+| car-watcher api.rs `codex_home` (the launcher's) | CODEX_HOME, USERPROFILE `unwrap_or_default` | watcher_launcher.py:96-101 | **fixed**: an unexpandable `~` and a missing profile raise |
+| advanced worlds.rs `report_config` mutex | `home_identity().unwrap_or_default()` | report/flow.py `Mutex(...)`, whose constructor reads `Path.home()` | **fixed**: `path_home_identity()` raises (no test of its own: the report job's flow is the advanced seats'; the raise is the one `no_home.rs` holds) |
+| car-bin launcher.rs `install_home`, advanced hook_launcher.rs `install_home`, car-bin lib.rs `install_home` | USERPROFILE, else Windows' profile folder / `Path.combine` | gui/McpLauncher.cs, the C# hook launcher, install.ps1 (C# and PowerShell, whose empty-profile answers are those of .NET, not Python's) | not the tag's Python: unchanged, held by their own table tests |
+| car-machine winpath.rs `HOMEDRIVE` `unwrap_or_default` | HOMEDRIVE | ntpath.expanduser `os.environ.get('HOMEDRIVE', '')` | as the tag |
+
+**Fixed afterwards (the port rule: a difference an odd environment reaches is fixed, never an AUDIT line).** With a
+`CODEX_AUTO_RESUME_PLUGIN_HOME` set and no profile, the tag's `watcher-running` and every other mutex user raise RuntimeError from
+`win/sync.py` (`Path.home().resolve()` in each constructor, outside any `except AdapterError`), the App raises at construction for
+want of LOCALAPPDATA and a profile, and the launcher's codex home and the Start menu folder raise the same way; car-platform
+answered `AdapterError("windows_required")`, an empty string or the empty profile. Now `car_platform::paths::raise_no_home()` raises a
+`car_machine::caught::Raised` (class RuntimeError, text "Could not determine home directory.") with `resume_unwind` (D15; no hook, no
+panic location in the binary), so every caller's own catch decides as the tag's `except` does; car-bin's process boundary prints the
+two-line traceback for a `Raised` and ends with code 1. `codex-auto-resume.exe run` is the seam's stub (it returns 1; the watcher runs
+in the host), so the watcher's own mutex step is held by car-platform's `tests/no_home.rs` and car-watcher's api.rs test, not by a CLI diff.
+The `Raised` arrives at the watcher host's boundary as every panic does (car-host abi `catch`).
+
+**Held by** `tests/rustdiff/diffs_portfixc.py`: `NoProfile` (the tag's plugin_setup.py and car-bin on a scratch working folder with
+the profile variables removed: 19 commands x 3 environments refused as the tag refuses, 3 overrides x 4 commands, and the answers
+that stay - an empty USERPROFILE, HOMEDRIVE + HOMEPATH, an override; compared: exit code, stdout, the traceback's last line,
+every file in the working folder, the Host and Outside calls); `DeepRunRecord` (verify-home and claim-home over a home with only
+a runtime.json: 20,000 and 40,000 levels of lists and of objects end in RecursionError, 2,000 to 14,000 are read as before);
+`DeepManifest` (setup over a plugin manifest of the same depths); `DeepSweep` (setaside.sweep over 16 homes); `DeepReport`
+(car-config on its own). `diffs_watcher_loop.py` has the scenario "the sweep raises" (the scripted world's `sweeps`; the
+reference's `app.run` exception is read as the process's code 1). Cargo: car-bin tests/table.rs
+`a_runtime_home_with_no_profile_is_the_reference_s_runtime_error`, car-config
+`a_runtime_json_past_the_reader_s_depth_leaves_owns_home`, car-platform `a_manifest_past_the_reader_s_depth_leaves_display_name`.
+
+**Held by, the no-profile mutex**: `diffs_portfixc.py` `NoProfileMutex` (the tag's plugin_setup.py / cli.main and the real `codex-auto-resume.exe` on one scratch home and working folder, USERPROFILE and HOMEPATH removed, with and without LOCALAPPDATA: 20 command lines, 10 end in the tag's RuntimeError traceback; exit code, stdout, the traceback's last line, files left); car-platform `tests/no_home.rs` (every constructor and folder function in a child with the profile variables made here: raises RuntimeError with a profile absent, not with one present); car-watcher `api::tests::without_a_profile_the_launchers_codex_home_and_the_apps_lock_folder_raise_runtime_error`.
+
+**Mutations** (scratchpad `car-v0627-portfixc-mutate.py`: each alone in one tracked file, the debug harness rebuilt, the diffs and the
+crate's tests run, the file restored): M1 the home falls back to the working folder again (NoProfile and the table test fail); M2
+refuse only where USERPROFILE is unset, HOMEPATH ignored (the "still answer" cases and the table test fail); M3 create the
+runtime folder before refusing (the working-folder listing differs); M4 owns_home swallows the depth error (DeepRunRecord,
+DeepSweep, DeepReport, the unit test); M5 display_name swallows it (DeepManifest, the unit test); M6 a depth error at 3,000 levels,
+where the reference parses 14,000 (the below-the-limit runs and the unit test); M7 the watcher ignores the sweep's error
+(WatchLoopDiff). All seven fail what they should; each file was restored byte for byte (`git status` clean after). Second set (`car-v0627-portfixc-mutate2.py`, no-profile mutex): N1 sync.rs answers `windows_required` again (NoProfileMutex, no_home.rs); N2 api.rs falls back to the empty profile (the api.rs test); N3 app.rs falls back to the empty profile (the api.rs test); N4 `lock_root` falls back to empty (no_home.rs); N5 `start_menu_dir` falls back to empty (no_home.rs); N6 car-bin's App reads no lock folder (NoProfileMutex); N7 the process boundary prints no traceback (NoProfileMutex). All seven fail.
+
+**Re-diff**: `python -X utf8 tests/rustdiff/rediff_portfixc.py --reference v0.6.26` (lists the scope files changed since the tag:
+plugin_setup.py, config.py, addremove.py, setaside.py, runtime/loop.py, cli.py, watcher_launcher.py; then the seat's diffs,
+`WatchLoopDiff`, `SweepDiff` and the three crates' tests).
+
+**For later seats**
+
+* A function that can raise in the reference returns `Py<T>` / `Res<T>` in Rust and its callers decide: do not turn an `Err` into a
+  default at the call (the "not ours" / default-name answers hid this for two seats).
+* A rustdiff case that removes a variable from the environment must start `car-harness` with that variable gone as well: the
+  harness's Machine reads the world's `environ` first and then its own process environment (`car-harness cli.rs machine_for`).
+* `car_platform::paths::path_home()` / `path_home_identity()` are Python's `Path.home()`: use them (never `home_text().unwrap_or_default()`) wherever the tag reads it.
+
+**Gates** (2026-11-30; code at `a75936c3d`, the clippy-only test fixes at `16264815b`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=101 once (a nested format! in the new car-config test), rc=0 after 16264815b;
+                test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py rc=0; check_rebuild.sh rc=0 (standard with/without advanced/ the same bytes; the advanced twice build the same; profile-path scan: none)
+rediff_instfix.py rc=0; rediff_migundo.py rc=0; rediff_portfixc.py --reference v0.6.26 rc=0 (diffs_portfixc 11 runs, WatchLoopDiff, SweepDiff, the three crates' tests)
+test_rust_install test_rust_instfix: 22 tests OK on the standard lane and on the advanced lane, no skip, after cargo build --release in both workspaces
+```
+
+The rediff runs of instfix and migundo skip nine installer proofs when the advanced workspace's release build is not there
+("not built: advanced\rust\target\release\codex-auto-resume-setup.exe"): build both workspaces first (`cargo build --release --locked`
+in `rust/` and in `advanced/rust/`), as the last line above did. Nothing in the real install, the registry or the watcher was touched.
+
+**Gates, second step** (2026-12-01; product code at `126e69ba0`, the test fixes at `747d6eff5`; `CAR_NO_REAL_ENGINE=1`, the engine path missing):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0 (after two lints in the new tests); test --locked --no-fail-fast rc=0
+                (golden.rs's one-starter scan sent car-watcher's child start through car-platform's SystemStarter); cargo deny rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test --no-fail-fast rc=0; cargo deny rc=0 (the report mutex's raise compiles in car-adv)
+check_groundwork.py rc=0; check_rebuild.sh (on 8cb965341; the later commit changes #[cfg(test)] and tests/ only) rc=0
+rediff_portfixc.py --reference v0.6.26 --no-build rc=0: 12 diff runs (NoProfile x3, NoProfileMutex, DeepRunRecord x2, DeepManifest x2, DeepSweep,
+                DeepReport, WatchLoopDiff, SweepDiff) and car-bin table, car-config, car-platform lib, car-platform no_home, car-watcher api test
+test_rust_install test_rust_instfix: 22 OK on the standard and on the advanced lane, no skip, after cargo build --release in both workspaces
 ```

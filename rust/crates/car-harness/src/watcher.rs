@@ -471,8 +471,12 @@ impl World for ScriptWorld {
     fn failure_baseline(&mut self) {
         call(&self.calls, vec!["baseline".into()]);
     }
-    fn sweep_set_aside(&mut self) {
+    fn sweep_set_aside(&mut self) -> Res<()> {
         call(&self.calls, vec!["sweep".into()]);
+        match raised(&self.script.next("sweeps", Value::Null)) {
+            Some(failed) => Err(failed),
+            None => Ok(()),
+        }
     }
     fn new_health(&mut self) -> Res<Health> {
         let clock = self.clock.clone();
@@ -588,6 +592,7 @@ pub fn run_loop(request: &Map) -> Value {
         "watch_needed",
         "usage",
         "memory",
+        "sweeps",
     ];
     let calls: Calls = Rc::default();
     let lines: Rc<RefCell<Vec<Value>>> = Rc::default();

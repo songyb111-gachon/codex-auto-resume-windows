@@ -11,8 +11,9 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 
-use car_machine::compat::loads;
+use car_machine::compat::{LoadsError, loads};
 use car_machine::json::Value;
+use car_machine::pyval::Py;
 
 use crate::winpath::{self, Env};
 
@@ -383,42 +384,45 @@ impl Paths {
     }
 
     /// `owns_home()`: whether this installation root is one we created: its marker, `config/`'s marker, or a
-    /// `runtime.json` that names this very home.
-    pub fn owns_home(&self) -> bool {
+    /// `runtime.json` that names this very home. `Err("RecursionError")` where `runtime.json` is nested past what
+    /// `json.loads` reads: the reference's `except (OSError, ValueError, AttributeError)` does not take it, so it
+    /// leaves `owns_home` (portfixc, AUDIT-v0628 88).
+    pub fn owns_home(&self) -> Py<bool> {
         if self.is_symlink(&self.home) || !is_dir(&self.home) || !self.confined(&self.home) {
-            return false;
+            return Ok(false);
         }
         if self.owns(&self.home) || self.owns(&self.state_dir) {
-            return true;
+            return Ok(true);
         }
         let record = child(&self.home, "runtime.json");
         if !is_file(&record) || self.is_symlink(&record) || !self.confined(&record) {
-            return false;
+            return Ok(false);
         }
         let Ok(raw) = car_machine::pyfile::read(&record) else {
-            return false;
+            return Ok(false);
         };
         let Ok(text) = String::from_utf8(raw) else {
-            return false;
+            return Ok(false);
         };
-        // json.loads, which takes NaN, Infinity, a lone surrogate escape and deep nesting (review 4, S1); a file nested
-        // past its depth raises RecursionError out of the reference's owns_home, and is no record here (AUDIT).
-        let Ok(Value::Object(document)) = loads(&text.replace("\r\n", "\n")) else {
-            return false;
+        // json.loads, which takes NaN, Infinity, a lone surrogate escape and deep nesting (review 4, S1).
+        let document = match loads(&text.replace("\r\n", "\n")) {
+            Ok(Value::Object(document)) => document,
+            Err(LoadsError::Recursion) => return Err("RecursionError"),
+            _ => return Ok(false),
         };
         let Some(Value::Str(declared)) = document.get("home") else {
-            return false;
+            return Ok(false);
         };
         let Some(declared) = declared.as_str().filter(|each| !each.is_empty()) else {
-            return false;
+            return Ok(false);
         };
         let env = |_: &str| -> Option<String> { None };
-        match winpath::expanduser(declared, &env) {
+        Ok(match winpath::expanduser(declared, &env) {
             Ok(expanded) => self
                 .resolved(&expanded)
                 .is_ok_and(|found| winpath::same_path(&found, &self.home)),
             Err(_) => false,
-        }
+        })
     }
 
     /// `owned_state_files()`: owned files that uninstall may remove.
@@ -629,5 +633,43 @@ mod tests {
                 && !log_name("x.log")
         );
         let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    /// portfixc (AUDIT-v0628 88): a `runtime.json` nested past what `json.loads` reads raises RecursionError out of
+    /// `owns_home` (the reference's `except` takes OSError, ValueError and AttributeError); one below the limit is
+    /// read, and says whose it is.
+    #[test]
+    fn a_runtime_json_past_the_reader_s_depth_leaves_owns_home() {
+        car_machine::stack::run_deep(|| {
+            let scratch = std::env::temp_dir().join("car-config-owns-deep-test");
+            let _ = std::fs::remove_dir_all(&scratch);
+            std::fs::create_dir_all(&scratch).unwrap();
+            let os = Os::here(false, Arc::new(NoLinks));
+            let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
+            let record = scratch.join("runtime.json");
+            let write = |text: &str| std::fs::write(&record, text).unwrap();
+            let named = paths.home.replace('\\', "\\\\");
+            for levels in [20_000_usize, 40_000] {
+                write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
+                assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} levels");
+                write(&format!(
+                    "{{\"home\": \"{named}\", \"x\": {}1{}}}",
+                    "{\"a\": ".repeat(levels),
+                    "}".repeat(levels)
+                ));
+                assert_eq!(paths.owns_home(), Err("RecursionError"), "{levels} objects");
+            }
+            // Below the limit the file is read: ours where it names this home, not ours where it does not or is no object.
+            let nested = format!("{}{}", "[".repeat(5_000), "]".repeat(5_000));
+            write(&format!("{{\"home\": \"{named}\", \"x\": {nested}}}"));
+            assert_eq!(paths.owns_home(), Ok(true));
+            write(&format!(
+                "{{\"home\": \"Z:\\\\elsewhere\", \"x\": {nested}}}"
+            ));
+            assert_eq!(paths.owns_home(), Ok(false));
+            write(&nested);
+            assert_eq!(paths.owns_home(), Ok(false));
+            let _ = std::fs::remove_dir_all(&scratch);
+        });
     }
 }

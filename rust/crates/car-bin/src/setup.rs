@@ -58,34 +58,49 @@ fn say(machine: &Machine, io: &mut Io, key: &str) {
     io.say(&text);
 }
 
-/// `runtime_home()`.
-pub fn runtime_home(machine: &Machine) -> String {
-    let os = machine.host.os();
-    let resolve = |text: &str| -> String {
-        let wide: Vec<u16> = text.encode_utf16().collect();
-        os.resolve(&wide)
-            .map(|resolved| String::from_utf16_lossy(&resolved))
-            .unwrap_or_else(|_| text.to_owned())
-    };
-    if let Some(given) = machine
-        .env(ENV_RUNTIME_HOME)
-        .filter(|each| !each.is_empty())
-    {
-        let env = |name: &str| machine.env(name);
-        let expanded = car_config::winpath::expanduser(&given, &env).unwrap_or(given);
-        return resolve(&expanded);
+/// What `Path.home()` raises where neither USERPROFILE nor HOMEPATH is there: the traceback's last line.
+pub const NO_HOME: &str = "RuntimeError: Could not determine home directory.";
+
+/// An exception the reference does not catch, as the dispatcher ends with it: `class: text`.
+fn recursion(class: &'static str) -> CliError {
+    CliError(format!("{class}: {}", car_machine::compat::RECURSION_TEXT))
+}
+
+/// The text `runtime_home()` resolves: `CODEX_AUTO_RESUME_PLUGIN_HOME` expanded, else `<profile>\.codex-auto-resume`.
+///
+/// `os.environ.get("USERPROFILE") or str(Path.home())`: where the variable is unset or empty, ntpath's `~` - USERPROFILE
+/// as it is, else HOMEDRIVE + HOMEPATH (review install2 note 1). Where neither is there `Path.home()` raises
+/// RuntimeError("Could not determine home directory."): the command ends with that traceback, exit 1, before it has
+/// written anything (portfixc, AUDIT-v0628 417).
+pub fn runtime_home_text(env: &dyn Fn(&str) -> Option<String>) -> Result<String, CliError> {
+    if let Some(given) = env(ENV_RUNTIME_HOME).filter(|each| !each.is_empty()) {
+        // `Path(override).expanduser()` raises the same RuntimeError for a `~` it cannot expand.
+        return car_config::winpath::expanduser(&given, env)
+            .map_err(|_| CliError(NO_HOME.to_owned()));
     }
-    // `os.environ.get("USERPROFILE") or str(Path.home())`: where the variable is unset or empty, ntpath's `~` -
-    // USERPROFILE as it is, else HOMEDRIVE + HOMEPATH (review install2 note 1). Where neither is there the reference
-    // raises RuntimeError; this keeps the working folder (AUDIT-v0628).
-    let profile = match machine.env("USERPROFILE").filter(|each| !each.is_empty()) {
+    let profile = match env("USERPROFILE").filter(|each| !each.is_empty()) {
         Some(profile) => profile,
         None => {
-            let env = |name: &str| machine.env(name);
-            car_config::winpath::expanduser("~", &env).unwrap_or_default()
+            car_config::winpath::expanduser("~", env).map_err(|_| CliError(NO_HOME.to_owned()))?
         }
     };
-    resolve(&Path::new(&profile).join(RUNTIME_DIR_NAME).to_string_lossy())
+    Ok(Path::new(&profile)
+        .join(RUNTIME_DIR_NAME)
+        .to_string_lossy()
+        .into_owned())
+}
+
+/// `runtime_home()`.
+pub fn runtime_home(machine: &Machine) -> Result<String, CliError> {
+    let env = |name: &str| machine.env(name);
+    let text = runtime_home_text(&env)?;
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    Ok(machine
+        .host
+        .os()
+        .resolve(&wide)
+        .map(|resolved| String::from_utf16_lossy(&resolved))
+        .unwrap_or(text))
 }
 
 /// `installed(home)`: both interpreters' names and the package's folder, as every published updater lays them.
@@ -280,7 +295,7 @@ fn startup_enabled(machine: &Machine, home: &str) -> bool {
 }
 
 fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     if !installed(&home) {
         say(machine, io, "not_installed");
         io.say("");
@@ -337,7 +352,7 @@ fn cmd_setup(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, Cl
         .join("plugin.json");
     // `display_name` answers Python's str (fix4: a lone surrogate kept); the Outside's registry writer takes text, so
     // a name holding one - never in the product's own manifest - is written with U+FFFD in its place.
-    let name = car_platform::addremove::display_name(&manifest);
+    let name = car_platform::addremove::display_name(&manifest).map_err(recursion)?;
     let name = name
         .as_str()
         .map(str::to_owned)
@@ -428,7 +443,7 @@ fn running_word(running: Option<bool>) -> &'static str {
 }
 
 fn cmd_enable(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let code = run_cli(machine, &home, &["--quiet", "enable"], io, true);
     let started = start_watcher(machine, &home)?;
     let started = looked_again(machine, &home, started);
@@ -441,7 +456,7 @@ fn cmd_enable(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 }
 
 fn cmd_status(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let running = watcher_seen(machine, &home)?;
     say(machine, io, running_word(running));
     if let Some(conflict) = conflicting_autostart(machine, &home) {
@@ -453,7 +468,7 @@ fn cmd_status(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 }
 
 fn cmd_watcher_running(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let running = watcher_seen(machine, &home)?;
     if machine.env(ENV_ENGLISH).as_deref() == Some("1") {
         let host = &machine.host;
@@ -470,7 +485,7 @@ fn cmd_watcher_running(machine: &Machine, io: &mut Io) -> Result<i32, CliError> 
 }
 
 fn cmd_pending(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let app = quiet_app(machine, &home)?;
     let store = app.open_store()?;
     let rows = store.pending().map_err(cli::store_error)?;
@@ -483,9 +498,9 @@ fn cmd_pending(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 }
 
 fn cmd_verify_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let paths = machine.paths(Some(&home)).map_err(CliError)?;
-    if !paths.owns_home() {
+    if !paths.owns_home().map_err(recursion)? {
         io.say("not-owned");
         io.say(&home);
         return Ok(EXIT_ERROR);
@@ -496,9 +511,9 @@ fn cmd_verify_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 }
 
 fn cmd_claim_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let paths = machine.paths(Some(&home)).map_err(CliError)?;
-    if paths.owns_home() {
+    if paths.owns_home().map_err(recursion)? {
         io.say("owned");
         io.say(&paths.home);
         return Ok(EXIT_OK);
@@ -526,7 +541,7 @@ fn cmd_claim_home(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 }
 
 fn cmd_uninstall(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let mut argv = vec!["--quiet", "uninstall"];
     if !args.get("purge").on() {
         argv.push("--keep-state");
@@ -553,7 +568,7 @@ fn cmd_uninstall(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32
 }
 
 fn cmd_remove_entry(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
-    let home = runtime_home(machine);
+    let home = runtime_home(machine)?;
     let removed = match machine.outside.addremove_unregister(&home) {
         Ok(removed) => removed,
         Err(raised) => {
@@ -572,7 +587,7 @@ fn cmd_remove_entry(machine: &Machine, io: &mut Io) -> Result<i32, CliError> {
 
 fn cmd_desktop_shortcut(machine: &Machine, args: &Namespace, io: &mut Io) -> Result<i32, CliError> {
     let paths = machine
-        .paths(Some(&runtime_home(machine)))
+        .paths(Some(&runtime_home(machine)?))
         .map_err(CliError)?;
     let done = if args.get("action").text() == Some("make") {
         machine
@@ -604,44 +619,46 @@ pub fn run(machine: &Machine, args: &Namespace, io: &mut Io) -> i32 {
         "status" => cmd_status(machine, io),
         "pending" => cmd_pending(machine, io),
         "enable" => cmd_enable(machine, io),
-        "disable" => {
-            let code = run_cli(machine, &home(), &["--quiet", "disable"], io, true);
+        "disable" => home().map(|home| {
+            let code = run_cli(machine, &home, &["--quiet", "disable"], io, true);
             say(machine, io, "disabled");
-            Ok(code)
-        }
-        "cancel" => {
+            code
+        }),
+        "cancel" => home().map(|home| {
             let thread = args.get("thread_id").text().unwrap_or_default().to_owned();
-            let code = run_cli(machine, &home(), &["--quiet", "cancel", &thread], io, false);
+            let code = run_cli(machine, &home, &["--quiet", "cancel", &thread], io, false);
             if code == EXIT_OK {
                 say(machine, io, "cancelled");
             }
-            Ok(code)
-        }
+            code
+        }),
         "uninstall" => cmd_uninstall(machine, args, io),
         "verify-home" => cmd_verify_home(machine, io),
         "watcher-running" => cmd_watcher_running(machine, io),
         "claim-home" => cmd_claim_home(machine, io),
-        "downgrade-state" => {
+        "downgrade-state" => home().map(|home| {
             let to = args.get("to").int().unwrap_or(0).to_string();
             let mut argv = vec!["--quiet", "downgrade-state", "--to", to.as_str()];
             if args.get("stop_watcher").on() {
                 argv.push("--stop-watcher");
             }
-            Ok(run_cli(machine, &home(), &argv, io, false))
-        }
+            run_cli(machine, &home, &argv, io, false)
+        }),
         "remove-entry" => cmd_remove_entry(machine, io),
         "desktop-shortcut" => cmd_desktop_shortcut(machine, args, io),
-        "stop" | "doctor" => Ok(run_cli(machine, &home(), &["--quiet", &command], io, false)),
-        "logs" => {
+        "stop" | "doctor" => {
+            home().map(|home| run_cli(machine, &home, &["--quiet", &command], io, false))
+        }
+        "logs" => home().map(|home| {
             let lines = args.get("lines").int().unwrap_or(0).to_string();
-            Ok(run_cli(
+            run_cli(
                 machine,
-                &home(),
+                &home,
                 &["--quiet", "logs", "-n", &lines],
                 io,
                 false,
-            ))
-        }
+            )
+        }),
         _ => Err(CliError(format!("unknown command {command}"))),
     };
     match done {

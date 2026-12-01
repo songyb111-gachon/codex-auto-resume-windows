@@ -19,7 +19,7 @@ use windows::core::PCWSTR;
 
 use crate::kernel::{ERROR_ALREADY_EXISTS, refuse_if_squatted};
 use crate::names;
-use crate::paths::{home_identity, wide};
+use crate::paths::{path_home_identity, wide};
 use car_machine::domain::errors::AdapterError;
 
 const EVENT_MODIFY_STATE: u32 = 0x0002;
@@ -35,8 +35,11 @@ fn millis(seconds: f64) -> u32 {
     (seconds.clamp(0.0, 3600.0) * 1000.0) as u32
 }
 
+/// The home every object name is made from (`os.path.normcase(str(Path.home().resolve()))`, read by each constructor of
+/// win/sync.py): where no home can be told Python's `Path.home()` raises RuntimeError - not an AdapterError, so no
+/// `except AdapterError` of a caller takes it - and so does this ([`crate::paths::raise_no_home`]).
 fn home() -> Result<String, AdapterError> {
-    home_identity().ok_or(AdapterError("windows_required"))
+    Ok(path_home_identity())
 }
 
 /// Create (or open) a named object and say whether it existed already: the handle and `ERROR_ALREADY_EXISTS`.

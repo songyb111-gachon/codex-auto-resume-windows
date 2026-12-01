@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::cmdline::{parse_command, quote_all};
 use car_machine::json::{Str, Value as Json};
 use car_machine::pytext::{float_repr, is_space};
+use car_machine::pyval::Py;
 
 use crate::registry::{Registry, Value};
 use crate::startup::{self, StartupError};
@@ -143,30 +144,40 @@ pub fn uninstall_command(home: &Path, silent: bool) -> String {
 /// The name the installed manifest gives this edition (another edition's carries its word):
 /// `str(json.loads(read_text("utf-8-sig"))["interface"]["displayName"]).strip()`, or the default name where the file
 /// cannot be read or decoded or holds no such key (OSError, ValueError, KeyError, TypeError) or the name is empty. A
-/// Python `str` (a lone surrogate is kept); a document nested past the reader's depth is the default name, where the
-/// reference's RecursionError would leave the call (AUDIT).
-pub fn display_name(manifest_path: &Path) -> Str {
-    use car_machine::compat::loads;
-    let read = || -> Option<Str> {
-        let bytes = car_machine::pyfile::read(manifest_path).ok()?;
-        let body = String::from_utf8(bytes).ok()?;
+/// Python `str` (a lone surrogate is kept). `Err("RecursionError")` where the document is nested past what
+/// `json.loads` reads: that class is not one the reference catches, so it leaves the call (portfixc, AUDIT-v0628 88).
+pub fn display_name(manifest_path: &Path) -> Py<Str> {
+    use car_machine::compat::{LoadsError, loads};
+    let read = || -> Py<Option<Str>> {
+        let Ok(bytes) = car_machine::pyfile::read(manifest_path) else {
+            return Ok(None);
+        };
+        let Ok(body) = String::from_utf8(bytes) else {
+            return Ok(None);
+        };
         let body = body.strip_prefix('\u{feff}').unwrap_or(&body);
         // read_text's universal newlines: a line end is "\n" whatever it was.
         let body = body.replace("\r\n", "\n").replace('\r', "\n");
-        let manifest = loads(&body).ok()?;
+        let manifest = match loads(&body) {
+            Ok(manifest) => manifest,
+            Err(LoadsError::Recursion) => return Err("RecursionError"),
+            Err(_) => return Ok(None),
+        };
         let Json::Object(top) = manifest else {
-            return None;
+            return Ok(None);
         };
         let Some(Json::Object(interface)) = top.get("interface") else {
-            return None;
+            return Ok(None);
         };
-        let name = interface.get("displayName")?;
-        Some(py_strip(&py_text(name)))
+        let Some(name) = interface.get("displayName") else {
+            return Ok(None);
+        };
+        Ok(Some(py_strip(&py_text(name))))
     };
-    match read() {
+    Ok(match read()? {
         Some(name) if !name.is_empty() => name,
         _ => Str::new(DEFAULT_DISPLAY_NAME),
-    }
+    })
 }
 
 /// `str(value)` of a JSON value: a text as it is, every other value as Python writes it.
@@ -434,4 +445,59 @@ pub fn unregister(
         }
     }
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// portfixc (AUDIT-v0628 88): a manifest nested past what `json.loads` reads raises RecursionError out of
+    /// `display_name` (the reference catches OSError, ValueError, KeyError and TypeError); one below the limit is read.
+    #[test]
+    fn a_manifest_past_the_reader_s_depth_leaves_display_name() {
+        car_machine::stack::run_deep(|| {
+            let scratch = std::env::temp_dir().join("car-platform-display-name-test");
+            let _ = std::fs::remove_dir_all(&scratch);
+            std::fs::create_dir_all(&scratch).unwrap();
+            let manifest = scratch.join("plugin.json");
+            let write = |nested: &str| {
+                std::fs::write(
+                    &manifest,
+                    format!(
+                        "{{\"interface\": {{\"displayName\": \" Example \"}}, \"x\": {nested}}}"
+                    ),
+                )
+                .unwrap();
+            };
+            for levels in [20_000_usize, 40_000] {
+                write(&format!("{}{}", "[".repeat(levels), "]".repeat(levels)));
+                assert_eq!(
+                    display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
+                    Err("RecursionError"),
+                    "{levels} lists"
+                );
+                write(&format!(
+                    "{}1{}",
+                    "{\"a\": ".repeat(levels),
+                    "}".repeat(levels)
+                ));
+                assert_eq!(
+                    display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
+                    Err("RecursionError"),
+                    "{levels} objects"
+                );
+            }
+            write(&format!("{}{}", "[".repeat(5_000), "]".repeat(5_000)));
+            assert_eq!(
+                display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
+                Ok("Example".to_owned())
+            );
+            std::fs::write(&manifest, "not json").unwrap();
+            assert_eq!(
+                display_name(&manifest).map(|name| name.as_str().unwrap_or("?").to_owned()),
+                Ok(DEFAULT_DISPLAY_NAME.to_owned())
+            );
+            let _ = std::fs::remove_dir_all(&scratch);
+        });
+    }
 }

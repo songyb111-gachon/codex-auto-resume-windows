@@ -7,7 +7,7 @@
 
 use std::path::PathBuf;
 
-use crate::paths::{home_identity, identity_text, pathlib_text, sha256_hex};
+use crate::paths::{identity_text, pathlib_text, sha256_hex};
 
 /// The installer's mutex (`win/homelock.py` INSTALL_LOCK): held by an installation, repair or update while it runs.
 pub const INSTALL_LOCK: &str = "Local\\CodexAutoResume.Install";
@@ -53,9 +53,9 @@ pub fn demo_name_for(home: &str, name: &str) -> String {
     named(DEMO_PREFIX, home, "::demo::", name)
 }
 
-/// All four, for the home the environment names (`Path.home()`); None where no home can be told.
+/// All four, for the home the environment names (`Path.home()`); raises RuntimeError where no home can be told.
 pub fn watcher_names(name: &str) -> Option<WatcherNames> {
-    let home = home_identity()?;
+    let home = crate::paths::path_home_identity();
     Some(WatcherNames {
         mutex: mutex_name_for(&home, name),
         stop: stop_name_for(&home, name),
@@ -64,14 +64,15 @@ pub fn watcher_names(name: &str) -> Option<WatcherNames> {
     })
 }
 
-/// The folder a home lock's files are in: `base`, else `%LOCALAPPDATA%` (or the home) `\codex-auto-resume\homes`.
+/// The folder a home lock's files are in: `base`, else `%LOCALAPPDATA%` (or the home, raising RuntimeError where Python's
+/// `Path.home()` does) `\codex-auto-resume\homes`.
 pub fn lock_root(base: Option<&str>) -> Option<String> {
     if let Some(base) = base.filter(|b| !b.is_empty()) {
         return Some(pathlib_text(base));
     }
     let local = match std::env::var("LOCALAPPDATA") {
         Ok(value) if !value.is_empty() => pathlib_text(&value),
-        _ => crate::paths::home_text()?,
+        _ => crate::paths::path_home(),
     };
     Some(pathlib_text(&format!("{local}\\codex-auto-resume\\homes")))
 }

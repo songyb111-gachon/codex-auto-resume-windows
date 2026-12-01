@@ -917,7 +917,8 @@ fn hold(request: &Json) -> Result<Json, String> {
 
 /// `json.dumps(addremove.display_name(path))`.
 fn display_name_line(request: &Json) -> Result<String, String> {
-    let name = addremove::display_name(Path::new(text(request, "path")));
+    let name = addremove::display_name(Path::new(text(request, "path")))
+        .map_err(|class| class.to_string())?;
     car_machine::json::to_string(
         &car_machine::json::Value::Str(name),
         &car_machine::json::Options::new(),

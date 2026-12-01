@@ -16,7 +16,7 @@ use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::UI::Shell::{FOLDERID_Desktop, KNOWN_FOLDER_FLAG, SHGetKnownFolderPath};
 
 use crate::cmdline::resolved;
-use crate::paths::{from_wide, home_dir, normcase, pathlib_text};
+use crate::paths::{from_wide, normcase, pathlib_text};
 use crate::pwsh::{self, RunError};
 use crate::spawn::Starter;
 use crate::startup::AUMID;
@@ -93,12 +93,8 @@ fn failed(reason: &'static str) -> ShortcutError {
 pub fn start_menu_dir() -> PathBuf {
     let base = match std::env::var("APPDATA") {
         Ok(value) if !value.is_empty() => value,
-        _ => format!(
-            "{}\\AppData\\Roaming",
-            home_dir()
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        ),
+        // `str(Path.home() / "AppData" / "Roaming")`: raises RuntimeError where no home can be told.
+        _ => format!("{}\\AppData\\Roaming", crate::paths::path_home()),
     };
     PathBuf::from(pathlib_text(&base))
         .join("Microsoft")

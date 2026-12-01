@@ -67,7 +67,7 @@ for number, sc in enumerate(scenarios):
         policy.save(paths.settings_file, values)
     calls, lines = [], []
     lists = {key: list(sc.get(key, [])) for key in ("mutex", "stop", "wake", "home_lock", "waits", "opens", "builds",
-                                                     "ticks", "watches", "watch_needed", "usage", "memory")}
+                                                     "ticks", "watches", "watch_needed", "usage", "memory", "sweeps")}
 
     def nxt(key, otherwise):
         found = lists[key]
@@ -97,7 +97,7 @@ for number, sc in enumerate(scenarios):
             raised(nxt("opens", None))
         return RealStore(*args, **kwargs)
     loop_mod.Store = store_open
-    loop_mod.sweep_set_aside = lambda paths, log: calls.append(["sweep"])
+    loop_mod.sweep_set_aside = lambda paths, log: (calls.append(["sweep"]), raised(nxt("sweeps", None)))
     loop_mod._app_runs = lambda: (calls.append(["app_runs"]), sc.get("app_runs"))[1]
 
     class NoPower:
@@ -242,7 +242,10 @@ for number, sc in enumerate(scenarios):
             return 1_700_000_000.0
     app._new_health = lambda: Health(paths=app.paths, log=app.logger.info, notice=app._watcher_notice, port=Memory,
                                      clock=fake_time.time)
-    code = app.run(once=bool(sc.get("once")), poll=sc.get("poll"))
+    try:
+        code = app.run(once=bool(sc.get("once")), poll=sc.get("poll"))
+    except Exception:
+        code = 1                    # an exception that leaves `run` ends the process with 1 (and a traceback)
     out.append({"home": home_text, "values": json.loads(json.dumps(app.settings)), "version": config.version(),
                 "code": code, "lines": lines, "calls": calls})
 sys.stdout.write(json.dumps(out, ensure_ascii=False))
@@ -304,6 +307,9 @@ SCENARIOS = [
      "waits": [wait(None, 61.0), wait(None, 61.0), STOP]},
     {"name": "poll from the settings", "settings": {"poll_seconds": 7}, "waits": [TIMEOUT, STOP]},
     {"name": "poll argument clamped", "poll": 2, "waits": [TIMEOUT, STOP]},
+    # portfixc (AUDIT 88): the sweep's owns_home raises RecursionError for a runtime.json nested past json.loads' depth;
+    # nothing in `_loop` catches it, so the run ends with 1 and the locks released as `run`'s finallys release them.
+    {"name": "the sweep raises", "sweeps": [{"raise": "RecursionError"}], "waits": [TIMEOUT, STOP]},
 ]
 
 

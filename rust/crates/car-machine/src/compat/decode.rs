@@ -396,6 +396,11 @@ pub fn decode(raw: &[u8], limit: usize) -> Result<Value, DocumentError> {
     }
 }
 
+/// What a RecursionError of `json.loads` says after its class, as far as it is the same on every run: CPython adds the C
+/// stack used ("(used 2912 kB)") and the kind of container it was decoding, neither of which the port has.
+pub const RECURSION_TEXT: &str =
+    "Stack overflow while decoding a JSON document from a unicode string";
+
 /// Why `json.loads` refused a text: the ValueError of a bad one, or the RecursionError of a deep one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoadsError {

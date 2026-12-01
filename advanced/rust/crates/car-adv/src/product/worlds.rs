@@ -656,7 +656,8 @@ pub fn report_config(paths: &Paths, project_root: &Path) -> crate::report::flow:
         }),
         find: None,
         make_mutex: Box::new(|paths: &Paths| {
-            let home = car_platform::paths::home_identity().unwrap_or_default();
+            // `Mutex(...)` reads `Path.home()` in its constructor: RuntimeError where no home can be told.
+            let home = car_platform::paths::path_home_identity();
             Box::new(ReportMutex(car_platform::sync::KeptMutex::new(
                 &crate::report::seam::mutex_name(paths, &home),
             ))) as Box<dyn crate::report::seam::HomeMutex>

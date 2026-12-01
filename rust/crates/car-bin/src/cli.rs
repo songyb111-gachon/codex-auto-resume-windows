@@ -257,6 +257,15 @@ impl App {
                 .unwrap_or_else(|_| given.to_owned()),
             None => machine.host.codex_home(),
         };
+        // `self.lock_dir = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / ...`, read at construction: where
+        // there is no LOCALAPPDATA and no profile `Path.home()` raises RuntimeError, out of every command that builds
+        // an App (portfixc). The folder itself is the watcher's (car-watcher's App).
+        if machine
+            .env("LOCALAPPDATA")
+            .is_none_or(|found| found.is_empty())
+        {
+            car_platform::paths::path_home();
+        }
         Ok(App {
             machine: machine.clone(),
             paths,

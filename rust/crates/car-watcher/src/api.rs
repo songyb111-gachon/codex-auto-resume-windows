@@ -188,15 +188,23 @@ impl LauncherWorld for SystemLauncher {
         root.join("bin").join("CodexAutoResume.exe").is_file()
     }
     fn codex_home(&self) -> PathBuf {
+        // watcher_launcher.codex_home(): `Path(value).expanduser()` raises RuntimeError for a `~` it cannot expand,
+        // `os.environ.get("USERPROFILE") or str(Path.home())` where there is no profile.
         match std::env::var("CODEX_HOME")
             .ok()
             .filter(|found| !found.is_empty())
         {
             Some(found) => PathBuf::from(
                 car_machine::winpath::expanduser(&found, &|name: &str| std::env::var(name).ok())
-                    .unwrap_or(found),
+                    .unwrap_or_else(|_| car_platform::paths::raise_no_home()),
             ),
-            None => PathBuf::from(std::env::var("USERPROFILE").unwrap_or_default()).join(".codex"),
+            None => PathBuf::from(
+                std::env::var("USERPROFILE")
+                    .ok()
+                    .filter(|found| !found.is_empty())
+                    .unwrap_or_else(car_platform::paths::path_home),
+            )
+            .join(".codex"),
         }
     }
     fn supervise(&mut self, home: &Path, facts: &Value) -> Option<String> {
@@ -834,5 +842,145 @@ mod tests {
         assert_eq!(launcher.supervise_held(&home), count(5));
         drop(app);
         let _ = std::fs::remove_dir_all(&base);
+    }
+    /// portfixc: with no profile (USERPROFILE and HOMEPATH unset) the launcher's `codex_home()` (watcher_launcher.py:
+    /// `Path(value).expanduser()` / `os.environ.get("USERPROFILE") or str(Path.home())`) and the App's lock folder
+    /// (`Path(os.environ.get("LOCALAPPDATA") or Path.home())`, read in `App.__init__`) raise RuntimeError as the reference
+    /// does - not the empty profile's `.codex` and a lock folder named from nothing. Run in a child of this test binary whose
+    /// environment is made here (no other test of the process sees a variable missing).
+    #[test]
+    fn without_a_profile_the_launchers_codex_home_and_the_apps_lock_folder_raise_runtime_error() {
+        const CHILD: &str = "CAR_WATCHER_NO_HOME_CHILD";
+        const THIS: &str = "api::tests::without_a_profile_the_launchers_codex_home_and_the_apps_lock_folder_raise_runtime_error";
+        let runtime_error = |body: &mut dyn FnMut()| {
+            let caught = car_machine::caught::catch(std::panic::AssertUnwindSafe(body));
+            match caught {
+                Ok(()) => false,
+                Err(payload) => {
+                    let found = car_machine::caught::raised(&*payload).expect("a Raised");
+                    assert_eq!(
+                        (found.class, found.message.as_str()),
+                        ("RuntimeError", "Could not determine home directory.")
+                    );
+                    true
+                }
+            }
+        };
+        if let Ok(mode) = std::env::var(CHILD) {
+            car_platform::powerdown::refuse_power_actions();
+            let base =
+                std::env::temp_dir().join(format!("car-watcher-nohome-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&base);
+            let home = base.join("home");
+            std::fs::create_dir_all(&home).expect("scratch home");
+            let home_text = home.to_string_lossy().into_owned();
+            let project_root = base.join("app").to_string_lossy().into_owned();
+            let launcher = SystemLauncher {
+                here: home.clone(),
+                image: PathBuf::new(),
+                project_root: project_root.clone(),
+                plug: Arc::new(SharedPlug::new(counting)),
+                events: Arc::new(Events::new()),
+                state: Arc::new(Mutex::new(None)),
+                maker: None,
+                popup: crate::surface::new_popup(),
+            };
+            let raising = mode == "none";
+            // The launcher's codex home: CODEX_HOME unset, set, and set to a `~` nobody can expand.
+            assert_eq!(
+                runtime_error(&mut || {
+                    let _ = launcher.codex_home();
+                }),
+                raising,
+                "no CODEX_HOME"
+            );
+            unsafe { std::env::set_var("CODEX_HOME", base.join("codex")) };
+            assert!(
+                !runtime_error(&mut || {
+                    let _ = launcher.codex_home();
+                }),
+                "CODEX_HOME named"
+            );
+            unsafe { std::env::set_var("CODEX_HOME", "~nobody") };
+            assert!(
+                runtime_error(&mut || {
+                    let _ = launcher.codex_home();
+                }),
+                "an unexpandable ~"
+            );
+            if !raising {
+                unsafe { std::env::set_var("CODEX_HOME", base.join("codex")) };
+                assert_eq!(launcher.codex_home(), base.join("codex"));
+            }
+            // The App's lock folder, with and without LOCALAPPDATA.
+            let paths = crate::app::paths(Some(&home_text), &project_root).expect("paths");
+            let plug = Arc::new(SharedPlug::new(counting));
+            let make = || {
+                let made = plug.get(&paths);
+                let _app = App::new(Start {
+                    paths: paths.clone(),
+                    project_root: project_root.clone(),
+                    codex_home: base.join("codex").to_string_lossy().into_owned(),
+                    plug: made,
+                    host: Arc::new(car_control::host::SystemHost::new(&project_root)),
+                    events: Arc::new(Events::new()),
+                    maker: Box::new(NotJoined),
+                    popup: crate::surface::new_popup(),
+                });
+            };
+            assert_eq!(
+                runtime_error(&mut || make()),
+                raising,
+                "App::new with no LOCALAPPDATA"
+            );
+            unsafe { std::env::set_var("LOCALAPPDATA", base.join("local")) };
+            assert!(!runtime_error(&mut || make()), "App::new with LOCALAPPDATA");
+            let _ = std::fs::remove_dir_all(&base);
+            return;
+        }
+        for (mode, strip) in [("none", true), ("profile", false)] {
+            // This binary again, through car-platform's one starter (no `Command::new` outside spawn.rs), in an
+            // environment made here: the profile variables gone, or only USERPROFILE given.
+            let removed = [
+                "USERPROFILE",
+                "HOMEPATH",
+                "HOMEDRIVE",
+                "LOCALAPPDATA",
+                "CODEX_HOME",
+            ];
+            let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
+                .filter(|(name, _)| !removed.iter().any(|gone| name.eq_ignore_ascii_case(gone)))
+                .collect();
+            env.push((CHILD.into(), mode.into()));
+            env.push((car_platform::powerdown::NO_POWER_ACTION.into(), "1".into()));
+            if !strip {
+                env.push(("USERPROFILE".into(), std::env::temp_dir().into_os_string()));
+            }
+            let exe = std::env::current_exe().expect("this test binary");
+            let spawn = car_platform::spawn::Spawn::new([
+                exe.to_string_lossy().into_owned(),
+                "--exact".to_owned(),
+                THIS.to_owned(),
+                "--test-threads=1".to_owned(),
+                "--quiet".to_owned(),
+            ])
+            .with_env(env)
+            .with_streams(
+                car_platform::spawn::Stream::Null,
+                car_platform::spawn::Stream::Piped,
+                car_platform::spawn::Stream::Piped,
+            );
+            let done = car_platform::spawn::SystemStarter
+                .start(&spawn)
+                .expect("the child starts")
+                .wait_with_output()
+                .expect("the child runs");
+            assert!(
+                done.status.success(),
+                "{mode}: {} {}",
+                String::from_utf8_lossy(&done.stdout),
+                String::from_utf8_lossy(&done.stderr)
+            );
+        }
     }
 }
