@@ -80,7 +80,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "854de22d7"
       ],
       "sha256": "f7c3b1e4427694bbaf36ea8a7691fb919694a4f45d6777489150dfc23bee08db",
       "keeps": "every check is the tag's on the Python lane, and the wire-encoding tests run on both; on the Rust core the check of both mains' reconfigure calls is skipped",
@@ -417,6 +417,16 @@
       "sha256": "9c1ddae0f0ed25ea657e660ecf73c9f7c7da276e3b8b96dd927ca47f41b9cdab",
       "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP server check (reconfigure calls on Python stream objects) is skipped",
       "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
+    },
+    "tests/test_start_with_codex.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "5a91155d9677325ac2830af345f0800ae6df33cbf16d961d953755fd71ab99da",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the two checks of the MCP server's Python thread (its confirm_seconds kwarg, its daemon flag) are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_start_with_codex.rs: car-bin's MCP role starts the start with Codex only for an installation, on a thread of its own, asking start_for_codex(CONFIRM_SECONDS = 8), and the finished server waits for it at most STARTER_GRACE_SECONDS (3) - read from roles.rs and car-control's constants"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
