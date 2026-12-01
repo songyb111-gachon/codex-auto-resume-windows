@@ -4,6 +4,8 @@
 //! the only thing that does. A look-now is asked of a running watcher through [`Host::signal`](crate::host::Host),
 //! and Rescan's judge is the watcher's own rules, handed in through [`Host::rescan_judge`](crate::host::Host).
 
+use std::path::Path;
+
 use car_machine::domain::public;
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval;
@@ -192,13 +194,20 @@ impl Control {
             let attempt = store
                 .cancel_interruption(&key, self.host.now(), actor)
                 .and_then(|result| match result {
-                    Some(result) => store.get(&key).map(|row| Some((result, row))),
+                    Some(result) => {
+                        self.host
+                            .after_cancel(Path::new(&self.paths.state_dir), &key);
+                        store.get(&key).map(|row| Some((result, row)))
+                    }
                     None => Ok(None),
                 });
             match attempt {
                 Ok(None) => return Err(no_such()),
                 Ok(Some((result, Some(row)))) => break (result, row),
-                Ok(Some((_, None))) => return Err(Failure::Other("TypeError".into())),
+                // F10 (AUDIT-v0628): a record gone between the cancel and the read after it is one that is no more -
+                // the refusal for an interruption that does not exist - where v0.6.26 answered the generic refusal
+                // (a TypeError reading its row) for a cancel that had worked.
+                Ok(Some((_, None))) => return Err(no_such()),
                 Err(StoreError::Store(..)) => {
                     drop(store);
                     if self.host.monotonic() >= deadline {

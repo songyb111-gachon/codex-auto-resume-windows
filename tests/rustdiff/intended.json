@@ -812,5 +812,28 @@
    }
   },
   "summary": "The command line says `error:` where a home's config is a file, not a traceback."
+ },
+ {
+  "id": "F10-cancel-record-gone",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F10 - a record gone between a cancel and the read after it is answered `no_such_interruption`, where v0.6.26 answered the generic refusal (a TypeError) for a cancel that had worked (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "ControlCallDiff.test_a_cancel_whose_record_is_gone",
+  "cases": {
+   "cancel_interruption: the record is gone after the cancel": {
+    "reference": {
+     "raised": "TypeError"
+    },
+    "rust": {
+     "refusal": [
+      "no such interruption",
+      "no_such_interruption"
+     ]
+    }
+   }
+  },
+  "summary": "A cancel whose record vanished is answered as no such interruption, not the generic refusal."
  }
 ]

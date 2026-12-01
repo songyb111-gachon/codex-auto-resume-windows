@@ -50,6 +50,8 @@ pub struct WorldHost {
     text_size: Value,
     ui_face: Option<String>,
     lacks: Map,
+    /// F10: the world's race - the record the cancel just cancelled is gone before the read after it.
+    gone_after_cancel: bool,
 }
 
 fn text_of(map: &Map, name: &str) -> Option<String> {
@@ -171,6 +173,7 @@ impl WorldHost {
                 Some(Value::Object(map)) => map.clone(),
                 _ => Map::new(),
             },
+            gone_after_cancel: matches!(world.get("gone_after_cancel"), Some(Value::Bool(true))),
         }
     }
 }
@@ -192,6 +195,17 @@ impl Windows for WorldHost {
 impl Host for WorldHost {
     fn now(&self) -> f64 {
         self.now
+    }
+
+    fn after_cancel(&self, state_dir: &Path, key: &str) {
+        if self.gone_after_cancel
+            && let Ok(connection) = car_store::session::connect(&state_dir.join("state.sqlite"))
+        {
+            let _ = connection.execute(
+                "DELETE FROM interruptions WHERE interruption_id = ?1",
+                [key],
+            );
+        }
     }
 
     fn store_clock(&self) -> Option<f64> {
