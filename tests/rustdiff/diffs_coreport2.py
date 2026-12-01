@@ -179,7 +179,7 @@ class OutsideBase(CliEngineBase):
                 found = re.findall(rb"TOASTS (\d+)", done.stderr)
                 toasts = int(found[-1]) if found else None
                 found = re.findall(rb"STARTED (.*)", done.stderr)
-                starts = [each[1:] for each in json.loads(found[-1])] if found else None
+                starts = [subprocess.list2cmdline(each) for each in json.loads(found[-1])] if found else None
             else:
                 for record in ("toasts.txt", "launches.txt"):
                     (self.place / record).unlink(missing_ok=True)
@@ -191,6 +191,7 @@ class OutsideBase(CliEngineBase):
                           if line.startswith("start\t")] if record.exists() else []
             err = [line for line in self.lines(done.stderr, home)
                    if not line.startswith(("TOASTS ", "STARTED "))]
+            starts = None if starts is None else [line.replace(str(home), "<home>") for line in starts]
             out.append({"code": done.returncode, "out": self.lines(done.stdout, home), "toasts": toasts,
                         "starts": starts, "log": self.log(home), "stderr": [STAMP.sub("", line) for line in err],
                         "err": done.stderr[-3000:]})
@@ -345,6 +346,79 @@ class EngineTrustedDiff(OutsideBase):
         mine = subprocess.run([str(self.product()), "engine-trusted"], capture_output=True, env=environment,
                               cwd=self.place, creationflags=core.NO_WINDOW, timeout=120)
         self.assertEqual(mine.returncode, 2)
+
+
+
+NONCE = "0123456789abcdef"
+THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
+
+
+class ActivateDiff(OutsideBase):
+    """(f) `activate` of a power-stop URI (notifier.activate over Control: the batch's countdown stopped, its toast),
+    an open URI and a chat URI (tray.open_dashboard / open_chat: the installation's window started, or "not installed
+    here"): the exit code, the log, the toasts, what was started, and the power-action file."""
+
+    def arm(self, home, nonce=NONCE):
+        import time
+        now = time.time()
+        (home / "config").mkdir(parents=True, exist_ok=True)
+        document = {"format": "codex-auto-resume/power-action/1", "armed": {
+            "nonce": nonce, "action": "sleep", "after": "all_recovered", "repeat": "once", "grace_seconds": 300,
+            "armed_at": now, "since": now, "carried": [], "stop_at": None}, "shown": None, "last": None}
+        (home / "config" / "power-action.json").write_text(json.dumps(document), encoding="utf-8")
+
+    def power(self, home):
+        path = home / "config" / "power-action.json"
+        if not path.exists():
+            return None
+        found = json.loads(path.read_text(encoding="utf-8"))
+        armed = found.get("armed")
+        if isinstance(armed, dict):
+            found["armed"] = dict(armed, armed_at=None, since=None,
+                                  stop_at=None if armed.get("stop_at") is None else "set")
+        return found
+
+    def same(self, theirs, mine):
+        for key in ("code", "out", "log", "toasts", "starts"):
+            self.assertEqual(mine[key], theirs[key], (key, mine["err"], theirs["err"]))
+
+    def test_a_power_stop(self):
+        uri = "codex-auto-resume:power-stop?n=%s" % NONCE
+        for case in ("armed", "pressed_again", "another_batch", "nothing_armed", "damaged"):
+            with self.subTest(case):
+                if case != "pressed_again":
+                    for home in self.homes():
+                        shutil.rmtree(home, ignore_errors=True)
+                        if case == "armed":
+                            self.arm(home)
+                        elif case == "another_batch":
+                            self.arm(home, nonce="fedcba9876543210")
+                        elif case == "damaged":
+                            (home / "config").mkdir(parents=True)
+                            (home / "config" / "power-action.json").write_text("{not json", encoding="utf-8")
+                theirs, mine = self.both("activate", uri, named=False)
+                self.same(theirs, mine)
+                self.assertEqual(self.power(self.homes()[1]), self.power(self.homes()[0]))
+                if case == "armed":
+                    self.assertEqual(theirs["code"], 0, theirs["err"])
+                    self.assertEqual(self.power(self.homes()[0])["armed"]["stop_at"], "set")
+        self.assertFalse((self.place / "power.txt").exists(), "a power action was asked")
+
+    def test_the_dashboard_and_the_chat(self):
+        uris = {"open": "codex-auto-resume:open?page=pending", "open_settings": "codex-auto-resume:open?page=settings",
+                "chat": "codex-auto-resume:chat?thread=%s" % THREAD}
+        for installed in (False, True):
+            for home in self.homes():
+                shutil.rmtree(home, ignore_errors=True)
+                home.mkdir(parents=True)
+                if installed:
+                    (home / "CodexAutoResumeSettings.exe").write_bytes(b"MZ")
+            for name, uri in uris.items():
+                with self.subTest(name, installed=installed):
+                    theirs, mine = self.both("activate", uri, named=False)
+                    self.same(theirs, mine)
+                    self.assertEqual(theirs["code"], 0 if installed else 1, theirs["err"])
+                    self.assertEqual(len(theirs["starts"]), 1 if installed else 0, theirs["starts"])
 
 
 if __name__ == "__main__":

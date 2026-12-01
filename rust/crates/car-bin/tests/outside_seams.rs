@@ -189,5 +189,75 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
     }
     assert_eq!(trusted(&[]), 2);
 
+    // (f) `activate` of a power-stop URI: the armed batch's countdown stopped through Control, as v0.6.26 does (a stop
+    // writes `stop_at`; nothing reaches Windows' power calls); the Dashboard's and the chat's openers start the
+    // installation's window (refused and recorded here: CAR_NO_REAL_LAUNCH), and say where none is installed.
+    let nonce = "0123456789abcdef";
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64();
+    let state = home.join("config");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(
+        state.join("power-action.json"),
+        format!(
+            "{{\"format\": \"codex-auto-resume/power-action/1\", \"armed\": {{\"nonce\": \"{nonce}\", \"action\": \"sleep\", \"after\": \"all_recovered\", \"repeat\": \"once\", \"grace_seconds\": 300, \"armed_at\": {now}, \"since\": {now}, \"carried\": [], \"stop_at\": null}}, \"shown\": null, \"last\": null}}"
+        ),
+    )
+    .unwrap();
+    let activate = |uri: &str| cli(&["--home", &home_text, "--quiet", "activate", uri]);
+    let stop = car_surface::notice_uris::power_stop_uri(&car_machine::json::Value::from(nonce));
+    let (code, _, err) = activate(&stop);
+    assert_eq!(code, 0, "{err}");
+    let written = std::fs::read_to_string(state.join("power-action.json")).unwrap();
+    assert!(!written.contains("\"stop_at\": null"), "{written}");
+    assert!(
+        !place.join("power.txt").exists(),
+        "a power action was asked"
+    );
+    let open = car_surface::notice_uris::open_page("pending");
+    let chat = car_surface::codex_link::chat_uri(&car_machine::json::Value::from(
+        "0a1b2c3d-0001-7000-8000-000000000001",
+    ))
+    .unwrap();
+    assert_eq!(
+        activate(&open).0,
+        1,
+        "no Dashboard is installed in the home"
+    );
+    assert_eq!(
+        activate(&chat).0,
+        1,
+        "no Dashboard is installed in the home"
+    );
+    std::fs::write(home.join("CodexAutoResumeSettings.exe"), b"MZ").unwrap();
+    assert_eq!(activate(&open).0, 0);
+    assert_eq!(activate(&chat).0, 0);
+    let exe = home
+        .join("CodexAutoResumeSettings.exe")
+        .to_string_lossy()
+        .into_owned();
+    let line = |words: &[&str]| {
+        let mut argv = vec![exe.clone()];
+        argv.extend(words.iter().map(|each| (*each).to_owned()));
+        car_platform::cmdline::list2cmdline(&argv)
+    };
+    assert_eq!(
+        std::fs::read_to_string(place.join("launches.txt")).unwrap(),
+        format!(
+            "hand_over	{exe}	pending	
+start	{}
+start	{}
+",
+            line(&["--page=pending"]),
+            line(&[
+                "--page=advanced",
+                "--capability=codex_chat",
+                "--chat=0a1b2c3d-0001-7000-8000-000000000001"
+            ])
+        )
+    );
+
     let _ = std::fs::remove_dir_all(&place);
 }

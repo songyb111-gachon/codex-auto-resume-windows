@@ -812,7 +812,10 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
     let uri = args.get("uri").text().unwrap_or_default().to_owned();
     match crate::uris::parse(&uri) {
         crate::uris::Activation::Chat(thread) => {
-            let opened = machine.outside.open_chat(&app.paths.home, &thread);
+            let Ok(opened) = machine.outside.open_chat(&app.paths.home, &thread) else {
+                // What `tray.open_chat` raised ends the reference's command (exit 1), with nothing logged.
+                return Ok(EXIT_ERROR);
+            };
             app.info(
                 io,
                 if opened {
@@ -824,7 +827,10 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
             Ok(if opened { EXIT_OK } else { EXIT_ERROR })
         }
         crate::uris::Activation::Open(page) => {
-            let opened = machine.outside.open_dashboard(&app.paths.home, &page);
+            let Ok(opened) = machine.outside.open_dashboard(&app.paths.home, &page) else {
+                // What `tray.open_dashboard` raised ends the reference's command (exit 1), with nothing logged.
+                return Ok(EXIT_ERROR);
+            };
             app.info(
                 io,
                 if opened {
@@ -836,7 +842,13 @@ fn cmd_activate(machine: &Machine, global: &Global, args: &Namespace, io: &mut I
             Ok(if opened { EXIT_OK } else { EXIT_ERROR })
         }
         crate::uris::Activation::PowerStop => {
-            let done = machine.outside.power_stop(&app.paths.home, &uri);
+            let mut said = Vec::new();
+            let done = machine
+                .outside
+                .power_stop(&app, &uri, &mut |line| said.push(line.to_owned()));
+            for line in said {
+                app.info(io, &line);
+            }
             Ok(if done == "stopped" {
                 EXIT_OK
             } else {

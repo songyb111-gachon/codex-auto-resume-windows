@@ -287,17 +287,17 @@ impl Outside for WorldOutside {
             vec![Value::from(thread_id), Value::Bool(open_codex)],
         );
     }
-    fn open_dashboard(&self, home: &str, page: &str) -> bool {
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         self.acts
             .call("open_dashboard", vec![Value::from(home), Value::from(page)]);
-        matches!(self.get("open_dashboard"), Value::Bool(true))
+        Ok(matches!(self.get("open_dashboard"), Value::Bool(true)))
     }
-    fn open_chat(&self, home: &str, thread_id: &str) -> bool {
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
         self.acts
             .call("open_chat", vec![Value::from(home), Value::from(thread_id)]);
-        matches!(self.get("open_chat"), Value::Bool(true))
+        Ok(matches!(self.get("open_chat"), Value::Bool(true)))
     }
-    fn power_stop(&self, _home: &str, uri: &str) -> String {
+    fn power_stop(&self, _app: &App, uri: &str, _log: &mut dyn FnMut(&str)) -> String {
         self.acts.call("power_stop", vec![Value::from(uri)]);
         text(&self.get("power_stop")).unwrap_or_else(|| "refused".to_owned())
     }

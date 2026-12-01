@@ -181,18 +181,21 @@ pub trait Outside: Send + Sync {
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
         let _ = (app, thread_id, open_codex);
     }
-    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`.
-    fn open_dashboard(&self, home: &str, page: &str) -> bool {
+    /// `tray.open_dashboard(home, page)` (cut C6) and `tray.open_chat(home, thread)`: whether a window took it or was
+    /// started, or what they raised (which ends the reference's command).
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
         let _ = (home, page);
-        false
+        Ok(false)
     }
-    fn open_chat(&self, home: &str, thread_id: &str) -> bool {
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
         let _ = (home, thread_id);
-        false
+        Ok(false)
     }
-    /// `notifier.activate(uri, control=..., announce=..., log=..., stay=...)` for a power-stop URI: "stopped" or not.
-    fn power_stop(&self, home: &str, uri: &str) -> String {
-        let _ = (home, uri);
+    /// `notifier.activate(uri, control=Control(app.paths), announce=lambda notice: notifier.deliver(notice, inbox=None,
+    /// setting=False), log=app.logger.info, stay=notice_kinds.chosen(app.settings))` for a power-stop URI: its word
+    /// ("stopped" or another), each line it logged handed to `log`.
+    fn power_stop(&self, app: &App, uri: &str, log: &mut dyn FnMut(&str)) -> String {
+        let _ = (app, uri, log);
         "refused".to_owned()
     }
     /// `codex.pairing.official_engine(path)`: (official, reason), or None where it cannot be told (S3.3's).
@@ -445,6 +448,55 @@ impl Outside for SystemOutside {
                 i64::try_from(each).unwrap_or(if each < 0 { i64::MIN } else { i64::MAX })
             }),
         )
+    }
+    fn open_dashboard(&self, home: &str, page: &str) -> Result<bool, Raised> {
+        car_watcher::dashboard::open_dashboard(Path::new(home), Some(page), None)
+            .map_err(|refused| Raised::new(refused.class(), ""))
+    }
+    fn open_chat(&self, home: &str, thread_id: &str) -> Result<bool, Raised> {
+        car_watcher::dashboard::open_chat(Path::new(home), &Value::from(thread_id))
+            .map_err(|refused| Raised::new(refused.class(), ""))
+    }
+    fn power_stop(&self, app: &App, uri: &str, log: &mut dyn FnMut(&str)) -> String {
+        let host = std::sync::Arc::clone(&app.machine.host);
+        let environ = |name: &str| host.environ(name);
+        let windows = || host.windows_languages();
+        let locale = car_words::l10n::current(&environ, &windows);
+        let clock = car_platform::localclock::Crt;
+        let speech = car_surface::speech::Speech::new(locale, &clock);
+        let stay = Value::Array(
+            car_policy::settings::notice_kinds::chosen(&Value::Object(app.settings.clone()))
+                .into_iter()
+                .map(Value::from)
+                .collect(),
+        );
+        let said = std::cell::RefCell::new(Vec::new());
+        let logged = |line: &str| -> Result<(), car_surface::seam::Raised> {
+            said.borrow_mut().push(line.to_owned());
+            Ok(())
+        };
+        let announce =
+            |notice: car_surface::notifier::Notice| -> Result<(), car_surface::seam::Raised> {
+                car_watcher::notices::deliver(&notice, None, &Value::Bool(false))
+                    .map(|_| ())
+                    .map_err(|failed| car_surface::seam::Raised::new(&failed.class))
+            };
+        let buttons = car_watcher::surface::CardButtons(&app.control);
+        let with = car_surface::notifier::Activation {
+            control: Some(&buttons),
+            open_dashboard: None,
+            announce: Some(&announce),
+            log: Some(&logged),
+            open_link: None,
+            stay,
+            open_chat: None,
+        };
+        let word = car_surface::notifier::activate(&speech, &Value::from(uri), &with)
+            .unwrap_or_else(|class| class.to_owned());
+        for line in said.into_inner() {
+            log(&line);
+        }
+        word
     }
     fn announce_cancelled(&self, app: &App, thread_id: &str, open_codex: bool) {
         let host = std::sync::Arc::clone(&app.machine.host);
