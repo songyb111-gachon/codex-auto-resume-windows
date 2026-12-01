@@ -30,6 +30,9 @@ pub const NOT_LOADED_KEY: &str = "edition.not_loaded";
 pub const SUMMARY_KEY: &str = "edition.summary";
 pub const WARNING_TITLE_KEY: &str = "warning.title";
 pub const WARNING_NOTE_KEY: &str = "warning.note";
+/// O1's words (v0.6.27 betas): the "measurement failed" warning's text where only expired compatibility data that no newer
+/// data has replaced says the measurement failed (`arming::say_expired_fails`).
+pub const EXPIRED_FAIL_KEY: &str = "warning.measurement_failed.expired";
 pub const PAGE_PREFIX: &str = "page.";
 pub const NAME_PREFIX: &str = "name.";
 pub const RESETS_PREFIX: &str = "page.resets.";

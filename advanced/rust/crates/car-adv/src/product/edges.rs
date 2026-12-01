@@ -107,6 +107,18 @@ impl Edges for SystemEdges {
         ))
     }
 
+    fn lapsed_fails(&self, engine: Option<&str>) -> Vec<Measurement> {
+        let version = self.version();
+        crate::compatdata::table_and_lapsed(
+            Some(Path::new(&self.paths.state_dir)),
+            engine,
+            &crate::measured::table(),
+            super::now(),
+            crate::compatdata::this_product(&version),
+        )
+        .1
+    }
+
     fn checked_for(
         &self,
         engine: Option<&str>,

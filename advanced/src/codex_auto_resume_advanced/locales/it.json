@@ -1186,6 +1186,7 @@
   "warning.incompatible": "Secondo i dati di compatibilità, ciò su cui si basa non funziona con questa versione di Codex.",
   "warning.local_check_failed": "Un controllo su questo computer ha rilevato che a questa versione di Codex manca ciò su cui si basa.",
   "warning.measurement_failed": "Una misurazione di ciò su cui si basa non è riuscita. Potrebbe non funzionare con il tuo Codex.",
+  "warning.measurement_failed.expired": "Una misurazione di ciò su cui si basa non è riuscita su questa versione di Codex. I dati di compatibilità che lo indicano sono scaduti e nessun dato più recente li ha ancora sostituiti. Potrebbe non funzionare con il tuo Codex.",
   "warning.note": "Nessuno di questi ti impedisce di attivarla. Attivarla conferma che li hai letti; se più avanti compare un problema nuovo, si disattiva da sola.",
   "warning.title": "Avvisi",
   "warning.unmeasured": "Ciò su cui si basa non è stato misurato con questa versione di Codex.",

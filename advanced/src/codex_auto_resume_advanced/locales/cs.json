@@ -1186,6 +1186,7 @@
   "warning.incompatible": "Data kompatibility uvádějí, že to, na co spoléhá, s touto verzí Codexu nefunguje.",
   "warning.local_check_failed": "Kontrola v tomto počítači zjistila, že této verzi Codexu chybí to, na co spoléhá.",
   "warning.measurement_failed": "Měření toho, na co spoléhá, selhalo. S vaším Codexem nemusí fungovat.",
+  "warning.measurement_failed.expired": "Měření toho, na co spoléhá, na této verzi Codexu selhalo. Data kompatibility, která to uvádějí, vypršela a novější data je zatím nenahradila. S vaším Codexem nemusí fungovat.",
   "warning.note": "Nic z toho vám nebrání ji zapnout. Zapnutím potvrzujete, že jste si to přečetli, a pokud se později objeví nový problém, sama se vypne.",
   "warning.title": "Varování",
   "warning.unmeasured": "To, na co spoléhá, nebylo s touto verzí Codexu změřeno.",

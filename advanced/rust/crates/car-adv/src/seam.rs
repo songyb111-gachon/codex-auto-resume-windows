@@ -225,6 +225,11 @@ pub trait Edges {
     fn default_live_view(&self) -> Result<Value, Unavailable>;
     /// The advanced compatibility data laid over this build's table for `engine` (`compatdata.table_for`).
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable>;
+    /// O1's words (v0.6.27 betas, seat auditleft): the measurements whose FAIL for `engine` only an expired document
+    /// keeps (`compatdata::table_and_lapsed`); none where nothing says so.
+    fn lapsed_fails(&self, _engine: Option<&str>) -> Vec<Measurement> {
+        Vec::new()
+    }
     /// What the automatic check found of exactly this engine (`autocheck.results_for`).
     fn checked_for(
         &self,

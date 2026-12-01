@@ -1186,6 +1186,7 @@
   "warning.incompatible": "Laut den Kompatibilitätsdaten funktioniert das, worauf sie sich stützt, mit dieser Codex-Version nicht.",
   "warning.local_check_failed": "Eine Prüfung auf diesem Computer hat ergeben, dass dieser Codex-Version fehlt, worauf sie sich stützt.",
   "warning.measurement_failed": "Eine Messung dessen, worauf sie sich stützt, ist fehlgeschlagen. Mit Ihrem Codex funktioniert sie womöglich nicht.",
+  "warning.measurement_failed.expired": "Eine Messung dessen, worauf sie sich stützt, ist auf dieser Codex-Version fehlgeschlagen. Die Kompatibilitätsdaten, die das sagen, sind abgelaufen, und neuere Daten haben sie noch nicht ersetzt. Mit Ihrem Codex funktioniert sie womöglich nicht.",
   "warning.note": "Keine davon hindert Sie daran, sie einzuschalten. Mit dem Einschalten bestätigen Sie, dass Sie sie gelesen haben; tritt später ein neues Problem auf, schaltet sie sich selbst aus.",
   "warning.title": "Warnungen",
   "warning.unmeasured": "Worauf sie sich stützt, wurde mit dieser Codex-Version nicht gemessen.",

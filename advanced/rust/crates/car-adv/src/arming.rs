@@ -29,7 +29,7 @@ use crate::seam::{
     Move, PAUSE, POWER_TASKS_CAPABILITY, PROMPT_QUEUE, RECENT_DAYS, RULES_LIMIT, STEER_SEND,
     StateFault, StatePort, StateResult, Unavailable, WRAP_UP,
 };
-use crate::statement::{Catalogs, Undecodable};
+use crate::statement::{Catalogs, EXPIRED_FAIL_KEY, Undecodable};
 use crate::vocabulary::{
     Actor, ArmingState, ArmingWarning, AutoResult, CapabilityKind, ContinuationReason,
     KEPT_NOTICES, KeepOn, Measurement, OffReason, OptionKey, OverrideKind, PromptReason,
@@ -478,6 +478,42 @@ fn actor_of(value: &Value) -> Option<Actor> {
 
 fn refusal_value(refusal: Refusal) -> Value {
     text(refusal.as_str())
+}
+
+/// O1's words (v0.6.27 betas, the owner's audit answer of 2026-11-28; seat auditleft): where every FAIL behind a
+/// statement's "measurement failed" warning stands only because expired compatibility data keeps it (`lapsed`: no newer
+/// data has replaced it, `compatdata::table_and_lapsed`), the warning's text is `said` ([`EXPIRED_FAIL_KEY`]'s words);
+/// its id stays `measurement_failed`, so what a person confirmed and what trips it are unchanged. Pure; whether it spoke.
+pub fn say_expired_fails(
+    statement: &mut car_machine::json::Map,
+    definition: &CapabilityDef,
+    table: &Table,
+    lapsed: &[Measurement],
+    said: &str,
+) -> bool {
+    let failed: Vec<Measurement> = rests_on(definition, true)
+        .into_iter()
+        .filter(|measurement| table.get(measurement).map(|(verdict, _)| *verdict) == Some(Verdict::Fail))
+        .collect();
+    if failed.is_empty() || !failed.iter().all(|measurement| lapsed.contains(measurement)) {
+        return false;
+    }
+    let Some(Value::Object(warnings)) = statement.get_mut("warnings") else {
+        return false;
+    };
+    let Some(Value::Array(items)) = warnings.get_mut("items") else {
+        return false;
+    };
+    let mut spoke = false;
+    for item in items {
+        if let Value::Object(item) = item
+            && item.get("warning") == Some(&text(ArmingWarning::MeasurementFailed.as_str()))
+        {
+            item.insert("text".into(), text(said));
+            spoke = true;
+        }
+    }
+    spoke
 }
 
 fn warning_texts(warnings: &[ArmingWarning]) -> Value {
@@ -2171,6 +2207,15 @@ impl<'a> Arming<'a> {
         else {
             return Ok(Value::Null);
         };
+        // O1's words (v0.6.27 betas): a fail only expired compatibility data keeps is said to be so.
+        if warnings.contains(&ArmingWarning::MeasurementFailed) {
+            let lapsed = self.edges.lapsed_fails(engine_version(&view).as_deref());
+            if !lapsed.is_empty()
+                && let Some(said) = self.catalogs.text(EXPIRED_FAIL_KEY, locale, &[])?
+            {
+                say_expired_fails(&mut statement, definition, &self.table(&view), &lapsed, &said);
+            }
+        }
         statement.insert(
             "engine_version".into(),
             maybe_text(engine_version(&view).as_deref()),
@@ -2380,4 +2425,73 @@ pub struct KeepRequest {
     pub generation: Value,
     pub confirmed: Value,
     pub actor: Value,
+}
+
+#[cfg(test)]
+mod o1_words_tests {
+    //! O1's words (seat auditleft): a statement's "measurement failed" warning says when only expired data keeps the fail.
+    use super::*;
+
+    fn locales() -> std::path::PathBuf {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/codex_auto_resume_advanced/locales")
+    }
+
+    fn statement_of(definition: &CapabilityDef, catalogs: &Catalogs) -> car_machine::json::Map {
+        match catalogs
+            .statement(definition, Some("ko"), &[ArmingWarning::MeasurementFailed])
+            .unwrap()
+        {
+            Value::Object(map) => map,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn item_text(statement: &car_machine::json::Map) -> Value {
+        let Some(Value::Object(warnings)) = statement.get("warnings") else {
+            panic!("no warnings");
+        };
+        let Some(Value::Array(items)) = warnings.get("items") else {
+            panic!("no items");
+        };
+        match &items[0] {
+            Value::Object(item) => item.get("text").cloned().unwrap_or(Value::Null),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_fail_only_expired_data_keeps_is_said_in_its_own_words_and_any_other_fail_as_before() {
+        let catalogs = Catalogs::new(locales(), Box::new(|| "ko".to_owned()));
+        let definition = crate::registry::definitions()
+            .into_iter()
+            .find(|definition| rests_on(definition, true).len() >= 2)
+            .expect("a capability resting on two measurements");
+        let rests = rests_on(&definition, true);
+        let said = catalogs.text(EXPIRED_FAIL_KEY, Some("ko"), &[]).unwrap().expect("the Korean words");
+        let plain = catalogs
+            .text("warning.measurement_failed", Some("ko"), &[])
+            .unwrap()
+            .unwrap();
+        assert_ne!(said, plain);
+        assert!(said.contains("기한이 지났"), "{said}");
+        let mut failing = Table::new();
+        for measurement in &rests {
+            failing.insert(*measurement, (Verdict::Fail, "codex-cli 0.1.0".to_owned()));
+        }
+        // Every fail only the expired data keeps: its words.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert_eq!(item_text(&statement), text(&plain));
+        assert!(say_expired_fails(&mut statement, &definition, &failing, &rests, &said));
+        assert_eq!(item_text(&statement), text(&said));
+        // One fail the data in force (or this build) says: as before.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert!(!say_expired_fails(&mut statement, &definition, &failing, &rests[1..], &said));
+        assert_eq!(item_text(&statement), text(&plain));
+        // Nothing lapsed, or nothing failing: as before.
+        let mut statement = statement_of(&definition, &catalogs);
+        assert!(!say_expired_fails(&mut statement, &definition, &failing, &[], &said));
+        assert!(!say_expired_fails(&mut statement, &definition, &Table::new(), &rests, &said));
+        assert_eq!(item_text(&statement), text(&plain));
+    }
 }

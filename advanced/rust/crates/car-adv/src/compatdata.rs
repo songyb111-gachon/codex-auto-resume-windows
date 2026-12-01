@@ -482,13 +482,34 @@ pub fn table_for(
     now: f64,
     product: Option<Product>,
 ) -> Table {
+    table_and_lapsed(state_dir, engine, table, now, product).0
+}
+
+/// `table_for`, and (O1's words, seat auditleft) the measurements whose FAIL for exactly `engine` stands only because an
+/// expired document keeps it: the data in force and this build's table laid together do not say FAIL for them.
+pub fn table_and_lapsed(
+    state_dir: Option<&Path>,
+    engine: Option<&str>,
+    table: &Table,
+    now: f64,
+    product: Option<Product>,
+) -> (Table, Vec<Measurement>) {
     let found = in_force(state_dir, None, now, product);
     let laid = overlay(table, found.as_ref(), engine);
-    keep_fails(
+    let kept = keep_fails(
         &laid,
         lapsed(state_dir, None, now, product, found.as_ref()).as_ref(),
         engine,
-    )
+    );
+    let only_lapsed = kept
+        .iter()
+        .filter(|(measurement, (verdict, _))| {
+            *verdict == Verdict::Fail
+                && laid.get(*measurement).map(|(verdict, _)| *verdict) != Some(Verdict::Fail)
+        })
+        .map(|(measurement, _)| *measurement)
+        .collect();
+    (kept, only_lapsed)
 }
 
 /// `summary(document)`: what the Dashboard may say of the data in force.
@@ -676,6 +697,49 @@ mod o1_tests {
             assert_eq!(verdict(&kept, "mimg"), wanted);
             let _ = std::fs::remove_dir_all(&state);
         }
+    }
+
+    #[test]
+    fn the_fails_only_an_expired_document_keeps_are_named() {
+        let state = folder("named");
+        let raw = document(
+            5,
+            NOW - 100.0 * DAY,
+            NOW - DAY,
+            &[("mimg", "fail"), ("mopen", "pass")],
+        );
+        std::fs::write(state.join(ADOPTED), &raw).unwrap();
+        let mimg = crate::vocabulary::parse::<Measurement>("mimg").unwrap();
+        let (table, named) = table_and_lapsed(
+            Some(&state),
+            Some(ENGINE),
+            &Table::new(),
+            NOW,
+            Some((0, 6, 27)),
+        );
+        assert_eq!(verdict(&table, "mimg"), Some(Verdict::Fail));
+        assert_eq!(named, vec![mimg]);
+        // A fail this build's own table says is not the expired data's.
+        let mut built = Table::new();
+        built.insert(mimg, (Verdict::Fail, ENGINE.to_owned()));
+        let (_, named) = table_and_lapsed(
+            Some(&state),
+            Some(ENGINE),
+            &built,
+            NOW,
+            Some((0, 6, 27)),
+        );
+        assert!(named.is_empty());
+        // While it is in force its fail is the data in force's, not an expired one's.
+        let (_, named) = table_and_lapsed(
+            Some(&state),
+            Some(ENGINE),
+            &Table::new(),
+            NOW - 2.0 * DAY,
+            Some((0, 6, 27)),
+        );
+        assert!(named.is_empty());
+        let _ = std::fs::remove_dir_all(&state);
     }
 
     #[test]
