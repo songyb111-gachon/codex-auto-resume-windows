@@ -115,6 +115,8 @@ sys.stderr.write("STARTED %s\n" % __import__("json").dumps(started))
 sys.exit(code)
 '''
 
+# A process's own id, which a log line may name ("watcher started (pid 4321, ...)").
+PID = re.compile(r"pid \d+")
 STAMP = re.compile(r"^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] (\([a-z_-]+, pid \d+\) )?")
 
 
@@ -193,7 +195,7 @@ class OutsideBase(CliEngineBase):
                    if not line.startswith(("TOASTS ", "STARTED "))]
             starts = None if starts is None else [line.replace(str(home), "<home>") for line in starts]
             out.append({"code": done.returncode, "out": self.lines(done.stdout, home), "toasts": toasts,
-                        "starts": starts, "log": self.log(home), "stderr": [STAMP.sub("", line) for line in err if STAMP.match(line)],
+                        "starts": starts, "log": [PID.sub("pid N", line) for line in self.log(home)], "stderr": [PID.sub("pid N", STAMP.sub("", line)) for line in err if STAMP.match(line)],
                         "err": done.stderr[-3000:]})
         return out
 
@@ -371,7 +373,11 @@ class ActivateDiff(OutsideBase):
         path = home / "config" / "power-action.json"
         if not path.exists():
             return None
-        found = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        try:
+            found = json.loads(text)
+        except ValueError:
+            return text
         armed = found.get("armed")
         if isinstance(armed, dict):
             found["armed"] = dict(armed, armed_at=None, since=None,
