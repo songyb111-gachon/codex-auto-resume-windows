@@ -316,3 +316,28 @@ fn usage_rows() {
         r#"{"session_opened": false, "thread_given": false}"#,
     );
 }
+
+// ------------------------------------------------------------------------------------------------ measure_looks.rs
+#[test]
+fn looks_are_the_persons_alone() {
+    // Read-only looks whose one note asks the person to confirm against the app or Codex's documentation whatever the
+    // look found: the pipe not there, the help unread or naming nothing, contradict no answer the person gives.
+    person_only(
+        "mipc",
+        Measurement::Mipc,
+        r#"{"pipe_exists": false, "pipe_opened": false, "frame_read": false, "no_answer": false,
+            "thread_given": false}"#,
+    );
+    person_only(
+        "maws",
+        Measurement::Maws,
+        r#"{"help_read": false, "ws_url_documented": false, "shared_switch_documented": false,
+            "thread_given": false}"#,
+    );
+    person_only(
+        "mcloud",
+        Measurement::Mcloud,
+        r#"{"cloud_help_read": false, "cloud_command_present": false, "state_read_present": false,
+            "thread_given": false}"#,
+    );
+}
