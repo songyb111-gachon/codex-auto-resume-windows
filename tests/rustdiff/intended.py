@@ -30,12 +30,14 @@ from __future__ import annotations
 
 from collections import Counter
 import json
+import os
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FILE = HERE / "intended.json"
 SOURCES = ("AUDIT-v0628.md", "DECISIONS.md")
 KEYS = {"id", "source", "family", "test", "cases", "summary"}
+COLLECT = "CAR_INTENDED_COLLECT"
 
 # What this process saw: entry id -> the case names reached; the per-verdict count of cases.
 REACHED: dict[str, set] = {}
@@ -57,6 +59,22 @@ def _bytes(value):
     if isinstance(value, (set, frozenset)):
         return sorted(value, key=repr)
     raise TypeError("not a JSON value: %r" % type(value).__name__)
+
+
+def case_name(label: str, case, ascii_only: bool = False) -> str:
+    """`<label>: <the case as JSON>` - a long case (a deep or huge input) as its first 200 characters and a digest of the
+    whole, so an entry names it without carrying it."""
+    import hashlib
+    text = json.dumps(case, ensure_ascii=ascii_only, sort_keys=True)
+    if len(text) > 300:
+        text = "%s...#%s" % (text[:200], hashlib.sha256(text.encode("utf-8")).hexdigest()[:12])
+    return "%s: %s" % (label, text)
+
+
+def reordered(reference, rust) -> bool:
+    """Whether two answers hold the same values with their keys in another order: `held` compares as sorted JSON, and a
+    family whose diff is byte for byte (keys in order) must not read such a case as EQUAL."""
+    return _json(reference) == _json(rust) and json.dumps(reference, default=_bytes) != json.dumps(rust, default=_bytes)
 
 
 def test_name(test) -> tuple[str, str]:
@@ -105,6 +123,13 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
         REACHED.setdefault(entry["id"], set()).add(case)
     if found == "INTENDED":
         INTENDED_SEEN.append((test.id(), entry["id"], case))
+        return found
+    if found == "DIFFER" and entry is None and os.environ.get(COLLECT):
+        # Authoring only (README "Intended differences"): the case and both answers go to a file as JSON lines instead
+        # of failing, to be copied into an entry. Never set on CI.
+        with open(os.environ[COLLECT], "a", encoding="utf-8") as stream:
+            stream.write(json.dumps({"family": family, "test": name, "case": case, "reference": _json(reference),
+                                     "rust": _json(rust)}, ensure_ascii=False) + "\n")
         return found
     if found in ("DIFFER", "STALE"):
         test.fail("%s %s - case %r: %s%s\nreference: %s\nrust:      %s" % (
