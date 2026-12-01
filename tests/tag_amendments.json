@@ -87,13 +87,14 @@
       "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
     },
     "tests/test_bridge_set_aside_sweep.py": {
-      "class": "W-i",
-      "decision": "S6.2a",
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
         "9975cbd2a"
       ],
-      "sha256": "e3e566edbab04dc47af089a951ff1a090dbc5ce649c69db8cc87ded52b72c7e6",
-      "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's `bridge serve` start, not the -c controlcli line"
+      "sha256": "94c8058d5650b251acb004630c8da12b09a2c00e647462281b926739d3d78891",
+      "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's bridge serve start (S6.2a, 9975cbd2a); on the Rust core ServeTests' check that patches controlcli.sweep_soon and serve is skipped (W-d)",
+      "twin": "rust/crates/car-bin/tests/bridge_set_aside.rs (seat guardfix's: bridge serve sweeps what an update set aside, a one-shot command does not)"
     },
     "tests/test_chosen_runtime.py": {
       "class": "W-d",
@@ -456,7 +457,8 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "45d19cce1"
+        "45d19cce1",
+        "792dea204"
       ],
       "sha256": "2314f42da7313cacb3af4e2f9f993762d339f5b9d2babca02a1504605906f27b",
       "keeps": "every check is the tag's on the Python lane; on the Rust core the MCP server thread's confirm_seconds and daemon checks (round 2) and SurfaceTests' start-only-for-an-installation check (Control.start_for_codex and config.PROJECT_ROOT patched) are skipped",
