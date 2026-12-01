@@ -537,7 +537,8 @@ impl Store for Core {
         );
         Ok(true)
     }
-    /// The reference's checks (`store/claims.py` `release_withdrawn`), as car-scheduler's own test holds them.
+    /// The reference's checks (`store/claims.py` `release_withdrawn`), as car-scheduler's own test holds them, and
+    /// car-store's one beta change: a P23 take-back gives up its client id (`release_clears_client_id`).
     fn release_withdrawn(&self, key: &str, now: f64, proofs: &Withdrawn) -> Py<bool> {
         let mut rows = lock(&self.rows);
         let row = rows.get_mut(key).ok_or("KeyError")?;
@@ -553,6 +554,9 @@ impl Store for Core {
             || !proofs.fresh
         {
             return Ok(false);
+        }
+        if car_store::claims::release_clears_client_id(row) {
+            row.insert("recovery_client_id".into(), Value::Null);
         }
         merge(
             row,
@@ -1593,34 +1597,39 @@ fn the_take_back_trips_neither_queue_for_open_nor_other_sessions() {
     assert_eq!(case.counts(), (0, 1, 0));
 }
 
-/// GF1's finding, met by the try (GOAL-FALLBACK-DESIGN F2; an owner's question in GROUNDWORK "Seat GF2"): the goal
-/// channel always queues under a client id, core's watch keeps it as the row's `recovery_client_id`, and v0.6.26's
-/// release keeps it. Where Codex gives core's own `codex queue` item a client id too, the ordinary continuation's turn is
-/// `ambiguous_receipt`: sent once, the record unknown, never sent again - v0.6.26's own answer for any release, kept.
+/// GF1's finding, met by the try (GOAL-FALLBACK-DESIGN F2; DECISIONS.md "GF2's F2 question", pick (a)): the goal
+/// channel always queues under a client id, and core's watch keeps it as the row's `recovery_client_id`. v0.6.26's
+/// release keeps it on every row; car-store's release of a P23 take-back now clears it, so where Codex gives core's own
+/// `codex queue` item a client id too, the ordinary continuation's turn is correlated to that item's id and the
+/// interruption ends as the design says - the turn started, recovered - not `ambiguous_receipt`.
 #[test]
-fn f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626() {
+fn f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered() {
     let mut case = Case::new("f2-clients");
     *lock(&case.codex.ordinary_clients) = true;
     not_taken(&mut case, "i", 0.0);
-    assert!(
-        text_of(&case.row("i"), "recovery_client_id").is_some(),
-        "the try's client id kept"
+    assert_eq!(
+        get(&case.row("i"), "recovery_client_id"),
+        &Value::Null,
+        "the release gave up the try's client id"
+    );
+    case.at(452.0);
+    assert_eq!(
+        text_of(&case.row("i"), "recovery_client_id"),
+        Some("cccccccc-cccc-4ccc-8ccc-000000000001"),
+        "the watch took the ordinary item's own"
     );
     case.codex.take("m-i-2", true);
     case.at(460.0);
-    assert_eq!(case.state("i"), "submission_unknown");
-    assert_eq!(
-        text_of(&case.row("i"), "last_error"),
-        Some("ambiguous_receipt")
-    );
+    assert_eq!(case.state("i"), "turn_started");
+    case.recovered("i");
     case.every(461.0, 470.0).at(3_600.0).at(86_000.0);
-    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(case.state("i"), "recovered");
     assert_eq!(case.ordinary(), 1);
     assert_eq!(case.codex.adds(), 1);
     assert_eq!(
         case.counts(),
         (0, 1, 0),
-        "the try did not; the fallback's unknown is core's"
+        "the try did not; the fallback worked"
     );
     assert_eq!(case.phase("i"), None);
     assert!(

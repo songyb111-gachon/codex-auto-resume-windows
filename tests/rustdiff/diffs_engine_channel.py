@@ -12,6 +12,12 @@ after the settle window (the claim refunded), then exactly one ordinary continua
 
 Rust alone also runs the whole scenario with the plug throughout (the beta advanced edition): one take-back, one
 release, one ordinary send in all.
+
+Seat GF2 (DECISIONS.md "GF2's F2 question", pick (a)): car-store's release of that take-back - a `channel_not_taken`
+row, which only the beta writes - also clears `recovery_client_id`; v0.6.26 keeps it (on every release). The two traces
+are equal up to that release, at the release equal but for that one column, and what follows - the ordinary
+continuation's receipt, `ambiguous_receipt` on v0.6.26 where codexsim tags every queue item, correlated on Rust - is the
+named intended difference `GF2-release-clears-client-id`.
 """
 from __future__ import annotations
 
@@ -27,7 +33,7 @@ import time
 import unittest
 
 import released
-from rustdiff import core, diffs_engine, reference
+from rustdiff import core, diffs_engine, intended, reference
 
 HERE = Path(__file__).resolve().parent
 RECORD = diffs_engine.RECORD
@@ -148,11 +154,27 @@ class ChannelTakeBack(unittest.TestCase):
                          ("withdrawn_unconfirmed", "not_delivered_on_open", "channel_not_taken", 1))
         self.assertIn(("withdraw", "channel_not_taken"), left["events"])
 
-        # v0.6.26 and the beta's NULL reader take the same world up the same way, step for step.
+        # v0.6.26 and the beta's NULL reader take the same world up the same way, step for step, to the release; there
+        # Rust gives up the try's client id (GF2), and v0.6.26 keeps it.
+        column = list(settled_ref["rows"][0]).index("recovery_client_id")
         difference = diffs_engine.first_difference(theirs["trace"], ours["trace"])
-        self.assertIsNone(difference, difference and "%s:\n  v0.6.26 %s\n  rust    %s" % (
-            difference[0], diffs_engine.short(difference[1]), diffs_engine.short(difference[2])))
-        self.assertEqual(settled_ref, settled_rust)
+        self.assertIsNotNone(difference, "the release kept the try's client id on Rust (GF2)")
+        at = int(difference[0][1:difference[0].index("]")])
+        self.assertIn("/state/tables/interruptions[0][%d]" % column, difference[0], difference)
+        self.assertIn("release_withdrawn", json.dumps(ours["trace"][at]), "the first difference is not the release's")
+        masked = [json.loads(json.dumps(trace[at])) for trace in (theirs["trace"], ours["trace"])]
+        for step in masked:
+            step["state"]["tables"]["interruptions"][0][column] = "<recovery_client_id>"
+        again = diffs_engine.first_difference(masked[0], masked[1])
+        self.assertIsNone(again, again and "at the release, besides recovery_client_id: %s" % (again,))
+
+        def released_then(trace, end):
+            client = trace[at]["state"]["tables"]["interruptions"][0][column][1]
+            return {"recovery_client_id": "kept" if client else None,
+                    "end": [end["state"], end["last_error"], end["attempt_count"]]}
+        intended.held(self, "the take-back released, then the ordinary continuation",
+                      released_then(theirs["trace"], settled_ref["rows"][0]),
+                      released_then(ours["trace"], settled_rust["rows"][0]))
         # ... and as the design says: released after the window (claim refunded), then one ordinary continuation.
         self.assertIn(("release_withdrawn", "not_delivered_on_open"), settled_whole["events"],
                       json.dumps([settled_whole, [(step["op"], step["log"]) for step in whole["trace"]]])[:4000])
@@ -162,11 +184,17 @@ class ChannelTakeBack(unittest.TestCase):
         self.assertEqual(deletes(theirs["trace"]), 0)
         (done,) = settled_ref["rows"]
         self.assertIsNone(done["withdraw_reason"])
-        # What the ordinary continuation then comes to is v0.6.26's own: in codexsim's world every queue item carries a
-        # client id, and the release keeps the first send's `recovery_client_id`, so the second send's receipt is
-        # `ambiguous_receipt` - unknown, never sent again (AUDIT-v0628, 2026-12-01, seat GF1: kept, both sides alike).
+        # What the ordinary continuation then comes to on v0.6.26 (a downgrade): in codexsim's world every queue item
+        # carries a client id, and v0.6.26's release keeps the first send's `recovery_client_id`, so the second send's
+        # receipt is `ambiguous_receipt` - unknown, never sent again (AUDIT-v0628, 2026-12-01, seat GF1: kept).
         self.assertEqual((done["state"], done["last_error"], done["attempt_count"]),
                          ("submission_unknown", "ambiguous_receipt", 2), done)
+        # The beta's own release gave it up (GF2): the ordinary continuation is correlated, never ambiguous, on Rust with
+        # the NULL plug and with the plug throughout alike.
+        for rows in (settled_rust["rows"], settled_whole["rows"]):
+            (end,) = rows
+            self.assertNotEqual(end["last_error"], "ambiguous_receipt", end)
+            self.assertNotEqual(end["state"], "submission_unknown", end)
 
         # The beta's advanced edition throughout: one take-back, one release, two sends in all - never a third.
         self.assertEqual(sends(whole["trace"]), 2)
@@ -174,7 +202,8 @@ class ChannelTakeBack(unittest.TestCase):
         self.assertEqual(sum(1 for step in whole["trace"] for call in step["calls"] if call[:2] == ["plug", "verify"]
                              and call[-1] == "not_confirmed"), 1)
         RECORD.append("engine channel (GF1): P23 NOT_CONFIRMED taken back as not_delivered_on_open; v0.6.26 (%s) and "
-                      "car-engine settle the beta's world equal over %d steps (%d send); whole run %d sends, %.0f s"
+                      "car-engine settle the beta's world equal over %d steps (%d send) but for GF2's release of the try's "
+                      "client id and what follows it (INTENDED); whole run %d sends, %.0f s"
                       % (reference.TAG, len(theirs["trace"]), sends(theirs["trace"]), sends(whole["trace"]),
                          time.monotonic() - started))
 
