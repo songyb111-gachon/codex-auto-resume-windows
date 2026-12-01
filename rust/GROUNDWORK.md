@@ -10055,7 +10055,8 @@ kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py
   car-machine's writer (`write_json_atomic`) after the folder checks `autocheck::write` makes; `engines[]` (per engine:
   worked, did_not, unknown, last, last_at; capped at 8, oldest dropped) is a record only - nothing reads it to decide;
   `pending[]` (key = sha-256("goal-try:" + interruption id)[:32], goal = sha-256(goal id)[:16], engine, at, phase
-  `sent`/`taking_back`/`fell_back`, why; capped at 16, dropped at 24 h on every read). `decide(entry, now, engine,
+  `sent`/`taking_back`/`fell_back`, why; at most 16 in flight - P5 names no more - and 32 in all, fallen-back entries
+  dropped first; dropped at 24 h on every read; a file there but unreadable or damaged is refused, never overwritten). `decide(entry, now, engine,
   goal)` is E3 as a pure function (engine changed, then goal another or not active, then `now - at >= 150` or `now <
   at`; what cannot be read decides nothing; a `taking_back` entry keeps its why; a `fell_back` one is never judged).
   `GoalTries` reads the file once per process (E9), writes every change at once, and one failed write makes it
@@ -10260,6 +10261,26 @@ advproxy/ledger.py --run (the guard first: test_rust_stub_machine 12 OK, nothing
 
 The design's other two (the stored reason left `channel_not_taken`; release allowed with `withdraw_deleted` false) are
 core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reuses the reference's release checks.
+
+### Review GF-R's findings, fixed (REVIEW-gf.md; car-v0627-gfr 604b65244 merged as c20dcce0e, 2026-12-02)
+
+| # | fix (one commit each) | test (the reviewer's `finding_*`, renamed, no longer ignored) | mutation, caught by |
+|---|---|---|---|
+| GFR-1 BLOCKER | car-scheduler `watch.rs` `settle`: a P23 take-back (`channel_taken_back(row)`, a row only the beta writes) whose item is back in the queue is deleted again and ends `submission_unknown` `withdraw_unconfirmed` - never released (the window counts from the FIRST delete, so a release could follow the second by seconds). Every other row keeps v0.6.26's way (reconcile.py:262-270); AUDIT-v0628 line added; going core-wide is the owner's question | gfr_review `gfr1_f7b_an_item_back_late_is_never_released_after_its_second_delete`; car-scheduler channel.rs `f7b_..._ends_unknown`, `every_other_withdrawal_whose_item_came_back_keeps_v0626s_window_from_the_first_delete` (a Pause's row: deleted again, released 300 s after the first delete); world F7 (b) now unknown | the check made `false`: channel f7b, gfr1 |
+| GFR-2 | `goal.rs` `sender`: an entry still TAKING_BACK when P5 is asked (core released the row; FELL_BACK never reached the file before a restart) is ended as E6 ends it (DID_NOT or VOID, FELL_BACK) before the DEFER, so P23 never takes back core's own ordinary continuation. A world with no tries reads nothing | `gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation` | the conversion made `false`: gfr2 |
+| GFR-3 | `goaltry.rs`: `IN_FLIGHT_LIMIT` 16 - `attempt` names no try while 16 are `sent`/`taking_back` (P5 DEFERs: v0.6.26's ordinary continuation); `PENDING_LIMIT` 32 in all, `cap` drops FELL_BACK entries first, oldest first, never one in flight while P5 keeps to the limit (the design's "16 entries" becomes 16 in flight + room for fallen-back ones, so Q3 holds for a whole account's limit) | `gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept` (the 17th goes Ordinary; the first is taken back at 150 s), `gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held`; goaltry `caps_keep_eight_engines_and_drop_fallen_back_entries_before_any_in_flight` | in-flight check off: gfr3; cap drops the oldest: the goaltry caps test |
+| GFR-3n | `TriesFile::present` (RealFile: the path exists; MemoryFile: text held); `GoalTries` reads a file that is there but unreadable, not JSON, or damaged as empty (E10) and REFUSES it: no try (`writable` false), never written. That is how v0.6.26 treats its own working state - its store never resets a state file it cannot read (car-store `an_empty_existing_file_is_never_reset`, the refusals diffs_store holds) - where `autocheck.json`, a record of a check, is read as none and rewritten; the tries file holds the tries in flight, so it follows the state. Only a missing file is the empty one | goaltry `the_real_file_...` (damaged bytes: refused, `begin` false, the bytes unchanged; removed: written again); world F10 (damaged and out-of-shape files: the next interruption Ordinary, the file as it was) | refusal off: goaltry real-file test, world f10 |
+| GFR-N1 | no code: the Pause question checked. In Rust `guarded_send` enters the launch guard (core's settings and record re-checked in one transaction), lets it go, then calls the channel (the port's shape for every channel, fix72's site row 10). A Pause that commits between the guard and the channel's set/add is, in v0.6.26's order, a Pause whose `BEGIN IMMEDIATE` waited for the guard's transaction and committed just after the send: in both the goal is set active and the item queued, then the watch's Pause branch - asked before P23 - withdraws it `paused` and core settles it; the try's entry ends VOID (E8; world F11, gfr_f11). Nothing is sent that v0.6.26 would not send; sending inside the guard would gain nothing and hold a store transaction across an app-server round trip | world f11_core_reasons_win_during_verify, gfr_f11 | - |
+| GFR-N2 | not changed (a count, never a send): E7 counts UNKNOWN at the first `submission_unknown`; a row core later correlates within its 24 h shows a ran try as unknown. For GF3's words: "could not be confirmed at the time" | - | - |
+
+After the fixes: `cargo test -p car-adv --test gfr_review -- --include-ignored` 11 passed, 0 ignored; `--test goaltry_world`
+20 passed; `--lib goaltry` 9 passed; car-scheduler `--test channel` 9 passed.
+`run.py --build --reference v0.6.26 --reference-python bundled -k advturns -k advplug -k ChannelTakeBack -k EngineTraceDiff
+-k EnginePlugDiff -k diffs_store -k watcher -k ntended`: Ran 47 in 1,637 s, OK; engine corpus 81 / 1,023 steps, plug corpus,
+walks 40 / 3,429 and scripted 63 equal; intended differences 46 EQUAL, 1 INTENDED (GF2-release-clears-client-id), 0 DIFFER.
+Gates after them: advanced/rust fmt, clippy -D warnings, test --locked --no-fail-fast, deny: rc=0; rust fmt, clippy, test
+--locked --no-fail-fast, deny: rc=0; check_groundwork OK; check_rebuild.sh (on D:) rc=0, 17 programs the same, no profile
+path.
 
 ### Left for others / not done
 
