@@ -462,33 +462,59 @@ fn clone_leaf(value: &Value) -> Value {
     }
 }
 
+/// How many levels `Clone` and `==` walk on the stack, as the derived ones did (no allocation of their own), before the
+/// rest of a deeper value is walked with a list: about 50 KB of stack at the deepest, so any thread holds it.
+const STACK_LEVELS: usize = 256;
+
 impl Clone for Value {
-    /// The same value, its containers copied with a list of the ones being copied instead of the stack.
+    /// The derived copy for the first [`STACK_LEVELS`] levels, then [`clone_listed`] below them.
     fn clone(&self) -> Value {
-        let Some(root) = CloneFrame::of(self) else {
-            return clone_leaf(self);
+        clone_at(self, 0)
+    }
+}
+
+fn clone_at(value: &Value, depth: usize) -> Value {
+    match value {
+        Value::Array(_) | Value::Object(_) if depth >= STACK_LEVELS => clone_listed(value),
+        Value::Array(items) => {
+            Value::Array(items.iter().map(|item| clone_at(item, depth + 1)).collect())
+        }
+        Value::Object(map) => {
+            let mut copy = Map::with_capacity(map.len());
+            for (key, item) in map {
+                copy.insert(key.clone(), clone_at(item, depth + 1));
+            }
+            Value::Object(copy)
+        }
+        _ => clone_leaf(value),
+    }
+}
+
+/// The same value, its containers copied with a list of the ones being copied instead of the stack.
+fn clone_listed(value: &Value) -> Value {
+    let Some(root) = CloneFrame::of(value) else {
+        return clone_leaf(value);
+    };
+    let mut stack = vec![root];
+    loop {
+        let Some(top) = stack.last_mut() else {
+            return Value::Null;
         };
-        let mut stack = vec![root];
-        loop {
-            let Some(top) = stack.last_mut() else {
-                return Value::Null;
-            };
-            match top.next() {
-                Some(item) => match CloneFrame::of(item) {
-                    Some(frame) => stack.push(frame),
-                    None => {
-                        let copy = clone_leaf(item);
-                        top.push(copy);
-                    }
-                },
+        match top.next() {
+            Some(item) => match CloneFrame::of(item) {
+                Some(frame) => stack.push(frame),
                 None => {
-                    let Some(done) = stack.pop().map(CloneFrame::finish) else {
-                        return Value::Null;
-                    };
-                    match stack.last_mut() {
-                        Some(parent) => parent.push(done),
-                        None => return done,
-                    }
+                    let copy = clone_leaf(item);
+                    top.push(copy);
+                }
+            },
+            None => {
+                let Some(done) = stack.pop().map(CloneFrame::finish) else {
+                    return Value::Null;
+                };
+                match stack.last_mut() {
+                    Some(parent) => parent.push(done),
+                    None => return done,
                 }
             }
         }
@@ -496,33 +522,65 @@ impl Clone for Value {
 }
 
 impl PartialEq for Value {
-    /// What the derived comparison answers, with a list of the pairs still to compare instead of the stack.
+    /// What the derived comparison answers: on the stack for the first [`STACK_LEVELS`] levels, then [`eq_listed`].
     fn eq(&self, other: &Value) -> bool {
-        let mut pending: Vec<(&Value, &Value)> = vec![(self, other)];
-        while let Some((left, right)) = pending.pop() {
-            match (left, right) {
-                (Value::Null, Value::Null) => {}
-                (Value::Bool(a), Value::Bool(b)) if a == b => {}
-                (Value::Int(a), Value::Int(b)) if a == b => {}
-                (Value::Float(a), Value::Float(b)) if a == b => {}
-                (Value::Str(a), Value::Str(b)) if a == b => {}
-                (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
-                    pending.extend(a.iter().zip(b.iter()));
-                }
-                // IndexMap's equality: the same number of keys, and each key's value equal to the other's under it.
-                (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
-                    for (key, item) in a {
-                        match b.get(key) {
-                            Some(found) => pending.push((item, found)),
-                            None => return false,
-                        }
+        eq_at(self, other, 0)
+    }
+}
+
+fn eq_at(left: &Value, right: &Value, depth: usize) -> bool {
+    match (left, right) {
+        (Value::Null, Value::Null) => true,
+        (Value::Bool(a), Value::Bool(b)) => a == b,
+        (Value::Int(a), Value::Int(b)) => a == b,
+        (Value::Float(a), Value::Float(b)) => a == b,
+        (Value::Str(a), Value::Str(b)) => a == b,
+        (Value::Array(_), Value::Array(_)) | (Value::Object(_), Value::Object(_))
+            if depth >= STACK_LEVELS =>
+        {
+            eq_listed(left, right)
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(p, q)| eq_at(p, q, depth + 1))
+        }
+        // IndexMap's equality: the same number of keys, and each key's value equal to the other's under it.
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter().all(|(key, item)| {
+                    b.get(key)
+                        .is_some_and(|found| eq_at(item, found, depth + 1))
+                })
+        }
+        _ => false,
+    }
+}
+
+/// The derived comparison with a list of the pairs still to compare instead of the stack.
+fn eq_listed(left: &Value, right: &Value) -> bool {
+    let mut pending: Vec<(&Value, &Value)> = vec![(left, right)];
+    while let Some((left, right)) = pending.pop() {
+        match (left, right) {
+            (Value::Null, Value::Null) => {}
+            (Value::Bool(a), Value::Bool(b)) if a == b => {}
+            (Value::Int(a), Value::Int(b)) if a == b => {}
+            (Value::Float(a), Value::Float(b)) if a == b => {}
+            (Value::Str(a), Value::Str(b)) if a == b => {}
+            (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+                pending.extend(a.iter().zip(b.iter()));
+            }
+            // IndexMap's equality: the same number of keys, and each key's value equal to the other's under it.
+            (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
+                for (key, item) in a {
+                    match b.get(key) {
+                        Some(found) => pending.push((item, found)),
+                        None => return false,
                     }
                 }
-                _ => return false,
             }
+            _ => return false,
         }
-        true
     }
+    true
 }
 
 impl From<bool> for Value {

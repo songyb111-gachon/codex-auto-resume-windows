@@ -164,6 +164,47 @@ fn a_million_levels_are_cloned_compared_and_dropped_on_a_thread_of_one_mebibyte(
     assert_eq!(answer, Some(vec![(true, true); 3]));
 }
 
+/// `levels` objects inside each other (one key, "a"), around `bottom`.
+fn nested(levels: usize, bottom: Value) -> Value {
+    let mut value = bottom;
+    for _ in 0..levels {
+        let mut map = Map::new();
+        map.insert(Str::lit("a"), value);
+        value = Value::Array(vec![Value::Object(map)]);
+    }
+    value
+}
+
+#[test]
+fn a_difference_below_the_stack_levels_is_found_as_above_them() {
+    let object = |key: &'static str| {
+        let mut map = Map::new();
+        map.insert(Str::lit(key), Value::from(1));
+        Value::Object(map)
+    };
+    for levels in [3, 300] {
+        let same = nested(levels, object("x"));
+        assert_eq!(same, same.clone(), "{levels}");
+        assert_ne!(
+            nested(levels, object("x")),
+            nested(levels, object("y")),
+            "{levels}"
+        );
+        let longer = Value::from(vec![Value::from(1), Value::from(2)]);
+        assert_ne!(
+            nested(levels, Value::from(vec![Value::from(1)])),
+            nested(levels, longer),
+            "{levels}"
+        );
+        assert_ne!(
+            nested(levels, Value::Null),
+            nested(levels + 1, Value::Null),
+            "{levels}"
+        );
+        dispose(same);
+    }
+}
+
 #[test]
 fn dispose_takes_shallow_values_and_leaves_as_they_are() {
     dispose(Value::Null);
