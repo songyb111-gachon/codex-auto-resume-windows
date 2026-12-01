@@ -5,6 +5,8 @@
 //! reports without internet (both off by default); v0.6.19 (issue #50) a person's Retry now and Rescan, served at the
 //! next look or said not checked.
 
+use std::collections::HashMap;
+
 use car_machine::domain::usage::windows_of;
 use car_machine::json::{Map, Value};
 use car_machine::pyval::{self, Py};
@@ -32,6 +34,21 @@ impl Engine {
     /// `engine._usage_cache`: the time and the reading this engine reuses, if any.
     pub fn usage_cached(&self) -> Option<(f64, Value)> {
         self.usage_cache.clone()
+    }
+
+    /// `engine._usage_cache = (at, reading)`: what a scenario puts there (tests/test_power.py, through the engine proxy).
+    pub fn set_usage_cache(&mut self, cached: Option<(f64, Value)>) {
+        self.usage_cache = cached;
+    }
+
+    /// `engine._loaded_cache`: each conversation's last `loaded` answer and when it was read.
+    pub fn loaded_cached(&self) -> &HashMap<String, (f64, Value)> {
+        &self.loaded_cache
+    }
+
+    /// `engine._loaded_cache` as a scenario holds it (tests/test_power.py, through the engine proxy).
+    pub fn set_loaded_cache(&mut self, cached: HashMap<String, (f64, Value)>) {
+        self.loaded_cache = cached;
     }
 
     /// `_no_app_reason()`: why a record waits where the backend's last look paired no app (#58's follow-up).

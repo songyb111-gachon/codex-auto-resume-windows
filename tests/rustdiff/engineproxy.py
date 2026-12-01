@@ -259,6 +259,8 @@ class Engine(metaclass=_ReferenceNames):
         set_(self, "_raised", {})
         set_(self, "_usage_cached", False)
         # Seat coreharness (round 3): car-engine's own fields a test reads, mirrored after every call (`_mirror`).
+        set_(self, "_usage_held", None)
+        set_(self, "_loaded_cache", {})
         set_(self, "_early_at", None)
         set_(self, "_early_look", None)
         set_(self, "_seen_queued_cleared_at", float("-inf"))
@@ -341,7 +343,8 @@ class Engine(metaclass=_ReferenceNames):
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
                 "home_key": self.home_key, "open_store": self.open_store is not None,
-                "policy_values": plain(self.policy_values), "managed": self._managed_fields()}
+                "policy_values": plain(self.policy_values), "managed": self._managed_fields(),
+                "loaded_cache": {str(thread): plain(list(pair)) for thread, pair in self._loaded_cache.items()}}
 
     def _managed_fields(self):
         """`engine.managed` as car-harness reads it (proxy.rs `managed`): the fields of managed.Managed, read off whatever
@@ -365,7 +368,16 @@ class Engine(metaclass=_ReferenceNames):
             object.__setattr__(self, "handed_waits", state["handed_waits"])
         if "usage_cached" in state:
             object.__setattr__(self, "_usage_cached", bool(state["usage_cached"]))
-        # Seat coreharness (round 3): P7's early window; when the proofs seen queued were last forgotten.
+        # Seat coreharness (round 3): the reading reused, `(at, reading)` as the reference holds it; each conversation's
+        # last `loaded` answer, in the same dict object the test holds; P7's early window; when the proofs seen queued
+        # were last forgotten.
+        if "usage_cache" in state:
+            held = state["usage_cache"]
+            object.__setattr__(self, "_usage_held", None if held is None else (held[0], held[1]))
+        if isinstance(state.get("loaded_cache"), dict):
+            cached = self.__dict__["_loaded_cache"]
+            cached.clear()
+            cached.update({thread: (pair[0], pair[1]) for thread, pair in state["loaded_cache"].items()})
         for name in ("early_at", "early_look"):
             if name in state:
                 object.__setattr__(self, "_" + name, state[name])
@@ -727,12 +739,17 @@ class Engine(metaclass=_ReferenceNames):
 
     @property
     def _usage_cache(self):
-        return True if self._usage_cached else None
+        """car-engine's reused usage reading, `(at, reading)`, or None (seat coreharness round 3: the reading itself, where
+        corefix's said only whether there was one)."""
+        return self._usage_held if self._usage_cached else None
 
     @_usage_cache.setter
     def _usage_cache(self, value):
         if value is None:
             self._call("clear_usage_cache")
+        else:
+            at, reading = value
+            self._call("set_usage_cache", [at, reading])
 
     def _owner(self, thread_id, turn_id):
         """`_owner(thread_id, turn_id)` (engine/detect.py): which of this home's records put its continuation into the
