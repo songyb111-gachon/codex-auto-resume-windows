@@ -55,6 +55,26 @@ fn cli(words: &[&str]) -> (i32, String, String) {
     )
 }
 
+/// `codex-auto-resume engine-trusted <words>` in process: its exit code.
+fn trusted(words: &[&str]) -> i32 {
+    let root = project_root();
+    let machine = Machine {
+        host: Arc::new(car_control::host::SystemHost::new(&root)),
+        outside: Arc::new(SystemOutside),
+        project_root: root,
+        env: Arc::new(|name: &str| std::env::var(name).ok()),
+        plugs: car_bin::cli::Plugs::null(),
+    };
+    let words: Vec<String> = words.iter().map(|each| (*each).to_owned()).collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut io = Io {
+        out: &mut out,
+        err: &mut err,
+        silent: false,
+    };
+    car_bin::roles::engine_trusted(&machine, &words, &mut io, &mut std::io::empty())
+}
+
 fn scratch() -> PathBuf {
     let folder = std::env::temp_dir().join(format!("car-coreport2-seams-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -140,6 +160,34 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
         ),
         "{said}"
     );
+
+    // (e) `official_engine(path)` and `engine-trusted PATH` (install.ps1, #58): answered, never "cannot tell". Trusted
+    // (0) only by OpenAI's signature: a file at the official location is official but not trusted this way (1), as
+    // install.ps1's probe `official_engine(p) == (True, 'openai_signature')` answers.
+    let missing = place.join("nothing").join("codex.exe");
+    assert_eq!(
+        outside.official_engine(&missing),
+        Some((false, "engine_unreadable".to_owned()))
+    );
+    let official = place
+        .join("OpenAI")
+        .join("Codex")
+        .join("bin")
+        .join("abcdef0123456789");
+    std::fs::create_dir_all(&official).unwrap();
+    std::fs::write(official.join("codex.exe"), b"MZ").unwrap();
+    assert_eq!(
+        outside.official_engine(&official.join("codex.exe")),
+        Some((true, "official_location".to_owned()))
+    );
+    let unsigned = place.join("unsigned.exe");
+    std::fs::write(&unsigned, b"MZ not signed").unwrap();
+    let (found, why) = outside.official_engine(&unsigned).expect("answered");
+    assert!(!found, "{why}");
+    for path in [&missing, &official.join("codex.exe"), &unsigned] {
+        assert_eq!(trusted(&[&path.to_string_lossy()]), 1, "{}", path.display());
+    }
+    assert_eq!(trusted(&[]), 2);
 
     let _ = std::fs::remove_dir_all(&place);
 }

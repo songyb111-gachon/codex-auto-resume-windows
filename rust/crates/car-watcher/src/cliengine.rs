@@ -401,6 +401,11 @@ pub fn history(split_chains_file: &str, codex_home: &str, since: f64) -> Result<
         .map_err(|error| error.class().to_owned())
 }
 
+/// `codex.pairing.official_engine(path)`: (official, why). The file's signature is read; nothing is started.
+pub fn official_engine(path: &str) -> (bool, String) {
+    car_codex::pairing::official_engine(&car_codex::system::Platform::new(), path)
+}
+
 fn refusal(class: &str, message: impl Into<String>) -> Refusal {
     Refusal {
         class: class.to_owned(),

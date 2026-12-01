@@ -299,5 +299,53 @@ class HistoryDiff(OutsideBase):
                                             "conversation)"])
 
 
+
+# install.ps1's probe of v0.6.26 (build/install/install.ps1, #58), with the answer it judges printed.
+TRUSTED = r'''
+import sys
+from codex_auto_resume.codex.pairing import official_engine
+answer = official_engine(sys.argv[1])
+print(repr(answer))
+sys.exit(0 if answer == (True, 'openai_signature') else 1)
+'''
+
+
+class EngineTrustedDiff(OutsideBase):
+    """(e) `engine-trusted PATH`, which install.ps1 runs where v0.6.26 ran `official_engine` through Python: the exit
+    code for a path with nothing there, a folder, a file at the official location (official, but not by signature: 1),
+    an unsigned program, a program signed by another publisher, and a unicode path. The product's own program
+    (codex-auto-resume.exe) answers: it reads the signature and starts nothing."""
+
+    def product(self) -> Path:
+        return core.target_dir() / "release" / "codex-auto-resume.exe"
+
+    def test_paths_that_are_not_trusted(self):
+        if not self.product().is_file():
+            raise AssertionError("not built: codex-auto-resume.exe (run.py --build)")
+        unsigned = self.place / "unsigned.exe"
+        shutil.copy2(fake_binary(), unsigned)
+        other = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / (
+            "powershell.exe")
+        unicode = self.place / "é中" / "codex.exe"
+        unicode.parent.mkdir()
+        shutil.copy2(fake_binary(), unicode)
+        cases = {"missing": self.place / "nothing" / "codex.exe", "folder": self.place,
+                 "official_location": self.engine, "unsigned": unsigned, "other_signer": other, "unicode": unicode}
+        environment = self.environment()
+        for name, path in cases.items():
+            with self.subTest(name):
+                theirs = reference.run(TRUSTED, str(path), profile=self.place)
+                mine = subprocess.run([str(self.product()), "engine-trusted", str(path)], capture_output=True,
+                                      env=environment, cwd=self.place, creationflags=core.NO_WINDOW, timeout=120)
+                self.assertEqual(mine.returncode, theirs.returncode,
+                                 (theirs.stdout, theirs.stderr[-500:], mine.stderr[-500:]))
+                self.assertEqual(theirs.returncode, 1, theirs.stdout)
+                if name == "official_location":
+                    self.assertEqual(theirs.stdout.strip(), b"(True, 'official_location')")
+        mine = subprocess.run([str(self.product()), "engine-trusted"], capture_output=True, env=environment,
+                              cwd=self.place, creationflags=core.NO_WINDOW, timeout=120)
+        self.assertEqual(mine.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

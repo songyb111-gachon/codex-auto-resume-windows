@@ -395,6 +395,11 @@ impl Outside for SystemOutside {
     fn app_running_now(&self) -> Option<bool> {
         car_watcher::cliengine::app_running_now()
     }
+    fn official_engine(&self, path: &Path) -> Option<(bool, String)> {
+        Some(car_watcher::cliengine::official_engine(
+            &path.to_string_lossy(),
+        ))
+    }
     fn history(&self, app: &App, since: f64) -> History {
         match car_watcher::cliengine::history(&app.paths.split_chains_file, &app.codex_home, since)
         {
