@@ -52,11 +52,31 @@ pub struct Refusal {
     pub message: String,
 }
 
-/// The backend this process found (`self._backend` of its one App), for the doctor's live check.
-static KEPT: Mutex<Option<Codex>> = Mutex::new(None);
+/// The backend this process found (`self._backend` of its one App), for the doctor's live check and the app's
+/// pairing, with its file's stamp (`self._backend_stamp`).
+static KEPT: Mutex<Option<(Codex, Stamp)>> = Mutex::new(None);
 
-fn kept() -> std::sync::MutexGuard<'static, Option<Codex>> {
+fn kept() -> std::sync::MutexGuard<'static, Option<(Codex, Stamp)>> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `_file_stamp(path)`: (size, write time in ns), or None when nothing stands there.
+type Stamp = Option<(u64, u128)>;
+
+fn file_stamp(path: &str) -> Stamp {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((meta.len(), modified))
+}
+
+/// `os.path.normcase`.
+fn normcase(path: &str) -> String {
+    path.replace('/', "\\").to_lowercase()
 }
 
 /// `data/<file>` beside the package of the copy at `project_root` (`compat/files.BUNDLED`, `compat/reported.BUNDLED`).
@@ -94,8 +114,31 @@ pub fn backend(
     state_dir: &Path,
     codex_exe: Option<&str>,
     codex_home: &str,
+    plug: &car_policy::plug::Guarded,
 ) -> (Result<Found, Refusal>, Vec<String>) {
     let mut logged = Vec::new();
+    let found = discover(
+        project_root,
+        state_dir,
+        codex_exe,
+        codex_home,
+        plug,
+        false,
+        &mut logged,
+    );
+    (found, logged)
+}
+
+/// `App.backend()` with `ask_app=bool(self._elsewhere_seen)`: the lines it logs pushed onto `logged`.
+fn discover(
+    project_root: &str,
+    state_dir: &Path,
+    codex_exe: Option<&str>,
+    codex_home: &str,
+    plug: &car_policy::plug::Guarded,
+    ask_app: bool,
+    logged: &mut Vec<String>,
+) -> Result<Found, Refusal> {
     let system: Arc<dyn System> = Arc::new(car_codex::system::Platform::new());
     let version = product_version(project_root);
     let compatible = |path: &str| -> Result<(), String> {
@@ -113,7 +156,7 @@ pub fn backend(
         codex_exe,
         &compatible,
         Some(&running),
-        false,
+        ask_app,
         true,
         &env,
         &config,
@@ -121,10 +164,10 @@ pub fn backend(
     let exe = match chosen {
         Ok(exe) => exe,
         Err(car_config::codex::DiscoverError::Config(error)) => {
-            return (Err(refusal("ConfigError", error.0)), logged);
+            return Err(refusal("ConfigError", error.0));
         }
         Err(car_config::codex::DiscoverError::Check(message)) => {
-            return (Err(refusal("AdapterError", message)), logged);
+            return Err(refusal("AdapterError", message));
         }
     };
     if asked.get() {
@@ -134,7 +177,7 @@ pub fn backend(
     found.named_engine = codex_exe.is_some_and(|named| !named.is_empty())
         || env(car_config::paths::ENV_CODEX_EXE).is_some_and(|named| !named.is_empty());
     if let Err(error) = found.compatible() {
-        return (Err(refusal(error.class(), error.message())), logged);
+        return Err(refusal(error.class(), error.message()));
     }
     let engine_version = found
         .engine_version
@@ -149,8 +192,186 @@ pub fn backend(
         codex_exe: found.codex_exe.clone(),
         engine_version,
     };
-    *kept() = Some(found);
-    (Ok(answer), logged)
+    // v0.6.11: the edition's plug is told the Codex found here; NULL is told nothing.
+    plug.codex(&found.codex_exe, &found.codex_home);
+    let stamp = file_stamp(&found.codex_exe);
+    *kept() = Some((found, stamp));
+    Ok(answer)
+}
+
+/// What `_app_paired(app, backend)` answers (`commands/status.py`): the app's identity as the pairing found it (None
+/// where none), the backend whose look that was, and that backend's `app_look` ("matched", "unmatched", "closed", or
+/// None where the look was never taken).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pairing {
+    pub identity: Option<Value>,
+    pub looked: Found,
+    pub app_look: Option<&'static str>,
+}
+
+/// The three things `_app_paired` asks, each stood in for by a test.
+pub trait PairingSteps {
+    /// `backend.app_identity()` of the backend kept now: (identity, the backend, its `app_look`).
+    fn identity(&mut self) -> (Option<Value>, Found, Option<&'static str>);
+    /// `app.engine_moved()`.
+    fn moved(&mut self) -> bool;
+    /// `app.backend()` again: Err where it raised ConfigError or AdapterError.
+    fn again(&mut self) -> Result<(), Refusal>;
+}
+
+/// `_app_paired(app, backend)` (v0.6.24 final): the pairing of the backend found; where the app runs no server of it
+/// and the engine moved (the file replaced, or the app serving from another official engine), the same look again on
+/// the engine discovery finds now.
+pub fn pairing_of(steps: &mut dyn PairingSteps) -> Pairing {
+    let (identity, looked, app_look) = steps.identity();
+    let identity = identity.filter(car_machine::pyval::truthy);
+    if identity.is_some() || !steps.moved() {
+        return Pairing {
+            identity,
+            looked,
+            app_look,
+        };
+    }
+    if steps.again().is_err() {
+        return Pairing {
+            identity: None,
+            looked,
+            app_look,
+        };
+    }
+    let (identity, looked, app_look) = steps.identity();
+    Pairing {
+        identity: identity.filter(car_machine::pyval::truthy),
+        looked,
+        app_look,
+    }
+}
+
+/// A command's App as `_app_paired` asks it: the backend [`backend`] kept, and discovery again.
+struct CommandApp<'a> {
+    project_root: &'a str,
+    state_dir: &'a Path,
+    codex_exe: Option<&'a str>,
+    codex_home: &'a str,
+    plug: &'a car_policy::plug::Guarded,
+    /// The backend asked first (`backend`), answered where none is kept.
+    given: Found,
+    /// `bool(self._elsewhere_seen)`: a fresh App has seen none until `engine_moved` sees one.
+    elsewhere_seen: bool,
+    logged: Vec<String>,
+}
+
+impl CommandApp<'_> {
+    /// The named engine, never second-guessed: the override or `CODEX_AUTO_RESUME_CODEX_EXE`.
+    fn named(&self) -> bool {
+        self.codex_exe.is_some_and(|named| !named.is_empty())
+            || std::env::var(car_config::paths::ENV_CODEX_EXE).is_ok_and(|found| !found.is_empty())
+    }
+
+    /// `_served_elsewhere()`: the official engines the app main ran instead, each with its file's stamp.
+    fn served_elsewhere(
+        &self,
+        backend: &Codex,
+    ) -> std::collections::BTreeSet<(String, (u64, u128))> {
+        let mut served = backend.served_elsewhere.clone();
+        if served.is_empty() {
+            served = self.plug.served_elsewhere();
+        }
+        if served.is_empty() || self.named() {
+            return std::collections::BTreeSet::new();
+        }
+        let mut stamps: std::collections::BTreeMap<String, Stamp> =
+            std::collections::BTreeMap::new();
+        for path in served {
+            if car_codex::pairing::official_engine(backend.system.as_ref(), &path).0 {
+                stamps.insert(normcase(&path), file_stamp(&path));
+            }
+        }
+        stamps
+            .into_iter()
+            .filter_map(|(key, stamp)| stamp.map(|stamp| (key, stamp)))
+            .collect()
+    }
+}
+
+impl PairingSteps for CommandApp<'_> {
+    fn identity(&mut self) -> (Option<Value>, Found, Option<&'static str>) {
+        let mut held = kept();
+        let Some((backend, _)) = held.as_mut() else {
+            return (None, self.given.clone(), None);
+        };
+        // `app_identity` answers None for what it catches; anything else it raised ends the reference's command, and
+        // reads here as no identity.
+        let identity = backend.app_identity().ok().flatten();
+        let looked = Found {
+            codex_exe: backend.codex_exe.clone(),
+            engine_version: backend
+                .engine_version
+                .clone()
+                .unwrap_or_else(|| "None".to_owned()),
+        };
+        (identity, looked, backend.app_look)
+    }
+
+    fn moved(&mut self) -> bool {
+        let mut held = kept();
+        let line = {
+            let Some((backend, stamp)) = held.as_ref() else {
+                return false;
+            };
+            if file_stamp(&backend.codex_exe) != *stamp {
+                "the Codex engine found earlier is gone or was replaced; looking for it again"
+            } else if self.served_elsewhere(backend).is_empty() {
+                return false;
+            } else {
+                // A fresh App has seen nothing yet, so any change is new: at once.
+                self.elsewhere_seen = true;
+                "the ChatGPT app runs its Codex server from another official Codex engine than the one found earlier; looking for it again"
+            }
+        };
+        self.logged.push(line.to_owned());
+        *held = None;
+        true
+    }
+
+    fn again(&mut self) -> Result<(), Refusal> {
+        let mut logged = Vec::new();
+        let found = discover(
+            self.project_root,
+            self.state_dir,
+            self.codex_exe,
+            self.codex_home,
+            self.plug,
+            self.elsewhere_seen,
+            &mut logged,
+        );
+        self.logged.extend(logged);
+        found.map(|_| ())
+    }
+}
+
+/// `_app_paired(app, backend)` of the App a command builds, over the backend [`backend`] kept: the pairing, with the
+/// lines the App logged meanwhile (`engine_moved`'s, and a second `App.backend()`'s), in order.
+pub fn app_paired(
+    project_root: &str,
+    state_dir: &Path,
+    codex_exe: Option<&str>,
+    codex_home: &str,
+    plug: &car_policy::plug::Guarded,
+    backend: &Found,
+) -> (Pairing, Vec<String>) {
+    let mut app = CommandApp {
+        project_root,
+        state_dir,
+        codex_exe,
+        codex_home,
+        plug,
+        given: backend.clone(),
+        elsewhere_seen: false,
+        logged: Vec::new(),
+    };
+    let pairing = pairing_of(&mut app);
+    (pairing, app.logged)
 }
 
 fn refusal(class: &str, message: impl Into<String>) -> Refusal {
@@ -171,6 +392,7 @@ pub fn doctor_live_view(
     let mut held = kept();
     let backend = held
         .as_mut()
+        .map(|(found, _)| found)
         .filter(|found| found.codex_exe == codex_exe)
         .ok_or_else(|| "AttributeError".to_owned())?;
     let system = Arc::clone(&backend.system);
@@ -236,4 +458,121 @@ pub fn run(
     );
     let mut state = crate::watchloop::Loop::new();
     crate::watchloop::run(&mut app, &mut state, once, poll)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(exe: &str) -> Found {
+        Found {
+            codex_exe: exe.to_owned(),
+            engine_version: "0.155.0".to_owned(),
+        }
+    }
+
+    fn identity() -> Value {
+        let mut server = car_machine::json::Map::new();
+        server.insert("pid".into(), Value::from(20));
+        let mut found = car_machine::json::Map::new();
+        found.insert("pid".into(), Value::from(10));
+        found.insert("server".into(), Value::Object(server));
+        Value::Object(found)
+    }
+
+    /// `_app_paired`'s three questions, answered from a script; what was asked, in order.
+    struct Script {
+        looks: Vec<(Option<Value>, Found, Option<&'static str>)>,
+        moved: bool,
+        again: Result<(), Refusal>,
+        asked: Vec<&'static str>,
+    }
+
+    impl PairingSteps for Script {
+        fn identity(&mut self) -> (Option<Value>, Found, Option<&'static str>) {
+            self.asked.push("identity");
+            self.looks.remove(0)
+        }
+        fn moved(&mut self) -> bool {
+            self.asked.push("moved");
+            self.moved
+        }
+        fn again(&mut self) -> Result<(), Refusal> {
+            self.asked.push("again");
+            self.again.clone()
+        }
+    }
+
+    fn script(looks: Vec<(Option<Value>, Found, Option<&'static str>)>, moved: bool) -> Script {
+        Script {
+            looks,
+            moved,
+            again: Ok(()),
+            asked: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_paired_app_is_answered_at_once_and_the_engine_never_asked_again() {
+        let mut steps = script(vec![(Some(identity()), found("A"), Some("matched"))], true);
+        let paired = pairing_of(&mut steps);
+        assert_eq!(paired.identity, Some(identity()));
+        assert_eq!(paired.looked, found("A"));
+        assert_eq!(steps.asked, ["identity"]);
+    }
+
+    #[test]
+    fn an_unmatched_app_with_the_engine_where_it_was_is_the_first_look() {
+        for look in [Some("unmatched"), Some("closed"), None] {
+            let mut steps = script(vec![(None, found("A"), look)], false);
+            let paired = pairing_of(&mut steps);
+            assert_eq!((paired.identity, paired.app_look), (None, look));
+            assert_eq!(steps.asked, ["identity", "moved"]);
+        }
+        // An empty identity is no identity (`if identity`).
+        let empty = Value::Object(car_machine::json::Map::new());
+        let mut steps = script(vec![(Some(empty), found("A"), Some("matched"))], false);
+        assert_eq!(pairing_of(&mut steps).identity, None);
+        assert_eq!(steps.asked, ["identity", "moved"]);
+    }
+
+    #[test]
+    fn a_moved_engine_is_looked_for_again_and_paired_with_the_one_found_now() {
+        let mut steps = script(
+            vec![
+                (None, found("A"), Some("unmatched")),
+                (Some(identity()), found("B"), Some("matched")),
+            ],
+            true,
+        );
+        let paired = pairing_of(&mut steps);
+        assert_eq!(paired.identity, Some(identity()));
+        assert_eq!(paired.looked, found("B"));
+        assert_eq!(paired.app_look, Some("matched"));
+        assert_eq!(steps.asked, ["identity", "moved", "again", "identity"]);
+        // The second look's own answer, whatever it is.
+        let mut steps = script(
+            vec![
+                (None, found("A"), Some("unmatched")),
+                (None, found("B"), Some("closed")),
+            ],
+            true,
+        );
+        let paired = pairing_of(&mut steps);
+        assert_eq!(
+            (paired.looked, paired.app_look),
+            (found("B"), Some("closed"))
+        );
+    }
+
+    #[test]
+    fn discovery_failing_again_answers_the_first_backend_unpaired() {
+        let mut steps = script(vec![(None, found("A"), Some("unmatched"))], true);
+        steps.again = Err(refusal("AdapterError", "codex_binary_unavailable"));
+        let paired = pairing_of(&mut steps);
+        assert_eq!(paired.identity, None);
+        assert_eq!(paired.looked, found("A"));
+        assert_eq!(paired.app_look, Some("unmatched"));
+        assert_eq!(steps.asked, ["identity", "moved", "again"]);
+    }
 }

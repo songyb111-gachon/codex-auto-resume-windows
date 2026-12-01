@@ -1149,7 +1149,10 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
                 backend.engine_version,
                 engine_words(word.as_deref()).0
             ));
-            let paired = machine.outside.app_paired(&backend);
+            let paired = machine.outside.app_paired(&app, &backend);
+            for line in machine.outside.backend_logged() {
+                app.info(io, &line);
+            }
             let elsewhere =
                 if paired.identity.is_some() && paired.looked.codex_exe != backend.codex_exe {
                     format!("; {ELSEWHERE_SHORT}")
@@ -1312,7 +1315,10 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
         ));
         progress(machine, io, "check", 3, DOCTOR_CHECKS);
         io.say(&format!("codex home       : {}", app.codex_home));
-        let paired = outside.app_paired(backend);
+        let paired = outside.app_paired(&app, backend);
+        for line in outside.backend_logged() {
+            app.info(io, &line);
+        }
         match paired.identity {
             Some((pid, server)) => {
                 io.say(&format!(

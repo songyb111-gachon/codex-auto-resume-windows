@@ -206,7 +206,7 @@ impl Outside for WorldOutside {
             .ok()
             .and_then(|value| text(&value))
     }
-    fn app_paired(&self, backend: &Backend) -> Paired {
+    fn app_paired(&self, _app: &App, backend: &Backend) -> Paired {
         self.acts
             .call("app_paired", vec![Value::from(backend.codex_exe.as_str())]);
         let found = self.get("app_paired");

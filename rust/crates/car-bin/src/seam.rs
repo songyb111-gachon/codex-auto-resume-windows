@@ -147,8 +147,9 @@ pub trait Outside: Send + Sync {
         let _ = (app, version);
         None
     }
-    /// `_app_paired(app, backend)`.
-    fn app_paired(&self, backend: &Backend) -> Paired {
+    /// `_app_paired(app, backend)`: the lines the App logged meanwhile are [`Outside::backend_logged`]'s after it.
+    fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        let _ = app;
         Paired {
             identity: None,
             looked: backend.clone(),
@@ -220,7 +221,7 @@ impl Drop for Held {
 /// The real machine: car-platform's registrations over `HKCU`; the engine found, checked and asked as the reference's
 /// command line does (car-watcher `cliengine`, seat coreport), the watcher run in this process, and the cancel's
 /// notice raised as Windows' toast. The pairing, the Restart Manager, the history, the Dashboard and the power stop are
-/// still the trait's defaults (GROUNDWORK "Seat coreport").
+/// still the trait's defaults (GROUNDWORK "Seat coreport"); seat coreport2 hands each of them in, one by one.
 pub struct SystemOutside;
 
 /// The lines the last `backend()` of this process logged, until the caller takes them.
@@ -338,6 +339,7 @@ impl Outside for SystemOutside {
             &app.state_dir(),
             app.codex_exe_override.as_deref(),
             &app.codex_home,
+            &app.machine.plugs.get(&app.paths),
         );
         *LOGGED
             .lock()
@@ -348,6 +350,46 @@ impl Outside for SystemOutside {
                 engine_version: found.engine_version,
             })
             .map_err(raised)
+    }
+    fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        let (pairing, logged) = car_watcher::cliengine::app_paired(
+            &app.machine.project_root,
+            &app.state_dir(),
+            app.codex_exe_override.as_deref(),
+            &app.codex_home,
+            &app.machine.plugs.get(&app.paths),
+            &car_watcher::cliengine::Found {
+                codex_exe: backend.codex_exe.clone(),
+                engine_version: backend.engine_version.clone(),
+            },
+        );
+        LOGGED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .extend(logged);
+        // `identity["pid"]`, `identity["server"]["pid"]` (`%d`).
+        let pid = |value: Option<&Value>| match value {
+            Some(Value::Int(number)) => number.as_i64(),
+            _ => None,
+        };
+        let identity = pairing.identity.as_ref().and_then(|found| {
+            let Value::Object(map) = found else {
+                return None;
+            };
+            let server = match map.get("server") {
+                Some(Value::Object(server)) => pid(server.get("pid")),
+                _ => None,
+            };
+            Some((pid(map.get("pid"))?, server?))
+        });
+        Paired {
+            identity,
+            looked: Backend {
+                codex_exe: pairing.looked.codex_exe,
+                engine_version: pairing.looked.engine_version,
+            },
+            app_look: pairing.app_look.unwrap_or("None").to_owned(),
+        }
     }
     fn backend_logged(&self) -> Vec<String> {
         std::mem::take(
