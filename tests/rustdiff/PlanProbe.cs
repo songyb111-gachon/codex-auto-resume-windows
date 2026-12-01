@@ -437,6 +437,20 @@ namespace CodexAutoResume
                     answer = new Dictionary<string, object> { { "pixels", Levels(made) }, { "kept", kept } };
                     return true;
                 }
+                case "scene_frame":
+                {
+                    // seat ui4: a day's scene at a moment as gui/SurfaceDays.cs SceneFrame gives it, each shape as
+                    // brand.scene_frame's (kind, numbers, colour, opacity) - the twin of test_gui_v0623_days' flat disc
+                    var shapes = new List<object>();
+                    foreach (DayShape shape in SurfaceDays.SceneFrame((string)call["look"], (double)call["ms"]))
+                    {
+                        var numbers = new List<object>();
+                        foreach (double number in shape.Numbers) numbers.Add(number);
+                        shapes.Add(new List<object> { shape.Kind, numbers, shape.Colour, shape.Opacity });
+                    }
+                    answer = shapes;
+                    return true;
+                }
                 case "constant":
                 {
                     // The host's own value of a constant a picture's plan is held to (the twins of
@@ -444,6 +458,7 @@ namespace CodexAutoResume
                     string name = (string)call["name"];
                     if (name == "glide_frame_ms") answer = (double)PopupMotion.GlideFrameMs;
                     else if (name == "tip_gap") answer = (double)TipPlan.TipGap;
+                    else if (name == "frame_ms") answer = (double)PopupWindow.FrameMs;      // seat ui3: the popup's frame timer
                     else throw new KeyNotFoundException(name);
                     return true;
                 }

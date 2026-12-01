@@ -31,6 +31,9 @@ Python patches the Rust core cannot see, so where they would reach this PC the s
 refusal handed to tests/no_real_toast.py, which fails the test as it does on the Python lane), the Desktop's IPC
 refused, and scratch folders for the Codex home, the product's home, the roaming AppData and the Desktop, wherever
 the test has not named its own.
+Seat ui5: `codex_auto_resume.app` passes the same finder, and as it loads its `App` becomes appproxy.py's: the reference's
+class with the settings' adoption, the engine's gate, the announce and the card inbox asked of car-watcher's own App
+(CODEX_AR_APPPROXY=0 leaves it the reference's).
 
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
@@ -62,6 +65,8 @@ PLAN = ("codex_auto_resume.ui.tray.motion", "codex_auto_resume.ui.popup.motion",
         "codex_auto_resume.ui.popup.elevation", "codex_auto_resume.ui.popup.layout", "codex_auto_resume.ui.popup.renderer", "codex_auto_resume.notice_card",
         "codex_auto_resume.ui.popup.fonts", "codex_auto_resume.ui.popup.theme", "codex_auto_resume.ui.popup.layers", "codex_auto_resume.ui.popup.gdiplus", "codex_auto_resume.ui.tray.tipcard",
         "codex_auto_resume.ui.popup.menuwindow", "codex_auto_resume.ui.tray.tipplan", "codex_auto_resume.ui.popup.menuplan")
+# Seat ui5: the watcher's App of the front module, as car-watcher's own App decides it (appproxy.py, loaded by path).
+APP = "codex_auto_resume.app"
 STDIN_ARGUMENT = "-"
 NO_WINDOW = 0x08000000                  # subprocess.CREATE_NO_WINDOW, without importing subprocess here
 # The lane's own process start (seat corefix), taken as subprocess loads - before any test can patch it - as
@@ -311,6 +316,9 @@ def patch(module) -> None:
     if module.__name__ == ENGINE:
         engine_proxy().install(module)
         return
+    if module.__name__ == APP:
+        _by_path("rustdiff_appproxy", "appproxy.py").install(module)
+        return
     entry = ENTRY_POINTS[module.__name__]
     current = getattr(module, "main", None)
     if current is not None and not getattr(current, "rust_core", None):
@@ -343,7 +351,7 @@ class Finder(importlib.abc.MetaPathFinder):
     _asking: set = set()
 
     def find_spec(self, name, path, target=None):
-        if (name not in ENTRY_POINTS and name != ENGINE and name not in SURFACE and name not in PLAN
+        if (name not in ENTRY_POINTS and name not in (ENGINE, APP) and name not in SURFACE and name not in PLAN
                 and not advanced(name) and not (name == "subprocess" and _LANE["popen"] is None)):
             return None
         if name in Finder._asking:
@@ -371,7 +379,7 @@ def install() -> bool:
         _LANE["popen"] = sys.modules["subprocess"].Popen
     if not any(isinstance(finder, Finder) for finder in sys.meta_path):
         sys.meta_path.insert(0, Finder())
-    for name in (*ENTRY_POINTS, ENGINE, *SURFACE, *PLAN):
+    for name in (*ENTRY_POINTS, ENGINE, APP, *SURFACE, *PLAN):
         if name in sys.modules:
             patch(sys.modules[name])
     for name in [loaded for loaded in sys.modules if advanced(loaded)]:

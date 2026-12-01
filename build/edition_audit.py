@@ -81,7 +81,13 @@ REPOSITORY_TREE = "payload/app/advanced/"
 WINDOW = "payload/" + make_release.GUI_EXE
 MANIFEST = "payload/app/.codex-plugin/plugin.json"
 # Our own executables, which (d) reads. The runtime's are python.org's, and not ours to judge.
-EXECUTABLES = (WINDOW, "payload/app/mcp/" + make_release.MCP_EXE)
+LAUNCHER = "payload/app/mcp/" + make_release.MCP_EXE
+EXECUTABLES = (WINDOW, LAUNCHER)
+# v0.6.27 (D18): the MCP launcher is car-bin's, built by cargo and linked with Rust's standard library, whose own
+# messages carry plain lowercase words ("capacity overflow", "operation interrupted", "address in use"); (d) leaves
+# those literals of the advanced window out of it (`plain_word`), as build/rust_edition_audit.py does for every Rust
+# binary of the Rust payload. The C# window is read for every literal as before.
+RUST_BUILT_EXECUTABLES = (LAUNCHER,)
 # The edition machinery: the lines of the standard archive that have to spell an advanced name
 # to tell one edition's installation from the other's. Keyed by the entry and the name, so an
 # allowance for one is no allowance for another; tests/test_edition_audit.py holds this to the
@@ -420,9 +426,17 @@ def _holds(data: bytes, name: str, word: bool) -> bool:
     return False
 
 
+def plain_word(literal: str) -> bool:
+    """One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard
+    library's own messages ("capacity overflow"), as every program has `create` and `records` - the words
+    one_word leaves out of (c) for that reason. The advanced window's other literals are still looked for."""
+    return literal.isascii() and literal.isalpha() and literal.islower()
+
+
 def check_executables(standard: dict, advanced: Inventory) -> list:
     """(d) Our executables in the standard archive hold no name and no literal of the advanced
-    window: not as metadata (UTF-8) and not as a string or a resource (UTF-16)."""
+    window: not as metadata (UTF-8) and not as a string or a resource (UTF-16); in the Rust-built launcher, no
+    literal but the plain words Rust's standard library spells (`plain_word`)."""
     found = []
     for entry in EXECUTABLES:
         data = standard.get(entry)
@@ -435,6 +449,8 @@ def check_executables(standard: dict, advanced: Inventory) -> list:
             if _holds(data, name, word=name not in (PACKAGE, SKILL, SENTINEL)):
                 found.append("(d) %s holds %s" % (entry, name))
         for literal in sorted(advanced.literals):
+            if entry in RUST_BUILT_EXECUTABLES and plain_word(literal):
+                continue
             if _holds(data, literal, word=False):
                 found.append("(d) %s holds the literal %r" % (entry, literal))
     return found

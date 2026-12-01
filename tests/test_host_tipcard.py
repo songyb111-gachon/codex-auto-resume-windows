@@ -9,9 +9,9 @@ Twins of tests/test_tray_tipcard.py AccessibleTests and two of CardStateTests:
   HostTip, the host's TipCard (`tip_steps`, its window a message-only window of the probe's, never shown) handed every
   step the test makes and asked what the test reads.
 
-Not here, and why: CardStateTests' hide at once and the backstop's hide count the card's ShowWindow(SW_HIDE) calls, which
-the host's TipCard makes of user32 directly (not through SurfaceScreen), so nothing records them; they wait for that seam
-(gui/, seat S6.3d). DrawTests and PlaceTests are the drawing's (seat S6.4f).
+CardStateTests' hide at once and the backstop's hide count the card's ShowWindow(SW_HIDE) calls: since S6.3e the host's
+TipCard makes them through SurfaceScreen, and since seat ui3 tip_steps records them (SurfaceScreen.Probe) and HostTip makes
+each of the test's own user32, so all four run here. DrawTests and PlaceTests are the drawing's (seat S6.4f).
 """
 from __future__ import annotations
 
@@ -57,9 +57,13 @@ class CardStateOnHostTests(original.CardStateTests):
     def test_a_suspend_or_a_resume_hides_it(self):
         super().test_a_suspend_or_a_resume_hides_it()
 
-    # these count the card's ShowWindow(SW_HIDE), which the host's TipCard makes unrecorded (see the module's head)
-    test_a_hide_at_once_ends_a_fade_out_on_its_way = None
-    test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere = None
+    # seat ui3: these count the card's ShowWindow(SW_HIDE) - the host's, recorded through SurfaceScreen and made of the
+    # test's own user32 by HostTip (see the module's head)
+    def test_a_hide_at_once_ends_a_fade_out_on_its_way(self):
+        super().test_a_hide_at_once_ends_a_fade_out_on_its_way()
+
+    def test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere(self):
+        super().test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere()
 
 
 if __name__ == "__main__":

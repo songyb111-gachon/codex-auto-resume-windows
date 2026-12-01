@@ -551,7 +551,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "17 of 31 UI tests run on the host (17 routed, 0 twinned, 0 no_twin; S6.4f3 added 7); 14 are still on the Python UI",
+   "why": "19 of 31 UI tests run on the host (18 routed, 1 twinned, 0 no_twin; S6.4f3 added 7; seat ui4 added 2); 12 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "PopupSceneTests.test_a_language_whose_words_leave_too_little_room_shows_no_scene",
@@ -570,13 +570,18 @@
     "PopupSceneTests.test_every_scene_draws",
     "PopupSceneTests.test_mirrored_the_scene_stands_at_the_other_side",
     "PopupSceneTests.test_the_day_is_the_header_past_the_words_and_touches_nothing_below",
-    "PopupSceneTests.test_the_main_piece_is_whole_in_its_room"
+    "PopupSceneTests.test_the_main_piece_is_whole_in_its_room",
+    "IconTests.test_an_ordinary_icon_is_the_icon_it_always_was"
    ],
-   "twins": {},
+   "twins": {
+    "PopupSceneTests.test_no_light_is_a_flat_disc": "test_host_days_scene.py::PopupSceneOnHostTests.test_no_light_is_a_flat_disc"
+   },
    "no_twin": {},
    "port": [
-    "tests/rustdiff/planproxy.py"
-   ]
+    "tests/rustdiff/planproxy.py",
+    "tests/test_host_days_scene.py"
+   ],
+   "note": "Seat ui4: the ordinary icon killed by `flicker` (a raster not the same from one making to the next), the flat disc twinned over SurfaceDays.SceneFrame (PlanProbe `scene_frame`, `scenelit`)."
   },
   "test_gui_v0623_surfaces.py": {
    "holds": "v0.6.23: the special days on the other surfaces (by the owner's word). Nothing here reads today's date.",
@@ -854,13 +859,22 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "0 of 3 UI tests run on the host (none); 3 are still on the Python UI (1 drawn, 2 window)",
-   "needs": "the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON",
-   "host_tests": [],
-   "twins": {},
+   "status": "host",
+   "why": "",
+   "needs": "",
+   "host_tests": [
+    "PopupDrawnTests.test_the_glide_is_the_product_s_amount_at_each_frame_and_ends_where_the_answer_put_the_switch"
+   ],
+   "twins": {
+    "PopupPlanTests.test_a_press_waits_then_the_answer_glides_the_switch_for_brand_s_transition_time": "test_host_tray_story.py::MotionPopupPlanOnHostTests.test_a_press_waits_then_the_answer_glides_the_switch_for_brand_s_transition_time",
+    "PopupPlanTests.test_a_frame_is_held_for_the_popup_s_own_timer_and_the_pointer_s_own_while_it_moves_or_clicks": "test_host_tray_story.py::MotionPopupPlanOnHostTests.test_a_frame_is_held_for_the_popup_s_own_timer_and_the_pointer_s_own_while_it_moves_or_clicks"
+   },
    "no_twin": {},
-   "port": []
+   "port": [
+    "tests/rustdiff/planproxy.py",
+    "tests/test_host_tray_story.py"
+   ],
+   "note": "ui3: PopupDrawnTests' glide is PopupMotion's (fails glide); PopupPlanTests' two timer tests hold the committed plans to the host's FrameMs and GlideFrameMs (PlanProbe constant; fail constant or constantdown)"
   },
   "test_motion_tray_story.py": {
    "holds": "The tray popup's motion picture shows where to click (v0.6.24, the owner's option A of 2026-11-17).",
@@ -1192,10 +1206,13 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "19 of 21 UI tests are held by a twin (tests/test_host_popup_access.py); 2 are still on the Python UI: TextSizeTests.test_everything_sits_inside_the_card_at_every_text_size_in_every_language and test_the_notification_card_is_whole_at_every_text_size lay out plans (popup.layout, notice_card.layout): the drawing, seat S6.4f's plan proxy",
-   "needs": "the drawing's two: the plan proxy's layout.layout and notice_card.layout through the render mode (seat S6.4f, tests/rustdiff/planproxy.py), then both in host_tests",
-   "host_tests": [],
+   "status": "host",
+   "why": "",
+   "needs": "",
+   "host_tests": [
+    "TextSizeTests.test_everything_sits_inside_the_card_at_every_text_size_in_every_language",
+    "TextSizeTests.test_the_notification_card_is_whole_at_every_text_size"
+   ],
    "twins": {
     "AccessibleItemsTests.test_every_child_is_named_in_every_language": "test_host_popup_access.py::AccessibleItemsOnHostTests.test_every_child_is_named_in_every_language",
     "AccessibleItemsTests.test_the_children_are_what_is_drawn_in_the_order_it_is_drawn": "test_host_popup_access.py::AccessibleItemsOnHostTests.test_the_children_are_what_is_drawn_in_the_order_it_is_drawn",
@@ -1221,8 +1238,10 @@
    "port": [
     "tests/test_host_popup_access.py",
     "tests/rustdiff/HostProbe.cs",
-    "tests/rustdiff/hostpopup.py"
-   ]
+    "tests/rustdiff/hostpopup.py",
+    "tests/rustdiff/planproxy.py"
+   ],
+   "note": "ui3: TextSizeTests' two lay out through the plan proxy (layout_kept: PopupLayout and CardPlan over the test's measure); fail drop and spill/textshort"
   },
   "test_popup_card_still.py": {
    "holds": "v0.6.24 (O14 amended by the owner, 2026-11-15): the popup is its card - drawn alone, and its still.",
@@ -1245,21 +1264,33 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "3 of 14 UI tests run on the host (ShadowLayerTests 2 on the shim through the plan proxy, RecipeTests 1 twinned); 11 are still on the Python UI: AloneTests 6 and StillTests 5 (the card drawn alone and its still: of S6.4f2's AloneTests that pass on the plan proxy, 3 fail a mutation rule and 2 fail none)",
-   "needs": "AloneTests and StillTests: the render serve (gui/SurfaceRenderServe.cs open_renderer, layout, draw, draw_halo, pixels, card_still) behind a proxy for popup.Renderer and layers.card_still, seat S6.4f",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "ShadowLayerTests.test_nothing_of_the_shadow_lies_under_the_card",
-    "ShadowLayerTests.test_one_image_a_shadow_whatever_sizes_the_card_has_had"
+    "ShadowLayerTests.test_one_image_a_shadow_whatever_sizes_the_card_has_had",
+    "AloneTests.test_a_frame_of_the_light_keeps_the_card_whole",
+    "AloneTests.test_inside_the_card_every_pixel_is_whole_the_words_too",
+    "AloneTests.test_its_corners_are_cut_by_the_shared_path_and_antialiased",
+    "AloneTests.test_not_alone_it_is_drawn_as_before_with_its_ground",
+    "AloneTests.test_premultiplied_no_channel_above_its_alpha",
+    "AloneTests.test_round_the_card_there_is_nothing_no_grey_ground_and_no_lift",
+    "StillTests.test_its_shadow_only_ever_darkens_a_dark_taskbar_as_a_light_desktop",
+    "StillTests.test_light_and_dark_stills_are_the_same_size",
+    "StillTests.test_no_shadow_floats_in_high_contrast_or_a_design_without_depth",
+    "StillTests.test_the_still_is_the_card_and_its_shadow_on_nothing",
+    "StillTests.test_the_still_s_card_is_the_drawn_card_pixel_for_pixel"
    ],
    "twins": {
     "RecipeTests.test_the_popup_floats_the_notification_card_s_shadows": "test_host_popup_card_still.py::RecipeOnHostTests.test_the_popup_floats_the_notification_card_s_shadows"
    },
    "no_twin": {},
    "port": [
-    "tests/test_host_popup_card_still.py"
+    "tests/test_host_popup_card_still.py",
+    "tests/rustdiff/planproxy.py"
    ],
-   "note": "ShadowLayerTests' two run on the shim through the plan proxy (S6.4f3: the host's CardLayers.Shade); test_host_popup_card_still.py's ShadowLayerOnHostTests hold the same two rules on the probe (S6.4d4)"
+   "note": "ShadowLayerTests' two run on the shim through the plan proxy (S6.4f3: the host's CardLayers.Shade); test_host_popup_card_still.py's ShadowLayerOnHostTests hold the same two rules on the probe (S6.4d4) ui3: AloneTests and StillTests draw with a test's own popup.Renderer() (HostRenderer) and layers.card_still (SurfaceLayers.CardStill); each fails one of alpha, holes, ink, stillink, stillsize, halohole"
   },
   "test_popup_card_window.py": {
    "holds": "v0.6.24 (O14 amended by the owner, 2026-11-15): the popup's window IS its card.",
@@ -1359,10 +1390,16 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "6 of 11 UI tests are held by a twin (WindowTests, on the host's real popup windows); 5 are still on the Python UI: ArithmeticTests 3 and FaceDrawnTests 2 (motion's arithmetic and the faces drawn: the drawing, seat S6.4f's route)",
-   "needs": "ArithmeticTests: PopupMotion's Opening, Closing and FaceLength asked of the render serve; FaceDrawnTests: the render serve's draw with faces and its pixels (seat S6.4f)",
-   "host_tests": [],
+   "status": "host",
+   "why": "",
+   "needs": "",
+   "host_tests": [
+    "ArithmeticTests.test_a_fade_out_takes_brand_s_press_time_from_where_it_was",
+    "ArithmeticTests.test_a_press_and_its_release_take_the_press_time_and_the_rest_the_transition",
+    "ArithmeticTests.test_an_opening_fades_in_and_rises_on_brand_s_curve_over_its_transition",
+    "FaceDrawnTests.test_a_face_part_way_is_between_the_colours_it_left_and_its_state_s",
+    "FaceDrawnTests.test_without_faces_a_button_is_drawn_as_it_always_was"
+   ],
    "twins": {
     "WindowTests.test_it_fades_in_and_rises_frame_by_frame_and_ends_an_ordinary_window": "test_host_popup_opening_motion.py::WindowOnHostTests.test_it_fades_in_and_rises_frame_by_frame_and_ends_an_ordinary_window",
     "WindowTests.test_held_or_reduced_it_is_simply_there": "test_host_popup_opening_motion.py::WindowOnHostTests.test_held_or_reduced_it_is_simply_there",
@@ -1374,8 +1411,10 @@
    "no_twin": {},
    "port": [
     "tests/test_host_popup_opening_motion.py",
-    "tests/rustdiff/hostcardwindow.py"
-   ]
+    "tests/rustdiff/hostcardwindow.py",
+    "tests/rustdiff/planproxy.py"
+   ],
+   "note": "ui3: ArithmeticTests through PopupMotion (opening, closing, face_amount, face_length), FaceDrawnTests drawn by HostRenderer; each fails open or pixels"
   },
   "test_popup_row_menu_drawn.py": {
    "holds": "The popup's row menus, drawn by the code that draws the icon's menu (v0.6.20).",
@@ -1399,9 +1438,9 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "23 of 27 UI tests run on the host or are held by a twin (6 routed by seat ui2: PlacementTests 5 and RightToLeftSubmenuTests' mirrored layout, menuplan's MenuPlan on the host; 17 twins); 4 are still on the Python UI: ParityTests.test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs and FallbackTests' three openings of Windows' own menu (S6.3e made PopupWindow.ContextMenu's menu calls SurfaceScreen seams; HostProbe's popup_steps still stops at WindowsMenuReached)",
-   "needs": "HostProbe.cs popup_steps: drop the WindowsMenuReached stop, let ContextMenu run under SurfaceScreen.Probe with MenuChoice answering the test's choice, and HostPopup hand the recorded CreatePopupMenu/AppendMenuW/TrackPopupMenu/DestroyMenu lines to the test's patched user32 (tests/test_host_seams.py's row-menu shapes are the model)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "PlacementTests.test_it_opens_to_the_right_of_the_card_its_first_item_level_with_the_parent_s",
     "PlacementTests.test_with_no_room_on_the_right_it_opens_to_the_left",
@@ -1427,7 +1466,11 @@
     "FallbackTests.test_the_icon_gives_its_popup_the_drawn_menu": "test_host_row_menu.py::FallbackOnHostTests.test_the_icon_gives_its_popup_the_drawn_menu",
     "PopupFocusTests.test_the_popup_stays_open_while_its_own_menu_has_the_focus_and_closes_it_as_it_hides": "test_host_row_menu.py::PopupFocusOnHostTests.test_the_popup_stays_open_while_its_own_menu_has_the_focus_and_closes_it_as_it_hides",
     "WindowsTests.test_the_row_menu_opens_in_the_drawn_menu_s_window": "test_host_row_menu.py::WindowsOnHostTests.test_the_row_menu_opens_in_the_drawn_menu_s_window",
-    "WindowsTests.test_the_submenu_arrow_is_drawn_and_mirrored": "test_host_row_menu.py::WindowsOnHostTests.test_the_submenu_arrow_is_drawn_and_mirrored"
+    "WindowsTests.test_the_submenu_arrow_is_drawn_and_mirrored": "test_host_row_menu.py::WindowsOnHostTests.test_the_submenu_arrow_is_drawn_and_mirrored",
+    "ParityTests.test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs": "test_host_row_menu.py::ParityOnHostTests.test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs",
+    "FallbackTests.test_a_popup_with_nothing_to_draw_it_with_shows_windows_menu": "test_host_row_menu.py::FallbackOnHostTests.test_a_popup_with_nothing_to_draw_it_with_shows_windows_menu",
+    "FallbackTests.test_an_opening_refused_the_foreground_is_windows_menu_that_once": "test_host_row_menu.py::FallbackOnHostTests.test_an_opening_refused_the_foreground_is_windows_menu_that_once",
+    "FallbackTests.test_a_drawn_menu_that_breaks_gives_way_to_windows_for_good_and_says_so_once": "test_host_row_menu.py::FallbackOnHostTests.test_a_drawn_menu_that_breaks_gives_way_to_windows_for_good_and_says_so_once"
    },
    "no_twin": {},
    "port": [
@@ -1435,7 +1478,8 @@
     "tests/rustdiff/hosticon.py",
     "tests/rustdiff/hostpopup.py",
     "tests/rustdiff/planproxy.py"
-   ]
+   ],
+   "note": "ui3: Windows' own row menu runs in popup_steps through SurfaceScreen (TrackPopupMenu answered by the test's user32) and HostPopup makes each call of it (fail trackagain, trackzero)"
   },
   "test_popup_row_menu_parity.py": {
    "holds": "The popup's waiting-task menu offers what the Dashboard's Pending menu offers (v0.6.23; the owner, 2026-11-11:",
@@ -1540,9 +1584,9 @@
     }
    },
    "route": "shim",
-   "status": "pending",
-   "why": "6 of 7 UI tests run on the host (6 routed); 1 are still on the Python UI (1 pure)",
-   "needs": "tests/rustdiff/surfaceproxy.py answering the names these tests call (ask-back for the objects they hand in: a control layer, a store, a Dashboard); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "ControlTests.test_a_held_task_has_no_time_and_no_header_says_it_is_checked",
     "PopupRowMenuTests.test_a_waiting_row_can_be_postponed_and_its_tier_chosen_but_not_released",
@@ -1551,11 +1595,17 @@
     "PopupRowMenuTests.test_each_item_is_one_control_call_bound_to_its_row",
     "PopupRowMenuTests.test_a_refused_row_action_says_the_row_changed"
    ],
-   "twins": {},
+   "twins": {
+    "PopupRowMenuTests.test_the_menu_windows_draws_is_the_rows_and_its_choice_runs_bound_to_it": "test_host_row_menu.py::PostponeWindowsMenuOnHostTests.test_the_menu_windows_draws_is_the_rows_and_its_choice_runs_bound_to_it"
+   },
    "no_twin": {},
    "port": [
-    "tests/rustdiff/surfaceproxy.py"
-   ]
+    "tests/rustdiff/surfaceproxy.py",
+    "tests/test_host_row_menu.py",
+    "tests/rustdiff/hostpopup.py",
+    "tests/rustdiff/HostProbe.cs"
+   ],
+   "note": "ui3: the Win32 half of the row menu on the host's popup (popup_steps, HostPopup; fails trackzero)"
   },
   "test_power.py": {
    "holds": "v0.6.11: sleep-safe waiting, keeping this PC awake while a task waits, and waiting for the network.",
@@ -1733,13 +1783,19 @@
     }
    },
    "route": "plan",
-   "status": "pending",
-   "why": "0 of 3 UI tests run on the host (none); 3 are still on the Python UI (3 drawn)",
-   "needs": "the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects)",
-   "host_tests": [],
+   "status": "host",
+   "why": "",
+   "needs": "",
+   "host_tests": [
+    "WatcherTests.test_a_failed_read_keeps_observe_only_and_the_categories_and_reads_again",
+    "WatcherTests.test_a_failed_read_never_retires_an_extra_home",
+    "WatcherTests.test_with_no_good_read_yet_no_engine_is_built"
+   ],
    "twins": {},
    "no_twin": {},
-   "port": []
+   "port": [
+    "tests/rustdiff/appproxy.py"
+   ]
   },
   "test_single_rules.py": {
    "holds": "Rules the product states once, and what every caller gets from each of them.",
@@ -2151,15 +2207,30 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "1 of 15 UI tests run on the host (1 routed, 0 twinned, 0 no_twin; S6.4f's plan proxy added 1); 14 are still on the Python UI (8 drawn, 6 window)",
-   "needs": "S6.4f's plan proxy (tests/rustdiff/planproxy.py) routes what is left by adding an op: the icon's raster frames (build_icon_frames/IconFrames: IconMark.Samples/Pixel), the fonts' faces and candidates (font_faces, font_candidates, message_face: a `lacks` ask-back and Windows' own face), the card's corner_coverage (no C# counterpart found), the popup's and card's pixels as the host draws them (SurfaceRenderServe draw/pixels/card_still) where a test hands a plan to Python's draw; window parts by the probe (S6.4d's route). the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); a probe call per window behaviour in tests/rustdiff/HostProbe.cs (as `placement` and `overflow` are) and the same assertions over its JSON",
+   "why": "13 of 15 UI tests run on the host (8 routed: S6.4f's plan proxy 1, seat ui5's App route 3, seat ui6's presence and toast stand-ins 2 and its start_tray and card-press routes 2; 5 twins, seat ui6: IconHostTests 3, EntranceTests 2); 2 are still on the Python UI (1 drawn, 1 window)",
+   "needs": "AppWiringTests.test_a_card_button_is_the_toast_button_done_in_process patches notifier.activate and notifier.deliver and calls the parts it was handed after the press has returned: car-watcher's press builds its Activation of borrowed closures for the one press (surface::activate_with), so no part outlives it to be handed to the test, and the proxy leaves a patched notifier.activate the reference's (seat ui6); a route needs Activation parts car-watcher keeps past the press. IconHostTests.test_a_card_is_drawn_in_the_theme_and_motion_stored_now patches tray_popup's Windows probes (apps_use_light_theme, high_contrast, reduced_motion, text_scale) and notice_presence.battery_saver: the host's TrayIcon.CardLook asks Windows itself (CardStack.Look: SurfaceTheme.AppsUseLightTheme/HighContrast/ReducedMotion/TextScale and TrayPlace.BatterySaver are static calls with no seam), so a twin needs those five probes made seams in gui/SurfaceTheme.cs and gui/TrayPlace.cs (and the GUI set run), then the stored half handed as the watcher's settings event (SurfaceTheme.AdoptSettings)",
    "host_tests": [
-    "EntranceTests.test_restarting_begins_the_life_at_the_moment_given"
+    "AppWiringTests.test_a_notification_switched_off_is_neither",
+    "AppWiringTests.test_the_watcher_has_one_inbox_and_nothing_is_attached_until_the_icon_hosts_the_card",
+    "AppWiringTests.test_the_watcher_takes_up_the_stored_theme_when_it_starts_and_when_it_reloads",
+    "EntranceTests.test_restarting_begins_the_life_at_the_moment_given",
+    "AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast",
+    "AppWiringTests.test_the_setting_off_or_no_icon_is_today_s_toast",
+    "AppWiringTests.test_the_icon_is_given_the_inbox_the_button_handler_and_the_ending",
+    "AppWiringTests.test_a_card_button_leaves_its_line_in_the_watcher_s_log"
    ],
-   "twins": {},
+   "twins": {
+    "IconHostTests.test_an_icon_with_an_inbox_hosts_the_cards_and_lets_go_when_it_goes": "test_host_tray_cards.py::IconHostOnHostTests.test_an_icon_with_an_inbox_hosts_the_cards_and_lets_go_when_it_goes",
+    "IconHostTests.test_an_icon_without_an_inbox_hosts_nothing": "test_host_tray_cards.py::IconHostOnHostTests.test_an_icon_without_an_inbox_hosts_nothing",
+    "IconHostTests.test_a_stack_that_cannot_be_made_costs_the_card_only": "test_host_tray_cards.py::IconHostOnHostTests.test_a_stack_that_cannot_be_made_costs_the_card_only",
+    "EntranceTests.test_a_card_s_entrance_starts_once_it_is_drawn": "test_host_tray_cards.py::EntranceOnHostTests.test_a_card_s_entrance_starts_once_it_is_drawn",
+    "EntranceTests.test_frames_are_blended_at_speed_as_the_popup_s_are": "test_host_tray_cards.py::EntranceOnHostTests.test_frames_are_blended_at_speed_as_the_popup_s_are"
+   },
    "no_twin": {},
    "port": [
-    "tests/rustdiff/planproxy.py"
+    "tests/rustdiff/planproxy.py",
+    "tests/rustdiff/appproxy.py",
+    "tests/rustdiff/hostcardwire.py"
    ]
   },
   "test_tray_icon_motion.py": {
@@ -2194,7 +2265,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "48 of 73 UI tests run on the host (37 routed, 10 twinned, 1 no_twin; S6.4f3 added 1); 25 are still on the Python UI",
+   "why": "51 of 73 UI tests run on the host (40 routed, 10 twinned, 1 no_twin; S6.4f3 added 1; seat ui4 added 3); 22 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "StateTests.test_every_snapshot_the_tick_can_produce",
@@ -2233,7 +2304,10 @@
     "FrameTests.test_composed_frames_are_kept_and_the_store_is_bounded",
     "FrameTests.test_every_position_moves_only_the_head_and_goes_once_round",
     "FrameTests.test_nothing_is_drawn_on_top_of_the_mark",
-    "FrameTests.test_the_head_in_its_place_in_the_accent_is_the_ico_s_own_image"
+    "FrameTests.test_the_head_in_its_place_in_the_accent_is_the_ico_s_own_image",
+    "BudgetTests.test_every_icon_size_is_built_well_inside_its_budget",
+    "SwapTests.test_the_first_frame_replaces_the_ico_and_keeps_it",
+    "SwapTests.test_five_hundred_frames_hold_two_icons_at_most_and_leak_nothing"
    ],
    "twins": {
     "PlacementTests.test_a_registry_that_cannot_be_read_leaves_the_rule_as_it_was": "test_host_tray_place.py::PlacementTests.test_a_registry_that_cannot_be_read_leaves_the_rule_as_it_was",
@@ -2254,7 +2328,8 @@
     "tests/test_host_tray_place.py",
     "tests/rustdiff/surfaceproxy.py",
     "tests/rustdiff/planproxy.py"
-   ]
+   ],
+   "note": "Seat ui4: the budget test killed by `budgetzero`, the first frame and the five hundred by `composefail`; SwapTests' unchanged frame counts the Python icon's swaps on its own frame keys, which no host answer reaches (a refused frame ends the motion and swaps once, as it asserts)."
   },
   "test_tray_menu_drawn.py": {
    "holds": "The icon's right-click menu, drawn in the product's design (v0.6.20).",
@@ -2414,9 +2489,9 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "7 of 13 UI tests run on the host (2 routed, 5 twins); 6 are still on the Python UI: OpensTests 6 (the popup the left click opens, made with the Dashboard opener: seat S6.4e's opener)",
-   "needs": "OpensTests: the popup the left click opens - icon_steps' `act` MENU_POPUP and `select` with a RecordingPopup on the probe (S6.4e: none of these tests reaches the Dashboard opener, which is routed now through surfaceproxy's opener; they wait on the window route)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "ItemTests.test_it_is_right_after_open_dashboard",
     "ItemTests.test_without_a_popup_the_menu_is_what_it_was"
@@ -2426,14 +2501,21 @@
     "ItemTests.test_the_drawn_menu_and_windows_menu_have_it_alike": "test_host_tray_open_popup.py::ItemOnHostTests.test_the_drawn_menu_and_windows_menu_have_it_alike",
     "ItemTests.test_its_letter_reaches_it_in_every_language": "test_host_tray_open_popup.py::ItemOnHostTests.test_its_letter_reaches_it_in_every_language",
     "OfferedTests.test_it_is_offered_where_a_left_click_opens_a_popup": "test_host_tray_open_popup.py::OfferedOnHostTests.test_it_is_offered_where_a_left_click_opens_a_popup",
-    "OfferedTests.test_not_without_a_control_layer_or_after_the_popup_broke": "test_host_tray_open_popup.py::OfferedOnHostTests.test_not_without_a_control_layer_or_after_the_popup_broke"
+    "OfferedTests.test_not_without_a_control_layer_or_after_the_popup_broke": "test_host_tray_open_popup.py::OfferedOnHostTests.test_not_without_a_control_layer_or_after_the_popup_broke",
+    "OpensTests.test_choosing_it_opens_the_popup_the_left_click_opens": "test_host_tray_open_popup.py::OpensOnHostTests.test_choosing_it_opens_the_popup_the_left_click_opens",
+    "OpensTests.test_made_by_the_click_it_is_shown_again_never_toggled_closed": "test_host_tray_open_popup.py::OpensOnHostTests.test_made_by_the_click_it_is_shown_again_never_toggled_closed",
+    "OpensTests.test_from_the_drawn_menu_and_from_windows_menu": "test_host_tray_open_popup.py::OpensOnHostTests.test_from_the_drawn_menu_and_from_windows_menu",
+    "OpensTests.test_what_the_icon_shows_is_seen_as_a_click_sees_it": "test_host_tray_open_popup.py::OpensOnHostTests.test_what_the_icon_shows_is_seen_as_a_click_sees_it",
+    "OpensTests.test_a_popup_that_breaks_is_given_up_as_the_clicks_is": "test_host_tray_open_popup.py::OpensOnHostTests.test_a_popup_that_breaks_is_given_up_as_the_clicks_is",
+    "OpensTests.test_without_a_control_layer_nothing_is_made": "test_host_tray_open_popup.py::OpensOnHostTests.test_without_a_control_layer_nothing_is_made"
    },
    "no_twin": {},
    "port": [
     "tests/rustdiff/surfaceproxy.py",
     "tests/test_host_tray_open_popup.py",
     "tests/rustdiff/hosticon.py"
-   ]
+   ],
+   "note": "ui3: OpensTests on OpensHostTray: icon_steps carries the popup the icon made (popup_there, popup_breaks, popup_for_click); fail popupagain, popupholds, popupmade, unfailed"
   },
   "test_tray_overflow_open.py": {
    "holds": "The notification-area icon moves in the overflow flyout while the flyout is open (v0.6.18).",
@@ -2728,7 +2810,7 @@
    },
    "route": "plan",
    "status": "pending",
-   "why": "18 of 42 UI tests run on the host (18 routed, 0 twinned, 0 no_twin; S6.4f3 added 3); 24 are still on the Python UI",
+   "why": "19 of 42 UI tests run on the host (19 routed, 0 twinned, 0 no_twin; S6.4f3 added 3; seat ui4 added 1); 23 are still on the Python UI",
    "needs": "S6.4f3's plan proxy (tests/rustdiff/planproxy.py + PlanProbe.cs) answers from the host what S6.4f2 left: a renderer's kept shadow images, ground key and the GDI+ count (gdiplus_objects), a plan dict of the test's own or a host plan it changed, a draw without its words (a no-op _text), brand.speck_frame stood in by none or every speck, the shadow window's layers (CardLayers.shade with a host renderer), and the icon's card (draw_offscreen, tip_place; HostTipRenderer). Left here: tests whose subject only the Python has a hook for (host gaps: DrawTextW's flags, the pieces a scene frame fills), tests that make a TipRenderer() themselves or patch the Python renderer's own methods (_lift, _inner, _corner, canvas.smoothing), tests that compare one host answer with itself, the adopted theme settings (one state with the product's own callers), and the window parts (S6.4d's probe).",
    "host_tests": [
     "DarkElevationTests.test_along_its_right_and_bottom_a_dark_lift_is_brand_s_model",
@@ -2748,13 +2830,15 @@
     "ThemeResolutionTests.test_the_choices_are_the_setting_s_choices",
     "DarkRendererTests.test_flipping_the_theme_all_day_holds_no_more_images",
     "DarkRendererTests.test_the_ground_and_every_shadow_image_are_kept_by_theme",
-    "DarkRendererTests.test_one_mask_in_two_themes_is_two_images"
+    "DarkRendererTests.test_one_mask_in_two_themes_is_two_images",
+    "DarkElevationTests.test_the_dark_card_s_top_light_and_the_dark_well_are_brand_s_inset_model"
    ],
    "twins": {},
    "no_twin": {},
    "port": [
     "tests/rustdiff/planproxy.py"
-   ]
+   ],
+   "note": "Seat ui4: the dark inset model killed by `wellhalf` (the well's coverage at half its depth)."
   },
   "test_tray_reuses_window.py": {
    "holds": "The icon reuses the settings window that is open (v0.6.20, issue #55).",
@@ -2897,9 +2981,9 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "14 of 17 UI tests are held by a twin (tests/test_host_tray_tip_messages.py); 3 are still on the Python UI: ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says (it reads what the card is made with: the host's ShowTip makes new TipCard(TipContent, PopupHeld, Log, Days) itself, and the probe's MakeTip replaces that making whole) and LiveCardTests 2 (the real card shown far off the screen: gui/TipCard.cs calls ShowWindow and user32's timers directly)",
-   "needs": "gui/TrayIcon.cs: a MakeTip seam that takes the content, held and days the host would make its card with (seat S6.3d's gui/); gui/TipCard.cs's ShowWindow, SetTimer, KillTimer through SurfaceScreen while probed, then a tip_steps run of show and hide (or a live run of the host's card off the screen, the main session's to allow)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [],
    "twins": {
     "ShowTests.test_the_pointer_resting_shows_the_card_at_the_shells_anchor": "test_host_tray_tip_messages.py::ShowOnHostTests.test_the_pointer_resting_shows_the_card_at_the_shells_anchor",
@@ -2915,13 +2999,17 @@
     "SilentShellTests.test_a_resting_pointer_brings_windows_tooltip_back_after_two_silent_visits": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_resting_pointer_brings_windows_tooltip_back_after_two_silent_visits",
     "SilentShellTests.test_a_pointer_that_only_passed_by_is_not_a_silent_visit": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_pointer_that_only_passed_by_is_not_a_silent_visit",
     "SilentShellTests.test_a_slow_drift_before_the_word_switches_nothing_off_for_good": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_a_slow_drift_before_the_word_switches_nothing_off_for_good",
-    "SilentShellTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once"
+    "SilentShellTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once": "test_host_tray_tip_messages.py::SilentShellOnHostTests.test_the_word_after_a_fallback_turns_the_card_back_on_at_once",
+    "ShowTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says": "test_host_tray_tip_messages.py::ShowOnHostTests.test_the_first_rest_makes_the_card_with_what_the_tooltip_says",
+    "LiveCardTests.test_it_shows_without_the_foreground_and_lets_every_click_through": "test_host_tray_tip_messages.py::LiveCardOnHostTests.test_it_shows_without_the_foreground_and_lets_every_click_through",
+    "LiveCardTests.test_as_the_pointer_leaves_it_fades_and_is_gone": "test_host_tray_tip_messages.py::LiveCardOnHostTests.test_as_the_pointer_leaves_it_fades_and_is_gone"
    },
    "no_twin": {},
    "port": [
     "tests/test_host_tray_tip_messages.py",
     "tests/rustdiff/hosttipicon.py",
-    "tests/rustdiff/HostProbe.cs"
+    "tests/rustdiff/HostProbe.cs",
+    "tests/rustdiff/hostlivetip.py"
    ]
   },
   "test_tray_tip_shape.py": {
@@ -3008,9 +3096,9 @@
     }
    },
    "route": "probe",
-   "status": "pending",
-   "why": "31 of 33 UI tests run on the host (28 routed; 3 twins); 2 are still on the Python UI: CardStateTests.test_a_hide_at_once_ends_a_fade_out_on_its_way and test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere (they count the card's ShowWindow(SW_HIDE) calls; S6.3e made them SurfaceScreen seams)",
-   "needs": "HostProbe.cs tip_steps over TipCard with SurfaceScreen.Probe set (OnScreen true: every ShowWindow/SetTimer/KillTimer a record) and tests/rustdiff/hosttip.py's HostTip handing the ShowWindow lines to the test's _User32, then twins in tests/test_host_tipcard.py CardStateOnHostTests (test_host_seams' tip-card shapes are the model)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "DrawTests.test_a_bar_is_the_accent_as_far_as_left_and_the_well_beyond",
     "DrawTests.test_every_language_draws",
@@ -3044,14 +3132,17 @@
    "twins": {
     "AccessibleTests.test_it_is_a_read_only_tooltip_named_with_the_whole_text_and_no_children": "test_host_tipcard.py::AccessibleOnHostTests.test_it_is_a_read_only_tooltip_named_with_the_whole_text_and_no_children",
     "CardStateTests.test_the_backstop_keeps_it_while_the_pointer_is_on_the_icon_near_it_or_on_the_card": "test_host_tipcard.py::CardStateOnHostTests.test_the_backstop_keeps_it_while_the_pointer_is_on_the_icon_near_it_or_on_the_card",
-    "CardStateTests.test_a_suspend_or_a_resume_hides_it": "test_host_tipcard.py::CardStateOnHostTests.test_a_suspend_or_a_resume_hides_it"
+    "CardStateTests.test_a_suspend_or_a_resume_hides_it": "test_host_tipcard.py::CardStateOnHostTests.test_a_suspend_or_a_resume_hides_it",
+    "CardStateTests.test_a_hide_at_once_ends_a_fade_out_on_its_way": "test_host_tipcard.py::CardStateOnHostTests.test_a_hide_at_once_ends_a_fade_out_on_its_way",
+    "CardStateTests.test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere": "test_host_tipcard.py::CardStateOnHostTests.test_the_backstop_hides_it_a_second_after_the_pointer_went_elsewhere"
    },
    "no_twin": {},
    "port": [
     "tests/rustdiff/surfaceproxy.py",
     "tests/test_host_tipcard.py",
     "tests/rustdiff/hosttip.py"
-   ]
+   ],
+   "note": "ui3: the two hide counts: tip_steps records the card's ShowWindow through SurfaceScreen and HostTip makes each of the test's user32 (fail tiphidetwice)"
   },
   "test_typeface.py": {
    "holds": "One face for a language on every surface (v0.6.11, win/typeface.py).",
@@ -3166,18 +3257,24 @@
     }
    },
    "route": "plan",
-   "status": "pending",
-   "why": "2 of 5 UI tests run on the host (2 routed); 3 are still on the Python UI (2 pure, 1 drawn)",
-   "needs": "the same assertions over the render mode's plan (tests/rustdiff/surfacehost.py run(); its plan dump rebuilt as the reference's plan objects); tests/rustdiff/surfaceproxy.py answering the names these tests call (ask-back for the objects they hand in: a control layer, a store, a Dashboard)",
+   "status": "host",
+   "why": "",
+   "needs": "",
    "host_tests": [
     "TooltipTests.test_the_meter_is_one_line_after_what_the_tooltip_said",
-    "TooltipTests.test_without_a_meter_the_tooltip_is_what_it_always_was"
+    "TooltipTests.test_without_a_meter_the_tooltip_is_what_it_always_was",
+    "PopupTests.test_the_meters_reading_is_shown_where_it_is_newer",
+    "PopupTests.test_the_watchers_own_reading_stays_where_it_is_newer_or_there_is_no_meter"
    ],
-   "twins": {},
+   "twins": {
+    "KeyTests.test_the_icon_and_the_popup_read_the_one_key_a_plug_adds_under": "test_host_look_scans.py::KeyOnHostTests.test_the_icon_and_the_popup_read_the_one_key_a_plug_adds_under"
+   },
    "no_twin": {},
    "port": [
-    "tests/rustdiff/surfaceproxy.py"
-   ]
+    "tests/rustdiff/surfaceproxy.py",
+    "tests/test_host_look_scans.py"
+   ],
+   "note": "ui3: PopupTests through car-surface's newest_reading (the watcher's own object handed back where Rust chose it; fail readingcopy, readingold); KeyTests: the host icon's and car-surface's key (scan; fails with either changed in a copy of the tree)"
   },
   "test_vocabulary.py": {
    "holds": "The closed vocabularies: every word the product stores, sends, translates or branches on.",
@@ -3276,11 +3373,11 @@
   "files": 85,
   "tests": 1983,
   "ui_tests": 975,
-  "on_host": 693,
+  "on_host": 754,
   "retired": 6,
   "by_status": {
-   "host": 56,
-   "pending": 28,
+   "host": 67,
+   "pending": 17,
    "python-only": 1
   },
   "by_kind": {

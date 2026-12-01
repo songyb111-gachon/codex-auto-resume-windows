@@ -16,10 +16,10 @@ host's MenuPlan.Numbered (`menu_numbered`). WindowsTests: the row menu made as t
 created as the test's opening creates it and never shown (`row_menu_class`), and the submenu arrow drawn offscreen by the
 host's own renderer (`menu_arrow`): the same assertions over the probe's answers.
 
-Not here, and why: ParityTests' choice compared with Windows' menu and FallbackTests' three openings of Windows' own menu -
-PopupWindow.ContextMenu shows that menu by calling user32 directly, not through SurfaceScreen, so the probe stops before it
-(it never runs unrecorded); they wait for that half to be probe-safe (gui/, seat S6.3d). The plan's placement and the
-mirrored arrow are the drawing's (seat S6.4f).
+Windows' own menu (seat ui3): ParityTests' choice compared with Windows' menu, FallbackTests' three openings of it and
+tests/test_postpone_and_tiers.py's Win32 half of the row menu run here too. Since S6.3e PopupWindow.ContextMenu makes that menu through SurfaceScreen, so in popup_steps it is a record (none
+made), and HostPopup makes each of its calls of the test's own user32 (FakeUser32), TrackPopupMenu's answer the test's.
+The plan's placement and the mirrored arrow are the drawing's (seat S6.4f).
 
 Nothing is shown: every call that would show a window is recorded instead, and the windows are destroyed after each run.
 """
@@ -41,6 +41,7 @@ import hosticon  # noqa: E402
 import hostpopup  # noqa: E402
 import surfacehost  # noqa: E402
 import test_popup_row_menu_drawn as original  # noqa: E402  (a module name: its classes are not collected here)
+import test_postpone_and_tiers as postpone  # noqa: E402  (the same)
 
 ON_HOST = unittest.skipUnless(os.name == "nt" and surfacehost.CSC.is_file(), "the host's surfaces need the in-box C# compiler")
 
@@ -74,12 +75,12 @@ class ParityOnHostTests(PopupOnHost, original.ParityTests):
     def test_the_keyboard_opens_it_at_the_focused_row(self):
         super().test_the_keyboard_opens_it_at_the_focused_row()
 
-    # compared with Windows' own menu, which the host's popup shows unrecorded (see the module's head)
-    test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs = None
+    def test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs(self):
+        super().test_a_choice_in_the_drawn_menu_runs_the_action_windows_menu_runs()
 
 
 @ON_HOST
-class FallbackOnHostTests(original.FallbackTests):
+class FallbackOnHostTests(PopupOnHost, original.FallbackTests):
     def test_the_icon_gives_its_popup_the_drawn_menu(self):
         """The host's icon makes its popup with the drawn menu (gui/TrayIcon.cs), as ui/tray/clicks.py does."""
         source = (ROOT / "gui" / "TrayIcon.cs").read_text(encoding="utf-8")
@@ -87,10 +88,31 @@ class FallbackOnHostTests(original.FallbackTests):
         self.assertIsNotNone(made, "the icon makes its popup")
         self.assertIn("MakeMenu = () => Accessible(new MenuWindow(Log))", made.group(0))
 
-    # Windows' own menu, which the host's popup shows unrecorded (see the module's head)
-    test_a_popup_with_nothing_to_draw_it_with_shows_windows_menu = None
-    test_an_opening_refused_the_foreground_is_windows_menu_that_once = None
-    test_a_drawn_menu_that_breaks_gives_way_to_windows_for_good_and_says_so_once = None
+    # seat ui3: Windows' own menu, recorded by the host's popup and made of the test's user32 (see the module's head)
+    def test_a_popup_with_nothing_to_draw_it_with_shows_windows_menu(self):
+        super().test_a_popup_with_nothing_to_draw_it_with_shows_windows_menu()
+
+    def test_an_opening_refused_the_foreground_is_windows_menu_that_once(self):
+        super().test_an_opening_refused_the_foreground_is_windows_menu_that_once()
+
+    def test_a_drawn_menu_that_breaks_gives_way_to_windows_for_good_and_says_so_once(self):
+        super().test_a_drawn_menu_that_breaks_gives_way_to_windows_for_good_and_says_so_once()
+
+
+@ON_HOST
+class PostponeWindowsMenuOnHostTests(PopupOnHost, postpone.PopupRowMenuTests):
+    """Seat ui3: tests/test_postpone_and_tiers.py's Win32 half of the row menu, its own body through `super()` with the
+    popup the host's (HostPopup) and Windows' menu made of the test's User32 (see the module's head). Its other tests
+    are the menu as data, which run through the shim in their own file."""
+
+    def test_the_menu_windows_draws_is_the_rows_and_its_choice_runs_bound_to_it(self):
+        super().test_the_menu_windows_draws_is_the_rows_and_its_choice_runs_bound_to_it()
+
+    test_a_waiting_row_can_be_postponed_and_its_tier_chosen_but_not_released = None
+    test_a_held_row_says_so_and_offers_its_release = None
+    test_a_row_being_sent_cannot_be_postponed = None
+    test_each_item_is_one_control_call_bound_to_its_row = None
+    test_a_refused_row_action_says_the_row_changed = None
 
 
 @ON_HOST

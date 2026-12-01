@@ -313,6 +313,14 @@ impl App {
         }
     }
 
+    /// The settings in force and the stored ones it was clamped from (`self.settings`, `self._stored`). Test-only:
+    /// the differential harness reads them back after each step (car-harness `app.*`, seat ui5); the product never
+    /// calls it, and nothing here changes what App does.
+    #[doc(hidden)]
+    pub fn harness_settings(&self) -> (&Map, &Map) {
+        (&self.settings, &self.stored)
+    }
+
     pub(crate) fn control(&self) -> car_control::Control {
         car_control::Control::new(
             self.paths.clone(),
@@ -919,8 +927,8 @@ impl App {
                     &environ,
                     &car_platform::languages::preferred_ui_languages,
                 );
-                let clock = car_platform::localclock::Crt;
-                let speech = car_surface::speech::Speech::new(locale, &clock);
+                let clock = crate::notices::local_clock();
+                let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
                 let stay = Value::Array(
                     car_policy::settings::notice_kinds::chosen(&values)
                         .into_iter()

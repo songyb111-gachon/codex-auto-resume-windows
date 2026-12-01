@@ -372,11 +372,42 @@ pub fn activate(
     paths: &car_config::Paths,
     uri: &Value,
 ) -> String {
+    let press = Press {
+        log: &|line: &str| watcher.info(line),
+        events: watcher.events(),
+        open_dashboard: &|home: &std::path::Path, page: &str| {
+            crate::dashboard::open_dashboard(home, Some(page), None)
+        },
+        open_chat: &|home: &std::path::Path, thread: &str| {
+            crate::dashboard::open_chat(home, &Value::from(thread))
+        },
+    };
+    activate_with(&press, control, paths, uri)
+}
+
+/// What a card's press reaches beyond the control layer: the watcher's log, its events' card inbox, and the openers of
+/// the Dashboard and of a conversation's chat (`activate` hands the watcher's own; car-harness `app.notice_action`, seat
+/// ui6, hands a test's).
+pub struct Press<'a> {
+    pub log: &'a dyn Fn(&str),
+    pub events: &'a crate::events::Events,
+    pub open_dashboard:
+        &'a dyn Fn(&std::path::Path, &str) -> Result<bool, crate::dashboard::OpenError>,
+    pub open_chat: &'a dyn Fn(&std::path::Path, &str) -> Result<bool, crate::dashboard::OpenError>,
+}
+
+/// `activate` with the press's parts given.
+pub fn activate_with(
+    press: &Press<'_>,
+    control: &Control,
+    paths: &car_config::Paths,
+    uri: &Value,
+) -> String {
     let environ = |name: &str| std::env::var(name).ok();
     let locale =
         car_words::interface::language(&environ, &car_platform::languages::preferred_ui_languages);
-    let clock = car_platform::localclock::Crt;
-    let speech = car_surface::speech::Speech::new(locale, &clock);
+    let clock = crate::notices::local_clock();
+    let speech = car_surface::speech::Speech::new(locale, clock.as_ref());
     let home = std::path::PathBuf::from(&paths.home);
     let settings = control
         .get_settings()
@@ -389,12 +420,12 @@ pub fn activate(
             .collect(),
     );
     let open_dashboard = |page: &str| -> Result<Value, Raised> {
-        crate::dashboard::open_dashboard(&home, Some(page), None)
+        (press.open_dashboard)(&home, page)
             .map(Value::Bool)
             .map_err(|refused| Raised::new(refused.class()))
     };
     let open_chat = |thread: &str| -> Result<Value, Raised> {
-        crate::dashboard::open_chat(&home, &Value::from(thread))
+        (press.open_chat)(&home, thread)
             .map(Value::Bool)
             .map_err(|refused| Raised::new(refused.class()))
     };
@@ -409,13 +440,13 @@ pub fn activate(
         .map_err(Raised::new)
     };
     let log = |line: &str| -> Result<(), Raised> {
-        watcher.info(line);
+        (press.log)(line);
         Ok(())
     };
     let setting = crate::notices::card_setting(&settings);
     let announce = |notice: car_surface::notifier::Notice| -> Result<(), Raised> {
         let notice = car_surface::notifier::with_open_codex(&notice, false).map_err(Raised::new)?;
-        crate::notices::deliver(&notice, Some(watcher.events().inbox()), &setting)
+        crate::notices::deliver(&notice, Some(press.events.inbox()), &setting)
             .map(|_| ())
             .map_err(|failed| Raised::new(&failed.class))
     };

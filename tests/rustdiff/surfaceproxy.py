@@ -385,7 +385,19 @@ def _model(module):
 
     def newest_reading(status):
         # Integration 12: the v0.6.26 final's rule (domain/usage.newest), car-surface's `popup::model::newest_reading`.
-        return case("popup.newest_reading", status)
+        # Seat ui3: where Rust chose the watcher's own reading, the answer is the object the test handed in (the
+        # reference returns that very reading, and a test holds it with assertIs); the choice and every value are Rust's.
+        # CAR_PLAN_MUTATE=readingcopy (the mutation checks only) hands back Rust's copy instead.
+        found = case("popup.newest_reading", status)
+        try:
+            own = (status.get("watcher") or {}).get("usage") if isinstance(status, dict) else None
+        except AttributeError:
+            own = None
+        if own is not None and found == own and os.environ.get("CAR_PLAN_MUTATE") != "readingcopy":
+            return own
+        if own is not None and os.environ.get("CAR_PLAN_MUTATE") == "readingold":
+            return own                      # the mutation checks: the watcher's reading kept where the meter's is newer
+        return found
 
     def activity(status, rows, now):
         return case("popup.activity", status, rows, now)

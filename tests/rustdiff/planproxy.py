@@ -251,6 +251,9 @@ def _mutated(op, fields, found):
         found = "top" if found != "top" else "bottom"
     elif rule == "glide" and op in ("glide_amount", "next_glides"):
         found = [found[0] + 0.01, found[1]] if op == "glide_amount" else found[:-1]
+    elif rule == "wellhalf" and op == "well_coverage":
+        # seat ui4: a well shaded at half its depth everywhere (the inset model the dark card's test reads row by row)
+        found["coverage"] = [level // 2 for level in found["coverage"]]
     elif rule == "mask" and op in ("lift_coverage", "well_coverage"):
         found["coverage"] = [255 - level if index == len(found["coverage"]) // 2 else level
                              for index, level in enumerate(found["coverage"])]
@@ -308,6 +311,28 @@ def _mutated(op, fields, found):
         found = [[255 - level if 0 < level < 255 else level for level in row] for row in found]
     elif rule == "premultiply" and op == "premultiply":
         found = [min(255, level + 1) if index % 4 != 3 else level for index, level in enumerate(found)]
+    elif rule == "sweepreach" and plan:              # (ui3) a sweep's band narrower than half the light
+        for item in plan["items"]:
+            if item.get("kind") == "halo" and item.get("sweep_reach") is not None:
+                item["sweep_reach"] = item["radius"] * 0.25
+    elif rule == "spill" and plan and plan.get("card") and texts:   # (ui3) a line running past the card's right edge
+        texts[-1]["rect"][2] = plan["card"][2] + 1
+    elif rule == "textshort" and texts:              # (ui3) every wrapped line given a pixel less than it needs
+        for item in texts:
+            if item.get("wrap") and item.get("rect"):
+                item["rect"][3] -= 1
+    elif rule == "animates" and op == "animates":    # (ui3) a light that runs where it holds, and holds where it runs
+        found = not found
+    elif rule == "tileground" and op == "tile_ground":   # (ui3) a tile on another ground
+        found = "#010203" if found != "#010203" else "#030201"
+    elif rule == "mixed" and op == "mixed":          # (ui3) a face a level off the way between its colours
+        found = [min(255, found[0] + 1) if found[0] < 255 else 254] + list(found[1:])
+    elif rule == "facelength" and op == "face_length":   # (ui3) a face a millisecond longer
+        found = found + 1
+    elif rule == "lines" and op == "renderer_lines" and isinstance(found, str) and found:   # (ui3) a line broken elsewhere
+        found = found.replace("\n", " ", 1) if "\n" in found else found[:len(found) // 2] + "\n" + found[len(found) // 2:]
+    elif rule == "facecolours" and op == "renderer_face_colours":   # (ui3) a button's fill a level off
+        found = [[found[0][0] + 1 if found[0][0] < 255 else 254] + list(found[0][1:]), found[1]]
     return found
 
 
@@ -974,6 +999,20 @@ class _HostCanvas:
     def pixels(self) -> bytes:
         data = _picture(ask("renderer_pixels", renderer=self._owner.handle))
         drawn = self._owner._drawn
+        if os.environ.get("CAR_PLAN_MUTATE") == "halohole" and self._owner.__dict__.get("_halo_drawn"):
+            # the mutation checks (ui3): a breath of the light leaves one pixel of its band see-through
+            top, bottom = ask("renderer_halo_rows", renderer=self._owner.handle) or (0, 0)
+            width = int(ask("renderer_canvas", renderer=self._owner.handle)[0])
+            if bottom > top:
+                changed = bytearray(data)
+                changed[(top * width + width // 2) * 4 + 3] = 254
+                data = bytes(changed)
+        if os.environ.get("CAR_PLAN_MUTATE") == "sweeptint" and self._owner.sweep_ms is not None:
+            # the mutation checks (ui3): a frame of the sweep drawn three levels darker all over
+            data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
+        if os.environ.get("CAR_PLAN_MUTATE") == "canvasink":
+            # the mutation checks (ui3): the canvas three levels darker, and a still cut from it not
+            data = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(data))
         if os.environ.get("CAR_PLAN_MUTATE") == "flat" and isinstance(drawn, dict) and drawn.get("card"):
             # the mutation checks: nothing drawn round the card (its lift lost) - every pixel outside it the corner's
             width = int(drawn["size"][0])
@@ -1038,8 +1077,11 @@ class HostRenderer:
         contrast = bool(self.contrast)
         if os.environ.get("CAR_PLAN_MUTATE") == "hcdrop" and self.design == "classic":
             contrast = False                     # the mutation checks: one design escaping High Contrast
+        elif os.environ.get("CAR_PLAN_MUTATE") == "hcdropall":
+            contrast = False                     # (ui3) every design escaping it
+        sweep = None if self.sweep_ms is None or os.environ.get("CAR_PLAN_MUTATE") == "nosweep" else float(self.sweep_ms)
         return {"theme": self.theme, "design": self.design, "contrast": contrast, "lone": bool(self.lone),
-                "sweep_ms": None if self.sweep_ms is None else float(self.sweep_ms)}
+                "sweep_ms": sweep}           # (ui3) nosweep: the mutation checks' light drawn with no sweep
 
     def _letters(self, locale):
         from codex_auto_resume.ui.popup import fonts
@@ -1128,6 +1170,7 @@ class HostRenderer:
 
     def draw(self, vm, plan, *, frame=None, hover=None, pressed=None, focus=None, glides=None, scene_ms=0.0, faces=None):
         self._drawn = plan
+        self._halo_drawn = False
         if os.environ.get("CAR_PLAN_MUTATE") == "frozen":
             scene_ms = 0.0                       # the mutation checks: a scene that does not move
         ask("renderer_draw", renderer=self.handle, plan=plan_handle(plan), frame=_frame_wire(frame), hover=wire(hover),
@@ -1140,6 +1183,7 @@ class HostRenderer:
         return self.canvas
 
     def draw_halo(self, plan, frame, *, restore=True):
+        self._halo_drawn = True                  # (ui3) for the mutation checks' halohole
         ask("renderer_draw_halo", renderer=self.handle, plan=plan_handle(plan), frame=_frame_wire(frame), restore=bool(restore),
             look=self._look())
         return self.canvas
@@ -1193,7 +1237,22 @@ class HostRenderer:
     def card_still(self, plan, pad=None) -> tuple:
         found = ask("renderer_card_still", renderer=self.handle, plan=plan_handle(plan), pad=None if pad is None else int(pad),
                     look=self._look())
-        return int(found["width"]), int(found["height"]), _picture(found)
+        picture = _picture(found)
+        rule = os.environ.get("CAR_PLAN_MUTATE")
+        width, height = int(found["width"]), int(found["height"])
+        if rule == "stillink":
+            # the mutation checks (ui3): the still's card three levels darker, and the canvas it was cut from not
+            picture = bytes(level - 3 if index % 4 != 3 and level >= 3 else level for index, level in enumerate(picture))
+        elif rule == "stilllight":
+            # (ui3) every part-clear pixel of the still as light as its alpha lets it be: a pale halo round the card
+            changed = bytearray(picture)
+            for index in range(3, len(changed), 4):
+                if 0 < changed[index] < 255:
+                    changed[index - 3:index] = bytes((changed[index],) * 3)
+            picture = bytes(changed)
+        elif rule == "stillsize" and self.theme == "dark":
+            width += 1                               # (ui3) a dark still a pixel wider than a light one
+        return width, height, picture
 
 
 def _host_renderer(module):
@@ -1281,7 +1340,17 @@ class _HostIconFrames:
             row = 4 * self.size
             self.ground = bytes(max(0, level - 40) if index % 4 != 3 and index // row >= self.size * 0.7 else level
                                 for index, level in enumerate(self.ground))
+        elif rule == "flicker":
+            # seat ui4: a host whose raster is not the same from one making to the next (every second frames made has
+            # its first pixel one level lighter), the one defect an ordinary icon's two makings can show
+            _HostIconFrames.made += 1
+            if _HostIconFrames.made % 2 == 0:
+                self.ground = bytes([min(255, self.ground[0] + 1)]) + self.ground[1:]
+        elif rule == "budgetzero":
+            self.budget = -1.0                      # seat ui4: a host's budget below anything a build costs
         self._count, self._heads, self._cache = int(found["count"]), None, {}
+
+    made = 0
 
     @property
     def heads(self):
@@ -1299,6 +1368,8 @@ class _HostIconFrames:
     def compose(self, position, head) -> bytes:
         key = (int(position) % self._count, tuple(head))
         rule = os.environ.get("CAR_PLAN_MUTATE")
+        if rule == "composefail":
+            raise HostRefused("icon_frames_compose", "seat ui4: the host's frame refused")
         found = ask("icon_frames_compose", frames=self.handle, position=int(position) + (1 if rule == "turnpos" else 0),
                     head=[int(part) for part in head])
         if rule == "kept":

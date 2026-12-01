@@ -74,7 +74,7 @@ fn tri(map: &Map, name: &str) -> Option<bool> {
     }
 }
 
-fn managed_of(map: Option<&Value>) -> Managed {
+pub(crate) fn managed_of(map: Option<&Value>) -> Managed {
     let Some(Value::Object(map)) = map else {
         return Managed::default();
     };

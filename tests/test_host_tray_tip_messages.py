@@ -5,11 +5,12 @@ changed - tests/rustdiff/hosttipicon.py's HostTipTray, the host's TrayIcon (`tip
 recorded), handed every step the test makes; the shell's calls and timers it made are handed to the test's own stand-in
 shell, its card's shows, hides and destroys to the test's own cards.
 
-Not here, and why: ShowTests' `test_the_first_rest_makes_the_card_with_what_the_tooltip_says` reads what the card is made
-with (content, held, days); the host's ShowTip makes `new TipCard(TipContent, PopupHeld, Log, Days)` itself and the probe's
-MakeTip replaces that making whole, so nothing shows what the host hands it (a gui/ seam that makes the card from those three
-would). LiveCardTests show the real card, far off every screen: the host's TipCard calls ShowWindow and the timers of user32
-directly (the seam S6.4d2 named), and a window shown is not this seat's to make.
+Seat ui4: ShowTests' `test_the_first_rest_makes_the_card_with_what_the_tooltip_says` reads what the card is made with
+(content, held, days): the host's ShowTip makes its card through TrayIcon.MakeTipCard (the live icon's: a TipCard), which
+the probe answers, so the test's card class is handed what the host handed (hosttipicon.HostTipTray). LiveCardTests show the
+real card, far off every screen: their twins make the host's TipCard with its real window on the probe's held thread
+(tests/rustdiff/hostlivetip.py), by the original's window rule - the test's far-off screen, never activated, destroyed in
+the test's own teardown, inside gui_lock.sh, never a dialog - and the original's `_pump` pumps that thread.
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ for _path in (str(ROOT / "tests"), str(ROOT / "tests" / "rustdiff")):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
+import hostlivetip  # noqa: E402
 import hosttipicon  # noqa: E402
 import surfacehost  # noqa: E402
 import test_tray_tip_messages as original  # noqa: E402  (a module name: its classes are not collected here)
@@ -50,7 +52,8 @@ class ShowOnHostTests(OnHost, original.ShowTests):
     def test_without_version_4_there_is_no_card(self):
         super().test_without_version_4_there_is_no_card()
 
-    test_the_first_rest_makes_the_card_with_what_the_tooltip_says = None      # see the module's head
+    def test_the_first_rest_makes_the_card_with_what_the_tooltip_says(self):
+        super().test_the_first_rest_makes_the_card_with_what_the_tooltip_says()
 
 
 @ON_HOST
@@ -96,6 +99,25 @@ class SilentShellOnHostTests(OnHost, original.SilentShellTests):
 
     def test_the_word_after_a_fallback_turns_the_card_back_on_at_once(self):
         super().test_the_word_after_a_fallback_turns_the_card_back_on_at_once()
+
+
+@ON_HOST
+class LiveCardOnHostTests(original.LiveCardTests):
+    """The original's setUp with the reference card the host's (its window on the host's held thread), and its `_pump`
+    pumping that thread."""
+
+    def setUp(self):
+        with mock.patch.object(hostlivetip.tipcard, "TipCard", hostlivetip.HostLiveTip):
+            super().setUp()
+        pump = mock.patch.object(original, "_pump", hostlivetip.pump)
+        pump.start()
+        self.addCleanup(pump.stop)
+
+    def test_it_shows_without_the_foreground_and_lets_every_click_through(self):
+        super().test_it_shows_without_the_foreground_and_lets_every_click_through()
+
+    def test_as_the_pointer_leaves_it_fades_and_is_gone(self):
+        super().test_as_the_pointer_leaves_it_fades_and_is_gone()
 
 
 if __name__ == "__main__":

@@ -94,6 +94,10 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
                 _ => rejected("cases are required", "request_failed"),
             }
         }
+        // Seat ui5: car-watcher's own App over a test's scratch home (src/watcherapp.rs, tests/rustdiff/appproxy.py).
+        (Some(call), _) if call.starts_with("app.") => {
+            ok("value", car_harness::watcherapp::answer(call, &whole()))
+        }
         (Some("codex.script"), _) => match request.get("cases").and_then(|_| leaves::read(request))
         {
             Some(Value::Object(parsed)) => ok(
@@ -107,8 +111,9 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
 }
 
 fn serve() -> i32 {
-    // One line at a time: an engine step asks back on the same pipe, and a P12 worker writes its own asks beside the
-    // tick thread's (seat proxy5h2), so stdout is locked for one reply at a time, never across the loop.
+    // One line at a time, stdin locked only while a line is read and stdout only while a reply is written: an engine
+    // step asks back on the same pipe, and so does a thread of an `app.*` step (seat ui6: the host's answer to
+    // `surfaces`), and a P12 worker writes its own asks beside the tick thread's (seat proxy5h2).
     while let Some(line) = car_harness::engine::read_line() {
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
