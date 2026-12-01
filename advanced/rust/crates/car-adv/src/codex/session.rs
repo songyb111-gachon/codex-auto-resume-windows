@@ -360,11 +360,10 @@ impl Session {
             let response = match answers.recv_timeout(left) {
                 Ok(response) => response,
                 Err(RecvTimeoutError::Timeout) => return Err(unavailable),
-                Err(RecvTimeoutError::Disconnected) => {
-                    // queue.get(timeout=...) waits its whole time whether or not the reader still runs.
-                    std::thread::sleep(left);
-                    return Err(unavailable);
-                }
+                // The audit's F6, its advanced half (seat fixb): a reader that has ended (the helper exited, or sent a
+                // line nested too deep) answers protocol_unavailable at once - the reference's queue.get waited its whole
+                // time for nothing, on this call and every later one. A real timeout still waits.
+                Err(RecvTimeoutError::Disconnected) => return Err(unavailable),
             };
             if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &wanted) {
                 continue;
@@ -531,5 +530,39 @@ pub fn submitted(session: &mut dyn Channel, method: &str, params: Option<Value>)
             params,
         },
         Err(error) => Submitted::Failed(error),
+    }
+}
+
+#[cfg(test)]
+mod reader_ended_tests {
+    //! The audit's F6, its advanced half (seat fixb): `receive` on a reader that has ended answers at once.
+    use super::*;
+
+    #[test]
+    fn a_receive_after_the_reader_ended_answers_at_once() {
+        let backend = Backend::new(
+            Arc::new(car_codex::system::Platform::new()),
+            &std::env::temp_dir().to_string_lossy(),
+            r"C:\no-such-folder\codex.exe",
+            false,
+            "0.6.27",
+        );
+        let mut session =
+            Session::new(backend, Some(Measurement::M1), None, Vec::new()).expect("a session");
+        let (sender, receiver) = std::sync::mpsc::sync_channel::<Map>(1);
+        drop(sender);
+        session.responses = Some(receiver);
+        let started = Instant::now();
+        for _ in 0..2 {
+            assert_eq!(
+                session.receive_within("thread/loaded/list", 1, None, 5.0),
+                Err(SessionError::Adapter("protocol_unavailable"))
+            );
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
     }
 }

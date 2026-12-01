@@ -20319,6 +20319,54 @@
   "summary": "No memory is leaked when Windows' active power scheme cannot be read (nothing a person can see)."
  },
  {
+  "id": "F6-advanced-reader-ended",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F6 (advanced half) - the advanced app-server session's receive answers protocol_unavailable at once where its reader has ended (the helper exited or sent a line nested too deep), instead of waiting its whole time (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advcodex_session",
+  "test": "SessionDiff.test_sessions",
+  "cases": {
+   "sessions#45204aaffacb": {
+    "reference": {
+     "ok": {
+      "declined": {},
+      "refused": {},
+      "steps": [
+       {
+        "error": "AdapterError",
+        "text": "protocol_unavailable",
+        "waited": "its time"
+       },
+       {
+        "error": "AdapterError",
+        "text": "protocol_unavailable"
+       }
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "declined": {},
+      "refused": {},
+      "steps": [
+       {
+        "error": "AdapterError",
+        "text": "protocol_unavailable",
+        "waited": "no time"
+       },
+       {
+        "error": "AdapterError",
+        "text": "protocol_unavailable"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "When Codex's helper ends at once, the advanced edition's measurements and runs no longer wait out their whole time for an answer that cannot come."
+ },
+ {
   "id": "F7-not-utf8-config",
   "source": {
    "file": "AUDIT-v0628.md",
