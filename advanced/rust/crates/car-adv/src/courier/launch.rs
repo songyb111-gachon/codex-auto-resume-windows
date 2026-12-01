@@ -9,9 +9,9 @@
 //! [`start`] never waits; from the watcher it starts at most once in [`EVERY`] seconds for one home ([`start_due`]);
 //! [`run`] waits, for the Dashboard's test notice, at most a given time.
 
+use car_platform::spawn::Child;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::process::Child;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -52,12 +52,14 @@ pub struct Seams<'a> {
 }
 
 fn system_start(spawn: &Spawn) -> std::io::Result<Child> {
-    SystemStarter.start(spawn).map_err(|error| match error {
-        car_platform::spawn::SpawnError::Os(error) => error,
-        car_platform::spawn::SpawnError::Timeout => {
-            std::io::Error::from(std::io::ErrorKind::TimedOut)
-        }
-    })
+    SystemStarter
+        .start_listed(spawn)
+        .map_err(|error| match error {
+            car_platform::spawn::SpawnError::Os(error) => error,
+            car_platform::spawn::SpawnError::Timeout => {
+                std::io::Error::from(std::io::ErrorKind::TimedOut)
+            }
+        })
 }
 
 /// The product's seams: car-platform's starter and its job.

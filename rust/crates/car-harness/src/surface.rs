@@ -195,7 +195,7 @@ impl Recorder {
 fn stream(each: Stream) -> Value {
     Value::from(match each {
         Stream::Null => "null",
-        Stream::Inherit => "inherit",
+        Stream::Inherit | Stream::Own => "inherit",
         Stream::Piped => "other",
     })
 }

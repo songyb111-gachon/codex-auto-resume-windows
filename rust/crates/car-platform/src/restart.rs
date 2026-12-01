@@ -192,13 +192,13 @@ mod tests {
 
     /// A throwaway child of the test's own (cmd.exe waiting on a pipe the test holds), started by car-platform's one
     /// starter (CREATE_NO_WINDOW), never anyone else's process.
-    fn child() -> std::process::Child {
+    fn child() -> crate::spawn::Child {
         let spawn = Spawn::new(["cmd.exe", "/d", "/q", "/k"]).with_streams(
             Stream::Piped,
             Stream::Null,
             Stream::Null,
         );
-        SystemStarter.start(&spawn).expect("cmd.exe starts")
+        SystemStarter.start_listed(&spawn).expect("cmd.exe starts")
     }
 
     #[test]

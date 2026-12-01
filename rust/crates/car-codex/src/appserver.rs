@@ -6,8 +6,9 @@
 //! writes on Windows); the lines it reads are decoded as a text-mode pipe decodes them (UTF-8 with replacement,
 //! universal newlines) and counted in characters, as `readline(LINE_LIMIT + 1)` counts them.
 
+use car_platform::spawn::Child;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin};
+use std::process::ChildStdin;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex};
@@ -683,7 +684,7 @@ impl<'a> Protocol<'a> {
                 car_platform::spawn::Stream::Null,
             );
         let mut child = car_platform::spawn::SystemStarter
-            .start_guarded(&spawn, cfg!(test))
+            .start_listed_guarded(&spawn, cfg!(test))
             .map_err(|_| Error::Os)?;
         let stdout = child.stdout.take();
         *self.input.lock().unwrap_or_else(|p| p.into_inner()) = child.stdin.take();

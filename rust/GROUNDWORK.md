@@ -13074,3 +13074,275 @@ rediff_portfixc.py --reference v0.6.26 --no-build rc=0: 12 diff runs (NoProfile 
                 DeepReport, WatchLoopDiff, SweepDiff) and car-bin table, car-config, car-platform lib, car-platform no_home, car-watcher api test
 test_rust_install test_rust_instfix: 22 OK on the standard and on the advanced lane, no skip, after cargo build --release in both workspaces
 ```
+
+## Seat spawnfix: piped and waited starts hand their child only its three streams (branch `car-v0627-spawnfix`, from Integration 15 part 1 `710599294`, 2026-11-30)
+
+AUDIT-v0628 :419 / AUDIT-CLASSIFY-2 P6. v0.6.26's every `subprocess.Popen` on Windows (close_fds=True, 3.14.10's default)
+names the child's stdin/stdout/stderr in a `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` (`_filter_handle_list`: no duplicate, no
+console pseudo-handle; with no stream handed at all, `bInheritHandles` FALSE). The detached and Dashboard starts already
+did (instfix, Integration 13 item d); every other start still went through std's `Command` (`bInheritHandles` TRUE, no
+list), so a child that outlived its parent held the parent's inheritable handles (the MCP bridge's pipe to Codex, an
+installer's pipe) and the far end never saw them close.
+
+### What is done
+
+* **car-platform spawn.rs: the listed start.** `SystemStarter::start_listed(&Spawn)` and `start_listed_guarded(&Spawn,
+  test)` (the real-engine guard exactly as `start_guarded` had it) hand back car-platform's own `spawn::Child`: pub
+  `stdin`/`stdout`/`stderr` of std's own `ChildStdin`/`ChildStdout`/`ChildStderr` (made from the handles,
+  `From<OwnedHandle>`, std 1.74), `id`, `try_wait`, `wait_timeout(Duration)`, `wait` (closes stdin first, as std's),
+  `kill` (TerminateProcess 1; access denied on an ended child is no error, as std's), `wait_with_output` (both pipes read
+  together on a thread), `AsRawHandle`. std's `Child` cannot be made from a handle, so the start is std's own, rewritten:
+  - the program found as std's `resolve_exe` finds it (`resolve_program`: a path with a separator as it is, `.exe` tried
+    first where it has none; a bare name in the child's PATH where the request has an environment of its own, this
+    program's folder, System32, Windows, this process's PATH, `.exe` added where the name has no dot), `to_user_path`
+    / `get_long_path` / `make_dirp` as std writes them, a `.bat`/`.cmd` handed to `System32\cmd.exe` with
+    `cmd.exe /e:ON /v:OFF /d /c ""script" tail"` (std's raw-argument form), std's refusals word for word ("program
+    not found", "program path has no file name", "nul byte found in provided data", ...);
+  - the command line `"argv[0]"` + space + `list2cmdline(rest)` (the raw tail `start_guarded` always passed);
+  - the streams std makes: a pipe is a named pipe `\\.\pipe\car-spawn.<pid>.<n>.<random>` (one instance, 64 KiB each way,
+    no remote client, FILE_FLAG_FIRST_PIPE_INSTANCE, our end overlapped as std's `ChildPipe` reads and writes it, the
+    child's end synchronous and inheritable - `GENERIC_WRITE|FILE_READ_ATTRIBUTES` for its output, `GENERIC_READ` for
+    its input); NUL opened per stream (read for stdin, write otherwise); `Inherit` an inheritable duplicate of this
+    process's own handle, or no handle where there is none;
+  - `CREATE_UNICODE_ENVIRONMENT` always (std adds it), the request's flags with `CREATE_NO_WINDOW`, its environment block
+    (`environment_block`, the one the detached start writes - see "Differences kept"), its working folder;
+  - `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` of the child's non-empty stream handles (`listed_handles`, Python's filter),
+    `EXTENDED_STARTUPINFO_PRESENT`, `bInheritHandles` TRUE; with no stream handle at all no list and FALSE;
+  - the child's ends closed right after `CreateProcessW` (so ours sees the end when the child closes its).
+  `create_listed` is the one `CreateProcessW` of the listed and detached starts (the detached start now calls it;
+  `start_inheriting_nothing` keeps its own, `bInheritHandles` FALSE). `last_started_flags()` is unchanged (the request's
+  flags); `last_created_flags()` is new: what `CreateProcessW` itself was handed (the flag test reads it).
+* **std's start is gone**: `start`, `start_guarded`, `Stream::stdio`, every `use std::process::{Command, Stdio}` of the
+  core. spawn.rs has no `Command::new(` (golden.rs `only_the_starter_makes_a_command` and
+  tests/rustdiff/platform_live_diffs.py now assert 0, two `CreateProcessW(` and the handle list).
+  `job::adopt(&mut spawn::Child)`.
+* **Every start of the core, by kind** (HEAD of this branch):
+  - listed: car-bin launcher.rs:146 (MCP launcher relay, 3 pipes), lib.rs:99 (the test double, 3 inherited),
+    lib.rs:306 (`run_logged`, NUL + 2 pipes); car-codex appserver.rs:687 (app-server, guarded), transport.rs:235
+    (`run_to_end`: every `run`, the compatibility evaluator's PowerShell through it), transport.rs:910 (the send,
+    guarded); car-legacy lib.rs:561 (the stand-ins); car-surface seam.rs:137 (`SystemLaunch`: the Codex link);
+    car-platform spawn.rs:470 (`Starter::run` for SystemStarter: pwsh.rs:135 and the shortcut writers, car-bin
+    seam.rs, car-adv codexstart/measuring through `&SystemStarter`), job.rs:133 and restart.rs:201 (tests),
+    examples/probe.rs (echo); advanced car-adv autocheck.rs:1086 (`run_engine`), codex/session.rs:269 (the advanced
+    app-server), courier/launch.rs:56 (the courier, suspended into its KILL_ON_JOB_CLOSE job), engine/anchor.rs:1327,
+    engine/updatecheck.rs:471 (the update check), product/measuring.rs:331 (`run_engine`), report/github.rs:258 (gh,
+    suspended into the job), examples/advportfix/runs.rs; car-adv-bin hook_launcher.rs:124 (the Stop hook relay).
+  - detached (unchanged, now through `create_listed`): car-bin lib.rs:383/421, car-control host.rs:810, car-watcher
+    api.rs:284/303, car-adv product/measuring.rs:464.
+  - inheriting nothing (unchanged): car-watcher dashboard.rs:131/156.
+
+### Tests
+
+* rust/crates/car-platform/tests/listed.rs (a binary of its own, tests one at a time; the child is the binary's ignored
+  `helper`): the parent makes an inheritable event past 4096 filler handles; std's `Command` child finds the value valid
+  (`GetHandleInformation`) and sets the parent's event; a listed child, for three stream mixes, finds it invalid and the
+  event stays unset. Echo round trip (UTF-8), stderr apart, a MiB in while the answer is read, a MiB out on each of
+  stdout and stderr in turns (both drained by `wait_with_output`), `wait` closing stdin, NUL stdin; exit codes 7 and -5,
+  `try_wait`/`wait_timeout` on a hung child, its kill (code 1) and a second kill; the command line, arguments (quotes,
+  backslashes, empty, tab, Hangul, `%PATH%`), environment (non-ASCII) and working folder equal to std's `Command`'s; a
+  `.cmd` script, bare `cmd` and `cmd.exe` equal to std's (stdout, stderr, code); refusals equal to std's (kind, os code,
+  text) for a missing folder, a missing bare name, a trailing slash, NULs, a missing working folder; a bare name found
+  only in the child's PATH, by both; `CREATE_NO_WINDOW` (and `CREATE_UNICODE_ENVIRONMENT`) in what `CreateProcessW` is
+  handed whatever flag is added (rundll32 started suspended and ended before it runs: no console, no window).
+* detached.rs / inherit.rs: their control is std's `Command` itself now (it was `SystemStarter.start`), and each also
+  shows the listed start leaves the pipe writer alone.
+* tests/test_no_console_windows.py and tests/test_hook_launcher.py read `SystemStarter.start_listed(` in the two relays.
+
+### Mutation checks (scratchpad `car-v0627-spawnfix-mutate.py`: each alone in spawn.rs, one listed.rs test, restored byte for byte)
+
+M1 handle list dropped (bInheritHandles TRUE, no list) - the handle test fails ("valid"); M2 list made but not applied
+(no EXTENDED_STARTUPINFO_PRESENT) - the handle test; M3 CREATE_NO_WINDOW dropped from what CreateProcessW is handed -
+the flag test; M4 stdin left out of the list - the streams test (the child cannot read its input); M5 the parent's copy
+of the child's ends left open - the streams test (no EOF, failed at its 60 s limit); M6 CREATE_UNICODE_ENVIRONMENT
+dropped - the given-equals-std test; M7 the child's PATH not searched first - the PATH test; M8 `wait` leaves stdin open
+- the streams test (60 s limit). All eight failed; the tree was clean after.
+
+### Differences kept (std's, as today; not the reference's)
+
+The port rule's reference is v0.6.26; the callers moved here took std's behaviour so far, and this seat changes only the
+handle list (the brief: no change in what callers send, read, time out or answer). Each is noted, none is new:
+* program lookup: std's order (the child's PATH first where the environment is given, no current folder) where
+  `CreateProcessW(NULL, ...)` (Popen) searches the parent's folder, the current folder, System32, Windows, the parent's
+  PATH; and `argv[0]` always quoted where list2cmdline quotes it only with a space (the doc line spawn.rs always had);
+* a `.cmd` runs as std hands it to cmd.exe, where Popen hands the line to CreateProcess (which starts cmd.exe itself);
+* pipes are std's (named, 64 KiB) where Popen's are `CreatePipe(None, 0)`; NUL per stream where Popen opens it once;
+* an `Inherit` stream with no handle of this process is none (std) where Popen makes a pipe and closes its other end;
+* the environment block is `environment_block` (names sorted by ASCII upper case, a later name of the same spelling in
+  another case replacing the earlier, as `_winapi.CreateProcess` writes it) where std's BTreeMap sorted by
+  CompareStringOrdinal and kept the first spelling with the last value: only a name twice in two cases, or a non-ASCII
+  name's order, could tell.
+
+### The re-diff
+
+`python -X utf8 tests/rustdiff/rediff_spawnfix.py --reference v0.6.26` (add `--no-build` on built binaries): the
+followed files' `git diff --stat` (transport, appserver, plugin_setup, watcher_launcher, McpLauncher.cs, HookLauncher.cs,
+the advanced courier/launch, updatecheck, autocheck, anchor, sessions, github, measure), then run.py on the bundled
+3.14.10 with `-k` platform_live_diffs, platform_diffs, diffs_codex_appserver, diffs_stdfix_launcher,
+diffs_watcher_launcher, diffs_advhook, diffs_advtime_update, diffs_advcourier, diffs_advcodex_autocheck,
+diffs_advcodex_session, diffs_advtime_anchor, diffs_advreport_github, diffs_advmeasure; then cargo test of car-platform
+(listed, detached, inherit, golden), car-bin's table, car-codex, car-adv and car-adv-bin.
+
+### For later seats
+
+* Start a process only through `SystemStarter::start_listed(_guarded)`, `start_detached` or `start_inheriting_nothing`;
+  a std `Command` anywhere in src/ or examples/ fails golden.rs and platform_live_diffs.
+* A test that needs a control which leaks uses std's `Command` in its own test file (detached.rs, inherit.rs, listed.rs).
+* The listed start creates inheritable handles for a moment; a std `Command` started on another thread in that moment
+  (only tests have one) would inherit them, as with Python.
+
+### Checks (detached, scratchpad `car-v0627-spawnfix-gates.log`, from `43d601410`; `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh      rc=0 (every program the same both builds; profile-path scan: none)
+python (standard lane) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK (10 skips: car_core.dll and the
+                hook exe unbuilt); after building both, test_host_shell test_hook_launcher: Ran 20 OK, no skip
+```
+rediff_spawnfix.py --reference v0.6.26 (scratchpad `car-v0627-spawnfix-rediff.log`): followed files changed: none; run.py on
+                the bundled 3.14.10, 13 -k patterns: Ran 93 OK; platform start, launcher table, car-codex, car-adv: pass; exit 0
+
+## Seat spawnfix2: the listed start starts a child as Popen (or .NET's Process.Start) does (branch `car-v0627-spawnfix2`, from seat spawnfix `767a8236e`, 2026-11-30/12-01)
+
+The five start details seat spawnfix kept from std's `Command` (its "Differences kept"), judged by THE PORT RULE against
+v0.6.26's `subprocess.Popen` on the bundled 3.14.10 (`_execute_child`: `CreateProcessW(NULL, list2cmdline(args), ...)`,
+`_get_handles`, `_make_inheritable`, `_get_devnull`) and, for the two relays, .NET Framework's `Process.Start`
+(`BuildCommandLine`: `"FileName.Trim()" Arguments`, `CreateProcess(null, ..., bInheritHandles: true, ...)`); then the
+review of seat spawnfix (REVIEW-spawnfix.md: MINOR 1-3, NOTE 1-6) and REVIEW-int15a n2.
+
+### a. Every caller and the start it replaces (v0.6.26 file:line), what it hands
+
+| Rust caller (this branch) | v0.6.26 | program (argv[0]) | streams in/out/err | env | cwd |
+|---|---|---|---|---|---|
+| car-codex appserver.rs:687 | codex/appserver.py:219 Popen | the engine: an existing, resolved absolute path (`discover_codex_exe`: the official `bin\<hex>\codex.exe`, or a NAMED file - setting `codex_exe` / CODEX_AUTO_RESUME_CODEX_EXE - carrying OpenAI's signature, any name) | Piped/Piped/Null | changed | CODEX_HOME |
+| car-codex transport.rs `run` (run_to_end) | transport.py:224 `--version`, :148 `queue --help` (S.run, stdin NOT given) | the engine | Inherit/Piped/Null | changed | - |
+| car-codex compat/evaluator.rs:361 (run_to_end) | compat/evaluator.py:173 | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` | Null/Piped/Null | changed | - |
+| car-codex transport.rs:910 send | transport.py:410 Popen | the engine | Null/Piped/Null | changed | CODEX_HOME |
+| car-surface seam.rs:137 SystemLaunch | codex_link.py:74 Popen (no stream) | `%SystemRoot%\explorer.exe` (C:\Windows when unset) | Null x3 | - | - |
+| car-platform `Starter::run` (pwsh.rs:135: shortcut writers, notices, car-bin seam, car-adv codexstart / measuring's PowerShell) | pwsh.py:103 S.run | powershell.exe as above | Null x3 | changed | - |
+| car-bin launcher.rs:146 MCP relay | gui/McpLauncher.cs:73 Process.Start | `<home>\app\bin\codex-auto-resume.exe` (home from CODEX_AUTO_RESUME_PLUGIN_HOME / _HOME / USERPROFILE: relative where a variable is) | Piped x3 | - | home |
+| car-adv-bin hook_launcher.rs:124 Stop hook relay | gui/HookLauncher.cs:64 Process.Start | as above | Piped x3 | - | home |
+| car-bin lib.rs:306 `run_logged` (setup) | none (Rust's own: BRIDGE.md 4; build/setup/Setup.cs:287 ran cmd.exe /c Install.cmd) | powershell.exe as above | Null/Piped/Piped | - | archive root |
+| car-bin lib.rs:99 test double | none (release proofs only) | the file CODEX_AR_TEST_CORE names | Own x3 | changed | - |
+| car-legacy lib.rs:561 stand-ins | none: python.exe/pythonw.exe ran the script in its own process | `<home>\app\bin\<program>.exe` | Own x3 (Console) / Null x3 (Windowless) | changed | its folder |
+| car-adv autocheck.rs:1086 | autocheck.py:474 `_child`, :523 `_bare_schema` | the engine | Null/Piped-or-Null/Null | changed | scratch |
+| car-adv codex/session.rs:269 | codex/protocol.py:386 Popen | the engine | Piped/Piped/Null | changed | CODEX_HOME |
+| car-adv courier/launch.rs:56 | courier/launch.py:121 Popen (suspended) | `<home>\app\bin\codex-auto-resume.exe` | Null x3 | changed | - |
+| car-adv engine/anchor.rs:1327 | engine/anchor.py:402 Popen | the engine | Null/Piped/Piped | changed | its folder |
+| car-adv engine/updatecheck.rs:471 | engine/updatecheck.py:172 Popen | powershell.exe as above | Null/Piped/Piped | changed | - |
+| car-adv product/measuring.rs:331 | measure.py:3204 (stdin NOT given, env not changed), :3317 (DEVNULL, env) | the engine | Inherit-or-Null/Piped/Null | as the reference | - |
+| car-adv report/github.rs:258 | report/github.py:182 Popen (suspended) | `gh.exe` from an absolute PATH entry | Piped-or-Null/Piped/Piped | changed | given |
+| tests and examples (job.rs, restart.rs, probe, advportfix runs, real_engine_guard) | - | cmd.exe, the helper | - | - | - |
+
+### b/c. The five, judged
+
+1. **Program lookup - REACHABLE, FIXED (cf950b194).** Measured with Popen on this PC: a full path with no extension is run
+   as it is even where `<same>.exe` sits beside it (std ran the `.exe` first); a relative path with a folder is searched
+   for in the current folder, then along PATH (std: the current folder only); a bare name: the program's folder, the
+   current folder unless NoDefaultCurrentDirectoryInExePath, System32, Windows, the PARENT's PATH (std: the CHILD's PATH
+   first, never the current folder); `.exe` added only to a bare name with no extension. Reachable: the engine is any
+   OpenAI-signed file the `codex_exe` setting names - `C:\x\codex` with a `codex.exe` beside it made std start a file the
+   engine check never looked at (and Rust accept an engine the reference refuses); powershell.exe and explorer.exe and the
+   relays' core are relative where SystemRoot or a home variable is. The listed start now hands `CreateProcessW` no
+   application name: the lookup IS Windows', as for Popen and Process.Start. std's resolver (`resolve_program`,
+   `user_path`, `long_path`, `is_script`, `program_and_line`) is gone; `launch_line` keeps std's NUL refusal (text and
+   kind) for an argument. Odd reference behaviour kept (AUDIT line): the current folder is searched.
+2. **argv[0] always quoted - not reachable, matched anyway.** Only a program that reads its raw command line sees it
+   (cmd.exe and a script's `%0`); every program a caller starts is a fixed .exe that parses its arguments (the engine,
+   powershell, gh, explorer, the core), and none is a script. Once the line is the reference's own it is matched:
+   `Spawn::command_line` is `list2cmdline(argv)`; `Spawn::with_program_quoted` is .NET's form (the program trimmed, quoted
+   unless it already is) for the two relays.
+3. **A .cmd/.bat - not reachable, matched by (1).** No caller can start a script: the engine must be at the official
+   location (named codex.exe) or Authenticode-signed (a script carries no Authenticode signature); every other program
+   is a fixed .exe. With no application name, Windows runs a script as it does for Popen (`cmd.exe /c <line>`, no /d:
+   AutoRun runs, `&` in an argument is a command - AUDIT line).
+4. **NUL opened per stream - not reachable, matched (cheap).** A child could tell only by writing its standard input or
+   reading its output, or comparing two handles; codex.exe, powershell, gh and the core do none of it. Matched anyway, as
+   the detached start already was: `open_nul` once (read and write, shared, not inheritable), each NUL stream an
+   inheritable copy (`inheritable_copy` = `_make_inheritable`), the original closed after.
+5. **A stream not given whose handle this process lacks - REACHABLE, FIXED (cf950b194).** Measured: a console program
+   started with CREATE_NO_WINDOW and a NULL standard handle gets the handle of a console of its own - with no window and
+   nobody to type, a read of standard input never ends (listed.rs `own,piped,own`: `in=console`). Popen hands a pipe
+   whose other end is closed (input reads its end at once; output cannot be written). Reachable: transport's
+   `--version`/`queue --help` and the measurement's CLI help (stdin not given in the reference) run from the windowless
+   host. `Stream::Inherit` is Popen's now; `Stream::Own` (new) keeps "no handle where none" for car-legacy's stand-ins and
+   car-bin's test double, whose reference ran the script in its own process (a broken pipe there would make the core's
+   first print fail). Not reachable, kept: GetStdHandle answering INVALID_HANDLE_VALUE (Popen raises OSError; the windows
+   crate folds it into "none") - no starter of a product process hands -1 (Windows' Run and Explorer starts and DETACHED
+   hand NULL, measured; Codex and our starts hand pipes or NUL).
+
+### The review's items (REVIEW-spawnfix.md, REVIEW-int15a n2)
+
+* **MINOR 1 (a0e147364):** the two relays port McpLauncher.cs / HookLauncher.cs, whose Process.Start inherits every
+  inheritable handle: `Spawn::with_every_handle_inherited` (no list, bInheritHandles TRUE), asked by
+  `car_bin::launcher::spawn_for` and the hook launcher's `spawn_for`. AUDIT: odd reference behaviour kept (Codex's pipes
+  held by the core). `car_platform::spawn::marker` (an inheritable event made past 4096 fillers; `mark_inherited` in
+  the child) is the probe for it.
+* **MINOR 2 (abae47873):** pipes are made unnamed as std 1.100's `child_pipe` makes them (NtCreateNamedPipeFile with an
+  empty name under `\Device\NamedPipe\`, NtOpenFile of the child's end relative to ours; ntdll's three calls declared
+  `raw-dylib` in spawn.rs's `nt`; the folder handle opened once and kept, as std keeps its own). Ours stays overlapped
+  (std's ChildStdin/Stdout/Stderr use ReadFileEx/WriteFileEx on it); 64 KiB each way where Popen's CreatePipe has the
+  default size - no caller reads a pipe's size, kept.
+* **MINOR 3 (7f57c6599):** the child reports GetConsoleWindow() (none) and GetConsoleProcessList() (its own console).
+* **NOTE 2 (judged, kept):** `wait_with_output` joins the standard-error reader after a non-EOF error on standard output.
+  `Popen.communicate` on Windows joins both reader threads before it looks at either (an exception in a reader thread is
+  not raised early), so the join is the reference's.
+* **NOTE 1 (CREATE_PROCESS_LOCK):** product code starts nothing with std's `Command`. Test binaries that start std children:
+  car-platform listed.rs (every test holds `ONE`), inherit.rs (its std start is in the one test that also makes the
+  listed start; the other test starts nothing inheritable), detached.rs (one test), golden.rs and links.rs (no listed
+  pipes beside them), car-codex fix7_engine_checks.rs / review7_send_receipt.rs, car-control launch_detached.rs,
+  car-host host_watcher.rs, car-watcher watcher_api.rs, car-legacy published.rs, car-machine (no starts of the product's).
+  A std child started at the moment a listed start of another test thread holds its child's end inheritable would hold
+  that pipe end until it ends (a late EOF there, never a wrong answer); none of these binaries has been seen to flake on it.
+* **NOTEs 3-6 (648a2aa4c):** listed.rs: the empty-list start (no handle, bInheritHandles FALSE), 40 starts leaving the
+  handle count flat, two threads at once, a child outliving its parent without holding its pipe.
+* **n2 (4ef88209b):** `environment_block` orders and merges names with `CompareStringOrdinal(bIgnoreCase TRUE)`
+  (`name_order`), as `_winapi` does: é/É merged (the later wins), ǅ apart from Ǆ/ǆ, ß/ẞ/SS apart, ı/İ apart from i/I;
+  the list is read as the reference's `env` dict (a name given twice in one spelling keeps its first place and last
+  value), then sorted stably and merged with the name before it - the first diff run found `[Ω, ω, Ω]` answered `Ω`
+  where the reference answers `ω`.
+
+### Tests and diffs
+
+* car-platform tests/listed.rs (17 tests): the handle list (spawnfix's), streams, waits, the line and .NET's form, a
+  script's `%0`, refusals as Windows' codes (2, 87, 5, 267), the lookup order with planted copies of the test binary
+  (the parent's folder, the working folder, NoDefaultCurrentDirectoryInExePath, never the child's PATH, a relative path
+  along PATH, an extension-less full path), one NUL (`same_in_out`, a write to stdin), a detached parent with no handle
+  (Inherit: pipe at its end / write fails 232; Own: the console of its own), the no-window check, the review's NOTEs, the
+  environment order.
+* car-bin tests/relay_handles.rs and car-adv-bin hook_launcher's tests: the relay's start hands the marker down, Popen's
+  does not.
+* tests/rustdiff/diffs_spawnfix2.py (SpawnDiff, 6 tests): a C# report child built with the in-box compiler; Lookup (14
+  cases), Line (8 Popen lines, 9 .NET Process.Start lines from a C# starter), Script (16 .cmd/.bat starts), Environment
+  (13 blocks), Nul (4 mixes), Parentless (3 mixes from a detached parent) - each through the bundled 3.14.10 and the probe
+  (`listed`, `listed_parentless`).
+
+### Mutations (scratchpad `car-v0627-spawnfix2-probe/mutate.py`, each alone in spawn.rs, restored byte for byte)
+
+M1 bInheritHandles TRUE with no stream handle - `a_start_handed_no_stream_inherits_nothing`; M2 the handle list dropped
+(everything inherited) - `a_child_outliving_its_parent...` (60 s, not < 30 s); M3 the start's NUL never closed -
+`many_starts_leave_the_parent_s_handle_count...`; M4 the relays' list kept (`every_handle` ignored) - relay_handles ("not
+inherited"); M5 CREATE_NO_WINDOW dropped in the CreateProcessW argument - the no-window test ("a shared console"); M6 the
+old named pipes - `no_pipe_of_a_start_has_a_name_anyone_can_open` (three names of ours); M7 the ASCII-only name fold -
+`environment_names_...`; and the five (see Checks).
+
+### For later seats
+
+* A start that replaces a C# launcher's asks `.with_program_quoted().with_every_handle_inherited()`; every other start is
+  Popen's (no option). `Stream::Inherit` is Popen's not-given stream; `Stream::Own` only where the reference had no child.
+* A bare program name or a relative path is looked for by Windows (the current folder included): pass an absolute path.
+* The pipe folder handle (`\Device\NamedPipe\`) is opened once per process and never closed, as std's.
+
+### Checks (detached, scratchpad `car-v0627-spawnfix2-gates.log` / `-rediff.log`, from `c456df5ee`; `CAR_NO_REAL_ENGINE=1`, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh      rc=0 (every program the same both builds; profile-path scan: none)
+python (standard lane, car_core.dll and the hook exe built) test_no_console_windows test_host_shell test_hook_launcher: Ran 46 OK, no skip
+```
+rediff_spawnfix.py --reference v0.6.26: followed files changed: none; run.py on the bundled 3.14.10, 14 -k patterns (the 13
+of seat spawnfix and diffs_spawnfix2): Ran 99 OK; platform start, launcher table (with relay_handles), car-codex, car-adv,
+hook relay: pass; exit 0. None of these runs puts the Python tests on the Rust core or the shim (no CODEX_AR_CORE).

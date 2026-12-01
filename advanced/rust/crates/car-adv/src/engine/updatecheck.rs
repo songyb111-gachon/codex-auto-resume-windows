@@ -9,10 +9,10 @@
 //! check that ends says what it did in the watcher's log in one English line (`said`). It never downloads or installs
 //! anything. It talks to GitHub through the script: a seat never runs it (P7-DESIGN 4); every diff hands `run`.
 
+use car_platform::spawn::Child;
 use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Child;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 

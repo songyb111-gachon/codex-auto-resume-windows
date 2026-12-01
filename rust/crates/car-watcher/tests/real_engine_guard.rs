@@ -100,7 +100,7 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
     }
 
     // A start of a build in the real folder is refused before any process is made (`last_started_flags` would hold
-    // this start's flags had `Command::new` been reached).
+    // this start's flags had `CreateProcessW` been reached).
     let before = car_platform::spawn::last_started_flags();
     let flags =
         car_platform::spawn::CREATE_NEW_PROCESS_GROUP | car_platform::spawn::DETACHED_PROCESS;
@@ -108,8 +108,8 @@ fn discovery_never_reaches_this_pcs_codex_while_the_switch_is_set() {
         "{local}\\OpenAI\\Codex\\bin\\car-guard-none\\codex.exe"
     )])
     .with_flags(flags);
-    let started = car_platform::spawn::SystemStarter.start(&spawn);
+    let started = car_platform::spawn::SystemStarter.start_listed(&spawn);
     assert!(started.is_err());
     let after = car_platform::spawn::last_started_flags();
-    assert_eq!(after, before, "the start reached Command::new");
+    assert_eq!(after, before, "the start reached CreateProcessW");
 }

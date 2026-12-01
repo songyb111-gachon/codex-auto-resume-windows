@@ -12,9 +12,10 @@
 //!
 //! [`Channel`] is what [`submitted`] and car-adv's `headless` need of a session; a test's stand-in implements it.
 
+use car_platform::spawn::Child;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io::Write;
-use std::process::{Child, ChildStdin};
+use std::process::ChildStdin;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -265,7 +266,7 @@ impl Session {
                 car_platform::spawn::Stream::Null,
             );
         let mut child = car_platform::spawn::SystemStarter
-            .start(&spawn)
+            .start_listed(&spawn)
             .map_err(|_| SessionError::Raised("OSError"))?;
         let stdout = child.stdout.take();
         *self.input.lock().unwrap_or_else(PoisonError::into_inner) = child.stdin.take();

@@ -629,7 +629,7 @@ class WindowStartTests(unittest.TestCase):
                 self.assertNotIn("windows_subsystem", _read(main))
         for relay in ("rust/crates/car-bin/src/launcher.rs", "advanced/rust/crates/car-adv-bin/src/hook_launcher.rs"):
             with self.subTest(relay):
-                self.assertIn("SystemStarter.start(", _read(relay))
+                self.assertIn("SystemStarter.start_listed(", _read(relay))
                 self.assertNotIn("Command::new", _read(relay))
 
 

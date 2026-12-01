@@ -75,7 +75,7 @@ fn resume(process: HANDLE) -> std::io::Result<()> {
 }
 
 /// `adopt(process)`: `child`, started suspended, put in the job and resumed - or ended, and the error.
-pub fn adopt(child: &mut std::process::Child) -> std::io::Result<()> {
+pub fn adopt(child: &mut crate::spawn::Child) -> std::io::Result<()> {
     let process = HANDLE(child.as_raw_handle());
     let done = job().and_then(|job| {
         // SAFETY: the child's own handle (PROCESS_ALL_ACCESS, std's) and this process's job.
@@ -129,7 +129,9 @@ mod tests {
         ])
         .with_flags(CREATE_SUSPENDED)
         .with_streams(Stream::Null, Stream::Null, Stream::Null);
-        let mut child = SystemStarter.start(&spawn).expect("the child starts");
+        let mut child = SystemStarter
+            .start_listed(&spawn)
+            .expect("the child starts");
         adopt(&mut child).expect("the job takes it");
         assert!(made());
         let status = child.wait().expect("it ends");

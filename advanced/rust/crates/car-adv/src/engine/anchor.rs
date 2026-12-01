@@ -1317,14 +1317,14 @@ pub fn start_request(
     backend: &dyn RequestBackend,
     folder: &std::path::Path,
     plain: bool,
-) -> Result<std::process::Child, Raised> {
+) -> Result<car_platform::spawn::Child, Raised> {
     use car_platform::spawn::{Spawn, Stream, SystemStarter};
     let spawn = Spawn::new(argv_for(backend, plain))
         .with_env(backend.environment())
         .with_cwd(folder)
         .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
     SystemStarter
-        .start(&spawn)
+        .start_listed(&spawn)
         .map_err(|_| Raised::new("OSError"))
 }
 
@@ -1338,7 +1338,7 @@ pub struct Finished {
 }
 
 /// `finish_request(process, timeout)`: waited for at most `timeout`, killed after it.
-pub fn finish_request(child: std::process::Child, timeout: f64) -> Finished {
+pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finished {
     match super::updatecheck::communicate(child, timeout) {
         Ok((code, printed, errors)) => finished(code, &printed, &errors),
         Err(mut late) => {
@@ -1415,7 +1415,7 @@ pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finis
 
 /// The request a start made: the process, or a harness's.
 enum Process {
-    Child(std::process::Child),
+    Child(car_platform::spawn::Child),
     Asked(Box<dyn Communicate>),
 }
 

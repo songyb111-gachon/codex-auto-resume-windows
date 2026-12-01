@@ -46,8 +46,23 @@ fn writer_left_with(start: impl FnOnce(&Spawn) -> u32) -> bool {
 #[test]
 fn the_dashboards_start_inherits_no_handle_as_popen_with_close_fds_does() {
     // The control: std's Command hands the child every inheritable handle, so the writer is still there.
-    assert!(writer_left_with(|spawn| SystemStarter
-        .start(spawn)
+    assert!(writer_left_with(|spawn| {
+        use std::os::windows::process::CommandExt;
+        let argv = spawn.argv();
+        std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+            .id()
+    }));
+    // The listed start with no stream handed (all three left where std would leave this process's own, here NUL):
+    // nothing else inherited (seat spawnfix).
+    assert!(!writer_left_with(|spawn| SystemStarter
+        .start_listed(spawn)
         .unwrap()
         .id()));
     assert!(!writer_left_with(|spawn| SystemStarter

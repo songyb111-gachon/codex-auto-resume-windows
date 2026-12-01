@@ -4,10 +4,10 @@
 //! still offers the exact interface this tool drives. A failed local check always wins over what the registry says.
 //! Every process started here is a console program started with `CREATE_NO_WINDOW` (car-platform's `Spawn`).
 
+use car_platform::spawn::Child;
 use std::ffi::OsString;
 use std::io::Read;
 use std::os::windows::fs::MetadataExt;
-use std::process::Child;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -232,7 +232,7 @@ pub(crate) fn run_to_end(
     seconds: f64,
 ) -> std::result::Result<(i64, Vec<u8>), RunError> {
     let mut child = SystemStarter
-        .start_guarded(spawn, cfg!(test))
+        .start_listed_guarded(spawn, cfg!(test))
         .map_err(|_| RunError::Os)?;
     let Some(stdout) = child.stdout.take() else {
         let _ = child.kill();
@@ -825,7 +825,7 @@ impl Backend {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let mut started: Option<std::result::Result<std::process::Child, ()>> = None;
+        let mut started: Option<std::result::Result<Child, ()>> = None;
         let entered = scope(&mut |permitted: bool| {
             if permitted {
                 started = Some(self.send_start(thread_id, &text, remote).map_err(|_| ()));
@@ -854,7 +854,7 @@ impl Backend {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let mut started: Option<std::result::Result<std::process::Child, ()>> = None;
+        let mut started: Option<std::result::Result<Child, ()>> = None;
         let entered = scope(&mut |permitted: bool| {
             if permitted {
                 let start = held().send_start(thread_id, &text, remote);
@@ -902,12 +902,12 @@ impl Backend {
         thread_id: &str,
         text: &str,
         remote: bool,
-    ) -> std::result::Result<std::process::Child, car_platform::spawn::SpawnError> {
+    ) -> std::result::Result<Child, car_platform::spawn::SpawnError> {
         let spawn = Spawn::new(self.send_argv(thread_id, text, remote))
             .with_env(self.environment())
             .with_cwd(&self.codex_home)
             .with_streams(Stream::Null, Stream::Piped, Stream::Null);
-        SystemStarter.start_guarded(&spawn, cfg!(test))
+        SystemStarter.start_listed_guarded(&spawn, cfg!(test))
     }
 
     /// `delete_queue(thread_id, queue_id)`: whether the App Server says it deleted our queued message.
@@ -965,7 +965,7 @@ fn answer(pairs: Vec<(&str, Value)>) -> Map {
 fn sent(
     thread_id: &str,
     entered: std::result::Result<(), Raised>,
-    started: Option<std::result::Result<std::process::Child, ()>>,
+    started: Option<std::result::Result<Child, ()>>,
 ) -> Map {
     match (entered, started) {
         (_, Some(Ok(process))) => receipt(thread_id, process),
@@ -974,7 +974,7 @@ fn sent(
     }
 }
 
-fn receipt(thread_id: &str, mut process: std::process::Child) -> Map {
+fn receipt(thread_id: &str, mut process: Child) -> Map {
     let unknown = |code: &str| {
         answer(vec![
             ("outcome", Value::from("unknown")),

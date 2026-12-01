@@ -549,7 +549,8 @@ pub fn run(program: Program, plan: &Plan) -> i32 {
         .collect();
     env.push((ENTRY_VARIABLE.into(), plan.shape.word().into()));
     let streams = match program {
-        Program::Console => Stream::Inherit,
+        // The script this program ran had this process's own streams, or none: the Rust program gets the same.
+        Program::Console => Stream::Own,
         Program::Windowless => Stream::Null,
     };
     let mut spawn = Spawn::new(argv)
@@ -558,7 +559,7 @@ pub fn run(program: Program, plan: &Plan) -> i32 {
     if let Some(folder) = plan.program.parent() {
         spawn = spawn.with_cwd(folder);
     }
-    let started = match SystemStarter.start(&spawn) {
+    let started = match SystemStarter.start_listed(&spawn) {
         Ok(child) => child,
         Err(error) => {
             if program == Program::Console {

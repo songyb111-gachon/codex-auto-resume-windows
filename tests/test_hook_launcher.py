@@ -88,7 +88,7 @@ class SourceTests(unittest.TestCase):
         self.assertIn('"--home".to_owned()', self.code)
         self.assertIn("car_bin::launcher::core_of(home)", self.code)
         self.assertIn(".with_streams(Stream::Piped, Stream::Piped, Stream::Piped)", self.code)
-        self.assertIn("SystemStarter.start(spawn)", self.code)
+        self.assertIn("SystemStarter.start_listed(spawn)", self.code)
         self.assertNotIn("Command::new", self.code)
 
     def test_it_never_writes_to_standard_error_and_every_way_out_is_zero(self):
