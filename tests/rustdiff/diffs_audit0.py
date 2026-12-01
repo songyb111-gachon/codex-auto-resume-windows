@@ -4,7 +4,9 @@ cases of the same family that stay EQUAL.
 
 * O3Diff - a person's PASS of a blocked M2b record the probe saw fail (queued_turn_taken false, and each other
            prerequisite): v0.6.26 completes it, Rust refuses it and leaves the record as it was; a PASS the probe saw
-           through, and a FAIL, stay equal (car-adv evidence.rs `prerequisites`).
+           through, and a FAIL, stay equal (car-adv evidence.rs `prerequisites`). Seat O3 adds one record per row
+           family (FAMILIES: every probe module's rows), contradicted and allowed, and the measurements that are the
+           person's alone (`PERSON_ONLY`), whose odd records are taken on both sides.
 * O1Diff - an adopted advanced document that has EXPIRED: v0.6.26 ignores it whole (its FAIL lapses), Rust keeps its
            FAIL for the exact engine; a fresh newer document in force supersedes it, and its PASS lapses, on both sides
            (car-adv compatdata.rs `lapsed`, `keep_fails`).
@@ -33,27 +35,108 @@ from rustdiff.diffs_advmeasure import Compare
 DAY = 86400
 
 
-def m2b_record(**seen) -> bytes:
-    observed = {"goal_found": True, "goal_was_active": False, "goal_set_active": True, "queue_add_accepted": True,
-                "queued_turn_taken": True, "goal_active_after": True}
-    observed.update(seen)
-    record = {"format": "codex-auto-resume-measurement/1", "step": "m2b", "verdict": "blocked",
+def record(step: str, observed: dict) -> bytes:
+    """A blocked record of `step` observing `observed`, as the probe writes it."""
+    record = {"format": "codex-auto-resume-measurement/1", "step": step, "verdict": "blocked",
               "recorded_at": "2026-11-27T10:00Z", "product_version": "0.6.26", "codex_version": "0.155.0",
               "windows_build": "10.0.26100", "observed": observed, "note": "watch it"}
     return json.dumps(record, indent=2).encode("utf-8")
 
 
+def m2b_record(**seen) -> bytes:
+    observed = {"goal_found": True, "goal_was_active": False, "goal_set_active": True, "queue_add_accepted": True,
+                "queued_turn_taken": True, "goal_active_after": True}
+    observed.update(seen)
+    return record("m2b", observed)
+
+
+def completion(step: str, verdict: str, seed: bytes) -> dict:
+    note = "as_expected" if verdict == "pass" else "not_as_expected"
+    return {"op": "ev_complete", "measurement": step, "verdict": verdict, "note": note, "codex_version": "0.155.0",
+            "recorded_at": "2026-12-01T10:00Z", "dir": "$dir", "seed": {"measurement-%s.json" % step: seed.hex()}}
+
+
+# Seat O3: one blocked record per row family (car-adv evidence.rs `prerequisites`, `PERSON_ONLY`) as its probe's asking
+# branch writes it, and the change that contradicts a pass (None: a measurement that is the person's alone - its odd
+# record is taken on both sides).
+FAMILIES = [
+    # measure.rs's own
+    ("m3", {"queue_add_accepted": True, "correlatable": True, "thread_given": True}, {"queue_add_accepted": False}),
+    ("m6", {"approvals_declined": 0, "turn_ended_by_itself": False, "unsubscribed": False, "thread_given": True}, None),
+    # measure_usage.rs
+    ("mu", {"windows_read": True, "count_read": True, "details_with_full_read": True, "details_left_out": True,
+            "running_windows": 1, "max_drift_seconds": 0, "thread_given": False}, {"running_windows": 0}),
+    ("mr", {"may_spend": True, "limit_reached": True, "has_credits": True, "first_outcome": "reset",
+            "count_down_by_one": True, "five_hour_changed": False, "weekly_changed": False,
+            "ordinary_usage_allowed": False, "second_outcome": "already_redeemed", "count_unchanged_on_retry": True,
+            "thread_given": False}, {"second_outcome": "reset"}),
+    ("mp2", {"session_opened": False, "thread_given": False}, None),
+    # measure_looks.rs
+    ("mipc", {"pipe_exists": False, "pipe_opened": False, "frame_read": False, "no_answer": False,
+              "thread_given": False}, None),
+    # measure_stage4.rs
+    ("m6b", {"sandbox": "other", "approval_policy": "other", "reviewer": "other", "permission_profile_set": False,
+             "approvals_declined": 0, "turn_ended_by_itself": False, "unsubscribed": False, "app_running_after": False,
+             "thread_given": True}, None),
+    # measure_held.rs
+    ("mqp", {"conversations": 2, "held_before": 0, "accepted": 2, "queued_in_own": 2, "queued_elsewhere": 0, "taken": 2,
+             "found_in_own": 2, "found_elsewhere": 1, "thread_given": True}, {"taken": 1}),
+    ("mopen", {"holders_read": True, "held_before": False, "codex_running": True, "link_opened": True,
+               "loaded_by_app": False, "holders": 1, "loaded_seconds": "s10_to_20", "thread_given": True},
+     {"holders": 0}),
+    ("msteer2", {"history_read": True, "turn_in_progress": True, "steer_calls": 1, "held_by_app": True, "holders": 1,
+                 "steer_accepted": False, "answer_uncertain": True, "pipe_reached": True, "owner_found": True,
+                 "app_refused": False, "version_mismatch": False, "thread_given": True}, {"answer_uncertain": False}),
+    # measure_history.rs
+    ("mo", {"row_read": True, "first_line_read": True, "source": "vscode", "thread_source": "user",
+            "history_mode": "paginated", "originator": "ide_originator", "meta_source": "vscode",
+            "cli_version_present": True, "holder": "session", "thread_given": True}, {"holder": "none"}),
+    ("mtok", {"rollout_read": True, "token_events": 2, "keys_present": True, "totals_monotone": True,
+              "tokens_used_column": True, "tokens_used_matches": True, "schema_read": True,
+              "thread_token_read_listed": False, "thread_given": True}, {"token_events": 1}),
+    # measure_scratch.rs
+    ("mimg", {"add_calls": 2, "pictures_sent": 10, "local_image_accepted": False, "local_image_refusal_code": -32600,
+              "data_address_accepted": True, "queued_input_items": 11, "queued_keeps_image": True, "queued_images": 9,
+              "queued_keeps_all": True, "taken": True, "taken_seconds": "under_10s", "turn_started": True,
+              "client_id_on_user_item": True, "thread_given": True}, {"queued_keeps_all": False}),
+    ("mf", {"default_found": True, "default_differs": True, "resume_override_session_only": True,
+            "restore_read_back": False, "turn_status": "completed", "thread_given": True},
+     {"resume_override_session_only": False}),
+    # measure_accounts.rs
+    ("malr", {"account_read": True, "signed_in_before": True, "plan_before": "plus", "signed_out_seen": True,
+              "signed_in_again_seen": True, "plan_after": "plus", "fresh_session_each_read": True, "reads": 15,
+              "reads_failed": 0, "busy_turn_running": False, "busy_queued": False, "busy_unknown": False,
+              "restart_outcome": "restarted", "codex_ended_by": "closed", "signed_in_after_restart": True,
+              "plan_after_restart": "plus", "thread_given": False}, {"restart_outcome": "not_running"}),
+    ("mswap", {"profiles_given": True, "app_was_running": True, "swapped": True, "signed_in_as_target": True,
+               "swapped_back": True, "signed_in_as_first": True, "first_usage_read": True, "target_usage_read": True,
+               "other_engine_alive": False, "other_engine_alive_open": False, "looked": True, "store_word": "usable",
+               "thread_given": False}, {"swapped_back": False}),
+]
+
+
+def o3_cases() -> list:
+    """audit0's M2b completions first, in their order (the entry's answers name their folders by index), then seat
+    O3's: per family the allowed record and the contradicted one, each completed with a pass and with a fail."""
+    cases = []
+    for seen in ({}, {"queued_turn_taken": False}, {"goal_found": False}, {"goal_set_active": False},
+                 {"queue_add_accepted": False}, {"goal_active_after": False}):
+        for verdict in ("pass", "fail"):
+            cases.append(completion("m2b", verdict, m2b_record(**seen)))
+    for step, allowed, against in FAMILIES:
+        for verdict in ("pass", "fail"):
+            cases.append(completion(step, verdict, record(step, allowed)))
+            if against is not None:
+                cases.append(completion(step, verdict, record(step, dict(allowed, **against))))
+    return cases
+
+
 class O3Diff(Compare):
     def test_a_pass_against_the_probe(self):
-        cases = []
-        for seen in ({}, {"queued_turn_taken": False}, {"goal_found": False}, {"goal_set_active": False},
-                     {"queue_add_accepted": False}, {"goal_active_after": False}):
-            for verdict, note in (("pass", "as_expected"), ("fail", "not_as_expected")):
-                cases.append({"op": "ev_complete", "measurement": "m2b", "verdict": verdict, "note": note,
-                              "codex_version": "0.155.0", "recorded_at": "2026-12-01T10:00Z", "dir": "$dir",
-                              "seed": {"measurement-m2b.json": m2b_record(**seen).hex()}})
+        cases = o3_cases()
         self.held(cases)
-        RECORD.append("audit0 O3: %d completions of an M2b record, a contradicted pass refused" % len(cases))
+        RECORD.append("audit0 + O3: %d completions over %d row families, a contradicted pass refused"
+                      % (len(cases), 1 + len(FAMILIES)))
 
 
 class O1Diff(AdvCodexDiff):

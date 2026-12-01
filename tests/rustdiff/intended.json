@@ -310,9 +310,225 @@
    "file ev_complete#dd4963f6fc88/measurement-m2b.json": {
     "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
     "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": true,\n    \"goal_was_active\": false,\n    \"goal_set_active\": true,\n    \"queue_add_accepted\": true,\n    \"queued_turn_taken\": true,\n    \"goal_active_after\": false\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "ev_complete#01442bab1686": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case013\\measurement-m3.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#09999783dfae": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case019\\measurement-mu.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#ba06cee33f3e": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case023\\measurement-mr.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#624e8b1756a6": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case033\\measurement-mqp.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#de02e68e9b0b": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case037\\measurement-mopen.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#6969ecf9e333": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case041\\measurement-msteer2.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#6a019d239192": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case045\\measurement-mo.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#088a3673b40d": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case049\\measurement-mtok.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#deea4ac60277": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case053\\measurement-mimg.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#b6562ef218b2": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case057\\measurement-mf.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#f09a0915ee55": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case061\\measurement-malr.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#769226bc3157": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case065\\measurement-mswap.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "file ev_complete#01442bab1686/measurement-m3.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m3\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"queue_add_accepted\": false,\r\n    \"correlatable\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m3\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"queue_add_accepted\": false,\n    \"correlatable\": true,\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#09999783dfae/measurement-mu.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mu\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"windows_read\": true,\r\n    \"count_read\": true,\r\n    \"details_with_full_read\": true,\r\n    \"details_left_out\": true,\r\n    \"running_windows\": 0,\r\n    \"max_drift_seconds\": 0,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mu\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"windows_read\": true,\n    \"count_read\": true,\n    \"details_with_full_read\": true,\n    \"details_left_out\": true,\n    \"running_windows\": 0,\n    \"max_drift_seconds\": 0,\n    \"thread_given\": false\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#ba06cee33f3e/measurement-mr.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mr\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"may_spend\": true,\r\n    \"limit_reached\": true,\r\n    \"has_credits\": true,\r\n    \"first_outcome\": \"reset\",\r\n    \"count_down_by_one\": true,\r\n    \"five_hour_changed\": false,\r\n    \"weekly_changed\": false,\r\n    \"ordinary_usage_allowed\": false,\r\n    \"second_outcome\": \"reset\",\r\n    \"count_unchanged_on_retry\": true,\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mr\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"may_spend\": true,\n    \"limit_reached\": true,\n    \"has_credits\": true,\n    \"first_outcome\": \"reset\",\n    \"count_down_by_one\": true,\n    \"five_hour_changed\": false,\n    \"weekly_changed\": false,\n    \"ordinary_usage_allowed\": false,\n    \"second_outcome\": \"reset\",\n    \"count_unchanged_on_retry\": true,\n    \"thread_given\": false\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#624e8b1756a6/measurement-mqp.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mqp\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"conversations\": 2,\r\n    \"held_before\": 0,\r\n    \"accepted\": 2,\r\n    \"queued_in_own\": 2,\r\n    \"queued_elsewhere\": 0,\r\n    \"taken\": 1,\r\n    \"found_in_own\": 2,\r\n    \"found_elsewhere\": 1,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mqp\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"conversations\": 2,\n    \"held_before\": 0,\n    \"accepted\": 2,\n    \"queued_in_own\": 2,\n    \"queued_elsewhere\": 0,\n    \"taken\": 1,\n    \"found_in_own\": 2,\n    \"found_elsewhere\": 1,\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#de02e68e9b0b/measurement-mopen.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mopen\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"holders_read\": true,\r\n    \"held_before\": false,\r\n    \"codex_running\": true,\r\n    \"link_opened\": true,\r\n    \"loaded_by_app\": false,\r\n    \"holders\": 0,\r\n    \"loaded_seconds\": \"s10_to_20\",\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mopen\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"holders_read\": true,\n    \"held_before\": false,\n    \"codex_running\": true,\n    \"link_opened\": true,\n    \"loaded_by_app\": false,\n    \"holders\": 0,\n    \"loaded_seconds\": \"s10_to_20\",\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#6969ecf9e333/measurement-msteer2.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"msteer2\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"history_read\": true,\r\n    \"turn_in_progress\": true,\r\n    \"steer_calls\": 1,\r\n    \"held_by_app\": true,\r\n    \"holders\": 1,\r\n    \"steer_accepted\": false,\r\n    \"answer_uncertain\": false,\r\n    \"pipe_reached\": true,\r\n    \"owner_found\": true,\r\n    \"app_refused\": false,\r\n    \"version_mismatch\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"msteer2\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"history_read\": true,\n    \"turn_in_progress\": true,\n    \"steer_calls\": 1,\n    \"held_by_app\": true,\n    \"holders\": 1,\n    \"steer_accepted\": false,\n    \"answer_uncertain\": false,\n    \"pipe_reached\": true,\n    \"owner_found\": true,\n    \"app_refused\": false,\n    \"version_mismatch\": false,\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#6a019d239192/measurement-mo.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mo\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"row_read\": true,\r\n    \"first_line_read\": true,\r\n    \"source\": \"vscode\",\r\n    \"thread_source\": \"user\",\r\n    \"history_mode\": \"paginated\",\r\n    \"originator\": \"ide_originator\",\r\n    \"meta_source\": \"vscode\",\r\n    \"cli_version_present\": true,\r\n    \"holder\": \"none\",\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mo\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"row_read\": true,\n    \"first_line_read\": true,\n    \"source\": \"vscode\",\n    \"thread_source\": \"user\",\n    \"history_mode\": \"paginated\",\n    \"originator\": \"ide_originator\",\n    \"meta_source\": \"vscode\",\n    \"cli_version_present\": true,\n    \"holder\": \"none\",\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#088a3673b40d/measurement-mtok.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mtok\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"rollout_read\": true,\r\n    \"token_events\": 1,\r\n    \"keys_present\": true,\r\n    \"totals_monotone\": true,\r\n    \"tokens_used_column\": true,\r\n    \"tokens_used_matches\": true,\r\n    \"schema_read\": true,\r\n    \"thread_token_read_listed\": false,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mtok\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"rollout_read\": true,\n    \"token_events\": 1,\n    \"keys_present\": true,\n    \"totals_monotone\": true,\n    \"tokens_used_column\": true,\n    \"tokens_used_matches\": true,\n    \"schema_read\": true,\n    \"thread_token_read_listed\": false,\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#deea4ac60277/measurement-mimg.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mimg\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"add_calls\": 2,\r\n    \"pictures_sent\": 10,\r\n    \"local_image_accepted\": false,\r\n    \"local_image_refusal_code\": -32600,\r\n    \"data_address_accepted\": true,\r\n    \"queued_input_items\": 11,\r\n    \"queued_keeps_image\": true,\r\n    \"queued_images\": 9,\r\n    \"queued_keeps_all\": false,\r\n    \"taken\": true,\r\n    \"taken_seconds\": \"under_10s\",\r\n    \"turn_started\": true,\r\n    \"client_id_on_user_item\": true,\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mimg\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"add_calls\": 2,\n    \"pictures_sent\": 10,\n    \"local_image_accepted\": false,\n    \"local_image_refusal_code\": -32600,\n    \"data_address_accepted\": true,\n    \"queued_input_items\": 11,\n    \"queued_keeps_image\": true,\n    \"queued_images\": 9,\n    \"queued_keeps_all\": false,\n    \"taken\": true,\n    \"taken_seconds\": \"under_10s\",\n    \"turn_started\": true,\n    \"client_id_on_user_item\": true,\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#b6562ef218b2/measurement-mf.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mf\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"default_found\": true,\r\n    \"default_differs\": true,\r\n    \"resume_override_session_only\": false,\r\n    \"restore_read_back\": false,\r\n    \"turn_status\": \"completed\",\r\n    \"thread_given\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mf\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"default_found\": true,\n    \"default_differs\": true,\n    \"resume_override_session_only\": false,\n    \"restore_read_back\": false,\n    \"turn_status\": \"completed\",\n    \"thread_given\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#f09a0915ee55/measurement-malr.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"malr\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"account_read\": true,\r\n    \"signed_in_before\": true,\r\n    \"plan_before\": \"plus\",\r\n    \"signed_out_seen\": true,\r\n    \"signed_in_again_seen\": true,\r\n    \"plan_after\": \"plus\",\r\n    \"fresh_session_each_read\": true,\r\n    \"reads\": 15,\r\n    \"reads_failed\": 0,\r\n    \"busy_turn_running\": false,\r\n    \"busy_queued\": false,\r\n    \"busy_unknown\": false,\r\n    \"restart_outcome\": \"not_running\",\r\n    \"codex_ended_by\": \"closed\",\r\n    \"signed_in_after_restart\": true,\r\n    \"plan_after_restart\": \"plus\",\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"malr\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"account_read\": true,\n    \"signed_in_before\": true,\n    \"plan_before\": \"plus\",\n    \"signed_out_seen\": true,\n    \"signed_in_again_seen\": true,\n    \"plan_after\": \"plus\",\n    \"fresh_session_each_read\": true,\n    \"reads\": 15,\n    \"reads_failed\": 0,\n    \"busy_turn_running\": false,\n    \"busy_queued\": false,\n    \"busy_unknown\": false,\n    \"restart_outcome\": \"not_running\",\n    \"codex_ended_by\": \"closed\",\n    \"signed_in_after_restart\": true,\n    \"plan_after_restart\": \"plus\",\n    \"thread_given\": false\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#769226bc3157/measurement-mswap.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"mswap\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"profiles_given\": true,\r\n    \"app_was_running\": true,\r\n    \"swapped\": true,\r\n    \"signed_in_as_target\": true,\r\n    \"swapped_back\": false,\r\n    \"signed_in_as_first\": true,\r\n    \"first_usage_read\": true,\r\n    \"target_usage_read\": true,\r\n    \"other_engine_alive\": false,\r\n    \"other_engine_alive_open\": false,\r\n    \"looked\": true,\r\n    \"store_word\": \"usable\",\r\n    \"thread_given\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"mswap\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"profiles_given\": true,\n    \"app_was_running\": true,\n    \"swapped\": true,\n    \"signed_in_as_target\": true,\n    \"swapped_back\": false,\n    \"signed_in_as_first\": true,\n    \"first_usage_read\": true,\n    \"target_usage_read\": true,\n    \"other_engine_alive\": false,\n    \"other_engine_alive_open\": false,\n    \"looked\": true,\n    \"store_word\": \"usable\",\n    \"thread_given\": false\n  },\n  \"note\": \"watch it\"\n}"
    }
   },
-  "summary": "A pass of an M2b record whose probe saw a prerequisite false is refused; a pass it saw through and every fail are taken as v0.6.26 took them."
+  "summary": "A pass of a blocked record whose probe saw a prerequisite fail is refused (M2b, and seat O3: one record per row family - M3, MU, MR, MQP, MOPEN, MSTEER2, MO, MTOK, MIMG, MF, MALR, MSWAP); a pass it saw through, a measurement that is the person's alone, and every fail are taken as v0.6.26 took them."
  },
  {
   "id": "O1-expired-fails",
