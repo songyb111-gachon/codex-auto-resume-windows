@@ -257,9 +257,96 @@ pub fn sweep(paths: &Paths, log: Option<&dyn Fn(&str)>, machine: &dyn Machine) -
     (swept, left)
 }
 
+/// `controlcli.SWEEP_AFTER`: when the long-lived bridge looks for what an update set aside, in seconds after the one
+/// before - first once the window's first reads are on their way, then while something is still in use.
+pub const SWEEP_AFTER: [f64; 5] = [3.0, 10.0, 30.0, 120.0, 600.0];
+
+/// `controlcli.sweep_soon(control, wait=time.sleep)` (v0.6.24, seat guardfix): [`sweep`] - every gate it has - on a
+/// thread of its own, from the Dashboard's long-lived bridge (`bridge serve`), after each of [`SWEEP_AFTER`]'s waits,
+/// until a look leaves nothing set aside under the home (asked of what is there, not of what the sweep said) or the last
+/// wait has passed. An update over a stopped watcher starts no watcher, so this is the only sweep of the renamed
+/// `.old-<stamp>` window. Nothing is logged or said to the window; a failure (a panic here, an exception there) ends
+/// the sweep alone. The thread is the process's to end, as a daemon thread is: the bridge never waits for it.
+pub fn sweep_soon<M: Machine + Send + 'static>(
+    paths: Paths,
+    machine: M,
+    wait: impl Fn(f64) + Send + 'static,
+) -> Option<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("set-aside sweep".to_owned())
+        .spawn(move || {
+            for delay in SWEEP_AFTER {
+                wait(delay);
+                let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    sweep(&paths, None, &machine);
+                    candidates(&paths.home).is_empty()
+                }));
+                match looked {
+                    Ok(false) => {}
+                    Ok(true) | Err(_) => return,
+                }
+            }
+        })
+        .ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Gate(Option<bool>);
+
+    impl Machine for Gate {
+        fn installing(&self) -> Option<bool> {
+            self.0
+        }
+        fn running(&self) -> Option<Vec<String>> {
+            Some(Vec::new())
+        }
+    }
+
+    fn owned_home(name: &str) -> (std::path::PathBuf, Paths) {
+        let home = std::env::temp_dir().join(format!("car-guardfix-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(&home).unwrap();
+        let text = home.to_string_lossy().into_owned();
+        let no_env = |_: &str| None;
+        let paths = Paths::new(
+            Some(&text),
+            &text,
+            &no_env,
+            car_config::Os::here(false, std::sync::Arc::new(crate::app::Probe)),
+        )
+        .unwrap();
+        assert!(paths.claim_home());
+        (home, paths)
+    }
+
+    fn waits(paths: Paths, gate: Option<bool>) -> Vec<f64> {
+        let waited = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let kept = std::sync::Arc::clone(&waited);
+        sweep_soon(paths, Gate(gate), move |delay| {
+            kept.lock().unwrap().push(delay)
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+        waited.lock().unwrap().clone()
+    }
+
+    /// Seat guardfix: the long-lived bridge's sweep, as controlcli.sweep_soon - the first look after 3 s takes what an
+    /// update left and stops; a closed gate (an install running) looks at every wait and leaves the copy.
+    #[test]
+    fn the_bridges_sweep_takes_what_an_update_left_and_looks_again_while_a_gate_is_closed() {
+        let (home, paths) = owned_home("soon");
+        let old = home.join("CodexAutoResumeSettings.exe.old-20261201010203");
+        std::fs::write(&old, b"old window").unwrap();
+        assert_eq!(waits(paths.clone(), Some(true)), SWEEP_AFTER.to_vec());
+        assert!(old.exists(), "swept while an install runs");
+        assert_eq!(waits(paths, Some(false)), vec![SWEEP_AFTER[0]]);
+        assert!(!old.exists(), "the set-aside window is left");
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     #[test]
     fn names() {

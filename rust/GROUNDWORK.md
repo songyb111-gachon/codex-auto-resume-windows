@@ -10426,3 +10426,21 @@ reading the real list (caught: real rows with no path appear), process_identity 
 2. Rust core (release stub), test_compat_surfaces twice: the same 6 failures both times, the PATCH rows coreport2 names
 (the fixture's engine bytes cannot run); test_rust_stub_machine OK. car-platform clippy -D warnings, fmt, check_groundwork:
 OK.
+
+### 9. The long-lived bridge's set-aside sweep (seat amend's finding; `SWEEP_COMMIT`)
+
+v0.6.26 `controlcli.main`: `serve` starts `sweep_soon(control)` first - `setaside.sweep(control.paths)` on a daemon thread
+after each of `SWEEP_AFTER = (3, 10, 30, 120, 600)` seconds, stopping once a look leaves no `.old-<stamp>` candidate (or on
+any exception); the one-shot form starts none. It is the only sweep after an in-app update over a stopped watcher. Rust
+before: car-bin roles.rs left it "to the watcher (P6)". Now car-watcher `setaside::sweep_soon(paths, machine, wait)`
+(the watcher's own `sweep`, every gate: journal, install lock, owned home, confined, links, a running program's folder)
+with `SWEEP_AFTER`, started by `roles::bridge` for `serve` with `ThisMachine` and real sleeps; one-shot commands start
+none. Under the Rust lane, `running_images` answers from the stand-in list (item 8). Tests: car-watcher setaside
+`the_bridges_sweep_takes_what_an_update_left_and_looks_again_while_a_gate_is_closed` (a closed gate: all five waits,
+nothing removed; open: one wait, removed); car-bin tests/bridge_set_aside.rs (in process, every guard set: `status` leaves
+the copy, `serve` removes it after its first wait) - it failed before. Mutations: serve without the sweep, the sweep
+never stopping - 2 of 2 caught. diffs_watcher_pieces SweepDiff (v0.6.26, bundled): OK. test_bridge_set_aside_sweep
+UNEDITED on the Rust core (standard lane, release stub, through gui_lock.sh, every CAR_NO_REAL_* guard): 11 of 12 pass;
+`test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not` fails only because it patches the Python
+`controlcli.sweep_soon` and `serve`, which the stub cannot see (PATCH, as corefix's table has it; the behaviour it holds is
+car-bin's bridge_set_aside.rs). car-watcher and car-bin clippy -D warnings, fmt: OK.
