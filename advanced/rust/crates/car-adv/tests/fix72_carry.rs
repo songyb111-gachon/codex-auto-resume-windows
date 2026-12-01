@@ -129,11 +129,7 @@ fn after_a_claim_the_message_is_still_launched_inside_cores_guard() {
     let (claimed, carried, took) = scenario("after", true);
     assert_eq!(
         claimed,
-        Value::Array(vec![
-            false.into(),
-            "submission_safe".into(),
-            "held".into()
-        ]),
+        Value::Array(vec![false.into(), "submission_safe".into(), "held".into()]),
         "core's claim asked the plug's ledger, which attached advanced.sqlite"
     );
     assert_eq!(

@@ -9845,8 +9845,10 @@ transaction. window_anchor's start stamps `anchor_started_at` INSIDE it (anchor.
 (advtime's `an` with core's real errand guard: the reference, and car-adv before the fix, both log "could not start the window
 now (state); trying again every 5 minutes" after a 10.5 s wait).
 
-### Every site of the class (a write on advanced.sqlite through a connection other than core's, made inside a transaction of
-core's on the connection advanced.sqlite is attached to)
+### Every site of the class
+
+A write on advanced.sqlite through a connection other than core's, made inside a transaction of core's on the connection
+advanced.sqlite is attached to.
 
 Core's transactions that run plug code inside them: the errand guard, the launch guard (`submission_guard`), the record guard,
 and the claims (`reserve_detailed`, `reserve_record`). Reference lines are the v0.6.26 tag's; Rust lines this branch's base.
@@ -9867,3 +9869,79 @@ and the claims (`reserve_detailed`, `reserve_record`). Reference lines are the v
 | 12 | the claims (`reserve_detailed` -> `ClaimLedger.claim`, `reserve_record` -> `record`) | every read and write through core's connection; `attach` opens AdvancedState's own connection only while it is not open (`_open`), which is before the first attach (the watcher never closes it: `close` is the hook handler's, another process, hookclaims.py :224, hook/handler.py :113) | no |
 | 13 | the mirror (an advanced `_transaction` whose body calls core's store) | advanced transaction bodies are SQL on the connection they are handed; none calls core | no |
 | 14 | P23 (GF1's seam, car-scheduler `withdraw_reason`) | asked from the watch, outside every store transaction | no (GF2: keep `verify` out of core's transactions) |
+
+### The fix and why
+
+car-store `Store::errand_guard` takes its transaction through `Store::transaction_alone` (session.rs): before `BEGIN IMMEDIATE`,
+while the connection is between transactions, every database ATTACHed to it is let go (`DETACH`, all but main and temp - core
+attaches nothing of its own). The guard's transaction then reserves core's state.sqlite alone, exactly as it did before the
+first claim; the next claim's ledger attaches advanced.sqlite again (`attach` reads `PRAGMA database_list` every time, and
+ATTACH inside the claim's transaction is what the tag's first claim already does). Kept as v0.6.26 has it: the permission is
+read under core's write lock, the start's time is stamped before the request inside the guard, the stamp is taken back when
+the request cannot start, and a Pause that commits first still refuses the start (the guard answers no; nothing is stamped).
+Why here and not in car-adv: the anchor cannot reach core's connection from inside the guard (the guard hands its body a
+`bool`), and writing the stamp through the attached schema would need a new seam through car-policy's `Guards`; moving the
+stamp out of the guard would change the order the brief keeps. One generic step in the one guard that exists only for the
+plug (the standard edition never runs it, and attaches nothing) fixes sites 1 and 2 and any later errand body alike. A file
+that cannot be let go (a statement still reading it) stays attached, as before the fix. No Windows call (D3 untouched).
+
+### Tests, diffs, mutations
+
+Commits: 54616f87c (the failing test and the diff, EQUAL before the fix), 420fe8354 (the sites), b7e282850 (the fix),
+24e03ae79 (site 2's test), 46412668e (the intended entry).
+
+* car-adv `tests/fix72_anchor.rs` (3): before a claim the window starts; after a claim it starts (before the fix: refused
+  `state` after a 10.5 s wait - the report); after a claim and a Pause the guard answers no and nothing begins.
+* car-adv `tests/fix72_carry.rs` (2): `carry_message` inside car-store's real errand guard, before and after a claim -
+  `Ok(true)` at once (with the fix reverse-applied, M1: it fails after the busy wait).
+* car-store `plugclaims::fix72` (1): a plug's own write inside the errand guard lands at once with its file attached;
+  core's other transactions still reserve it.
+* `diffs_advtime_anchor_claim` (run.py `-k AnchorClaimDiff -k Intended`): before any claim and after a claim with a Pause,
+  EQUAL on every answer, call, row and file; after a claim the INTENDED case fix72-anchor-after-claim (reference: no
+  request, nothing journaled; car-adv: `anchor.started`, `anchor.fixed`). Before the fix the same case was EQUAL (both
+  refused it), so the entry would be STALE if the fix went: 4 EQUAL, 1 INTENDED, 0 DIFFER, 0 STALE.
+
+Mutations (scratchpad `car-v0627-fix72-mutate.py`, each alone, restored byte for byte, `git status` clean after):
+
+| | mutation | caught by |
+|---|---|---|
+| M1 | the errand guard on core's plain `transaction` (the fix reverse-applied) | store fix72; fix72_anchor after_a_claim; fix72_carry after_a_claim |
+| M2 | no attached database let go | the same three |
+| M3 | let go only inside a transaction (the autocommit check inverted) | the same three |
+| M4 | the guard permits while paused (`enabled` not read) | fix72_anchor after_a_claim_a_pause_that_commits_first_still_refuses_the_start |
+| M5 | every core transaction lets the plug's file go (the scope) | store fix72 (core's other transactions must still reserve it) |
+
+Gates (this branch's last sources; the PC busy with other seats, so no timing here is a measurement):
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+## advanced/rust   fmt --check rc=0 (after cargo fmt of this seat's files); clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+check_groundwork.py                     rc=0
+check_rebuild.sh (CAR_REBUILD_DIR on D:) rc=0: standard programs the same with and without advanced/, advanced built twice the
+                                        same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k AnchorClaimDiff -k AnchorCodeDiff -k Intended
+                                        7 tests OK; 6 EQUAL, 1 INTENDED (fix72-anchor-after-claim), 0 DIFFER, 0 STALE
+privacy_scan.py on every file the seat added or touched   clean
+```
+
+Not run: `tests/rustdiff/advproxy/ledger.py --run` - the seat touched no advanced proxy file. The Python lanes were not run:
+no Python file of the product changed (only the rustdiff harness, which run.py ran).
+
+### For the integration
+
+* `rust/crates/car-store/src/session.rs` (`transaction_alone`, `detach_attached`) and `plugclaims.rs` (`errand_guard`, its
+  `fix72` test module): standard workspace files; the change is the errand guard's alone, a no-op where nothing is attached.
+* `tests/rustdiff/advtime.py` (REF_ANCHOR `an`: `core`, `claim`, `enabled`), `advanced/rust/crates/car-adv/examples/advtime/
+  anchor_ops.rs` and `main.rs` (the same, and `asked`: a scripted request for the Rust tests), `examples/advportfix/gil.rs`
+  (`plug_with`, the plug on a caller's clock): harness files of S7.2e2 and portfixa, additive.
+* New: `tests/rustdiff/diffs_advtime_anchor_claim.py`, `tests/rustdiff/rediff_fix72.py`, `advanced/rust/crates/car-adv/tests/
+  fix72_anchor.rs`, `fix72_carry.rs`; `tests/rustdiff/intended.json` entry `fix72-anchor-after-claim`.
+* GF2 (beside): an errand of the Goal try that writes AdvancedState inside core's errand guard is covered by this fix; one that
+  writes it inside a LAUNCH guard (submission_guard / record_guard) is not - keep such writes outside the guard (site 10).
+
+### For the beta changelog
+
+The advanced edition's "Start the 5-hour window early" starts the window again after the watcher has recovered a
+conversation (it stopped with "could not start the window now (state)" until the watcher restarted), and the reset message
+carried by a forced stop's own turn is sent after one too (reported by [@godadom](https://github.com/godadom),
+[#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).

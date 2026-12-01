@@ -193,9 +193,12 @@ fn core_store(made: &Case) -> car_store::Store {
 }
 
 fn claimed(found: car_store::Result<car_store::plugclaims::Claimed>) -> Value {
-    let word = |found: Option<String>| found.map_or(Value::Null, |word| Value::Str(word.as_str().into()));
+    let word =
+        |found: Option<String>| found.map_or(Value::Null, |word| Value::Str(word.as_str().into()));
     match found {
-        Ok((claimed, gate, reason)) => Value::Array(vec![Value::Bool(claimed), word(gate), word(reason)]),
+        Ok((claimed, gate, reason)) => {
+            Value::Array(vec![Value::Bool(claimed), word(gate), word(reason)])
+        }
         Err(_) => object(vec![("error", Value::Str("StoreError".into()))]),
     }
 }
@@ -303,8 +306,14 @@ fn capability(case: &Map) -> Value {
                         )))
                     });
                     let mut record = Map::new();
-                    record.insert("record_id".into(), step.get(1).cloned().unwrap_or(Value::Null));
-                    record.insert("thread_id".into(), step.get(2).cloned().unwrap_or(Value::Null));
+                    record.insert(
+                        "record_id".into(),
+                        step.get(1).cloned().unwrap_or(Value::Null),
+                    );
+                    record.insert(
+                        "thread_id".into(),
+                        step.get(2).cloned().unwrap_or(Value::Null),
+                    );
                     claimed(store.reserve_record(&record, *lock(&made.clock), ledger, None))
                 }
             },

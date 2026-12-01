@@ -74,10 +74,7 @@ fn case(home: &std::path::Path, before: &str) -> Map {
 }
 
 fn scratch(name: &str) -> std::path::PathBuf {
-    let home = std::env::temp_dir().join(format!(
-        "car-v0627-fix72-{name}-{}",
-        std::process::id()
-    ));
+    let home = std::env::temp_dir().join(format!("car-v0627-fix72-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&home);
     std::fs::create_dir_all(&home).expect("a scratch home");
     home
@@ -126,7 +123,11 @@ fn claim_step() -> String {
 #[test]
 fn the_anchor_starts_its_window_before_any_claim() {
     let (_, log, _) = run("before", "");
-    assert_eq!(guards(&log), vec![entry(&["guard".into(), true.into()])], "{log:?}");
+    assert_eq!(
+        guards(&log),
+        vec![entry(&["guard".into(), true.into()])],
+        "{log:?}"
+    );
     assert_eq!(began(&log), 1, "the request began: {log:?}");
 }
 
@@ -142,7 +143,11 @@ fn after_a_claim_the_anchor_still_starts_its_window() {
         ])),
         "core's claim asked the plug's ledger (which attached advanced.sqlite) and was held: {answers:?}"
     );
-    assert_eq!(guards(&log), vec![entry(&["guard".into(), true.into()])], "{log:?}");
+    assert_eq!(
+        guards(&log),
+        vec![entry(&["guard".into(), true.into()])],
+        "{log:?}"
+    );
     assert_eq!(
         began(&log),
         1,
@@ -157,7 +162,14 @@ fn after_a_claim_the_anchor_still_starts_its_window() {
 
 #[test]
 fn after_a_claim_a_pause_that_commits_first_still_refuses_the_start() {
-    let (_, log, _) = run("paused", &format!(r#"{} ["enabled", false],"#, claim_step()));
-    assert_eq!(guards(&log), vec![entry(&["guard".into(), false.into()])], "{log:?}");
+    let (_, log, _) = run(
+        "paused",
+        &format!(r#"{} ["enabled", false],"#, claim_step()),
+    );
+    assert_eq!(
+        guards(&log),
+        vec![entry(&["guard".into(), false.into()])],
+        "{log:?}"
+    );
     assert_eq!(began(&log), 0, "nothing began: {log:?}");
 }
