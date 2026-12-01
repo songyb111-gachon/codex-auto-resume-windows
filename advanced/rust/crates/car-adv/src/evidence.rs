@@ -443,7 +443,9 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
     match measurement {
         M::M1 => &[("loaded_listed", Is(true)), ("queue_listed", Is(true))],
         M::M2 => &[("goal_read", Is(true)), ("goal_set", Is(true))],
-        M::M2b => &[
+        // m2b-try (v0.6.27 beta, seat GF5) shares M2b's row: a PASS of the try is the try's queued turn taken with the
+        // same goal active after it, as M2b's is (O3); its record is never M2b's.
+        M::M2b | M::M2bTry => &[
             ("goal_found", Is(true)),
             ("goal_set_active", Is(true)),
             ("queue_add_accepted", Is(true)),
