@@ -13484,3 +13484,103 @@ rule), both lanes, one at a time through gui_lock.sh: 384 runs, 377 OK. Red:
 The Python guard modules after the last commit: the return reports them.
 Seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d; the soak self-check's redesign (above);
 a make that answers None (above); test_advanced_courier_mail_tls_time's flake (proxy4b4's RUN_WAITS).
+
+## Integration 15, part 2: the proxy branches and the fix seats (branch `car-v0627-int15b`, from part 1 `710599294`, 2026-11-30/12-01)
+
+Every merge `--no-ff`, both sides of every conflict kept; one commit per merge, wiring item and fix. Each batch of merges
+had its new GREEN files run on both lanes (`ledger.run(files, False)`, release advserve and car-harness) before the next
+batch; `__import__(__package__ + ...)` is `__spec__.parent` in every merged advproxy module (part 1's 3.15 rule); RUN_WAITS
+loses every row whose file is GREEN after each merge.
+
+| Commit | Merge or item | What came in, and what the merge needed |
+|---|---|---|
+| `149e232e6` | proxy5a `0666cbe2f` | engine families, goals, hooks, the chat channel (27 of 27 GREEN) |
+| `8e8e097f4` | proxy5b4 `d047f676d` (with proxy5b) | Telegram, the loopback API, credentials; api.rs keeps the deep stack with proxy5b4's thread names and freed slot; product/courier.rs adapted (TcpWire's Duration, `replaced: None`) |
+| `89b79985c` | proxy5c `2749ab38f` | the saved accounts' switch; worlds.py's METHODS check before the private-name test (`_mark`) |
+| `3d1a3b142` | proxy5d2 `e50306c38` | engine reads, the pipe, compatdata, WMI, the probe; table.py row by row (the forwarded rows of both sides) |
+| `a399d8769` | 2b | ONE surfaces world: ops_proxy5c installs `ops_proxy5d2::with_measuring(card_world())`; ops_proxy5d2's install gone |
+| `19591fce9` | 2c | proxy5a_headless.Follower `_restore = staticmethod(proxy5d2_headless.restore)` |
+| `86f293e1b` | (A) chat | codex_chat's `sender`/`delivery` on the code car-adv's; the lanes' default CODEX_HOME beside the profile (`<profile>-codex-home`), not `<profile>\.codex`, which advserve's guard reads as this PC's own |
+| `3ad19e6f6` | 2a | proxy5c's lock release kept, never for an answer on proxy5b4's pump thread (`advproxy-beside`): released there, test_advanced_telegram's ResidentTests lost their poller (proved by reverting the release: Ran 68 OK) |
+| `ac09bc029` | (A) | test_advanced_chat, test_advanced_stage4_routes GREEN |
+| `5ab951776` | proxy5e `8ce6003e7` | the report's flow, gh, the Stop hook; wire.rs `beside()` = car-headless, local-api-request, telegram, compat-report (2d) |
+| `084c26389` | corefix `9baeaf413` | the Rust core's private registry / toast / IPC guards (merged before any further Rust-core run); rust_release keeps LINK in RUST_BUILT beside GUI_EXECUTABLES; engineproxy keeps the managed fields and the reference names |
+| `0de3e9338` | proxy5f3 `1dd4413b9` (with proxy5f) | replaced hooks (hooked.rs: proxy5a2's function hooks and proxy5f's replaced hooks side by side, one session), keep-on, steer_send; control/steer.rs takes proxy5f3's lazy home (2f); page_seams' setdefault (2f); the pipe on proxy5f3's floor, its answers opening it for `world`, `p5c`, `p4b2` asks (proxy5c's release kept, 2a) and never on the pump thread; advserve's asked SteerWorld asks the home first (dba46fb41's `home`) |
+| `bb0163fcc` | corefix fix | car-platform's private registry names HKEY_CURRENT_USER / HKEY_LOCAL_MACHINE where it uses them |
+| `62d0a3942` | 2g | REPLACEABLE += record_moved; StateProxy tells proxy5f3_state of a function set on the runtime's state; car-adv runtime/moved.rs asks `state.record_moved` before its own write (a test seam) |
+| `b706112be` | proxy5g `dc4d7f92f` | wake_for_reset, idle_update_check, crash_restart, usage_analytics asked |
+| `e4c0f0291` | (A) | test_advanced_rows (compact_continue in ASKED only: 2e, by the merges), test_advanced_reset_message GREEN |
+| `bc3556a51` | proxy5k `a4cc677e3` | fleet_view; WITHHELD loses fleet_view and proxy5g's four; control/fleet's access thread: proxy5k's seam, the deep stack where none is set |
+| `6a24c5e62` | P8 | engine/fleet.rs `scan_names`: an entry's Result before the count (v0.6.26 fleet.py:355-359) |
+| `093e6236d` | proxy5h `d03160220` | power_after_tasks, the engine pool, replaced state and class methods; WITHHELD empty; engineproxy syncs managed, record_problem and open_store |
+| `bca02da54` | proxy5i `b1b1d1450` | open_to_send, reset_credit's schedule, the early reset, hourly_bound; core's errand guard is proxy5h's form (entered on the Python side, errand_held asked back only where the store permits), proxy5i's peek and its second `errand_guard` dropped |
+| `a4833703a` | proxy5j2 `ac65c3300` (with proxy5j) | the ledger on a test's connection, the hook claim, the test's language, presend_problem replaced; Faults keeps proxy5a3's replaced reads and proxy5j's replaced calls (`replace_call`, `ReplacedCall`) |
+| `b2e877440` | (A) remote_reach | fleet.folder_problem's forwarder answers the shape before reading the guarded homes (a harness gap); GREEN |
+| `3bcd2dba1` | corefix x advproxy | advproxy's channel `send` takes the `launch_guard=` corefix's engineproxy hands it: every car-adv channel send had raised TypeError (read as submission_unknown); test_advanced_goal and goal_verified_resets green again |
+| `4549d3bfe` | ui3 `b14aed677` (ui4, ui5) | the UI ledger's rows on the host; car-watcher's speech: Integration 14's Windows languages, ui3's local clock |
+| `55531ceac` | gate2ci `e37eeabcc` | rust.yml's lanes; the tag tests restored |
+| `473d79efd` | watchfix `19b257da0` | car-watcher's reload; watcherapp keeps Press and Reload |
+| `6d20d0fae`, `35aa31978`, `a726d5864` | edfix, reprofix, soakfix | the left edition's note; the advanced programs the same bytes from any folder; the soak's driver |
+| `5c1d9af33` | portfixc `8fc9d5351` | P4, P7, the no-profile watcher |
+| `a6ebb9b5d` | 2i | rust.yml's check_rebuild with CAR_REBUILD_ADVANCED_ELSEWHERE=1 |
+| `84daeed94` | 2l | test_advanced_page_standard is the tag's text |
+| `200ec07b8` | 2h | tag_amendments: restored empty, test_convergence's digest, ui4's three digests set, window_anchor_state's SaidTests (decision `SaidTests`), the hook launcher's twin in three folders; test_tag_amendments' two shape tests flipped to that state |
+| `88049d8a5` | spawnfix2 `43675161e` (with spawnfix) | the listed start; updatecheck keeps proxy5g's hands |
+| `73d058e5f` | step 3 | proxy5g's SystemHands and portfixc's car-watcher test on `start_listed`; no `Command::new` outside spawn.rs in either workspace |
+| `c76a690c4`, `475783fbc` | car-v0627-int15 `a2843371a`, car-v0627-rust `b5e0d91cf` | part 1's end-check fixes, Integration 14's last commits; rust_release_budget.json = part 1's (standard 8.5, advanced extra 6.4) |
+| `6d05cf8a5` | gate fix | ops_proxy5f3's comment no longer spells the reference's private home method its no-reach test forbids |
+| `e020f195a` | rediff_corefix's one red | test_rustdiff_advproxy_locale (proxy5j2's) reads l10n through srcscan, not `__file__` (test_srcscan) |
+| `bd3c707f2` | ledger's three reds | proxy5a3's picture channel sends through car-adv's own channel when engineproxy hands it the guard core let go (`nullcontext(True)`, corefix) |
+| `75abb8e08` | lane test | test_rustdiff_advproxy_lane expects the lanes' Codex home beside the profile |
+
+2j (rust_release's `wanted`) and 2k (test_reproducible's anchor) were already as asked. The "registry.problems" entries of 2h
+were found in no seat's notes; nothing added for them.
+
+### Judged by the port rule (step 4)
+
+* **P8**: fixed (above). Mutations, each alone: M1 the count tested first again, M2 the bound off by one, M3 a failing entry
+  skipped - each fails a scan_tests test.
+* **proxy5b4's kept edges** (start_on's Gate clock, a replaced client_of/compare_digest that raises, a poller in
+  `serve(..., poller=)`): only a test can make them differ (the product hands start one clock and replaces nothing) -
+  the harness only. Its api.addresses fix is held by diffs_advcourier_state: on the pre-fix rule (the service's lan,
+  put in and taken out again by the full run) test_loopback_api FAILS; restored, OK (2n).
+* **proxy5f3's asked SteerWorld**: v0.6.26's latest_status, latest_started, holders and held_by_app each catch every
+  exception themselves (engine/steer.py:68-105), so only a test's seam can raise - the harness only; the home's raise is
+  the product's and is asked first now (dba46fb41's `home`).
+* **proxy5k's replaced folder_problem / read_peers**: only a test replaces them - the harness only (proxy5k's "Gaps kept").
+
+### End checks (scratchpad car-v0627-int15b/full.sh: `car-v0627-int15b-full.log`, then `-full2.log` and `-recheck.log`; the first run died at rediff_corefix when the PC ran out of commit memory under 14 builds)
+
+```
+2n api.addresses on the pre-fix rule      test_loopback_api FAILS (the proof); source restored, tree clean; restored: OK
+release builds (both, rustflags), advserve, car-harness, proofreg      rc=0
+## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
+## advanced/rust   fmt, clippy, deny rc=0; test: 1 FAIL (ops_proxy5f3's no-reach test, my comment) -> 6d05cf8a5; again: rc=0
+check_groundwork rc=0; check_rebuild rc=0; check_rebuild with CAR_REBUILD_ADVANCED_ELSEWHERE=1 rc=0
+rediff_corefix     python lane OK; rust core 1 FAIL (test_srcscan: proxy5j2's locale test) -> e020f195a (test_srcscan OK)
+rediff_edfix, rediff_reprofix, rediff_portfixc, rediff_spawnfix, rediff_ui_tests     rc=0
+ledger.py --run    GREEN 215 of 218 files run (window modules left out: rediff_page's); the 3 -> bd3c707f2 -> GREEN 5 of 5
+                   (with chat and goal); GREEN now holds 264 files (218 run here, 46 page modules), RUN_WAITS 9
+test_advanced_shots SeedTests (advanced) Ran 7 OK
+test_rust_release test_rust_install test_rust_edition_left (advanced lane) OK; standard lane with test_tag_amendments,
+                   test_rust_stub_machine, test_rustdiff_advproxy_lane, test_release_rust_payload: 4 FAIL -
+                   test_rustdiff_advproxy_lane x3 (the new default) -> 75abb8e08 (Ran 5 OK); test_tag_amendments x1 (below)
+guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_surface_ledger, test_hook_launcher OK;
+                   test_no_console_windows 1 FAIL (below); test_advanced_page_standard (advanced, the tag's text) Ran 2 OK
+```
+
+### Needs the owner (tag tests; not edited here)
+
+* **test_tag_amendments**: spawnfix (`5e2d0a08f`) edited two amended tag tests - tests/test_hook_launcher.py (sha256 now
+  `cb3a151457c4...`) and tests/test_no_console_windows.py (now `cdb8c582991c...`) - to read `SystemStarter.start_listed(` in
+  the two relays where they read `start(`. Each edit needs its entry in tests/tag_amendments.json (commit `5e2d0a08f`, the new
+  sha256, same decision P6 Q4 / D18) by the owner's word.
+* **test_no_console_windows WindowStartTests**: its amended line `assertNotIn("codex-auto-resume-mcp.exe", script)` (D18)
+  meets ui4's make_gui.ps1, which places car-bin's launcher at build/codex-auto-resume-mcp.exe again (the tag's line asked
+  for a C# `Build -Name 'codex-auto-resume-mcp.exe' -Target 'exe'`, which neither has): the amended line needs the owner's
+  new wording (for instance: make_gui places the Rust launcher and builds no C# one).
+
+### Left
+
+* LAST-FILES-DESIGN's seats L1-L5 and the class (B)/(C) files; P1-P3 and spawnfix's kept differences (seat spawnfix2's).
+* A capability `make` answering None (Integration 14's AUDIT line): the main session's P-seat.
