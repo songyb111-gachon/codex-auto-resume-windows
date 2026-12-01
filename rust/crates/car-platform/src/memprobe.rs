@@ -5,7 +5,10 @@
 //! the bytes it has reserved. Nothing of any other process is read.
 
 use windows::Win32::Foundation::HANDLE;
-use windows::Win32::System::Memory::{GetProcessHeap, GetProcessHeaps, HEAP_SUMMARY, HeapSummary};
+use windows::Win32::System::Memory::{
+    GetProcessHeap, GetProcessHeaps, HEAP_SUMMARY, HeapSummary, MEM_COMMIT, MEM_PRIVATE,
+    MEMORY_BASIC_INFORMATION, VirtualQuery,
+};
 
 /// One heap's numbers: (allocated, committed, reserved) bytes.
 pub type Heap = (u64, u64, u64);
@@ -41,6 +44,49 @@ pub fn heaps() -> Vec<Heap> {
         .collect()
 }
 
+/// This process's private allocations (`VirtualQuery` over its address space, `MEM_PRIVATE` only), one per allocation
+/// base: (base address, bytes committed in it, bytes it spans), the most committed first. The heaps' segments are among
+/// them; the rest is what nothing above counts (the .NET runtime's heaps, thread stacks, the loader's).
+pub fn private_allocations() -> Vec<(u64, u64, u64)> {
+    let mut found: Vec<(u64, u64, u64)> = Vec::new();
+    let mut at: usize = 0;
+    loop {
+        let mut region = MEMORY_BASIC_INFORMATION::default();
+        // SAFETY: a question about this process's own address space; the structure is ours, sized as passed.
+        let size = unsafe {
+            VirtualQuery(
+                Some(at as *const core::ffi::c_void),
+                &mut region,
+                std::mem::size_of::<MEMORY_BASIC_INFORMATION>(),
+            )
+        };
+        if size == 0 || region.RegionSize == 0 {
+            break;
+        }
+        if region.Type == MEM_PRIVATE {
+            let base = region.AllocationBase as u64;
+            let committed = if region.State == MEM_COMMIT {
+                region.RegionSize as u64
+            } else {
+                0
+            };
+            match found.last_mut() {
+                Some(last) if last.0 == base => {
+                    last.1 += committed;
+                    last.2 += region.RegionSize as u64;
+                }
+                _ => found.push((base, committed, region.RegionSize as u64)),
+            }
+        }
+        match (region.BaseAddress as usize).checked_add(region.RegionSize) {
+            Some(next) if next > at => at = next,
+            _ => break,
+        }
+    }
+    found.sort_by_key(|each| std::cmp::Reverse(each.1));
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -56,6 +102,15 @@ mod tests {
             "{before:?} -> {after:?}"
         );
         assert!(after[0].1 >= after[0].0 && after[0].2 >= after[0].1);
+        drop(held);
+    }
+
+    #[test]
+    fn a_private_allocation_is_found_with_what_it_commits() {
+        let before: u64 = private_allocations().iter().map(|each| each.1).sum();
+        let held = vec![7u8; 8 << 20];
+        let after: u64 = private_allocations().iter().map(|each| each.1).sum();
+        assert!(after >= before + (8 << 20) - 65536, "{before} -> {after}");
         drop(held);
     }
 }

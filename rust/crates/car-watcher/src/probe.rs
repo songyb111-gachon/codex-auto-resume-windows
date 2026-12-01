@@ -5,7 +5,8 @@
 //! [`EVERY`]: the private bytes Windows counts for this process, the bytes Rust holds now (a counting allocator over
 //! `System`, the blocks, every allocation so far, the most held at once and the largest block since the last line), what
 //! SQLite holds (all connections, its high-water mark since the last line, the
-//! state connection's page cache), every heap's `HeapSummary` (the process heap first), and the size of every long-lived
+//! state connection's page cache), every heap's `HeapSummary` (the process heap first), the private allocations (the
+//! eight that commit most: base, committed, span), and the size of every long-lived
 //! collection of the engine and of car-codex's caches. Numbers and field names only: no id, no text, no path.
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -143,6 +144,20 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
         let _ = write!(
             text,
             "{}[{allocated}, {committed}, {reserved}]",
+            if at == 0 { "" } else { ", " }
+        );
+    }
+    let regions = car_platform::memprobe::private_allocations();
+    let private_total: u64 = regions.iter().map(|each| each.1).sum();
+    let _ = write!(
+        text,
+        "], \"private_allocations\": {}, \"private_committed\": {private_total}, \"largest_private\": [",
+        regions.len()
+    );
+    for (at, (base, committed, spans)) in regions.iter().take(8).enumerate() {
+        let _ = write!(
+            text,
+            "{}[{base}, {committed}, {spans}]",
             if at == 0 { "" } else { ", " }
         );
     }
