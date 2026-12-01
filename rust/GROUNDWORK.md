@@ -10769,3 +10769,48 @@ UNEDITED on the Rust core (standard lane, release stub, through gui_lock.sh, eve
 `test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not` fails only because it patches the Python
 `controlcli.sweep_soon` and `serve`, which the stub cannot see (PATCH, as corefix's table has it; the behaviour it holds is
 car-bin's bridge_set_aside.rs). car-watcher and car-bin clippy -D warnings, fmt: OK.
+
+### Follow-up (2026-12-02): seat amend's "Repaired." for `test_an_unofficial_one_still_warns`
+
+Seat amend saw SetupsLastWordTests `test_an_unofficial_one_still_warns` fail on the Rust core: setup's last word
+"Repaired." where v0.6.26 warns "[!] The health check reported a problem". **Not a port gap; a PATCH row.** Why:
+
+* The last word is install.ps1's closing block with `Invoke-Setup` stubbed to answer the doctor's exit code
+  (`last_words`): it warns exactly when `doctor` exits 1.
+* The module's scenario - the app serving an engine of its own package that OpenAI did not sign, beside the build found
+  in bin - is made entirely of Python stand-ins (test_engine_moved TwoBuildsCase: `pairing.inventory`,
+  `transport.inventory`, `pairing.process_identity` patched; test_signed_engine: `authenticode.signer` patched; the
+  engines `MZ-...` bytes answered by a patched `subprocess.run`). car-core-stub sees none of it: no app process, and an
+  engine that is not a program. So the Rust doctor reads "codex.exe : not found while the ChatGPT app is closed (not a
+  problem ...)" and exits 0 - which is what v0.6.26 itself says for that machine without the patches (no app running
+  -> `app_running_now()` False -> CLOSED_ENGINE). The OK-line test passes on the Rust core for the same reason.
+* On real processes the Rust core warns as v0.6.26 does. diffs_coreport2 PairingDiff now has the module's scenario
+  built from real processes: a copy of cmd.exe at `<profile>\WindowsApps\OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0\app\
+  ChatGPT.exe` (the Store main's place) starting `app\resources\codex.exe` (car-fake-codex: unsigned, outside the
+  official folder) as its child - `test_the_app_serving_an_unsigned_engine_of_its_package`: both sides "running, but its
+  Codex server could not be matched", exit 1, the problem as the last line (what install.ps1 warns of). And its
+  opposite, `test_the_app_serving_the_engine_found` (the main's child is the engine found): both paired ("main pid N,
+  codex app-server pid M"), exit 0. The engine is named in both (refguard keeps CODEX_AUTO_RESUME_CODEX_EXE set on every
+  reference run, which v0.6.26 counts as a named engine), so the `official_engine` filter of `_served_elsewhere` is not
+  reached here; `pairing_of`'s tests and car-codex's official_engine diffs hold it.
+* The first runs of the matched case found two faults of this seat's own reference stand-ins, not of Rust: the
+  reference's `pairing.resource_users` was still refguard's refusal (desktop_pair's `_database_holders` failed closed),
+  and the stand-in took one path where the tag's takes `(path, *more)`. Both fixed in diffs_coreport2.py.
+* The process list both sides read: the planted processes' facts, read once by the tag's own lookup and written in
+  seat guardfix's CAR_NO_REAL_PROCESSES format to `<profile>\processes.txt`; the reference reads that file, and the stub
+  is handed it as CAR_NO_REAL_PROCESSES (a no-op on this branch, its list after guardfix's merge: the same facts).
+  CAR_NO_REAL_SECRETS / CAR_NO_REAL_NETWORK are set too.
+
+No Rust change, so no Rust test that fails before. Diffs: diffs_coreport2 11 of 11 equal. Mutations (each alone, the
+diff run on the mutant's debug stub): the doctor not failing on an unmatched app (cli.rs) - caught by
+`test_the_app_serving_an_unsigned_engine_of_its_package`; car-codex `desktop_pair` never pairing its one server
+(`servers.len() != 2`) - caught by `test_the_app_serving_the_engine_found`. **2 of 2**; the guards recorded nothing.
+
+Rust core, test_doctor_engine_elsewhere through gui_lock.sh (every guard set): 9 tests, 9 F + 2 E, as before: only SetupsLastWordTests
+`test_the_app_s_own_official_engine_ends_on_the_ok_line` passes, every other row (`test_an_unofficial_one_still_warns`
+among them) reads "codex.exe : not found while the ChatGPT app is closed" because its stand-ins are Python patches -
+PATCH rows for the owner's amendment list. The module is not edited.
+
+Correction to "Mutation checks" above: the gate run's own car-platform tests (powerdown's unit tests asking `act` for
+sleep/hibernate/shut_down/nonsense, inherit.rs's two starts) ran with this seat's guard variables set and were refused
+and recorded in the guard files, as designed - nothing reached Windows; the diff and mutation runs recorded nothing.

@@ -55,8 +55,27 @@ def inside(path):
 from codex_auto_resume.domain.errors import AdapterError
 from codex_auto_resume.codex import pairing
 from codex_auto_resume.commands import status
-_named = pairing.processes_named.__car_refguard_original__
-pairing.processes_named = lambda names, families: [row for row in _named(names, families) if inside(row.get("path"))]
+LISTED = os.path.join(PROFILE, "processes.txt")
+
+
+def processes_named(names, families=()):
+    """The case's stand-in list (seat guardfix's CAR_NO_REAL_PROCESSES format), as the stub reads it: one process a line,
+    pid, parent, name, path, created, family; none where the file is not there."""
+    wanted, kin = {str(name).casefold() for name in names}, {str(each).casefold() for each in families}
+    found = []
+    try:
+        lines = open(LISTED, encoding="utf-8").read().splitlines()
+    except OSError:
+        return found
+    for line in lines:
+        pid, parent, name, path, created, family = (line.split("\t") + [""] * 6)[:6]
+        if name.casefold() in wanted or (family and family.casefold() in kin):
+            found.append({"pid": int(pid), "parent": int(parent), "path": path or None,
+                          "created": int(created) if created else None, "family": family or None})
+    return found
+
+
+pairing.processes_named = processes_named
 pairing.package_roots = lambda family: []
 _identity = pairing.process_identity.__car_refguard_original__
 
@@ -72,13 +91,16 @@ pairing.process_identity = process_identity
 _users = status.resource_users.__car_refguard_original__
 
 
-def resource_users(path):
-    if not inside(str(path)):
+def resource_users(path, *more):
+    if not all(inside(str(each)) for each in (path, *more)):
         raise AdapterError("refused outside the scratch profile")
-    return _users(path)
+    return _users(path, *more)
 
 
 status.resource_users = resource_users
+pairing.resource_users = resource_users
+from codex_auto_resume.codex import transport
+transport.resource_users = resource_users
 from codex_auto_resume import startup
 startup.current_value = lambda: None
 startup.protocol_value = lambda: None
@@ -117,6 +139,16 @@ sys.exit(code)
 
 # A process's own id, which a log line may name ("watcher started (pid 4321, ...)").
 PID = re.compile(r"pid \d+")
+# The tag's own process lookup, kept to the scratch profile: the facts the stand-in list is written from.
+LIST = r'''
+import json, os, sys
+from codex_auto_resume.codex import pairing
+profile = os.path.normcase(os.path.realpath(sys.argv[1]))
+rows = pairing.processes_named.__car_refguard_original__(pairing.INVENTORY_NAMES, pairing.INVENTORY_FAMILIES)
+print(json.dumps([row for row in rows if isinstance(row.get("path"), str)
+                  and os.path.normcase(os.path.realpath(row["path"])).startswith(profile + os.sep)]))
+'''
+
 STAMP = re.compile(r"^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] (\([a-z_-]+, pid \d+\) )?")
 
 
@@ -141,7 +173,11 @@ class OutsideBase(CliEngineBase):
     def environment(self) -> dict:
         found = super().environment()
         found.update({"ProgramW6432": str(self.place), "CAR_NO_REAL_LAUNCH": str(self.place / "launches.txt"),
-                      "CAR_NO_REAL_POWER": str(self.place / "power.txt")})
+                      "CAR_NO_REAL_POWER": str(self.place / "power.txt"),
+                      # Seat guardfix's guards (no-ops on a tree without them): the stub's process list is the case's
+                      # stand-in file, written from the planted processes' own facts (`list_processes`).
+                      "CAR_NO_REAL_PROCESSES": str(self.place / "processes.txt"),
+                      "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"})
         return found
 
     def open_app(self):
@@ -153,8 +189,42 @@ class OutsideBase(CliEngineBase):
         self.app = subprocess.Popen([str(folder / "ChatGPT.exe"), "app-server", "--stdio"], stdin=subprocess.PIPE,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                     creationflags=core.NO_WINDOW)
+        self.list_processes(1)
+
+    def serve_app(self, server: Path):
+        """The Store app's main running `server` as its child: a copy of cmd.exe at the main's place, which starts the
+        server (car-fake-codex, `app-server --stdio`) and waits for it; both end when the case closes its stdin."""
+        folder = self.place / "WindowsApps" / ("OpenAI.Codex_1.0.0.0_x64__" + PUBLISHER) / "app"
+        folder.mkdir(parents=True, exist_ok=True)
+        shell = Path(os.environ.get("ComSpec") or Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" /
+                     "cmd.exe")
+        shutil.copy2(shell, folder / "ChatGPT.exe")
+        if not server.exists():
+            server.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(fake_binary(), server)
+            (server.parent / "fake.json").write_text(json.dumps({"answers": {}}), encoding="utf-8")
+        self.app = subprocess.Popen([str(folder / "ChatGPT.exe"), "/d", "/c", subprocess.list2cmdline(
+            [str(server), "app-server", "--stdio"])], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, creationflags=core.NO_WINDOW)
+        self.list_processes(2)
+
+    def list_processes(self, count: int):
+        """Wait until the tag's own lookup sees `count` planted processes; write them as the stand-in list."""
+        import time
+        for _ in range(100):
+            done = reference.run(LIST, str(self.place), profile=self.place)
+            rows = json.loads(done.stdout or b"[]")
+            if len(rows) >= count:
+                break
+            time.sleep(0.2)
+        self.assertEqual(len(rows), count, rows)
+        text = "".join("%d\t%d\t%s\t%s\t%s\t%s\n" % (row["pid"], row["parent"], Path(row["path"]).name, row["path"],
+                                                        "" if row["created"] is None else row["created"],
+                                                        row["family"] or "") for row in rows)
+        (self.place / "processes.txt").write_text(text, encoding="utf-8")
 
     def close_app(self):
+        (self.place / "processes.txt").unlink(missing_ok=True)
         if self.app is not None:
             try:
                 self.app.stdin.close()
@@ -214,6 +284,44 @@ class PairingDiff(OutsideBase):
 
     def test_the_app_running_with_no_server_of_the_engine(self):
         self.open_app()
+        for command in ("status", "doctor"):
+            with self.subTest(command):
+                theirs, mine = self.both(command)
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                self.assertEqual(mine["log"], theirs["log"])
+        self.assertIn("ChatGPT app      : running, but its Codex server could not be matched", theirs["out"])
+        self.assertEqual(theirs["code"], 1)
+        self.assertEqual(theirs["out"][-1],
+                         "health check     : problem - ChatGPT app : running, but its Codex server could not be matched")
+
+    def codex_home(self):
+        """A Codex home with its three databases (codexsim), so that the history check passes."""
+        import sys
+        sys.path.insert(0, str(core.ROOT / "tests"))
+        import codexsim
+        codexsim.CodexHome(self.place / "codex")
+
+    def test_the_app_serving_the_engine_found(self):
+        """The app's main runs the engine found as its server: paired on both sides, the doctor's OK."""
+        self.codex_home()
+        self.serve_app(self.engine)
+        for command in ("status", "doctor"):
+            with self.subTest(command):
+                theirs, mine = self.both(command)
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                self.assertEqual(mine["log"], theirs["log"])
+        said = [line for line in theirs["out"] if line.startswith("ChatGPT app")]
+        self.assertTrue(said and said[0].startswith("ChatGPT app      : main pid "), theirs["out"])
+        self.assertEqual(theirs["code"], 0, theirs["out"])
+
+    def test_the_app_serving_an_unsigned_engine_of_its_package(self):
+        """test_doctor_engine_elsewhere's `test_an_unofficial_one_still_warns` on real processes: the app serves an
+        engine in its own package that OpenAI did not sign, beside the engine found in bin - unmatched on both sides,
+        the doctor's exit 1 and the problem as its last line (what install.ps1's last word warns of)."""
+        self.codex_home()
+        package = self.place / "WindowsApps" / ("OpenAI.Codex_1.0.0.0_x64__" + PUBLISHER) / "app" / "resources" / \
+            "codex.exe"
+        self.serve_app(package)
         for command in ("status", "doctor"):
             with self.subTest(command):
                 theirs, mine = self.both(command)
