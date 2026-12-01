@@ -20317,5 +20317,2666 @@
    }
   },
   "summary": "No memory is leaked when Windows' active power scheme cannot be read (nothing a person can see)."
+ },
+ {
+  "id": "F7-not-utf8-config",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F7 - an advanced catalog that is not UTF-8 is a catalog that cannot be read (English stands in) and a Codex config.toml that is not UTF-8 makes the saved accounts' sign-in unreadable, instead of a UnicodeDecodeError out of arming, the statement, the wrap-up words and the switch (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advaccount_pure",
+  "test": "StoreModeDiff.test_usable_and_its_files",
+  "cases": {
+   "usable#d23e6f0a9cb4": {
+    "reference": {
+     "error": "UnicodeDecodeError",
+     "log": []
+    },
+    "rust": {
+     "log": [],
+     "ok": "unreadable"
+    }
+   }
+  },
+  "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
+ },
+ {
+  "id": "F7-not-utf8-catalog",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F7 - an advanced catalog that is not UTF-8 is a catalog that cannot be read (English stands in) and a Codex config.toml that is not UTF-8 makes the saved accounts' sign-in unreadable, instead of a UnicodeDecodeError out of arming, the statement, the wrap-up words and the switch (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advpolicy_words",
+  "test": "StatementDiff.test_statement",
+  "cases": {
+   "statement#18c84c040e5e": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "catalog": [],
+      "words": []
+     }
+    }
+   },
+   "statement#f6e5201e8384": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "62e0a92dbd7c31e7c801c4e26b5958de299185450fb6ae85fdfea9b20b6dda86"
+    }
+   },
+   "statement#6ac5c8b6e64a": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "fa508f5171e379882e1df843955cd8e0bf543c333450473eaff6e4f1ff8a59ef"
+    }
+   },
+   "statement#038463dde97f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "f7cc621b4ebd36c396f921882204b8df5151cb38a1e0146c2df250f69605995a"
+    }
+   },
+   "statement#bc67f0e05015": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "26550e609415279ec4f7991a0428f9698c7afad93e3dd303de260fee39a05ec1"
+    }
+   },
+   "statement#34da7207067d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "04ace648c712cbd642868fcbb5e281d0ba10288d402a936114220f548466d0d5"
+    }
+   },
+   "statement#1e02115d66c6": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "f60ca969871c20b33689739a32f9687ba75ae8af246d74897280f088d05b35e1"
+    }
+   },
+   "statement#5f55badd0929": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "6638d8c3ecc36dc41dd9c787576636742b1dc636989b2b7f3a58e6dac7528e76"
+    }
+   },
+   "statement#4fa4a518c26d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "b5687e21216233a83702ab29c8dcbb753b89b6a698fcfc2c88522cefd81fe40e"
+    }
+   },
+   "statement#ad5621cb6f34": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "040de695ffdcd2f22cd7f8027917d92257aaa6fb8c8b796ffdb96cb366f5a0d1"
+    }
+   },
+   "statement#c0401d4e3df3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "7761a9df30f875c42a825e907336f6fe8dbe77d92627043cd9e2fdebad8a4396"
+    }
+   },
+   "statement#5c4ab41bbadd": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "b5d66ff74471b61bc0d6de719722e22adcc501dc8c0d4537b6828d0fed633f3b"
+    }
+   },
+   "statement#19e9b5180e5a": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "0d3ca77028b309b37fd04b7c3db858132f53869ac834f1cd757800c2ed9957be"
+    }
+   },
+   "statement#ccf306191977": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "6e7999ae37ce40aba363313f742f22121ba038ee4ee8144b7d089a53a2d140c1"
+    }
+   },
+   "statement#e0c78474636b": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "8142ef883869ba12de959ad25ed865d6fdc8751238c1377fc5d6267dca376097"
+    }
+   },
+   "statement#8bdd3d13d05d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "1a106709bbe0fd8e9b9a60704a4a4b9c241393d0aba2f7035878e77c3a1051dd"
+    }
+   },
+   "statement#86d7efde4af1": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "e51045902898ebd3fc065f5b0b146f14dd006a1fbc6290945bf80bcaaf672fd8"
+    }
+   },
+   "statement#dccc274b77d8": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "d0e9e0425f3c3e5754e61f39fa2a3bd98aa3dba70f31d307f7968991c7b148f2"
+    }
+   },
+   "statement#9bbe9646fe54": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "111fefabfa234aeee3dd5958bf5b5a7e5d84f18037e824873224c387bbe21fea"
+    }
+   },
+   "statement#f49cbcba2bd4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "5f2d3554924efcbac28c08c5ad4caf3f93dac1c3e87b011010af7edb6e34551e"
+    }
+   },
+   "statement#2beaac44cd68": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "62e0a92dbd7c31e7c801c4e26b5958de299185450fb6ae85fdfea9b20b6dda86"
+    }
+   },
+   "statement#ae86642c5935": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "619aa8a8a3c8bbf4de1f237709e7e4e5f0dbec173312fcdcca7a889a48723148"
+    }
+   },
+   "statement#18c41af530b0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "catalog": [],
+      "words": []
+     }
+    }
+   },
+   "statement#c9f210f18eb0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "catalog": [],
+      "words": []
+     }
+    }
+   },
+   "statement#744360aac070": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "catalog": [],
+      "words": []
+     }
+    }
+   },
+   "statement#d2bc46b465b4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "62e0a92dbd7c31e7c801c4e26b5958de299185450fb6ae85fdfea9b20b6dda86"
+    }
+   },
+   "statement#8ae7cfd0f918": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#f75c37cc0771": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#3c61e839b693": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#8c761aef37a2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#881dc39acdb0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#354ca8bf6f23": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4184ff4a3660": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#37d887c262b4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#d98a56293ab3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e742365acd00": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#212321704b4f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e94d77a542d4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#69b3c05c78ec": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e82dbdda3ac9": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e3be21b14abc": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#036fa25cf063": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e9e403b091ac": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#a460465bf7c2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#7bd431429cfa": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#695b1fadab88": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#a866014e608d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#8a7418fef372": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#3fc82b121953": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#7578188be0d3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#9bb43095d579": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#6202a8683f85": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#9eee1009c1c1": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced · 7 on"
+    }
+   },
+   "statement#acf8643021e3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced · {n} on"
+    }
+   },
+   "statement#42dbf3191ad5": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#f9a7400de049": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#2271c469d1e4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "アドバンスト · 7 件オン"
+    }
+   },
+   "statement#053702839f6b": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced · {n} on"
+    }
+   },
+   "statement#6e1a5c3ec23a": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#f89d2981b2c8": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#b190385c24d9": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced"
+    }
+   },
+   "statement#9482da1b6063": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced"
+    }
+   },
+   "statement#bd612b26e92c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e901fedbf58f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#ac7fc18891ab": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "アドバンスト"
+    }
+   },
+   "statement#674a0be42712": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced"
+    }
+   },
+   "statement#e1072166a2df": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#ce98eaa5c080": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#71eeacb3e761": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced - not loaded"
+    }
+   },
+   "statement#fb2906bab634": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced - not loaded"
+    }
+   },
+   "statement#6d85f19ee753": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#0ac929a5b577": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e7653af600d3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "アドバンスト - 未読み込み"
+    }
+   },
+   "statement#123e685b82f6": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced - not loaded"
+    }
+   },
+   "statement#c41528f8e58c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#5482ea7e71a9": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#3aad0ace3304": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Warnings"
+    }
+   },
+   "statement#39874b3628ce": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Warnings"
+    }
+   },
+   "statement#313720cf53c2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#ec892ad275d2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#532cb9ab2cbb": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "警告"
+    }
+   },
+   "statement#7df8b795b71d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Warnings"
+    }
+   },
+   "statement#b7c48e7454f2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#b24d545bbb9f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#c3179666b118": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#55e7a6e878b5": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#449ae1bd77e4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#df614f335649": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#20526c07fdfd": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#a5b48ab38fd4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#66cd1b22b24c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#0a7f2a47f87f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4189b7fa0825": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#7214df04f932": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#5ab82bbd7706": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#72fe4135c869": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#514188a2f337": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#f80084acea86": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4729101905a9": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#b775ca909929": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#46e62c4cc668": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "What it does"
+    }
+   },
+   "statement#142ea8b091d6": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "What it does"
+    }
+   },
+   "statement#939da88729a4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#6911c9e20e81": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#bbd5d4f9e31c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "何をするか"
+    }
+   },
+   "statement#6c158af23101": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "What it does"
+    }
+   },
+   "statement#37a5fe047ed7": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#09d9226a664b": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#41af6de00945": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced features"
+    }
+   },
+   "statement#6824b6d61995": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced features"
+    }
+   },
+   "statement#32a2ffbfec8c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4e16eff2a426": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#60c3282f0183": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "高度な機能"
+    }
+   },
+   "statement#e521e04caa99": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Advanced features"
+    }
+   },
+   "statement#6c3930de9653": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#2849698fd21f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4de45977abe5": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Start with Codex"
+    }
+   },
+   "statement#36f56079c83e": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Start with Codex"
+    }
+   },
+   "statement#d96281c2e45d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#e6312822fab7": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#fcdb995692e1": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Codex と一緒に起動"
+    }
+   },
+   "statement#89375ea8cf15": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Start with Codex"
+    }
+   },
+   "statement#7ec11ce98da4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#a995ee815c7c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#4abb0e3035ef": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Carry on with the next step of the plan."
+    }
+   },
+   "statement#34182aeddd2c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Carry on with the next step of the plan."
+    }
+   },
+   "statement#a03cb88548e4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#25c49112b26f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "statement#8d76e52f6bc8": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "計画の次のステップを続けてください。"
+    }
+   },
+   "statement#e5e05d0d5f3f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": "Carry on with the next step of the plan."
+    }
+   },
+   "statement#11bdbb715fcb": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "2a035318a91192b74a598593918697e0eddaf496b6fda38905c10fcbb964bb66"
+    }
+   },
+   "statement#614e7ff58081": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "complete_in": [
+       [
+        "en",
+        true
+       ],
+       [
+        "ko",
+        true
+       ],
+       [
+        "ja",
+        true
+       ],
+       [
+        "zh-CN",
+        true
+       ],
+       [
+        "zh-TW",
+        true
+       ],
+       [
+        "es",
+        true
+       ],
+       [
+        "de",
+        true
+       ],
+       [
+        "fr",
+        true
+       ],
+       [
+        "pt-BR",
+        true
+       ],
+       [
+        "ru",
+        true
+       ],
+       [
+        "it",
+        true
+       ],
+       [
+        "tr",
+        true
+       ],
+       [
+        "pl",
+        true
+       ],
+       [
+        "uk",
+        true
+       ],
+       [
+        "vi",
+        true
+       ],
+       [
+        "id",
+        true
+       ],
+       [
+        "ar",
+        true
+       ],
+       [
+        "he",
+        true
+       ],
+       [
+        "fa",
+        true
+       ],
+       [
+        "cs",
+        true
+       ],
+       [
+        "hu",
+        false
+       ],
+       [
+        "th",
+        true
+       ],
+       [
+        "xx",
+        true
+       ]
+      ],
+      "missing": [
+       [
+        "hu",
+        "does"
+       ],
+       [
+        "hu",
+        "instead"
+       ],
+       [
+        "hu",
+        "departs"
+       ],
+       [
+        "hu",
+        "risks"
+       ],
+       [
+        "hu",
+        "stop"
+       ]
+      ]
+     }
+    }
+   },
+   "statement#582124cf011c": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#28e51df73db9": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#d2906e52475d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "unmeasured"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "incompatible"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "compat_unknown"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        },
+        {
+         "text": null,
+         "warning": "auto_check_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#50c62460212f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#b392811cffeb": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "What it does"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "What the standard edition does instead"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Standards it departs from"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "What can go wrong"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "How to stop it"
+       }
+      ],
+      "locale": "ko",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": "None of these stops you turning it on. Turning it on confirms you have read them, and if a new problem appears later, it turns itself off.",
+       "title": "Warnings"
+      }
+     }
+    }
+   },
+   "statement#4c58964f6ade": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "What it does"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "What the standard edition does instead"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Standards it departs from"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "What can go wrong"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "How to stop it"
+       }
+      ],
+      "locale": "ko",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": "A measurement of what it relies on failed. It may not work with your Codex.",
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": "None of these stops you turning it on. Turning it on confirms you have read them, and if a new problem appears later, it turns itself off.",
+       "title": "Warnings"
+      }
+     }
+    }
+   },
+   "statement#b7264220ceef": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "2643a59bbf89f977e220e82eb73264805f44a520b3939e3451adc961eceba438"
+    }
+   },
+   "statement#d7937788db3b": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "What it does"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "What the standard edition does instead"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Standards it departs from"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "What can go wrong"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "How to stop it"
+       }
+      ],
+      "locale": "ko",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": "A measurement of what it relies on failed. It may not work with your Codex.",
+         "warning": "measurement_failed"
+        },
+        {
+         "text": "A compatibility check of what it relies on failed on this computer.",
+         "warning": "failed_here"
+        },
+        {
+         "text": "A check on this computer found that this version of Codex lacks what it relies on.",
+         "warning": "local_check_failed"
+        },
+        {
+         "text": "The version of Codex is not known yet. If you turn it on, it turns off again once the version is known, so that you can confirm that version.",
+         "warning": "engine_unknown"
+        }
+       ],
+       "note": "None of these stops you turning it on. Turning it on confirms you have read them, and if a new problem appears later, it turns itself off.",
+       "title": "Warnings"
+      }
+     }
+    }
+   },
+   "statement#e29c33fa0c4e": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "何をするか"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "スタンダード版が代わりに行うこと"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "外れる基準"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "起こりうる問題"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "止め方"
+       }
+      ],
+      "locale": "ja",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": "これらの警告があってもオンにできます。オンにすると、警告を読んだことを確認したことになります。後で新しい問題が見つかると、自動的にオフになります。",
+       "title": "警告"
+      }
+     }
+    }
+   },
+   "statement#6fa7e2ea0c01": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "何をするか"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "スタンダード版が代わりに行うこと"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "外れる基準"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "起こりうる問題"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "止め方"
+       }
+      ],
+      "locale": "ja",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": "この機能が頼る部分の測定が失敗しました。お使いの Codex では動かない可能性があります。",
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": "これらの警告があってもオンにできます。オンにすると、警告を読んだことを確認したことになります。後で新しい問題が見つかると、自動的にオフになります。",
+       "title": "警告"
+      }
+     }
+    }
+   },
+   "statement#5f36523d1d60": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "b3cefafb50fc7aead6694d474ba0d879fde8148ea2b8701e438e7d78a4f89b09"
+    }
+   },
+   "statement#91f01256ae54": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "fb1c18271ee41ddc07fc7b2358aa0cbffa631b4e7f68df9ce1440d57ac426c5b"
+    }
+   },
+   "statement#7aaec8ac879d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "Ce qu'elle fait"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "Ce que fait l'édition standard à la place"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Règles dont elle s'écarte"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "Ce qui peut mal tourner"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "Comment l'arrêter"
+       }
+      ],
+      "locale": "fr",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": "Aucun ne vous empêche de l'activer. L'activer confirme que vous les avez lus ; si un nouveau problème apparaît plus tard, elle se désactive d'elle-même.",
+       "title": "Avertissements"
+      }
+     }
+    }
+   },
+   "statement#bfdd08d01914": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "Ce qu'elle fait"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "Ce que fait l'édition standard à la place"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Règles dont elle s'écarte"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "Ce qui peut mal tourner"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "Comment l'arrêter"
+       }
+      ],
+      "locale": "fr",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": "Une mesure de ce sur quoi elle s'appuie a échoué. Elle risque de ne pas fonctionner avec votre Codex.",
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": "Aucun ne vous empêche de l'activer. L'activer confirme que vous les avez lus ; si un nouveau problème apparaît plus tard, elle se désactive d'elle-même.",
+       "title": "Avertissements"
+      }
+     }
+    }
+   },
+   "statement#3cd7665b0668": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "e84d22140d85d29a2e74a33996a3c434d31992803e85ebc025465c76e0af39eb"
+    }
+   },
+   "statement#7b29028504ba": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "test_cap",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": "Ce qu'elle fait"
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": "Ce que fait l'édition standard à la place"
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": "Règles dont elle s'écarte"
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": "Ce qui peut mal tourner"
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": "Comment l'arrêter"
+       }
+      ],
+      "locale": "fr",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": "Une mesure de ce sur quoi elle s'appuie a échoué. Elle risque de ne pas fonctionner avec votre Codex.",
+         "warning": "measurement_failed"
+        },
+        {
+         "text": "Une vérification de compatibilité de ce sur quoi elle s'appuie a échoué sur cet ordinateur.",
+         "warning": "failed_here"
+        },
+        {
+         "text": "Une vérification sur cet ordinateur a constaté qu'il manque à cette version de Codex ce sur quoi elle s'appuie.",
+         "warning": "local_check_failed"
+        },
+        {
+         "text": "La version de Codex n'est pas encore connue. Si vous l'activez, elle se désactivera dès que la version sera connue, pour que vous puissiez confirmer cette version.",
+         "warning": "engine_unknown"
+        }
+       ],
+       "note": "Aucun ne vous empêche de l'activer. L'activer confirme que vous les avez lus ; si un nouveau problème apparaît plus tard, elle se désactive d'elle-même.",
+       "title": "Avertissements"
+      }
+     }
+    }
+   },
+   "statement#1419443bc716": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "start_with_codex",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#5b444dad16ad": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "start_with_codex",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#92d16af9755f": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "start_with_codex",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "unmeasured"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "incompatible"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "compat_unknown"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        },
+        {
+         "text": null,
+         "warning": "auto_check_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#3a8d769b52e0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "start_with_codex",
+      "departs_from": [
+       "C4",
+       "F6"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#1f1128e31e03": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "1b466f1d36a0956a6d4f2a25edb71c33cc183876a5b2040bfdeba04d0433641a"
+    }
+   },
+   "statement#f31361b27ea4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "d22205f76f3475ee443d124572b8ca777e4f8f64c02daf3d91d4e31537eb89dd"
+    }
+   },
+   "statement#cff7ab0c91cf": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "22f99eaf7526afac198ef2e18f3a11f6df471b39f0be3e10b77ed852102a09c7"
+    }
+   },
+   "statement#c5471597d6a7": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "de32e750a424ed6bb8fd432408d1826884963727b1f851b99de67934b999327f"
+    }
+   },
+   "statement#d7210ffbecb7": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "2938e83d732111c3f59e4a96982610b714e4421db71656601312f3f0be0627c6"
+    }
+   },
+   "statement#e9a3d80bb7e0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "e5119488d4ae0cbc6638b044e7e78aada8e2b103c417e30392ef2914aedab71e"
+    }
+   },
+   "statement#9e90d45c916d": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "0ff73b19025d831b11bbcf2386afacd40e1a9d24ce95b479991bdfeb4590fbfc"
+    }
+   },
+   "statement#beedd1300627": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "d77ef9508ad4313d1ece6545250b0831df395684b4d4459275d1c306484f66e2"
+    }
+   },
+   "statement#fb9160a88980": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "e04c77980d1a6a4dd040acb6fbb4ad18710f3f4189c82d201e2e664ef496f8cb"
+    }
+   },
+   "statement#5d1904afdf97": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "88217fde332a54ed6b879ad674cdc7e2c81d46a0a443d069cf156aa9ae881c5f"
+    }
+   },
+   "statement#24a283d43df0": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "af7e27f12e6f6bd436e9ed5e4ba814a02b7d9dba28e4ef9433a0e3287f6b9ffa"
+    }
+   },
+   "statement#aa71246eadc4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "47f4859d7a6bec38396d8b9231b384b058164c2acc6dbb5f4c9e82b7d03a0786"
+    }
+   },
+   "statement#9a615a3d6530": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "model_fallback",
+      "departs_from": [
+       "0.5",
+       "A2",
+       "A11",
+       "B3",
+       "B4",
+       "B9",
+       "E8",
+       "F8"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#a7fa43fa8de5": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "model_fallback",
+      "departs_from": [
+       "0.5",
+       "A2",
+       "A11",
+       "B3",
+       "B4",
+       "B9",
+       "E8",
+       "F8"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#f4f7b231bd58": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "model_fallback",
+      "departs_from": [
+       "0.5",
+       "A2",
+       "A11",
+       "B3",
+       "B4",
+       "B9",
+       "E8",
+       "F8"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "unmeasured"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "incompatible"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "compat_unknown"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        },
+        {
+         "text": null,
+         "warning": "auto_check_failed"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#c90f0f17c8f1": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "ok": {
+      "capability": "model_fallback",
+      "departs_from": [
+       "0.5",
+       "A2",
+       "A11",
+       "B3",
+       "B4",
+       "B9",
+       "E8",
+       "F8"
+      ],
+      "fields": [
+       {
+        "field": "does",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "instead",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "departs",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "risks",
+        "text": null,
+        "title": null
+       },
+       {
+        "field": "stop",
+        "text": null,
+        "title": null
+       }
+      ],
+      "locale": "en",
+      "requires": [],
+      "revision": 1,
+      "warnings": {
+       "items": [
+        {
+         "text": null,
+         "warning": "measurement_failed"
+        },
+        {
+         "text": null,
+         "warning": "failed_here"
+        },
+        {
+         "text": null,
+         "warning": "local_check_failed"
+        },
+        {
+         "text": null,
+         "warning": "engine_unknown"
+        }
+       ],
+       "note": null,
+       "title": null
+      }
+     }
+    }
+   },
+   "statement#47cfaf077cf8": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "ebbde3dfea626bf34a886bf4e164cee18258a12c376d741bef434ef68970c5af"
+    }
+   },
+   "statement#3e651ba87a25": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "9ed6eab711a84472d52a0bd6f031139403f4ba1758e7eb1eb9a7b9c99195a90a"
+    }
+   },
+   "statement#fcca0f6519b6": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "d976fe9dac5da062564cebaa2bfbc04616c8eb6411ea8cdedd5cc3fc925a6466"
+    }
+   },
+   "statement#6f638e4e4f0a": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "c3997aff7e122d2bfe9296e47d6d98b792f8898e463a4fdbff7c7b1ab222f4c6"
+    }
+   },
+   "statement#62191767d066": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "72c65d8421ef703a7ce04204a3123524a6582426f1b72c79ec8d93138de93bf0"
+    }
+   },
+   "statement#1f7609b7f0c7": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "911fe2eca2bb166e95fff0a1dd6ad91268abe076659a622b2c139d1687a91c01"
+    }
+   },
+   "statement#ac2675fd266a": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "f846d10ce03cedf8a33144bf2baefcdea2428517103d55b9b705af04d9a14045"
+    }
+   },
+   "statement#b2c67285a57b": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "633b0748d8705c9bcd1631c2d994fa8c3e76754c50311b6a49fccd1cfe329ba6"
+    }
+   },
+   "statement#bb5e33ab4939": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "58b1f80b19f66d4c29eda99b520499eace9b358fb6952aca6f12895e23a1c5ad"
+    }
+   },
+   "statement#6dc129aea6e3": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "b0412fb74577f31a27c2c6a105a1973d57f567458e019c73eaeb0a7c27a0a39a"
+    }
+   },
+   "statement#14a74d250ac4": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "5df8b587c2d1bbf96284d77044a465bfe8230ccfe2fa79a0998fdfb6a7b48d35"
+    }
+   },
+   "statement#6d2e82af89e2": {
+    "reference": {
+     "error": "UnicodeDecodeError"
+    },
+    "rust": {
+     "$sha256": "a2a8787214707a6f57faa8c8575abbf056688c9cbee742eb92ee79d8dd007e94"
+    }
+   }
+  },
+  "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
  }
 ]
