@@ -418,5 +418,317 @@
    }
   },
   "summary": "The CLI's output into a pipe or file is UTF-8; v0.6.26 wrote the locale code page (or failed on text outside it)."
+ },
+ {
+  "id": "F15-memory-warning-said-again",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F15 - a memory warning whose notice raised is said again at the next look until one notice has gone out, where v0.6.26 set `warned` before the notice and never said it again in that watcher's life (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_watcher_loop",
+  "test": "WatchLoopDiff.test_loop_traces",
+  "cases": {
+   "memory guard warns, its notice fails once": {
+    "reference": {
+     "calls": [
+      [
+       "enter",
+       "mutex"
+      ],
+      [
+       "enter",
+       "stop"
+      ],
+      [
+       "enter",
+       "wake"
+      ],
+      [
+       "enter",
+       "home_lock"
+      ],
+      [
+       "open"
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "sweep"
+      ],
+      [
+       "failure",
+       "the power action",
+       "OSError"
+      ],
+      [
+       "build"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "notice",
+       "memory_warning",
+       {
+        "limit": 256,
+        "used": 300
+       },
+       false
+      ],
+      [
+       "failure",
+       "memory guard",
+       "OSError"
+      ],
+      [
+       "facts"
+      ],
+      [
+       "latest_failures",
+       1734473600.0
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "moved"
+      ],
+      [
+       "refresh"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "moved"
+      ],
+      [
+       "refresh"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "facts"
+      ],
+      [
+       "latest_failures",
+       1734473660.0
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "exit",
+       "home_lock"
+      ],
+      [
+       "exit",
+       "wake"
+      ],
+      [
+       "exit",
+       "stop"
+      ],
+      [
+       "exit",
+       "mutex"
+      ]
+     ],
+     "lines": [
+      "watcher started (pid 4242, state <HOME>\\config)",
+      "the power action failed (OSError); no submission was made",
+      "auto-resume is disabled (kill switch active; no submissions)",
+      "the watcher uses 300 MiB of memory, more than the 256 MiB the memory guard allows; it goes on",
+      "memory guard failed (OSError); no submission was made",
+      "stop requested; watcher exiting",
+      "watcher stopped"
+     ]
+    },
+    "rust": {
+     "calls": [
+      [
+       "enter",
+       "mutex"
+      ],
+      [
+       "enter",
+       "stop"
+      ],
+      [
+       "enter",
+       "wake"
+      ],
+      [
+       "enter",
+       "home_lock"
+      ],
+      [
+       "open"
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "sweep"
+      ],
+      [
+       "failure",
+       "the power action",
+       "OSError"
+      ],
+      [
+       "build"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "notice",
+       "memory_warning",
+       {
+        "limit": 256,
+        "used": 300
+       },
+       false
+      ],
+      [
+       "failure",
+       "memory guard",
+       "OSError"
+      ],
+      [
+       "facts"
+      ],
+      [
+       "latest_failures",
+       1734473600.0
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "moved"
+      ],
+      [
+       "refresh"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "notice",
+       "memory_warning",
+       {
+        "limit": 256,
+        "used": 301
+       },
+       false
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "moved"
+      ],
+      [
+       "refresh"
+      ],
+      [
+       "compat"
+      ],
+      [
+       "tick"
+      ],
+      [
+       "facts"
+      ],
+      [
+       "latest_failures",
+       1734473660.0
+      ],
+      [
+       "baseline"
+      ],
+      [
+       "wait",
+       true,
+       30.0
+      ],
+      [
+       "exit",
+       "home_lock"
+      ],
+      [
+       "exit",
+       "wake"
+      ],
+      [
+       "exit",
+       "stop"
+      ],
+      [
+       "exit",
+       "mutex"
+      ]
+     ],
+     "lines": [
+      "watcher started (pid 4242, state <HOME>\\config)",
+      "the power action failed (OSError); no submission was made",
+      "auto-resume is disabled (kill switch active; no submissions)",
+      "the watcher uses 300 MiB of memory, more than the 256 MiB the memory guard allows; it goes on",
+      "memory guard failed (OSError); no submission was made",
+      "the watcher uses 301 MiB of memory, more than the 256 MiB the memory guard allows; it goes on",
+      "stop requested; watcher exiting",
+      "watcher stopped"
+     ]
+    }
+   }
+  },
+  "summary": "A memory warning whose notice failed is said again at the next look, until one notice has gone out."
  }
 ]
