@@ -19185,3 +19185,47 @@ crate's typed WinRT projection (a new `windows` feature and its code size, about
   `rust/crates/car-platform/tests/squatted.rs`.
 * Re-diff: `python -X utf8 tests/rustdiff/rediff_r2.py --reference v0.6.26` (the car-platform sources and the
   reference's `win/` files changed since the tag, then the platform and coreport families and car-platform's tests).
+
+## Seat devmerge: the Rust line into dev, rehearsed for the public alpha (branch `car-v0627-devmerge`, from origin/dev `312076155`, 2026-12-01)
+
+A rehearsal of what the owner decided on 2026-12-01 ("dev·main에 먼저": at the v0.6.27-alpha the Rust line is merged into
+dev, promoted to main, tagged there and published by the public release.yml). Nothing was pushed, tagged or promoted;
+promote.py was never run. The real merge happens at the alpha from a newer Rust tip; the order for it is
+`outputs/plans/v0627-rust/ALPHA-RELEASE-PLAN.md` (outside the repository), the changelog draft
+`outputs/plans/v0627-rust/CHANGELOG-alpha-draft.md`.
+
+| Commit | What |
+|---|---|
+| `f226c19cb` | `git merge --no-ff car-v0627-int15` (`a2843371a`): one conflict, `tests/data/durations.json`, resolved key by key three-way - dev's timings (the newer CI run), the six D8-retired `test_advanced_python_*` files dropped from `seconds` and the advanced and release tables, dev's `about`; `scripts/ko_branch.json` merged by itself (the Rust side's `tests/rustdiff/README.md` in `intentionally_english`, FEATURE_MATRIX's new digest). No Rust file differs from `a2843371a`. |
+| `360cc02b1` | `grep.exe.stackdump` (an MSYS crash dump, committed at the root by `dfd87a057` on 2026-11-24, as once before on 2026-09-21 and removed the next day) deleted; `.gitignore` ignores `*.stackdump`. On main it would have been an entry of its own in the repository's root listing. |
+| `464349fbd` | `rust.yml` runs on `dev` pushes too: the `tests` lanes build no Rust and test_rust_install's proofs skip there, so without it dev's CI would never build, test or pack the Rust core the alpha ships. Four more jobs on a dev push (two `rust`, `rebuild`, `package`); main is left out (it only takes commits dev proved). |
+
+### Checks on the merged tree (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH=1)
+
+* test_korean test_repo_hygiene test_listing_scan test_privacy_claims test_private_release test_workflow_privilege
+  test_release_rust_payload test_split_runs (after `464349fbd`): Ran 211, OK (2 skipped).
+* doc_checks' plan: view dev, 1218 files changed since dev, no stale translation, no English document without its twin, no
+  untracked document, README 242 lines (main's 242). Its full test list (36 modules) was run in pieces: the run itself
+  passed its first 415 tests (test_korean ... test_community_credit, 4 skips) and was stopped to free the GUI lock; the
+  rest as 14 modules through wait_quiet (Ran 474: FAILED 3 = test_install_motion MadeTests [install-en], [install-ko]
+  and test_screenshots ManifestTests, the stale pictures the tip's CI shows too; 2 skipped) and 7 window modules one at
+  a time through gui_lock.sh (test_gui_v0623_days 59, test_desktop_shortcut 53, test_gui_advanced_reconnect 7,
+  test_edition_build 20, test_guiscan 12, test_setup 35, test_installer_window 53: all OK).
+* test_edition_audit.AllowanceTests is slow here (over an hour on this loaded PC; the audit's inventory is 2054 names on
+  dev and on the merged tree alike) - it passed inside the doc run's first part.
+* The promotion, emulated in a scratch worktree (origin/main `b919fb759` + `git merge --no-ff` + `git rm` of every
+  `*.ko.md`; promote.py itself never run): clean, and the result differs from this branch by exactly the 18 `*.ko.md`.
+* three_views (a copy reading the module list from this worktree, 78 doc-reading modules; the two window modules above ran in the dev view only): running when this section was written - its result is the next commit.
+* Rust: no file under rust/ or advanced/rust/ differs from `a2843371a`, whose rust run 46481519807 was 4/4 green; the
+  cargo gates were not run again. `python -X utf8 rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced).
+
+### For the real merge (the alpha's integration)
+
+* Re-run this seat's steps on the alpha's Rust tip: the durations conflict will recur on every dev durations-bot commit;
+  resolve it the same way (the script is in ALPHA-RELEASE-PLAN section 1 B.2).
+* `360cc02b1` and `464349fbd` can be cherry-picked onto car-v0627-rust before Integration 16, so the real merge needs none.
+* rust.yml's `package` job still names `--version 0.6.27-alpha` three times: the first beta's bump changes them (or makes
+  the job read plugin.json).
+* verify_release.sh (car-release's script) runs `build/edition_audit.py`, the Python audit, and `--smoke` runs
+  `build/smoke_archive.py`, which drives the archive's own `runtime/python.exe` - car-legacy in a Rust archive. Neither
+  knows a Rust archive yet: see ALPHA-RELEASE-PLAN "still open".
