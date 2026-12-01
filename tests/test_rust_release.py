@@ -518,11 +518,12 @@ const AFTER: &str = "after the tests";
     def test_an_advanced_archive_with_the_standard_core_is_refused(self):
         """Seat relsmoke: the core and the DLL link car-adv in the advanced build; the standard bytes there are an
         advanced archive without the advanced edition."""
-        standard = {name: b"standard " + name.encode() for name in rust_edition_audit.ADVANCED_CORES}
+        cores = ("payload/app/bin/codex-auto-resume.exe", "payload/app/bin/car_core.dll")
+        standard = {name: b"standard " + name.encode() for name in cores}
         advanced = dict(standard, **{rust_edition_audit.REQUIRED_ADVANCED[0]: b"#"})
         found = rust_edition_audit.check_superset(standard, advanced)
         self.assertEqual(found, ["(f) the advanced archive's %s is the standard edition's: it carries no car-adv" % name
-                                 for name in rust_edition_audit.ADVANCED_CORES])
+                                 for name in cores])
         advanced = {name: b"advanced" for name in standard}
         advanced[rust_edition_audit.REQUIRED_ADVANCED[0]] = b"#"
         self.assertEqual(rust_edition_audit.check_superset(standard, advanced), [])

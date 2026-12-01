@@ -14678,3 +14678,123 @@ PATCH rows for the owner's amendment list. The module is not edited.
 Correction to "Mutation checks" above: the gate run's own car-platform tests (powerdown's unit tests asking `act` for
 sleep/hibernate/shut_down/nonsense, inherit.rs's two starts) ran with this seat's guard variables set and were refused
 and recorded in the guard files, as designed - nothing reached Windows; the diff and mutation runs recorded nothing.
+
+## Seat relsmoke: release verification and smoke for the Rust archives (branch `car-v0627-devmerge`, 2026-12-02)
+
+Seat devmerge's "Open" 1, 3 and 5 (ALPHA-RELEASE-PLAN section 4: 1, 4, 5). Nothing was pushed, tagged or published.
+
+### In the repository (commits on car-v0627-devmerge)
+
+* `build/smoke_archive.py` tells a Rust-shaped archive by what it holds (the core `payload/app/bin/codex-auto-resume.exe`
+  and `setup-handover.json`, no `payload/app/src/auto_resume.py`) and hands it to **`build/rust_smoke_archive.py`**; a
+  Python archive runs exactly as before. So the one command a verification runs, `python build/smoke_archive.py <zip>
+  <version>` in the tag's tree, smokes either kind.
+* `rust_smoke_archive.py` keeps v0.6.26's checks' meaning, the Rust way, in a workspace under %TEMP% (profile, APPDATA,
+  LOCALAPPDATA without engines, CODEX_HOME, TEMP, the Desktop and the home inside it; every CODEX_AUTO_RESUME_* and CAR_*
+  of the caller dropped; CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/TOAST/IPC set, CAR_NO_REAL_REGISTRY a
+  workspace folder, CODEX_AUTO_RESUME_CODEX_EXE a missing file; a child with any other environment is refused; every
+  child CREATE_NO_WINDOW; only its own processes are ever stopped). It checks: the shape; the manifest's and the
+  handover marker's version; Install.cmd, Uninstall.cmd, README.txt at the root; every program of ours present (the
+  measuring helper in the advanced archive alone), its PE subsystem (core, MCP launcher, car-legacy python.exe console;
+  window, host, setup, link, pythonw.exe, helper windowless) and **its version resource with this version and the
+  publisher**; the README's links (only to what the archive carries, or to the repository at a branch or at this tag,
+  whose path the tree has) and the CHANGELOG (this release's entry alone); the core's `-h`, `status`, `pending`,
+  `compat --live --json` (bundled data accepted, nothing VERIFIED: v0.6.26's check) and `doctor` in a scratch home (the
+  payload copied as an install puts it, `runtime.json` as setup's install_launcher writes it, quiet settings: no icon,
+  card or toast); `bridge status` (this version and edition, watcher not running); the MCP launcher's handshake
+  (initialize + tools/list through the core, ends with its input); the link program running `status` windowless; the
+  watcher host starting the scratch home's watcher (`--home H run`, seen running through the bridge), no visible window
+  of its own and no console window on the screen while it runs, and ending 0 on `codex-auto-resume.exe stop`; and no
+  answer that says "not ported" / "not wired". Then smoke_archive's tripwire (Run value, notification identity, link
+  handler, Start Menu entry, Desktop shortcut) plus the two Apps entries, read before and after.
+* It runs no `install`, `uninstall`, `setup` or `activate`: in a Rust archive they write the real HKEY_CURRENT_USER
+  through car-platform, a Rust program cannot be remapped from outside (smoke_archive remapped inside the archive's own
+  interpreter), and no product entry point calls corefix's CAR_NO_REAL_REGISTRY hive (only the stub does). Those writers
+  stay test_rust_install's (stand-in registry) and the live acceptance's.
+* `build/rust_edition_audit.py` (f): the advanced archive's core and car_core.dll must not be the standard bytes (an
+  advanced archive without car-adv); test_rust_release has the planted case.
+* `tests/test_rust_smoke_archive.py`: the shape rule (both files agree), the hand-over both ways, the environment and
+  its refusals, each check's rule on planted inputs, a planted archive refused with the tripwire's verdict and nothing
+  left behind, and that the run never names a registration-writing command.
+* Workflows, `build/release_notes.py`, `build/rust_release.py`: the stale "a private repository builds the pre-releases"
+  comments say the public repository (DECISIONS 12-01); the guards stay (test_private_release). On int15b test.yml
+  already has no such comment, so the real merge can drop that hunk.
+
+### Outside the repository (car-release's tooling; each old copy kept as `<name>.pre-relsmoke` beside it)
+
+* `verify_release.sh`: step 2b tells the shape of both ZIPs (rust / python / neither; mixed or neither is refused and
+  the audit and smoke skipped); step 7 runs `build/edition_audit.py` for a Python archive as before and
+  `build/rust_edition_audit.py --dist DIR --version V --rebuild --setups` (the release run's own command) for a Rust one;
+  step 8 runs the tag's `build/smoke_archive.py` (which hands a Rust archive over) and refuses a Rust archive when the
+  tag has no `build/rust_smoke_archive.py`; `--local REV` checks a locally built candidate (the 8 files in --out; no
+  GitHub steps; the worktree is REV) and ends LOCAL CHECKS PASSED/FAILED, never VERIFIED. The embedded-Python cache is
+  copied from every cache (the old loop stopped at the main worktree's, which holds only 3.13's).
+* `plans/proof/three_views.sh`: the module list is `git grep` over the checked commit's own `tests/test_*.py`, not the
+  dev worktree's files; an unknown commit or an empty list is refused (exit 2).
+
+### What the smoke finds on this branch's own build (int15 `a2843371a` + dev)
+
+Both editions built as rust.yml's package job builds them (`cargo build --release --locked` in both workspaces,
+make_gui.ps1 both editions, `rust_release.py --setup` with py -3.14), once at `--version 0.6.27-alpha` and once at the
+tree's own 0.6.26 (the window and the host stamp plugin.json's version, so only a tree-version build can match its
+resources before the bump). The smoke of the standard tree-version archive, under gui_lock.sh: every check passes - the
+shape, the marker, the root files, every program present with the right subsystem, the README and CHANGELOG links,
+help, status, pending, doctor, the bridge's status, the MCP handshake, the link program, the host started (watcher
+seen running), stopped with 0 and no window or console - and the tripwire is unchanged, but for two findings that
+are the product's, not the harness's, and that the alpha needs settled (and one note):
+
+1. **Six Rust programs carry no version resource** (codex-auto-resume.exe, -setup.exe, -link.exe, car_core.dll,
+   car-legacy's python.exe and pythonw.exe; and the advanced measure.exe): Explorer, SmartScreen and Smart App Control
+   show them with no version, product or publisher - what car-bin's build.rs says it gave the MCP launcher a resource
+   to avoid. Only the window, the host and the MCP launcher have one. The fix is the launcher's build.rs resource
+   (`resource()`, a pure function of plugin.json) linked into every [[bin]] of car-bin, car-host's cdylib, car-legacy
+   and car-adv-bin - a product change for a Rust seat, not this one.
+2. **The core's engine discovery and live compatibility are not wired on int15** (`status`: "codex engine :
+   unavailable (engine_discovery_not_ported)", `doctor`: "codex.exe : FAIL (engine_discovery_not_ported)", `compat
+   --live --json`: "error: compatio.live_view is not wired into this host", exit 1): car-bin seam.rs's default
+   `backend()` and car-control's `compat_live_view`. coreport2 (`car-v0627-coreport2`, for Integration 16) replaces
+   `backend` with the real one; whether it also wires `compat_live_view` must be checked on the integrated tip. The
+   smoke fails while any answer says "not ported" / "not wired".
+3. (A note, not a finding.) The README the archive carries links to `blob/main/...` for the guide and other pages (absolute in the repository's
+   README already, so make_release.absolute_links leaves them); the smoke accepts a branch and checks only that a
+   tag link names this release's tag.
+
+The advanced tree-version archive gives the same result (the measuring helper present, the bridge says "advanced").
+Through verify_release.sh `--local <sha> --no-audit --smoke`: steps 2-6 pass, step 8 hands both ZIPs to this tree's
+harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in both runs.
+
+### Checks run (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE set; through wait_quiet / gui_lock)
+
+* test_compat_surfaces test_private_release test_reexports test_release_size test_repo_hygiene test_tooling_round2
+  test_build_tooling_audit test_listing_scan test_privacy_claims test_split_runs test_release_rust_payload
+  test_rust_smoke_archive test_smoke_archive: Ran 296, OK (2 skipped). test_private_release test_workflow_privilege
+  test_release_rust_payload test_split_runs test_listing_scan test_repo_hygiene after the wording commit: Ran 163, OK.
+  test_rust_release (with the new (f) case): Ran 38, OK.
+* Mutations, one at a time, each failing test_rust_smoke_archive: the shape without the marker, CAR_NO_REAL_ENGINE
+  unset, an existing codex.exe accepted, the publisher not read, a link at another tag accepted, a console window not
+  seen, "not wired" not seen, Run.program not refusing a bad environment, smoke_archive without the hand-over, a
+  CHANGELOG with other entries accepted (10/10). The (f) case fails without its rule and without the DLL in it
+  (its first form built its expectation from ADVANCED_CORES and stayed green with the rule emptied: fixed).
+* verify_release.sh on the published v0.6.26 (read only, a new download folder, without --smoke - the smoke runs the
+  archives' own code and is the main session's): VERIFIED, the edition audit's (a)-(h) found nothing; the shape step
+  says python for both. Planted candidates through `--local`: mixed shapes, an archive of neither shape, a wrong
+  .sha256, a missing file and a tree without rust_smoke_archive.py are each refused (LOCAL CHECKS FAILED, exit 1); the
+  good tree-version candidate passes steps 2-6 (LOCAL CHECKS PASSED without audit and smoke).
+* three_views' module list (a self-test cutting the script before its views): the dev worktree's HEAD gives the same
+  78 modules as before; this branch's commit asked from the dev worktree gives its own tree's 80
+  (test_private_release and test_vocab_export were missing the old way); an unknown commit and a commit with no
+  doc-reading module are refused with exit 2.
+* No Rust file changed: the cargo gates were not run again.
+
+### For the alpha (ALPHA-RELEASE-PLAN G.1, car-release step 8)
+
+* Before the tag, on the candidate built from the dev commit (`rust_release.py --edition standard|advanced --version
+  0.6.27-alpha --setup --output <scratch>/cand` after the two cargo builds and make_gui, as rust.yml's package job):
+  `bash ~/.claude/skills/car-release/scripts/verify_release.sh v0.6.27-alpha --out <scratch>/cand --local <dev sha>
+  --smoke` (detached; the Rust audit's rebuild compiles the standard workspace in %TEMP%).
+* After publishing: `verify_release.sh v0.6.27-alpha --out <scratchpad>/verify-v0.6.27-alpha --smoke` (detached), as
+  car-release step 8 always ran; the tag's own build/smoke_archive.py hands both ZIPs to its rust_smoke_archive.py.
+* This branch's commits that the real merge needs: the smoke pair and its test, the (f) rule, and the wording commit
+  (drop its test.yml hunk if the tip's test.yml no longer has that comment). Findings 1 and 2 must be fixed on the Rust
+  tip (or the owner decides the alpha ships with them and the step-8 smoke is read with them) before step 8 can say
+  VERIFIED.
