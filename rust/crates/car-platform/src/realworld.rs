@@ -12,8 +12,17 @@
 //! * `power\t<action>` - `act` answers false (as for a refused action), nothing is asked of Windows;
 //! * `hand_over\t<exe>\t<page>\t<row>` - no window is asked to come forward (`hand_over` answers false: no window took
 //!   it);
-//! * `start\t<command line>` - nothing is started, and the start answers as a started program with pid 0, as a
-//!   test's `subprocess.Popen` stand-in answers.
+//! * `start\t<command line>` - nothing is started. `SystemStarter::start_inheriting_nothing` (the Dashboard's and the
+//!   chat's opener) answers as a started program with pid 0, as a test's `subprocess.Popen` stand-in answers;
+//!   `SystemStarter::start_detached` (every start that outlives its caller: the watcher from `start-watcher`, the
+//!   Dashboard's Start and setup, the Dashboard after setup, the launcher's child and relaunch, the link handler's
+//!   core, MW's helper) and `SystemStarter::launch` (a card's link through explorer.exe) answer the refusal as an
+//!   `OSError` ([`LAUNCH_REFUSED`]): no process can be answered in their place (seat guardfix, REVIEW-gate2 FIX 1).
+//!
+//! Not guarded, on purpose: `SystemStarter::start` / `start_guarded` and `Starter::run` - the helpers a caller waits
+//! for or whose streams it holds (Codex's engine and app server, PowerShell, the MCP and hook launchers' relay of the
+//! core, the setup's installer, car-legacy's start, the install test's double), which a Rust-lane test must still be
+//! able to start (the real-engine guard keeps this PC's Codex out of them; the toast's PowerShell has its own guard).
 //!
 //! `CAR_NO_POWER_ACTION` (powerdown's own switch, the suite's for every Rust process) still refuses on its own; this one
 //! also records.
@@ -23,8 +32,11 @@ use std::path::PathBuf;
 
 /// The power-action guard: set, `powerdown::act` does nothing and records the action.
 pub const NO_REAL_POWER: &str = "CAR_NO_REAL_POWER";
-/// The launch guard: set, the Dashboard's hand-over and the start of a window of ours do nothing and are recorded.
+/// The launch guard: set, the Dashboard's hand-over and every start of a program of ours do nothing and are recorded.
 pub const NO_REAL_LAUNCH: &str = "CAR_NO_REAL_LAUNCH";
+/// The text of the `OSError` a start refused by [`NO_REAL_LAUNCH`] answers.
+pub const LAUNCH_REFUSED: &str =
+    "refused: CAR_NO_REAL_LAUNCH is set, so no program of ours is started here";
 
 /// Whether `variable` is set here; where it names an absolute file, `line` is appended to it.
 fn refused(variable: &str, line: &str) -> bool {

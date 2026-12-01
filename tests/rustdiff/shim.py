@@ -150,10 +150,15 @@ def stub_environment(arguments, environ=None) -> dict:
     folder = _machine_folder()
     environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
-    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC and no window or program of ours
+    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC, and no window or program of ours
     # started where the core reaches them - the test's patches of powerdown, the Dashboard's opener and subprocess are
-    # Python's, which the stub cannot see. A file the test named itself is kept; anything else (unset, empty - which
-    # would be no guard - or the lane's own "1", which keeps no record) becomes the machine folder's file.
+    # Python's, which the stub cannot see. CAR_NO_REAL_LAUNCH refuses (seat guardfix) the Dashboard's hand-over, its and
+    # the chat's opener (start_inheriting_nothing), every start that outlives its caller (start_detached: the watcher of
+    # `start-watcher`, the Dashboard's Start and setup, the launcher's child, the link handler's core, MW's helper) and a
+    # card's link (launch); NOT the helpers the core waits for or reads (start/start_guarded/run: Codex's engine,
+    # PowerShell - whose toast CAR_NO_REAL_TOAST refuses -, the MCP and hook launchers' relay, the installer, the test
+    # double). A file the test named itself is kept; anything else (unset, empty - which would be no guard - or the
+    # lane's own "1", which keeps no record) becomes the machine folder's file.
     for name, record in REAL_WORLD.items():
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
