@@ -193,6 +193,72 @@ def _refused_toasts() -> None:
             sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
 
 
+# Seat coreharness (round 3): the package's bundled data a test may point elsewhere by patching the module constant that
+# names it, and where the Rust core reads that file below its installation (car-control host.rs `compat_view`:
+# `<project root>/src/codex_auto_resume/data/<name>`). Module -> (constant, the file's name in data/).
+BUNDLED_DATA = {"codex_auto_resume.compat.reported": ("BUNDLED", "reported.json")}
+
+
+def _data_patched() -> dict:
+    """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
+    from the package's own file (a module not loaded is not patched)."""
+    found = {}
+    data = CRATE.parents[2] / "src" / "codex_auto_resume" / "data"
+    for module, (constant, name) in BUNDLED_DATA.items():
+        named = getattr(sys.modules.get(module), constant, None)
+        if named is not None and Path(named) != data / name:
+            found[name] = Path(named)
+    return found
+
+
+def _junction(target: Path, link: Path) -> None:
+    import _winapi
+    _winapi.CreateJunction(str(target), str(link))
+
+
+def _place(source: Path, at: Path) -> None:
+    """`source` at `at`, read through at use time: a junction for a folder, a hard link for a file (a copy where the
+    two are on different volumes); nothing where `source` is not there (the Rust core then finds no file, as Python
+    would)."""
+    import shutil
+    if source.is_dir():
+        _junction(source, at)
+    elif source.is_file():
+        try:
+            os.link(source, at)
+        except OSError:
+            shutil.copy2(source, at)
+
+
+def overlay_root(patched: dict) -> Path:
+    """An installation for the stub that is this repository but for the data files a test patched (seat coreharness,
+    round 3): every top-level entry, every entry of `src/` and of the package, and every data file a junction or a link
+    to the repository's own, and each patched data file the test's own file instead. The test's patch names the file the
+    product reads; this is the same file where the Rust core reads it. A fresh folder of the machine folder each run."""
+    import tempfile
+    repository = CRATE.parents[2]
+    root = Path(tempfile.mkdtemp(prefix="root-", dir=str(_machine_folder())))
+    for entry in repository.iterdir():
+        if entry.name != "src":
+            _place(entry, root / entry.name)
+    (root / "src").mkdir()
+    for entry in (repository / "src").iterdir():
+        if entry.name != "codex_auto_resume":
+            _place(entry, root / "src" / entry.name)
+    package = root / "src" / "codex_auto_resume"
+    package.mkdir()
+    for entry in (repository / "src" / "codex_auto_resume").iterdir():
+        if entry.name != "data":
+            _place(entry, package / entry.name)
+    (package / "data").mkdir()
+    for entry in (repository / "src" / "codex_auto_resume" / "data").iterdir():
+        if entry.name not in patched:
+            _place(entry, package / "data" / entry.name)
+    for name, source in patched.items():
+        _place(source, package / "data" / name)
+    return root
+
+
 def run_stub(argv, stdin: bytes = b""):
     """One run of the stub, started by the lane's own Popen, in stub_environment. No thread of this process takes part:
     its two streams go to files of the machine folder, its input is written whole and closed, and then it is waited
@@ -202,9 +268,17 @@ def run_stub(argv, stdin: bytes = b""):
     import tempfile
     command = [str(executable()), *argv]
     folder = _machine_folder()
+    environment = stub_environment([str(each) for each in argv[1:]])
+    patched, overlay = _data_patched(), None
+    if patched:
+        # Seat coreharness (round 3): a test pointed a bundled data file elsewhere; the stub answers for an installation
+        # whose file it is (overlay_root), the rest the repository's. Removed after the run (shutil.rmtree takes a
+        # junction away without following it).
+        overlay = overlay_root(patched)
+        environment["CODEX_AR_PROJECT_ROOT"] = str(overlay)
     with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
         process = lane_popen()(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
-                             env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW)
+                             env=environment, creationflags=NO_WINDOW)
         try:
             if stdin:
                 process.stdin.write(stdin)
@@ -216,6 +290,9 @@ def run_stub(argv, stdin: bytes = b""):
             except OSError:
                 pass
         code = process.wait()
+        if overlay is not None:
+            import shutil
+            shutil.rmtree(str(overlay), ignore_errors=True)
         out.seek(0)
         err.seek(0)
         done = subprocess.CompletedProcess(command, code, out.read(), err.read())
