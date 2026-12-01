@@ -10409,3 +10409,20 @@ Two proposed intended entries (the port cannot print the tag's traceback, whose 
 * `status`/`doctor` where `app_identity` raises a class `_app_paired` does not catch: v0.6.26 ends in a Python traceback
   (exit 1); Rust reads it as no identity and prints the rest ("not running / not paired" or the unmatched line).
 * `activate`'s Dashboard/chat openers raising: v0.6.26 prints a traceback (exit 1); Rust exits 1 with nothing on stderr.
+
+### 8. The process guard (after seat coreharness round 3; `PROCESS_COMMIT`)
+
+On the Rust core the doctor read this PC's real ChatGPT app: `kernel::processes_named` lists a process named as asked
+whose facts it cannot open with no path or family, so the real-engine filter (by path or family) let it through, and
+`process_identity` read any pid. car-platform realworld **CAR_NO_REAL_PROCESSES**: where set, `processes_named`,
+`running_images`, `process_identity` and `process_image` answer from the stand-in list the variable names (one process
+a line, `pid\tparent\tname\tpath\tcreated\tfamily`), empty where it names no file; without it the real lookups are
+unchanged. shim `stub_environment` names the machine folder's `processes.txt` (nothing writes it: nothing runs) unless
+the test named its own. Not covered: `host_table` (this process's own ancestors) and the Restart Manager's
+`resource_users` (holders of the test's own scratch files). Tests: car-platform tests/process_standin.rs (svchost.exe,
+this test's own program and this process's identity are not found; only the stand-in rows come back),
+test_rust_stub_machine `test_the_process_lookups_answer_from_a_stand_in_list_nothing_writes`. Mutations: processes_named
+reading the real list (caught: real rows with no path appear), process_identity reading the real process (caught) - 2 of
+2. Rust core (release stub), test_compat_surfaces twice: the same 6 failures both times, the PATCH rows coreport2 names
+(the fixture's engine bytes cannot run); test_rust_stub_machine OK. car-platform clippy -D warnings, fmt, check_groundwork:
+OK.

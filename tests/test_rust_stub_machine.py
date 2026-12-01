@@ -83,6 +83,18 @@ class EnvironmentTests(unittest.TestCase):
         self.assertTrue(made["CODEX_HOME"].startswith(folder))
         self.assertTrue(made["APPDATA"].startswith(folder))
 
+    def test_the_process_lookups_answer_from_a_stand_in_list_nothing_writes(self):
+        """Seat guardfix (after coreharness round 3): the stub never reads this PC's processes - CAR_NO_REAL_PROCESSES
+        names the machine folder's processes.txt (no such file: nothing runs) unless the test named a list itself."""
+        folder = shim._machine_folder()
+        for given in ({}, {"CAR_NO_REAL_PROCESSES": ""}, {"CAR_NO_REAL_PROCESSES": "1"}):
+            with self.subTest(given=given):
+                made = shim.stub_environment(["status"], dict(self.REAL, **given))
+                self.assertEqual(made["CAR_NO_REAL_PROCESSES"], str(folder / "processes.txt"))
+        self.assertFalse((folder / "processes.txt").exists())
+        own = shim.stub_environment(["status"], dict(self.REAL, CAR_NO_REAL_PROCESSES="D:\\scratch\\processes.txt"))
+        self.assertEqual(own["CAR_NO_REAL_PROCESSES"], "D:\\scratch\\processes.txt")
+
 
 class RefusedToastTests(unittest.TestCase):
     def test_each_refused_toast_is_an_attempt_no_real_toast_fails_the_test_for(self):

@@ -106,3 +106,62 @@ pub fn secret_refused(op: &str, target: &str) -> bool {
 pub fn network_refused(what: &str) -> bool {
     refused(NO_REAL_NETWORK, &format!("network\t{what}"))
 }
+
+/// The process guard (seat guardfix, after seat coreharness round 3): set, `kernel`'s process lookups that discovery,
+/// the pairing and the doctor use (`processes_named`, `running_images`, `process_identity`, `process_image`) never read
+/// this PC's processes - a test's stand-ins for the process list are Python patches the stub cannot see, and the doctor
+/// read the owner's open ChatGPT app - but answer from the stand-in list the variable names: a file of one process a
+/// line, `pid\tparent\tname\tpath\tcreated\tfamily` (an empty field is none), or nothing at all where it names no
+/// such file ("1").
+pub const NO_REAL_PROCESSES: &str = "CAR_NO_REAL_PROCESSES";
+
+/// One process of the stand-in list ([`NO_REAL_PROCESSES`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StandInProcess {
+    pub pid: u32,
+    pub parent: u32,
+    /// The program's file name, as Toolhelp gives it.
+    pub name: String,
+    pub path: Option<String>,
+    pub created: Option<u64>,
+    pub family: Option<String>,
+}
+
+/// The stand-in process list where [`NO_REAL_PROCESSES`] is set (empty where it names no readable file, and a line
+/// that is not one process is skipped); None where it is not set: the real lookups answer.
+pub fn stand_in_processes() -> Option<Vec<StandInProcess>> {
+    let named = std::env::var_os(NO_REAL_PROCESSES).filter(|value| !value.is_empty())?;
+    let path = PathBuf::from(named);
+    let text = if path.is_absolute() {
+        std::fs::read_to_string(&path).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let field = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .filter(|each| !each.is_empty())
+            .map(str::to_owned)
+    };
+    Some(
+        text.lines()
+            .filter_map(|line| {
+                let mut parts = line.split('\t');
+                let pid = parts.next()?.trim().parse().ok()?;
+                let parent = parts.next()?.trim().parse().ok()?;
+                let name = field(parts.next())?;
+                let path = field(parts.next());
+                let created = field(parts.next()).and_then(|each| each.parse().ok());
+                let family = field(parts.next());
+                Some(StandInProcess {
+                    pid,
+                    parent,
+                    name,
+                    path,
+                    created,
+                    family,
+                })
+            })
+            .collect(),
+    )
+}

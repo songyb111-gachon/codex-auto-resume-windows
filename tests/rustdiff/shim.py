@@ -54,6 +54,8 @@ VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
 # lane's stub reaches through car-adv's plug.
 REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt",
               "CAR_NO_REAL_SECRETS": "secrets.txt", "CAR_NO_REAL_NETWORK": "network.txt"}
+# The stand-in process list's variable (car-platform realworld.rs NO_REAL_PROCESSES): an input of the stub, not a record.
+PROCESSES = "CAR_NO_REAL_PROCESSES"
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
@@ -165,6 +167,11 @@ def stub_environment(arguments, environ=None) -> dict:
     for name, record in REAL_WORLD.items():
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
+    # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
+    # from a stand-in list, never this PC's processes (the doctor read the owner's open ChatGPT app): the machine
+    # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
+    if not os.path.isabs(environment.get(PROCESSES) or ""):
+        environment[PROCESSES] = str(folder / "processes.txt")
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
     # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
