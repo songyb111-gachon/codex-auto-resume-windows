@@ -734,4 +734,20 @@ impl Edges for AskEdges {
             })
             .unwrap_or_default()
     }
+    // v0.6.27 beta (#70, seat GF3): the reference has no Goal try, so a v0.6.26 scenario's world cannot try (the trait's
+    // default). Only a diff of the beta's surfaces (diffs_advsurface_goaltried) starts advserve with
+    // CAR_ADVSERVE_GOAL_TRIES: a goaltries.json document whose engines[] the world's tries came to.
+    fn goal_try(&self) -> bool {
+        std::env::var_os(GOAL_TRIES).is_some()
+    }
+    fn goal_tries(&self) -> Vec<car_adv::engine::goaltry::Results> {
+        std::env::var(GOAL_TRIES)
+            .ok()
+            .and_then(|text| car_machine::json::from_str(&text).ok())
+            .map(|value| car_adv::engine::goaltry::Tries::read(&value).engines)
+            .unwrap_or_default()
+    }
 }
+
+/// The variable a beta surfaces diff names the world's Goal tries in (see `AskEdges::goal_try`).
+pub const GOAL_TRIES: &str = "CAR_ADVSERVE_GOAL_TRIES";
