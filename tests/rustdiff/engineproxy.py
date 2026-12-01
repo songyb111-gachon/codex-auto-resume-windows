@@ -44,6 +44,8 @@ def _lane_popen():
 
 ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = object()
+# As tests/rustdiff/shim.py's REAL_WORLD (seat coreharness; this file loads by path, alone).
+REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
 
 
 def harness() -> Path:
@@ -92,8 +94,11 @@ class _Pipe:
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
+            # car-platform realworld.rs's guards (seat coreharness): no power action, no window of ours started.
+            environment = dict(os.environ, **REAL_WORLD)
             self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT))
+                                            stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT),
+                                            env=environment)
         return self.process
 
     def session(self) -> int:

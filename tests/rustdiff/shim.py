@@ -46,6 +46,9 @@ from pathlib import Path
 import sys
 
 VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
+# What every Rust process of the lane is given (seat coreharness): car-platform realworld.rs refuses a power action
+# (CAR_NO_REAL_POWER) and a launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set.
+REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
@@ -142,6 +145,10 @@ def stub_environment(arguments, environ=None) -> dict:
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
+    # Seat coreharness, for seat coreport2's guards (car-platform realworld.rs): no power action of this PC and no window
+    # or program of ours started where the core reaches them - the test's patches of powerdown, the Dashboard's opener
+    # and subprocess are Python's, which the stub cannot see.
+    environment.update(REAL_WORLD)
     if not environment.get("CODEX_HOME"):
         environment["CODEX_HOME"] = str(folder / "codex")
     named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)

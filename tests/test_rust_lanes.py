@@ -175,7 +175,8 @@ class WhichFilesALaneRunsTests(unittest.TestCase):
         self.assertEqual(lanes.suites("advanced"), (("tests", tp.ADVANCED),))
 
     def test_the_rust_core_is_asked_for_and_the_rust_sides_guards_are_set(self):
-        self.assertEqual(lanes.ENVIRONMENT, {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1"})
+        self.assertEqual(lanes.ENVIRONMENT, {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1",
+                                             "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"})
 
     def test_a_part_runs_through_test_parts_with_the_rust_core_and_the_lanes_own_suites(self):
         tp = lanes.parts_module()

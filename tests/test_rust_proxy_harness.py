@@ -76,6 +76,59 @@ class StartTests(unittest.TestCase):
         self.assertIsNone(proxy.PIPE.process)
 
 
+def _by_path(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tests" / "rustdiff" / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class RealWorldTests(unittest.TestCase):
+    """car-platform realworld.rs (seat coreport2) refuses a power action where CAR_NO_REAL_POWER is set and a window or
+    program of ours where CAR_NO_REAL_LAUNCH is: every Rust process the lane starts is given both - the stub, the engine
+    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them)."""
+    GUARDS = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
+
+    def assertGuarded(self, environment):
+        self.assertEqual({name: environment.get(name) for name in self.GUARDS}, self.GUARDS)
+
+    def test_the_stub_runs_with_both(self):
+        shim = _by_path("rust_proxy_harness_shim", "shim.py")
+        self.assertGuarded(shim.stub_environment(["status"], {"PATH": "C:\\Windows"}))
+        # A test's own value is not what decides it: the guards are the lane's.
+        self.assertGuarded(shim.stub_environment(["status"], {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""}))
+
+    def recorded_start(self, module, start):
+        seen = []
+
+        def popen(arguments, **keywords):
+            seen.append(keywords.get("env"))
+            return types.SimpleNamespace(poll=lambda: None)
+        with mock.patch.object(module, "_lane_popen", lambda: popen), \
+                mock.patch.dict("os.environ", {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""}):
+            start()
+        self.assertEqual(len(seen), 1)
+        self.assertIsNotNone(seen[0], "started with an environment of its own")
+        return seen[0]
+
+    def test_the_engine_proxys_server_runs_with_both(self):
+        proxy = _proxy()
+        self.assertGuarded(self.recorded_start(proxy, proxy.PIPE.start))
+
+    def test_the_surface_proxys_server_runs_with_both(self):
+        surface = _by_path("rust_proxy_harness_surfaceproxy", "surfaceproxy.py")
+        pipe = surface.Pipe()
+        self.assertGuarded(self.recorded_start(surface, pipe.start))
+        pipe.process = None                     # its stop, registered at exit, has nothing to end
+        if pipe.home:
+            import shutil
+            shutil.rmtree(pipe.home, ignore_errors=True)
+
+    def test_every_worker_of_the_lane_runs_with_both(self):
+        lanes = _by_path("rust_proxy_harness_rust_lanes", "rust_lanes.py")
+        self.assertGuarded(lanes.ENVIRONMENT)
+
+
 class PlugObjectTests(unittest.TestCase):
     def test_a_guard_enters_once(self):
         proxy = _proxy()
