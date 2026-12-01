@@ -13,6 +13,7 @@ the properties are asserted exhaustively rather than by example:
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 import unittest
@@ -355,6 +356,10 @@ class WatcherSendsTheConfiguredMessageTests(EngineCase):
         self.assertEqual(self.sent_text(), l10n.text("continuation.minimal", "en"))
 
     def test_a_failure_building_the_text_falls_back_and_is_logged(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): continuation.for_settings is patched to raise, which the Rust core's engine never sees; the Rust twin is
+        # rust/crates/car-engine/tests/twin_continuation.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("continuation.for_settings is patched to raise, which the Rust core's engine never sees; twin: rust/crates/car-engine/tests/twin_continuation.rs")
         self.policy(continuation_style="custom", custom_message="Carry on.")
         self.ready_after_reset()
         with patch.object(continuation, "for_settings", side_effect=RuntimeError("broken")):
@@ -366,6 +371,10 @@ class WatcherSendsTheConfiguredMessageTests(EngineCase):
     def test_the_text_is_decided_before_anything_is_claimed(self):
         """If no text can be built at all, the record is still merely waiting - never a
         claim that would have to be treated as a send that may have happened."""
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): continuation.for_settings and build are patched to raise, which the Rust core's engine never sees; the Rust twin is
+        # rust/crates/car-engine/tests/twin_continuation.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("continuation.for_settings and build are patched to raise, which the Rust core's engine never sees; twin: rust/crates/car-engine/tests/twin_continuation.rs")
         self.policy()
         self.ready_after_reset()
         with patch.object(continuation, "for_settings", side_effect=RuntimeError("broken")), \
