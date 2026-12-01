@@ -285,6 +285,75 @@ class SamplerTests(unittest.TestCase):
         self.assertIsNone(soak.sample_process(0x7FFFFFF0))
 
 
+class SharedWriteTests(unittest.TestCase):
+    """The files the stand-in and the watcher poll are rewritten while one of them may be reading.
+
+    File.ReadAllLines / ReadAllText open with FileShare.Read only, so a write that lands inside the read is refused:
+    the early soak of 2026-11-30 ended on loaded.txt after 6900 s with the watcher healthy. A handle opened the same way
+    (GENERIC_READ, FILE_SHARE_READ) stands in for that read here.
+    """
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp(prefix="car-soak-shared-"))
+        self.addCleanup(shutil.rmtree, self.folder, ignore_errors=True)
+        self.path = self.folder / "loaded.txt"
+        self.path.write_text("old\n", encoding="ascii")
+
+    def hold(self):
+        """Open the file as File.ReadAllLines does; returns the function that closes it (once)."""
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+                                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.CreateFileW(str(self.path), 0x80000000, 0x1, None, 3, 0x80, None)
+        self.assertNotIn(handle, (None, 0, ctypes.c_void_p(-1).value), "could not open the file as a reader")
+        closed = []
+
+        def release():
+            if not closed:
+                closed.append(True)
+                kernel.CloseHandle(handle)
+        self.addCleanup(release)
+        return release
+
+    def test_a_plain_write_or_replace_inside_the_read_is_refused(self):
+        self.hold()
+        with self.assertRaises(PermissionError):
+            self.path.write_text("new\n", encoding="ascii")
+        temporary = self.folder / "other.tmp"
+        temporary.write_text("new\n", encoding="ascii")
+        with self.assertRaises(PermissionError):
+            os.replace(temporary, self.path)
+
+    def test_the_shared_write_waits_the_read_out_and_leaves_no_temporary(self):
+        import threading
+        release = self.hold()
+        threading.Timer(0.4, release).start()
+        soak.write_shared(self.path, "new\n", "ascii")
+        self.assertEqual(self.path.read_text(encoding="ascii"), "new\n")
+        self.assertEqual(sorted(entry.name for entry in self.folder.iterdir()), ["loaded.txt"])
+
+    def test_a_read_that_never_ends_still_raises(self):
+        self.hold()
+        patience = soak.SHARED_WRITE_PATIENCE
+        soak.SHARED_WRITE_PATIENCE = 0.3
+        self.addCleanup(setattr, soak, "SHARED_WRITE_PATIENCE", patience)
+        with self.assertRaises(PermissionError):
+            soak.write_shared(self.path, "new\n", "ascii")
+        self.assertEqual(self.path.read_text(encoding="ascii"), "old\n")
+
+    def test_every_file_another_process_polls_goes_through_it(self):
+        text = (RUSTDIFF / "soak.py").read_text(encoding="utf-8")
+        for call in ('write_shared(self.world.driver / "loaded.txt"', 'write_shared(self.world.driver / "usage.json"',
+                     "write_shared(self.settings_file"):
+            self.assertIn(call, text)
+        for name in ('"loaded.txt").write_text', '"usage.json").write_text', "settings_file.with_suffix"):
+            self.assertNotIn(name, text)
+
+
 class SourceTests(unittest.TestCase):
     text = (RUSTDIFF / "soak.py").read_text(encoding="utf-8")
     world = (RUSTDIFF / "SoakWorld.cs").read_text(encoding="utf-8")
