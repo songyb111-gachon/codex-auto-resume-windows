@@ -3,7 +3,7 @@
 //! notification's buttons start (`handover::hand_over`, `SystemStarter::start_inheriting_nothing`: the Dashboard, the
 //! advanced edition's chat); since seat guardfix also every start of a program of ours (below), this PC's Credential
 //! Manager ([`NO_REAL_SECRETS`]: `credman::Windows`) and the network beyond 127.0.0.1 ([`NO_REAL_NETWORK`]:
-//! `winhttp::send`, and car-adv's gh runner, which asks [`network_refused`]).
+//! `winhttp::send`, and the report's gh runner, which asks [`network_refused`]).
 //!
 //! A Python test stands in for these with patches (`tray.open_dashboard`, `subprocess.Popen`, `win.powerdown`), which a
 //! Rust process the suite starts (tests/rustdiff/shim.py's car-core-stub) cannot see - as `winreg` was not seen on
@@ -48,7 +48,7 @@ pub const LAUNCH_REFUSED: &str =
 /// advanced edition's - and records `secret\t<read|write|delete>\t<target>` (never the secret).
 pub const NO_REAL_SECRETS: &str = "CAR_NO_REAL_SECRETS";
 /// The network guard (seat guardfix, REVIEW-gate2 FIX 3): set, `winhttp::send` reaches no address but 127.0.0.1 (a
-/// test's own loopback server), and car-adv's gh runner (the report's `gh`, Codex's own sign-in and sign-out) starts
+/// test's own loopback server), and the report's gh runner (`gh`, Codex's own sign-in and sign-out) starts
 /// nothing; each recorded as `network\t<what>` (the scheme and host, or the program's file name and first word - never
 /// a path, a query or a body, which can hold a token).
 pub const NO_REAL_NETWORK: &str = "CAR_NO_REAL_NETWORK";
