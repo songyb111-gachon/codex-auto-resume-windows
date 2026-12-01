@@ -89,6 +89,10 @@ struct Codex {
     proof: Mutex<String>,
     fresh: Mutex<bool>,
     undetermined: Mutex<bool>,
+    /// The client id each queued item (by proof) carries: the goal channel's `clientUserMessageId`, and - where a case
+    /// says Codex gives one - core's own `codex queue` item's.
+    clients: Mutex<HashMap<String, String>>,
+    ordinary_clients: Mutex<bool>,
 }
 
 impl Codex {
@@ -128,7 +132,7 @@ impl Codex {
     fn take(&self, proof: &str, turn: bool) {
         lock(&self.queue).retain(|(_, _, held)| held != proof);
         if turn {
-            let row = row_of(&[
+            let mut row = row_of(&[
                 ("ordinal", Value::from(2_i64)),
                 (
                     "turn_id",
@@ -137,6 +141,9 @@ impl Codex {
                 ("starts_turn", Value::Bool(true)),
                 ("status", Value::from("inProgress")),
             ]);
+            if let Some(client) = lock(&self.clients).get(proof) {
+                row.insert("client_id".into(), Value::from(client.as_str()));
+            }
             lock(&self.history).push((proof.to_owned(), row));
         }
     }
@@ -177,6 +184,12 @@ impl Session for FakeSession {
         if method == goal::ADD {
             let id = self.codex.queue_id();
             let proof = lock(&self.codex.proof).clone();
+            if let Some(client) = text(match &params {
+                Value::Object(map) => map.get("clientUserMessageId").unwrap_or(&Value::Null),
+                _ => &Value::Null,
+            }) {
+                lock(&self.codex.clients).insert(proof.clone(), client);
+            }
             lock(&self.codex.queue).push((id.clone(), thread, proof));
             return Ok(Value::Object(row_of(&[("id", Value::from(id.as_str()))])));
         }
@@ -577,7 +590,13 @@ impl Source for Core {
         Ok(lock(&self.codex.queue)
             .iter()
             .filter(|(_, each, held)| each == thread && held == proof)
-            .map(|(id, _, _)| row_of(&[("id", Value::from(id.as_str()))]))
+            .map(|(id, _, _)| {
+                let mut row = row_of(&[("id", Value::from(id.as_str()))]);
+                if let Some(client) = lock(&self.codex.clients).get(proof) {
+                    row.insert("client_id".into(), Value::from(client.as_str()));
+                }
+                row
+            })
             .collect())
     }
     fn queue_row(&self, _: &str, queue_id: &str, proof: &str) -> Py<Map> {
@@ -900,7 +919,13 @@ impl Case {
                 )
             }
             Sender::Backend => {
-                self.codex.ordinary.fetch_add(1, Ordering::SeqCst);
+                let count = self.codex.ordinary.fetch_add(1, Ordering::SeqCst) + 1;
+                if *lock(&self.codex.ordinary_clients) {
+                    lock(&self.codex.clients).insert(
+                        marker.clone(),
+                        format!("cccccccc-cccc-4ccc-8ccc-{count:012}"),
+                    );
+                }
                 let id = self.codex.queue_id();
                 lock(&self.codex.queue).push((id.clone(), THREAD.into(), marker));
                 (id, Sent::Ordinary)
@@ -1566,4 +1591,40 @@ fn the_take_back_trips_neither_queue_for_open_nor_other_sessions() {
     case.at(450.0);
     assert!(case.core.plug.wants(Point::Sessions));
     assert_eq!(case.counts(), (0, 1, 0));
+}
+
+/// GF1's finding, met by the try (GOAL-FALLBACK-DESIGN F2; an owner's question in GROUNDWORK "Seat GF2"): the goal
+/// channel always queues under a client id, core's watch keeps it as the row's `recovery_client_id`, and v0.6.26's
+/// release keeps it. Where Codex gives core's own `codex queue` item a client id too, the ordinary continuation's turn is
+/// `ambiguous_receipt`: sent once, the record unknown, never sent again - v0.6.26's own answer for any release, kept.
+#[test]
+fn f2_where_codex_gives_the_ordinary_send_a_client_id_it_ends_ambiguous_as_v0626() {
+    let mut case = Case::new("f2-clients");
+    *lock(&case.codex.ordinary_clients) = true;
+    not_taken(&mut case, "i", 0.0);
+    assert!(
+        text_of(&case.row("i"), "recovery_client_id").is_some(),
+        "the try's client id kept"
+    );
+    case.codex.take("m-i-2", true);
+    case.at(460.0);
+    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(
+        text_of(&case.row("i"), "last_error"),
+        Some("ambiguous_receipt")
+    );
+    case.every(461.0, 470.0).at(3_600.0).at(86_000.0);
+    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(case.ordinary(), 1);
+    assert_eq!(case.codex.adds(), 1);
+    assert_eq!(
+        case.counts(),
+        (0, 1, 0),
+        "the try did not; the fallback's unknown is core's"
+    );
+    assert_eq!(case.phase("i"), None);
+    assert!(
+        case.core.plug.wants(Point::Verify),
+        "goal_continuation stays on"
+    );
 }
