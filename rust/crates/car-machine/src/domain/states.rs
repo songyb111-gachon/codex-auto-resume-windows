@@ -386,12 +386,12 @@ mod tests {
             Ok(false)
         );
         assert_eq!(plain_move_allowed(&v("[1]"), &v("[1]")), Ok(true));
-        assert_eq!(
-            plain_move_allowed(&v("[1]"), &v("\"queued\"")),
-            Err("TypeError")
-        );
+        // An unhashable value raises what hashing it raises.
+        let unhashable = pyval::hashable(&v("[1]")).map(|()| false);
+        assert!(unhashable.is_err());
+        assert_eq!(plain_move_allowed(&v("[1]"), &v("\"queued\"")), unhashable);
         assert_eq!(plain_move_allowed(&v("1"), &v("\"queued\"")), Ok(false));
-        assert_eq!(may_be_queued(&v("{}"), &Value::Null), Err("TypeError"));
+        assert_eq!(may_be_queued(&v("{}"), &Value::Null), unhashable);
         assert_eq!(may_be_queued(&v("7"), &Value::Null), Ok(false));
     }
 

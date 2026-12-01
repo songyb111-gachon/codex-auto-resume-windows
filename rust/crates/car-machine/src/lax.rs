@@ -9,74 +9,30 @@
 //! written changes. The audit may turn an `Odd` arm into a deliberate fix later; stage 3 never does.
 //!
 //! [`Fault`] is the reference's exception, typed: its class as Python names it (what a log line, a reply or the
-//! differential harness shows) and its text. It replaces `Py<T>`'s bare class name and the [`crate::caught::Raised`]
-//! panics as each crate's seat moves its seams to `Result<T, Fault>`; panics are then bugs only, caught at the D15
+//! differential harness shows) and its text. It replaces `Py<T>`'s bare class name and the panics that carry a class
+//! (`caught`) as each crate's seat moves its seams to `Result<T, Fault>`; panics are then bugs only, caught at the D15
 //! boundaries. No dependency: written by hand (owner Q7 (a)).
 
 use std::fmt;
 
-use crate::caught::Raised;
 use crate::domain::states::RecordState;
 use crate::json::{Int, Str, Value};
 
-/// An exception the reference raises, as a value: the class Python names and the text it carries.
+/// An exception the reference raises, as a value: the class Python names (`type(error).__name__`, what a log line, a
+/// reply or the differential harness shows) and the text it carries. One struct, not a variant per class: the class
+/// is the caller's word for the point where the reference raises, so no class list lives here to drift.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Fault {
-    TypeError(String),
-    ValueError(String),
-    KeyError(String),
-    AttributeError(String),
-    IndexError(String),
-    OverflowError(String),
-    RecursionError(String),
-    /// `OSError` and its kin, and any class the list above does not name, by its Python name.
-    Other {
-        class: &'static str,
-        message: String,
-    },
+pub struct Fault {
+    class: &'static str,
+    message: String,
 }
 
 impl Fault {
-    /// The class name, as `type(error).__name__` gives it.
-    pub fn class(&self) -> &'static str {
-        match self {
-            Fault::TypeError(_) => "TypeError",
-            Fault::ValueError(_) => "ValueError",
-            Fault::KeyError(_) => "KeyError",
-            Fault::AttributeError(_) => "AttributeError",
-            Fault::IndexError(_) => "IndexError",
-            Fault::OverflowError(_) => "OverflowError",
-            Fault::RecursionError(_) => "RecursionError",
-            Fault::Other { class, .. } => class,
-        }
-    }
-
-    /// The text the exception carries (`str(error)`).
-    pub fn message(&self) -> &str {
-        match self {
-            Fault::TypeError(message)
-            | Fault::ValueError(message)
-            | Fault::KeyError(message)
-            | Fault::AttributeError(message)
-            | Fault::IndexError(message)
-            | Fault::OverflowError(message)
-            | Fault::RecursionError(message)
-            | Fault::Other { message, .. } => message,
-        }
-    }
-
-    /// A fault of a class and a text, the class kept as given (`Fault::of("KeyError", "enabled")`).
+    /// A fault of a class and a text (`Fault::of("KeyError", "enabled")`).
     pub fn of(class: &'static str, message: impl Into<String>) -> Fault {
-        let message = message.into();
-        match class {
-            "TypeError" => Fault::TypeError(message),
-            "ValueError" => Fault::ValueError(message),
-            "KeyError" => Fault::KeyError(message),
-            "AttributeError" => Fault::AttributeError(message),
-            "IndexError" => Fault::IndexError(message),
-            "OverflowError" => Fault::OverflowError(message),
-            "RecursionError" => Fault::RecursionError(message),
-            _ => Fault::Other { class, message },
+        Fault {
+            class,
+            message: message.into(),
         }
     }
 
@@ -85,17 +41,14 @@ impl Fault {
         Fault::of(class, String::new())
     }
 
-    /// The [`Raised`] a port still panics with where its seam cannot carry a `Result` (until its seat moves it).
-    pub fn to_raised(&self) -> Raised {
-        Raised {
-            class: self.class(),
-            message: self.message().to_owned(),
-        }
+    /// The class name, as `type(error).__name__` gives it.
+    pub fn class(&self) -> &'static str {
+        self.class
     }
 
-    /// The fault a caught [`Raised`] stands for.
-    pub fn from_raised(raised: &Raised) -> Fault {
-        Fault::of(raised.class, raised.message.clone())
+    /// The text the exception carries (`str(error)`).
+    pub fn message(&self) -> &str {
+        &self.message
     }
 }
 

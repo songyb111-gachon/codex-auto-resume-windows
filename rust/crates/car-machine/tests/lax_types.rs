@@ -181,7 +181,7 @@ fn an_odd_value_raises_the_fault_its_reader_names_and_a_typed_one_none() {
     let fault = enabled
         .require(|_| Fault::of("KeyError", "enabled"))
         .expect_err("odd");
-    assert_eq!(fault, Fault::KeyError("enabled".into()));
+    assert_eq!(fault, Fault::of("KeyError", "enabled"));
     assert_eq!(fault.class(), "KeyError");
     assert_eq!(fault.to_string(), "KeyError: enabled");
     let on = Lax::<bool>::decode(Value::Bool(false));
@@ -213,27 +213,20 @@ fn a_fault_keeps_its_class_through_raised_and_the_catcher() {
         assert_eq!(Fault::from_class(class).class(), class);
         assert_eq!(Fault::from_class(class).to_string(), class);
         assert_eq!(fault.to_string(), format!("{class}: the text"));
-        let raised = fault.to_raised();
-        assert_eq!(
-            raised,
-            Raised {
-                class,
-                message: "the text".into()
-            }
-        );
-        assert_eq!(Fault::from_raised(&raised), fault);
-        let payload =
-            caught::catch(|| std::panic::panic_any(fault.to_raised())).expect_err("panics");
+        // What a port panics with until its seat carries the fault in a Result: the catcher reads the same class.
+        let raised = Raised {
+            class: fault.class(),
+            message: fault.message().to_owned(),
+        };
+        let payload = caught::catch(|| std::panic::panic_any(raised)).expect_err("panics");
         assert_eq!(caught::class_of(&*payload), class);
+        assert_eq!(
+            caught::raised(&*payload).map(|each| each.message.as_str()),
+            Some("the text")
+        );
     }
-    assert!(matches!(Fault::of("TypeError", ""), Fault::TypeError(_)));
-    assert!(matches!(
-        Fault::of("OSError", ""),
-        Fault::Other {
-            class: "OSError",
-            ..
-        }
-    ));
+    assert_ne!(Fault::of("TypeError", "x"), Fault::of("ValueError", "x"));
+    assert_ne!(Fault::of("TypeError", "x"), Fault::of("TypeError", "y"));
 }
 
 #[test]
