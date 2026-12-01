@@ -524,7 +524,9 @@ fn f7a_deleted_but_history_stale_ends_unknown() {
 }
 
 #[test]
-fn f7b_deleted_then_back_in_the_queue_is_deleted_again_then_released() {
+fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
+    // REVIEW-gf GFR-1 (seat GF2): the settle window counts from the first delete, so a P23 take-back whose item came
+    // back is never released - deleted again, unknown, never sent again.
     let (plug, _) = stub(true);
     let mut core = Core::new(plug);
     core.queued(&[]);
@@ -534,10 +536,39 @@ fn f7b_deleted_then_back_in_the_queue_is_deleted_again_then_released() {
         .queue
         .borrow_mut()
         .push((QUEUE_ID.into(), THREAD.into(), MARKER.into()));
-    core.at(200.0);
+    core.at(440.0);
+    assert_eq!(core.world.deleted.get(), 2);
+    assert_eq!(core.state(), "submission_unknown");
+    assert_eq!(
+        text_of(&core.row(), "last_error"),
+        Some("withdraw_unconfirmed")
+    );
+    for at in [450.0, 900.0, 86_000.0] {
+        core.at(at);
+        assert_eq!(core.state(), "submission_unknown");
+    }
+    assert_eq!(core.world.released.get(), 0);
+}
+
+#[test]
+fn every_other_withdrawal_whose_item_came_back_keeps_v0626s_window_from_the_first_delete() {
+    // The rows v0.6.26 and the standard edition write (here a Pause's), item back late in the window: deleted again
+    // and released 300 s after the FIRST delete, as reconcile.py:262-270 (kept; AUDIT-v0628, seat GF2).
+    let (plug, _) = stub(true);
+    let mut core = Core::new(plug);
+    core.queued(&[]);
+    core.world.enabled.set(false);
+    core.at(10.0);
+    assert_eq!(text_of(&core.row(), "withdraw_reason"), Some("paused"));
+    assert_eq!(core.world.deleted.get(), 1);
+    core.world
+        .queue
+        .borrow_mut()
+        .push((QUEUE_ID.into(), THREAD.into(), MARKER.into()));
+    core.at(300.0);
     assert_eq!(core.world.deleted.get(), 2);
     assert_eq!(core.state(), "withdrawn_unconfirmed");
-    core.at(450.0);
+    core.at(310.0);
     assert_eq!(core.state(), "waiting_reset");
     assert_eq!(core.world.released.get(), 1);
 }

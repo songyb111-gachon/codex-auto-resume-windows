@@ -1192,8 +1192,7 @@ fn gfr_f7a_and_f7c_unconfirmed_deletes_never_send() {
 /// seconds after its second delete, not a delivery window after it. A turn that second delete did not stop shows in
 /// history after the ordinary continuation was sent: two continuations ran.
 #[test]
-#[ignore = "finding GFR-1 (REVIEW-gf.md): reproduces a double continuation; run with --ignored"]
-fn finding_gfr1_f7b_an_item_back_late_is_released_seconds_after_its_second_delete() {
+fn gfr1_f7b_an_item_back_late_is_never_released_after_its_second_delete() {
     let mut case = Case::new("f7b");
     case.interrupted("i-1");
     assert_eq!(case.tick("i-1", 0.0), Sent::Channel);

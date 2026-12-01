@@ -1278,7 +1278,8 @@ fn f7_deletes_that_are_not_confirmed_never_send_twice() {
     );
     assert_eq!(case.counts(), (0, 0, 1));
     assert_eq!(case.ordinary(), 0);
-    // (b) deleted, then back in the queue: deleted again, then released and sent once.
+    // (b) deleted, then back in the queue: deleted again, and - an item that came back after Codex said deleted - unknown,
+    // never released, never sent again (REVIEW-gf GFR-1: the window would count from the first delete).
     let mut case = Case::new("f7b");
     case.interrupted("i");
     case.tick("i", 0.0);
@@ -1287,11 +1288,12 @@ fn f7_deletes_that_are_not_confirmed_never_send_twice() {
     lock(&case.codex.queue).push((queue_id, THREAD.into(), "m-i-1".into()));
     case.at(200.0);
     assert_eq!(case.deleted(), 2);
-    case.at(450.0);
-    assert_eq!(case.state("i"), "waiting_reset");
-    assert_eq!(case.counts(), (0, 1, 0));
-    assert_eq!(case.tick("i", 451.0), Sent::Ordinary);
-    assert_eq!(case.ordinary(), 1);
+    assert_eq!(case.state("i"), "submission_unknown");
+    case.at(450.0).at(86_000.0);
+    assert_eq!(case.state("i"), "submission_unknown");
+    assert_eq!(case.counts(), (0, 0, 1));
+    assert_eq!(case.ordinary(), 0);
+    assert_eq!(case.core.released.load(Ordering::SeqCst), 0);
     // (c) deleted, then its proof in history: it ran despite the delete - worked, never sent again.
     let mut case = Case::new("f7c");
     case.interrupted("i");

@@ -566,6 +566,20 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         for item in &queued {
             delete(host, &thread, get(item, "id"));
         }
+        // v0.6.27 beta (seat GF2, REVIEW-gf GFR-1; no reference): a P23 take-back - a row only the beta's Goal try
+        // writes - whose item came back after Codex said it was deleted is never released: the window below counts from
+        // the FIRST delete, so a release could follow the second by seconds and two continuations run. Unknown, never
+        // sent again. Every other row keeps v0.6.26's way (reconcile.py:262-270): deleted again, the same window.
+        if channel_taken_back(row) {
+            return host.transition(
+                row,
+                "submission_unknown",
+                Some("withdraw_unconfirmed"),
+                Some(host.option("conservative_poll_seconds")),
+                None,
+                Row::new(),
+            );
+        }
         return Ok(());
     }
     // Looked at on every pass of the window, so a lag anywhere in it is known.
