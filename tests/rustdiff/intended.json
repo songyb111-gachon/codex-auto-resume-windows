@@ -1466,5 +1466,1349 @@
    }
   },
   "summary": "A usage read from a helper that exited at once answers at once, not after 25 seconds."
+ },
+ {
+  "id": "F2-tag-word-with-no-text",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F2 - a one-key object whose key is a tag word and whose value is no text (`{\"type\": 5}`) names no code of Codex's (`shape`: no code, form not tagged), where v0.6.26 named the key as a tagged code, so `unknown_code` would report `type` and `admits` took it for a plain code (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_classify_failures",
+  "test": "GeneratedDiff.test_generated_errors",
+  "cases": {
+   "generated: [\"failures.shape\", {\"type\": \"\"}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": null}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": null}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": null}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 100}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 100
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 100
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 100}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 100
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 100
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 100}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 100
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 100
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 99}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 99}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 99}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 200}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 200
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 200
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 200}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 200
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 200
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 200}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 200
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 200
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 302}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 302
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 302
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 302}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 302
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 302
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 302}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 302
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 302
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 400}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 400
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 400
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 400}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 400
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 400
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 400}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 400
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 400
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 401}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 401
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 401
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 401}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 401
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 401
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 401}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 401
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 401
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 403}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 403
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 403
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 403}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 403
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 403
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 403}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 403
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 403
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 404}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 404
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 404
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 404}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 404
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 404
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 404}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 404
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 404
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 408}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 408
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 408
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 408}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 408
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 408
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 408}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 408
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 408
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 425}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 425
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 425
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 425}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 425
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 425
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 425}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 425
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 425
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 429}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 429
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 429}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 429
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 429}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 429
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 429
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 451}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 451
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 451
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 451}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 451
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 451
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 451}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 451
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 451
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 499}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 499
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 499
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 499}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 499
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 499
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 499}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 499
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 499
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 500}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 500
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 500
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 500}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 500
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 500
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 500}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 500
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 500
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 503}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 503
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 503}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 503
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 503}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 503
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 503
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 599}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 599
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 599
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 599}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 599
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 599
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 599}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": 599
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "status_only",
+      "has_message": false,
+      "status": 599
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 600}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 600}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 600}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": -1}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": -1}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": -1}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 0}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 0}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 0}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": true}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": true}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": true}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 429.0}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 429.0}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 429.0}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": \"429\"}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": \"429\"}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 1000000000000000000000000000000}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"httpStatusCode\": 1000000000000000000000000000000}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": {\"retryAfter\": 30, \"statusCode\": 1000000000000000000000000000000}}, null]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": 5}, \"connection reset\"]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": true,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": true,
+      "status": null
+     }
+    }
+   },
+   "generated: [\"failures.shape\", {\"type\": \"\"}, \"connection reset\"]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": true,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": true,
+      "status": null
+     }
+    }
+   }
+  },
+  "summary": "An error whose tag word has no text names no code of Codex's."
  }
 ]
