@@ -531,6 +531,14 @@ pub fn make(
         "usage_analytics" => crate::ops_proxy5g::analytics_world(paths, session, &definition.id),
         // seat proxy5h: core's records and the turn history asked of the test (ops_proxy5h.rs `power_code`)
         "power_after_tasks" => crate::ops_proxy5h::power_code(paths, session, &definition.id),
+        // seat proxy5i: open_to_send's five hands asked of the test (ops_proxy5i.rs `open_world`): the reference
+        // module's as the test replaced them, one it did not replace answering as the bare world
+        "open_to_send" => {
+            return Some(car_adv::engine::opentarget::make_with(
+                paths,
+                crate::ops_proxy5i::open_world(session, &definition.id),
+            ));
+        }
         "start_with_codex" => Box::new(start_world(paths, session, &definition.id)),
         "stop_hook_continuation" => {
             return Some(crate::ops_proxy5e_hook::stop_hook(paths, session));

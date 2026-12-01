@@ -265,6 +265,41 @@ fn attribute(made: &Made, name: &str) -> Result<Value, Fault> {
     })
 }
 
+fn optional_number(value: &Value) -> Result<Option<f64>, Fault> {
+    match value {
+        Value::Null => Ok(None),
+        Value::Int(whole) => Ok(whole.as_i64().map(|each| each as f64)),
+        Value::Float(each) => Ok(Some(*each)),
+        _ => Err(Fault::new(
+            "TypeError",
+            "advproxy: car-adv holds a number or None here",
+        )),
+    }
+}
+
+/// Seat proxy5i: what a test sets on EarlyReset's probe (the attributes `attribute` reads), set on car-adv's fields - a
+/// set as its members (`{"set": [...]}` or a list).
+fn set_attribute(made: &mut Made, name: &str, value: Value) -> Result<Value, Fault> {
+    let Made::Early(code) = made else {
+        return Err(Fault::class("AttributeError"));
+    };
+    match name {
+        "probe_at" => code.probe_at = optional_number(&value)?,
+        "first_available_at" => code.first_available_at = optional_number(&value)?,
+        "lifted_at" => code.lifted_at = optional_number(&value)?,
+        "reached" => code.reached = car_machine::pyval::truthy(&value),
+        "released" => {
+            code.released = match &value {
+                Value::Array(items) => items.clone(),
+                Value::Object(_) => list(field(&value, "set")),
+                _ => return Err(Fault::class("TypeError")),
+            }
+        }
+        _ => return Err(Fault::class("AttributeError")),
+    }
+    Ok(Value::Null)
+}
+
 /// `{"call": "proxy4a", "session", "method", ...}`.
 pub fn call(line: &Value) -> Result<Value, Fault> {
     let session = integer(field(line, "session"));
@@ -306,6 +341,12 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
         "attr" => {
             let name = word(field(line, "name")).unwrap_or_default().to_owned();
             with_code(session, |made| attribute(made, &name))
+        }
+        // seat proxy5i: a test's `early.probe_at, early.released = ...` on the code it made, car-adv's fields set
+        "set" => {
+            let name = word(field(line, "name")).unwrap_or_default().to_owned();
+            let value = field(line, "value").clone();
+            with_code(session, |made| set_attribute(made, &name, value))
         }
         _ => Err(Fault::class("AttributeError")),
     }

@@ -109,6 +109,9 @@ pub const ASKED: &[&str] = &[
     // history (the code's `_turns`, else `PowerAfterTasks.turns` as patched, else the run's own Codex home) asked of the
     // test (ops_proxy5h.rs `power_code`); no power action is ever taken here - P21 only answers whether tasks ended
     "power_after_tasks",
+    // seat proxy5i: open_to_send's idle time, handler, app look, link and loaded look asked of the test (ops_proxy5i.rs
+    // `open_world`); a hand the test did not replace is never called and answers as the bare world
+    "open_to_send",
 ];
 
 /// The codes made here with hands that refuse.
@@ -131,7 +134,6 @@ pub const BARE: &[&str] = &[
     "every_conversation",
     "silent_continuation",
     "codex_retry_settings",
-    "open_to_send",
     "local_api_actions",
     "local_api_lan",
     "telegram_continue",

@@ -101,7 +101,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "scripts/watcher_launcher.py", "src/codex_auto_resume/logbook.py",
          # seat proxy5h2: P12's pool the engine proxy's workers send through (diffs_engine_pool.py)
          "src/codex_auto_resume/engine/launches.py", "src/codex_auto_resume/engine/delivery.py",
-         "src/codex_auto_resume/engine/dispatch.py"]
+         "src/codex_auto_resume/engine/dispatch.py",
+         # seat proxy5i: the retry settings and the held settings, open_to_send's world, the steer's constants
+         "advanced/src/codex_auto_resume_advanced/engine/retries.py",
+         "advanced/src/codex_auto_resume_advanced/codex/headless.py",
+         "advanced/src/codex_auto_resume_advanced/engine/opentarget.py",
+         "advanced/src/codex_auto_resume_advanced/engine/steer.py"]
 
 
 def main(argv=None) -> int:

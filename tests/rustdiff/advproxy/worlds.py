@@ -602,3 +602,8 @@ SEAMS.update(_PROXY5K_SEAMS)
 from .proxy5h_power import SEAMS as _PROXY5H_SEAMS, MODULES as _PROXY5H_MODULES  # noqa: E402 - seat proxy5h's: power_after_tasks' world
 SEAMS.update(_PROXY5H_SEAMS)
 MODULES.update(_PROXY5H_MODULES)
+from . import proxy5i_open as _proxy5i_open, proxy5i_credit as _proxy5i_credit  # noqa: E402 - seat proxy5i's
+SEAMS.update(_proxy5i_open.SEAMS)
+MODULES["open_to_send"] = "engine.opentarget"
+RustCode.SAID.update(_proxy5i_credit.SAID)
+SESSION_CLASSES.update(_proxy5i_credit.SESSION_CLASSES)

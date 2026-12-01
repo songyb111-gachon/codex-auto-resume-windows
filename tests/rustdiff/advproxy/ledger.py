@@ -370,6 +370,14 @@ GREEN = {
     # seat proxy5h2
     "test_advanced_parallel.py": "proxy5h2 (P12's pooled sends: car-harness's backend hands car-engine a worker send and its engine a store opener, each worker's asks answered on a Python thread of its own - workers.rs, engineworkers.py)",
     "test_advanced_window_anchor_state.py": "proxy5h2 (SaidTests amended by the owner 2026-11-30: Rust's own location `anchor.rs:N`; `code._scoped = None` unbinds car-adv's code, and an errand's own class reaches the watcher's log)",
+    # seat proxy5i: the retry settings, the continuations' hand-over, open_to_send's asked world, core's errand guard
+    "test_advanced_retry_route.py": "proxy5i (engine.retries car-adv's: a test's own RetrySettings, its session and clock asked; the held settings and live_session's config car-adv's)",
+    "test_advanced_empty_response.py": "proxy5i (continued.handed car-adv's; empty_response's code car-adv's as before)",
+    "test_advanced_limits_v0623.py": "proxy5i (prompts.next_slot car-adv's; state.schema handed)",
+    "test_advanced_ceilings_raised.py": "proxy5i (schema.hourly_bound car-adv's over the test's stored statement; engine.steer's constants data)",
+    "test_advanced_open_target.py": "proxy5i (open_to_send's world asked: the module's five hands as the test replaced them; core_candidate/own_candidate car-adv's; registry.problems stays the reference's by table.py's row)",
+    "test_advanced_paced_expiry.py": "proxy5i (reset_message's patched `_session` the session its world opens)",
+    "test_advanced_reset_credit.py": "proxy5i (schedule asked of car-adv's code; EarlyReset's probe set on car-adv's; core's errand guard read through car-harness, so Observe only refuses the write)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -392,18 +400,11 @@ RUN_WAITS = {
                                                "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
                                                "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
-    "test_advanced_paced_expiry.py": ("S7.2d", "2 of 4 equal (state.prompts/state.resets are THROUGH, proxy4b); the "
-                                      "two ResetPaceTests run test_advanced_reset_message's case, which waits for the "
-                                      "reset family's rows"),
     # proxy4a's --run (bundled 3.14.10)
     "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
                                    "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
                                    "file to the test's own connection (`state.attach`), which advserve cannot hold"),
     # proxy5a2's --run (bundled 3.14.10), traced
-    "test_advanced_reset_credit.py": ("S7.2d", "18 of 22 pass on Rust (proxy5a2: the class's patched `_session` is the "
-                                      "session its world opens); ScheduleTests call `code.schedule(...)` and read "
-                                      "`early.released` on the runtime's codes (no code_call for them), and two "
-                                      "SpendTests differ - not traced"),
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv

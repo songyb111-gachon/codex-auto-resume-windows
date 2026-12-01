@@ -12105,3 +12105,79 @@ run.py --reference v0.6.26 --reference-python bundled -k EngineTraceDiff -k Engi
        -k EnginePoolDiff                             Ran 14, OK (3751 s)
 run.py ... -k AdvPlugDiff                            Ran 1, OK (every scenario, the new one included)
 ```
+## Seat proxy5i: the advanced proxy, completion part 5 - retry settings, continuations, open target, reset credit (branch `car-v0627-proxy5i`, 2026-11-29/30)
+
+From `3c907dbef` (proxy5a2, 122 GREEN). Files of this seat: retry_route, empty_response, limits_v0623, ceilings_raised,
+paced_expiry, remote_reach, open_target, reset_credit. Baseline `--run` at `3c907dbef`: retry_route, empty_response,
+limits_v0623 and ceilings_raised already passed test by test on the reference's own modules (hollow: their modules
+were not forwarded); paced_expiry 2/4, open_target 15/21, reset_credit 18/22, remote_reach 21/23.
+
+### Group 1 (`274ac948e`)
+
+* engine.retries forwarded (advproxy `proxy5i_retries.py`, advserve `ops_proxy5i.rs`, call `p5i`): overrides, fits,
+  in_force, and a test's own `RetrySettings(paths, session=, clock=)` car-adv's - its look's session the test's opener
+  (worlds.rs `open_of`), its clock the forwarder's `clock` seam, its Scoped the test's (ops_proxy4a `standin_binding`).
+  codex.headless' `hold_retry_settings` sets car-adv's and the reference's, `retry_settings` car-adv's, `live_session` a
+  factory whose config is car-adv's (`codex::headless::live_config`, **car-adv test seam**, live_session's config as
+  before) at the reference's `time.monotonic()`, its session the module's `Session` over the guarded `inuse.backend`.
+* engine.continued handed/words_pass, state.prompts next_slot, state.schema hourly_bound (the `meta` statement read on
+  the test's connection, the rule car-adv's `schema::pattern::hourly_bound`; the row HANDED otherwise), engine.steer
+  THROUGH (constants), opentarget core_candidate/own_candidate - `proxy5i_pure.py`, `proxy5i_open.py`. Module-function
+  requests go on a session of their own (`proxy5i_retries._PURE_SESSION`) so car-adv's raise is the reference's class
+  (session 0 re-raises RuntimeError).
+* open_to_send: refused.rs BARE -> ASKED (worlds.rs make arm, `ops_proxy5i::open_world`): idle_seconds,
+  handler_registered, app_running, open_link, app_holds asked of the test as it replaced them on engine.opentarget; one
+  it did not replace is never called and answers as `OpenWorld::bare` (proxy5i_open.py SEAMS). A hand that raises
+  answers as the bare one too - the reference's errand would raise there (car-adv's OpenWorld hands are infallible):
+  a seam left, unreached by any test.
+* reset_credit's `schedule` asked of the runtime's code (main.rs code_call -> `ops_proxy5i::code_call`; worlds.py
+  RustCode SAID); EarlyReset's probe a test sets (`early.probe_at, early.released = ...`) reaches car-adv's fields
+  (proxy5i_credit.EarlyReset, ops_proxy4a "set" -> `set_attribute`).
+
+### Group 2 (`8aa9ca119`): core's errand guard through car-harness
+
+* Cause of reset_credit's two observe-only SpendTests (and usagestop's CoreGuardTests): runtime.py answered a
+  `_HarnessGuard` permitted=True without entering it, and car-harness's AskStore had no `errand_guard` (the seam's
+  default AttributeError), so Observe only / an administrator's disable never refused car-adv's write on the Rust lane.
+* car-harness proxy.rs `AskStore::errand_guard`: the Python store's errand guard entered (engineproxy
+  `errand_guard_enter`), the engine's `errand_held` read first and asked by the store only where its consent permits.
+  proxyplug.rs `guard_entered`: the guard_exit callback is answered only after the store's guard is left - before, the
+  store's `guard_exit` ask sat unread in the pipe while car-adv's body ran, and the next view read (`awaits_usage`) came
+  back as a raise (reset_credit's `nothing_waiting`). runtime.py peeks the guard: entered and left at once, its
+  permitted the answer; its lock is not held during car-adv's body (the integrated host's to hold).
+* worlds.py SESSION_CLASSES learns reset_message (test_advanced_reset_message's MessageCase patches
+  `ResetMessage._session`): test_advanced_paced_expiry GREEN on its `--run` (4 of 4, 13124 runtime calls).
+
+### State at the last commit, and what is left (the weekly limit was near: written before the last checks)
+
+* `--run` results so far: retry_route GREEN (p5i 63), empty_response GREEN (p5i 1), limits_v0623 GREEN (p5i 31),
+  ceilings_raised GREEN (p5i 8), open_target GREEN (p5i 12, the asked world), paced_expiry GREEN, early_reset still
+  GREEN. reset_credit: the guard fix was being proved (run car-v0627-proxy5i-r3: reset_credit, usagestop) - with the
+  harness guard read but before the proxyplug exit-order fix, 20 of 22 (two `nothing_waiting` tests); rerun it.
+* Not yet done: ledger.py GREEN rows for the passing files (and RUN_WAITS for reset_credit if it still differs); the
+  mutation checks (scratchpad `car-v0627-proxy5i-mutate.py`, I1-I8 written, not run); the gates in both workspaces
+  (rust/ changed: car-harness), check_groundwork, check_rebuild, the four Python guard tests, rediff_advproxy --build
+  (car-harness must be rebuilt too: `cargo build --release --locked -p car-harness` in rust/) - every GREEN file, since
+  the errand guard is now really read for every errand through car-harness; privacy_scan on the new files.
+* test_advanced_remote_reach: 21 of 23 on Rust; its two (`roles._server_factory` set after the Roles is made; a server
+  with `addresses`) and its imports (control.remote, courier.api, courier.keep, engine.fleet, engine.remote,
+  courier.telegram/page/outbox/__main__, registry.problems) are the courier family proxy5b writes (proxy5b3's
+  `proxy4b3_resident.py` changes): left to the integration after proxy5b, never duplicated here.
+* open_target imports `registry.problems`, which table.py keeps the reference's (test_advanced_registry hands it
+  malformed definitions): its ledger row says "waits" by import although every test passes on car-adv's world.
+* test_advanced_reset_message (not this seat's) runs 25 tests on Rust, many differing - not traced; usagestop's
+  CoreGuardTests observe-only test passes with the guard fix, the administrator's-disable one still differs (proxy5h's).
+* Port difference noted, not changed: car-adv's `continued::handed` reads a missing thread_id/ordinal as None where the
+  reference raises KeyError (no product row lacks them).
+
+### Seat proxy5i: the mutation checks (after the handback; scratchpad `car-v0627-proxy5i-mutate.py`, debug advserve)
+
+* Baseline (unmutated debug build): ceilings_raised, empty_response, limits_v0623, open_target, reset_credit, retry_route
+  GREEN. I1 retries fits (openai_base_url) -> retry_route NOT GREEN; I2 LOOK_SECONDS ignored -> retry_route NOT GREEN;
+  I4 handed's ordinal lost -> empty_response NOT GREEN; I5 next_slot past its occurrences -> limits_v0623 NOT GREEN;
+  I6 hourly_bound one higher -> ceilings_raised NOT GREEN; I7 EARLY_FOR ignored -> reset_credit NOT GREEN; I8
+  not_taken releases nothing -> reset_credit NOT GREEN.
+* **I3 not caught**: opentarget.rs's idle comparison removed (`idle.is_none() || ...` only) left test_advanced_open_target
+  GREEN. Not traced: RuleTests' idle test either reaches that rule elsewhere or the asked idle world never decides it -
+  the next seat traces it before calling open_target's GREEN proved for the idle rule. 7 of 8 caught; sources restored
+  (git status clean), the debug build rebuilt (rc=0).
