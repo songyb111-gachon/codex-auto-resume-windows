@@ -57,10 +57,8 @@ fn finish<'de, R: serde_json::de::Read<'de>>(
 ) -> Result<Value, ReadError> {
     let (value, long_int) = read.map_err(ReadError::Syntax)?;
     parser.end().map_err(ReadError::Syntax)?;
-    if long_int {
-        if let Some(digits) = first_long_int(&value) {
-            return Err(ReadError::IntTooLong { digits });
-        }
+    if long_int && let Some(digits) = first_long_int(&value) {
+        return Err(ReadError::IntTooLong { digits });
     }
     Ok(value)
 }
