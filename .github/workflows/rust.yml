@@ -1,10 +1,12 @@
 name: rust
 
-# The Rust core's checks (v0.6.27, PLAN.md section 7). They run on the Rust work branches only, so dev and main keep
-# their own `tests` run exactly as it is until the Rust edition ships (D16). Nothing here publishes anything.
+# The Rust core's checks (v0.6.27, PLAN.md section 7). They ran on the Rust work branches only until the Rust edition
+# shipped (D16); from the v0.6.27-alpha, whose Rust line is merged into dev (DECISIONS 2026-12-01, "dev·main에 먼저"),
+# they run on dev too, so a dev commit is green only once its Rust builds, passes and packs: the `tests` lanes build no
+# Rust, and test_rust_install's proofs skip there. main takes only commits dev proved. Nothing here publishes anything.
 on:
   push:
-    branches: ["car-v0627-*", "wip/rust*"]
+    branches: [dev, "car-v0627-*", "wip/rust*"]
 
 permissions:
   contents: read
