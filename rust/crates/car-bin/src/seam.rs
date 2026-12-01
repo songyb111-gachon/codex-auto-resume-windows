@@ -436,6 +436,33 @@ impl Outside for SystemOutside {
         .map_err(|class| Raised::new(&class, ""))
     }
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {
+        // Seat guardfix (REVIEW-gate2 NOTE 1): a `run` that would draw the watcher's icon runs it in the home's host,
+        // which alone draws it in the Rust product; where the host cannot be started, here as before.
+        let setting = match app.settings.get("codex_exe") {
+            Some(car_machine::json::Value::Str(named)) => named.as_str().map(str::to_owned),
+            _ => None,
+        };
+        let argument = app.codex_exe_override.is_some() && app.codex_exe_override != setting;
+        let show_tray = app
+            .settings
+            .get("show_tray")
+            .is_none_or(car_machine::pyval::truthy);
+        let host_there = car_platform::startup::host_program(Path::new(&app.paths.home)).is_file();
+        if car_watcher::cliengine::hands_to_host(
+            once,
+            poll.map(|_| 0),
+            argument,
+            show_tray,
+            host_there,
+        ) && let Some(code) = car_watcher::cliengine::run_through_host(
+            &app.paths.home,
+            &app.paths.state_dir,
+            &app.paths.log_file,
+            &app.codex_home,
+            app.console(),
+        ) {
+            return code;
+        }
         car_watcher::cliengine::run(
             app.paths.clone(),
             &app.machine.project_root,

@@ -43,8 +43,10 @@ LANES = ("standard", "advanced")
 # What every worker and every child of one is given: the Rust core (the shim), and the Rust side's own guards, which
 # tests/sitecustomize.py sets where tests/ is on the path and the lanes' PYTHONPATH=src does not reach.
 ENVIRONMENT = {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1",
-               # seat coreharness: car-platform realworld.rs's guards (no power action, no window of ours started)
-               "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
+               # seat coreharness: car-platform realworld.rs's guards (no power action, no window of ours started);
+               # seat guardfix: no Credential Manager of this PC, no network beyond 127.0.0.1 (gh among it)
+               "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1",
+               "CAR_NO_REAL_NETWORK": "1"}
 # The files whose tests skip, or whose check is left out, only where no cargo build is (rust.yml passes them to
 # --must-run), and the build each reads: test_hook_launcher's BuiltTests skip without the hook launcher, and
 # test_advanced_page_standard reads the real MCP launcher only when it is there (a test that passes without it).

@@ -86,8 +86,10 @@ def _by_path(name: str, file: str):
 class RealWorldTests(unittest.TestCase):
     """car-platform realworld.rs (seat coreport2) refuses a power action where CAR_NO_REAL_POWER is set and a window or
     program of ours where CAR_NO_REAL_LAUNCH is: every Rust process the lane starts is given both - the stub, the engine
-    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them)."""
-    GUARDS = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
+    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them). Seat
+    guardfix: the same for CAR_NO_REAL_SECRETS (this PC's Credential Manager) and CAR_NO_REAL_NETWORK (beyond 127.0.0.1,
+    gh among it)."""
+    GUARDS = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"}
 
     def assertGuarded(self, environment):
         self.assertEqual({name: environment.get(name) for name in self.GUARDS}, self.GUARDS)
@@ -95,15 +97,17 @@ class RealWorldTests(unittest.TestCase):
     def test_the_stub_runs_with_both_each_recording_beside_the_toasts(self):
         shim = _by_path("rust_proxy_harness_shim", "shim.py")
         folder = shim._machine_folder()
-        records = {"CAR_NO_REAL_POWER": str(folder / "power.txt"), "CAR_NO_REAL_LAUNCH": str(folder / "launches.txt")}
-        for given in ({"PATH": "C:\\Windows"}, {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""},
-                      {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}):          # the lane's workers' own
+        records = {"CAR_NO_REAL_POWER": str(folder / "power.txt"), "CAR_NO_REAL_LAUNCH": str(folder / "launches.txt"),
+                   "CAR_NO_REAL_SECRETS": str(folder / "secrets.txt"), "CAR_NO_REAL_NETWORK": str(folder / "network.txt")}
+        for given in ({"PATH": "C:\\Windows"}, {name: "" for name in records},
+                      dict(self.GUARDS)):          # the lane's workers' own
             with self.subTest(given=given):
                 made = shim.stub_environment(["status"], given)
                 self.assertEqual({name: made[name] for name in records}, records)
                 self.assertEqual(Path(made["CAR_NO_REAL_TOAST"]).parent, Path(made["CAR_NO_REAL_POWER"]).parent)
         # A file the test named itself is kept, as its other own values are.
-        own = {"CAR_NO_REAL_POWER": "D:\\scratch\\power.txt", "CAR_NO_REAL_LAUNCH": "D:\\scratch\\launches.txt"}
+        own = {"CAR_NO_REAL_POWER": "D:\\scratch\\power.txt", "CAR_NO_REAL_LAUNCH": "D:\\scratch\\launches.txt",
+               "CAR_NO_REAL_SECRETS": "D:\\scratch\\secrets.txt", "CAR_NO_REAL_NETWORK": "D:\\scratch\\network.txt"}
         made = shim.stub_environment(["status"], dict(own))
         self.assertEqual({name: made[name] for name in own}, own)
 
@@ -114,7 +118,7 @@ class RealWorldTests(unittest.TestCase):
             seen.append(keywords.get("env"))
             return types.SimpleNamespace(poll=lambda: None)
         with mock.patch.object(module, "_lane_popen", lambda: popen), \
-                mock.patch.dict("os.environ", {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""}):
+                mock.patch.dict("os.environ", {name: "" for name in self.GUARDS}):
             start()
         self.assertEqual(len(seen), 1)
         self.assertIsNotNone(seen[0], "started with an environment of its own")
@@ -181,6 +185,57 @@ class EditionStubTests(unittest.TestCase):
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                     self.assertEqual(done.returncode, 0, done.stderr[-400:])
                     self.assertEqual(json.loads(done.stdout)["status"]["edition"], edition)
+
+    def test_the_advanced_stub_never_reaches_this_pcs_credential_manager_network_or_hands(self):
+        """Seat guardfix (REVIEW-gate2 FIX 3): the advanced example sets CAR_NO_REAL_SECRETS and CAR_NO_REAL_NETWORK
+        itself where they are not named, before anything runs, and installs its cards' world - the product's, every
+        hand that acts outside answered as car-adv's bare world answers - before car-adv's plug installs the product's.
+        Read from its source: running it without the guards would read this PC's Credential Manager."""
+        source = (ROOT / "advanced" / "rust" / "crates" / "car-adv-bin" / "examples" / "car-core-stub.rs").read_text(
+            encoding="utf-8").replace("\r\n", "\n")
+        guards = source[source.index("const GUARDS"):source.index("fn main()")]
+        for name in ("NO_REAL_SECRETS", "NO_REAL_NETWORK"):
+            self.assertIn("car_platform::realworld::%s" % name, guards)
+        main = source[source.index("fn main()"):]
+        self.assertLess(main.index("set_var(name, \"1\")"), main.index("corestub::main_with"))
+        plug = source[source.index("fn advanced_plug"):source.index("fn advanced_plugs")]
+        self.assertLess(plug.index("install_world(stub_world("), plug.index("plug_in("))
+        world = source[source.index("fn stub_world"):source.index("fn advanced_plug")]
+        for hand in ("start", "run", "account_read", "account_switch", "restart_run", "accounts_add",
+                     "accounts_read_one", "accounts_put_in", "measuring"):
+            self.assertIn("        %s: bare.%s,\n" % (hand, hand), world)
+        self.assertIn("..car_adv::product::surfaces::world(paths, root)", world)
+
+    def test_the_built_advanced_stub_refuses_and_records_each_secret_it_reads(self):
+        """Where it is built: `bridge serve` of a scratch home asks the courier's and the local API's cards, which read
+        their secrets; each read is refused and kept in the machine folder's secrets.txt (never the secret), and the
+        cards answer nothing saved."""
+        import json
+        import subprocess
+        import tempfile
+        if not self.ADVANCED.is_file():
+            self.skipTest("not built: %s" % self.ADVANCED)
+        shim = _by_path("rust_proxy_harness_shim_secrets", "shim.py")
+        with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as home:
+            environment = shim.stub_environment(["--home", home, "serve"], {
+                name: value for name, value in __import__("os").environ.items()
+                if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE") and not name.startswith("CAR_NO_REAL_")})
+            environment.update(CAR_NO_REAL_ENGINE="1", CODEX_AUTO_RESUME_CODEX_EXE=str(Path(home) / "no-codex" / "codex.exe"))
+            record = Path(environment["CAR_NO_REAL_SECRETS"])
+            before = record.read_text(encoding="utf-8").splitlines() if record.is_file() else []
+            requests = "".join(json.dumps({"id": index, "command": command}) + "\n"
+                               for index, command in enumerate(("advanced-courier", "advanced-api"), 1))
+            done = subprocess.run([str(self.ADVANCED), "bridge", "--home", home, "serve"], input=requests.encode(),
+                                  capture_output=True, env=environment, timeout=180,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.assertEqual(done.returncode, 0, done.stderr[-400:])
+            replies = [json.loads(line)["reply"]["result"] for line in done.stdout.decode("utf-8").splitlines()]
+            self.assertTrue(all(not channel["saved"] for channel in replies[0]["channels"]))
+            self.assertFalse(replies[1]["token_saved"])
+            fresh = record.read_text(encoding="utf-8").splitlines()[len(before):]
+            self.assertIn("secret\tread\tCodexAutoResume/advanced/local_api/token", fresh)
+            self.assertTrue(all(line.startswith("secret\tread\tCodexAutoResume/advanced/") for line in fresh), fresh)
+            record.write_text("\n".join(before + [""]) if before else "", encoding="utf-8")
 
 
 class BundledDataTests(unittest.TestCase):

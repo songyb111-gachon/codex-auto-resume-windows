@@ -46,3 +46,30 @@ pub fn error_line(text: &str) -> Vec<u8> {
     line.extend_from_slice(b"\r\n");
     line
 }
+
+/// The state folder whose watcher an interrupt of this console stops ([`interrupts_stop`]).
+static INTERRUPTED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+extern "system" fn interrupted(_kind: u32) -> windows::core::BOOL {
+    if let Some(state_dir) = INTERRUPTED.get()
+        && let Ok(event) = crate::sync::StopEvent::new(state_dir)
+    {
+        let _ = event.signal();
+    }
+    // Handled: this process goes on, and ends once the watcher it waits for has ended.
+    true.into()
+}
+
+/// Ctrl+C, Ctrl+Break or this console closing, while this process waits for the watcher of `state_dir` running in
+/// another (car-watcher cliengine's `run` handed to the host, seat guardfix): that watcher's stop event is signalled -
+/// it ends as on `stop`, as v0.6.26's console `run` ended on KeyboardInterrupt - and this process goes on until it has
+/// ended. Once per process; false where the handler could not be set.
+pub fn interrupts_stop(state_dir: &str) -> bool {
+    if INTERRUPTED.set(state_dir.to_owned()).is_err() {
+        return false;
+    }
+    // SAFETY: a handler of the signature Windows asks for, which lives as long as the process.
+    unsafe {
+        windows::Win32::System::Console::SetConsoleCtrlHandler(Some(interrupted), true).is_ok()
+    }
+}

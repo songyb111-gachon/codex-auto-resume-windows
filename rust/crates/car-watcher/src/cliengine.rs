@@ -495,6 +495,89 @@ pub fn run(
     crate::watchloop::run(&mut app, &mut state, once, poll)
 }
 
+/// Whether the command line's `run` is handed to the installation's host (seat guardfix, REVIEW-gate2 NOTE 1): v0.6.26's
+/// `run` without `--once` drew the watcher's icon in its own process (`_start_tray`, where `show_tray` is on), which in
+/// the Rust product only the host draws. So a `run` that would draw it - not `--once`, `show_tray` on, no `--poll` and no
+/// `--codex-exe` of its own (which the host's start cannot carry), the home's host there - runs the watcher in the host;
+/// any other runs here, as before.
+pub fn hands_to_host(
+    once: bool,
+    poll: Option<i64>,
+    codex_exe_argument: bool,
+    show_tray: bool,
+    host_there: bool,
+) -> bool {
+    !once && poll.is_none() && !codex_exe_argument && show_tray && host_there
+}
+
+/// `run` handed to the host ([`hands_to_host`]): the home's host started as setup starts it (`--home <home> run`, Codex's
+/// home in `CODEX_HOME`), detached - so car-platform's launch guard keeps it from a test - and waited for: its icon and
+/// its watcher are the run's, each line it logs mirrored on stderr unless `console` is off (as this process's own log
+/// would be), Ctrl+C or the console closing signals its stop event (v0.6.26's KeyboardInterrupt), and its exit code is
+/// the run's. None where it could not be started: the run then goes on here, without the icon, as v0.6.26's did where
+/// its tray could not start.
+pub fn run_through_host(
+    home: &str,
+    state_dir: &str,
+    log_file: &str,
+    codex_home: &str,
+    console: bool,
+) -> Option<i32> {
+    use car_platform::spawn::{Spawn, Stream, SystemStarter};
+    let argv = car_platform::startup::host_argv(home);
+    let mut env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
+        .filter(|(name, _)| !name.to_string_lossy().eq_ignore_ascii_case("CODEX_HOME"))
+        .collect();
+    env.push(("CODEX_HOME".into(), codex_home.into()));
+    let mut seen = std::fs::metadata(log_file).map_or(0, |found| found.len());
+    let spawn = Spawn::new(argv)
+        .with_env(env)
+        .with_streams(Stream::Null, Stream::Null, Stream::Null)
+        .with_cwd(home);
+    let mut host = SystemStarter.start_detached(&spawn, cfg!(test)).ok()?;
+    car_platform::console::interrupts_stop(state_dir);
+    loop {
+        let ended = host.try_wait().ok().flatten();
+        let mut stderr = std::io::stderr();
+        seen = mirror(
+            log_file,
+            seen,
+            console.then_some(&mut stderr as &mut dyn std::io::Write),
+        );
+        if let Some(code) = ended {
+            return Some(code);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
+/// The lines `log_file` gained past `seen` bytes, each as the console mirror writes it (CR LF), where
+/// `console` hands a sink (stderr); where the file is shorter (rolled over), from its start. The bytes read up to the
+/// last whole line.
+fn mirror(log_file: &str, seen: u64, console: Option<&mut dyn std::io::Write>) -> u64 {
+    use std::io::{Read, Seek, SeekFrom};
+    let Ok(mut file) = std::fs::File::open(log_file) else {
+        return seen;
+    };
+    let length = file.metadata().map_or(0, |found| found.len());
+    let from = if length < seen { 0 } else { seen };
+    let mut bytes = Vec::new();
+    if file.seek(SeekFrom::Start(from)).is_err() || file.read_to_end(&mut bytes).is_err() {
+        return seen;
+    }
+    let Some(last) = bytes.iter().rposition(|byte| *byte == b'\n') else {
+        return from;
+    };
+    if let Some(sink) = console {
+        let text = String::from_utf8_lossy(&bytes[..=last]);
+        for line in text.lines() {
+            let _ = sink.write_all(format!("{line}\r\n").as_bytes());
+        }
+        let _ = sink.flush();
+    }
+    from + last as u64 + 1
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -609,5 +692,61 @@ mod tests {
         assert_eq!(paired.looked, found("A"));
         assert_eq!(paired.app_look, Some("unmatched"));
         assert_eq!(steps.asked, ["identity", "moved", "again"]);
+    }
+
+    /// Seat guardfix (REVIEW-gate2 NOTE 1): which `run` goes to the host - the one that would draw the icon.
+    #[test]
+    fn only_a_run_that_draws_the_icon_goes_to_the_host() {
+        assert!(hands_to_host(false, None, false, true, true));
+        assert!(
+            !hands_to_host(true, None, false, true, true),
+            "--once draws none"
+        );
+        assert!(
+            !hands_to_host(false, Some(30), false, true, true),
+            "--poll is this process's"
+        );
+        assert!(
+            !hands_to_host(false, None, true, true, true),
+            "--codex-exe is this process's"
+        );
+        assert!(
+            !hands_to_host(false, None, false, false, true),
+            "show_tray off draws none"
+        );
+        assert!(
+            !hands_to_host(false, None, false, true, false),
+            "no host here"
+        );
+    }
+
+    /// The host's lines mirrored as this process's own console mirror writes them: whole lines only, once each, from
+    /// the start again after a rollover, nothing where the console is off.
+    #[test]
+    fn the_hosts_log_is_mirrored_line_by_line() {
+        let folder =
+            std::env::temp_dir().join(format!("car-guardfix-mirror-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let log = folder.join("watcher.log");
+        let log = log.to_string_lossy().into_owned();
+        std::fs::write(&log, "old line\n").unwrap();
+        let start = std::fs::metadata(&log).unwrap().len();
+        std::fs::write(&log, "old line\nwatcher started (pid 7)\nhalf").unwrap();
+        let mut said: Vec<u8> = Vec::new();
+        let seen = mirror(&log, start, Some(&mut said));
+        assert_eq!(said, b"watcher started (pid 7)\r\n");
+        assert_eq!(seen, start + "watcher started (pid 7)\n".len() as u64);
+        std::fs::write(&log, "old line\nwatcher started (pid 7)\nhalf done\n").unwrap();
+        said.clear();
+        let seen = mirror(&log, seen, Some(&mut said));
+        assert_eq!(said, b"half done\r\n");
+        std::fs::write(&log, "rolled\n").unwrap();
+        said.clear();
+        assert_eq!(mirror(&log, seen, Some(&mut said)), 7);
+        assert_eq!(said, b"rolled\r\n");
+        std::fs::write(&log, "rolled\nquiet\n").unwrap();
+        assert_eq!(mirror(&log, 7, None), 13);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

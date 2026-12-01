@@ -52,7 +52,19 @@ fn not_found(error: &windows::core::Error) -> bool {
     error.code() == ERROR_NOT_FOUND.to_hresult()
 }
 
+/// What a secret refused by the Rust lane's guard answers (`realworld::NO_REAL_SECRETS`).
+const REFUSED: CredError = CredError(crate::realworld::SECRETS_REFUSED);
+
 impl Windows {
+    /// The Rust lane's secrets guard, before anything else (even the prefix's look): where `CAR_NO_REAL_SECRETS` is
+    /// set, nothing of this PC's Credential Manager is read, written or deleted; recorded, and refused.
+    fn guarded(op: &str, target: &str) -> Result<(), CredError> {
+        if crate::realworld::secret_refused(op, target) {
+            return Err(REFUSED);
+        }
+        Ok(())
+    }
+
     fn ours(&self, target: &str) -> Result<Vec<u16>, CredError> {
         if !target.starts_with(self.prefix) {
             return Err(NOT_OURS);
@@ -63,6 +75,7 @@ impl Windows {
 
 impl Backend for Windows {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
+        Windows::guarded("read", target)?;
         let name = self.ours(target)?;
         let mut found: *mut CREDENTIALW = std::ptr::null_mut();
         // SAFETY: `name` is NUL-terminated and outlives the call; `found` is freed with CredFree below.
@@ -95,6 +108,7 @@ impl Backend for Windows {
     }
 
     fn write(&self, target: &str, secret: &str) -> Result<(), CredError> {
+        Windows::guarded("write", target)?;
         let mut name = self.ours(target)?;
         let mut user = wide("codex-auto-resume");
         let mut data = secret.as_bytes().to_vec();
@@ -114,6 +128,7 @@ impl Backend for Windows {
     }
 
     fn delete(&self, target: &str) -> Result<bool, CredError> {
+        Windows::guarded("delete", target)?;
         let name = self.ours(target)?;
         // SAFETY: `name` is NUL-terminated and outlives the call.
         match unsafe { CredDeleteW(PCWSTR(name.as_ptr()), CRED_TYPE_GENERIC, None) } {

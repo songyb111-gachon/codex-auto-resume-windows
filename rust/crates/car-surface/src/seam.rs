@@ -133,8 +133,9 @@ impl Launch for SystemLaunch {
     }
 
     fn start(&self, spawn: &Spawn) -> Py<()> {
+        // `launch`: a program a person sees, refused and recorded under the Rust lane's CAR_NO_REAL_LAUNCH.
         SystemStarter
-            .start(spawn)
+            .launch(spawn)
             .map(|_| ())
             .map_err(|error| launch_error(&error))
     }

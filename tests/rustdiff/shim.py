@@ -49,8 +49,13 @@ VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
 # Seat coreharness, for seat coreport2's guards: car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
 # launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set, and appends what it refused to the file either
 # names - for the stub, these files of its machine folder, beside the toasts' (the proxies' servers and the lane's
-# workers are given "1": refused, nothing kept).
-REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt"}
+# workers are given "1": refused, nothing kept). Seat guardfix (REVIEW-gate2 FIX 3): the same for this PC's Credential
+# Manager (CAR_NO_REAL_SECRETS) and the network beyond 127.0.0.1, gh among it (CAR_NO_REAL_NETWORK), which the advanced
+# lane's stub reaches through car-adv's plug.
+REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt",
+              "CAR_NO_REAL_SECRETS": "secrets.txt", "CAR_NO_REAL_NETWORK": "network.txt"}
+# The stand-in process list's variable (car-platform realworld.rs NO_REAL_PROCESSES): an input of the stub, not a record.
+PROCESSES = "CAR_NO_REAL_PROCESSES"
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
@@ -86,7 +91,7 @@ def lane_popen():
 # The roaming AppData this process began with (this PC's own on a local run): where a test has not moved it, the stub
 # is given a scratch one, so a Start-menu shortcut it makes lands there.
 _APPDATA = os.environ.get("APPDATA", "")
-_MACHINE = {"folder": None, "toasts": 0}
+_MACHINE = {"folder": None, "toasts": 0, "records": {}}
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
 
 
@@ -150,13 +155,23 @@ def stub_environment(arguments, environ=None) -> dict:
     folder = _machine_folder()
     environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
-    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC and no window or program of ours
+    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC, and no window or program of ours
     # started where the core reaches them - the test's patches of powerdown, the Dashboard's opener and subprocess are
-    # Python's, which the stub cannot see. A file the test named itself is kept; anything else (unset, empty - which
-    # would be no guard - or the lane's own "1", which keeps no record) becomes the machine folder's file.
+    # Python's, which the stub cannot see. CAR_NO_REAL_LAUNCH refuses (seat guardfix) the Dashboard's hand-over, its and
+    # the chat's opener (start_inheriting_nothing), every start that outlives its caller (start_detached: the watcher of
+    # `start-watcher`, the Dashboard's Start and setup, the launcher's child, the link handler's core, MW's helper) and a
+    # card's link (launch); NOT the helpers the core waits for or reads (start/start_guarded/run: Codex's engine,
+    # PowerShell - whose toast CAR_NO_REAL_TOAST refuses -, the MCP and hook launchers' relay, the installer, the test
+    # double). A file the test named itself is kept; anything else (unset, empty - which would be no guard - or the
+    # lane's own "1", which keeps no record) becomes the machine folder's file.
     for name, record in REAL_WORLD.items():
         if not os.path.isabs(environment.get(name) or ""):
             environment[name] = str(folder / record)
+    # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
+    # from a stand-in list, never this PC's processes (the doctor read the owner's open ChatGPT app): the machine
+    # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
+    if not os.path.isabs(environment.get(PROCESSES) or ""):
+        environment[PROCESSES] = str(folder / "processes.txt")
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
     # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
@@ -177,20 +192,31 @@ def stub_environment(arguments, environ=None) -> dict:
 
 def _refused_toasts() -> None:
     """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
-    running test's (which then fails it, as a real toast reached from Python does)."""
-    record = _machine_folder() / "toasts.txt"
-    try:
-        count = len(record.read_text(encoding="utf-8").splitlines())
-    except OSError:
-        return
-    fresh, _MACHINE["toasts"] = count - _MACHINE["toasts"], count
+    running test's (which then fails it, as a real toast reached from Python does). Seat guardfix (REVIEW-gate2 NOTE 3):
+    so is each power action, start of a program of ours, secret and network reach the stub was refused (REAL_WORLD's
+    records) - a test that reached one went through to this PC but for the guard, as a toast it did not patch away
+    does; each is also said on stderr, by its recorded line, since no_real_toast's failure names only the toast."""
     guard = sys.modules.get("no_real_toast")
     hits = getattr(guard, "_hits", None)
-    for _ in range(max(fresh, 0)):
-        if isinstance(hits, list):
-            hits.append({"where": None, "claimed": False})
+    for key, name in (("toasts", "toasts.txt"), *((record, record) for record in sorted(REAL_WORLD.values()))):
+        try:
+            lines = (_machine_folder() / name).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        seen = _MACHINE.get(key, 0) if key == "toasts" else _MACHINE["records"].get(key, 0)
+        if key == "toasts":
+            _MACHINE["toasts"] = len(lines)
         else:
-            sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
+            _MACHINE["records"][key] = len(lines)
+        for line in lines[seen:]:
+            if key != "toasts":
+                sys.stderr.write("car-core-stub was refused %r (tests/rustdiff/shim.py REAL_WORLD): the test reached "
+                                 "this PC through the Rust core, and fails as for a real toast\n" % (line,))
+            if isinstance(hits, list):
+                hits.append({"where": None, "claimed": False})
+            else:
+                sys.stderr.write("car-core-stub was refused a real %s, and no_real_toast is not loaded to fail the "
+                                 "test\n" % ("toast" if key == "toasts" else "action"))
 
 
 # Seat coreharness (round 3): the package's bundled data a test may point elsewhere by patching the module constant that
