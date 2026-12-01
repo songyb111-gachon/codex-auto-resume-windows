@@ -1,7 +1,7 @@
 //! car-core-stub's body, one source for both editions' stubs (seat coreharness): the standard workspace's
-//! `car-core-stub` (src/bin/car-core-stub.rs, the NULL plug) and the advanced workspace's example of the same name
-//! (advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs, car-adv's plug), each of which includes this file by
-//! path. Not a module of the car-harness library, so the standard programs never name the advanced edition's code.
+//! `car-core-stub` (src/bin/car-core-stub.rs, the NULL plug) and the other workspace's example of the same name (with
+//! the advanced edition's own plug), each of which includes this file by path. Not a module of the car-harness library,
+//! and naming nothing of the other workspace: no standard program changes with it there or not.
 //!
 //! The program the CODEX_AR_CORE=rust shim starts (tests/rustdiff/shim.py): the Python entry point's name, then its own
 //! argv - `bridge <controlcli argv>`, `mcp <mcpserver argv>`, `cli <cli argv>` - run by car-bin exactly as
@@ -39,7 +39,8 @@ fn project_root(depth: usize) -> String {
 
 /// The stub's `main`: `plugs` makes the edition's plugs (the standard edition's NULL, or the advanced edition's own
 /// factory, as each edition's codex-auto-resume.exe hands car-bin), and the repository is `depth` folders above this
-/// program (`rust/target/release/car-core-stub.exe`: 4; `advanced/rust/target/release/examples/car-core-stub.exe`: 6).
+/// program (`rust/target/release/car-core-stub.exe`: 4; the other workspace's example, one folder deeper in a workspace
+/// one folder deeper: 6).
 pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
     // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's
     // installed Codex engine or app. SAFETY: the first statement of main, before any thread exists.
