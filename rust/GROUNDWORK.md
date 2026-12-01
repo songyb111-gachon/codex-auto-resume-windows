@@ -19215,7 +19215,14 @@ promote.py was never run. The real merge happens at the alpha from a newer Rust 
   dev and on the merged tree alike) - it passed inside the doc run's first part.
 * The promotion, emulated in a scratch worktree (origin/main `b919fb759` + `git merge --no-ff` + `git rm` of every
   `*.ko.md`; promote.py itself never run): clean, and the result differs from this branch by exactly the 18 `*.ko.md`.
-* three_views (a copy reading the module list from this worktree, 78 doc-reading modules; the two window modules above ran in the dev view only): running when this section was written - its result is the next commit.
+* three_views on `abd785264` (a copy reading the module list from this worktree: 78 doc-reading modules, the two window
+  modules above left to gui_lock.sh; main and ko first): `== main: FAILED (failures=10, skipped=23)`, `== ko: FAILED
+  (failures=10, skipped=57)`, the same ten in both - nine stale-picture subtests (test_install_motion, test_motion_fidelity,
+  test_screenshots) and test_cli DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version, which reads
+  "Configured codex.exe does not exist": the run's own CODEX_AUTO_RESUME_CODEX_EXE (a missing path, the brief's guard) is
+  read by `discover_codex_exe(None, ...)` before discovery - a harness artifact, not the merge (test_cli is dev's, unchanged).
+  No Korean-source or generated-ko failure. The dev view was stopped after ko (each view took about 3 h on this loaded
+  PC); dev's own CI runs that view.
 * Rust: no file under rust/ or advanced/rust/ differs from `a2843371a`, whose rust run 46481519807 was 4/4 green; the
   cargo gates were not run again. `python -X utf8 rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced).
 
