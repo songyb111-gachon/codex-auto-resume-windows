@@ -8049,5 +8049,2162 @@
    }
   },
   "summary": "After the Goal try is taken back, the release gives up the try's own client id, so the ordinary continuation that follows can end recovered where Codex tags its queue items; v0.6.26 keeps the id on every release (a downgraded watcher still ends that interruption unknown, never sending again)."
+ },
+ {
+  "id": "GF5-m2b-try-listed",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advpolicy_words",
+  "test": "VocabularyDiff.test_words_standards_measured",
+  "cases": {
+   "vocab#59ffd67e3289": {
+    "reference": {
+     "ok": {
+      "Actor": [
+       "dashboard",
+       "mcp",
+       "tray",
+       "card",
+       "tripwire",
+       "edition_entry",
+       "engine_change"
+      ],
+      "ArmingState": [
+       "off",
+       "shadow",
+       "armed"
+      ],
+      "ArmingWarning": [
+       "measurement_failed",
+       "unmeasured",
+       "failed_here",
+       "incompatible",
+       "local_check_failed",
+       "compat_unknown",
+       "engine_unknown",
+       "auto_check_failed"
+      ],
+      "AutoResult": [
+       "pass",
+       "fail",
+       "unknown"
+      ],
+      "BridgeCommand": [
+       "advanced-list",
+       "advanced-words",
+       "advanced-statement",
+       "advanced-arm",
+       "advanced-disarm",
+       "advanced-disarm-all",
+       "advanced-ceiling",
+       "measure",
+       "measure-verdict",
+       "advanced-option",
+       "advanced-rules",
+       "advanced-rule-add",
+       "advanced-rule-remove",
+       "advanced-samples",
+       "advanced-keep-on",
+       "advanced-wordings",
+       "advanced-wording",
+       "advanced-send-now",
+       "advanced-watch-log",
+       "advanced-resets",
+       "advanced-reset-add",
+       "advanced-reset-cancel",
+       "advanced-reset-go-on",
+       "advanced-credit-now",
+       "advanced-keep-going",
+       "advanced-keep-going-set",
+       "advanced-keep-going-stop",
+       "advanced-prompts",
+       "advanced-prompt-add",
+       "advanced-prompt-cancel",
+       "advanced-prompt-go-on",
+       "advanced-report-build",
+       "advanced-report-save",
+       "advanced-report-check",
+       "advanced-report-send",
+       "advanced-report-job",
+       "advanced-headless-stop",
+       "advanced-chat-read",
+       "advanced-chat-send",
+       "advanced-chat-cancel",
+       "advanced-early-check",
+       "advanced-conversations",
+       "advanced-steer",
+       "advanced-prompt-follow",
+       "advanced-power-tasks",
+       "advanced-power-tasks-arm",
+       "advanced-account-restart",
+       "advanced-accounts",
+       "advanced-accounts-add",
+       "advanced-accounts-save",
+       "advanced-accounts-delete",
+       "advanced-accounts-read",
+       "advanced-accounts-switch",
+       "advanced-python",
+       "advanced-python-check",
+       "advanced-python-use",
+       "advanced-python-back",
+       "advanced-analytics",
+       "advanced-analytics-csv",
+       "advanced-courier",
+       "advanced-courier-save",
+       "advanced-courier-forget",
+       "advanced-courier-test",
+       "advanced-feed-refresh",
+       "advanced-api",
+       "advanced-api-token-new",
+       "advanced-remote-pair-start",
+       "advanced-remote-pair-state",
+       "advanced-fleet",
+       "advanced-fleet-save",
+       "advanced-prompt-edit",
+       "advanced-prompts-clear-done",
+       "advanced-account",
+       "advanced-account-switch"
+      ],
+      "CapabilityKind": [
+       "route",
+       "action"
+      ],
+      "Ceiling": [
+       "capability_day",
+       "conversation_day",
+       "global_hour"
+      ],
+      "ChatReason": [
+       "delivered",
+       "not_taken",
+       "withdrawn",
+       "cancelled",
+       "turned_off",
+       "conversation_off",
+       "unknown"
+      ],
+      "ChatState": [
+       "waiting",
+       "in_flight",
+       "done",
+       "cancelled"
+      ],
+      "CheckGrade": [
+       "measured",
+       "auto_checked",
+       "offered_only",
+       "unmeasured",
+       "failed",
+       "failed_still_offered",
+       "check_failed",
+       "none"
+      ],
+      "CheckReach": [
+       "whole",
+       "part",
+       "fails_only",
+       "none"
+      ],
+      "ContinuationKind": [
+       "empty_response",
+       "subagent",
+       "keep_going",
+       "wrap_up",
+       "after_reset"
+      ],
+      "ContinuationReason": [
+       "sent",
+       "delivered",
+       "unknown",
+       "superseded",
+       "handed_over",
+       "withdrawn",
+       "chain_spent",
+       "goal_left",
+       "mentioned",
+       "turned_off",
+       "conversation_off"
+      ],
+      "CourierChannel": [
+       "ntfy",
+       "webhook",
+       "telegram",
+       "email"
+      ],
+      "CourierEvent": [
+       "usage_limit_detected",
+       "recovered",
+       "failed",
+       "needs_you",
+       "stopped_unexpectedly",
+       "restarted",
+       "update_offered",
+       "test"
+      ],
+      "FeedWord": [
+       "operational",
+       "degraded",
+       "outage",
+       "unknown"
+      ],
+      "Field": [
+       "does",
+       "instead",
+       "departs",
+       "risks",
+       "stop"
+      ],
+      "GoalStatus": [
+       "active",
+       "paused",
+       "blocked",
+       "usage_limited",
+       "budget_limited",
+       "complete"
+      ],
+      "HookOutcome": [
+       "blocked",
+       "passed",
+       "refused"
+      ],
+      "JournalCode": [
+       "armed",
+       "watched",
+       "disarmed",
+       "all_off",
+       "tripped",
+       "reset",
+       "would_have",
+       "acted",
+       "ceiling",
+       "overruled",
+       "ceiling_changed",
+       "option_changed",
+       "rule_added",
+       "rule_removed",
+       "keep_on",
+       "keep_on_off",
+       "kept",
+       "send_again_off",
+       "other"
+      ],
+      "KeepOn": [
+       "keep_on",
+       "send_again"
+      ],
+      "KeepReason": [
+       "no_progress",
+       "plan_done",
+       "count_spent",
+       "goal_active",
+       "failed",
+       "plan_unreadable",
+       "by_person",
+       "turned_off",
+       "conversation_off"
+      ],
+      "KeepState": [
+       "on",
+       "done"
+      ],
+      "McpTool": [
+       "list_advanced_capabilities",
+       "disarm_advanced_capability",
+       "disarm_all_advanced"
+      ],
+      "Measurement": [
+       "m1",
+       "m2",
+       "m2b",
+       "m3",
+       "m4",
+       "m5",
+       "m6",
+       "m7",
+       "mh",
+       "ma",
+       "mw",
+       "mp1",
+       "mp2",
+       "mp3",
+       "mu",
+       "mn",
+       "mr",
+       "mq",
+       "me",
+       "ms",
+       "mk",
+       "mt",
+       "mipc",
+       "maws",
+       "mcloud",
+       "m6b",
+       "mo",
+       "mx",
+       "mxa",
+       "mf",
+       "m3b",
+       "mb",
+       "mc1",
+       "mc2",
+       "mqo",
+       "mqp",
+       "mqg",
+       "mtok",
+       "mopen",
+       "mal",
+       "malr",
+       "mwake",
+       "mhk",
+       "m4b",
+       "manchor",
+       "mimg",
+       "msteer",
+       "msteer2",
+       "mgave",
+       "mb2",
+       "mprofile",
+       "mswap",
+       "mauto"
+      ],
+      "NoteCode": [
+       "as_expected",
+       "not_as_expected",
+       "partial",
+       "precondition_unmet",
+       "inconclusive"
+      ],
+      "ObservedWord": [
+       "readOnly",
+       "workspaceWrite",
+       "externalSandbox",
+       "dangerFullAccess",
+       "untrusted",
+       "on-failure",
+       "on-request",
+       "never",
+       "granular",
+       "user",
+       "cli",
+       "vscode",
+       "exec",
+       "mcp",
+       "paginated",
+       "cli_originator",
+       "ide_originator",
+       "desktop",
+       "app",
+       "session",
+       "none",
+       "unknown",
+       "other",
+       "under_1s",
+       "s1_to_5",
+       "over_5s",
+       "under_10s",
+       "under_60s",
+       "under_600s",
+       "over_600s",
+       "db",
+       "rollout",
+       "same",
+       "neither",
+       "under_2s",
+       "s2_to_10",
+       "over_10s",
+       "s10_to_20",
+       "s20_to_30",
+       "ac",
+       "battery",
+       "restarted",
+       "restarted_signed_out",
+       "not_running",
+       "not_ended",
+       "not_started",
+       "restart_failed",
+       "closed",
+       "ended"
+      ],
+      "OffReason": [
+       "disarmed",
+       "all_off",
+       "edition_entered",
+       "engine_changed",
+       "submission_unknown",
+       "local_check_failed",
+       "failed_here",
+       "incompatible",
+       "hook_exception",
+       "statement_changed",
+       "measurement_failed",
+       "auto_check_failed",
+       "duplicate_seen",
+       "not_delivered_on_open",
+       "requirement_off",
+       "not_dispatched_by_session",
+       "refused_by_codex",
+       "bad_codes"
+      ],
+      "OpenOutcome": [
+       "opened",
+       "loaded",
+       "not_loaded",
+       "refused"
+      ],
+      "OptionKey": [
+       "attempts",
+       "ceiling_hours",
+       "workers",
+       "days",
+       "poll_minutes",
+       "warn_five_hour",
+       "warn_weekly",
+       "wrap_five_hour",
+       "wrap_weekly",
+       "wrap_style",
+       "pause_five_hour",
+       "pause_weekly",
+       "window_five_hour",
+       "window_weekly",
+       "stop_words_five_hour",
+       "stop_words_weekly",
+       "wrap_reset_time",
+       "wrap_after_reset",
+       "last_check",
+       "offered_version",
+       "offered_at",
+       "checked_at",
+       "available_at",
+       "lifted_at",
+       "check_asked",
+       "found_at",
+       "analytics_days",
+       "feed_minutes",
+       "push_events",
+       "ntfy",
+       "webhook",
+       "telegram",
+       "email",
+       "api_port",
+       "open_idle_minutes",
+       "open_start_codex",
+       "wake_lead_minutes",
+       "restart_cap",
+       "last_ingest",
+       "last_feed",
+       "last_fleet_write",
+       "fleet_waiting",
+       "fleet_wrote_at",
+       "api_bound_at",
+       "api_taken_at",
+       "api_lan_1",
+       "api_lan_2",
+       "api_lan_3",
+       "api_lan_4",
+       "anchor_at_1",
+       "anchor_at_2",
+       "anchor_at_3",
+       "anchor_after_reset",
+       "anchor_started_at",
+       "anchor_fixed_at",
+       "anchor_seen_reset",
+       "anchor_slot_done",
+       "anchor_reset_done",
+       "anchor_input_tokens",
+       "anchor_output_tokens",
+       "anchor_retry_until",
+       "anchor_stopped_at",
+       "anchor_next_look",
+       "account_changed_at",
+       "anchor_account_at",
+       "auto_switched_at",
+       "auto_switch_day",
+       "auto_switch_count"
+      ],
+      "OutboxState": [
+       "waiting",
+       "sent",
+       "dropped"
+      ],
+      "OverrideKind": [
+       "force_once",
+       "early_reset",
+       "capacity_ladder",
+       "resend_once",
+       "queue_for_open"
+      ],
+      "PlanWord": [
+       "free",
+       "plus",
+       "pro",
+       "team",
+       "business",
+       "enterprise",
+       "edu",
+       "other"
+      ],
+      "PromptEvery": [
+       "day",
+       "week"
+      ],
+      "PromptReason": [
+       "delivered",
+       "handed_over",
+       "superseded",
+       "expired",
+       "missed",
+       "dependency_failed",
+       "by_person",
+       "turned_off",
+       "too_long",
+       "conversation_off",
+       "withdrawn",
+       "withdraw_refused",
+       "unknown",
+       "turn_running"
+      ],
+      "PromptState": [
+       "waiting",
+       "ready",
+       "held",
+       "done",
+       "cancelled"
+      ],
+      "PromptTrigger": [
+       "after_turn",
+       "at_time",
+       "recurring"
+      ],
+      "RecordState": [
+       "waiting",
+       "in_flight",
+       "finished",
+       "cancelled"
+      ],
+      "Refusal": [
+       "unknown_capability",
+       "not_the_dashboard",
+       "invalid_request",
+       "stale_generation",
+       "stale_revision",
+       "statement_incomplete",
+       "forbidden_by_policy",
+       "not_allowed_by_policy",
+       "shadow_forced_by_policy",
+       "stale_confirmation",
+       "state_unavailable",
+       "not_on",
+       "option_invalid",
+       "rule_shape",
+       "rule_known",
+       "rule_decision",
+       "rule_range",
+       "rule_overlap",
+       "rules_full",
+       "unknown_rule",
+       "occasion_invalid",
+       "resets_full",
+       "message_refused",
+       "already_scheduled",
+       "being_sent",
+       "conversation_off",
+       "prompt_refused",
+       "queue_full",
+       "dependency_unknown",
+       "keep_count_invalid",
+       "requirement_refused",
+       "requirement_failed_here",
+       "failed_here",
+       "wording_invalid",
+       "option_order",
+       "address_refused",
+       "secret_unavailable",
+       "not_saved",
+       "courier_unavailable",
+       "switch_unmeasured",
+       "switch_running",
+       "python_busy",
+       "accounts_held",
+       "account_in_use",
+       "account_not_ready",
+       "sign_in_not_file",
+       "other_engine",
+       "restart_busy",
+       "restart_running",
+       "nothing_to_restart",
+       "no_turn_running",
+       "image_refused",
+       "image_too_large",
+       "images_full",
+       "images_unavailable",
+       "power_refused"
+      ],
+      "ReportRefusal": [
+       "no_state",
+       "state_newer",
+       "state_older",
+       "state_unreadable",
+       "state_busy",
+       "ledger_newer",
+       "ledger_unreadable",
+       "no_engine_version",
+       "version_invalid",
+       "too_many_records",
+       "login_invalid",
+       "login_reserved",
+       "login_owner",
+       "too_large",
+       "not_on",
+       "watched",
+       "paused",
+       "busy",
+       "unknown_build",
+       "changed",
+       "word",
+       "file_exists",
+       "save_failed",
+       "gh_failed",
+       "gh_timeout",
+       "gh_spelling",
+       "not_open",
+       "already_filed",
+       "pr_open",
+       "fork_named_otherwise",
+       "fork_not_ready",
+       "base_invalid"
+      ],
+      "ReportStatus": [
+       "running",
+       "built",
+       "saved",
+       "checked",
+       "web",
+       "sent",
+       "partial",
+       "refused",
+       "lost"
+      ],
+      "ReportWrite": [
+       "fork_new",
+       "fork_kept",
+       "branch_new",
+       "branch_reset",
+       "file",
+       "pr"
+      ],
+      "RuleReason": [
+       "ask_first",
+       "count_unknown",
+       "expiry_unknown",
+       "bound",
+       "no_method",
+       "nothing_waiting",
+       "count_gap",
+       "window_gone",
+       "spent",
+       "nothing_to_reset",
+       "no_credit",
+       "lapsed",
+       "unknown",
+       "delivered",
+       "expired",
+       "not_started",
+       "by_person",
+       "turned_off",
+       "conversation_off",
+       "handed_over",
+       "superseded",
+       "withdrawn",
+       "withdraw_refused"
+      ],
+      "RuleState": [
+       "counting",
+       "ready",
+       "held",
+       "done",
+       "cancelled"
+      ],
+      "RunEnd": [
+       "completed",
+       "failed",
+       "interrupted",
+       "capped",
+       "yielded",
+       "lost",
+       "refused_settings"
+      ],
+      "SpendOutcome": [
+       "reset",
+       "nothing_to_reset",
+       "no_credit",
+       "already_redeemed",
+       "unknown"
+      ],
+      "SteerReason": [
+       "no_turn",
+       "not_held",
+       "no_pipe",
+       "app_refused",
+       "held",
+       "expired",
+       "conversation_off",
+       "turned_off"
+      ],
+      "SteerState": [
+       "requested",
+       "sending",
+       "accepted",
+       "unconfirmed",
+       "refused"
+      ],
+      "Verdict": [
+       "pass",
+       "fail",
+       "blocked"
+      ],
+      "WebReason": [
+       "no_gh",
+       "gh_signed_out",
+       "gh_other_login"
+      ],
+      "WhileRunning": [
+       "queue",
+       "wait"
+      ],
+      "WordingKey": [
+       "wrap_custom_five_hour",
+       "wrap_custom_weekly",
+       "fleet_alias",
+       "fleet_folder"
+      ]
+     }
+    },
+    "rust": {
+     "ok": {
+      "Actor": [
+       "dashboard",
+       "mcp",
+       "tray",
+       "card",
+       "tripwire",
+       "edition_entry",
+       "engine_change"
+      ],
+      "ArmingState": [
+       "off",
+       "shadow",
+       "armed"
+      ],
+      "ArmingWarning": [
+       "measurement_failed",
+       "unmeasured",
+       "failed_here",
+       "incompatible",
+       "local_check_failed",
+       "compat_unknown",
+       "engine_unknown",
+       "auto_check_failed"
+      ],
+      "AutoResult": [
+       "pass",
+       "fail",
+       "unknown"
+      ],
+      "BridgeCommand": [
+       "advanced-list",
+       "advanced-words",
+       "advanced-statement",
+       "advanced-arm",
+       "advanced-disarm",
+       "advanced-disarm-all",
+       "advanced-ceiling",
+       "measure",
+       "measure-verdict",
+       "advanced-option",
+       "advanced-rules",
+       "advanced-rule-add",
+       "advanced-rule-remove",
+       "advanced-samples",
+       "advanced-keep-on",
+       "advanced-wordings",
+       "advanced-wording",
+       "advanced-send-now",
+       "advanced-watch-log",
+       "advanced-resets",
+       "advanced-reset-add",
+       "advanced-reset-cancel",
+       "advanced-reset-go-on",
+       "advanced-credit-now",
+       "advanced-keep-going",
+       "advanced-keep-going-set",
+       "advanced-keep-going-stop",
+       "advanced-prompts",
+       "advanced-prompt-add",
+       "advanced-prompt-cancel",
+       "advanced-prompt-go-on",
+       "advanced-report-build",
+       "advanced-report-save",
+       "advanced-report-check",
+       "advanced-report-send",
+       "advanced-report-job",
+       "advanced-headless-stop",
+       "advanced-chat-read",
+       "advanced-chat-send",
+       "advanced-chat-cancel",
+       "advanced-early-check",
+       "advanced-conversations",
+       "advanced-steer",
+       "advanced-prompt-follow",
+       "advanced-power-tasks",
+       "advanced-power-tasks-arm",
+       "advanced-account-restart",
+       "advanced-accounts",
+       "advanced-accounts-add",
+       "advanced-accounts-save",
+       "advanced-accounts-delete",
+       "advanced-accounts-read",
+       "advanced-accounts-switch",
+       "advanced-python",
+       "advanced-python-check",
+       "advanced-python-use",
+       "advanced-python-back",
+       "advanced-analytics",
+       "advanced-analytics-csv",
+       "advanced-courier",
+       "advanced-courier-save",
+       "advanced-courier-forget",
+       "advanced-courier-test",
+       "advanced-feed-refresh",
+       "advanced-api",
+       "advanced-api-token-new",
+       "advanced-remote-pair-start",
+       "advanced-remote-pair-state",
+       "advanced-fleet",
+       "advanced-fleet-save",
+       "advanced-prompt-edit",
+       "advanced-prompts-clear-done",
+       "advanced-account",
+       "advanced-account-switch"
+      ],
+      "CapabilityKind": [
+       "route",
+       "action"
+      ],
+      "Ceiling": [
+       "capability_day",
+       "conversation_day",
+       "global_hour"
+      ],
+      "ChatReason": [
+       "delivered",
+       "not_taken",
+       "withdrawn",
+       "cancelled",
+       "turned_off",
+       "conversation_off",
+       "unknown"
+      ],
+      "ChatState": [
+       "waiting",
+       "in_flight",
+       "done",
+       "cancelled"
+      ],
+      "CheckGrade": [
+       "measured",
+       "auto_checked",
+       "offered_only",
+       "unmeasured",
+       "failed",
+       "failed_still_offered",
+       "check_failed",
+       "none"
+      ],
+      "CheckReach": [
+       "whole",
+       "part",
+       "fails_only",
+       "none"
+      ],
+      "ContinuationKind": [
+       "empty_response",
+       "subagent",
+       "keep_going",
+       "wrap_up",
+       "after_reset"
+      ],
+      "ContinuationReason": [
+       "sent",
+       "delivered",
+       "unknown",
+       "superseded",
+       "handed_over",
+       "withdrawn",
+       "chain_spent",
+       "goal_left",
+       "mentioned",
+       "turned_off",
+       "conversation_off"
+      ],
+      "CourierChannel": [
+       "ntfy",
+       "webhook",
+       "telegram",
+       "email"
+      ],
+      "CourierEvent": [
+       "usage_limit_detected",
+       "recovered",
+       "failed",
+       "needs_you",
+       "stopped_unexpectedly",
+       "restarted",
+       "update_offered",
+       "test"
+      ],
+      "FeedWord": [
+       "operational",
+       "degraded",
+       "outage",
+       "unknown"
+      ],
+      "Field": [
+       "does",
+       "instead",
+       "departs",
+       "risks",
+       "stop"
+      ],
+      "GoalStatus": [
+       "active",
+       "paused",
+       "blocked",
+       "usage_limited",
+       "budget_limited",
+       "complete"
+      ],
+      "HookOutcome": [
+       "blocked",
+       "passed",
+       "refused"
+      ],
+      "JournalCode": [
+       "armed",
+       "watched",
+       "disarmed",
+       "all_off",
+       "tripped",
+       "reset",
+       "would_have",
+       "acted",
+       "ceiling",
+       "overruled",
+       "ceiling_changed",
+       "option_changed",
+       "rule_added",
+       "rule_removed",
+       "keep_on",
+       "keep_on_off",
+       "kept",
+       "send_again_off",
+       "other"
+      ],
+      "KeepOn": [
+       "keep_on",
+       "send_again"
+      ],
+      "KeepReason": [
+       "no_progress",
+       "plan_done",
+       "count_spent",
+       "goal_active",
+       "failed",
+       "plan_unreadable",
+       "by_person",
+       "turned_off",
+       "conversation_off"
+      ],
+      "KeepState": [
+       "on",
+       "done"
+      ],
+      "McpTool": [
+       "list_advanced_capabilities",
+       "disarm_advanced_capability",
+       "disarm_all_advanced"
+      ],
+      "Measurement": [
+       "m1",
+       "m2",
+       "m2b",
+       "m3",
+       "m4",
+       "m5",
+       "m6",
+       "m7",
+       "mh",
+       "ma",
+       "mw",
+       "mp1",
+       "mp2",
+       "mp3",
+       "mu",
+       "mn",
+       "mr",
+       "mq",
+       "me",
+       "ms",
+       "mk",
+       "mt",
+       "mipc",
+       "maws",
+       "mcloud",
+       "m6b",
+       "mo",
+       "mx",
+       "mxa",
+       "mf",
+       "m3b",
+       "mb",
+       "mc1",
+       "mc2",
+       "mqo",
+       "mqp",
+       "mqg",
+       "mtok",
+       "mopen",
+       "mal",
+       "malr",
+       "mwake",
+       "mhk",
+       "m4b",
+       "manchor",
+       "mimg",
+       "msteer",
+       "msteer2",
+       "mgave",
+       "mb2",
+       "mprofile",
+       "mswap",
+       "mauto",
+       "m2b-try"
+      ],
+      "NoteCode": [
+       "as_expected",
+       "not_as_expected",
+       "partial",
+       "precondition_unmet",
+       "inconclusive"
+      ],
+      "ObservedWord": [
+       "readOnly",
+       "workspaceWrite",
+       "externalSandbox",
+       "dangerFullAccess",
+       "untrusted",
+       "on-failure",
+       "on-request",
+       "never",
+       "granular",
+       "user",
+       "cli",
+       "vscode",
+       "exec",
+       "mcp",
+       "paginated",
+       "cli_originator",
+       "ide_originator",
+       "desktop",
+       "app",
+       "session",
+       "none",
+       "unknown",
+       "other",
+       "under_1s",
+       "s1_to_5",
+       "over_5s",
+       "under_10s",
+       "under_60s",
+       "under_600s",
+       "over_600s",
+       "db",
+       "rollout",
+       "same",
+       "neither",
+       "under_2s",
+       "s2_to_10",
+       "over_10s",
+       "s10_to_20",
+       "s20_to_30",
+       "ac",
+       "battery",
+       "restarted",
+       "restarted_signed_out",
+       "not_running",
+       "not_ended",
+       "not_started",
+       "restart_failed",
+       "closed",
+       "ended"
+      ],
+      "OffReason": [
+       "disarmed",
+       "all_off",
+       "edition_entered",
+       "engine_changed",
+       "submission_unknown",
+       "local_check_failed",
+       "failed_here",
+       "incompatible",
+       "hook_exception",
+       "statement_changed",
+       "measurement_failed",
+       "auto_check_failed",
+       "duplicate_seen",
+       "not_delivered_on_open",
+       "requirement_off",
+       "not_dispatched_by_session",
+       "refused_by_codex",
+       "bad_codes"
+      ],
+      "OpenOutcome": [
+       "opened",
+       "loaded",
+       "not_loaded",
+       "refused"
+      ],
+      "OptionKey": [
+       "attempts",
+       "ceiling_hours",
+       "workers",
+       "days",
+       "poll_minutes",
+       "warn_five_hour",
+       "warn_weekly",
+       "wrap_five_hour",
+       "wrap_weekly",
+       "wrap_style",
+       "pause_five_hour",
+       "pause_weekly",
+       "window_five_hour",
+       "window_weekly",
+       "stop_words_five_hour",
+       "stop_words_weekly",
+       "wrap_reset_time",
+       "wrap_after_reset",
+       "last_check",
+       "offered_version",
+       "offered_at",
+       "checked_at",
+       "available_at",
+       "lifted_at",
+       "check_asked",
+       "found_at",
+       "analytics_days",
+       "feed_minutes",
+       "push_events",
+       "ntfy",
+       "webhook",
+       "telegram",
+       "email",
+       "api_port",
+       "open_idle_minutes",
+       "open_start_codex",
+       "wake_lead_minutes",
+       "restart_cap",
+       "last_ingest",
+       "last_feed",
+       "last_fleet_write",
+       "fleet_waiting",
+       "fleet_wrote_at",
+       "api_bound_at",
+       "api_taken_at",
+       "api_lan_1",
+       "api_lan_2",
+       "api_lan_3",
+       "api_lan_4",
+       "anchor_at_1",
+       "anchor_at_2",
+       "anchor_at_3",
+       "anchor_after_reset",
+       "anchor_started_at",
+       "anchor_fixed_at",
+       "anchor_seen_reset",
+       "anchor_slot_done",
+       "anchor_reset_done",
+       "anchor_input_tokens",
+       "anchor_output_tokens",
+       "anchor_retry_until",
+       "anchor_stopped_at",
+       "anchor_next_look",
+       "account_changed_at",
+       "anchor_account_at",
+       "auto_switched_at",
+       "auto_switch_day",
+       "auto_switch_count"
+      ],
+      "OutboxState": [
+       "waiting",
+       "sent",
+       "dropped"
+      ],
+      "OverrideKind": [
+       "force_once",
+       "early_reset",
+       "capacity_ladder",
+       "resend_once",
+       "queue_for_open"
+      ],
+      "PlanWord": [
+       "free",
+       "plus",
+       "pro",
+       "team",
+       "business",
+       "enterprise",
+       "edu",
+       "other"
+      ],
+      "PromptEvery": [
+       "day",
+       "week"
+      ],
+      "PromptReason": [
+       "delivered",
+       "handed_over",
+       "superseded",
+       "expired",
+       "missed",
+       "dependency_failed",
+       "by_person",
+       "turned_off",
+       "too_long",
+       "conversation_off",
+       "withdrawn",
+       "withdraw_refused",
+       "unknown",
+       "turn_running"
+      ],
+      "PromptState": [
+       "waiting",
+       "ready",
+       "held",
+       "done",
+       "cancelled"
+      ],
+      "PromptTrigger": [
+       "after_turn",
+       "at_time",
+       "recurring"
+      ],
+      "RecordState": [
+       "waiting",
+       "in_flight",
+       "finished",
+       "cancelled"
+      ],
+      "Refusal": [
+       "unknown_capability",
+       "not_the_dashboard",
+       "invalid_request",
+       "stale_generation",
+       "stale_revision",
+       "statement_incomplete",
+       "forbidden_by_policy",
+       "not_allowed_by_policy",
+       "shadow_forced_by_policy",
+       "stale_confirmation",
+       "state_unavailable",
+       "not_on",
+       "option_invalid",
+       "rule_shape",
+       "rule_known",
+       "rule_decision",
+       "rule_range",
+       "rule_overlap",
+       "rules_full",
+       "unknown_rule",
+       "occasion_invalid",
+       "resets_full",
+       "message_refused",
+       "already_scheduled",
+       "being_sent",
+       "conversation_off",
+       "prompt_refused",
+       "queue_full",
+       "dependency_unknown",
+       "keep_count_invalid",
+       "requirement_refused",
+       "requirement_failed_here",
+       "failed_here",
+       "wording_invalid",
+       "option_order",
+       "address_refused",
+       "secret_unavailable",
+       "not_saved",
+       "courier_unavailable",
+       "switch_unmeasured",
+       "switch_running",
+       "python_busy",
+       "accounts_held",
+       "account_in_use",
+       "account_not_ready",
+       "sign_in_not_file",
+       "other_engine",
+       "restart_busy",
+       "restart_running",
+       "nothing_to_restart",
+       "no_turn_running",
+       "image_refused",
+       "image_too_large",
+       "images_full",
+       "images_unavailable",
+       "power_refused"
+      ],
+      "ReportRefusal": [
+       "no_state",
+       "state_newer",
+       "state_older",
+       "state_unreadable",
+       "state_busy",
+       "ledger_newer",
+       "ledger_unreadable",
+       "no_engine_version",
+       "version_invalid",
+       "too_many_records",
+       "login_invalid",
+       "login_reserved",
+       "login_owner",
+       "too_large",
+       "not_on",
+       "watched",
+       "paused",
+       "busy",
+       "unknown_build",
+       "changed",
+       "word",
+       "file_exists",
+       "save_failed",
+       "gh_failed",
+       "gh_timeout",
+       "gh_spelling",
+       "not_open",
+       "already_filed",
+       "pr_open",
+       "fork_named_otherwise",
+       "fork_not_ready",
+       "base_invalid"
+      ],
+      "ReportStatus": [
+       "running",
+       "built",
+       "saved",
+       "checked",
+       "web",
+       "sent",
+       "partial",
+       "refused",
+       "lost"
+      ],
+      "ReportWrite": [
+       "fork_new",
+       "fork_kept",
+       "branch_new",
+       "branch_reset",
+       "file",
+       "pr"
+      ],
+      "RuleReason": [
+       "ask_first",
+       "count_unknown",
+       "expiry_unknown",
+       "bound",
+       "no_method",
+       "nothing_waiting",
+       "count_gap",
+       "window_gone",
+       "spent",
+       "nothing_to_reset",
+       "no_credit",
+       "lapsed",
+       "unknown",
+       "delivered",
+       "expired",
+       "not_started",
+       "by_person",
+       "turned_off",
+       "conversation_off",
+       "handed_over",
+       "superseded",
+       "withdrawn",
+       "withdraw_refused"
+      ],
+      "RuleState": [
+       "counting",
+       "ready",
+       "held",
+       "done",
+       "cancelled"
+      ],
+      "RunEnd": [
+       "completed",
+       "failed",
+       "interrupted",
+       "capped",
+       "yielded",
+       "lost",
+       "refused_settings"
+      ],
+      "SpendOutcome": [
+       "reset",
+       "nothing_to_reset",
+       "no_credit",
+       "already_redeemed",
+       "unknown"
+      ],
+      "SteerReason": [
+       "no_turn",
+       "not_held",
+       "no_pipe",
+       "app_refused",
+       "held",
+       "expired",
+       "conversation_off",
+       "turned_off"
+      ],
+      "SteerState": [
+       "requested",
+       "sending",
+       "accepted",
+       "unconfirmed",
+       "refused"
+      ],
+      "Verdict": [
+       "pass",
+       "fail",
+       "blocked"
+      ],
+      "WebReason": [
+       "no_gh",
+       "gh_signed_out",
+       "gh_other_login"
+      ],
+      "WhileRunning": [
+       "queue",
+       "wait"
+      ],
+      "WordingKey": [
+       "wrap_custom_five_hour",
+       "wrap_custom_weekly",
+       "fleet_alias",
+       "fleet_folder"
+      ]
+     }
+    }
+   }
+  },
+  "summary": "The beta's measurements list one more, m2b-try (the probe of the Goal channel's try on a Codex M2b was not made on), after the tag's 53; every other closed word stays the tag's."
+ },
+ {
+  "id": "GF5-m2b-try-methods",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advcodex_inuse",
+  "test": "InuseDiff.test_protocol",
+  "cases": {
+   "protocol#ec5c783653bd": {
+    "reference": {
+     "ok": {
+      "accepting": [
+       "accept",
+       "acceptForSession",
+       "acceptWithExecpolicyAmendment",
+       "allow",
+       "applyNetworkPolicyAmendment",
+       "approved",
+       "approved_execpolicy_amendment",
+       "approved_for_session",
+       "approved_mcp_policy_amendment",
+       "network_policy_amendment",
+       "session"
+      ],
+      "advanced": [
+       "account/rateLimitResetCredit/consume",
+       "account/read",
+       "config/read",
+       "config/value/write",
+       "hooks/list",
+       "mcpServerStatus/list",
+       "model/list",
+       "thread/compact/start",
+       "thread/goal/get",
+       "thread/goal/set",
+       "thread/list",
+       "thread/loaded/list",
+       "thread/queue/add",
+       "thread/queue/list",
+       "thread/read",
+       "thread/resume",
+       "thread/settings/update",
+       "thread/unsubscribe",
+       "turn/interrupt",
+       "turn/start",
+       "turn/steer"
+      ],
+      "capability": {
+       "account_auto_switch": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "account_switch": [
+        "account/read"
+       ],
+       "codex_chat": [
+        "thread/queue/add"
+       ],
+       "codex_retry_settings": [
+        "config/read",
+        "account/read"
+       ],
+       "compact_continue": [
+        "thread/resume",
+        "thread/compact/start",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "goal_continuation": [
+        "thread/goal/set",
+        "thread/queue/add"
+       ],
+       "headless_run": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "marker_free_continuation": [
+        "thread/queue/add"
+       ],
+       "model_fallback": [
+        "thread/resume",
+        "model/list",
+        "turn/start",
+        "turn/interrupt",
+        "thread/settings/update",
+        "thread/unsubscribe"
+       ],
+       "prompt_queue": [
+        "thread/queue/add"
+       ],
+       "reset_credit": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "reset_message": [
+        "account/rateLimits/read"
+       ],
+       "usage_meter": [
+        "account/rateLimits/read"
+       ],
+       "window_anchor": [
+        "account/rateLimits/read",
+        "account/read"
+       ]
+      },
+      "declines": {
+       "applyPatchApproval": {
+        "decision": {
+         "denied": {
+          "rejection": "declined by codex-auto-resume"
+         }
+        }
+       },
+       "execCommandApproval": {
+        "decision": {
+         "denied": {
+          "rejection": "declined by codex-auto-resume"
+         }
+        }
+       },
+       "item/commandExecution/requestApproval": {
+        "decision": "decline"
+       },
+       "item/fileChange/requestApproval": {
+        "decision": "decline"
+       },
+       "item/permissions/requestApproval": {
+        "permissions": {},
+        "scope": "turn"
+       },
+       "item/tool/requestUserInput": {
+        "answers": {}
+       },
+       "mcpServer/elicitation/request": {
+        "action": "decline",
+        "content": null
+       }
+      },
+      "forbidden": [
+       "account/chatgptAuthTokens/refresh",
+       "account/login",
+       "account/login/start",
+       "account/logout",
+       "attestation/generate",
+       "chatgptAuthTokens/refresh",
+       "item/tool/call"
+      ],
+      "measured": [
+       "account/rateLimitResetCredit/consume",
+       "account/rateLimits/read",
+       "account/read",
+       "config/read",
+       "config/value/write",
+       "hooks/list",
+       "mcpServerStatus/list",
+       "model/list",
+       "thread/compact/start",
+       "thread/goal/get",
+       "thread/goal/set",
+       "thread/list",
+       "thread/loaded/list",
+       "thread/queue/add",
+       "thread/queue/list",
+       "thread/read",
+       "thread/resume",
+       "thread/settings/update",
+       "thread/unsubscribe",
+       "turn/interrupt",
+       "turn/start",
+       "turn/steer"
+      ],
+      "measurement": {
+       "m1": [
+        "thread/loaded/list",
+        "thread/queue/list"
+       ],
+       "m2": [
+        "thread/loaded/list",
+        "thread/goal/get",
+        "thread/goal/set"
+       ],
+       "m2b": [
+        "thread/goal/get",
+        "thread/goal/set",
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "m3": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "m3b": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m4": [
+        "hooks/list",
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m4b": [
+        "hooks/list"
+       ],
+       "m5": [
+        "thread/loaded/list",
+        "thread/queue/list"
+       ],
+       "m6": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m6b": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m7": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "ma": [
+        "account/read"
+       ],
+       "mal": [
+        "account/read"
+       ],
+       "malr": [
+        "account/read"
+       ],
+       "manchor": [
+        "account/rateLimits/read"
+       ],
+       "mauto": [],
+       "maws": [],
+       "mb": [
+        "config/read",
+        "config/value/write"
+       ],
+       "mb2": [
+        "config/read",
+        "account/read",
+        "thread/list",
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe",
+        "thread/read"
+       ],
+       "mc1": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mc2": [],
+       "mcloud": [],
+       "me": [],
+       "mf": [
+        "thread/resume",
+        "model/list",
+        "turn/start",
+        "turn/interrupt",
+        "thread/settings/update",
+        "thread/unsubscribe"
+       ],
+       "mgave": [],
+       "mh": [
+        "thread/loaded/list"
+       ],
+       "mhk": [],
+       "mimg": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mipc": [],
+       "mk": [],
+       "mn": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "mo": [],
+       "mopen": [],
+       "mp1": [
+        "mcpServerStatus/list"
+       ],
+       "mp2": [],
+       "mp3": [],
+       "mprofile": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "mq": [
+        "thread/loaded/list"
+       ],
+       "mqg": [
+        "thread/goal/get",
+        "thread/goal/set",
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mqo": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mqp": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mr": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "ms": [],
+       "msteer": [
+        "turn/steer"
+       ],
+       "msteer2": [],
+       "mswap": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "mt": [
+        "thread/loaded/list"
+       ],
+       "mtok": [],
+       "mu": [
+        "account/rateLimits/read"
+       ],
+       "mw": [],
+       "mwake": [],
+       "mx": [
+        "thread/resume",
+        "thread/compact/start",
+        "thread/unsubscribe"
+       ],
+       "mxa": []
+      },
+      "rejection": "declined by codex-auto-resume"
+     }
+    },
+    "rust": {
+     "ok": {
+      "accepting": [
+       "accept",
+       "acceptForSession",
+       "acceptWithExecpolicyAmendment",
+       "allow",
+       "applyNetworkPolicyAmendment",
+       "approved",
+       "approved_execpolicy_amendment",
+       "approved_for_session",
+       "approved_mcp_policy_amendment",
+       "network_policy_amendment",
+       "session"
+      ],
+      "advanced": [
+       "account/rateLimitResetCredit/consume",
+       "account/read",
+       "config/read",
+       "config/value/write",
+       "hooks/list",
+       "mcpServerStatus/list",
+       "model/list",
+       "thread/compact/start",
+       "thread/goal/get",
+       "thread/goal/set",
+       "thread/list",
+       "thread/loaded/list",
+       "thread/queue/add",
+       "thread/queue/list",
+       "thread/read",
+       "thread/resume",
+       "thread/settings/update",
+       "thread/unsubscribe",
+       "turn/interrupt",
+       "turn/start",
+       "turn/steer"
+      ],
+      "capability": {
+       "account_auto_switch": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "account_switch": [
+        "account/read"
+       ],
+       "codex_chat": [
+        "thread/queue/add"
+       ],
+       "codex_retry_settings": [
+        "config/read",
+        "account/read"
+       ],
+       "compact_continue": [
+        "thread/resume",
+        "thread/compact/start",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "goal_continuation": [
+        "thread/goal/set",
+        "thread/queue/add"
+       ],
+       "headless_run": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "marker_free_continuation": [
+        "thread/queue/add"
+       ],
+       "model_fallback": [
+        "thread/resume",
+        "model/list",
+        "turn/start",
+        "turn/interrupt",
+        "thread/settings/update",
+        "thread/unsubscribe"
+       ],
+       "prompt_queue": [
+        "thread/queue/add"
+       ],
+       "reset_credit": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "reset_message": [
+        "account/rateLimits/read"
+       ],
+       "usage_meter": [
+        "account/rateLimits/read"
+       ],
+       "window_anchor": [
+        "account/rateLimits/read",
+        "account/read"
+       ]
+      },
+      "declines": {
+       "applyPatchApproval": {
+        "decision": {
+         "denied": {
+          "rejection": "declined by codex-auto-resume"
+         }
+        }
+       },
+       "execCommandApproval": {
+        "decision": {
+         "denied": {
+          "rejection": "declined by codex-auto-resume"
+         }
+        }
+       },
+       "item/commandExecution/requestApproval": {
+        "decision": "decline"
+       },
+       "item/fileChange/requestApproval": {
+        "decision": "decline"
+       },
+       "item/permissions/requestApproval": {
+        "permissions": {},
+        "scope": "turn"
+       },
+       "item/tool/requestUserInput": {
+        "answers": {}
+       },
+       "mcpServer/elicitation/request": {
+        "action": "decline",
+        "content": null
+       }
+      },
+      "forbidden": [
+       "account/chatgptAuthTokens/refresh",
+       "account/login",
+       "account/login/start",
+       "account/logout",
+       "attestation/generate",
+       "chatgptAuthTokens/refresh",
+       "item/tool/call"
+      ],
+      "measured": [
+       "account/rateLimitResetCredit/consume",
+       "account/rateLimits/read",
+       "account/read",
+       "config/read",
+       "config/value/write",
+       "hooks/list",
+       "mcpServerStatus/list",
+       "model/list",
+       "thread/compact/start",
+       "thread/goal/get",
+       "thread/goal/set",
+       "thread/list",
+       "thread/loaded/list",
+       "thread/queue/add",
+       "thread/queue/delete",
+       "thread/queue/list",
+       "thread/read",
+       "thread/resume",
+       "thread/settings/update",
+       "thread/unsubscribe",
+       "turn/interrupt",
+       "turn/start",
+       "turn/steer"
+      ],
+      "measurement": {
+       "m1": [
+        "thread/loaded/list",
+        "thread/queue/list"
+       ],
+       "m2": [
+        "thread/loaded/list",
+        "thread/goal/get",
+        "thread/goal/set"
+       ],
+       "m2b": [
+        "thread/goal/get",
+        "thread/goal/set",
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "m2b-try": [
+        "thread/goal/get",
+        "thread/goal/set",
+        "thread/queue/add",
+        "thread/queue/list",
+        "thread/queue/delete"
+       ],
+       "m3": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "m3b": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m4": [
+        "hooks/list",
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m4b": [
+        "hooks/list"
+       ],
+       "m5": [
+        "thread/loaded/list",
+        "thread/queue/list"
+       ],
+       "m6": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m6b": [
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe"
+       ],
+       "m7": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "ma": [
+        "account/read"
+       ],
+       "mal": [
+        "account/read"
+       ],
+       "malr": [
+        "account/read"
+       ],
+       "manchor": [
+        "account/rateLimits/read"
+       ],
+       "mauto": [],
+       "maws": [],
+       "mb": [
+        "config/read",
+        "config/value/write"
+       ],
+       "mb2": [
+        "config/read",
+        "account/read",
+        "thread/list",
+        "thread/resume",
+        "turn/start",
+        "turn/interrupt",
+        "thread/unsubscribe",
+        "thread/read"
+       ],
+       "mc1": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mc2": [],
+       "mcloud": [],
+       "me": [],
+       "mf": [
+        "thread/resume",
+        "model/list",
+        "turn/start",
+        "turn/interrupt",
+        "thread/settings/update",
+        "thread/unsubscribe"
+       ],
+       "mgave": [],
+       "mh": [
+        "thread/loaded/list"
+       ],
+       "mhk": [],
+       "mimg": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mipc": [],
+       "mk": [],
+       "mn": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "mo": [],
+       "mopen": [],
+       "mp1": [
+        "mcpServerStatus/list"
+       ],
+       "mp2": [],
+       "mp3": [],
+       "mprofile": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "mq": [
+        "thread/loaded/list"
+       ],
+       "mqg": [
+        "thread/goal/get",
+        "thread/goal/set",
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mqo": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mqp": [
+        "thread/queue/add",
+        "thread/queue/list"
+       ],
+       "mr": [
+        "account/rateLimits/read",
+        "account/rateLimitResetCredit/consume"
+       ],
+       "ms": [],
+       "msteer": [
+        "turn/steer"
+       ],
+       "msteer2": [],
+       "mswap": [
+        "account/read",
+        "account/rateLimits/read"
+       ],
+       "mt": [
+        "thread/loaded/list"
+       ],
+       "mtok": [],
+       "mu": [
+        "account/rateLimits/read"
+       ],
+       "mw": [],
+       "mwake": [],
+       "mx": [
+        "thread/resume",
+        "thread/compact/start",
+        "thread/unsubscribe"
+       ],
+       "mxa": []
+      },
+      "rejection": "declined by codex-auto-resume"
+     }
+    }
+   }
+  },
+  "summary": "The measurements' allowed calls gain m2b-try's row (M2b's four and thread/queue/delete), so the measured methods gain thread/queue/delete - already core's, so no capability's calls widen; every other row stays the tag's."
  }
 ]
