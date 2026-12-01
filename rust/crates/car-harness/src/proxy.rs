@@ -1350,6 +1350,13 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             .map_or(Value::Null, |(at, windows)| {
                 Value::Array(vec![f(at), Value::Array(windows)])
             }))),
+        // Seat coreharness (round 3): `_owner(thread, turn)` (engine/detect.py), which test_plug_points asks of the
+        // engine itself.
+        "owner" => result(
+            engine
+                .owner(&word(args, 0), &word(args, 1))
+                .map(|found| opt_s(found.as_deref())),
+        ),
         // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
         "chain_categories" => result(
             engine

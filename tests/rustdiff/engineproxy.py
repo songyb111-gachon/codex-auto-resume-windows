@@ -723,6 +723,11 @@ class Engine(metaclass=_ReferenceNames):
         if value is None:
             self._call("clear_usage_cache")
 
+    def _owner(self, thread_id, turn_id):
+        """`_owner(thread_id, turn_id)` (engine/detect.py): which of this home's records put its continuation into the
+        turn - car-engine's own owner read (seat coreharness round 3)."""
+        return self._call("owner", thread_id, turn_id)
+
     # ------------------------------------------------------------------ the engine's methods
     def tick(self):
         return self._call("tick")
