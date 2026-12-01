@@ -13448,3 +13448,39 @@ test_feature_matrix + test_korean, both lanes          Ran 40 OK each (1 skip ea
 * rust_release.LINK_BINARIES, PROOF_REGISTRY and archive_app_weight are new names the edition audit and the release run read.
 * Re-diff commands (each `--reference v0.6.26`): rediff_stdfix, rediff_page, rediff_instfix, rediff_migundo, rediff_adv2fix,
   rediff_updown, rediff_tagtests, and rediff_advproxy for the ledger.
+```
+run.py --build --reference v0.6.26 --reference-python bundled -v
+                                                     Ran 521 in 39,098 s (the PC shared with other seats' builds; Integration
+                                                     13's 492 took 4,949 s): 518 OK, 1 skip (MwLiveTests, opt-in), 3 red -
+                                                     TransportDiff.test_usage_and_delete, HomeDiff.test_schema_variants (the
+                                                     reference's 300 s limit), BusyDiff.test_waits_and_timeouts (a busy wait's
+                                                     timing); alone right after (`-k TransportDiff -k HomeDiff -k BusyDiff`):
+                                                     Ran 25 OK. No source changed between; the whole run was not repeated
+the 15 frozen modules (test_parts --worker; CODEX_AR_CORE=rust)    456 ids, 455 pass on both, 0 differ
+advproxy/ledger.py --run                             GREEN 102 of 106 run: the 102 GREEN files are green but
+                                                     test_advanced_courier_mail_time (a cut-at-the-time test; alone: GREEN), and
+                                                     the 3 "ready" files never GREEN before are not (courier_stream_headers,
+                                                     measure_v020, reset_message). proxy4a2's 78 and proxy4b4's 75 are all in
+                                                     the 102 (the coordinator's union); courier_mail_tls_time is RUN_WAITS (flake)
+rust_release.py --edition standard|advanced --version 0.6.27-alpha --setup (make_gui.ps1 into build/ first)   rc=0
+rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups      rc=0: (a)-(h) but (e) found nothing
+rust_release.py --check-budget                       rc=0 after 69ef1d3c1 (the advanced binaries' budget, 0.1 -> 6.4 MiB)
+test_rust_release + test_rust_install, standard / advanced (detached)   Ran 45 / 45: 1 FAIL each, BudgetTests' binaries
+                                                     (the 0.1 MiB); after 69ef1d3c1 BudgetTests + AdvancedOnlyTests Ran 7 OK
+rediff_ui_tests.py --reference v0.6.26 (gui_lock.sh; shim asserted)   433 ledger tests on the host pass; ledger + twins Ran 240 OK
+rediff_host_surface.py --reference v0.6.26           exact (39), the host builds reproducibly (28)
+```
+
+The GUI set - every `grep -l guiscan tests/test_*.py` module and every tests/test_host_*.py (192; test_gui_v066_dialog refused by
+rule), both lanes, one at a time through gui_lock.sh: 384 runs, 377 OK. Red:
+* test_screenshots and test_install_motion, both lanes: stale pictures (expected; the main session remakes them).
+* test_gui_first_frame standard (the first font's wait 252 ms against 250): alone under quiet.sh Ran 11 OK.
+* test_gui_mirrored_window advanced (MirrorAuditTests' setUpClass: the layout probe past its 2,700 s) and
+  test_gui_v0611_access advanced (TextSizeAuditTests' probe past 3,000 s): alone under quiet.sh the same timeouts - the two
+  CPU-bound PowerShell layout audits over the advanced window, on a PC shared with other seats' builds (the whole diff run took
+  39,098 s here against Integration 13's 4,949). Not believed and not "fixed": the standard lane of the same audits passed
+  (test_gui_mirrored_window Ran 16 OK in 2,009 s), Integration 13's advanced lane passed both, and the only window change here is
+  the Pythons card's removal, which makes the advanced window smaller. CI's runner judges them.
+The Python guard modules after the last commit: the return reports them.
+Seams for Integration 15: car-v0627-page, car-v0627-stdfix, proxy4b past cb2b4542d; the soak self-check's redesign (above);
+a make that answers None (above); test_advanced_courier_mail_tls_time's flake (proxy4b4's RUN_WAITS).
