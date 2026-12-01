@@ -1264,8 +1264,7 @@ fn gfr_f8_restarts_keep_one_add_and_one_ordinary_send() {
 /// still TAKING_BACK; P5 defers (rightly: core sends the ordinary continuation), but `decide` answers a TAKING_BACK entry
 /// NOT_CONFIRMED whatever is queued, so P23 has core take back its OWN ordinary continuation as `channel_not_taken`.
 #[test]
-#[ignore = "finding GFR-2 (REVIEW-gf.md): core's ordinary continuation taken back; run with --ignored"]
-fn finding_gfr2_a_lost_fell_back_write_takes_back_cores_own_continuation() {
+fn gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation() {
     let mut case = Case::new("lostfb");
     case.interrupted("i-1");
     assert_eq!(case.tick("i-1", 0.0), Sent::Channel);

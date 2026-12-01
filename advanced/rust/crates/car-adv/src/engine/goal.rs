@@ -564,11 +564,25 @@ impl Code for GoalContinuation {
     /// try of it where M2b is unsettled and 2.2 holds (v0.6.27 beta); DEFER anywhere else - and for an interruption a
     /// try is in flight for or fell back from (one try per interruption).
     fn sender(&mut self, record: &Value) -> Spoke {
-        let word = (self.hands.world.m2b)();
-        if word != M2bWord::Pass && word != M2bWord::Unsettled {
+        // P5 asked for an interruption at all means core released its row. An entry still TAKING_BACK is one whose
+        // FELL_BACK never reached the file (a failed write, a stop between the release and it) before a restart: it is
+        // ended now as E6 ends it, before core's ordinary continuation exists, so P23 never takes that one back
+        // (REVIEW-gf GFR-2). A world with no tries reads nothing here.
+        if let Some((key, entry, now)) = self.entry(record, None) {
+            if entry.phase == Phase::TakingBack
+                && let Some(tries) = &self.hands.world.tries
+            {
+                let came = if entry.why.unwrap_or(Why::NotTaken) == Why::NotTaken {
+                    Came::DidNot
+                } else {
+                    Came::Void
+                };
+                tries.ended(&key, came, true, now);
+            }
             return Ok(Said::Defer);
         }
-        if self.entry(record, None).is_some() {
+        let word = (self.hands.world.m2b)();
+        if word != M2bWord::Pass && word != M2bWord::Unsettled {
             return Ok(Said::Defer);
         }
         let attempt = match word {
