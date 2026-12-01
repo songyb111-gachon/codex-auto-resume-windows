@@ -179,6 +179,16 @@
       "keeps": "every check is the tag's on the Python lane, and SetupsLastWordTests (coreport2's) runs on both; on the Rust core AnotherOfficialEngineTests and StillAProblemTests, which stand in for Windows' signature answer, the process list and the pairing identities, are skipped",
       "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not"
     },
+    "tests/test_edition.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "ae80a8e20f9465dfda388237bbd56f87cc1732e7e9aa1081e6f681321a98af28",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why"
+    },
     "tests/test_edition_build.py": {
       "class": "W-i",
       "decision": "D18",
