@@ -238,5 +238,33 @@ class AppRunningNowDiff(OutsideBase):
                 self.assertEqual(theirs["out"][0].startswith("codex.exe        : FAIL ("), running, theirs["out"])
 
 
+
+class RestartManagerDiff(OutsideBase):
+    """(c) `resource_users(probe)`: a doctor whose Codex home has the coordination lock file, held by nobody and held
+    open by a process of the case's own; and one whose home has none."""
+
+    def test_the_lock_file_free_held_and_missing(self):
+        lock = self.place / "codex" / "thread-writer-locks"
+        for case in ("missing", "free", "held"):
+            with self.subTest(case):
+                for home in self.homes():
+                    shutil.rmtree(home, ignore_errors=True)
+                holder = None
+                if case != "missing":
+                    lock.mkdir(parents=True, exist_ok=True)
+                    (lock / ".coordination.lock").write_bytes(b"")
+                if case == "held":
+                    holder = open(lock / ".coordination.lock", "rb")
+                try:
+                    theirs, mine = self.both("doctor")
+                finally:
+                    if holder is not None:
+                        holder.close()
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                said = [line for line in theirs["out"] if line.startswith("restart manager")]
+                self.assertEqual(said, ["restart manager  : skipped (no coordination lock file)"] if case == "missing"
+                                 else ["restart manager  : ok"], theirs["out"])
+
+
 if __name__ == "__main__":
     unittest.main()

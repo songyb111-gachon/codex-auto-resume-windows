@@ -394,6 +394,11 @@ impl Outside for SystemOutside {
     fn app_running_now(&self) -> Option<bool> {
         car_watcher::cliengine::app_running_now()
     }
+    fn resource_users(&self, path: &Path) -> Option<String> {
+        car_platform::inventory::resource_users(&[&path.to_string_lossy()])
+            .err()
+            .map(|refused| refused.0.to_owned())
+    }
     fn backend_logged(&self) -> Vec<String> {
         std::mem::take(
             &mut *LOGGED

@@ -111,5 +111,23 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
         "{said}"
     );
 
+    // (c) `resource_users(path)`: the Restart Manager answers for a lock file nobody holds, and a doctor whose Codex
+    // home has the coordination lock says so.
+    let lock = codex_home.join("thread-writer-locks");
+    std::fs::create_dir_all(&lock).unwrap();
+    std::fs::write(lock.join(".coordination.lock"), b"").unwrap();
+    assert_eq!(
+        outside.resource_users(&lock.join(".coordination.lock")),
+        None
+    );
+    let (_, said, _) = doctor();
+    assert!(
+        said.contains(
+            "restart manager  : ok
+"
+        ),
+        "{said}"
+    );
+
     let _ = std::fs::remove_dir_all(&place);
 }
