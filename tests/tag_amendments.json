@@ -333,13 +333,14 @@
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
     },
     "tests/test_plug_points.py": {
-      "class": "W-i",
-      "decision": "PATCH/LEDGER",
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
         "f9c8483b8"
       ],
-      "sha256": "a197c68c0a352d83afbd743a1deffa568dd549113325331349116bc40532eb21",
-      "keeps": "every assertion is the tag's; the pre-send look stops a channel because someone else's message is queued in Codex as the claim returns, a Pause after the pre-send look commits in its last question (the engine's home lock) after a claim, the errand's quiet hours are the engine's settings, and the standard edition's consent reads are counted at the test store's conversation switch - where presend_problem (instance and class), quiet_until and Engine.allowed were replaced; ChainTests' engine._owner and MovedTests' Guarded.moved patch are unchanged (for coreharness)"
+      "sha256": "b71945e562326ed89b433a1e697a84406329d12a688e419dff23462dade70af5",
+      "keeps": "every assertion is the tag's; the pre-send, errand and consent rows inject through the test's Codex home, store and the engine's home lock (PATCH/LEDGER, f9c8483b8); MovedTests test_null_is_never_told (Guarded.moved patched) is skipped on the Rust core alone (W-d)",
+      "twin": "rust/crates/car-engine/tests/twin_null_never_told.rs: car-engine tells core's moves from Engine::moved alone, only where the plug is not NULL and the state changed (the plug's own P2 records, which NULL never hands, from record_told), and Guarded::null() is NULL"
     },
     "tests/test_plug_points_2.py": {
       "class": "W-i",
