@@ -107,6 +107,16 @@
       "keeps": "the Python ReaderTests are the tag's; gui/RuntimeChoice.cs's absence is asserted",
       "twin": "none: the C# runtime reader (CSharpReaderTests, four WhoAsksTests) is gone by D8 - the Rust window starts no interpreter it could choose"
     },
+    "tests/test_cli.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "c3475ee1d6f43a0779334e6eaf810dc3dbabd68d97121be7684540ffbb9c6d5e",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type and the watcher loop's patched source_checks recorder are skipped; the edition plug's conversation_off row and the advanced edition's edition-left note stay unedited (port gaps), as does DiscoveryTests",
+      "twin": "rust/crates/car-bin/tests/twin_cli.rs (car-bin's command line in process on tests/twin_machine's host and outside over a private registry): install --startup registers the Run value once and pins the effective home; an uninstall over an unknown or running watcher (a knob, and a thread holding the real mutex) aborts and removes no registration; the notification identity and Start Menu entry go only when the identity is this home's; the command line's log rolls over at 1,000,000 bytes into five backups; run --once's evaluator reads the Codex home it is given; a power stop's refused URIs change nothing and raise nothing, the batch's writes stop_at, raises one toast whose title is toast_power_stopped and cancels nothing"
+    },
     "tests/test_compat_surfaces.py": {
       "class": "W-i",
       "decision": "PATCH/LEDGER",
