@@ -98,6 +98,8 @@ class Pipe:
         environment.update({name: self.home for name in HOMES})
         # Never this PC's Codex: an engine discovery under the proxy finds no codex.exe to start.
         environment["CODEX_AUTO_RESUME_CODEX_EXE"] = str(Path(self.home) / "no-codex" / "codex.exe")
+        # car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD (seat coreharness).
+        environment.update({"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"})
         self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, env=environment, creationflags=NO_WINDOW)
         atexit.register(self.stop)

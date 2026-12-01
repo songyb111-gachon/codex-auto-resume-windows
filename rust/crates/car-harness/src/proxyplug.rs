@@ -151,6 +151,7 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
         return write_line(&answered(Err("RuntimeError")));
     };
     let mut entered = false;
+    let mut exited = false;
     let mut failed: Option<&'static str> = None;
     let taken = guards(&mut |permitted| {
         entered = true;
@@ -169,7 +170,10 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
             };
             let what = arguments.first().and_then(word).unwrap_or_default();
             if what == "guard_exit" {
-                let _ = write_line(&answered(Ok(Value::Null)));
+                // Answered once the store's guard is left (seat coreharness): the Python side's `__exit__` waits
+                // while car-engine leaves it - the store's own exit asked back on this pipe - as the reference's
+                // `with` leaves the transaction before the errand's next line runs.
+                exited = true;
                 return Value::Null;
             }
             let found = if what == "view" {
@@ -190,6 +194,9 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
     });
     if let Some(class) = failed {
         return Err(class);
+    }
+    if exited {
+        return write_line(&answered(Ok(Value::Null)));
     }
     if !entered {
         // the guard could not be taken: the Python side's `with` raises, as the reference's guard does

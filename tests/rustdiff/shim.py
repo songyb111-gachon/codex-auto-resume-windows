@@ -46,6 +46,11 @@ from pathlib import Path
 import sys
 
 VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
+# Seat coreharness, for seat coreport2's guards: car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
+# launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set, and appends what it refused to the file either
+# names - for the stub, these files of its machine folder, beside the toasts' (the proxies' servers and the lane's
+# workers are given "1": refused, nothing kept).
+REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt"}
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
@@ -90,10 +95,15 @@ def wanted() -> bool:
 
 
 def executable() -> Path:
-    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build."""
+    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
+    advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
+    the advanced edition's plug (seat coreharness: advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:
         return Path(named)
+    if os.environ.get("CODEX_AR_EDITION") == "advanced":
+        return CRATE.parents[2] / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
     target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else CRATE.parents[1] / "target"
     return target / "release" / "car-core-stub.exe"
 
@@ -140,8 +150,19 @@ def stub_environment(arguments, environ=None) -> dict:
     folder = _machine_folder()
     environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
+    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC and no window or program of ours
+    # started where the core reaches them - the test's patches of powerdown, the Dashboard's opener and subprocess are
+    # Python's, which the stub cannot see. A file the test named itself is kept; anything else (unset, empty - which
+    # would be no guard - or the lane's own "1", which keeps no record) becomes the machine folder's file.
+    for name, record in REAL_WORLD.items():
+        if not os.path.isabs(environment.get(name) or ""):
+            environment[name] = str(folder / record)
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
+    # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
+    # where target/ is a junction (a seat's build on D:), the program's own folder is not under the repository.
+    if not environment.get("CODEX_AR_PROJECT_ROOT"):
+        environment["CODEX_AR_PROJECT_ROOT"] = str(CRATE.parents[2])
     if not environment.get("CODEX_HOME"):
         environment["CODEX_HOME"] = str(folder / "codex")
     named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)

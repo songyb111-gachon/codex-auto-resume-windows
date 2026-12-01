@@ -174,12 +174,14 @@ jobs:
         shell: bash
         run: rustup toolchain install
       - name: Build both workspaces (release, the checked flags) and the advanced proxy's server
-        # As the package job builds them, and advserve (car-adv's example), which the advanced proxy's pipe starts.
+        # As the package job builds them, and advserve (car-adv's example), which the advanced proxy's pipe starts, and
+        # the advanced lane's car-core-stub (car-adv-bin's example: the stub with the advanced edition's plug).
         shell: bash
         run: |
           (cd rust && . tools/rustflags.sh release && cargo build --release --locked)
           (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
           (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv --example advserve)
+          (cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin --example car-core-stub)
       - name: Keep the binaries for the lanes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -190,6 +192,7 @@ jobs:
             advanced/rust/target/release/*.exe
             advanced/rust/target/release/*.dll
             advanced/rust/target/release/examples/advserve.exe
+            advanced/rust/target/release/examples/car-core-stub.exe
           retention-days: 7
           if-no-files-found: error
 

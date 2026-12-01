@@ -61,33 +61,132 @@ fn write_line(value: &Value) -> Py<()> {
     let text = to_string(value, &car_machine::json::Options::wire())
         .or_else(|_| to_string(value, &car_machine::json::Options::new()))
         .map_err(|_| "ValueError")?;
+    // One line under the lock: a worker of P12's pool writes beside the tick thread (seat coreharness).
     let mut out = std::io::stdout().lock();
     writeln!(out, "{text}").map_err(|_| "OSError")?;
     out.flush().map_err(|_| "OSError")
 }
 
-/// The next line from the Python side. A request line (`{"id", "call": "proxy.*"}`) read while an answer is awaited is
-/// another engine's call made from inside the answer (test_engine's 16: a backend that ticks a second engine while the
-/// first one's send waits): it is answered here, nested, and the wait goes on.
-fn read_value() -> Py<Map> {
+// ------------------------------------------------------------------ P12's workers on the one pipe (seat coreharness)
+// car-engine's pool (engine/launches.rs) runs each pooled send on a thread of its own, and what a worker does - open a
+// store of its own, enter that store's launch guard, call the backend's send and wait for its receipt - is the test's
+// Python, as the reference's worker is. So a question asked from any thread but the one `serve` runs on goes out
+// tagged `"worker": n` (n that thread's number), the Python side answers it on a thread of its own for that worker
+// (tests/rustdiff/engineproxy.py `_worker_ask`), and its answer comes back tagged the same. One reader at a time takes
+// lines from stdin and hands each to the thread it is for (`next_for`): the tick thread while it waits for its own
+// answer, or a worker while the tick thread waits for the pool - so the pipe never needs the tick thread to be free.
+
+/// The thread `serve` answers on: the first to open or call an engine.
+static MAIN: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+static NEXT_WORKER: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+thread_local! {
+    static WORKER: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+/// 0 on the tick thread; elsewhere this thread's worker number, given at its first question.
+fn worker() -> i64 {
+    let here = std::thread::current().id();
+    if MAIN.get().is_none_or(|main| *main == here) {
+        return 0;
+    }
+    WORKER.with(|number| {
+        if number.get() == 0 {
+            number.set(NEXT_WORKER.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1);
+        }
+        number.get()
+    })
+}
+
+/// `message` with this thread's worker tag, where it has one.
+fn tagged(message: Value, number: i64) -> Value {
+    match message {
+        Value::Object(mut map) if number != 0 => {
+            map.insert("worker".into(), Value::from(number));
+            Value::Object(map)
+        }
+        other => other,
+    }
+}
+
+#[derive(Default)]
+struct Mail {
+    reading: bool,
+    closed: bool,
+    boxes: HashMap<i64, std::collections::VecDeque<(Map, String)>>,
+}
+
+static MAIL: std::sync::Mutex<Option<Mail>> = std::sync::Mutex::new(None);
+static MAIL_CHANGED: std::sync::Condvar = std::sync::Condvar::new();
+
+/// One line of stdin read as a message, with its text: None at its end or on a line that is not an object.
+fn read_message() -> Option<(Map, String)> {
     loop {
         let mut line = String::new();
-        let read = std::io::stdin()
-            .lock()
-            .read_line(&mut line)
-            .map_err(|_| "OSError")?;
+        let read = std::io::stdin().lock().read_line(&mut line).ok()?;
         if read == 0 {
-            return Err("OSError");
+            return None;
         }
         let line = line.trim_start_matches('\u{feff}').trim();
         if line.is_empty() {
             continue;
         }
-        let Ok(Value::Object(answer)) = car_machine::compat::loads(line) else {
-            return Err("OSError");
+        return match car_machine::compat::loads(line) {
+            Ok(Value::Object(answer)) => Some((answer, line.to_owned())),
+            _ => None,
         };
-        if answer.contains_key("call") {
-            let (id, reply) = self::line(line).unwrap_or((
+    }
+}
+
+/// The next line for this thread (`number`, 0 the tick thread's), whoever read it from stdin.
+fn next_for(number: i64) -> Py<(Map, String)> {
+    let mut mail = MAIL.lock().map_err(|_| "OSError")?;
+    loop {
+        let held = mail.get_or_insert_with(Mail::default);
+        if let Some(found) = held
+            .boxes
+            .get_mut(&number)
+            .and_then(|queue| queue.pop_front())
+        {
+            return Ok(found);
+        }
+        if held.closed {
+            return Err("OSError");
+        }
+        if held.reading {
+            mail = MAIL_CHANGED.wait(mail).map_err(|_| "OSError")?;
+            continue;
+        }
+        held.reading = true;
+        drop(mail);
+        let read = read_message();
+        mail = MAIL.lock().map_err(|_| "OSError")?;
+        let held = mail.get_or_insert_with(Mail::default);
+        held.reading = false;
+        match read {
+            Some(message) => {
+                let to = match message.0.get("worker") {
+                    Some(Value::Int(tag)) => tag.as_i64().unwrap_or(0),
+                    _ => 0,
+                };
+                held.boxes.entry(to).or_default().push_back(message);
+            }
+            None => held.closed = true,
+        }
+        MAIL_CHANGED.notify_all();
+    }
+}
+
+/// The next line from the Python side for this thread. On the tick thread a request line (`{"id", "call":
+/// "proxy.*"}`) read while an answer is awaited is another engine's call made from inside the answer (test_engine's
+/// 16: a backend that ticks a second engine while the first one's send waits): it is answered here, nested, and the
+/// wait goes on.
+fn read_value() -> Py<Map> {
+    let number = worker();
+    loop {
+        let (answer, line) = next_for(number)?;
+        if number == 0 && answer.contains_key("call") {
+            let (id, reply) = self::line(&line).unwrap_or((
                 Value::Null,
                 crate::rejected("this call is not ported", crate::NOT_PORTED),
             ));
@@ -111,16 +210,17 @@ pub fn ask_with(
     args: Vec<Value>,
     callback: &mut dyn FnMut(&[Value]) -> Py<Value>,
 ) -> Py<Value> {
-    write_line(&object([
-        ("ask", Value::from(name)),
-        ("args", Value::Array(args)),
-    ]))?;
+    let number = worker();
+    write_line(&tagged(
+        object([("ask", Value::from(name)), ("args", Value::Array(args))]),
+        number,
+    ))?;
     loop {
         let answer = read_value()?;
         if let Some(Value::Array(arguments)) = answer.get("callback") {
             let found = catch_unwind(AssertUnwindSafe(|| callback(arguments)))
                 .unwrap_or(Err("RuntimeError"));
-            write_line(&answered(found))?;
+            write_line(&tagged(answered(found), number))?;
             continue;
         }
         if let Some(Value::Str(raised)) = answer.get("raise") {
@@ -573,6 +673,23 @@ impl car_engine::Store for AskStore {
     fn early_check_taken(&self) -> Py<()> {
         store("early_check_taken", Vec::new()).map(|_| ())
     }
+    /// `with store.errand_guard(held=engine.errand_held) as permitted:` (P8/P22's errand, seat coreharness) - entered on
+    /// the Python side, where the store calls `held` inside its transaction: asked back here, car-engine's own
+    /// `errand_held` (an administrator, Observe only as the settings say it, quiet hours); `body` run here, then left.
+    fn errand_guard(
+        &self,
+        held: &mut dyn FnMut() -> Py<bool>,
+        body: &mut dyn FnMut(bool) -> Value,
+    ) -> Py<Value> {
+        let permitted = boolean(ask_with(
+            "store.errand_guard_enter",
+            Vec::new(),
+            &mut |_| held().map(Value::Bool),
+        ))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        store("guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
+    }
     /// `reserve_record(record, now, ledger=plug, quiet_until=...)`: the test's store with the engine's own plug as
     /// its ledger (the plug the test handed the engine, kept on the Python side), its answer as `reserve_detailed`'s.
     fn reserve_record(
@@ -829,6 +946,48 @@ impl Backend for AskBackend {
             Err(raised) => Some(Err(raised)),
         }
     }
+    /// Seat coreharness: the test's backend's send as P12's worker calls it - the reference pools any backend
+    /// (`sender is self.backend`, engine/delivery.py `_pooled`), its bound `send` called on the worker with the worker's
+    /// own store's launch guard. Asked from the worker's thread: the Python side builds that guard of the store this
+    /// worker opened (`worker.open`) for `key`, and the backend enters it.
+    fn worker_send(&self) -> Option<car_engine::seam::WorkerSend> {
+        Some(Arc::new(
+            |thread_id: &str, prompt: &Str, launch_guard: &dyn LaunchGuard| {
+                backend(
+                    "worker_send",
+                    vec![
+                        s(thread_id),
+                        Value::Str(prompt.clone()),
+                        opt_s(launch_guard.key()),
+                    ],
+                )
+            },
+        ))
+    }
+}
+
+/// The store a worker of P12's pool opens of its own (`open_store()`), kept on the Python side by the worker's number
+/// (seat coreharness): its launch guard and `close`, asked from the worker's thread.
+struct AskWorkerStore;
+
+impl car_engine::launches::WorkerStore for AskWorkerStore {
+    fn submission_guard(&self, key: &str, body: &mut dyn FnMut(bool) -> Value) -> Py<Value> {
+        let permitted = boolean(ask("worker.guard_enter", vec![s(key)]))?;
+        let found = catch_unwind(AssertUnwindSafe(|| body(permitted)));
+        ask("worker.guard_exit", Vec::new())?;
+        found.map_err(|_| "RuntimeError")
+    }
+    fn close(&self) -> Py<()> {
+        ask("worker.close", Vec::new()).map(|_| ())
+    }
+}
+
+/// `open_store`, asked of the test's own opener on the worker's thread: a store, or the exception it raised.
+fn opener() -> car_engine::launches::Opener {
+    Arc::new(|| {
+        ask("worker.open", Vec::new())
+            .map(|_| Box::new(AskWorkerStore) as Box<dyn car_engine::launches::WorkerStore>)
+    })
 }
 
 // ------------------------------------------------------------------ the words for this time, the local clock
@@ -1050,7 +1209,8 @@ fn open(request: &Map) -> Engine {
         ),
         connectivity: Some(Box::new(|| ask("connectivity", Vec::new()))),
         home_key,
-        open_store: false,
+        // Seat coreharness: whether the test handed an `open_store` (P12's pool opens only then), kept in step by `sync`.
+        open_store: matches!(request.get("open_store"), Some(Value::Bool(true))),
         once_words: matches!(request.get("once_words"), Some(Value::Bool(true)))
             .then(|| Box::new(AskOnceWords) as Box<dyn OnceWords>),
         draw: Box::new(|| {
@@ -1070,12 +1230,14 @@ fn open(request: &Map) -> Engine {
         }),
         os: Arc::new(PlatformOs),
     };
-    Engine::new(
+    let mut engine = Engine::new(
         Box::new(AskStore),
         Box::new(AskSource),
         Box::new(AskBackend),
         given,
-    )
+    );
+    engine.set_opener(opener());
+    engine
 }
 
 fn sync(engine: &mut Engine, given: &Map) {
@@ -1086,6 +1248,17 @@ fn sync(engine: &mut Engine, given: &Map) {
     }
     if let Some(value) = given.get("retiring") {
         engine.retiring = truthy(value);
+    }
+    if let Some(value) = given.get("open_store") {
+        engine.open_store = truthy(value);
+    }
+    // Seat coreharness: what a test assigns of the engine's adopted policy (`engine.policy_values`, `engine.managed`), as
+    // the reference's attributes it reads every time.
+    if let Some(Value::Object(values)) = given.get("policy_values") {
+        engine.policy_values = values.clone();
+    }
+    if let Some(held) = given.get("managed").and_then(managed) {
+        engine.managed = held;
     }
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
@@ -1177,6 +1350,12 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             .map_or(Value::Null, |(at, windows)| {
                 Value::Array(vec![f(at), Value::Array(windows)])
             }))),
+        // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
+        "chain_categories" => result(
+            engine
+                .chain_categories(&row(args, 0))
+                .map(|found| found.map_or(Value::Null, |kinds| strings(&kinds))),
+        ),
         "limits" => result(Ok(Value::Object(engine.limits()))),
         "capacity_limits" => result(Ok(Value::Object(engine.capacity_limits()))),
         "recovers" => result(Ok(Value::Bool(engine.recovers(&word(args, 0))))),
@@ -1257,6 +1436,7 @@ fn session_of(request: &Map) -> i64 {
 
 /// `proxy.open`, `proxy.call`, `proxy.close`: the reply's value.
 pub fn answer(method: &str, request: &Map) -> Value {
+    MAIN.get_or_init(|| std::thread::current().id());
     let id = session_of(request);
     match method {
         "proxy.open" => match catch_unwind(AssertUnwindSafe(|| open(request))) {
