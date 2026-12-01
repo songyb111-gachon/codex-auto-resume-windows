@@ -69,43 +69,119 @@ class ScriptTests(unittest.TestCase):
 
 
 class MemoryRuleTests(unittest.TestCase):
-    def test_a_flat_hour_is_flat(self):
-        verdict = soak.memory_verdict(samples(60), 3600.0)
-        self.assertTrue(verdict["flat"], verdict)
-        self.assertEqual(verdict["ratio"], 1.0)
+    """The owner's rule (2026-12-01): the Rust run's rise at most v0.6.26's rise on the same script + 1 MiB."""
+
+    MIB = 1 << 20
+
+    def climb(self, rise, base=20 << 20, **counts):
+        return samples(60, private=lambda m: base if m < 31 else base + rise, **counts)
+
+    def judge(self, rust, reference):
+        return soak.parity_verdict(soak.memory_verdict(rust, 3600.0),
+                                   None if reference is None else soak.memory_verdict(reference, 3600.0))
 
     def test_the_windows_of_a_day_are_its_second_and_its_last_hour(self):
         self.assertEqual(soak.windows(24 * 3600.0), (3600.0, 3600.0))
         warmup, width = soak.windows(3600.0)
         self.assertEqual((warmup, width), (300.0, 1100.0))
 
-    def test_noise_inside_the_rule_passes_and_a_leak_fails(self):
-        noisy = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + (m % 3) * (400 << 10)), 3600.0)
-        self.assertTrue(noisy["flat"], noisy)
-        leak = soak.memory_verdict(samples(60, private=lambda m: (20 << 20) + m * (200 << 10)), 3600.0)
-        self.assertFalse(leak["flat"])
-        self.assertIn("private commit rose", leak["why"])
-        self.assertGreater(leak["slope_bytes_per_day"], 0)
+    def test_a_run_alone_is_never_judged_flat(self):
+        alone = soak.memory_verdict(samples(60), 3600.0)
+        self.assertIsNone(alone["flat"])
+        self.assertEqual(alone["rise"], 0)
+        self.assertIn("not judged", alone["why"])
 
-    def test_a_climb_of_exactly_the_rule_passes_and_a_bit_more_fails(self):
-        base = 20 << 20
-        edge = int(base * (1 + soak.MEMORY_PERCENT / 100.0)) + soak.MEMORY_SLACK_BYTES
-        shape = lambda top: samples(60, private=lambda m: base if m < 31 else top)
-        self.assertTrue(soak.memory_verdict(shape(edge), 3600.0)["flat"])
-        self.assertFalse(soak.memory_verdict(shape(edge + 1), 3600.0)["flat"])
+    def test_at_parity_passes_and_a_rise_past_the_reference_plus_a_mib_fails(self):
+        reference = self.climb(3 * self.MIB, base=30 << 20)
+        self.assertTrue(self.judge(self.climb(3 * self.MIB), reference)["flat"])
+        edge = self.judge(self.climb(4 * self.MIB), reference)
+        self.assertTrue(edge["flat"], edge)
+        self.assertEqual(edge["allowed_rise"], 4 * self.MIB)
+        over = self.judge(self.climb(4 * self.MIB + 1), reference)
+        self.assertFalse(over["flat"])
+        self.assertIn("more than its rise + 1 MiB", over["why"])
 
-    def test_handles_and_threads_that_climb_fail_on_their_own(self):
-        handles = soak.memory_verdict(samples(60, handles=lambda m: 200 if m < 31 else 200 + soak.HANDLE_SLACK + 1), 3600.0)
-        threads = soak.memory_verdict(samples(60, threads=lambda m: 8 if m < 31 else 8 + soak.THREAD_SLACK + 1), 3600.0)
+    def test_a_leak_fails_against_a_flat_reference_and_the_reference_s_rise_is_its_own(self):
+        leak = samples(60, private=lambda m: (20 << 20) + m * (200 << 10))
+        self.assertFalse(self.judge(leak, samples(60))["flat"])
+        # the same climb in v0.6.26 makes it parity: the rule judges the difference, not the climb
+        self.assertTrue(self.judge(leak, samples(60, private=lambda m: (30 << 20) + m * (200 << 10)))["flat"])
+
+    def test_a_missing_or_short_reference_is_not_judged_and_never_a_pass(self):
+        for reference in (None, samples(2)):
+            with self.subTest(reference=None if reference is None else len(reference)):
+                verdict = self.judge(samples(60), reference)
+                self.assertIsNone(verdict["flat"])
+                self.assertFalse(verdict["judged"])
+                self.assertIn("not judged", verdict["why"])
+                self.assertFalse(soak.memory_passes(verdict, "rust"))
+
+    def test_handles_and_threads_that_climb_fail_on_their_own_even_at_parity(self):
+        handles = self.judge(samples(60, handles=lambda m: 200 if m < 31 else 200 + soak.HANDLE_SLACK + 1), samples(60))
+        threads = self.judge(samples(60, threads=lambda m: 8 if m < 31 else 8 + soak.THREAD_SLACK + 1), samples(60))
         self.assertFalse(handles["flat"])
         self.assertIn("handles rose", handles["why"])
         self.assertFalse(threads["flat"])
         self.assertIn("threads rose", threads["why"])
 
-    def test_too_few_samples_are_not_flat(self):
-        verdict = soak.memory_verdict(samples(2), 3600.0)
+    def test_too_few_samples_in_the_rust_run_fail(self):
+        verdict = self.judge(samples(2), samples(60))
         self.assertFalse(verdict["flat"])
         self.assertIn("too few samples", verdict["why"])
+
+    def test_the_python_run_is_the_reference_and_is_not_judged(self):
+        verdict = soak.verdict_of([], self.climb(9 * self.MIB), None, 3600.0, [], engine="python")
+        self.assertTrue(verdict["passed"], verdict)
+        self.assertFalse(verdict["memory"]["judged"])
+        self.assertIn("reference run", verdict["memory"]["why"])
+
+    def report(self, rise, engine="rust", hours=1.0):
+        verdict = soak.verdict_of([], self.climb(rise), None, 3600.0, [], engine=engine)
+        return {"engine": engine, "hours": hours, "slot_seconds": 150.0, "samples": self.climb(rise), "verdict": verdict,
+                "started_utc": "x", "child_processes_seen": [], "queue": {"continuations_sent": 0, "deletes": 0}}
+
+    def test_a_finished_report_is_judged_against_the_reference_report_of_the_same_script_only(self):
+        rust = self.report(2 * self.MIB)
+        self.assertFalse(rust["verdict"]["passed"])            # alone: not judged
+        soak.apply_reference(rust, self.report(1 * self.MIB, engine="python"))
+        self.assertTrue(rust["verdict"]["passed"], rust["verdict"]["memory"])
+        self.assertIn("rise 2.00 MiB; v0.6.26's 1.00 MiB", soak.text_report(rust))
+        for other in (self.report(1 * self.MIB, engine="python", hours=2.0), self.report(1 * self.MIB, engine="rust"), None):
+            with self.subTest(other=None if other is None else (other["engine"], other["hours"])):
+                rust = soak.apply_reference(self.report(2 * self.MIB), other)
+                self.assertFalse(rust["verdict"]["passed"])
+                self.assertIsNone(rust["verdict"]["memory"]["flat"])
+                self.assertIn("memory at parity: not judged", soak.text_report(rust))
+        over = soak.apply_reference(self.report(3 * self.MIB), self.report(1 * self.MIB, engine="python"))
+        self.assertFalse(over["verdict"]["passed"])
+
+    def test_paired_starts_the_python_reference_on_the_same_script_in_its_own_world(self):
+        import argparse
+        started = []
+
+        class Fake:
+            def __init__(self, command, **kwargs):
+                started.append((command, kwargs))
+
+        options = argparse.Namespace(hours=24.0, slot_seconds=150.0, sample_seconds=60.0, drain=300.0, reference=None,
+                                     work=None)
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            real = soak.subprocess.Popen
+            soak.subprocess.Popen = Fake
+            try:
+                soak.start_reference(options, Path(folder), "soak-rust-24h-x")
+            finally:
+                soak.subprocess.Popen = real
+            for _, kwargs in started:
+                kwargs["stdout"].close()
+        command, kwargs = started[0]
+        self.assertEqual(command[command.index("--engine") + 1], "python")
+        for flag, value in (("--hours", "24.0"), ("--slot-seconds", "150.0"), ("--drain", "300.0"),
+                            ("--report-name", "soak-rust-24h-x-reference")):
+            self.assertEqual(command[command.index(flag) + 1], value)
+        self.assertNotIn("--paired", command)
+        self.assertNotIn("--probe", command)
+        self.assertEqual(kwargs["creationflags"], NO_WINDOW)
 
 
 class VerdictTests(unittest.TestCase):
@@ -117,36 +193,37 @@ class VerdictTests(unittest.TestCase):
         return out
 
     def test_everything_right_passes(self):
-        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [], reference=samples(60))
         self.assertTrue(verdict["passed"], verdict)
         self.assertEqual(verdict["answers"]["answered"], 2)
 
     def test_a_crash_fails_whatever_else_is_right(self):
-        verdict = soak.verdict_of(self.events(), samples(60), {"at_seconds": 9.0, "exit_code": -1073741819}, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), {"at_seconds": 9.0, "exit_code": -1073741819}, 3600.0, [],
+                                 reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertFalse(verdict["no_crash"])
 
     def test_an_event_without_its_answer_fails_and_is_named(self):
-        verdict = soak.verdict_of(self.events(answered=False), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(answered=False), samples(60), None, 3600.0, [], reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertEqual([entry["kind"] for entry in verdict["answers"]["failed"]], ["usage_limit", "wake"])
 
     def test_an_event_that_failed_its_check_fails_even_with_a_time(self):
         events = self.events()
         events[0].failed = "2 continuations were sent for one failure"
-        verdict = soak.verdict_of(events, samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(events, samples(60), None, 3600.0, [], reference=samples(60))
         self.assertFalse(verdict["passed"])
         self.assertEqual(verdict["answers"]["answered"], 1)
 
     def test_a_duplicate_send_fails(self):
-        self.assertFalse(soak.verdict_of(self.events(), samples(60), None, 3600.0, [0])["passed"])
+        self.assertFalse(soak.verdict_of(self.events(), samples(60), None, 3600.0, [0], reference=samples(60))["passed"])
 
     def test_a_leak_fails(self):
         leak = samples(60, private=lambda m: (20 << 20) + m * (300 << 10))
-        self.assertFalse(soak.verdict_of(self.events(), leak, None, 3600.0, [])["passed"])
+        self.assertFalse(soak.verdict_of(self.events(), leak, None, 3600.0, [], reference=samples(60))["passed"])
 
     def test_the_text_report_says_the_verdict_and_names_the_rule(self):
-        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [])
+        verdict = soak.verdict_of(self.events(), samples(60), None, 3600.0, [], reference=samples(60))
         report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
                   "queue": {"continuations_sent": 3, "deletes": 0}}
         text = soak.text_report(report)

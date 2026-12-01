@@ -41,7 +41,16 @@ Every event is answered by the state file (interruptions, watcher_status), the C
 an event with no answer by its deadline, a second send for one conversation, or a send where none is right fails.
 
 The report (JSON and text) holds counts, kinds, times and numbers, no conversation id, no text and no path of a person.
-Verdict: no crash, memory flat (`memory_rule`), every event answered. The processes it started are ended by pid.
+Verdict: no crash, memory at parity (`parity_verdict`), every event answered. The processes it started are ended by pid.
+
+The memory rule (the owner, DECISIONS.md "Two owner answers (2026-12-01 ~19:35)"): PARITY with v0.6.26. On the same script,
+the Rust watcher's private-commit rise - the last window's median against the reference window's - is at most the v0.6.26
+watcher's rise plus 1 MiB (PARITY_SLACK_BYTES); handles and threads keep their limits (+25, +8 at the maxima). The
+v0.6.26 run is made beside the Rust one by `--paired` (its own world, the same script, `<report>-reference.json`), or an
+earlier one is named by `--reference-report`. A Rust run with neither is "not judged", never passed. A `--engine python`
+run is the reference: its memory is reported, not judged.
+
+    python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
 
 `--probe` (seat soakmem): the watcher is given CAR_SOAK_PROBE, naming `<report>-probe.jsonl` beside the report. A core built
 with car-host's feature `soak-probe` (`cargo build --release --locked -p car-host --features soak-probe --target-dir
@@ -164,44 +173,75 @@ def windows(total_seconds: float) -> tuple:
     return warmup, width
 
 
-# The rule, and where its number comes from (rust/GROUNDWORK.md "Soak"): the last window's median private commit is at most
-# the reference window's median times (1 + MEMORY_PERCENT / 100) plus MEMORY_SLACK_BYTES; the handle and thread counts'
-# maxima in the last window at most the reference window's plus HANDLE_SLACK / THREAD_SLACK.
-MEMORY_PERCENT = 10.0
-MEMORY_SLACK_BYTES = 1 << 20
+# The rule (rust/GROUNDWORK.md "Seat soakmem"; the owner's answer of 2026-12-01): the Rust watcher's rise of median private
+# commit from the reference window to the last is at most the v0.6.26 watcher's rise on the same script plus
+# PARITY_SLACK_BYTES; the handle and thread counts' maxima in the last window at most the reference window's plus
+# HANDLE_SLACK / THREAD_SLACK. (The first rule, +10 % and +1 MiB against the run's own second hour, was retired by the
+# owner: the soak's world grows without end, and v0.6.26 rises the same way.)
+PARITY_SLACK_BYTES = 1 << 20
 HANDLE_SLACK = 25
 THREAD_SLACK = 8
 
 
 def memory_verdict(samples: list, total_seconds: float) -> dict:
-    """Is the memory flat? `samples`: dicts with t (seconds since the start), private, handles, threads."""
+    """One run's memory: the windows' medians, the rise between them, and the handle and thread limits (`counts_ok`).
+    `samples`: dicts with t (seconds since the start), private, handles, threads. Whether the rise is allowed is
+    `parity_verdict`'s, against the v0.6.26 run's."""
     warmup, width = windows(total_seconds)
     first = [s for s in samples if warmup <= s["t"] <= warmup + width]
     last = [s for s in samples if total_seconds - width <= s["t"] <= total_seconds + 1]
     verdict = {"rule": ("median private commit over [%.0f s, %.0f s] (the reference window) against [%.0f s, %.0f s] (the "
-                        "last): at most +%.0f%% and +%d bytes; handles +%d and threads +%d at the maxima"
-                        % (warmup, warmup + width, total_seconds - width, total_seconds, MEMORY_PERCENT,
-                           MEMORY_SLACK_BYTES, HANDLE_SLACK, THREAD_SLACK)),
+                        "last): the rise at most the v0.6.26 run's rise + %d bytes; handles +%d and threads +%d at the maxima"
+                        % (warmup, warmup + width, total_seconds - width, total_seconds, PARITY_SLACK_BYTES,
+                           HANDLE_SLACK, THREAD_SLACK)),
                "reference_samples": len(first), "last_samples": len(last)}
     if len(first) < 3 or len(last) < 3:
-        verdict.update(flat=False, why="too few samples in a window (%d, %d)" % (len(first), len(last)))
+        verdict.update(enough=False, counts_ok=False, flat=False,
+                       why="too few samples in a window (%d, %d)" % (len(first), len(last)))
         return verdict
     a, b = median([s["private"] for s in first]), median([s["private"] for s in last])
     handles = (max(s["handles"] for s in first), max(s["handles"] for s in last))
     threads = (max(s["threads"] for s in first), max(s["threads"] for s in last))
-    verdict.update(reference_median_private=a, last_median_private=b, ratio=round(b / a, 4) if a else None,
+    verdict.update(enough=True, rise=b - a,
+                   reference_median_private=a, last_median_private=b, ratio=round(b / a, 4) if a else None,
                    reference_max_handles=handles[0], last_max_handles=handles[1],
                    reference_max_threads=threads[0], last_max_threads=threads[1],
                    slope_bytes_per_day=slope(samples, warmup))
     reasons = []
-    if b > a * (1 + MEMORY_PERCENT / 100.0) + MEMORY_SLACK_BYTES:
-        reasons.append("private commit rose from %.1f to %.1f MiB" % (a / 1048576, b / 1048576))
     if handles[1] > handles[0] + HANDLE_SLACK:
         reasons.append("handles rose from %d to %d" % handles)
     if threads[1] > threads[0] + THREAD_SLACK:
         reasons.append("threads rose from %d to %d" % threads)
-    verdict.update(flat=not reasons, why="; ".join(reasons) or "flat")
+    # `flat` stays None until parity_verdict has the reference's rise: a run alone is never judged flat.
+    verdict.update(counts_ok=not reasons, counts_why="; ".join(reasons), flat=None,
+                   why="not judged: no v0.6.26 run to compare with")
     return verdict
+
+
+def parity_verdict(memory: dict, reference) -> dict:
+    """The owner's rule: `memory` (a Rust run's memory_verdict) against `reference` (the v0.6.26 run's on the same script,
+    or None). Adds parity (judged, rises, the allowed rise) and sets flat and why: True only at parity with the counts
+    in their limits; None ("not judged") where there is no usable reference; False otherwise."""
+    out = dict(memory)
+    if not memory.get("enough"):
+        out.update(flat=False, judged=True)
+        return out
+    if reference is None or not reference.get("enough"):
+        why = "no v0.6.26 run" if reference is None else "the v0.6.26 run has %s" % reference.get("why")
+        out.update(flat=None, judged=False, why="not judged: %s to compare with" % why)
+        return out
+    allowed = reference["rise"] + PARITY_SLACK_BYTES
+    reasons = []
+    if memory["rise"] > allowed:
+        reasons.append("private commit rose %.2f MiB (%.1f -> %.1f), v0.6.26 %.2f MiB on the same script: more than its rise "
+                       "+ 1 MiB" % (memory["rise"] / 1048576, memory["reference_median_private"] / 1048576,
+                                    memory["last_median_private"] / 1048576, reference["rise"] / 1048576))
+    if not memory["counts_ok"]:
+        reasons.append(memory["counts_why"])
+    out.update(judged=True, flat=not reasons, reference_rise=reference["rise"], allowed_rise=allowed,
+               why="; ".join(reasons) or "at parity: rose %.2f MiB, v0.6.26 %.2f MiB" % (
+                   memory["rise"] / 1048576, reference["rise"] / 1048576))
+    return out
 
 
 def slope(samples: list, after: float):
@@ -215,14 +255,58 @@ def slope(samples: list, after: float):
     return round(sum((t - mean_t) * (p - mean_p) for t, p in points) / spread * 86400.0) if spread else None
 
 
-def verdict_of(events: list, samples: list, crash, total_seconds: float, duplicates: list) -> dict:
-    memory = memory_verdict(samples, total_seconds)
+def verdict_of(events: list, samples: list, crash, total_seconds: float, duplicates: list, reference=None,
+               engine: str = "rust") -> dict:
+    """The run's verdict. `reference`: the v0.6.26 run's samples on the same script, or None. A Rust run passes only with
+    its memory at parity (`parity_verdict`); a `python` run is the reference itself: its memory is reported, not judged."""
     unanswered = [event for event in events if event.answered_at is None or event.failed is not None]
     answered = {"events": len(events), "answered": len(events) - len(unanswered),
                 "failed": [{"index": e.index, "kind": e.kind, "why": e.failed or "no answer"} for e in unanswered],
                 "duplicate_sends": duplicates}
-    passed = crash is None and memory["flat"] and not unanswered and not duplicates
+    memory = judge_memory(samples, total_seconds, reference, engine)
+    passed = crash is None and memory_passes(memory, engine) and not unanswered and not duplicates
     return {"passed": passed, "no_crash": crash is None, "crash": crash, "memory": memory, "answers": answered}
+
+
+def judge_memory(samples: list, total_seconds: float, reference, engine: str) -> dict:
+    memory = memory_verdict(samples, total_seconds)
+    if engine == "python":
+        memory.update(judged=False, why="the v0.6.26 reference run: its rise is what a Rust run is judged against")
+        return memory
+    return parity_verdict(memory, None if reference is None else memory_verdict(reference, total_seconds))
+
+
+def memory_passes(memory: dict, engine: str) -> bool:
+    """A Rust run's memory passes only when judged at parity (flat is True, never None); the reference run's counts only."""
+    if engine == "python":
+        return bool(memory.get("counts_ok"))
+    return memory.get("flat") is True
+
+
+def apply_reference(report: dict, reference_report) -> dict:
+    """Judges a finished Rust report's memory against the v0.6.26 report of the same script (or None: not judged), and
+    the verdict's pass again. The reference's script must be this run's: the same hours and slot."""
+    verdict, engine = report["verdict"], report["engine"]
+    reference = None
+    if reference_report is not None:
+        if (reference_report.get("engine") != "python" or reference_report.get("hours") != report["hours"]
+                or reference_report.get("slot_seconds") != report["slot_seconds"]):
+            reference_report = None
+        else:
+            reference = reference_report.get("samples") or []
+    total = report["hours"] * 3600.0
+    memory = judge_memory(report["samples"], total, reference, engine)
+    if reference_report is None and engine != "python":
+        memory["why"] = "not judged: no v0.6.26 run of the same script to compare with"
+    verdict["memory"] = memory
+    answers = verdict["answers"]
+    verdict["passed"] = (verdict["no_crash"] and memory_passes(memory, engine) and not answers["failed"]
+                         and not answers["duplicate_sends"])
+    report["reference_run"] = None if reference_report is None else {
+        "engine": "python", "started_utc": reference_report.get("started_utc"),
+        "verdict_passed": reference_report.get("verdict", {}).get("passed"),
+        "events_answered": reference_report.get("verdict", {}).get("answers", {}).get("answered")}
+    return report
 
 
 # ---------------------------------------------------------------------------------- Win32, on a process of ours
@@ -1013,7 +1097,7 @@ class Soak:
                 event.failed = "never fired (the run ended first)"
         # the memory rule is judged over the run's own length
         total = max(self.total, self.samples[-1]["t"] if self.samples else self.total)
-        verdict = verdict_of(self.events, self.samples, self.crash, self.total, duplicates)
+        verdict = verdict_of(self.events, self.samples, self.crash, self.total, duplicates, engine=self.options.engine)
         verdict["stopped_by_event"] = getattr(self, "stop_code", None) == 0
         verdict["left_running"] = [{"name": name, "pid": pid} for name, pid in left]
         children = sorted({name for s in self.samples for name in s["children"]})
@@ -1083,8 +1167,11 @@ def text_report(report: dict) -> str:
     samples = report["samples"]
     lines = ["soak: %s watcher, %.2f h, %s" % (report["engine"], report["hours"], "PASSED" if verdict["passed"] else "FAILED"),
              "no crash: %s%s" % (verdict["no_crash"], "" if verdict["crash"] is None else " (%s)" % verdict["crash"]),
-             "memory flat: %s (%s)" % (memory["flat"], memory["why"]),
+             "memory at parity: %s (%s)" % ("not judged" if memory["flat"] is None else memory["flat"], memory["why"]),
              "  rule: %s" % memory["rule"]]
+    if memory.get("reference_rise") is not None:
+        lines.append("  rise %.2f MiB; v0.6.26's %.2f MiB on the same script; allowed %.2f MiB" % (
+            memory["rise"] / 1048576, memory["reference_rise"] / 1048576, memory["allowed_rise"] / 1048576))
     if "reference_median_private" in memory:
         lines.append("  private commit medians: %.1f MiB then %.1f MiB (ratio %s); handles max %s then %s; threads max %s then %s; "
                      "slope %s bytes/day (reported)" % (
@@ -1144,6 +1231,12 @@ def main(argv=None) -> int:
     parser.add_argument("--probe", action="store_true",
                         help="give the watcher CAR_SOAK_PROBE (<report>-probe.jsonl): a core built with the feature soak-probe "
                              "writes its memory numbers there every 30 s")
+    parser.add_argument("--paired", action="store_true",
+                        help="run the v0.6.26 Python watcher beside this Rust one on the same script (its own world, "
+                             "<report>-reference.json) and judge the memory against its rise")
+    parser.add_argument("--reference-report", default=None,
+                        help="judge the memory against this earlier --engine python report (the same hours and slot)")
+    parser.add_argument("--report-name", default=None, help=argparse.SUPPRESS)
     parser.add_argument("--fault", choices=("crash", "queue-fails"), default=None,
                         help="prove the verdict catches a fault: crash (the watcher is killed at 40 s) or queue-fails (every "
                              "continuation is refused by Codex's queue)")
@@ -1155,7 +1248,11 @@ def main(argv=None) -> int:
     except ValueError:
         pass
     report_dir.mkdir(parents=True, exist_ok=True)
-    name = "soak-%s-%sh-%s" % (options.engine, ("%g" % options.hours).replace(".", "_"), time.strftime("%Y%m%d-%H%M%S"))
+    if (options.paired or options.reference_report) and options.engine == "python":
+        raise SystemExit("--paired and --reference-report judge a Rust run; the python run is the reference")
+    name = options.report_name or "soak-%s-%sh-%s" % (options.engine, ("%g" % options.hours).replace(".", "_"),
+                                                      time.strftime("%Y%m%d-%H%M%S"))
+    pair = start_reference(options, report_dir, name) if options.paired else None
     options.probe_file = report_dir / (name + "-probe.jsonl") if options.probe else None
     soak = Soak(options)
     ended = []
@@ -1168,16 +1265,53 @@ def main(argv=None) -> int:
         report = soak.run()
     except KeyboardInterrupt:
         print("interrupted: the processes it started were ended by pid", flush=True)
+        if pair is not None and pair.poll() is None:
+            pair.terminate()
         return 130
     finally:
         base = getattr(soak, "base", None)
         if base is not None and not options.keep:
             shutil.rmtree(base, ignore_errors=True)
+    if options.engine != "python":
+        reference_file = (Path(options.reference_report) if options.reference_report
+                          else report_dir / (name + "-reference.json") if pair is not None else None)
+        if pair is not None:
+            try:
+                pair.wait(timeout=options.drain + 900)
+            except subprocess.TimeoutExpired:
+                pair.terminate()
+        apply_reference(report, load_report(reference_file))
     (report_dir / (name + ".json")).write_text(json.dumps(report, indent=1), encoding="utf-8")
     text = text_report(report)
     (report_dir / (name + ".txt")).write_text(text, encoding="utf-8")
     print(text, flush=True)
     return 0 if report["verdict"]["passed"] else 1
+
+
+def start_reference(options, report_dir: Path, name: str) -> subprocess.Popen:
+    """--paired: the v0.6.26 Python watcher's soak on the same script, beside this one, in a world of its own (its own
+    scratch tree, driver, stand-in Codex and profile: nothing is shared); its report is `<name>-reference.json`."""
+    command = [sys.executable, "-X", "utf8", str(Path(__file__).resolve()), "--engine", "python",
+               "--hours", repr(options.hours), "--slot-seconds", repr(options.slot_seconds),
+               "--sample-seconds", repr(options.sample_seconds), "--drain", repr(options.drain),
+               "--report-dir", str(report_dir), "--report-name", name + "-reference"]
+    if options.reference:
+        command += ["--reference", options.reference]
+    if options.work:
+        command += ["--work", options.work]
+    log = open(report_dir / (name + "-reference.log"), "w", encoding="utf-8")
+    return subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                            creationflags=NO_WINDOW)
+
+
+def load_report(path):
+    if path is None:
+        return None
+    try:
+        found = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return found if isinstance(found, dict) else None
 
 
 if __name__ == "__main__":
