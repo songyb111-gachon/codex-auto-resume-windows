@@ -76,6 +76,16 @@
       "sha256": "f1fc4601de0a8638ed34ffa5fcd2c8128296a7545e447b5e6e76c2ab74630476",
       "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust"
     },
+    "tests/test_add_remove.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "93809d8b3f66f5a854828380edae2d181b338604767609f126ed5193c8fcb23f",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core WiringTests' two read-backs of the Apps entry from the test's FakeWinreg after the engine's uninstall (its exit code still checked) are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_add_remove.rs: car-bin's uninstall --keep-state in process over a private registry, the entry written by car-platform's register: it is removed and said; with CODEX_AUTO_RESUME_KEEP_ENTRY it is left for the installer and not said, and asked nothing it is removed"
+    },
     "tests/test_bridge_encoding.py": {
       "class": "W-d",
       "decision": "rust twins",
@@ -178,7 +188,7 @@
       "decision": "rust twins",
       "commits": [
         "23aacba3b",
-        "000000000"
+        "1e99f97f8"
       ],
       "sha256": "6dab488976cca6b961d2850dcfdae5f997ae68a1c44593a7de5bbc22647201de",
       "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\bin and the words it is given are `desktop-shortcut make|remove` (S6.2a, 23aacba3b); on the Rust core EngineTests' check of an uninstall past a shortcut it cannot read (pwsh.run patched to answer 1) is skipped (W-d), the check before it running on both",
