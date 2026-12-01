@@ -9896,7 +9896,27 @@ errand guard refused; the backend's worker send None (test_launch_pool); managed
 
 ### Final runs, gates, re-run command
 
-FINAL-RUNS-PLACEHOLDER
+Release builds of both workspaces at `eddd5e1d2`'s sources, run here file by file (the rediff commands' own runs):
+
+* `rediff_coreharness.py --reference v0.6.26`: Python lane 7 OK; Rust core 159 tests, 2 F - test_checkup's
+  BoundTests newest-200 (80 of 200 in the budget) and test_neutral_plug_4, which fails only through it - while this seat's
+  advanced release build ran beside it; test_plug_points 120 tests, only the ten amendment-list ids failing.
+* test_checkup's budget, paired runs of that one test (alternating lanes, nothing of this seat's beside them): loaded -
+  Python lane 1 of 3 failing (120 of 200), Rust core 3 of 3 (185, 115, 196); quieter, timed without a profiler - every run
+  200 of 200, Python 9.18 / 9.16 / 7.05 / 5.47 s against Rust 9.53 / 7.33 / 5.54 / 6.05 s. Under cProfile both lanes
+  check 129-200 in the same 10 s. The test is load-dependent on both lanes; the proxy no longer adds to its window.
+* `rediff_corefix.py --reference v0.6.26`: Python lane 12 OK (test_rust_stub_machine); Rust core 357 tests, 1 F -
+  test_neutral_plug_3 (test_outcomes T23CancelContentionTests, whose write lock is held for seconds, differed between
+  the NULL and the deferring run under load); alone afterwards: OK (384 s). None of corefix's 22 files regressed.
+* GUI (gui_lock, debug car-harness through CODEX_AR_HARNESS_EXE): test_host_row_menu 26 OK, test_host_popup_access 20 OK.
+* Also on this branch (debug car-harness, before the release build): test_plug_points_2, test_plug_records,
+  test_postpone_and_tiers, test_schema_v4, test_power, test_single_rules fail as corefix listed them (the same ids), and
+  test_engine, test_recovery, test_outcomes, test_eligibility, test_queue_for_open, test_record_channel,
+  test_conversation_message, test_rescan_usage, test_compaction_core pass.
+
+Gates: rust and advanced/rust - fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny
+--locked check: rc=0; check_groundwork OK (17 standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:):
+every program the same with and without the advanced tree, profile-path scan clean, rc=0. privacy_scan clean on every added file.
 
 `python -X utf8 tests/rustdiff/rediff_coreharness.py --reference v0.6.26`: the reference files the forwards stand in for,
 changed since the tag; test_rust_proxy_harness on the Python lane; the windowless files this seat made pass on the Rust
