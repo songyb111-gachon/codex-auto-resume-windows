@@ -13346,3 +13346,105 @@ python (standard lane, car_core.dll and the hook exe built) test_no_console_wind
 rediff_spawnfix.py --reference v0.6.26: followed files changed: none; run.py on the bundled 3.14.10, 14 -k patterns (the 13
 of seat spawnfix and diffs_spawnfix2): Ran 99 OK; platform start, launcher table (with relay_handles), car-codex, car-adv,
 hook relay: pass; exit 0. None of these runs puts the Python tests on the Rust core or the shim (no CODEX_AR_CORE).
+
+## Integration 15, part 1: the finished branches (branch `car-v0627-int15`, from Integration 14 `7a82dc2e9`, 2026-11-30)
+
+Six branches merged with `git merge --no-ff`, both sides of every conflict kept, each branch's own re-diff run before the
+next merge; then three fixes the merges made necessary, the named items g (a)-(e) and h, and the coordinator's two CI items
+(i) and (j) from Integration 14's run on wip/rust-v0627. One commit per step. Nothing pushed; car-v0627-rust untouched.
+
+| Commit | Step | What came in or changed |
+|---|---|---|
+| `f7ed4fcff` | a: car-v0627-stdfix `302c26fd5` | REVIEW-std F1-F3, N2, N3, TipPlan.Anchor; ABI tables 15 actions; car-adv's `mod alpha_gen;` stays out (car-machine's table) |
+| `521d6eb73` | b: car-v0627-page `e4bb481b4` | the page's files; sendnow.rs `wake` asks car-adv `asked` (page) first, then proxy4b's installed `WAKE`, then the event; table.py keeps page's two forwarded rows and HEAD's `courier` DATA row; ledger.py both GREEN / NO_CODE / RUN_WAITS sets, HEAD's lane-path comment |
+| `85cc51f7f` | b (fix) | ledger GREEN drops page's row for test_advanced_python_card_reads (RETIRED_D8, the file is deleted): test_rustdiff_advproxy_retired failed, passes |
+| `8ac3cd209` | b (fix) | ledger `lane_environment` keeps a scratch CODEX_HOME its caller gave (not there, inside the temp tree, outside the caller's .codex): proxy4a2's `<profile>\.codex` is %USERPROFILE%\.codex to advserve's `ops_proxy4b2::admit` and `proxy4b2_worlds.scratch`, so page_steer's advanced-steer raised ConfigError and the bridge said "unknown command"; LaneEnvironmentTests gains the case |
+| `5a9c775f2` | c: car-v0627-instfix `7013a9d28` (with migundo `a227bb65c`) | B1, B2, S1, S2, H1, notes 1-3, Undo's state conversion |
+| `72e833bc4` | d: car-v0627-adv2fix `a87bb1924` | REVIEW-adv2 P1, the raising pairing code and token |
+| `3589619f6` | e: car-v0627-updown `9663f26cb` | test_rust_updown, rediff_updown |
+| `a02787f0c` | f: car-v0627-gate2twin `1d66d523e` | tag_amendments.json and its judge, the Rust twins, check_rebuild's advanced rebuild from nothing |
+| `5e7160c4e` | c (fix, found at g) | install.ps1's migundo functions are Save-/Restore-AdvancedSettings and a comment drops `edition_entered`: the edition audit's (c) found install/install.ps1 spelling AdvancedState and edition_entered (AuditTests.test_the_clean_archives_pass failed, passes); InstallerShapeTests' set follows |
+| `546c8ec00` | g (a) | rust_release LINK_BINARIES / LINK: app\bin\codex-auto-resume-link.exe from the standard workspace in both archives, in BINARIES (the audit's (d)) and RUST_BUILT |
+| `6c4af977a` | g (b) | rust_release.PROOF_REGISTRY and refuse_proof_builds over every RUST_BUILT entry of the stage |
+| `b9480efea` | g (c) | NOT DONE: the reason beside PROOF_CORE in rust_legacy_bootstraps.py (below) |
+| `56c0347b8` | g (d) | release.yml's archive check names the Rust payload (core, setup, car_core.dll, host, link, pythonw.exe, setup-handover.json; MW's helper in the advanced one) |
+| `a40d29192` | g (e) | `--check-budget` weighs the app from the archives (archive_app_weight: payload/app but app/bin, the MCP launcher and the host) and counts the link program with car-legacy |
+| `886297b70` | h | collect_window holds payload/app/mcp/codex-auto-resume-mcp.exe to subsystem 3, collect_binaries the link program to 2 (car-v0627-reprofix does not touch rust_release.py) |
+| `0076dcd6a` | i | tests/rustdiff/advproxy/pipe.py:156 and proxy4b2_measure.py:240 name the package by `__spec__.parent` (the only two `__package__` in tests/rustdiff) |
+| `0f1750680` | e (fix, found at the end) | test_rust_updown's put-back of the stub waits up to 15 s for Windows to let go of the core that just ran (below) |
+| `710599294` | j | FEATURE_MATRIX(.ko).md: the Python picker's row says it is retired (no level, no cited test, the same meaning in both, no version in Korean); ko_branch.json reviewed |
+
+### Each merge's own checks (before the next merge)
+
+* a: `rediff_stdfix.py`: the five diffs, contract 12, host guard, watcher api, refused start, launcher table: all pass.
+* b: `rediff_advproxy.py --build`: GREEN 101 of 103 - python_card_reads (deleted by D8: the fix above) and courier_mail_time
+  (`test_a_banner_that_never_ends_is_cut_at_the_time_in_all`, under the PC's load; alone GREEN). rediff_page.py on page_steer,
+  page_options and page_resets (the seam-conflicted files): steer NOT GREEN, GREEN after `8ac3cd209`; options 17 and resets 5
+  GREEN.
+* c: `rediff_instfix.py` (its first run had 9 skips: the advanced release build was missing; built, then) Ran 22 OK, no skip;
+  `rediff_migundo.py --no-build` Ran 1 + 32 OK, no skip.
+* d: `rediff_adv2fix.py` Ran 7 OK. e: `rediff_updown.py` Ran 5 OK. f: test_tag_amendments Ran 20 OK on this tree (no merge
+  above changed a listed tag test file, so no entry was recomputed); `rediff_tagtests.py` OK once the MCP launcher was rebuilt
+  with gate2twin's build.rs (its first run read the old launcher: 3 FileVersionInfo reds).
+
+### g (c): why (c) stays on the stub core
+
+The real core's exit codes for v0.6.26's lines overlap car-legacy's refusal (2) and a missing core (1), so they cannot say
+a line got through, which is all (c) proves (the stub's 3); (c)'s home is no installation, so the real `setup` answers "not
+installed" first, and making one per line and tag is rust_stage for every line of every published tag; and the release run
+would build the proof-registry core beside the archives it publishes - the build `refuse_proof_builds` now stops.
+ProofCoreTests and test_rust_updown hold the real setup under the bootstraps' lines.
+
+### Failing before, passing after (each named item and fix: the mutation checks)
+
+Each rule broken alone (the old file back, or the new code left out), its test red, then the change and green:
+python_card_reads row back -> test_rustdiff_advproxy_retired FAIL; the lane CODEX_HOME rule left out -> page_steer NOT GREEN
+(setUpClass and 5 tests); install.ps1's old names -> AuditTests clean archives FAIL; no LINK -> the link test ERROR; no
+refuse_proof_builds -> the proof test ERROR; release.yml without the payload -> the archive-check test FAIL (7 entries); the
+tree-weighed app -> the new budget test FAIL; no subsystem checks -> both subtests FAIL; `__package__` back ->
+RemovedApiTests FAIL; the old matrix row -> CitationTests FAIL (both files). Ten, each caught.
+
+### Checks at the end of part 1 (`scratchpad/car-v0627-int15/full.sh`, detached, one at a time)
+
+```
+## rust            fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, cargo deny: rc=0
+## advanced/rust   fmt --check, clippy, test --locked --no-fail-fast, cargo deny: rc=0
+python -X utf8 rust/tools/check_groundwork.py         rc=0
+check_rebuild.sh HEAD (CAR_REBUILD_DIR on D:)        rc=0, every program the same, profile-path scan none
+rediff_stdfix / instfix / migundo / adv2fix / tagtests --cargo   all pass (instfix 22, migundo 1 + 32, adv2fix 7; no skip)
+rediff_updown                                          1 ERROR (below)
+standard lane  test_tag_amendments test_rust_install test_review9_install test_rust_install_undo_state test_rust_instfix
+               test_rust_updown                       Ran 68 OK
+advanced lane  the same six                           Ran 68, 1 ERROR (below)
+gui_lock.sh, one module at a time: test_host_shell 10, test_host_contract 12, test_guiscan 12, test_surface_ledger 7,
+               test_no_console_windows 26             all OK
+rediff_advproxy.py --build                             GREEN 102 of 102
+rediff_page.py --build (every page file, one at a time under the GUI lock)   GREEN 46 of 46 (the page's 47
+               less python_card_reads, deleted by D8; page_standard still waits)
+test_feature_matrix + test_korean, both lanes          Ran 40 OK each (1 skip each, the test that needs CI's branch name)
+```
+
+### Found and left
+
+* **test_rust_updown's put-back of the stub** (the module's `rust()`: `stub.replace(program)` after the real core ran):
+  `PermissionError [WinError 5]` on `watch-rust\app\bin\codex-auto-resume.exe`, once in rediff_updown (the advanced round
+  trip) and once in the advanced lane (the schema-3 round trip), each right after the Rust host was ended by the core's
+  `stop`; then alone under quiet.sh: advanced twice OK, standard once with the same error in the advanced round trip
+  (3 of 8 module runs in all). A probe listing every process of the test's images every 0.3 s saw no other process of
+  codex-auto-resume.exe than the `stop` itself. `0f1750680`: the put-back waits up to 15 s while Windows still holds
+  the core that just ran (a longer hold raises as before); after it, both lanes Ran 5 OK under quiet.sh.
+* courier_mail_time is timing-bound under load (one NOT GREEN while other seats built; alone GREEN; the full run GREEN).
+* The real archives' `--check-budget` was not run in part 1 (no rust_release --build --setup): the link program now counts
+  with car-legacy in standard_binaries_mib (8.3; 8.244 at Integration 11). Seat corefix holds BudgetTests.
+
+### For part 2
+
+* ledger.lane_environment's CODEX_HOME rule is what lets rediff_page's scratch home through advserve's guards; a proxy5*
+  branch that edits lane_environment or `admit` keeps it.
+* sendnow.rs `wake`: page's `asked` first, then `WAKE`; a branch that adds a third seam keeps the order (the test's patch is
+  called once either way).
+* tests/tag_amendments.json was not recomputed: ui4's three `recompute` entries wait for the integration that merges
+  car-v0627-ui3.
+* rust_release.LINK_BINARIES, PROOF_REGISTRY and archive_app_weight are new names the edition audit and the release run read.
+* Re-diff commands (each `--reference v0.6.26`): rediff_stdfix, rediff_page, rediff_instfix, rediff_migundo, rediff_adv2fix,
+  rediff_updown, rediff_tagtests, and rediff_advproxy for the ledger.

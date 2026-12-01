@@ -608,7 +608,9 @@ class BudgetTests(unittest.TestCase):
     def test_the_binaries_stay_inside_their_budget_where_they_are_built(self):
         wanted = {edition: [rust_release.built(edition) / name for name in rust_release.edition_binaries(edition)]
                   for edition in ("standard", "advanced")}
-        legacy_files = [rust_release.built("standard") / name for name in rust_release.LEGACY_BINARIES]
+        # car-legacy and the link program: the standard workspace's in both archives, as --check-budget counts them.
+        legacy_files = [rust_release.built("standard") / name
+                        for name in tuple(rust_release.LEGACY_BINARIES) + tuple(rust_release.LINK_BINARIES)]
         missing = [str(path) for path in wanted["standard"] + wanted["advanced"] + legacy_files if not path.is_file()]
         if missing:
             self.skipTest("the Rust workspaces are not built here (%s)" % missing[0])
