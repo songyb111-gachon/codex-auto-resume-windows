@@ -668,13 +668,19 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
         let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
         let words = catalogs.words(Some(locale)).expect("utf-8");
         for (key, wanted) in TRIED_KEYS {
-            let said = own.get(key).unwrap_or_else(|| panic!("{locale} has no {key}"));
+            let said = own
+                .get(key)
+                .unwrap_or_else(|| panic!("{locale} has no {key}"));
             let mut found = car_words::l10n::placeholders(said);
             found.sort();
             found.dedup();
             let found: Vec<String> = found.iter().map(|name| format!("{{{name}}}")).collect();
             assert_eq!(found, wanted.to_vec(), "{locale} {key}");
-            assert_eq!(words.get(key), Some(said), "{locale}: advanced-words hands {key}");
+            assert_eq!(
+                words.get(key),
+                Some(said),
+                "{locale}: advanced-words hands {key}"
+            );
             if *locale != "en" {
                 assert_ne!(said, &english[key], "{locale} {key} is English");
             }
