@@ -339,6 +339,7 @@ fn main() {
             auto_check: None,
         }
     };
+    let advanced_dir = std::path::PathBuf::from(&paths.advanced_dir);
     let shared: Arc<Shared> = Shared::new(paths, options);
     let core = get(&scenario, "core").clone();
     let enabled = get(&scenario, "enabled").clone();
@@ -555,6 +556,22 @@ fn main() {
                 Ok(Value::Object(map))
             }
             "run" => Ok(Value::Null),
+            // Seat GF4 (#70's Goal try): `goaltries.json` as the home holds it (null: no file, or not JSON), and a file
+            // or a folder planted where it goes - both sides do the same, so the homes stay alike.
+            "tries" => Ok(std::fs::read_to_string(advanced_dir.join("goaltries.json"))
+                .ok()
+                .and_then(|written| car_machine::json::from_str(&written).ok())
+                .unwrap_or(Value::Null)),
+            "tries_plant" => {
+                let target = advanced_dir.join("goaltries.json");
+                let _ = std::fs::create_dir_all(&advanced_dir);
+                match arg(0).as_text() {
+                    Some("dir") => std::fs::create_dir(&target).map_err(|_| "OSError".to_owned()),
+                    _ => std::fs::write(&target, arg(1).as_text().unwrap_or_default())
+                        .map_err(|_| "OSError".to_owned()),
+                }
+                .map(|()| Value::Null)
+            }
             "choose" => {
                 let generation = runtime
                     .state

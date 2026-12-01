@@ -13,7 +13,8 @@ use car_adv::codex::lineage::Child;
 use car_adv::codex::session::{Channel, SessionError};
 use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
-use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_passed};
+use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_passed, m2b_word};
+use car_adv::engine::goaltry::GoalTries;
 use car_adv::engine::headless::{Follows, RunWorld, TurnsReader, Unreadable};
 use car_adv::engine::opentarget::OpenWorld;
 use car_adv::engine::steer::SteerWorld;
@@ -467,6 +468,77 @@ impl World {
 
     /// goal_continuation's world: the scenario's session and goals, M2b from its measurements, its clock.
     pub fn goal_world(&self) -> GoalWorld {
+        self.goal_world_in(None)
+    }
+
+    /// goal_continuation's world made in `paths` (seat GF4, #70's Goal try): the plain world of v0.6.26 - no seam for the
+    /// try, so every call is the reference's - unless the scenario's seams hold `try` (an object): then M2b is the
+    /// route's word over the scenario's measurements (`try.auto` {m2b: pass|fail|unknown}: the automatic check's result),
+    /// `try.held` says whether the app holds each conversation ({thread: bool | null}, or one bool for every thread),
+    /// `try.engine` is the Codex in force (default the view's "0.155.0"; null: cannot be told) and the tries are the
+    /// installation's own file in the scenario's home. The three are read at each call, so a step that replaces the seam
+    /// moves them (["seam", "try", {...}]). None of them is a call the reference makes, so none is noted.
+    pub fn goal_world_in(&self, paths: Option<&Paths>) -> GoalWorld {
+        let mut world = self.plain_goal_world();
+        let Some(paths) = paths else { return world };
+        if !matches!(self.0.seam("try"), Value::Object(_)) {
+            return world;
+        }
+        let mut table = car_adv::measured::Table::new();
+        if let Value::Object(map) = &self.0.measured {
+            for (name, entry) in map.iter() {
+                let (Some(measurement), Value::Array(pair)) = (
+                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    entry,
+                ) else {
+                    continue;
+                };
+                let verdict = pair
+                    .first()
+                    .and_then(|found| found.as_text())
+                    .and_then(car_adv::vocabulary::Verdict::parse);
+                let on = pair
+                    .get(1)
+                    .and_then(|found| found.as_text())
+                    .unwrap_or_default()
+                    .to_owned();
+                if let Some(verdict) = verdict {
+                    table.insert(measurement, (verdict, on));
+                }
+            }
+        }
+        let (route, held, engine) = (self.0.clone(), self.0.clone(), self.0.clone());
+        world.m2b = Arc::new(move || {
+            let mut checked = car_adv::autocheck::Results::new();
+            let seam = route.seam("try");
+            let auto = get(get(&seam, "auto"), "m2b");
+            if let Some(result) = auto
+                .as_text()
+                .and_then(car_adv::vocabulary::AutoResult::parse)
+            {
+                checked.insert(car_adv::vocabulary::Measurement::M2b, result);
+            }
+            m2b_word(Some("0.155.0"), &table, &checked)
+        });
+        world.held = Arc::new(move |thread: &Value| match get(&held.seam("try"), "held") {
+            Value::Bool(found) => Some(*found),
+            map => match of_thread(map, thread) {
+                Some(Value::Bool(found)) => Some(found),
+                _ => None,
+            },
+        });
+        world.engine = Arc::new(move || match engine.seam("try") {
+            Value::Object(map) => match map.get("engine") {
+                None => Some("0.155.0".to_owned()),
+                Some(found) => found.as_text().map(str::to_owned),
+            },
+            _ => None,
+        });
+        world.tries = Some(Arc::new(GoalTries::real(paths)));
+        world
+    }
+
+    fn plain_goal_world(&self) -> GoalWorld {
         let goals = self.0.clone();
         let clock = self.0.clock.clone();
         let entry = match get(&self.0.measured, "m2b") {
@@ -635,7 +707,7 @@ impl World {
             "empty_response" => engine::emptyreply::make_with(paths, self.look_world()),
             "keep_going" => engine::keepgoing::make_with(paths, self.look_world()),
             "subagent_parent" => engine::subagent::make_with(paths, self.look_world()),
-            "goal_continuation" => engine::goal::make_with(paths, self.goal_world()),
+            "goal_continuation" => engine::goal::make_with(paths, self.goal_world_in(Some(paths))),
             "queue_for_open" => engine::foropen::make_with(paths, self.goal_world().goal),
             "open_to_send" => engine::opentarget::make_with(paths, self.open_world()),
             "steer_send" => engine::steer::make_with(paths, self.steer_world()),
