@@ -594,18 +594,18 @@ fn control_a_state_write_inside_the_launch_guard_after_a_claim_would_wait() {
     store
         .reserve_record(&record, NOW, &guarded, None)
         .expect("core's claim");
+    // A state of its own over the same file, opened before the guard (the state's own connection exists), as the
+    // plug's own is by then.
+    let state = car_adv::state::AdvancedState::new(
+        paths_of(&base),
+        Arc::new(car_adv::registry::shipped(false).expect("the shipped registry")),
+        Box::new(|| NOW),
+        Arc::new(Counter(Mutex::new(0))) as Arc<dyn car_adv::state::seam::Tokens>,
+    );
+    let generation = car_adv::state::sql::get(&state.meta().expect("meta"), "generation").clone();
     let started = Instant::now();
     let wrote = store
         .submission_guard(INTERRUPTION, |_permitted| {
-            let plug_state = paths_of(&base);
-            let state = car_adv::state::AdvancedState::new(
-                plug_state,
-                Arc::new(car_adv::registry::shipped(false).expect("the shipped registry")),
-                Box::new(|| NOW),
-                Arc::new(Counter(Mutex::new(0))) as Arc<dyn car_adv::state::seam::Tokens>,
-            );
-            let generation =
-                car_adv::state::sql::get(&state.meta().expect("meta"), "generation").clone();
             state
                 .set_global_hourly(
                     &Value::from(5),
