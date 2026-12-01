@@ -46,12 +46,18 @@ impl Store {
     /// `with store.errand_guard(held=held) as permitted:` - `body` runs inside one write transaction with `permitted`:
     /// recovery on and not only observed, read under the lock, and nothing `held` says (asked only where the store
     /// permits). A `held` that raises ends the guard with its exception, as the reference's context manager does.
+    ///
+    /// Seat fix72 (issue #72, an intended difference from v0.6.26): the transaction reserves core's file alone
+    /// ([`Store::transaction_alone`]) - not the plug's advanced.sqlite its ledger attached to this connection in an
+    /// earlier claim - so an errand that writes its own state inside the guard (window_anchor's start stamp, the reset
+    /// message's launch) never waits on a lock its own thread holds. The permission is read under core's write lock as
+    /// before, and a Pause that commits first still refuses it.
     pub fn errand_guard<T>(
         &self,
         held: Option<&mut dyn FnMut() -> std::result::Result<bool, &'static str>>,
         body: impl FnOnce(bool) -> T,
     ) -> Result<T> {
-        self.transaction(|connection| {
+        self.transaction_alone(|connection| {
             let settings = read_settings(connection)?;
             let on = |name: &str| matches!(settings.get(name), Some(Value::Bool(true)));
             let mut permitted = on("enabled") && !on("observe_only");
@@ -152,5 +158,76 @@ impl Store {
             }
             Ok(body(permitted))
         })
+    }
+}
+
+#[cfg(test)]
+mod fix72 {
+    //! Seat fix72 (issue #72): core's errand guard reserves core's file alone, whatever a plug's ledger attached.
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+
+    use crate::session::{Links, Store};
+
+    struct NoLinks;
+
+    impl Links for NoLinks {
+        fn is_symlink(&self, _path: &std::path::Path) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn the_errand_guard_reserves_cores_file_alone() {
+        let folder =
+            std::env::temp_dir().join(format!("car-v0627-fix72-store-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).expect("a scratch folder");
+        let store = Store::open(&folder, Arc::new(NoLinks)).expect("a store");
+        store
+            .set_enabled(true, 1_800_000_000.0)
+            .expect("recovery on");
+        let file = folder.join("plugged.sqlite");
+        let own = rusqlite::Connection::open(&file).expect("the plug's own connection");
+        own.busy_timeout(Duration::from_millis(1500))
+            .expect("a short busy time");
+        own.execute_batch("CREATE TABLE t (x INTEGER)")
+            .expect("the plug's table");
+        let attach = format!(
+            "ATTACH DATABASE '{}' AS plugged",
+            file.to_string_lossy().replace('\'', "''")
+        );
+        // A claim's ledger attached the plug's file to core's connection (P11), and left it there.
+        store.connection().execute_batch(&attach).expect("attached");
+        let started = Instant::now();
+        let written = store
+            .errand_guard(None, |permitted| {
+                assert!(permitted, "recovery is on");
+                own.execute_batch("INSERT INTO t VALUES (1)")
+                    .map_err(|error| error.to_string())
+            })
+            .expect("the guard");
+        assert_eq!(
+            written,
+            Ok(()),
+            "the plug's own write inside the errand guard"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "{:?}",
+            started.elapsed()
+        );
+        // Attached again, as the next claim's ledger attaches it: core's other transactions reserve it as before.
+        store
+            .connection()
+            .execute_batch(&attach)
+            .expect("attached again");
+        let refused = store
+            .transaction(|_| Ok(own.execute_batch("INSERT INTO t VALUES (2)").is_err()))
+            .expect("a transaction");
+        assert!(refused, "only the errand guard lets the plug's file go");
+        drop(own);
+        drop(store);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

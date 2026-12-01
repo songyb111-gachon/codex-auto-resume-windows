@@ -249,6 +249,25 @@ impl Store {
         begin(self.open_connection()?, "BEGIN IMMEDIATE", body)
     }
 
+    /// `_transaction()` for core's errand guard alone (seat fix72, issue #72): a write transaction on this connection
+    /// with nothing ATTACHed to it. A plug's ledger attaches its own file here inside core's claim (P11,
+    /// `ledger_holds`) and leaves it attached for the rest of the process; every `BEGIN IMMEDIATE` then reserves that
+    /// file too. An errand's body writes that file on a connection of its own (window_anchor stamps its start,
+    /// usage_pause writes its message's launch), and so waited out its busy time on a lock its own thread held and
+    /// failed - from the first claim on, until the watcher restarted. So the file is let go first (`DETACH`, only
+    /// between transactions; the next claim's ledger attaches it again): the guard's transaction reserves core's file
+    /// alone, as it did before the first claim. A file that cannot be let go stays attached, as before the fix.
+    pub(crate) fn transaction_alone<T>(
+        &self,
+        body: impl FnOnce(&Connection) -> Result<T>,
+    ) -> Result<T> {
+        let connection = self.open_connection()?;
+        if connection.is_autocommit() {
+            detach_attached(connection);
+        }
+        begin(connection, "BEGIN IMMEDIATE", body)
+    }
+
     /// `_read()`: one consistent snapshot, without blocking writers.
     pub(crate) fn read<T>(&self, body: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         begin(self.open_connection()?, "BEGIN", body)
@@ -369,6 +388,28 @@ impl Drop for RollbackOnUnwind<'_> {
         if std::thread::panicking() && !self.0.is_autocommit() {
             let _ = self.0.execute_batch("ROLLBACK");
         }
+    }
+}
+
+/// Every database ATTACHed to `connection` let go (`DETACH`): all but `main` and `temp`, in `PRAGMA database_list`'s
+/// order. Core attaches nothing of its own; what is here a plug's ledger attached. A list that cannot be read, or a file
+/// that cannot be let go, is left as it is.
+fn detach_attached(connection: &Connection) {
+    let names: Vec<String> = match connection.prepare("PRAGMA database_list") {
+        Ok(mut statement) => match statement.query_map([], |row| row.get::<_, String>(1)) {
+            Ok(rows) => rows.filter_map(std::result::Result::ok).collect(),
+            Err(_) => return,
+        },
+        Err(_) => return,
+    };
+    for name in names {
+        if name == "main" || name == "temp" {
+            continue;
+        }
+        let _ = connection.execute_batch(&format!(
+            "DETACH DATABASE \"{}\"",
+            name.replace('"', "\"\"")
+        ));
     }
 }
 
