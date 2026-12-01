@@ -9908,3 +9908,50 @@ English only); the C# key above when the C# part lands.
   fixes: IndexMap `shift_remove`, `format_args!`), cargo test --locked --no-fail-fast rc=0, cargo deny rc=0;
   check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same;
   no profile path in any binary).
+
+## Seat auditleft: what audit0 left of the owner's answers O4, O1 and O2 (branch `car-v0627-auditleft`, from GF1 `c1344341e` + audit0 `579c43e6a` merged as `d6711d1ca`, 2026-12-01)
+
+A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0's fixes (only its rails, 9a7c0a6ea):
+`d6711d1ca` merges `car-v0627-audit0` first (intended.json: GF1's entry kept beside audit0's).
+
+1. **O4, the C# part** (`33434e951`). Before: gui/SettingsPower.cs `ShowPower` sent `no_power_action` to
+   `PowerUnavailableLine`, which said the sleep or hibernate sentence (or the privilege one). After: it is said once for all
+   three, as `no_privilege` is (nothing offered, rows and switch greyed, the card itself not), with the key
+   `power.unavailable.no_power_action`. The key is in all 22 Python catalogs (right after `power.unavailable.privilege`;
+   21 bases in build/l10n) and in car-words `beta::TRANSLATED` (22 languages, each its own words), which
+   `interface::catalog` - the bridge's `strings`, the Dashboard's words - lays in after the same key (`beta::lay_in`);
+   `l10n::catalog` stays the tag's copy (panel, watcher surfaces, popup unchanged). tests/golden/bridge/strings.json
+   regenerated for the key (deliberate). Test: tests/test_gui_power_turned_off.py (source, words - Rust's sentences equal the
+   Python catalogs' - and the built window in en and ko, never shown): 6 FAIL with the C# reverse-applied, 6 OK after.
+   Built: make_gui.ps1 standard and `-Edition advanced` rc=0. GUI modules, one at a time through gui_lock.sh:
+   test_gui_power_action 47 OK, test_gui_v0614_hang 8 OK, test_gui_v0624_question_words 2 OK, test_gui_power_turned_off
+   6 OK. Standard: test_l10n test_korean test_unread_keys_removed test_vocabulary test_consumer_fields test_guiscan
+   test_rtl_values_kept test_wire_goldens 136 OK (1 skip). Not done: WindowAudit's power states stay the tag's 10
+   (test_gui_power_action pins `2 * (3 * 3 + 1)`), so the layout audit does not lay this line out.
+2. **O1, the words** (`265750217`). Before: an expired document's kept FAIL (audit0) showed the plain
+   `warning.measurement_failed`. After: `compatdata::table_and_lapsed` (table_for's table and the measurements whose FAIL
+   only the expired document keeps), `Edges::lapsed_fails` (default none; SystemEdges asks it), and `Arming::statement` ->
+   `say_expired_fails`: where every FAIL behind the warning is such a one, its text is
+   `warning.measurement_failed.expired` (all 22 advanced catalogs + bases); the id stays `measurement_failed` (confirmed
+   warnings and trips unchanged). Rust tests: compatdata o1_tests `the_fails_only_an_expired_document_keeps_are_named`,
+   arming `o1_words_tests`. test_advanced_compat_data through the proxy: GREEN (18 tests) - no amendment needed.
+   Seam for GF3: AdvancedPage.cs needs nothing (it shows the statement's text).
+3. **O2, the case** (`287d6894c`): diffs_cli SetupDiff `failed_pick` lifts v0.6.26's Test-CurrentWatcherStopped and
+   Start-CurrentWatcher from the tag's scripts/bootstrap.ps1 and feeds each side's own `watcher-running` code, then runs
+   each side's setup with the words chosen. Installed: v0.6.26 `setup --keep-state`, a watcher started; Rust
+   `--watcher-was-stopped`, none. Not installed: words differ, neither starts. Both cases joined audit0's O2 entry.
+4. **Rails** (`3f118164a`): intended.py `added_words`/`without_added_words` (case `word <locale> <key>`, reference null);
+   diffs_auditleft `O4WordsDiff` judges the word in all 22 languages and holds every other key, the order and the bytes;
+   `BridgeBase.same` takes out only the entry's exact bytes. Entry `O4-power-action-line-words` (22 cases). README says how.
+   Results: `run.py -k O4WordsDiff -k SetupDiff -k Intended -k diffs_audit0 -k diffs_bridge.`: 14 tests OK, cases 65 EQUAL
+   40 INTENDED 0 DIFFER 0 STALE; `-k diffs_bridge_commands -k Intended -k diffs_leaves_words`: 34 OK.
+5. **Mutations** (each alone, restored): C# reverse-applied (test_gui_power_turned_off 6 FAIL); O1 `all` -> `any` in
+   say_expired_fails (o1_words_tests FAIL); intended.json ko sentence changed (O4WordsDiff DIFFER: drift); O2 installed
+   `watcher_started` true (SetupDiff DIFFER: drift).
+6. Re-diff: `python -X utf8 tests/rustdiff/rediff_auditleft.py --reference v0.6.26`.
+
+### For the beta changelog
+- O4: While CAR_NO_POWER_ACTION is set, the Dashboard's power card says in one line, in your language, that nothing is
+  offered because the variable is set for this program.
+- O1: An advanced capability's "a measurement failed" warning now says when that verdict comes only from compatibility
+  data that has expired and that no newer data has replaced yet.
