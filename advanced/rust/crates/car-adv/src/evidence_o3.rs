@@ -482,3 +482,112 @@ fn held_rows() {
         &[("app_refused", Some("true"))],
     );
 }
+
+// ------------------------------------------------------------------------------------------------ measure_history.rs
+#[test]
+fn history_rows() {
+    // What the turn held is the person's to say: a final agent item or other kinds contradict nothing.
+    rows(
+        "me",
+        Measurement::Me,
+        r#"{"history_read": true, "turn_found": true, "completed": false, "final_agent": true,
+            "empty_kinds_only": false, "thread_given": true}"#,
+        &[
+            ("history_read", Some("false")),
+            ("turn_found", Some("false")),
+            ("turn_found", None),
+        ],
+    );
+    rows(
+        "ms",
+        Measurement::Ms,
+        r#"{"edges_read": true, "edge_present": true, "child_classified": false, "thread_given": true}"#,
+        &[
+            ("edges_read", Some("false")),
+            ("edge_present", Some("false")),
+        ],
+    );
+    rows(
+        "mk",
+        Measurement::Mk,
+        r#"{"plan_read": true, "plan_found": true, "steps_completed": 0, "steps_in_progress": 0,
+            "steps_pending": 0, "steps_unknown": 0, "thread_given": true}"#,
+        &[("plan_read", Some("false")), ("plan_found", Some("false"))],
+    );
+    rows(
+        "mxa",
+        Measurement::Mxa,
+        r#"{"history_read": true, "compaction_only": false, "user_item_present": true, "thread_given": true}"#,
+        &[("history_read", Some("false")), ("history_read", None)],
+    );
+    rows(
+        "mo",
+        Measurement::Mo,
+        r#"{"row_read": false, "first_line_read": false, "holder": "session", "thread_given": true}"#,
+        &[
+            ("holder", Some(r#""none""#)),
+            ("holder", Some(r#""app""#)),
+            ("holder", None),
+        ],
+    );
+    rows(
+        "mo-unknown",
+        Measurement::Mo,
+        r#"{"row_read": true, "first_line_read": true, "holder": "unknown", "thread_given": true}"#,
+        &[("holder", Some(r#""other""#))],
+    );
+    rows(
+        "mx",
+        Measurement::Mx,
+        r#"{"compact_accepted": true, "compaction_item_seen": false, "turn_ended": false, "seconds": "over_600s",
+            "latest_compaction_only": false, "unsubscribed": false, "thread_given": true}"#,
+        &[("compact_accepted", Some("false"))],
+    );
+    rows(
+        "mc2",
+        Measurement::Mc2,
+        r#"{"history_read": true, "started_first": "rollout", "finished_first": "neither",
+            "reply_item_ready_at_final": false, "approval_wait_seen_db": false,
+            "approval_wait_seen_rollout": false, "thread_given": true}"#,
+        &[
+            ("history_read", Some("false")),
+            ("started_first", Some(r#""neither""#)),
+            ("started_first", None),
+        ],
+    );
+    rows(
+        "m3b",
+        Measurement::M3b,
+        r#"{"turn_started": true, "turn_ended_by_itself": true, "client_id_recorded": false,
+            "unsubscribed": true, "turn_in_history": true, "turn_status": "completed", "thread_given": true}"#,
+        &[
+            ("turn_started", Some("false")),
+            ("turn_in_history", Some("false")),
+        ],
+    );
+    rows(
+        "mtok",
+        Measurement::Mtok,
+        r#"{"rollout_read": true, "token_events": 2, "keys_present": true, "totals_monotone": true,
+            "tokens_used_column": false, "tokens_used_matches": false, "schema_read": false,
+            "thread_token_read_listed": false, "thread_given": true}"#,
+        &[
+            ("rollout_read", Some("false")),
+            ("token_events", Some("1")),
+            ("keys_present", Some("false")),
+            ("totals_monotone", Some("false")),
+        ],
+    );
+    rows(
+        "mgave",
+        Measurement::Mgave,
+        r#"{"history_read": true, "failed_turns": 3, "days_read": 90, "overloaded_after_capacity_retries": 1,
+            "gave_up_after_capacity_retries": 0, "retries_seen": 4, "thread_given": false}"#,
+        &[
+            ("history_read", Some("false")),
+            ("overloaded_after_capacity_retries", Some("0")),
+            ("gave_up_after_capacity_retries", Some("1")),
+            ("gave_up_after_capacity_retries", None),
+        ],
+    );
+}

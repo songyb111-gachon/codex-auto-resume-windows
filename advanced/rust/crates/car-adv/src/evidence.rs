@@ -561,6 +561,34 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("steer_accepted", OrTrue("answer_uncertain")),
             ("app_refused", Is(false)),
         ],
+        // measure_history.rs. ME, MS, MK and MXA ask the person about what the history read found: it was read, and
+        // the turn, the spawn edge or the plan the person names was in it.
+        M::Me => &[("history_read", Is(true)), ("turn_found", Is(true))],
+        M::Ms => &[("edges_read", Is(true)), ("edge_present", Is(true))],
+        M::Mk => &[("plan_read", Is(true)), ("plan_found", Is(true))],
+        M::Mxa => &[("history_read", Is(true))],
+        // MO: held by a session, or by what core's pairing could not tell - never by nothing or by the app.
+        M::Mo => &[("holder", Word(&["session", "unknown"]))],
+        // MX: the compaction accepted.
+        M::Mx => &[("compact_accepted", Is(true))],
+        // MC2: the history was read and saw a new turn start, where the person says the two prompts were sent.
+        M::Mc2 => &[
+            ("history_read", Is(true)),
+            ("started_first", Word(&["db", "rollout", "same"])),
+        ],
+        // M3B, MTOK and MGAVE settle their own pass.
+        M::M3b => &[("turn_started", Is(true)), ("turn_in_history", Is(true))],
+        M::Mtok => &[
+            ("rollout_read", Is(true)),
+            ("token_events", AtLeast(2)),
+            ("keys_present", Is(true)),
+            ("totals_monotone", Is(true)),
+        ],
+        M::Mgave => &[
+            ("history_read", Is(true)),
+            ("overloaded_after_capacity_retries", AtLeast(1)),
+            ("gave_up_after_capacity_retries", AtMost(0)),
+        ],
         _ => &[],
     }
 }
