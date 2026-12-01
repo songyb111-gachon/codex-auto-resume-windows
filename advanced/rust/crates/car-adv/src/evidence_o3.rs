@@ -591,3 +591,116 @@ fn history_rows() {
         ],
     );
 }
+
+// ------------------------------------------------------------------------------------------------ measure_scratch.rs
+#[test]
+fn scratch_rows() {
+    rows(
+        "mb",
+        Measurement::Mb,
+        r#"{"write_accepted": true, "read_back": true, "removal_restores": true, "version_conflict_refused": true,
+            "scratch_home": true, "thread_given": false}"#,
+        &[
+            ("write_accepted", Some("false")),
+            ("read_back", Some("false")),
+            ("removal_restores", Some("false")),
+            ("version_conflict_refused", Some("false")),
+        ],
+    );
+    rows(
+        "mf",
+        Measurement::Mf,
+        r#"{"default_found": true, "default_differs": true, "resume_override_session_only": false,
+            "restore_read_back": true, "thread_given": true}"#,
+        &[
+            ("default_differs", Some("false")),
+            ("restore_read_back", Some("false")),
+            ("restore_read_back", None),
+        ],
+    );
+    rows(
+        "mhk",
+        Measurement::Mhk,
+        r#"{"features_read": true, "plugin_hooks_listed": true, "plugin_hooks_on": null, "schema_read": true,
+            "scratch_home": true, "stop_event": true, "decision_block": false, "thread_given": false}"#,
+        &[
+            ("features_read", Some("false")),
+            ("schema_read", Some("false")),
+            ("plugin_hooks_listed", Some("false")),
+            ("stop_event", Some("false")),
+        ],
+    );
+    rows(
+        "mwake",
+        Measurement::Mwake,
+        r#"{"wake_timers_ac": 1, "wake_timers_dc": 0, "power_source": "ac", "modern_standby": true,
+            "lid_present": true, "timer_set": true, "timer_fired": true, "slept": true, "woke_on_time": true,
+            "thread_given": false}"#,
+        &[
+            ("timer_set", Some("false")),
+            ("slept", Some("false")),
+            ("woke_on_time", Some("false")),
+        ],
+    );
+    rows(
+        "mb2",
+        Measurement::Mb2,
+        r#"{"scratch_home": true, "override_in_force": true, "retries_read": false, "nothing_written": true,
+            "signed_in_chatgpt": true, "listed_under_ours": false, "turn_completed": true,
+            "thread_kept_openai": true, "listed_after": true, "thread_given": true}"#,
+        &[
+            ("override_in_force", Some("false")),
+            ("nothing_written", Some("false")),
+            ("signed_in_chatgpt", None),
+            ("turn_completed", Some("false")),
+            ("thread_kept_openai", Some("false")),
+            ("listed_after", Some("false")),
+        ],
+    );
+    // What the person sees of the hook's block is theirs: Codex not listing our command contradicts nothing.
+    rows(
+        "m4b",
+        Measurement::M4b,
+        r#"{"hooks_listed": false, "declared": true, "ours_listed": false, "thread_given": true}"#,
+        &[("declared", Some("false"))],
+    );
+    rows(
+        "manchor",
+        Measurement::Manchor,
+        r#"{"windows_read": true, "idle_before": true, "request_exit_zero": true, "window_started": true,
+            "reset_near_five_hours": true, "folder_empty_after": false, "input_tokens": null,
+            "cached_tokens": null, "output_tokens": null, "thread_given": false}"#,
+        &[
+            ("idle_before", Some("false")),
+            ("request_exit_zero", Some("false")),
+            ("window_started", Some("false")),
+            ("reset_near_five_hours", Some("false")),
+        ],
+    );
+    // The shipped PASS: the oversize answer, so no count of queued pictures was read.
+    rows(
+        "mimg",
+        Measurement::Mimg,
+        r#"{"add_calls": 1, "pictures_sent": 10, "local_image_accepted": true, "add_answer_oversize": true,
+            "taken": true, "taken_seconds": "under_10s", "turn_started": true, "client_id_on_user_item": true,
+            "thread_given": true}"#,
+        &[
+            ("local_image_accepted", Some("false")),
+            ("taken", Some("false")),
+            ("turn_started", Some("false")),
+            ("queued_keeps_all", Some("false")),
+        ],
+    );
+    rows(
+        "mimg-data-address",
+        Measurement::Mimg,
+        r#"{"add_calls": 2, "pictures_sent": 10, "local_image_accepted": false, "local_image_refusal_code": -32600,
+            "data_address_accepted": true, "queued_input_items": 11, "queued_keeps_image": true,
+            "queued_images": 10, "queued_keeps_all": true, "taken": true, "taken_seconds": "under_10s",
+            "turn_started": true, "client_id_on_user_item": false, "thread_given": true}"#,
+        &[
+            ("data_address_accepted", Some("false")),
+            ("queued_keeps_all", Some("false")),
+        ],
+    );
+}

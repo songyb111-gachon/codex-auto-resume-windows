@@ -589,6 +589,53 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("overloaded_after_capacity_retries", AtLeast(1)),
             ("gave_up_after_capacity_retries", AtMost(0)),
         ],
+        // measure_scratch.rs. MB, MF, MHK and MWAKE settle their own pass (MF by either of its two routes).
+        M::Mb => &[
+            ("write_accepted", Is(true)),
+            ("read_back", Is(true)),
+            ("removal_restores", Is(true)),
+            ("version_conflict_refused", Is(true)),
+        ],
+        M::Mf => &[
+            ("default_differs", Is(true)),
+            ("resume_override_session_only", OrTrue("restore_read_back")),
+        ],
+        M::Mhk => &[
+            ("features_read", Is(true)),
+            ("schema_read", Is(true)),
+            ("plugin_hooks_listed", Is(true)),
+            ("stop_event", Is(true)),
+        ],
+        M::Mwake => &[
+            ("timer_set", Is(true)),
+            ("slept", Is(true)),
+            ("woke_on_time", Is(true)),
+        ],
+        // MB2 asks the person only after its scratch part held and the live turn ran under our provider.
+        M::Mb2 => &[
+            ("override_in_force", Is(true)),
+            ("nothing_written", Is(true)),
+            ("signed_in_chatgpt", Is(true)),
+            ("turn_completed", Is(true)),
+            ("thread_kept_openai", Is(true)),
+            ("listed_after", Is(true)),
+        ],
+        // M4B: this edition's Stop hook declared.
+        M::M4b => &[("declared", Is(true))],
+        // MANCHOR asks the person once the idle window was started by the request with its reset five hours on.
+        M::Manchor => &[
+            ("idle_before", Is(true)),
+            ("request_exit_zero", Is(true)),
+            ("window_started", Is(true)),
+            ("reset_near_five_hours", Is(true)),
+        ],
+        // MIMG: the message queued in one of its two shapes, taken, a turn started, and no picture the queue dropped.
+        M::Mimg => &[
+            ("local_image_accepted", OrTrue("data_address_accepted")),
+            ("taken", Is(true)),
+            ("turn_started", Is(true)),
+            ("queued_keeps_all", Isnt(false)),
+        ],
         _ => &[],
     }
 }
