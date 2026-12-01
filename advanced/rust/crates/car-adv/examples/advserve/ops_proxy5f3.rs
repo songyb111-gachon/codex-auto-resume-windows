@@ -95,7 +95,7 @@ pub fn steer_world(session: i64, capability: &str) -> SteerWorld {
         asker,
     );
     SteerWorld {
-        // `self._codex_home()` (Integration 15 part 2): the test's `_home` or the reference's `inuse.home(paths)`;
+        // the reference's Codex home look (Integration 15 part 2): the test's `_home` or its `inuse.home(paths)`;
         // where it raises the steer is left for the next tick
         home: Arc::new(move || home.look("home", Vec::new()).map(|_| ()).map_err(|_| ())),
         // `latest_status(home, thread)`: a text, or None (anything else is not RUNNING)
