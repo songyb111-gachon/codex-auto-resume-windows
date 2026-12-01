@@ -34,9 +34,9 @@ from rustdiff.diffs_advtime_anchor_code import CHILD, limits
 
 CAPABILITY = "window_anchor"
 NOW = advtime.NOW
-RECORD = "f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72a"
+CLAIMED = "f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72f72a"
 THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
-CLAIM = ["claim", RECORD, THREAD]
+CLAIM = ["claim", CLAIMED, THREAD]
 
 
 def full(before: list) -> dict:
