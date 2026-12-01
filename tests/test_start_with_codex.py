@@ -550,6 +550,10 @@ class SurfaceTests(unittest.TestCase):
         self.assertIs(settings.DEFAULTS["start_with_codex"], False)
 
     def test_the_mcp_server_starts_it_only_for_an_installation(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): Control.start_for_codex and config.PROJECT_ROOT are patched, which car-core-stub cannot see;
+        # the Rust twins are rust/crates/car-bin/tests/twin_start_with_codex.rs and rust/crates/car-bin/tests/twin_installed_home.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs")
         calls = []
         with patch.object(control.Control, "start_for_codex", lambda self, **_kw: calls.append(self.paths.home)), \
                 patch.object(mcpserver.Server, "serve", return_value=0), \

@@ -139,7 +139,8 @@
       "decision": "rust twins",
       "commits": [
         "c4491df8c",
-        "14687a4ca"
+        "14687a4ca",
+        "6222efb0e"
       ],
       "sha256": "2498a406b5aa95f9a59cbf372e5c18de3522e7f33a44bf5c81a9fba8cfa69d13",
       "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; on the Rust core the dashboard-part check (Store.history patched) and StartWatcherTests' bridge check (subprocess.Popen patched, the start refused by the launch guard) are skipped (W-d)",
@@ -457,9 +458,9 @@
       "commits": [
         "45d19cce1"
       ],
-      "sha256": "5a91155d9677325ac2830af345f0800ae6df33cbf16d961d953755fd71ab99da",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core the two checks of the MCP server's Python thread (its confirm_seconds kwarg, its daemon flag) are skipped",
-      "twin": "rust/crates/car-bin/tests/twin_start_with_codex.rs: car-bin's MCP role starts the start with Codex only for an installation, on a thread of its own, asking start_for_codex(CONFIRM_SECONDS = 8), and the finished server waits for it at most STARTER_GRACE_SECONDS (3) - read from roles.rs and car-control's constants"
+      "sha256": "2314f42da7313cacb3af4e2f9f993762d339f5b9d2babca02a1504605906f27b",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the MCP server thread's confirm_seconds and daemon checks (round 2) and SurfaceTests' start-only-for-an-installation check (Control.start_for_codex and config.PROJECT_ROOT patched) are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_start_with_codex.rs (only for a home, on its own thread, start_for_codex(CONFIRM_SECONDS = 8), waited at most STARTER_GRACE_SECONDS) and rust/crates/car-bin/tests/twin_installed_home.rs (the home is the installation's, nothing for a checkout)"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
