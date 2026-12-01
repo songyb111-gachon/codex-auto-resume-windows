@@ -331,6 +331,47 @@ def write_shared(path: Path, text: str, encoding: str) -> None:
             time.sleep(0.05)
 
 
+def writable_db(root: Path, name: str, patience: float = None):
+    """codexsim's `CodexHome._db(name)` (one connection, committed on a clean exit), opened write-ready.
+
+    SQLite opens a database read-only, silently, where its read-write open is refused (a sharing violation from another
+    handle on the file), and the first write then fails with "attempt to write a readonly database": the accelerated soak
+    of 2026-12-01 (seat soakmem) ended on one after 3480 s, the watcher healthy, on a PC busy with builds. Here the
+    connection takes its write lock and writes its own user_version back unchanged first (a read-only open refuses that
+    write); refused, it is closed and
+    opened again every 50 ms, and after SHARED_WRITE_PATIENCE the error is raised as before. The body then runs inside
+    that one transaction, as codexsim's own scope runs it."""
+    deadline = time.monotonic() + (SHARED_WRITE_PATIENCE if patience is None else patience)
+    while True:
+        connection = sqlite3.connect(root / name, timeout=10)
+        try:
+            connection.execute("BEGIN IMMEDIATE")
+            # A read-only open takes the lock all the same; the first write is what it refuses. The version written back
+            # unchanged is that first write, inside the transaction the body runs in.
+            version = connection.execute("PRAGMA user_version").fetchone()[0]
+            connection.execute("PRAGMA user_version = %d" % int(version))
+            break
+        except sqlite3.OperationalError as error:
+            connection.close()
+            if "readonly" not in str(error) or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
+
+    class _Scope:
+        def __enter__(self):
+            return connection
+
+        def __exit__(self, kind, *_):
+            try:
+                if kind is None:
+                    connection.commit()
+                else:
+                    connection.rollback()
+            finally:
+                connection.close()
+    return _Scope()
+
+
 # --------------------------------------------------------------------------------------------- the world
 
 
@@ -555,6 +596,8 @@ class Codex:
         self.world, self.fault = world, fault
         self.home = CodexHome(world.codex_home)
         self.home.clock = time.time
+        # Every write of the driver to Codex's databases, write-ready (writable_db).
+        self.home._db = lambda name, root=world.codex_home: writable_db(root, name)
         self.requests = []               # (monotonic, thread, length) of every continuation the engine queued
         self.deletes = 0
         self.pending = []                # (due, thread, turn) the app is to start / finish

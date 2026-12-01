@@ -411,6 +411,54 @@ class SharedWriteTests(unittest.TestCase):
             soak.write_shared(self.path, "new\n", "ascii")
         self.assertEqual(self.path.read_text(encoding="ascii"), "old\n")
 
+    def test_a_database_held_against_writers_is_waited_out_not_opened_read_only(self):
+        """The accelerated soak's end (seat soakmem): SQLite fell back to a read-only open and the driver's write failed."""
+        sqlite3 = soak.sqlite3
+        self.path = self.folder / "state_5.sqlite"
+        with sqlite3.connect(self.path) as made:
+            made.execute("CREATE TABLE threads (id TEXT)")
+        made.close()
+        release = self.hold()
+        # codexsim's own scope: opened read-only, the write is refused
+        plain = sqlite3.connect(self.path)
+        with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+            plain.execute("INSERT INTO threads VALUES ('a')")
+        plain.close()
+        # the soak's: still refused while the holder never lets go ...
+        with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
+            with soak.writable_db(self.folder, "state_5.sqlite", patience=0.3) as db:
+                db.execute("INSERT INTO threads VALUES ('b')")
+        # ... and written once it does
+        import threading
+        timer = threading.Timer(0.5, release)
+        timer.start()
+        with soak.writable_db(self.folder, "state_5.sqlite", patience=10) as db:
+            db.execute("INSERT INTO threads VALUES ('c')")
+        timer.join()
+        with sqlite3.connect(self.path) as read:
+            self.assertEqual(read.execute("SELECT id FROM threads").fetchall(), [("c",)])
+        read.close()
+
+    def test_a_failed_body_writes_nothing(self):
+        sqlite3 = soak.sqlite3
+        with sqlite3.connect(self.folder / "queue_1.sqlite") as made:
+            made.execute("CREATE TABLE q (id TEXT)")
+        made.close()
+        with self.assertRaises(ValueError):
+            with soak.writable_db(self.folder, "queue_1.sqlite") as db:
+                db.execute("INSERT INTO q VALUES ('a')")
+                raise ValueError
+        with sqlite3.connect(self.folder / "queue_1.sqlite") as read:
+            self.assertEqual(read.execute("SELECT count(*) FROM q").fetchone()[0], 0)
+        read.close()
+
+    def test_the_driver_writes_codex_through_it(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            world = soak.World(soak.long_path(folder), "rust", CORE, None)
+            codex = soak.Codex(world)
+            codex.new_conversation("11111111-2222-3333-4444-555555555555")
+            self.assertIn("writable_db", codex.home._db.__code__.co_names)
+
     def test_every_file_another_process_polls_goes_through_it(self):
         text = (RUSTDIFF / "soak.py").read_text(encoding="utf-8")
         for call in ('write_shared(self.world.driver / "loaded.txt"', 'write_shared(self.world.driver / "usage.json"',
