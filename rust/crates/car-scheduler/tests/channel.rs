@@ -550,27 +550,99 @@ fn f7b_deleted_then_back_in_the_queue_is_deleted_again_and_ends_unknown() {
     assert_eq!(core.world.released.get(), 0);
 }
 
-#[test]
-fn every_other_withdrawal_whose_item_came_back_keeps_v0626s_window_from_the_first_delete() {
-    // The rows v0.6.26 and the standard edition write (here a Pause's), item back late in the window: deleted again
-    // and released 300 s after the FIRST delete, as reconcile.py:262-270 (kept; AUDIT-v0628, seat GF2).
-    let (plug, _) = stub(true);
+/// A continuation withdrawn at +10 s with `reason` stored and `shown` its last error, our delete confirmed; its item
+/// back in Codex's queue at +100 s or not.
+fn withdrawn(reason: &str, shown: &str, back: bool) -> Core {
+    let (plug, _) = stub(false);
     let mut core = Core::new(plug);
-    core.queued(&[]);
-    core.world.enabled.set(false);
-    core.at(10.0);
-    assert_eq!(text_of(&core.row(), "withdraw_reason"), Some("paused"));
-    assert_eq!(core.world.deleted.get(), 1);
-    core.world
-        .queue
-        .borrow_mut()
-        .push((QUEUE_ID.into(), THREAD.into(), MARKER.into()));
-    core.at(300.0);
-    assert_eq!(core.world.deleted.get(), 2);
-    assert_eq!(core.state(), "withdrawn_unconfirmed");
-    core.at(310.0);
-    assert_eq!(core.state(), "waiting_reset");
-    assert_eq!(core.world.released.get(), 1);
+    core.queued(&[
+        ("state", Value::from("withdrawn_unconfirmed")),
+        ("withdraw_reason", Value::from(reason)),
+        ("last_error", Value::from(shown)),
+        ("withdrawn_at", Value::Float(T0 + 10.0)),
+        ("withdraw_deleted", Value::Bool(true)),
+    ]);
+    core.world.queue.borrow_mut().clear();
+    core.at(50.0);
+    assert_eq!(core.state(), "withdrawn_unconfirmed", "{reason}");
+    if back {
+        core.world
+            .queue
+            .borrow_mut()
+            .push((QUEUE_ID.into(), THREAD.into(), MARKER.into()));
+    }
+    core.at(100.0);
+    core
+}
+
+/// DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)": every family of withdrawal - the releasable ones
+/// (a Pause, Observe only, a window ended, queue_for_open's / other_sessions' not_delivered_on_open, the Goal try's
+/// channel_not_taken) and the settled ones (cancel, superseded, expired) - whose item comes back is deleted again and
+/// ends `submission_unknown` / `withdraw_unconfirmed`, never released, never sent again (v0.6.26 kept the window from
+/// the first delete and released a releasable one at +310 s: the intended difference GFR1-returned-item-unknown).
+#[test]
+fn every_withdrawal_whose_item_comes_back_ends_unknown() {
+    for (reason, shown) in [
+        ("paused", "paused"),
+        ("observe_only", "observe_only"),
+        ("window_ended", "window_ended"),
+        ("not_delivered_on_open", "not_delivered_on_open"),
+        ("not_delivered_on_open", CHANNEL_NOT_TAKEN),
+        ("cancel", "cancel"),
+        ("superseded", "superseded"),
+        ("expired", "expired"),
+    ] {
+        let mut core = withdrawn(reason, shown, true);
+        assert_eq!(core.world.deleted.get(), 1, "{reason}: deleted again");
+        assert_eq!(core.state(), "submission_unknown", "{reason}");
+        assert_eq!(
+            text_of(&core.row(), "last_error"),
+            Some("withdraw_unconfirmed"),
+            "{reason}"
+        );
+        for at in [310.0, 900.0, 86_000.0] {
+            core.at(at);
+            assert_eq!(core.state(), "submission_unknown", "{reason} at {at}");
+        }
+        assert_eq!(core.world.released.get(), 0, "{reason}");
+    }
+}
+
+/// ... and a row whose item does NOT come back settles exactly as v0.6.26: a releasable one released 300 s after its
+/// delete, a settled one to its own state.
+#[test]
+fn a_withdrawal_whose_item_does_not_come_back_settles_as_v0626() {
+    for (reason, shown, target) in [
+        ("paused", "paused", "waiting_reset"),
+        ("observe_only", "observe_only", "waiting_reset"),
+        ("window_ended", "window_ended", "waiting_reset"),
+        (
+            "not_delivered_on_open",
+            "not_delivered_on_open",
+            "waiting_reset",
+        ),
+        ("not_delivered_on_open", CHANNEL_NOT_TAKEN, "waiting_reset"),
+        ("cancel", "cancel", "cancelled"),
+        ("superseded", "superseded", "superseded"),
+        ("expired", "expired", "failed"),
+    ] {
+        let mut core = withdrawn(reason, shown, false);
+        assert_eq!(core.world.deleted.get(), 0, "{reason}");
+        core.at(309.0);
+        assert_eq!(
+            core.state(),
+            "withdrawn_unconfirmed",
+            "{reason} inside the window"
+        );
+        core.at(310.0);
+        assert_eq!(core.state(), target, "{reason}");
+        let releasable = target == "waiting_reset";
+        assert_eq!(
+            core.world.released.get(),
+            usize::from(releasable),
+            "{reason}"
+        );
+    }
 }
 
 #[test]

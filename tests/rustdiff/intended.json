@@ -10206,5 +10206,41 @@
    }
   },
   "summary": "The measurements' allowed calls gain m2b-try's row (M2b's four and thread/queue/delete), so the measured methods gain thread/queue/delete - already core's, so no capability's calls widen; every other row stays the tag's."
+ },
+ {
+  "id": "GFR1-returned-item-unknown",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"
+  },
+  "family": "diffs_engine_returned",
+  "test": "ReturnedItemDiff.test_a_withdrawn_item_that_comes_back_ends_unknown_never_sent_again",
+  "cases": {
+   "gfr1_pause_item_back: the returned item, then": {
+    "reference": {
+     "returned_at_step": 11,
+     "sends": 2,
+     "released": true
+    },
+    "rust": {
+     "returned_at_step": 11,
+     "sends": 1,
+     "released": false
+    }
+   },
+   "gfr1_observe_only_item_back: the returned item, then": {
+    "reference": {
+     "returned_at_step": 11,
+     "sends": 2,
+     "released": true
+    },
+    "rust": {
+     "returned_at_step": 11,
+     "sends": 1,
+     "released": false
+    }
+   }
+  },
+  "summary": "A withdrawn continuation whose item comes back to Codex's queue (a Pause, Observe only, a window ended, queue_for_open, other_sessions, the Goal try) ends unknown and is never sent again; v0.6.26 deleted it again and released the row seconds later, so the continuation could run twice."
  }
 ]
