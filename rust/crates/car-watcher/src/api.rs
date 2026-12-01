@@ -971,7 +971,7 @@ mod tests {
                 car_platform::spawn::Stream::Piped,
             );
             let done = car_platform::spawn::SystemStarter
-                .start(&spawn)
+                .start_listed(&spawn)
                 .expect("the child starts")
                 .wait_with_output()
                 .expect("the child runs");

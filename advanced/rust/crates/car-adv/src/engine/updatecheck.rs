@@ -497,7 +497,7 @@ impl CheckHands for SystemHands {
                 car_platform::spawn::Stream::Piped,
             );
         car_platform::spawn::SystemStarter
-            .start(&spawn)
+            .start_listed(&spawn)
             .map(|child| Box::new(SystemChecking(Some(child))) as Box<dyn Checking>)
             .map_err(|_| None)
     }
