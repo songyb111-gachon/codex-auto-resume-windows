@@ -30,7 +30,11 @@ BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The amended files (each one commit of seat amend, each in tests/tag_amendments.json).
 AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "test_control", "test_plug_points_2",
-           "test_plug_points", "test_engine_shape"]
+           "test_plug_points", "test_engine_shape", "test_compat_surfaces"]
+# Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
+# `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
+# Rust core makes. Its Python lane runs always.
+AFTER_GUARDFIX = ["test_control"]
 # What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
 STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
              "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
@@ -39,7 +43,9 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/quiet.py", "src/codex_auto_resume/power.py",
              "src/codex_auto_resume/control/watcher.py", "src/codex_auto_resume/control/state.py",
              "src/codex_auto_resume/win/sync.py",
-             "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/store/validate.py"] + \
+             "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/store/validate.py",
+             "src/codex_auto_resume/compat/cache.py", "src/codex_auto_resume/compat/views.py",
+             "tests/test_compat_characterization.py"] + \
             ["tests/%s.py" % name for name in AMENDED]
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
 # or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
@@ -50,6 +56,8 @@ LEFT = {
     "test_plug_points.MovedTests.test_null_is_never_told",
     "test_plug_points_2.EarlyTests.test_only_a_record_waiting_for_a_usage_reset_is_looked_at_early",
     "test_plug_points_2.ResendTests.test_one_seen_in_codexs_queue_and_gone_from_it_is_never_resent",
+    "test_compat_surfaces.CommandLineTests.test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it",
+    "test_compat_surfaces.CommandLineTests.test_the_reported_line_says_the_dashboards_words_in_every_state",
 }
 
 
@@ -82,6 +90,7 @@ def judged(environment) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--reference", metavar="TAG", default=BASE)
+    parser.add_argument("--after-guardfix", action="store_true", help="also run %s on the Rust core" % AFTER_GUARDFIX)
     args = parser.parse_args(argv)
     tag = args.reference
     changed = subprocess.run(["git", "diff", "--stat", BASE, tag, "--", *STOOD_FOR], cwd=ROOT, capture_output=True,
@@ -105,7 +114,8 @@ def main(argv=None) -> int:
         environment.pop("PYTHONPATH", None)
         record = str(Path(scratch) / "amended.json")
         subprocess.run([sys.executable, "-X", "utf8", str(HERE / "rust_lanes.py"), "--lane", "standard", "--files",
-                        *("tests/%s.py" % name for name in AMENDED), "--outcomes", record], cwd=ROOT, env=environment,
+                        *("tests/%s.py" % name for name in AMENDED
+                          if args.after_guardfix or name not in AFTER_GUARDFIX), "--outcomes", record], cwd=ROOT, env=environment,
                        stdin=subprocess.DEVNULL, creationflags=NO_WINDOW)
         try:
             document = json.loads(Path(record).read_text(encoding="utf-8"))

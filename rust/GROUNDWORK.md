@@ -10024,6 +10024,7 @@ base (coreport's seams are not merged here); test_cli's DiscoveryTests is ENV.
 | test_plug_records (`338b834ad`) | 6 | OK | quiet hours and wait-for-network as settings with the engine's asked-back `connectivity` saying none; the switch-off at the launch in the last look's home-lock question after the claim; the raising look raises in the source's `marker_presence` after the claim | every gate's (gate, reason), no send, the moves and phases, plug_record_released |
 | test_plug_points_2 (`d5af70ca8`) | 10 | 2 (LEDGER, below) | quiet hours as settings (now, or reached as the first claim returns); a Pause in the pre-send look's home-lock question after a claim | every Early/SendNow/Resend assertion |
 | test_plug_points (`f9c8483b8`) | 13 | 3 (below) | someone else's message queued in Codex as the claim returns; a Pause in the pre-send look's home-lock question after a claim; quiet hours as settings; consent reads counted at the test store's `thread_enabled` | every Sender/Moved/Unloaded/Errand/Tick assertion |
+| test_compat_surfaces (`57d56ab20`, after the merges below) | 6 | 2 (reported.BUNDLED, below) | under CODEX_AR_CORE=rust the fixture's engine is also a program: car-fake-codex at its codex.exe with its FakeCodex's script, what it was asked held to `--version` and `queue --help` (the Python lane keeps the patched subprocess.run alone) | every status/doctor/compat line |
 | test_engine_shape (`958b53a6d`) | 1 | OK | class Engine's own names read from engine/__init__.py with ast (the same set as `vars(Engine)` on the Python lane, checked) | every method named, none extra |
 
 Python lane: the seven files 377 tests OK (then test_control 114 OK after its stop-event change). Rust core: 302 tests of the
@@ -10034,7 +10035,8 @@ five later files, only the rows below failing; test_control alone 114, only the 
 Each file's amended injection put back to the reference's patch, on the Rust core (rust_lanes, the seven files): every one
 fails again - test_postpone_and_tiers (quiet_until lambda), test_schema_v4 (engine.attempt), test_plug_records (offline),
 test_plug_points (presend_problem lambda), test_plug_points_2 (look_then_pause), test_engine_shape (vars(Engine)), and
-test_control (Control.get_status patched, the damaged record taken out: run alone) - **7 of 7 caught**. Hollow checks on the
+test_control (Control.get_status patched, the damaged record taken out: run alone), and after the merges
+test_compat_surfaces with the program not planted (6 F again) - **8 of 8 caught**. Hollow checks on the
 Python lane (the injection removed, the rest kept): the clock jump at the backend's usage answer (test_postpone_and_tiers
 1 F) and the Pause in the home-lock question (test_plug_points 4 F) - the amended tests would not pass without them. A
 planted edit in tests/test_engine_shape.py: test_tag_amendments "edited after the list froze it" - caught, reverted.
@@ -10046,7 +10048,23 @@ the integration: gate2ci's six restored files are the tag's again (their `restor
 its `pending` text, test_reproducible changed under `recompute` (ui4). rediff_amend prints those and fails only on this
 seat's files.
 
+### The coordinator's addition: test_compat_surfaces and test_doctor_engine_elsewhere
+
+`af5b34ed7` merges car-v0627-coreport2 `88c10ed11` (coreport `0b66ec28b` in it: the command line's engine discovery) and
+`05938a0bd` car-v0627-coreharness `59b881b2f` (its follow-ups), each --no-ff, the one conflict rust/GROUNDWORK.md (every
+section kept; coreharness's "Follow-ups" stay in its section). Release build of rust/ after them. test_compat_surfaces on
+the Rust core: 6 failing before the amendment (its FakeCodex), 2 after (the two rows that patch `reported.BUNDLED`, the
+bundled counts file: a forward naming it to the stub). test_doctor_engine_elsewhere (GUI) was not run on the Rust core:
+seat review10's safety note (2026-12-01) - CAR_NO_REAL_LAUNCH does not yet stop every start the core makes, and its
+SetupsLastWordTests runs a real setup's last word; it goes back to the owner as coreharness's follow-up 3 says (Windows'
+signature answer, the process list and the pairing identities have no program that could stand in), its
+SetupsLastWordTests being coreport2's. Also by that note: test_control (its bridge `start-watcher` row) runs on the Rust
+core only after guardfix (rediff_amend `--after-guardfix`); its Rust-core runs here were before the note, and no process of
+this seat's was left running (checked).
+
 ### For coreharness (a harness forward that does not exist; rows left as the tag's)
+
+* test_compat_surfaces 2: `reported.BUNDLED` patched to a counts file of the test's (the stub reads the bundled one).
 
 * test_plug_points ChainTests x2: `engine._owner(thread, turn)` - forward car-engine's owner read as a proxy call.
 * test_plug_points MovedTests `test_null_is_never_told`: Guarded.moved patched to see NULL told - car-policy's Guarded would
@@ -10062,8 +10080,6 @@ seat's files.
   the test's that the stub honours (a product read of the name: also the owner's).
 * test_single_rules InstalledHomeTests and test_start_with_codex SurfaceTests: the stub's machine gives a scratch home where
   none is named; a forward needs config.PROJECT_ROOT as CODEX_AR_PROJECT_ROOT and the home the stub chose reported back.
-* test_compat_surfaces 8: PORT at this base; after coreport its FakeCodex (subprocess.run patched) needs car-fake-codex
-  planted where the fixture writes its codex.exe (coreport's "For coreharness").
 * GUI files not run here: test_add_remove (hive read-back), test_desktop_shortcut (pwsh.run's exit code), test_bridge_set_aside_sweep
   (controlcli.sweep_soon).
 
@@ -10077,27 +10093,29 @@ seat's files.
   the 2026-11-30 "closed Rust types" decision: counts as passing, if the owner says so).
 * test_usage_surfaces: `assertIs` of a value that crossed the pipe; `assertEqual` would be weaker.
 * test_single_rules Utf8Tests (mcp), test_bridge_encoding (GUI): `reconfigure` calls on the test's Python stream objects.
+* test_doctor_engine_elsewhere (GUI): `authenticode.signer`, the process list and the pairing identities (SetupsLastWordTests:
+  coreport2's).
 * test_start_with_codex PlugReasonTests `test_the_mcp_server_asks_for_the_look` (threading.Thread's kwargs) and
   StarterThreadTests (a Python daemon thread object): no Rust object to read.
 
-Counts: 7 files amended (tests now passing on the Rust core: 2 + 1 + 2 + 6 + 8 + 10 + 1 = 30); left: 5 LEDGER tests of
+Counts: 8 files amended (tests now passing on the Rust core: 2 + 1 + 2 + 6 + 8 + 10 + 1 + 4 = 34); left: 5 LEDGER tests of
 amended files and 20 PATCH/LEDGER tests of 6 other windowless files for coreharness (test_cli 11, test_edition 4,
 test_downgrade 2, test_power 1, test_single_rules 1, test_start_with_codex 1); 8 windowless tests of 6 files back to the
 owner (test_control 1, test_continuation 2, test_json_writers 1, test_usage_surfaces 1, test_single_rules 1,
-test_start_with_codex 2); test_compat_surfaces 8 (PORT here, then coreharness); test_cli's PORT/ENV 3; the GUI rows.
+test_start_with_codex 2) and test_doctor_engine_elsewhere; test_compat_surfaces 2 for coreharness; test_cli's PORT/ENV 3; the GUI rows.
 
 ### The commits field
 
 `commits` must name a commit that edited the file, and a commit cannot name itself: each file's commit carries its
-entry with a placeholder, the next commit names it, and the last (this section's) names test_engine_shape's
-(`958b53a6d`). test_tag_amendments passes at the last commit only.
+entry with a placeholder, the next commit names it, and the last (this section's) names the last file's
+(`57d56ab20`, test_compat_surfaces). test_tag_amendments passes at the last commit only.
 
 ### Re-run command, gates
 
 `python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26`: the reference files the injections stand in for, changed
 since the tag; test_tag_amendments' Shape/Judge tests and its judge over this seat's files, test_rust_stub_machine and the
-seven amended files on the Python lane; the seven on the Rust core, where only the five LEDGER tests and test_control's
-dashboard row (LEFT) may fail.
+eight amended files on the Python lane; on the Rust core the same but test_control (after guardfix only, `--after-guardfix`),
+where only LEFT may fail: the five LEDGER tests, test_compat_surfaces' two BUNDLED rows and test_control's dashboard row.
 
 
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)

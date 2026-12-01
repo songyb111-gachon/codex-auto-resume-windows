@@ -98,7 +98,7 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "000000000"
+        "57d56ab20"
       ],
       "sha256": "857fe20baf786a2ea4f5a85ac47e0a2af440d3c47f06b19981b7c67d83c6292e",
       "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness)"
