@@ -10496,3 +10496,119 @@ checkout's path out of the build (`CARGO_MANIFEST_DIR`: the rebuild check would 
 * `bench host` and `baseline_host.py` need `car_core.dll`; the first needs nothing else, the second the C# compiler (the host and the
   stand-ins are compiled each run into the scratch tree).
 * The reference tag is `v0.6.26` in these tools; `reference.TAG` is still the stand-in `v0.6.26-beta.2` for the diffs.
+
+## Seat R2: car-platform the Rust way - owned handles, safe calls, blocking waits (branch `car-v0627-r2`, from coreport2 `88c10ed11`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 2 "car-platform", 3.3 "car-platform (R2)", 4 "R2"; stage 3, merged only after the
+v0.6.27-alpha). The rule of stage 3: the structure changes, the behaviour does not.
+
+### Step 0 (one commit each)
+* `eb091c9bd` merge of car-v0627-fixa `cbd1e86c2`, `e2c5a54b2` merge of car-v0627-r0 `a778a94cb` (GROUNDWORK: both sides
+  kept). Their own tests on the merge: rust and advanced/rust fmt, clippy -D warnings, test --no-fail-fast, deny rc=0
+  (but R0's ratchet, below); check_groundwork OK; R0's `tests/test_rust_baseline_tools.py` 37 OK;
+  `rediff_fixa.py --reference v0.6.26 --no-build`: every cargo group pass, F9 bytes pass, its run.py set 92 tests with
+  2 ERRORs only - `diffs_codex_homes` `test_database_files` and `test_schema_variants`, the REFERENCE's
+  `subprocess.run(..., timeout=300)` running out on the loaded PC (77 EQUAL, 13 INTENDED); platform diffs 27/27 EQUAL.
+* `03c402fd3` the ratchet's provisional baseline rewritten at this base (`ratchet --write-baseline --base e2c5a54b2`,
+  car-platform's count put back to the base's 311 by hand: the writer had counted this seat's then-untracked
+  `win.rs`). corefix, coreport, coreport2 and fixa had raised car-bin Raised 28 -> 42, car-codex TypeError 13 -> 15,
+  car-control Raised 101 -> 104, car-platform unsafe 310 -> 311 past R0's `710599294` baseline, so the ratchet was red
+  on the base. **For the integration:** R1 rewrote the same file at its own base; the integrated tree needs one
+  rewrite at its own commit (R9 or the integration), not either seat's.
+
+### What moved where (`cb0cc61db`)
+* New `src/win.rs`: `Handle` (std's `OwnedHandle`: Send + Sync, closed once on drop; `Handle::leak` where the
+  reference keeps a handle open), `Local` (memory a call `LocalAlloc`ed for us; `LocalFree` on drop; `unsafe fn new`),
+  `CURRENT_PROCESS` / `CURRENT_PROCESS_TOKEN` (pseudo handles as constants, no call), and the calls more than one
+  module made, each one safe function answering as the call answers: `wait`, `last_error`, `open_process`,
+  `open_process_raw`, `process_times`/`process_created`, `terminate`, `close_raw` (the advanced ctypes-shaped seams
+  only), `create_event` (with ERROR_ALREADY_EXISTS read at once), `open_event`, `set_event`, `reset_event`,
+  `create_mutex`, `release_mutex`, `open_mutex`, `token_of`, `token_information` (words kept alive for the SIDs in
+  them), `token_bytes`, `sid_at`, `le_bytes`, `create_job`, `set_job_limits`, `assign_to_job`, `resume_process`,
+  `set_timer`, `cancel_timer`, `unbiased_interrupt_time`, `power_capabilities`, `power_status`, and the property
+  readings `handle_count`, `thread_cycles`.
+* Every manual `CloseHandle`/`LocalFree` of the crate is now a drop (kernel, sync, ipc_pipe, powerdown, job,
+  homelock, files, links, paths, restart, acl, cmdline, dpapi, spawn's two `CreateProcessW` starts, wake's scheme);
+  `files::open_attributes`/`files::information` are the one CreateFileW + GetFileInformationByHandle that
+  `file_identity`, `homelock::folder_identity` and `links::reparse_tag` share; `restart::start_session`/`end_session`
+  serve `inventory` too; `GetCurrentProcessId` is `std::process::id()`.
+* Each remaining unsafe block is one function's calls with one SAFETY note (package_roots, toolhelp, integrity_rid,
+  owner_sid, sid_text, the WinRT reads, the overlapped pipe I/O, the attribute-list start, ...).
+* `kernel::HostState` (Inside/Outside/Unknown, `as_str`, `parse`, `ALL`); `HostVerdict` is built from it and has
+  `host_state()`. `INSIDE`/`OUTSIDE`/`UNKNOWN` are `HostState::X.as_str()`.
+* `kernel::refuse_if_squatted(Handle, existed) -> Result<Handle, Squatted>` (no outside caller; was `HANDLE`): a
+  squatted object is closed; an unreadable label gives the handle back, and `sync` leaks it as the reference does
+  (AUDIT-v0628, R2 kept). `sync::Mutex`/`StopEvent`/`WakeEvent`/`DemoEvent`/`KeptMutex` hold `Handle`s
+  (`KeptMutex` no longer closes a squatted mutex twice: AUDIT-v0628, R2 NOT kept, for the owner).
+* `ipc_pipe::Pipe` holds two `Handle`s (event, then pipe: `close()`'s order is the fields' drop order) and lost its
+  `unsafe impl Send`; `server_trusted` keeps the token buffers alive while their SIDs are read (AUDIT-v0628, R2
+  Rust-only defect).
+* `spawn::wait_child(child, timeout)`: a wait on the child's process handle (rounded up to whole ms; INFINITE past
+  u32), used by `Starter::run` in place of `try_wait` + 10 ms sleep; the answers are the loop's (code, -1 for none,
+  timeout -> kill + wait + `Timeout`). `Detached::{try_wait, wait, kill}` use `win`.
+* `spawn::take_from_environment(name)`: `os.environ.pop` - the value, and the variable removed from the process
+  environment. car-watcher `api.rs` `SystemLauncher::take_env` calls it (its `unsafe { remove_var }` gone).
+  `Command::env_remove` alone (RUSTIFY-DESIGN 1.4) would not be equal: the watcher runs in the launcher's own process
+  and its children (Codex's app-server, a relaunch, the advanced switch) take `vars_os()` snapshots as their
+  environment, so the mark must leave the process environment, as `os.environ.pop` makes it leave Python's.
+* Not done: the `tls` feature for `schannel` (needs car-adv's Cargo.toml, outside R2's row: R9's), `wait_thread`
+  (no car-platform caller; R5/R7 own the thread loops), a typed `HostVerdict.state` field (car-control and the probe
+  read the word: R9 may flip it).
+
+### Shims for R9 (not `#[deprecated]`, as R1's: an allow in other seats' files would be needed under -D warnings)
+`kernel::INSIDE`/`OUTSIDE`/`UNKNOWN` and `HostVerdict.state` (the word); `measurehands::Handle = isize` and its raw
+functions, `wake::{TimerKernel, EventKernel}` and `restart::Kernel` raw-handle seams (the advanced edition's
+ctypes-shaped call logs depend on them: they move to `win::Handle` only with car-adv, R8/R9).
+
+### Numbers
+* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 165** (win.rs 31, presence 15, registry 10, kernel 8,
+  ipc_pipe 6, the rest 5 or fewer each); car-watcher 3 -> 2. **The done-check's 80 is missed**: every line left is
+  one safe function around one distinct Windows call, one function's block of calls, an `unsafe extern` declaration
+  or callback, or an `unsafe fn`'s contract; going lower would mean merging unrelated wrappers into one block, which
+  only games the count. The registry's 10 (one per `Registry` method, corefix's private-hive guard among them), the
+  WinRT vtable reads (presence) and the advanced seams' one-call methods are the bulk.
+* R0's bench (`car-harness bench tick --records 10,100 --samples 20`, release, the PC loaded - not measurements):
+  before p50 943.6 / 5047.7 ms, 42,785 / 412,985 allocations per tick; after: in the chain still running at hand-back (scratchpad `car-v0627-r2-step2.log`, `== bench after`).
+* Waits (tests/waits.rs, debug, loaded PC): a child's end seen 4.4-15.0 ms after it (median 10.1 ms of 5); a 10 s
+  idle wait on a child costs this thread 60,499 cycles and no wake-up, the old 10 ms poll 109,409,786 cycles and 766
+  wake-ups in the same 10 s (4,596 a minute).
+* Handle count (tests/handles.rs): unchanged after 10,000 calls of each of 26 wrappers (1,000 for the two Toolhelp
+  ones, 1,000 for the busy-mutex error path), success and error paths.
+
+### Tests added
+`tests/handles.rs` (one test, so nothing else opens handles while the count is read; each call warmed up 100 times
+first), `tests/waits.rs` (starts this test binary itself as the child, through the one starter; like inherit.rs it
+runs WITHOUT `CAR_NO_REAL_LAUNCH` and skips, saying so, where it is set - guardfix's guard in every starter will make
+that the case for the guarded gate run too), `spawn::tests` (the environment removal), `win::tests`.
+
+### Mutations
+Script `car-v0627-r2-mutate.py` (scratchpad; each break alone, its test, the file restored by `git checkout`): M1 Handle leaks
+(tests/handles), M2 Local owns nothing (handles: parse_command), M3 HostState::Inside spelled unknown (golden), M4 wait_child
+takes a timeout for an end (waits), M5 wait_child polls every 0.2 ms (waits: cycles), M6 the mark stays in the environment
+(spawn::tests), M7 process_times answers creation as exit (waits), M8 KeptMutex keeps no handle (kept_tests). Results: in
+`car-v0627-r2-step2.log` (`== mutations`), still running at hand-back.
+
+### Gates
+At `cb0cc61db` (step1 log): rust and advanced/rust fmt --check, clippy --locked --all-targets -D warnings, test --locked
+--no-fail-fast (car-platform guarded; inherit + waits without CAR_NO_REAL_LAUNCH), cargo deny: all rc=0; check_groundwork OK;
+ratchet rc=0. Python (wait_quiet): test_rustdiff_script_command, _refguard, _private_temp, test_no_console_windows,
+test_repo_hygiene, test_privacy_claims: 69 run, 1 FAIL that is the base's (refguard's DISCOVERY_SUBJECTS does not name
+coreport's diffs_coreport.py / diffs_coreport2.py). Diff families (`-k platform_ coreport corefix codex_homes
+watcher_launcher stdfix_launcher`) and check_rebuild: running at hand-back (`car-v0627-r2-step2.log`); the first run was
+killed by the 21:00 safe stop.
+
+### For the integration (files another seat may also touch)
+* `rust/crates/car-platform/src/spawn.rs` - **guardfix** (CAR_NO_REAL_LAUNCH in every starter, coordinator
+  2026-12-01): R2 changed the bodies of `start_inheriting_nothing` (handle closes), `start_detached` (one unsafe block
+  from the NUL open to the attribute list's delete, owned duplicates) and `Starter::run` (wait_child), added
+  `wait_child`/`take_from_environment` and `Detached`'s waits; the guards and their order at the top of each start are
+  untouched. Every start still goes through `SystemStarter` (one place for the guard).
+* `rust/crates/car-platform/src/registry.rs` (corefix's private hives): only `WinRegistry::query_value`'s two reads
+  became one block.
+* `rust/crates/car-platform/src/powerdown.rs`, `handover.rs` (coreport2's guards): bodies only; `act`'s and
+  `hand_over`'s guard lines untouched.
+* `rust/crates/car-watcher/src/api.rs` (`take_env`, R7's crate later).
+* `rust/crates/car-harness/tests/data/emulation_baseline.json` (R1 too).
+* `rust/GROUNDWORK.md` (this section).
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_r2.py --reference v0.6.26` (the car-platform sources and the
+  reference's `win/` files changed since the tag, then the platform and coreport families and car-platform's tests).
