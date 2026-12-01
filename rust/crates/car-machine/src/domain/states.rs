@@ -5,7 +5,7 @@
 //! the moves a `match` over every state ([`RecordState::may_move_to`], [`plain_move`]), held to the tables by the tests.
 //!
 //! The functions taking a [`Value`] are the shims of the untyped callers (car-store, car-engine, car-scheduler,
-//! car-adv): they answer the reference's exception for a value of the wrong kind, then ask the typed core. Each
+//! the other edition): they answer the reference's exception for a value of the wrong kind, then ask the typed core. Each
 //! caller's seat (R3, R6, R8) moves to the typed API; R9 removes a shim nobody calls. They are not `#[deprecated]`:
 //! under `clippy -D warnings` that would need an allow in 25 call sites of crates other seats are editing.
 
