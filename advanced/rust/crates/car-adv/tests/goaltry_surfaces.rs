@@ -646,3 +646,46 @@ fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results()
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The five words of the tried line, as the Advanced features page reads them (`advanced-words`).
+const TRIED_KEYS: [(&str, &[&str]); 5] = [
+    ("page.tried.none", &["{engine}"]),
+    (
+        "page.tried.counts",
+        &["{did_not}", "{engine}", "{unknown}", "{worked}"],
+    ),
+    ("page.tried.last.worked", &["{when}"]),
+    ("page.tried.last.did_not", &["{when}"]),
+    ("page.tried.last.unknown", &["{when}"]),
+];
+
+#[test]
+fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
+    let catalogs = Catalogs::new(locales(), Box::new(|| "en".to_owned()));
+    let english = catalogs.own("en").expect("utf-8").expect("en");
+    let seconds = format!("{}", WINDOW_SECONDS as i64);
+    for locale in car_words::l10n::LOCALES {
+        let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
+        let words = catalogs.words(Some(locale)).expect("utf-8");
+        for (key, wanted) in TRIED_KEYS {
+            let said = own.get(key).unwrap_or_else(|| panic!("{locale} has no {key}"));
+            let mut found = car_words::l10n::placeholders(said);
+            found.sort();
+            found.dedup();
+            let found: Vec<String> = found.iter().map(|name| format!("{{{name}}}")).collect();
+            assert_eq!(found, wanted.to_vec(), "{locale} {key}");
+            assert_eq!(words.get(key), Some(said), "{locale}: advanced-words hands {key}");
+            if *locale != "en" {
+                assert_ne!(said, &english[key], "{locale} {key} is English");
+            }
+        }
+        // The statement names the try's window once in each field that tells of it, as the number the try waits.
+        for field in ["does", "risks"] {
+            let key = format!("statement.{GOAL}.{field}");
+            let said = &own[&key];
+            assert!(said.contains(&seconds), "{locale} {key}: {said}");
+            assert!(!said.contains("{seconds}"), "{locale} {key}");
+            assert!(said.contains("M2b"), "{locale} {key}");
+        }
+    }
+}
