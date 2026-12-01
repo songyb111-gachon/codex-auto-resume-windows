@@ -379,3 +379,53 @@ fn a_record_gone_after_the_cancel_is_answered_as_no_such_interruption() {
         other => panic!("not the refusal for an interruption that is gone: {other:?}"),
     }
 }
+
+fn junction(link: &Path, target: &Path) -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("cmd")
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+        .args(["/c", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .is_ok_and(|made| made.status.success())
+}
+
+/// F1 (AUDIT-v0628), with the real probe: a `config` that is a junction to a folder inside the home is refused by
+/// `ensure()` and by the store, and nothing is made or marked in the folder it names.
+#[test]
+fn a_junction_at_config_is_refused_by_ensure_and_by_the_store() {
+    let folder = scratch("junction");
+    let home = folder.join("home");
+    std::fs::remove_dir_all(home.join("config")).unwrap();
+    std::fs::create_dir_all(home.join("sub")).unwrap();
+    assert!(
+        junction(&home.join("config"), &home.join("sub")),
+        "mklink /J failed"
+    );
+    let control = control(&folder, false);
+    assert!(
+        control.paths.ensure().is_err(),
+        "ensure() let a junction through"
+    );
+    let opened = car_store::Store::open_with(
+        &home.join("config"),
+        car_store::Options {
+            migrate: false,
+            check: true,
+            clock: Box::new(|| 1_700_000_100.0),
+            links: Arc::new(car_control::host::Probe),
+        },
+    );
+    assert!(
+        opened.is_err(),
+        "the store opened a state folder that is a junction"
+    );
+    let made: Vec<_> = std::fs::read_dir(home.join("sub")).unwrap().collect();
+    std::fs::remove_dir(home.join("config")).unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        made.is_empty(),
+        "something was made through the junction: {made:?}"
+    );
+}

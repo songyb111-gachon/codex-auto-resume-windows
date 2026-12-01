@@ -55,3 +55,38 @@ fn a_junction_is_a_folder_and_a_folder_is_not_a_link() {
     std::fs::remove_dir(base.join("junction")).unwrap();
     std::fs::remove_dir_all(&base).unwrap();
 }
+
+/// F1 (AUDIT-v0628): the question a state folder asks - a symbolic link or a junction, any name-surrogate reparse point
+/// - where `is_symlink` is false for a junction. A plain folder and a file are neither.
+#[test]
+fn a_junction_is_a_name_surrogate_and_a_plain_folder_is_not() {
+    let base = std::env::temp_dir().join(format!("car-platform-surrogate-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(base.join("target")).unwrap();
+    std::fs::write(base.join("target").join("file.txt"), "x").unwrap();
+    assert!(mklink(
+        &["/J"],
+        &base.join("junction"),
+        &base.join("target")
+    ));
+    assert!(car_platform::links::is_name_surrogate(
+        &base.join("junction")
+    ));
+    assert!(!car_platform::links::is_name_surrogate(
+        &base.join("target")
+    ));
+    assert!(!car_platform::links::is_name_surrogate(
+        &base.join("target").join("file.txt")
+    ));
+    assert!(!car_platform::links::is_name_surrogate(
+        &base.join("missing")
+    ));
+    if mklink(&["/D"], &base.join("symlink"), &base.join("target")) {
+        assert!(car_platform::links::is_name_surrogate(
+            &base.join("symlink")
+        ));
+        std::fs::remove_dir(base.join("symlink")).unwrap();
+    }
+    std::fs::remove_dir(base.join("junction")).unwrap();
+    std::fs::remove_dir_all(&base).unwrap();
+}

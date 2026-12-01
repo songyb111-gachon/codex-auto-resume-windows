@@ -418,6 +418,9 @@ impl car_store::session::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
     }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
+    }
     fn file_identity(&self, path: &Path) -> Option<(u32, u64)> {
         car_platform::files::file_identity(path)
     }
@@ -867,6 +870,9 @@ pub fn path_of(text: &str) -> PathBuf {
 impl car_config::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn engine_refused(&self, path: &str) -> bool {
         car_platform::realengine::refused(cfg!(test), path)

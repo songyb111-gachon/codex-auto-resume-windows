@@ -835,5 +835,210 @@
    }
   },
   "summary": "A cancel whose record vanished is answered as no such interruption, not the generic refusal."
+ },
+ {
+  "id": "F1-ensure-junction-at-config",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F1 - an owned folder (`config/`, `logs/`) or the store's state folder that is a junction is refused as a symbolic link is (`Paths.ensure()`, the store's open), where v0.6.26 asked `is_symlink()` alone and created into, marked and used a junction whose target is inside the home (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_leaves_config",
+  "test": "OwnedDiff.test_what_is_owned",
+  "cases": {
+   "owned: [\"paths.mutate\", \"@/junction in\", \"@/root\", {\"LOCALAPPDATA\": \"@\\\\local\", \"SYSTEMROOT\": \"C:\\\\WINDOWS\", \"USERNAME\": \"ExampleUser\", \"USERPROFILE\": \"@\\\\profile\"}, \"@/\", false, [\"@/full/config/settings.jso...#93d8036ac955": {
+    "reference": {
+     "ok": {
+      "after": {
+       "account_dirs": [],
+       "account_files": [],
+       "advanced_files": [],
+       "confined": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+       ],
+       "fields": {
+        "accounts_dir": "@\\junction in\\accounts",
+        "advanced_dir": "@\\junction in\\config\\advanced",
+        "codex_layout_file": "@\\junction in\\config\\codex-layout.json",
+        "codex_start_log": "@\\junction in\\logs\\codex-start.log",
+        "compat_cache_file": "@\\junction in\\config\\compat-cache.json",
+        "compat_report_file": "@\\junction in\\config\\compatibility.json",
+        "edition_left_file": "@\\junction in\\config\\edition-left.txt",
+        "entry_script": "@\\root\\src\\auto_resume.py",
+        "error_log": "@\\junction in\\logs\\errors.log",
+        "failure_seen_file": "@\\junction in\\config\\failure-seen.json",
+        "home": "@\\junction in",
+        "icon_file": "@\\junction in\\codex-auto-resume.ico",
+        "log_file": "@\\junction in\\logs\\auto-resume.log",
+        "logs_dir": "@\\junction in\\logs",
+        "once_words_file": "@\\junction in\\config\\once-words.json",
+        "power_action_file": "@\\junction in\\config\\power-action.json",
+        "self_check_file": "@\\junction in\\config\\selfcheck.json",
+        "settings_file": "@\\junction in\\config\\settings.json",
+        "split_chains_file": "@\\junction in\\config\\split-chains.json",
+        "state_dir": "@\\junction in\\config",
+        "status_file": "@\\junction in\\config\\status.json"
+       },
+       "log_files": [
+        "@\\junction in\\logs\\.owned-by-codex-auto-resume"
+       ],
+       "owns_home": true,
+       "owns_logs": true,
+       "owns_state": false,
+       "state_files": []
+      },
+      "claim_home": true,
+      "ensure": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "after": {
+       "account_dirs": [],
+       "account_files": [],
+       "advanced_files": [],
+       "confined": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+       ],
+       "fields": {
+        "accounts_dir": "@\\junction in\\accounts",
+        "advanced_dir": "@\\junction in\\config\\advanced",
+        "codex_layout_file": "@\\junction in\\config\\codex-layout.json",
+        "codex_start_log": "@\\junction in\\logs\\codex-start.log",
+        "compat_cache_file": "@\\junction in\\config\\compat-cache.json",
+        "compat_report_file": "@\\junction in\\config\\compatibility.json",
+        "edition_left_file": "@\\junction in\\config\\edition-left.txt",
+        "entry_script": "@\\root\\src\\auto_resume.py",
+        "error_log": "@\\junction in\\logs\\errors.log",
+        "failure_seen_file": "@\\junction in\\config\\failure-seen.json",
+        "home": "@\\junction in",
+        "icon_file": "@\\junction in\\codex-auto-resume.ico",
+        "log_file": "@\\junction in\\logs\\auto-resume.log",
+        "logs_dir": "@\\junction in\\logs",
+        "once_words_file": "@\\junction in\\config\\once-words.json",
+        "power_action_file": "@\\junction in\\config\\power-action.json",
+        "self_check_file": "@\\junction in\\config\\selfcheck.json",
+        "settings_file": "@\\junction in\\config\\settings.json",
+        "split_chains_file": "@\\junction in\\config\\split-chains.json",
+        "state_dir": "@\\junction in\\config",
+        "status_file": "@\\junction in\\config\\status.json"
+       },
+       "log_files": [],
+       "owns_home": true,
+       "owns_logs": false,
+       "owns_state": false,
+       "state_files": []
+      },
+      "claim_home": true,
+      "ensure": {
+       "config_error": "Owned directory is a link/junction escaping the home; refusing"
+      }
+     }
+    }
+   }
+  },
+  "summary": "A home whose config folder is a junction is refused by ensure(), as a symbolic link is."
+ },
+ {
+  "id": "F1-store-junction-state-folder",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F1 - an owned folder (`config/`, `logs/`) or the store's state folder that is a junction is refused as a symbolic link is (`Paths.ensure()`, the store's open), where v0.6.26 asked `is_symlink()` alone and created into, marked and used a junction whose target is inside the home (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_store",
+  "test": "JunctionDiff.test_a_junction_is_a_folder",
+  "cases": {
+   "a junction home": {
+    "reference": {
+     "migrated_from": null,
+     "open": null,
+     "results": [
+      [
+       {
+        "after_user_work": false,
+        "attempt_count": 0,
+        "budget_resets": 0,
+        "cancel_requested": false,
+        "category": "server_5xx",
+        "chain_continuations": 0,
+        "chain_first_detected_at": 1700000100.0,
+        "chain_origin_id": "0101010101010101010101010101010101010101010101010101010101010101",
+        "completed_at": 110.0,
+        "context_tokens": null,
+        "detected_at": 1700000100.0,
+        "first_queued_at": null,
+        "gate_eval": null,
+        "gate_eval_at": null,
+        "history_hidden_at": null,
+        "hold": null,
+        "home_key": "",
+        "interruption_id": "0101010101010101010101010101010101010101010101010101010101010101",
+        "last_claim_at": null,
+        "last_error": null,
+        "legacy": false,
+        "limit_type": "x",
+        "marker": "[codex-auto-resume:0101010101010101]",
+        "next_retry_at": 1700000100.0,
+        "no_progress_count": 0,
+        "not_before": null,
+        "objection_at": null,
+        "objection_until": null,
+        "ordinal": 0,
+        "outcome_at": null,
+        "parent_interruption_id": null,
+        "queue_id": null,
+        "recovery_attempts": 0,
+        "recovery_client_id": null,
+        "recovery_turn_id": null,
+        "recovery_turn_status": null,
+        "reset_at": null,
+        "resumed_at": null,
+        "retry_count": 0,
+        "retry_now_count": 0,
+        "started_at": 105.0,
+        "state": "waiting_reset",
+        "submitted_at": null,
+        "task_print": null,
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "turn_id": "0a1b2c3d-0002-7000-8000-000000000000",
+        "turn_started_at": null,
+        "uncertain": false,
+        "usage_probe_at": null,
+        "usage_unavailable_seconds": 0.0,
+        "user_joined": false,
+        "withdraw_deleted": false,
+        "withdraw_failures": 0,
+        "withdraw_reason": null,
+        "withdrawn_at": null
+       }
+      ]
+     ]
+    },
+    "rust": {
+     "migrated_from": null,
+     "open": {
+      "message": "State paths must not be symbolic links",
+      "raised": "StoreError"
+     },
+     "results": []
+    }
+   }
+  },
+  "summary": "A state folder that is a junction is refused by the store, as a symbolic link is."
  }
 ]

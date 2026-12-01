@@ -41,6 +41,17 @@ pub fn is_symlink(path: &Path) -> bool {
     reparse_tag(path) == Some(SYMLINK_TAG)
 }
 
+/// The bit of a reparse tag that says the point is a name surrogate: it stands for another file system entity by name
+/// (a symbolic link, a junction), as against a placeholder, a dedup point or the like, which are the file itself.
+pub const NAME_SURROGATE_BIT: u32 = 0x2000_0000;
+
+/// Whether `path` is a symbolic link or a junction - any reparse point that is a name surrogate - and not another
+/// kind of reparse point (a cloud placeholder is a file of its own). What a state or log folder must not be, where
+/// `is_symlink` alone lets a junction through (F1, AUDIT-v0628).
+pub fn is_name_surrogate(path: &Path) -> bool {
+    reparse_tag(path).is_some_and(|tag| tag & NAME_SURROGATE_BIT != 0)
+}
+
 /// The reparse tag of `path` itself, not followed; None for no reparse point or a path that cannot be looked at.
 pub fn reparse_tag(path: &Path) -> Option<u32> {
     use std::os::windows::fs::MetadataExt;
