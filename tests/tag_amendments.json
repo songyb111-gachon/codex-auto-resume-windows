@@ -161,6 +161,15 @@
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
       "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
     },
+    "tests/test_engine_shape.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "cf72b648214f45ec0610f6f9a20bc5ad8c74d598f7d5b264e867c9cba786c432",
+      "keeps": "every assertion is the tag's; the class's own names are read from class Engine's body in the engine package's source (ast: functions, classes, assigned names), where vars(Engine) was read - under CODEX_AR_CORE=rust Engine is the proxy; on the Python lane both give the same set"
+    },
     "tests/test_gui_advanced_reconnect.py": {
       "class": "W-i",
       "decision": "S6.2a",
@@ -275,7 +284,7 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "000000000"
+        "f9c8483b8"
       ],
       "sha256": "a197c68c0a352d83afbd743a1deffa568dd549113325331349116bc40532eb21",
       "keeps": "every assertion is the tag's; the pre-send look stops a channel because someone else's message is queued in Codex as the claim returns, a Pause after the pre-send look commits in its last question (the engine's home lock) after a claim, the errand's quiet hours are the engine's settings, and the standard edition's consent reads are counted at the test store's conversation switch - where presend_problem (instance and class), quiet_until and Engine.allowed were replaced; ChainTests' engine._owner and MovedTests' Guarded.moved patch are unchanged (for coreharness)"
