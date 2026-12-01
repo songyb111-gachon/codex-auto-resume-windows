@@ -785,7 +785,8 @@ impl Store {
     }
 
     /// `release_withdrawn(interruption_id, now, ...)`: a continuation withdrawn for a Pause or Observe only
-    /// back to waiting, every proof re-checked here.
+    /// back to waiting, every proof re-checked here. A row the Goal try's P23 took back also gives up its
+    /// `recovery_client_id` ([`release_clears_client_id`], v0.6.27 beta); every other release keeps it, as v0.6.26 does.
     pub fn release_withdrawn(
         &self,
         interruption_id: &str,
@@ -815,7 +816,8 @@ impl Store {
             execute(
                 connection,
                 &format!(
-                    "UPDATE interruptions SET state=?, submitted_at=NULL, queue_id=NULL, withdraw_reason=NULL, withdrawn_at=NULL, withdraw_deleted=0, withdraw_failures=0, last_error='released_after_withdrawal', next_retry_at=?, {} WHERE interruption_id=?",
+                    "UPDATE interruptions SET state=?, submitted_at=NULL, queue_id=NULL, withdraw_reason=NULL, withdrawn_at=NULL, withdraw_deleted=0, withdraw_failures=0, last_error='released_after_withdrawal', next_retry_at=?, {}{} WHERE interruption_id=?",
+                    if release_clears_client_id(&row) { "recovery_client_id=NULL, " } else { "" },
                     claim_cost(&row, true)
                 ),
                 &[string(&proofs.target), Value::Float(proofs.next_retry_at.unwrap_or(now)), string(interruption_id)],
@@ -831,4 +833,18 @@ impl Store {
             Ok(true)
         })
     }
+}
+
+/// Whether releasing `row` also clears its `recovery_client_id` (v0.6.27 beta, seat GF2; DECISIONS.md "GF2's F2
+/// question", pick (a); no reference): only a row the Goal try's P23 took back - its shown reason
+/// `channel_not_taken`, its stored word `not_delivered_on_open` (car-machine's beta table), a row v0.6.26 and the
+/// standard edition never write. The try's channel queued under a client id of its own, which the watch kept as the row's
+/// proof; left on the row, the ordinary continuation that follows the release is correlated against it and, where Codex
+/// gives that item a client id too, ends `ambiguous_receipt` instead of recovered. Every other release (a Pause, Observe
+/// only, queue_for_open's and other_sessions' `not_delivered_on_open`) keeps it, exactly as v0.6.26's
+/// `store/claims.py` does.
+pub fn release_clears_client_id(row: &Row) -> bool {
+    use car_machine::vocab_beta::{CHANNEL_NOT_TAKEN, stored_withdrawal};
+    text_of(row, "last_error") == Some(CHANNEL_NOT_TAKEN)
+        && text_of(row, "withdraw_reason") == Some(stored_withdrawal(CHANNEL_NOT_TAKEN))
 }

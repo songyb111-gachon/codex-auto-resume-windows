@@ -475,7 +475,9 @@ class _RustThing:
         self._runtime._guard = guard
         return self._ask("run")
 
-    def send(self, thread_id, prompt, client_id=None):
+    def send(self, thread_id, prompt, client_id=None, **keywords):
+        # Integration 15 part 2: core's engine proxy hands a channel the guard core already entered and let go
+        # (`launch_guard=nullcontext(True)`, seat corefix), as `resume` is handed one: car-adv's channel is past it
         return self._ask("send", thread_id, prompt, client_id)
 
     def resume(self, thread_id, *arguments, words=None, client_id=None, still_unloaded=None, **keywords):

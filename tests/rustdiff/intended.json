@@ -376,5 +376,35 @@
    }
   },
   "summary": "Where the world can try and a try was ever made, the Diagnostics export's advanced section gains `goal_tries`: the 150 s window and, per Codex version, how many tries worked, did not or could not be confirmed and the last one - no id, no word; the rest stays v0.6.26's."
+ },
+ {
+  "id": "GF2-release-clears-client-id",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "GF2's F2 question: the fallback after a take-back (main session's pick, 2026-12-01 ~18:40; the owner may revise)"
+  },
+  "family": "diffs_engine_channel",
+  "test": "ChannelTakeBack.test_not_confirmed_is_taken_back_and_v0626_settles_it_as_the_beta_does",
+  "cases": {
+   "the take-back released, then the ordinary continuation": {
+    "reference": {
+     "recovery_client_id": "kept",
+     "end": [
+      "submission_unknown",
+      "ambiguous_receipt",
+      2
+     ]
+    },
+    "rust": {
+     "recovery_client_id": null,
+     "end": [
+      "turn_completed",
+      null,
+      2
+     ]
+    }
+   }
+  },
+  "summary": "After the Goal try is taken back, the release gives up the try's own client id, so the ordinary continuation that follows can end recovered where Codex tags its queue items; v0.6.26 keeps the id on every release (a downgraded watcher still ends that interruption unknown, never sending again)."
  }
 ]
