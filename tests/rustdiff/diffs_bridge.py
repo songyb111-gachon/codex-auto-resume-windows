@@ -20,7 +20,7 @@ import tempfile
 import unittest
 
 from rustdiff import bridgeworld as bw
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.diffs import RECORD, Base
 
 ROOT = core.ROOT
@@ -96,6 +96,9 @@ class BridgeBase(Base):
                 stderr = b""
             ran.append((code, out, stderr, bw.files_of(target / "home")))
         (code, expected, stderr, theirs), (actual_code, actual, _, mine) = ran
+        # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
+        # are taken out here.
+        actual = intended.without_added_words(actual)
         if actual != expected:
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))

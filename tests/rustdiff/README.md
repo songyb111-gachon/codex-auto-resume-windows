@@ -636,3 +636,11 @@ under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <wha
 add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.
+
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is an entry whose cases are
+named `word <locale> <key>`, reference null, Rust the sentence; its own diff (diffs_auditleft `O4WordsDiff`) asks `strings`
+in all 22 languages and judges each through `held`, and every other stream of `BridgeBase.same` takes out exactly
+`, "<key>": <that sentence>` (`intended.without_added_words`) before comparing, so a sentence that drifts from its entry,
+or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
+edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
+exactly the entry's bytes.
