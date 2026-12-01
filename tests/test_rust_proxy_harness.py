@@ -183,6 +183,40 @@ class EditionStubTests(unittest.TestCase):
                     self.assertEqual(json.loads(done.stdout)["status"]["edition"], edition)
 
 
+class BundledDataTests(unittest.TestCase):
+    """A test that points a bundled data file elsewhere (`reported.BUNDLED`) gets a stub whose installation holds that
+    file where the Rust core reads it - the repository for everything else (seat coreharness round 3, shim.py
+    `overlay_root`) - and taking the installation away again leaves the repository's own files where they are."""
+
+    def test_the_patched_file_is_the_installations_and_the_rest_the_repositorys(self):
+        import json
+        import shutil
+        import tempfile
+        shim = _by_path("rust_proxy_harness_shim_overlay", "shim.py")
+        data = ROOT / "src" / "codex_auto_resume" / "data"
+        self.assertEqual(shim._data_patched(), {}, "nothing patched: the repository's own installation")
+        with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as folder:
+            counts = Path(folder) / "reported-0.json"
+            counts.write_text(json.dumps({"format": "x", "versions": []}), encoding="utf-8")
+            module = types.ModuleType("codex_auto_resume.compat.reported")
+            module.BUNDLED = counts
+            with mock.patch.dict(sys.modules, {"codex_auto_resume.compat.reported": module}):
+                patched = shim._data_patched()
+            self.assertEqual(patched, {"reported.json": counts})
+            root = shim.overlay_root(patched)
+            try:
+                placed = root / "src" / "codex_auto_resume" / "data"
+                self.assertEqual((placed / "reported.json").read_bytes(), counts.read_bytes())
+                self.assertEqual((placed / "codex_compat.json").read_bytes(), (data / "codex_compat.json").read_bytes())
+                self.assertEqual((root / ".codex-plugin" / "plugin.json").read_bytes(),
+                                 (ROOT / ".codex-plugin" / "plugin.json").read_bytes())
+            finally:
+                shutil.rmtree(str(root))
+            self.assertTrue((data / "reported.json").is_file(), "the repository's own file is left")
+            self.assertTrue((ROOT / ".codex-plugin" / "plugin.json").is_file())
+            self.assertTrue(counts.is_file(), "the test's own file is left")
+
+
 class PlugObjectTests(unittest.TestCase):
     def test_a_guard_enters_once(self):
         proxy = _proxy()
