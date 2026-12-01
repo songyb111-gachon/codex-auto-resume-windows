@@ -76,6 +76,16 @@
       "sha256": "f1fc4601de0a8638ed34ffa5fcd2c8128296a7545e447b5e6e76c2ab74630476",
       "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust"
     },
+    "tests/test_bridge_encoding.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "f7c3b1e4427694bbaf36ea8a7691fb919694a4f45d6777489150dfc23bee08db",
+      "keeps": "every check is the tag's on the Python lane, and the wire-encoding tests run on both; on the Rust core the check of both mains' reconfigure calls is skipped",
+      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
+    },
     "tests/test_bridge_set_aside_sweep.py": {
       "class": "W-i",
       "decision": "S6.2a",
@@ -402,7 +412,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "16f6e49d9"
       ],
       "sha256": "9c1ddae0f0ed25ea657e660ecf73c9f7c7da276e3b8b96dd927ca47f41b9cdab",
       "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP server check (reconfigure calls on Python stream objects) is skipped",
