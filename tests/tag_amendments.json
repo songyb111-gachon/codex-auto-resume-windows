@@ -271,11 +271,20 @@
       "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
     },
-    "tests/test_plug_records.py": {
+    "tests/test_plug_points_2.py": {
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
         "000000000"
+      ],
+      "sha256": "cdcc390a5fd8e196804a94301b3118d020776bcc46c3a603a3819440b781e86c",
+      "keeps": "every assertion is the tag's; quiet hours are the engine's settings (now, or reached by the clock as the first claim returns, for the resend's pre-send look), and the Pause after the resend's pre-send look commits in that look's last question (the engine's home lock) after a claim - where quiet_until and presend_problem were replaced on the instance; the _early_at and _sighted reads are unchanged (for coreharness)"
+    },
+    "tests/test_plug_records.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "338b834ad"
       ],
       "sha256": "33e7892a8fc4355095d8a9643af195799e69342206ba90d42b4bdfcef345b29c",
       "keeps": "every assertion is the tag's; the gate cases quiet hours and offline are the engine's settings (quiet hours now; wait for a network with the engine's asked-back connectivity saying none), the conversation switched off at the launch happens in the last look's last question (the engine's home lock) after the claim, and the look that raises raises in its own read of Codex's state (the test source's marker_presence) after the claim - where quiet_until, offline and _record_problem were replaced on the instance"
