@@ -69,7 +69,10 @@ fn install_startup_registers_once_and_always_pins_the_effective_home() {
         &["--quiet", "--home", &text(&home), "install", "--startup"],
     );
     assert_eq!(code, 0, "{out}");
-    assert!(out.contains("already registered"), "{out}");
+    assert!(
+        out.contains("login autostart       : already registered (unchanged)\n"),
+        "{out}"
+    );
     assert_eq!(
         run_value().as_deref(),
         Some(first.as_str()),

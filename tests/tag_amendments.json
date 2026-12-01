@@ -174,13 +174,15 @@
       }
     },
     "tests/test_desktop_shortcut.py": {
-      "class": "W-i",
-      "decision": "S6.2a",
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
-        "23aacba3b"
+        "23aacba3b",
+        "000000000"
       ],
-      "sha256": "689cda17f57383a8bc5e2107510add1b211a3482706cd7bafcc8dc3e0a03e5b1",
-      "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\\bin and the words it is given are `desktop-shortcut make|remove`"
+      "sha256": "6dab488976cca6b961d2850dcfdae5f997ae68a1c44593a7de5bbc22647201de",
+      "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\bin and the words it is given are `desktop-shortcut make|remove` (S6.2a, 23aacba3b); on the Rust core EngineTests' check of an uninstall past a shortcut it cannot read (pwsh.run patched to answer 1) is skipped (W-d), the check before it running on both",
+      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a PowerShell that ends with 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)"
     },
     "tests/test_doctor_engine_elsewhere.py": {
       "class": "W-d",
@@ -196,7 +198,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "592df7e21"
       ],
       "sha256": "feaf9b645ab55dd65fac8e68cf06da3354c61e8a983a82ef7f7cf7aa2e850457",
       "keeps": "every check is the tag's on the Python lane; on the Rust core ConvertedStateUnderTheInstallLockTests' two checks that hold an install lock of the test's own name (homelock.INSTALL_LOCK patched) - the notification's cancel and the commands under the lock (its notice caught at notifier.deliver), and the installer's own setup switching through the older store - are skipped",

@@ -302,6 +302,10 @@ class EngineTests(Scratch):
         code, out = self.run_cli("uninstall", "--keep-state")
         self.assertEqual((code, link.read_bytes()), (0, before), out)
         self.assertNotIn("desktop shortcut", out)
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): pwsh.run is patched in this process, which the Rust core's PowerShell never is;
+        # the Rust twin is rust/crates/car-bin/tests/twin_desktop_uninstall.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_desktop_uninstall.rs")
         with patch.object(pwsh, "run", return_value=1):
             code, out = self.run_cli("uninstall", "--keep-state")
         self.assertEqual((code, link.read_bytes()), (0, before), out)
