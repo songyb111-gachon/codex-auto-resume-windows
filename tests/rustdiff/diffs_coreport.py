@@ -4,7 +4,8 @@ Each case runs one command line through the reference (v0.6.26's `cli.main`, on 
 car-core-stub's `cli` entry (car-bin's `SystemOutside`, whose engine calls are car-watcher `cliengine` now), in one
 scratch profile with one planted engine: a copy of car-fake-codex in `<profile>\\OpenAI\\Codex\\bin\\<hex>\\codex.exe`
 (the official location of a profile whose LOCALAPPDATA it is), named with `--codex-exe`. The reference's real-engine
-guard stays on (refguard.py: CODEX_AUTO_RESUME_CODEX_EXE at a missing path, the process lookups refused); the stub's
+guard stays on (refguard.py: CODEX_AUTO_RESUME_CODEX_EXE at a missing path; the process list the tag's own with every
+row outside the scratch profile left out, seat coreport2); the stub's
 too (CAR_NO_REAL_ENGINE, a private registry, CAR_NO_REAL_TOAST, CAR_NO_REAL_IPC, CAR_NO_POWER_ACTION). Discovery
 without a named engine is advcodex.py's subject alone (refguard DISCOVERY_SUBJECTS), so it is not run here.
 
@@ -39,6 +40,16 @@ import sys
 from codex_auto_resume import config
 if config.installed_home() is not None:
     raise SystemExit("the reference must run from a source tree, never an installed one")
+# Seat coreport2: the process list is the tag's own with every row outside the scratch profile left out (refguard's
+# documented way), as the stub's CAR_NO_REAL_ENGINE leaves this PC's Codex out of its list: both read the app closed.
+import os
+from codex_auto_resume.codex import pairing
+_PROFILE = os.path.normcase(os.path.realpath(os.environ["LOCALAPPDATA"]))
+_named = pairing.processes_named.__car_refguard_original__
+pairing.processes_named = lambda names, families: [
+    row for row in _named(names, families) if isinstance(row.get("path"), str)
+    and os.path.normcase(os.path.realpath(row["path"])).startswith(_PROFILE + os.sep)]
+pairing.package_roots = lambda family: []
 from codex_auto_resume import notify
 shown = []
 def _show(content, silent=False):
@@ -201,7 +212,7 @@ class DoctorDiff(CliEngineBase):
     def test_an_engine_that_fails_ends_the_check_the_same_way(self):
         self.engine = self.plant({"version": {"stdout": "", "code": 1}, "help": {"stdout": HELP_OK}})
         theirs, mine = self.both("doctor")
-        # The app is looked for once the engine failed: neither side finds this PC's (refused on both).
+        # The app is looked for once the engine failed: both read it closed (this PC's left out on both).
         self.assertEqual(self.head(mine["out"])[:1], self.head(theirs["out"])[:1])
 
 
