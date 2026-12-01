@@ -580,7 +580,18 @@ impl Starter for SystemStarter {
         // answers are the loop's: its code once it ended (a code that cannot be read is -1, as `status.code()`'s
         // None was), an error where the handle cannot be waited on, and past the timeout a kill, a wait for the end
         // and a timeout.
-        let ended = wait_child(&child, timeout).map_err(SpawnError::Os)?;
+        // A Windows wait may end up to one timer tick early; the loop's timeout came only once `Instant` said the time
+        // was up, so whatever is left is waited for again.
+        let started = std::time::Instant::now();
+        let ended = loop {
+            let left = timeout.saturating_sub(started.elapsed());
+            if wait_child(&child, left).map_err(SpawnError::Os)? {
+                break true;
+            }
+            if started.elapsed() >= timeout {
+                break false;
+            }
+        };
         if !ended {
             let _ = child.kill();
             let _ = child.wait();

@@ -103,8 +103,9 @@ fn a_wait_that_runs_out_answers_false_and_the_run_kills_it() {
     let started = Instant::now();
     assert!(!wait_child(&child, Duration::from_millis(200)).unwrap());
     let waited = started.elapsed();
+    // A Windows wait may end up to one timer tick (15.6 ms) early; `Starter::run` waits again for what is left.
     assert!(
-        waited >= Duration::from_millis(200) && waited < Duration::from_millis(2_000),
+        waited >= Duration::from_millis(184) && waited < Duration::from_millis(2_000),
         "{waited:?}"
     );
     child.kill().unwrap();
