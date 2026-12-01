@@ -14,5 +14,425 @@
    }
   },
   "summary": "The plug interface is version 9 in the beta (P23, verify, for the Goal channel's try): an advanced crate written for v0.6.26's 8 is not loaded; nothing a person sees changes."
+ },
+ {
+  "id": "O3-m1-completions",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 992b81d22: O3 - a person's PASS of a blocked measurement record is refused"
+  },
+  "family": "diffs_advmeasure",
+  "test": "MeasureEvidenceDiff.test_complete_and_outcome",
+  "cases": {
+   "ev_complete#50c058e9c6be": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case000\\measurement-m1.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#2ece4d931dac": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case006\\measurement-m1.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#0880052149c9": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case040\\measurement-m1.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#8ad6ddfce0cf": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case047\\measurement-m1.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#8e103f4d15bd": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case048\\measurement-m1.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#f72c2ea96082": {
+    "reference": {
+     "answer": {
+      "raised": "ValueError"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#1e039cc50684": {
+    "reference": {
+     "answer": {
+      "raised": "UnicodeEncodeError"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "complete#f2d4746e778a": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m1",
+       "note": "as_expected",
+       "recorded": "<dir>\\case098\\measurement-m1.json",
+       "verdict": "pass"
+      }
+     },
+     "log": [
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": [
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "complete#62a5943bcb38": {
+    "reference": {
+     "answer": {
+      "ok": {
+       "measurement": "m1",
+       "note": "as_expected",
+       "recorded": "<dir>\\case100\\measurement-m1.json",
+       "verdict": "pass"
+      }
+     },
+     "log": [
+      [
+       "time"
+      ]
+     ]
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": [
+      [
+       "time"
+      ]
+     ]
+    }
+   },
+   "outcome#9baf05d4edd4": {
+    "reference": {
+     "answer": {
+      "ok": [
+       "pass",
+       "0.155.0"
+      ]
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "ok": null
+     },
+     "log": []
+    }
+   },
+   "file ev_complete#50c058e9c6be/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-11-27T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m1\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"a\": true\n  },\n  \"note\": \"n\"\n}"
+   },
+   "file ev_complete#2ece4d931dac/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-11-27T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": \"0.155.0\", \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"n\"}"
+   },
+   "file ev_complete#0880052149c9/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": 155,\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-11-27T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": 155, \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"n\"}"
+   },
+   "file ev_complete#8ad6ddfce0cf/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": null,\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-11-27T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": null, \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"n\"}"
+   },
+   "file ev_complete#8e103f4d15bd/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-11-27T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": \"0.155.0\", \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"n\", \"completion\": {\"verdict\": \"fail\"}}"
+   },
+   "file ev_complete#1e039cc50684/measurement-m1.json": {
+    "reference": "",
+    "rust": "{\"format\": \"codex-auto-resume-measurement/1\", \"step\": \"m1\", \"verdict\": \"blocked\", \"recorded_at\": \"2026-11-27T10:00Z\", \"product_version\": \"0.6.26\", \"codex_version\": \"0.155.0\", \"windows_build\": \"10.0.26100\", \"observed\": {\"a\": true}, \"note\": \"\\ud800\"}"
+   },
+   "file complete#f2d4746e778a/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-09-21T14:13Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m1\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"a\": true\n  },\n  \"note\": \"n\"\n}"
+   },
+   "file complete#62a5943bcb38/measurement-m1.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m1\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"a\": true\r\n  },\r\n  \"note\": \"n\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-09-21T14:13Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m1\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"a\": true\n  },\n  \"note\": \"n\"\n}"
+   }
+  },
+  "summary": "A pass of an M1 record whose observations lack loaded_listed and queue_listed is refused (the record kept as it was) and settles no outcome; v0.6.26 completed it."
+ },
+ {
+  "id": "O3-m2b-prerequisites",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 992b81d22: O3 - a person's PASS of a blocked measurement record is refused"
+  },
+  "family": "diffs_audit0",
+  "test": "O3Diff.test_a_pass_against_the_probe",
+  "cases": {
+   "ev_complete#193a36cd8cc9": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case002\\measurement-m2b.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#9bc74633cdc5": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case004\\measurement-m2b.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#d3d44816fc43": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case006\\measurement-m2b.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#503166884522": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case008\\measurement-m2b.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "ev_complete#dd4963f6fc88": {
+    "reference": {
+     "answer": {
+      "ok": "<dir>\\case010\\measurement-m2b.json"
+     },
+     "log": []
+    },
+    "rust": {
+     "answer": {
+      "raised": "EvidenceError"
+     },
+     "log": []
+    }
+   },
+   "file ev_complete#193a36cd8cc9/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": false,\r\n    \"goal_active_after\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": true,\n    \"goal_was_active\": false,\n    \"goal_set_active\": true,\n    \"queue_add_accepted\": true,\n    \"queued_turn_taken\": false,\n    \"goal_active_after\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#9bc74633cdc5/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": false,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": false,\n    \"goal_was_active\": false,\n    \"goal_set_active\": true,\n    \"queue_add_accepted\": true,\n    \"queued_turn_taken\": true,\n    \"goal_active_after\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#d3d44816fc43/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": false,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": true,\n    \"goal_was_active\": false,\n    \"goal_set_active\": false,\n    \"queue_add_accepted\": true,\n    \"queued_turn_taken\": true,\n    \"goal_active_after\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#503166884522/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": false,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": true\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": true,\n    \"goal_was_active\": false,\n    \"goal_set_active\": true,\n    \"queue_add_accepted\": false,\n    \"queued_turn_taken\": true,\n    \"goal_active_after\": true\n  },\n  \"note\": \"watch it\"\n}"
+   },
+   "file ev_complete#dd4963f6fc88/measurement-m2b.json": {
+    "reference": "{\r\n  \"format\": \"codex-auto-resume-measurement/1\",\r\n  \"step\": \"m2b\",\r\n  \"verdict\": \"blocked\",\r\n  \"recorded_at\": \"2026-11-27T10:00Z\",\r\n  \"product_version\": \"0.6.26\",\r\n  \"codex_version\": \"0.155.0\",\r\n  \"windows_build\": \"10.0.26100\",\r\n  \"observed\": {\r\n    \"goal_found\": true,\r\n    \"goal_was_active\": false,\r\n    \"goal_set_active\": true,\r\n    \"queue_add_accepted\": true,\r\n    \"queued_turn_taken\": true,\r\n    \"goal_active_after\": false\r\n  },\r\n  \"note\": \"watch it\",\r\n  \"completion\": {\r\n    \"verdict\": \"pass\",\r\n    \"note\": \"as_expected\",\r\n    \"recorded_at\": \"2026-12-01T10:00Z\"\r\n  }\r\n}\r\n",
+    "rust": "{\n  \"format\": \"codex-auto-resume-measurement/1\",\n  \"step\": \"m2b\",\n  \"verdict\": \"blocked\",\n  \"recorded_at\": \"2026-11-27T10:00Z\",\n  \"product_version\": \"0.6.26\",\n  \"codex_version\": \"0.155.0\",\n  \"windows_build\": \"10.0.26100\",\n  \"observed\": {\n    \"goal_found\": true,\n    \"goal_was_active\": false,\n    \"goal_set_active\": true,\n    \"queue_add_accepted\": true,\n    \"queued_turn_taken\": true,\n    \"goal_active_after\": false\n  },\n  \"note\": \"watch it\"\n}"
+   }
+  },
+  "summary": "A pass of an M2b record whose probe saw a prerequisite false is refused; a pass it saw through and every fail are taken as v0.6.26 took them."
+ },
+ {
+  "id": "O1-expired-fails",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 41995f2b6: O1 - an adopted advanced compatibility document that has expired keeps its FAIL verdicts"
+  },
+  "family": "diffs_audit0",
+  "test": "O1Diff.test_an_expired_documents_fails_stand",
+  "cases": {
+   "expired alone / codex-cli 0.165.0-alpha.9": {
+    "reference": {
+     "ok": [
+      [
+       "m2",
+       "pass",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    },
+    "rust": {
+     "ok": [
+      [
+       "m2",
+       "pass",
+       "codex-cli 0.165.0-alpha.9"
+      ],
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "An expired advanced compatibility document's fail verdict for the engine in force still narrows; its pass lapses, as v0.6.26 let both lapse."
+ },
+ {
+  "id": "O4-power-action-turned-off",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 921a3da50: O4 - while CAR_NO_POWER_ACTION is set the bridge's power-action offers no action"
+  },
+  "family": "diffs_audit0",
+  "test": "O4Diff.test_no_power_action_while_the_variable_is_set",
+  "cases": {
+   "turned off by CAR_NO_POWER_ACTION": {
+    "reference": {
+     "sleep": false,
+     "hibernate": false,
+     "shut_down": false
+    },
+    "rust": {
+     "sleep": true,
+     "hibernate": true,
+     "shut_down": true
+    }
+   }
+  },
+  "summary": "With CAR_NO_POWER_ACTION set the Dashboard is offered no power action, each with the reason no_power_action."
+ },
+ {
+  "id": "O2-watcher-running-not-running",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 736d67a34: O2 - plugin_setup watcher-running ends with 1 where the watcher's mutex was free"
+  },
+  "family": "diffs_cli",
+  "test": "SetupDiff.test_every_command",
+  "cases": {
+   "watcher-running [acts] {\"watcher_running\": false}": {
+    "reference": 2,
+    "rust": 1
+   },
+   "watcher-running [fresh] {\"watcher_running\": false}": {
+    "reference": 2,
+    "rust": 1
+   },
+   "watcher-running [empty] {\"watcher_running\": false}": {
+    "reference": 2,
+    "rust": 1
+   }
+  },
+  "summary": "watcher-running ends with 1 when no watcher holds the mutex; v0.6.26 ended with 2."
+ },
+ {
+  "id": "O5-cli-utf8-pipe",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "The Rust CLI writes UTF-8 to a pipe where v0.6.26 (Python) wrote the console code page (CP949 on Korean Windows). Owner O5: accepted."
+  },
+  "family": "diffs_audit0",
+  "test": "O5Diff.test_the_cli_writes_utf8_into_a_pipe",
+  "cases": {
+   "logs -n 5 into a pipe": {
+    "reference": {
+     "utf8_text": false
+    },
+    "rust": {
+     "utf8_text": true
+    }
+   }
+  },
+  "summary": "The CLI's output into a pipe or file is UTF-8; v0.6.26 wrote the locale code page (or failed on text outside it)."
  }
 ]

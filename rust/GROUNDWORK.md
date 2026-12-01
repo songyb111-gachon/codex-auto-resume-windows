@@ -9825,3 +9825,86 @@ check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the s
 | 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
 | 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
 | 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
+
+## Seat audit0: the intended-difference rails and the owner's audit answers O3, O1, O4, O2, O5 (branch `car-v0627-audit0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+
+A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per step; the commits are named in
+`git log car-v0627-int15..car-v0627-audit0`.
+
+### 1. The rails (tests/rustdiff `intended.json`, `intended.py`, `diffs_intended.py`, README "Intended differences")
+From the first beta a Rust difference from v0.6.26 is allowed only as a named entry resting on the owner's word (an
+AUDIT-v0628.md line under "Intended differences the owner accepted", or a DECISIONS.md heading). `intended.held(test,
+case, reference, rust)` gives EQUAL / INTENDED / DIFFER / STALE per case; `run.py` prints the tally, each INTENDED entry
+and each STALE one, and exits 1 on any DIFFER or STALE (gate check 1: `0 DIFFER`, `0 STALE`). Routed through it so far:
+diffs_cli `CliBase.run_cli`'s exit code (case `"<argv> [<kind>] <world JSON>"`), diffs_advmeasure `Compare.held` (every
+case, named `<op>#<sha256[:12] of the case>`, and every left file, `file <case name>/<file>`), diffs_audit0's own cases.
+Every other comparison of every other family still asserts equality directly: a difference there is a plain failure
+(a DIFFER), as before.
+
+### 2.-6. The fixes
+- **O3** (car-adv `evidence.rs`): `prerequisites(measurement)` - M1 loaded_listed+queue_listed, M2 goal_read+goal_set,
+  M2b goal_found+goal_set_active+queue_add_accepted+queued_turn_taken+goal_active_after, M5 queue_listed, M7
+  queue_add_accepted, MH second_home_reached, MA account_read, MQ/MT loaded_listed, MW wmi_started+kill_on_close+
+  survived_codex_close true and job_kills_on_close false. `complete` refuses a PASS against them with the EvidenceError
+  `PASS_CONTRADICTED` before writing (the record stays byte-equal); a FAIL is always taken; `outcome` settles nothing from
+  a contradicted pass (one written by v0.6.26 too). NOT DONE: the probes of measure_usage/looks/stage4/held/history/
+  scratch/accounts (M4, M6, M6b, MQO, MSTEER, ... ~40) have no prerequisites yet - each needs its final "confirm" branch
+  read; add rows to the same table (GF5 adds `m2b-try`'s, sharing M2b's row).
+- **O1** (car-adv `compatdata.rs`): `lapsed()` (the newest valid adopted/bundled document that has expired and that no
+  fresh higher-sequence document in force supersedes) and `keep_fails()`; `table_for` lays the in-force document, then
+  keeps the lapsed one's FAILs for the exact engine. Future-dated documents keep nothing (the owner's answer names
+  expiry only; G6 also names future-dated data - for the owner if wanted). NOT DONE: the statement saying the fail comes
+  from expired data (the draft's suggestion; a words change for GF3/F seats) and test_advanced_compat_data's amendment.
+- **O4** (car-platform `powerdown::turned_off`, `available_here`, `TURNED_OFF = "no_power_action"`; car-control
+  host.rs `power_available` and power.rs `REASONS`; car-watcher afterwork.rs `ThisPowerdown::available`, watchloop.rs
+  `World::power_turned_off` (default false) + `POWER_TURNED_OFF_LINE`, app.rs `App::power_turned_off`): while
+  CAR_NO_POWER_ACTION is set the bridge's `power-action` offers no action, each with the reason `no_power_action`
+  (arming is refused as for any unavailable action), the watcher's check before a countdown says unavailable, and the
+  watcher logs one line at its start. `available` itself (the reference's twin) is unchanged.
+  LEFT, the C# part: gui/SettingsPower.cs `PowerUnavailableLine` does not know `no_power_action` yet (it falls to the
+  privilege or sleep sentence). Wanted: in the Then-list loop treat it as `no_privilege` is treated (one line for all
+  three) with the new key `power.unavailable.no_power_action`, English "Nothing is offered: CAR_NO_POWER_ACTION is set
+  for this program, so it never puts this PC to sleep or shuts it down." - then the GUI set, one module at a time.
+  Seam for gate check 2: every test runner sets the variable, so a Rust-core run of the standard suite now sees the
+  start line in auto-resume.log and `power-action` answering "not available" from the real host (the harness's acts
+  world is untouched).
+- **O2** (car-bin `setup.rs` `watcher_running_code`): 0 running, 1 the mutex was free (nothing runs), 2 cannot tell.
+  Files portfixc also touches: none (O2 is car-bin; O4 touched car-watcher app.rs - one method, `power_turned_off`, after
+  `edition_badge` - and watchloop.rs/afterwork.rs, outside portfixc's api.rs/app.rs edits otherwise). NOT DONE: a
+  legacy_bootstraps case (a stopped watcher plus a failed pick: no watcher started) - for the installer seat.
+- **O5**: entry only (diffs_audit0 `O5Diff`: the reference's text stream on the locale code page without UTF-8 mode,
+  as the installed CLI ran, against car-bin's UTF-8).
+
+### For the beta changelog
+- O3: A measurement completed by hand is no longer accepted as a pass when the probe itself saw the step fail (for
+  example M2b's queued turn not taken); record a fail or measure again.
+- O1: Advanced compatibility data that has expired keeps its "does not work" verdicts until newer data replaces them;
+  only its "works" verdicts lapse.
+- O4: When CAR_NO_POWER_ACTION is set, the watcher says so in its log at start and the Dashboard shows the power action
+  as not available.
+- O2: `plugin_setup watcher-running` now ends with 1 when no watcher runs (2 only when it cannot tell), so an update
+  that fails no longer starts a watcher you had stopped.
+- O5: The command line writes UTF-8 when its output goes to a file or a pipe (it used the console code page).
+
+### For seats F1-F22 / GF
+Add an entry as README "Intended differences" says: the fix with a Rust test that fails before it; the AUDIT-v0628 line
+appended under "Intended differences the owner accepted"; a case routed through `intended.held` (route the family's
+comparison helper if it is not yet, giving each case a stable name); run it once without an entry and copy both answers
+from the DIFFER message into the entry. `run.py -k Intended` checks the file (needs the plans folder: `CODEX_AR_PLANS`).
+New catalog keys from this seat for the translation seat: none in the core catalogs (the watcher's line is a log line,
+English only); the C# key above when the C# part lands.
+
+### audit0: diffs, mutations and gates (2026-12-01)
+- O1 entry: 662695a5a. `run.py -k diffs_audit0 -k diffs_intended`: tests 4 EQUAL, 4 INTENDED, 0 DIFFER; cases 19 EQUAL,
+  13 INTENDED, 0 DIFFER, 0 STALE. The wider check (diffs_audit0, diffs_intended, diffs_advmeasure*, CompatDataDiff,
+  SetupDiff, diffs_watcher_loop, diffs_bridge_acting): 8659 cases EQUAL, 33 INTENDED, only O1's case DIFFER before
+  its entry.
+- Mutations (scratchpad `car-v0627-audit0-mutate.py`, each alone, restored, tree clean), all caught: R1 O5's entry
+  removed (O5Diff DIFFER); R2 O4's allowed result changed (O4Diff DIFFER); R3 a stale entry on O1's equal fresh case
+  (STALE); R4 O2's entry with no source (IntendedShape fails); O3 `contradicts_pass` always false (o3_tests); O1
+  `keep_fails` keeps nothing (o1_tests); O4 `available_here` ignores the variable (power_guard); O4 no start line
+  (watcher_api); O2 not running answers 2 (table). O5 changes no code: R1 is its mutation.
+- Gates: rust and advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0 (after two test-module
+  fixes: IndexMap `shift_remove`, `format_args!`), cargo test --locked --no-fail-fast rc=0, cargo deny rc=0;
+  check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same;
+  no profile path in any binary).

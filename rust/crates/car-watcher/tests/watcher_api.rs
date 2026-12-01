@@ -220,6 +220,13 @@ fn a_watcher_starts_is_stopped_and_says_ended_last() {
     assert_eq!(refusals, vec![refused; 4], "{refusals:?}");
     let log = std::fs::read_to_string(home.join("logs").join("auto-resume.log")).expect("log");
     assert!(log.contains("watcher started (pid"), "{log}");
+    // O4: the variable this harness sets is said once, at the start.
+    assert_eq!(
+        log.matches(car_watcher::watchloop::POWER_TURNED_OFF_LINE)
+            .count(),
+        1,
+        "{log}"
+    );
     assert!(log.contains("stop requested; watcher exiting"), "{log}");
     assert!(log.contains("watcher stopped"), "{log}");
     let launched =
