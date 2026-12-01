@@ -10384,3 +10384,77 @@ DoctorDiff failing-engine case first differed - its reference refused the proces
 Rust core's truthful "closed" - and its reference now hands the profile-filtered list as this seat's does
 (`diffs_coreport.py`); then diffs_coreport 9 of 9, diffs_coreport2 9 of 9, its Rust-core part (test_cli `run --once`,
 test_notice_stay through gui_lock.sh) 19 OK.
+
+### Round 3: seat amend's "For coreharness" rows (2026-12-01)
+
+car-v0627-amend `f3e663f0e` merged first (`3765e6a9e`, --no-ff: the eight amended tag files, coreport's and coreport2's
+seams with them). Run on the Rust core in the STANDARD edition only (seat guardfix's safety note), every run with
+CAR_NO_REAL_ENGINE/POWER/LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path; nothing that drives start-watcher,
+an install, the Dashboard, a chat window or credentials was run on the Rust core. Iteration on a debug car-harness
+(CODEX_AR_HARNESS_EXE), the stub runs on the release build of `ecfed5660`'s sources.
+
+| row | before | after | the forward (commit) | mutation |
+|---|---|---|---|---|
+| test_plug_points ChainTests x2 (`engine._owner`) | 2 E | OK | car-engine's `owner` public (unchanged), the proxy's `_owner` calls it (`843829b82`) | car-engine's owner answering None: caught |
+| test_plug_points_2 EarlyTests, ResendTests (`_early_at`, `_early_look`, `_sighted`, `_seen_queued_cleared_at`) | 2 F | 41 OK | car-engine's `early_window()` and `seen_queued_cleared_at()` (read-only), mirrored after every call (-inf as null); `_sighted` forwarded (`a867b0001`) | `_sighted` not forwarded; car-engine's early window wrong: caught |
+| test_power (`_usage_cache`, `_loaded_cache`) | 1 E | OK | car-engine's `set_usage_cache`, `loaded_cached`, `set_loaded_cache` (accessors); `_usage_cache` is the reading `(at, reading)`, a tuple assigned reaches car-engine; `_loaded_cache` synced before and refilled after every call (`ecfed5660`) | the loaded cache not refilled; car-engine's wake keeping it: caught. The tuple's setter not forwarded SURVIVES: the test assigns it and asserts only that a wake empties it |
+| test_compat_surfaces (`reported.BUNDLED`) | 2 F | 1 F (another patch) | shim.py `overlay_root`: where a test patched a bundled data file, the stub's installation is the repository (junctions and links) but for that file, the test's own (`529a52f6b`) | `_data_patched` seeing nothing: the reported-line test fails again; BundledDataTests too |
+
+Engine-proxy forwards and their checks: test_power, test_core_audit_minors, test_engine, test_postpone_and_tiers,
+test_usage_probe_broken 211 OK on the Rust core (the `_usage_cache` getter changed from True/None to the reading);
+test_plug_points ChainTests 5 OK; test_plug_points_2 41 OK; test_rust_proxy_harness BundledDataTests (the overlay holds
+the test's file, the rest the repository's, and taking it away leaves the repository's and the test's files - shutil.rmtree
+does not follow a junction, checked first in a scratch folder).
+
+**Left, each with why (none edited; the owner's amendment list, or after guardfix):**
+
+* test_plug_points `test_null_is_never_told` (Guarded.moved patched to see NULL told): car-engine's NULL Guarded never asks
+  the Python side, so a forward could only route the plugged engine's `moved` through the Python Guarded - and then a
+  Rust core that told NULL would pass unseen. Holding it needs car-policy to count the moves it told NULL (product
+  instrumentation): left.
+* test_compat_surfaces `test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it`: every reported line now
+  holds; it fails on the doctor's ChatGPT app line, which `windows.Backend.app_identity` (patched) decides on the Python
+  lane and this PC's own app on the Rust core - two doctor runs said "running, but its Codex server could not be
+  matched" and "not running" in one run, the same line in the next (where it then passes). PATCH, and
+  load- and PC-dependent on the Rust core. **For guardfix**: the Rust doctor reads this PC's real ChatGPT app process
+  (CAR_NO_REAL_ENGINE does not hide it from that look; nothing is started or signalled).
+* test_edition EditionFromTests 4: the test's Python Plug object for `install --edition-from` cannot reach car-core-stub,
+  which has no pipe to the test (a plug over a pipe, as the engine proxy's AskPlug, would be a new stub role); and
+  `install` registers autostart and more on the Rust core: after guardfix.
+* test_cli 11: the private hive's read-back into the test's FakeWinreg (Run key, AUMID, protocol handler) is designed -
+  RegLoadAppKey of the stub's hive under the machine folder, the product's keys copied into the patched `startup._winreg`
+  after each run and seeded from it before - but not built: these rows run install, uninstall and startup on the Rust core,
+  held until guardfix. notify / unregister_aumid mocks, App.watcher_running, logging handlers and
+  `compat_probes.source_checks` are Python patches of product internals with no Rust seam: the owner's.
+* test_downgrade 2: the stub's refused toast is recorded as the one word `toast` (car-platform pwsh.rs, beside guardfix's
+  area), so its kind and key cannot be handed to the test's patched `notifier.deliver`; recording them is a guard change
+  for guardfix. `homelock.INSTALL_LOCK` renamed by the test is a product read of the name: the owner's.
+* test_single_rules InstalledHomeTests: config.PROJECT_ROOT could go to the stub as CODEX_AR_PROJECT_ROOT, but the test reads
+  the argument the bridge's `Control` mock was called with - the home the Rust bridge chose, which no output of the
+  product says; a stub that printed it would be a report the product does not make. Left. test_start_with_codex
+  SurfaceTests: the same, and it drives start-watcher: after guardfix.
+* GUI, not run (no forward to add): test_add_remove (the hive read-back above, over install/uninstall: after guardfix),
+  test_desktop_shortcut (`pwsh.run`'s exit code patched: the Rust shortcut's PowerShell is car-platform's own call),
+  test_bridge_set_aside_sweep (`controlcli.sweep_soon` patched: a Python internal).
+
+**For the integration** (seat guardfix changes shim.py's `stub_environment` and car-adv-bin's example; neither touched
+here): shim.py functions this round touched - `run_stub` (an overlay installation where a test patched bundled data) -
+and added - `BUNDLED_DATA`, `_data_patched`, `_junction`, `_place`, `overlay_root`. engineproxy.py: `_open`'s mirrored
+fields, `_sync` (`loaded_cache`), `_mirror`, `_usage_cache`, `_owner`, `_sighted`. proxy.rs: `sync`, `state`, `call`
+(`owner`, `sighted`, `set_usage_cache`). car-engine: `owner` public; `early_window`, `seen_queued_cleared_at`,
+`set_usage_cache`, `loaded_cached`, `set_loaded_cache` added (accessors only).
+
+Re-run: `rediff_coreharness.py --reference v0.6.26` now runs the standard edition with every guard, adds
+test_plug_points_2 and test_power to the files that must pass, and allows only LEFT's ids to fail in test_plug_points and
+test_compat_surfaces.
+
+**Runs, mutations, gates (round 3).** Python lane: test_rust_proxy_harness (15), test_rust_stub_machine, test_rust_lanes
+OK; test_tag_amendments 1 F - BranchTests on the eight tag files gate2twin's housekeeping left for the integration (seat
+amend reports the same; none is this seat's). `rediff_coreharness.py --reference v0.6.26` (release builds of `529a52f6b`'s
+Rust sources, standard edition): Python lane OK; test_plug_points 120 tests, only `test_null_is_never_told`;
+test_compat_surfaces 40 OK (the app line held this time); the must-pass files 239 tests, 1 F - test_checkup's budget
+under load (row c). Mutations, each reverted: car-engine's owner None; `_sighted` not forwarded; the early window wrong;
+the loaded cache not refilled; the wake keeping the loaded cache; `_data_patched` seeing nothing - **6 of 7 caught**; the
+usage tuple's setter not forwarded SURVIVES (the test asserts only the wake's clearing). Gates: rust and advanced/rust
+fmt, clippy -D warnings, test, deny rc=0; check_groundwork OK; check_rebuild (D:) rc=0: every standard program the same with and without the advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every
+added file.
