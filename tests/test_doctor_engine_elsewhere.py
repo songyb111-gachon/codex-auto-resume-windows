@@ -185,6 +185,12 @@ class SetupsLastWordTests(DoctorCase):
                                       "Recommended settings are already on. Nothing else to do."], said)
 
     def test_an_unofficial_one_still_warns(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the unsigned engine, the process list and the
+        # pairing identities are Python patches the Rust core cannot see (it reads the app closed and says "Repaired.");
+        # the Rust twins are tests/rustdiff/diffs_coreport2.py PairingDiff (real processes) and
+        # rust/crates/car-codex/tests/twin_doctor_signer.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twins: diffs_coreport2 PairingDiff, twin_doctor_signer.rs")
         self.refused[key(self.package)] = "unsigned"
         self.signed.clear()
         self.serve(self.package)

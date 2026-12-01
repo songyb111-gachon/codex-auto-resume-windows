@@ -80,7 +80,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "e1a65dbd1"
       ],
       "sha256": "93809d8b3f66f5a854828380edae2d181b338604767609f126ed5193c8fcb23f",
       "keeps": "every check is the tag's on the Python lane; on the Rust core WiringTests' two read-backs of the Apps entry from the test's FakeWinreg after the engine's uninstall (its exit code still checked) are skipped",
@@ -198,11 +198,12 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "2653daeaf"
+        "2653daeaf",
+        "000000000"
       ],
-      "sha256": "0f7424c55070f32cd9c93c7957e2ccdc20596f2c19481b24d697c3661c398cd2",
-      "keeps": "every check is the tag's on the Python lane, and SetupsLastWordTests (coreport2's) runs on both; on the Rust core AnotherOfficialEngineTests and StillAProblemTests, which stand in for Windows' signature answer, the process list and the pairing identities, are skipped",
-      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not"
+      "sha256": "42285f9bc77d268ae8bc95eee639dc8e72e569527100e3a6d0c3def10fbee460",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
+      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0"
     },
     "tests/test_downgrade.py": {
       "class": "W-d",
