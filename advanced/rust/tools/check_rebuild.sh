@@ -11,11 +11,13 @@
 # clean.
 # The advanced workspace is built a second time from nothing - its target/ deleted - in the same folder, and its .exe
 # and .dll compared to the first build's: two builds of one tree are the same bytes (seat gate2twin, the twin of v0.6.26's
-# test_two_builds_are_the_same_bytes_once_normalised for the C# hook launcher, Rust since P6 Q4). Not in another folder
-# by default: cargo gives the standard crates the advanced workspace reaches by path (car-bin, car-platform, ...: outside
-# its root) a metadata hash of their absolute path, so every advanced program that links them differs by checkout folder
-# (measured 2026-11-29: car_platform's hash differs between two folders in advanced/rust, not in rust/). With
-# CAR_REBUILD_ADVANCED_ELSEWHERE=1 the second build is in a third folder, as the tag's test was, and that difference shows. Each
+# test_two_builds_are_the_same_bytes_once_normalised for the C# hook launcher, Rust since P6 Q4). With
+# CAR_REBUILD_ADVANCED_ELSEWHERE=1 it is built instead in two other folders, as the tag's test built in another one: twice/
+# and a deeper one (elsewhere/.../checkout, a longer path), and each compared to the first. cargo gives the standard crates
+# the advanced workspace reaches by path (car-bin, car-platform, ...: outside its root) a metadata hash of their absolute
+# path (measured 2026-11-29, seat gate2twin); tools/rustflags.sh's rustc wrapper (tools/metaseed.rs, seat reprofix) gives
+# them one without the folder, and this is its proof. The profile-path scan also looks for every checkout folder's own
+# absolute path (both slash forms), so a binary that names its checkout fails even where the scratch path is short. Each
 # comparison requires the launcher it is the twin for: codex-auto-resume-mcp.exe in the standard one (the tag's
 # test_edition_window compared the launcher with and without the advanced tree), codex-auto-resume-hook.exe in the
 # advanced one. Every archive carries .codex-plugin: car-bin's build.rs reads the manifest for the MCP launcher's
@@ -48,20 +50,24 @@ cleanup() {
     elif [ -n "$made" ]; then
         rm -rf -- "$made"
     else
-        rm -rf -- "$work/with" "$work/without" "$work/twice"
+        rm -rf -- "$work/with" "$work/without" "$work/twice" "$work/elsewhere"
     fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 echo "scratch: $work ($([ "$keep" = 1 ] && echo "kept: --keep" || echo "removed when this script exits"))"
-rm -rf "$work/with" "$work/without" "$work/twice"
+rm -rf "$work/with" "$work/without" "$work/twice" "$work/elsewhere"
 mkdir -p "$work/with" "$work/without" "$work/twice"
 git -C "$repo" archive "$ref" rust advanced .codex-plugin | tar -x -C "$work/with"
 git -C "$repo" archive "$ref" rust .codex-plugin | tar -x -C "$work/without"
 elsewhere="${CAR_REBUILD_ADVANCED_ELSEWHERE:-}"
+third="$work/elsewhere/a-much-longer-folder/than-the-first/checkout"
 if [ -n "$elsewhere" ]; then
-    git -C "$repo" archive "$ref" rust advanced .codex-plugin | tar -x -C "$work/twice"
-    test -d "$work/twice/advanced/rust"
+    mkdir -p "$third"
+    for folder in "$work/twice" "$third"; do
+        git -C "$repo" archive "$ref" rust advanced .codex-plugin | tar -x -C "$folder"
+        test -d "$folder/advanced/rust"
+    done
 fi
 test -d "$work/with/advanced/rust" && ! test -e "$work/without/advanced"
 
@@ -74,6 +80,7 @@ build "$work/without/rust"
 if [ -n "$elsewhere" ]; then
     second="$work/twice/advanced/rust"
     build "$second"
+    build "$third/advanced/rust"
 else
     # The first build's programs kept aside, then the same folder built again from nothing.
     second="$work/twice/advanced/rust"
@@ -102,5 +109,13 @@ echo "standard, with and without the advanced tree:"
 compare "$work/with/rust" "$work/without/rust" codex-auto-resume-mcp.exe
 echo "advanced, built twice ($([ -n "$elsewhere" ] && echo "in two folders" || echo "in one folder, from nothing")):"
 compare "$work/with/advanced/rust" "$second" codex-auto-resume-hook.exe
-python "$repo/advanced/rust/tools/profile_scan.py" "$work" "$(basename "${USERPROFILE:-$HOME}")" || status=1
+if [ -n "$elsewhere" ]; then
+    echo "advanced, built a third time in a deeper folder:"
+    compare "$work/with/advanced/rust" "$third/advanced/rust" codex-auto-resume-hook.exe
+fi
+checkouts=()
+for folder in "$work/with" "$work/without" "$work/twice" "$third"; do
+    if [ -d "$folder/rust" ]; then checkouts+=("$(cd "$folder" && pwd -W)"); fi
+done
+python "$repo/advanced/rust/tools/profile_scan.py" "$work" "$(basename "${USERPROFILE:-$HOME}")" "${checkouts[@]}" || status=1
 exit $status
