@@ -9954,6 +9954,13 @@ Not done here (the brief: STOP on a change to v0.6.26 rows; (a) is in GF1's file
 * `GoalWorld.m2b` is now `Fn() -> M2bWord` (not bool): any other seat that builds a `GoalWorld` gives `M2bWord::of_pass(bool)`
   and `held: Arc::new(|_| None)`, `engine: Arc::new(|| None)`, `tries: None` to stay v0.6.26's.
 * `GoalHands::send` takes a fifth argument (the try, None for v0.6.26's send).
+* fix72 (#72: advanced.sqlite stays ATTACHed to core's connection after a recovery claim, so a write to it on its own
+  connection inside a launch guard waits on its own thread's lock): the try writes NO advanced.sqlite inside a launch
+  guard. Inside `GoalChannel::send` (core's launch guard) its one write is `goaltries.json` (a JSON file, car-machine's
+  writer, no SQLite). P23's journal line (`Runtime::once`, advanced.sqlite) is written in the watch pass, which holds
+  only the engine's in-process dispatch Mutex (`watch.rs:171`), no BEGIN IMMEDIATE. P14's `moved` / `taking_back` read
+  and write only `goaltries.json`. Not tested "after a claim attached the file": this seat's world has no core store or
+  connection; GF4's car-engine diff (real claims) is where that test belongs - name it there.
 
 ### For GF3 (surfaces)
 
@@ -10047,4 +10054,6 @@ core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reu
 ## rust            nothing but this file changed since c1344341e: fmt --check rc=0; cargo deny rc=0
 check_groundwork.py   OK (17 standard crates, 3 advanced crates)
 privacy_scan.py on every file the seat added or wrote   clean
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
+                      built twice the same; profile-path scan: none
 ```
