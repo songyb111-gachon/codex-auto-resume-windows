@@ -89,7 +89,7 @@ def lane_popen():
 # The roaming AppData this process began with (this PC's own on a local run): where a test has not moved it, the stub
 # is given a scratch one, so a Start-menu shortcut it makes lands there.
 _APPDATA = os.environ.get("APPDATA", "")
-_MACHINE = {"folder": None, "toasts": 0}
+_MACHINE = {"folder": None, "toasts": 0, "records": {}}
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
 
 
@@ -185,20 +185,31 @@ def stub_environment(arguments, environ=None) -> dict:
 
 def _refused_toasts() -> None:
     """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
-    running test's (which then fails it, as a real toast reached from Python does)."""
-    record = _machine_folder() / "toasts.txt"
-    try:
-        count = len(record.read_text(encoding="utf-8").splitlines())
-    except OSError:
-        return
-    fresh, _MACHINE["toasts"] = count - _MACHINE["toasts"], count
+    running test's (which then fails it, as a real toast reached from Python does). Seat guardfix (REVIEW-gate2 NOTE 3):
+    so is each power action, start of a program of ours, secret and network reach the stub was refused (REAL_WORLD's
+    records) - a test that reached one went through to this PC but for the guard, as a toast it did not patch away
+    does; each is also said on stderr, by its recorded line, since no_real_toast's failure names only the toast."""
     guard = sys.modules.get("no_real_toast")
     hits = getattr(guard, "_hits", None)
-    for _ in range(max(fresh, 0)):
-        if isinstance(hits, list):
-            hits.append({"where": None, "claimed": False})
+    for key, name in (("toasts", "toasts.txt"), *((record, record) for record in sorted(REAL_WORLD.values()))):
+        try:
+            lines = (_machine_folder() / name).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        seen = _MACHINE.get(key, 0) if key == "toasts" else _MACHINE["records"].get(key, 0)
+        if key == "toasts":
+            _MACHINE["toasts"] = len(lines)
         else:
-            sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
+            _MACHINE["records"][key] = len(lines)
+        for line in lines[seen:]:
+            if key != "toasts":
+                sys.stderr.write("car-core-stub was refused %r (tests/rustdiff/shim.py REAL_WORLD): the test reached "
+                                 "this PC through the Rust core, and fails as for a real toast\n" % (line,))
+            if isinstance(hits, list):
+                hits.append({"where": None, "claimed": False})
+            else:
+                sys.stderr.write("car-core-stub was refused a real %s, and no_real_toast is not loaded to fail the "
+                                 "test\n" % ("toast" if key == "toasts" else "action"))
 
 
 def run_stub(argv, stdin: bytes = b""):
