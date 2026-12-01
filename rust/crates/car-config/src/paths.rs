@@ -102,6 +102,12 @@ pub struct Os {
 pub trait Links: Send + Sync + std::fmt::Debug {
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
+    /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point): what `ensure()` refuses for
+    /// an owned folder, F1 (AUDIT-v0628), where the reference asked only `is_symlink()`. A probe that cannot tell a
+    /// junction from a folder answers as `is_symlink` does.
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        self.is_symlink(path)
+    }
     /// `os.readlink(path)` for `Path.resolve()`'s walk (std reads the reparse data as CPython does).
     fn readlink(&self, path: &str) -> winpath::Readlink {
         winpath::os_readlink(path)
@@ -311,6 +317,11 @@ impl Paths {
         self.os.links.is_symlink(Path::new(path))
     }
 
+    /// A symbolic link or a junction ([`Links::is_name_surrogate`]).
+    fn is_name_surrogate(&self, path: &str) -> bool {
+        self.os.links.is_name_surrogate(Path::new(path))
+    }
+
     fn resolved(&self, path: &str) -> Result<String, i32> {
         self.os.resolve(path)
     }
@@ -331,7 +342,9 @@ impl Paths {
     pub fn ensure(&self) -> Result<(), EnsureError> {
         for directory in [&self.state_dir, &self.logs_dir] {
             let exists = Path::new(directory).exists();
-            if self.is_symlink(directory) || (exists && !self.confined(directory)) {
+            // F1 (AUDIT-v0628): a junction is refused as a symbolic link is. v0.6.26 asked `is_symlink()` alone, so a
+            // junction at `config/` or `logs/` whose target is inside the home was made into and marked.
+            if self.is_name_surrogate(directory) || (exists && !self.confined(directory)) {
                 return Err(ConfigError(
                     "Owned directory is a link/junction escaping the home; refusing".into(),
                 )
@@ -628,6 +641,55 @@ mod tests {
                 && !log_name("errors.log.")
                 && !log_name("x.log")
         );
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    /// A probe that holds the folder named `junction` to be a junction: a name surrogate that `is_symlink` is not.
+    #[derive(Debug)]
+    struct JunctionAt(String);
+
+    impl Links for JunctionAt {
+        fn is_symlink(&self, _path: &Path) -> bool {
+            false
+        }
+        fn is_name_surrogate(&self, path: &Path) -> bool {
+            path.file_name().is_some_and(|name| name == self.0.as_str())
+        }
+    }
+
+    /// F1 (AUDIT-v0628): an owned folder that is a junction is refused as a symbolic link is, and nothing is made in it.
+    #[test]
+    fn ensure_refuses_a_junction_at_config_or_logs() {
+        for name in ["config", "logs"] {
+            let scratch = std::env::temp_dir()
+                .join(format!("car-config-junction-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&scratch);
+            std::fs::create_dir_all(scratch.join(name)).unwrap();
+            let os = Os::here(false, Arc::new(JunctionAt(name.to_owned())));
+            let paths = Paths::new(scratch.to_str(), "C:\\root", &env, os).unwrap();
+            assert!(
+                matches!(paths.ensure(), Err(EnsureError::Config(_))),
+                "{name}: a junction passed ensure()"
+            );
+            assert!(
+                !scratch.join(name).join(OWNER_MARKER).exists(),
+                "{name}: marked"
+            );
+            let _ = std::fs::remove_dir_all(&scratch);
+        }
+        // Nothing a link: both folders are made and marked, as ever.
+        let scratch =
+            std::env::temp_dir().join(format!("car-config-nolink-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let paths = Paths::new(
+            scratch.to_str(),
+            "C:\\root",
+            &env,
+            Os::here(false, Arc::new(NoLinks)),
+        )
+        .unwrap();
+        assert!(paths.ensure().is_ok());
+        assert!(scratch.join("config").join(OWNER_MARKER).is_file());
         let _ = std::fs::remove_dir_all(&scratch);
     }
 }

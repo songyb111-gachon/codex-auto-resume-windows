@@ -506,7 +506,11 @@ impl World for ScriptWorld {
                 Value::Bool(last),
             ],
         );
-        Ok(())
+        // F15: a scripted notice that raises (the reference's notifier failing once), after the call is recorded.
+        match raised(&self.script.next("notices", Value::Null)) {
+            Some(failed) => Err(failed),
+            None => Ok(()),
+        }
     }
     fn start_tray(&mut self) -> bool {
         false
@@ -588,6 +592,7 @@ pub fn run_loop(request: &Map) -> Value {
         "watch_needed",
         "usage",
         "memory",
+        "notices",
     ];
     let calls: Calls = Rc::default();
     let lines: Rc<RefCell<Vec<Value>>> = Rc::default();

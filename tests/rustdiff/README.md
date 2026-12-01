@@ -606,3 +606,41 @@ standard output must be equal byte for byte. Only lines that pass before a live 
 the handler drops, `--check`); `RoleTableDiff` holds that the role words never fall through to the command line and that
 the standard words answer as the standard core's (`rust/target/release/codex-auto-resume.exe`). The re-diff:
 `python -X utf8 tests/rustdiff/rediff_adv73d.py --reference v0.6.26`.
+
+## Intended differences (seat audit0, from the first v0.6.27 beta)
+
+From the first beta a Rust answer may differ from v0.6.26 only as a NAMED intended difference resting on the owner's word
+(DECISIONS.md "Audit draft answers and the private release run"; gate check 1: "every remaining difference is an
+AUDIT-v0628 line the owner has seen"). The rails:
+
+* `intended.json` - one entry per difference: `id`; `source` (`file` AUDIT-v0628.md with a line's text quoted as it stands
+  under "Intended differences the owner accepted", or DECISIONS.md with a heading's text); `family` (the diff module,
+  `diffs_<area>`); `test` (`Class.method` in it); `cases` (each case's name and both sides' results as data:
+  `{"reference": ..., "rust": ...}`); `summary` (what a person notices).
+* `intended.py` - `held(test, case, reference, rust)` judges one case: **EQUAL** (same, no entry), **INTENDED** (an entry
+  names it, the reference answered the entry's `reference` and Rust the entry's `rust`: both sides still run, so a Rust
+  drift is caught), **DIFFER** (no entry, a drift, or a reference that moved: the test fails), **STALE** (an entry whose
+  case answers the same on both sides, or whose test ran without reaching the case: fails). A diff that can meet an
+  intended difference routes that comparison through `held` and gives each case a stable name (diffs_cli's `run_cli`:
+  `"<argv> [<kind>] <world as JSON>"`; advmeasure's `Compare.held`: the names it is handed; diffs_advcodex_compatdata's
+  ops; diffs_audit0's own cases).
+* `run.py` prints `intended differences: tests N EQUAL, M INTENDED, K DIFFER; cases through the rails ...`, then each
+  INTENDED entry and each STALE one, and exits 1 on any DIFFER or STALE. Gate check 1 holds when that line says
+  `0 DIFFER` and `0 STALE` for the whole run: every INTENDED case is an entry whose source the owner has seen.
+* `diffs_intended.py` holds the file's shape (keys, no id twice, the source text found - the plans folder is
+  `CODEX_AR_PLANS` or `<worktree>/../plans/v0627-rust`; on CI the text check is skipped and says so -, every family and
+  test there, every case stating two different results) and the four verdicts.
+
+Adding one (the F1-F22 and GF seats): fix in Rust with a test that fails before it; append the line to AUDIT-v0628.md
+under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <what now differs>, owner's answer <date>`);
+add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
+message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
+drift is a DIFFER on purpose.
+
+Authoring aids (seat fixa): `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
+leaves, settings, codex, app-server, config and store families report) be written to the file as one JSON line - family, test,
+case, both answers - instead of failing, so every case of an entry can be copied from one run; never set it on CI. A long
+case is named by `intended.case_name(label, case)` (its first 200 characters and a digest), and `intended.reordered(a, b)`
+says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
+The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
+with every family a fix touched and the Rust tests that hold each group.

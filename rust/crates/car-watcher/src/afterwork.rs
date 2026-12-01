@@ -86,7 +86,7 @@ pub struct ThisPowerdown;
 
 impl Powerdown for ThisPowerdown {
     fn available(&self, action: &Value) -> Res<(bool, Option<String>)> {
-        let (found, why) = car_platform::powerdown::available(&py_str(action));
+        let (found, why) = car_platform::powerdown::available_here(&py_str(action));
         Ok((found, why.map(str::to_owned)))
     }
     fn other_sessions(&self) -> Res<Value> {

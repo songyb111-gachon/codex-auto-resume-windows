@@ -32,7 +32,13 @@ pub const UNAVAILABLE: &str = "that power action is not available on this PC";
 pub const NO_TASKS: &str = "nothing here answers for tasks a person picked";
 pub const MANAGED: &str = "your administrator has set this";
 /// `poweraction.UNAVAILABLE`: the reasons Windows gives for an action it will not do.
-pub const REASONS: &[&str] = &["no_privilege", "no_sleep_state", "hibernate_off"];
+/// The tag's three, and (O4, an intended difference) `no_power_action`: CAR_NO_POWER_ACTION is set for the core.
+pub const REASONS: &[&str] = &[
+    "no_privilege",
+    "no_sleep_state",
+    "hibernate_off",
+    car_platform::powerdown::TURNED_OFF,
+];
 /// `REPLACE_TRIES`, `REPLACE_PAUSE`.
 pub const REPLACE_TRIES: usize = 20;
 pub const REPLACE_PAUSE: f64 = 0.025;

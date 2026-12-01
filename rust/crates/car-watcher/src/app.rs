@@ -112,11 +112,17 @@ impl car_store::session::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
     }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
+    }
 }
 
 impl car_config::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn find_first_file(&self, path: &str) -> Result<String, i32> {
         car_platform::paths::find_first_file(path)
@@ -557,6 +563,9 @@ impl World for App {
     }
     fn edition_badge(&self) -> Option<String> {
         (!self.plug.is_null()).then(|| self.plug.badge().to_owned())
+    }
+    fn power_turned_off(&self) -> bool {
+        car_platform::powerdown::turned_off()
     }
     fn open_store(&mut self) -> Res<(Rc<Store>, Option<i64>)> {
         let mut options = car_store::Options::new(Arc::new(Probe));

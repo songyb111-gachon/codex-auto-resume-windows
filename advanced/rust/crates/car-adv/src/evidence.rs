@@ -359,6 +359,53 @@ pub fn os_class(error: &std::io::Error) -> &'static str {
     }
 }
 
+/// O3 (the owner's answer of 2026-11-28, an intended difference from v0.6.26): what the probe itself must have seen
+/// before a person's PASS can complete its blocked record - each observed field and the value it must hold. The person
+/// confirms what the probe cannot see; a PASS never overrides what it saw. A measurement not listed has no machine
+/// prerequisite yet (its probe's own sight is all the person's).
+pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, bool)] {
+    use Measurement as M;
+    match measurement {
+        M::M1 => &[("loaded_listed", true), ("queue_listed", true)],
+        M::M2 => &[("goal_read", true), ("goal_set", true)],
+        M::M2b => &[
+            ("goal_found", true),
+            ("goal_set_active", true),
+            ("queue_add_accepted", true),
+            ("queued_turn_taken", true),
+            ("goal_active_after", true),
+        ],
+        M::M5 => &[("queue_listed", true)],
+        M::M7 => &[("queue_add_accepted", true)],
+        M::Mh => &[("second_home_reached", true)],
+        M::Ma => &[("account_read", true)],
+        M::Mq | M::Mt => &[("loaded_listed", true)],
+        M::Mw => &[
+            ("wmi_started", true),
+            ("kill_on_close", true),
+            ("survived_codex_close", true),
+            ("job_kills_on_close", false),
+        ],
+        _ => &[],
+    }
+}
+
+/// Whether `record`'s own observations contradict a pass of `measurement`: a prerequisite missing, or not the boolean
+/// it must be.
+pub fn contradicts_pass(measurement: Measurement, record: &Map) -> bool {
+    let observed = match record.get(&Str::new("observed")) {
+        Some(Value::Object(observed)) => Some(observed),
+        _ => None,
+    };
+    prerequisites(measurement).iter().any(|(name, wanted)| {
+        !matches!(observed.and_then(|seen| seen.get(&Str::new(name))), Some(Value::Bool(found)) if found == wanted)
+    })
+}
+
+/// The refusal of a PASS the record's own observations contradict (O3).
+pub const PASS_CONTRADICTED: &str =
+    "the record's own observations contradict a pass; record a fail or measure again";
+
 /// `complete(measurement, verdict, note, codex_version=..., recorded_at=..., directory=...)`: the file written.
 /// `note` is the person's word, refused unless a `NoteCode`; `str()` of `codex_version` is compared.
 pub fn complete(
@@ -414,6 +461,9 @@ pub fn complete(
             "the blocked record was measured on another Codex; re-measure first",
         ));
     }
+    if verdict == Verdict::Pass && contradicts_pass(measurement, &record) {
+        return Err(Fault::Evidence(PASS_CONTRADICTED));
+    }
     let mut completion = Map::new();
     completion.insert(Str::new("verdict"), text(verdict.as_str()));
     completion.insert(Str::new("note"), text(note.as_str()));
@@ -450,7 +500,17 @@ pub fn outcome(record: &Value) -> Option<(Verdict, String)> {
             .cloned()
             .unwrap_or(Value::Null);
     }
+    let completed =
+        matches!(get("verdict"), Some(Value::Str(found)) if found.as_bytes() == b"blocked");
     let verdict = match &verdict {
+        // O3: a person's pass (one written before the rule, too) never settles against what the probe saw.
+        Value::Str(found)
+            if found.as_bytes() == b"pass"
+                && completed
+                && measured_step(record).is_some_and(|step| contradicts_pass(step, record)) =>
+        {
+            return None;
+        }
         Value::Str(found) if found.as_bytes() == b"pass" => Verdict::Pass,
         Value::Str(found) if found.as_bytes() == b"fail" => Verdict::Fail,
         _ => return None,
@@ -477,4 +537,210 @@ pub fn write(record: &Map, directory: Option<&Path>) -> Result<PathBuf, Fault> {
     let written = dumps(record)?;
     write_text(&target, written.as_deref())?;
     Ok(target)
+}
+
+/// The measurement a record's `step` names, if it is one.
+fn measured_step(record: &Map) -> Option<Measurement> {
+    match record.get(&Str::new("step")) {
+        Some(Value::Str(step)) => step
+            .as_str()
+            .and_then(crate::vocabulary::parse::<Measurement>),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod o3_tests {
+    //! O3: a person's PASS is refused where the record's own observations contradict it.
+    use super::*;
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("car-adv-o3-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    fn blocked(folder: &Path, measurement: Measurement, seen: &[(&str, bool)]) -> PathBuf {
+        let mut observed = Map::new();
+        for (name, value) in seen {
+            observed.insert(Str::new(name), Value::Bool(*value));
+        }
+        let (version, codex, windows, at) = (
+            text("0.6.27"),
+            text("0.155.0"),
+            text("10.0.26100"),
+            text("2026-12-01T00:00:00Z"),
+        );
+        let envelope = Envelope {
+            product_version: &version,
+            codex_version: &codex,
+            windows_build: &windows,
+            recorded_at: &at,
+        };
+        let record = build(
+            measurement,
+            Verdict::Blocked,
+            &Value::Object(observed),
+            &envelope,
+            Some(&text("watch it")),
+        )
+        .unwrap();
+        write(&record, Some(folder)).unwrap()
+    }
+
+    const M2B_ALL: [(&str, bool); 6] = [
+        ("goal_found", true),
+        ("goal_was_active", false),
+        ("goal_set_active", true),
+        ("queue_add_accepted", true),
+        ("queued_turn_taken", true),
+        ("goal_active_after", true),
+    ];
+
+    #[test]
+    fn a_pass_against_what_the_probe_saw_is_refused() {
+        let note = crate::vocabulary::NoteCode::all()[0].as_str();
+        assert!(!note.is_empty());
+        for (index, (name, _)) in M2B_ALL.iter().enumerate() {
+            if *name == "goal_was_active" {
+                continue;
+            }
+            let here = folder(&format!("m2b-{index}"));
+            let mut seen = M2B_ALL.to_vec();
+            seen[index].1 = false;
+            let path = blocked(&here, Measurement::M2b, &seen);
+            let before = std::fs::read(&path).unwrap();
+            let refused = complete(
+                Measurement::M2b,
+                Verdict::Pass,
+                note,
+                &text("0.155.0"),
+                "2026-12-01T00:01:00Z",
+                Some(&here),
+            );
+            assert_eq!(refused, Err(Fault::Evidence(PASS_CONTRADICTED)), "{name}");
+            assert_eq!(
+                std::fs::read(&path).unwrap(),
+                before,
+                "{name}: nothing written"
+            );
+            // A FAIL is the person's to record whatever the probe saw.
+            assert!(
+                complete(
+                    Measurement::M2b,
+                    Verdict::Fail,
+                    note,
+                    &text("0.155.0"),
+                    "2026-12-01T00:01:00Z",
+                    Some(&here)
+                )
+                .is_ok()
+            );
+            let _ = std::fs::remove_dir_all(&here);
+        }
+    }
+
+    #[test]
+    fn a_pass_the_probe_saw_through_is_kept() {
+        let here = folder("m2b-ok");
+        blocked(&here, Measurement::M2b, &M2B_ALL);
+        let note = crate::vocabulary::NoteCode::all()[0].as_str();
+        let done = complete(
+            Measurement::M2b,
+            Verdict::Pass,
+            note,
+            &text("0.155.0"),
+            "2026-12-01T00:01:00Z",
+            Some(&here),
+        );
+        assert!(done.is_ok());
+        let _ = std::fs::remove_dir_all(&here);
+    }
+
+    #[test]
+    fn mw_and_the_one_call_probes_have_their_prerequisites() {
+        let here = folder("mw");
+        let note = crate::vocabulary::NoteCode::all()[0].as_str();
+        blocked(
+            &here,
+            Measurement::Mw,
+            &[
+                ("wmi_started", true),
+                ("in_job", true),
+                ("job_kills_on_close", true),
+                ("kill_on_close", true),
+                ("survived_codex_close", true),
+            ],
+        );
+        let refused = complete(
+            Measurement::Mw,
+            Verdict::Pass,
+            note,
+            &text("0.155.0"),
+            "2026-12-01T00:01:00Z",
+            Some(&here),
+        );
+        assert_eq!(refused, Err(Fault::Evidence(PASS_CONTRADICTED)));
+        blocked(&here, Measurement::M7, &[("queue_add_accepted", false)]);
+        assert_eq!(
+            complete(
+                Measurement::M7,
+                Verdict::Pass,
+                note,
+                &text("0.155.0"),
+                "2026-12-01T00:01:00Z",
+                Some(&here)
+            ),
+            Err(Fault::Evidence(PASS_CONTRADICTED))
+        );
+        // A measurement with no prerequisite yet: the person's word stands.
+        blocked(&here, Measurement::M6, &[("unsubscribed", false)]);
+        assert!(
+            complete(
+                Measurement::M6,
+                Verdict::Pass,
+                note,
+                &text("0.155.0"),
+                "2026-12-01T00:01:00Z",
+                Some(&here)
+            )
+            .is_ok()
+        );
+        let _ = std::fs::remove_dir_all(&here);
+    }
+
+    #[test]
+    fn a_contradicted_pass_written_before_settles_nothing() {
+        let mut record = Map::new();
+        record.insert(Str::new("format"), text(MEASUREMENT_FORMAT));
+        record.insert(Str::new("step"), text("m2b"));
+        record.insert(Str::new("verdict"), text("blocked"));
+        record.insert(Str::new("codex_version"), text("0.155.0"));
+        let mut observed = Map::new();
+        for (name, value) in M2B_ALL {
+            observed.insert(
+                Str::new(name),
+                Value::Bool(value && name != "queued_turn_taken"),
+            );
+        }
+        record.insert(Str::new("observed"), Value::Object(observed.clone()));
+        let mut completion = Map::new();
+        completion.insert(Str::new("verdict"), text("pass"));
+        record.insert(Str::new("completion"), Value::Object(completion.clone()));
+        assert_eq!(outcome(&Value::Object(record.clone())), None);
+        completion.insert(Str::new("verdict"), text("fail"));
+        record.insert(Str::new("completion"), Value::Object(completion));
+        assert_eq!(
+            outcome(&Value::Object(record.clone())),
+            Some((Verdict::Fail, "0.155.0".to_owned()))
+        );
+        // A probe's own pass (not blocked) is not a person's.
+        record.insert(Str::new("verdict"), text("pass"));
+        record.shift_remove(&Str::new("completion"));
+        assert_eq!(
+            outcome(&Value::Object(record)),
+            Some((Verdict::Pass, "0.155.0".to_owned()))
+        );
+    }
 }

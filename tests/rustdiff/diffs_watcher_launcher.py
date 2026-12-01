@@ -22,7 +22,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 LAUNCHER = r'''
 import importlib.util, json, os, sys, types
@@ -256,4 +256,4 @@ class LauncherDiff(diffs.Base):
                             for k, v in self.files(laid_py).items()}
                 rs_files = {k: v.replace(str(Path(laid_rs["home"]).parent), "<CASE>") if v else v
                             for k, v in self.files(laid_rs).items()}
-                self.assertEqual(py_files, rs_files, label)
+                intended.held(self, label, py_files, rs_files)

@@ -2654,7 +2654,7 @@ try {
         foreach ($undo in $moved) {
             if (Test-Path -LiteralPath $undo.to) { $null = Remove-OwnedItem $undo.to }
             # Moved back only where the half-copied tree is gone: moved onto a folder that is still there, it went INTO
-            # it (apppp.old-<stamp>), and a later run swept it with the rest (v0.6.18 installer audit, M5). Left
+            # it (app\app.old-<stamp>), and a later run swept it with the rest (v0.6.18 installer audit, M5). Left
             # aside under its own name, the journal below keeps it from every sweep.
             if (Test-Path -LiteralPath $undo.to) { $notBack += $undo; continue }
             Move-Item -LiteralPath $undo.from -Destination $undo.to -Force -ErrorAction SilentlyContinue

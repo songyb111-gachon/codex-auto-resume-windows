@@ -6,8 +6,8 @@
     python -X utf8 tests/rustdiff/run.py -k Ids              # only the tests whose name has Ids (unittest's -k)
     python -X utf8 tests/rustdiff/run.py --reference-python system   # the reference on this Python, not the bundled one
 
-From the repository root, on any PYTHONPATH (it sets its own). Exit 0 when every diff is identical, 1 when one
-differs or fails, 2 when the binaries are missing. The reference tag must be in the checkout (CI: fetch the
+From the repository root, on any PYTHONPATH (it sets its own). Exit 0 when every diff is identical or an intended
+difference (intended.py), 1 when one differs, fails or an intended entry is stale, 2 when the binaries are missing. The reference tag must be in the checkout (CI: fetch the
 tags; a missing tag on CI fails, as tests/released.py has it). CARGO_BUILD_JOBS defaults to 4.
 """
 from __future__ import annotations
@@ -72,14 +72,49 @@ def main(argv=None) -> int:
     if args.pattern:
         unittest.defaultTestLoader.testNamePatterns = ["*%s*" % each for each in args.pattern]
         suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromModule(module) for module in modules)
-    result = unittest.TextTestRunner(verbosity=2 if args.verbose else 1).run(suite)
+    outcomes: dict = {}
+
+    class Kept(unittest.TextTestResult):
+        """Each test's outcome, for the intended differences' report (intended.py): pass, fail or skip."""
+
+        def addSuccess(self, test):
+            super().addSuccess(test)
+            outcomes.setdefault(test.id(), "pass")
+
+        def addFailure(self, test, err):
+            super().addFailure(test, err)
+            outcomes[test.id()] = "fail"
+
+        def addError(self, test, err):
+            super().addError(test, err)
+            outcomes[test.id()] = "fail"
+
+        def addSkip(self, test, reason):
+            super().addSkip(test, reason)
+            outcomes[test.id()] = "skip"
+
+        def addSubTest(self, test, subtest, err):
+            super().addSubTest(test, subtest, err)
+            if err is not None:
+                outcomes[test.id()] = "fail"
+
+        def addUnexpectedSuccess(self, test):
+            super().addUnexpectedSuccess(test)
+            outcomes[test.id()] = "fail"
+
+    result = unittest.TextTestRunner(verbosity=2 if args.verbose else 1, resultclass=Kept).run(suite)
     shown: set = set()
     for module in modules:
         for line in getattr(module, "RECORD", []):
             if line not in shown:  # the seats' modules may share one list
                 shown.add(line)
                 print(line)
-    return 0 if result.wasSuccessful() else 1
+    # Gate check 1 (DECISIONS.md): every remaining difference is an intended entry resting on the owner's word.
+    from rustdiff import intended
+    lines, holds = intended.report(outcomes)
+    for line in lines:
+        print(line)
+    return 0 if result.wasSuccessful() and holds else 1
 
 
 if __name__ == "__main__":
