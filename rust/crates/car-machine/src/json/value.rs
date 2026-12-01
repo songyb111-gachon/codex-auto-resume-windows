@@ -1,5 +1,6 @@
 //! The value model: Python's `str`, `int` and `dict` as JSON sees them.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
@@ -11,7 +12,12 @@ use indexmap::{Equivalent, IndexMap};
 pub type Map = IndexMap<Str, Value>;
 
 /// A JSON value, as Python's `json` module reads and writes it.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// Cloning and comparing one cost no stack per level (Python's `json.loads` takes nearly 17,000 levels, `json::depth`):
+/// each walks the containers with a list of its own (seat R1); [`dispose`] drops one the same way. Equality is the derived one's: an object
+/// equals another with the same keys and equal values in any order (`dict.__eq__`, IndexMap's `PartialEq`), a float
+/// compares as an `f64` (a NaN equals nothing).
+#[derive(Debug)]
 pub enum Value {
     Null,
     Bool(bool),
@@ -30,13 +36,21 @@ pub enum Value {
 /// plain UTF-8, so [`Str::as_str`] borrows it. Two surrogates side by side stay two code points,
 /// as in Python (`"\ud83d" + "\ude00"` is not `"\U0001f600"`). Byte order is code point order,
 /// which is how Python sorts keys.
+///
+/// A key or word the program spells ([`Str::lit`]) borrows its bytes from the binary instead of copying them; it is
+/// the same `Str` in every other way (equal, ordered, hashed and written as [`Str::new`] of the same text).
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Str(Vec<u8>);
+pub struct Str(Cow<'static, [u8]>);
 
 impl Str {
     /// A text that is valid UTF-8.
     pub fn new(text: &str) -> Str {
-        Str(text.as_bytes().to_vec())
+        Str(Cow::Owned(text.as_bytes().to_vec()))
+    }
+
+    /// A text the program spells: no allocation, and a `const` (`const KEY: Str = Str::lit("state");`).
+    pub const fn lit(text: &'static str) -> Str {
+        Str(Cow::Borrowed(text.as_bytes()))
     }
 
     /// The code points of a Python `str`; `None` if one is past U+10FFFF.
@@ -48,7 +62,7 @@ impl Str {
             }
             push_code_point(&mut bytes, point);
         }
-        Some(Str(bytes))
+        Some(Str(Cow::Owned(bytes)))
     }
 
     /// A Windows wide string as Python decodes one: pairs joined, a lone half kept as itself.
@@ -67,7 +81,7 @@ impl Str {
             let (_, length) = decode(&bytes[at..])?;
             at += length;
         }
-        Some(Str(bytes))
+        Some(Str(Cow::Owned(bytes)))
     }
 
     /// The bytes `s.encode("utf-8", "surrogatepass")` gives.
@@ -175,7 +189,7 @@ impl Hash for Str {
 
 impl Equivalent<Str> for str {
     fn equivalent(&self, key: &Str) -> bool {
-        self.as_bytes() == key.0.as_slice()
+        self.as_bytes() == key.as_bytes()
     }
 }
 
@@ -205,7 +219,7 @@ impl From<&str> for Str {
 
 impl From<String> for Str {
     fn from(text: String) -> Str {
-        Str(text.into_bytes())
+        Str(Cow::Owned(text.into_bytes()))
     }
 }
 
@@ -318,6 +332,196 @@ impl From<i32> for Int {
 impl From<u32> for Int {
     fn from(value: u32) -> Int {
         Int(Repr::I64(i64::from(value)))
+    }
+}
+
+impl Value {
+    /// A text value the program spells: no allocation (see [`Str::lit`]).
+    pub const fn lit(text: &'static str) -> Value {
+        Value::Str(Str::lit(text))
+    }
+
+    /// The list it holds, taken out of it; or the value itself when it is not a list. (What a pattern does today, and
+    /// what it will not be able to do once `Value` has its `Drop`: see [`dispose`].)
+    pub fn into_array(mut self) -> Result<Vec<Value>, Value> {
+        if let Value::Array(items) = &mut self {
+            return Ok(std::mem::take(items));
+        }
+        Err(self)
+    }
+
+    /// The object it holds, taken out of it; or the value itself when it is not an object.
+    pub fn into_object(mut self) -> Result<Map, Value> {
+        if let Value::Object(map) = &mut self {
+            return Ok(std::mem::take(map));
+        }
+        Err(self)
+    }
+
+    /// The text it holds, taken out of it; or the value itself when it is not a text.
+    pub fn into_text(mut self) -> Result<Str, Value> {
+        if let Value::Str(text) = &mut self {
+            return Ok(std::mem::take(text));
+        }
+        Err(self)
+    }
+
+    fn is_container(&self) -> bool {
+        matches!(self, Value::Array(_) | Value::Object(_))
+    }
+}
+
+/// What `Value::Null` is, as a place: `map.get(key).unwrap_or(&NULL)` for a reference that outlives its statement.
+pub static NULL: Value = Value::Null;
+
+/// Drops `value` without recursing: only the nested containers are taken out, onto a list, and each is emptied before
+/// it is dropped. The compiler's own drop glue recurses once per level (about 150 bytes of stack each), which is why a
+/// thread that may hold a 17,000-level document runs on `stack::DEEP_STACK_BYTES`; this one needs no such thread.
+/// A value with no container inside a container (every row, reply and setting) is dropped as it would be anyway.
+///
+/// Not `impl Drop for Value` (seat R1, 2026-12-01): a `Drop` impl ends constant promotion of `&Value::Null` (487 lines in
+/// 12 crates keep such a reference past their statement) and forbids moving a field out by a pattern (E0509). Each
+/// crate's seat moves to [`NULL`] and `Value::into_*`; the impl lands when none is left (RUSTIFY-DESIGN R9).
+pub fn dispose(mut value: Value) {
+    let mut pending: Vec<Value> = match &mut value {
+        Value::Array(items) if items.iter().any(Value::is_container) => std::mem::take(items),
+        Value::Object(map) if map.values().any(Value::is_container) => {
+            map.drain(..).map(|(_, item)| item).collect()
+        }
+        _ => return,
+    };
+    while let Some(mut each) = pending.pop() {
+        match &mut each {
+            Value::Array(items) => {
+                pending.extend(items.drain(..).filter(Value::is_container));
+            }
+            Value::Object(map) => {
+                pending.extend(
+                    map.drain(..)
+                        .map(|(_, item)| item)
+                        .filter(Value::is_container),
+                );
+            }
+            _ => {}
+        }
+    }
+}
+
+/// A container being copied: the source and the copies made so far.
+enum CloneFrame<'a> {
+    Array(&'a [Value], Vec<Value>),
+    Object(&'a Map, Map),
+}
+
+impl<'a> CloneFrame<'a> {
+    fn of(value: &'a Value) -> Option<CloneFrame<'a>> {
+        match value {
+            Value::Array(items) => Some(CloneFrame::Array(items, Vec::with_capacity(items.len()))),
+            Value::Object(map) => Some(CloneFrame::Object(map, Map::with_capacity(map.len()))),
+            _ => None,
+        }
+    }
+
+    /// The next source item to copy, or None when every one is copied.
+    fn next(&self) -> Option<&'a Value> {
+        match self {
+            CloneFrame::Array(items, done) => items.get(done.len()),
+            CloneFrame::Object(map, done) => map.get_index(done.len()).map(|(_, item)| item),
+        }
+    }
+
+    fn push(&mut self, item: Value) {
+        match self {
+            CloneFrame::Array(_, done) => done.push(item),
+            CloneFrame::Object(map, done) => {
+                if let Some((key, _)) = map.get_index(done.len()) {
+                    done.insert(key.clone(), item);
+                }
+            }
+        }
+    }
+
+    fn finish(self) -> Value {
+        match self {
+            CloneFrame::Array(_, done) => Value::Array(done),
+            CloneFrame::Object(_, done) => Value::Object(done),
+        }
+    }
+}
+
+/// A value that holds no container: copied as the derived `Clone` copies it.
+fn clone_leaf(value: &Value) -> Value {
+    match value {
+        Value::Null => Value::Null,
+        Value::Bool(on) => Value::Bool(*on),
+        Value::Int(int) => Value::Int(int.clone()),
+        Value::Float(x) => Value::Float(*x),
+        Value::Str(text) => Value::Str(text.clone()),
+        Value::Array(_) => Value::Array(Vec::new()),
+        Value::Object(_) => Value::Object(Map::new()),
+    }
+}
+
+impl Clone for Value {
+    /// The same value, its containers copied with a list of the ones being copied instead of the stack.
+    fn clone(&self) -> Value {
+        let Some(root) = CloneFrame::of(self) else {
+            return clone_leaf(self);
+        };
+        let mut stack = vec![root];
+        loop {
+            let Some(top) = stack.last_mut() else {
+                return Value::Null;
+            };
+            match top.next() {
+                Some(item) => match CloneFrame::of(item) {
+                    Some(frame) => stack.push(frame),
+                    None => {
+                        let copy = clone_leaf(item);
+                        top.push(copy);
+                    }
+                },
+                None => {
+                    let Some(done) = stack.pop().map(CloneFrame::finish) else {
+                        return Value::Null;
+                    };
+                    match stack.last_mut() {
+                        Some(parent) => parent.push(done),
+                        None => return done,
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl PartialEq for Value {
+    /// What the derived comparison answers, with a list of the pairs still to compare instead of the stack.
+    fn eq(&self, other: &Value) -> bool {
+        let mut pending: Vec<(&Value, &Value)> = vec![(self, other)];
+        while let Some((left, right)) = pending.pop() {
+            match (left, right) {
+                (Value::Null, Value::Null) => {}
+                (Value::Bool(a), Value::Bool(b)) if a == b => {}
+                (Value::Int(a), Value::Int(b)) if a == b => {}
+                (Value::Float(a), Value::Float(b)) if a == b => {}
+                (Value::Str(a), Value::Str(b)) if a == b => {}
+                (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+                    pending.extend(a.iter().zip(b.iter()));
+                }
+                // IndexMap's equality: the same number of keys, and each key's value equal to the other's under it.
+                (Value::Object(a), Value::Object(b)) if a.len() == b.len() => {
+                    for (key, item) in a {
+                        match b.get(key) {
+                            Some(found) => pending.push((item, found)),
+                            None => return false,
+                        }
+                    }
+                }
+                _ => return false,
+            }
+        }
+        true
     }
 }
 
