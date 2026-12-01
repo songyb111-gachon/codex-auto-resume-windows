@@ -10129,6 +10129,43 @@ twice the same, profile-path scan none, rc=0 (a first attempt failed at its scra
 busy, before any build; a fresh folder passed). privacy_scan clean on every file this seat added or edited. Nothing pushed.
 
 
+### Round 2: the owner's Rust twins for the rows that went back (DECISIONS.md "Two owner answers", 2026-12-01)
+
+The owner answered the "Back to the owner" list: each of those rows is amended dropping ONLY the check that cannot cross to
+the Rust core, listed in tests/tag_amendments.json as class W-d (decision `rust twins`) with its Rust twin, as seat
+gate2twin's W-d entries are. Here a dropped check is skipped under CODEX_AR_CORE=rust alone (`self.skipTest(...)` naming the
+twin; test_usage_surfaces' `assertIs` becomes `assertEqual` there): the Python lane keeps every check of the tag. One commit
+per file, each with its entry and its twin (the next commit names the previous one's hash; the last is named below).
+
+| file (commit) | dropped on the Rust core | Rust twin |
+|---|---|---|
+| test_json_writers (`fd493942a`) | the one-shot refusal of a reply holding a Python object | car-control tests/twin_json_writers.rs: `bridge::emit` with a NaN/inf reply writes the generic refusal alone and exits 1 |
+| test_usage_surfaces (`e6d72d2ae`) | `assertIs` of the watcher's reading (now `assertEqual`) | car-surface tests/twin_usage_surfaces.rs: `newest_reading` hands the reading back whole, a field core's shape lacks included |
+| test_control (`14687a4ca`; W-i rows of `c4491df8c` kept) | the dashboard-part check (Store.history patched) | car-control tests/twin_control_dashboard.rs (tests/twin_common: a scratch host that starts nothing): a refused finished record fails history (and week); the Overview still answers ok with status and pending, `history_error` generic, no path |
+| test_single_rules (`16f6e49d9`) | Utf8Tests' MCP reconfigure check | car-control tests/twin_utf8_streams.rs: the MCP server and the bridge write UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line; the bridge reads UTF-8 input |
+| test_bridge_encoding (`854de22d7`, GUI) | the two mains' reconfigure check | the same twin; the hostile-code-page wire tests run on both lanes |
+| test_start_with_codex (`45d19cce1`) | the MCP server thread's `confirm_seconds` kwarg and daemon flag | car-bin tests/twin_start_with_codex.rs: the MCP role, only for a home, starts on its own thread, asks `start_for_codex(CONFIRM_SECONDS = 8)`, waits at most STARTER_GRACE_SECONDS (3) - read from roles.rs |
+| test_continuation (`df252d054`) | the two checks that patch the builders to raise | car-engine tests/twin_continuation.rs: dispatch.rs decides the text before `reserve_ledgered`, its failure logs `continuation_text_fallback` and builds the standard text (default language and style), a second failure leaves by `?`; the builder's fallback is the catalog's standard text |
+| test_doctor_engine_elsewhere (`2653daeaf`, GUI) | AnotherOfficialEngineTests and StillAProblemTests (signer, process list, pairing stand-ins) | car-codex tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not |
+
+Two twins (start_with_codex, the continuation's place before the claim) read the product's source: neither behaviour has an
+input on the Rust side (the start's thread is internal; no input makes the Rust builder fail), so their twin fails when the
+source stops doing it. The others run the behaviour.
+
+Runs: Python lane - the six windowless files 231 OK; test_bridge_encoding 6 OK and test_doctor_engine_elsewhere 9 OK through
+gui_lock.sh. Rust core (standard lane) - test_json_writers, test_usage_surfaces, test_single_rules, test_continuation: 78
+tests, 4 skipped (the dropped checks), failing only test_single_rules' InstalledHomeTests (for coreharness);
+test_bridge_encoding through gui_lock 6, 1 skipped. test_control, test_start_with_codex and test_doctor_engine_elsewhere run
+on the Rust core only after guardfix (seat review10's note). The seven twins: cargo test, every one OK.
+
+Mutations (scratchpad `twin_mutate.py`, each alone, source restored byte for byte): emit answers 0 for a refusal; a failed
+dashboard part takes the Overview down; the bridge ends its lines CRLF; the popup always shows the watcher's own reading;
+the fallback text in another language; the MCP role asks for no look; any signer makes an engine official - **7 of 7
+caught** (each its twin failing).
+
+Counts after round 2: 16 files on the amendment list by this seat (8 W-i, 8 W-d with twins); left on the Rust core only the
+coreharness rows above (now seat coreharness round 3's) and the three files waiting for guardfix's runs.
+
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
 ### Step 0: corefix merged (`2e5407650`)

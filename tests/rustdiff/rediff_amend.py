@@ -30,11 +30,19 @@ BASE = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The amended files (each one commit of seat amend, each in tests/tag_amendments.json).
 AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "test_control", "test_plug_points_2",
-           "test_plug_points", "test_engine_shape", "test_compat_surfaces"]
+           "test_plug_points", "test_engine_shape", "test_compat_surfaces",
+           # The owner's Rust-twins answer (2026-12-01): W-d files, their dropped checks skipped on the Rust core alone.
+           "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex"]
+# W-d files of the GUI set: their Python lane runs through plans/proof/gui_lock.sh, printed here, not run.
+GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere"]
+# The Rust twins of the W-d files (tests/tag_amendments.json "twin"): cargo test of each, in the rust workspace.
+TWINS = [("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
+         ("car-control", "twin_utf8_streams"), ("car-surface", "twin_usage_surfaces"),
+         ("car-engine", "twin_continuation"), ("car-bin", "twin_start_with_codex"), ("car-codex", "twin_doctor_signer")]
 # Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
 # `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
 # Rust core makes. Its Python lane runs always.
-AFTER_GUARDFIX = ["test_control"]
+AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere"]
 # What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
 STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
              "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
@@ -58,6 +66,8 @@ LEFT = {
     "test_plug_points_2.ResendTests.test_one_seen_in_codexs_queue_and_gone_from_it_is_never_resent",
     "test_compat_surfaces.CommandLineTests.test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it",
     "test_compat_surfaces.CommandLineTests.test_the_reported_line_says_the_dashboards_words_in_every_state",
+    # the stub gives a scratch home where none is named (coreharness's forward)
+    "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home",
 }
 
 
@@ -81,7 +91,7 @@ def judged(environment) -> int:
         return 1
     ours = 0
     for line in filter(None, found.stdout.splitlines()):
-        mine = any(line.startswith("tests/%s.py " % name) for name in AMENDED)
+        mine = any(line.startswith("tests/%s.py " % name) for name in AMENDED + GUI)
         ours += mine
         print("tag_amendments: %s%s" % ("" if mine else "(not this seat's) ", line))
     return 1 if ours else 0
@@ -112,6 +122,11 @@ def main(argv=None) -> int:
         listed = judged(environment)
         python = python or listed
         environment.pop("PYTHONPATH", None)
+        twins = 0
+        for crate, name in TWINS:
+            twins |= subprocess.run(["cargo", "test", "--locked", "-p", crate, "--test", name], cwd=ROOT / "rust",
+                                    env=environment, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
+        python = python or twins
         record = str(Path(scratch) / "amended.json")
         subprocess.run([sys.executable, "-X", "utf8", str(HERE / "rust_lanes.py"), "--lane", "standard", "--files",
                         *("tests/%s.py" % name for name in AMENDED
@@ -126,7 +141,11 @@ def main(argv=None) -> int:
         for name in unexpected:
             print("rust core: not a row left for a forward or the owner: %s" % name)
         rust = ran and not unexpected
-    print("rediff against %s: python lane %s, rust core %s" % (
+    for name in GUI:
+        print("GUI, through the GUI lock: bash plans/proof/gui_lock.sh python -X utf8 -m unittest %s%s" % (
+            name, "" if name in AFTER_GUARDFIX else
+            "; and on the Rust core: ... rust_lanes.py --lane standard --files tests/%s.py" % name))
+    print("rediff against %s: python lane and twins %s, rust core %s" % (
         tag, "OK" if python == 0 else "FAILED", "OK (only the rows left fail)" if rust else "FAILED"))
     return 0 if python == 0 and rust else 1
 
