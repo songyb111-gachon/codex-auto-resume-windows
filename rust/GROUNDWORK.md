@@ -14779,7 +14779,10 @@ harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in b
   archives' own code and is the main session's): VERIFIED, the edition audit's (a)-(h) found nothing; the shape step
   says python for both. Planted candidates through `--local`: mixed shapes, an archive of neither shape, a wrong
   .sha256, a missing file and a tree without rust_smoke_archive.py are each refused (LOCAL CHECKS FAILED, exit 1); the
-  good tree-version candidate passes steps 2-6 (LOCAL CHECKS PASSED without audit and smoke).
+  good tree-version candidate passes steps 2-6 (LOCAL CHECKS PASSED without audit and smoke), and with step 7 -
+  `rust_edition_audit.py --rebuild --setups` in a worktree of `3b6e4f448`, the standard workspace compiled again from
+  `git archive` without advanced/ - (a)-(h) found nothing: the rebuilt standard archive and Setup exe are the same
+  bytes as the candidate's (LOCAL CHECKS PASSED, about 70 minutes on this loaded PC).
 * three_views' module list (a self-test cutting the script before its views): the dev worktree's HEAD gives the same
   78 modules as before; this branch's commit asked from the dev worktree gives its own tree's 80
   (test_private_release and test_vocab_export were missing the old way); an unknown commit and a commit with no
