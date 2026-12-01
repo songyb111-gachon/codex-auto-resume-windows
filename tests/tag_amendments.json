@@ -10,7 +10,8 @@
     "refguard": "reference runs refuse real discovery (tests/rustdiff/refguard.py; the Rust seats' safety rule)",
     "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
     "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
-    "additive": "an addition only: every tag assertion stays and the file is stricter"
+    "additive": "an addition only: every tag assertion stays and the file is stricter",
+    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -29,6 +30,15 @@
       "sha256": "9c889a9c22047357456fcddd863a8dc9d475ef5685016cb25daaba953b85db3f",
       "keeps": "every reset-page scenario and assertion but the retired Python version card's (scenario_python_limits and its one test) is the tag's",
       "twin": "none: the Python version card is gone by D8 (P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_window_anchor_state.py": {
+      "class": "W-i",
+      "decision": "SaidTests",
+      "commits": [
+        "c49d8cd5c"
+      ],
+      "sha256": "f5ad1ec6fa09033630e1e1c3e79abc6aaa960c7ca7e51c478c98c255e635499d",
+      "keeps": "every test is the tag's; SaidTests' log line keeps its class (AttributeError), its words and every assertNotIn and the trip; only where it was raised is the reference's `anchor.py:N ... look` or Rust's own `anchor.rs:N`"
     },
     "tests/busycase.py": {
       "class": "H",
@@ -110,13 +120,8 @@
         "01107f390",
         "607c9d598"
       ],
-      "sha256": "f2c8fffe96bf6d6e8c002895ea624648118257e8ee52344a5a9e5a9a984a75a8",
-      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs",
-      "pending": {
-        "by": "gate2ci",
-        "sha256": "d307e835880d8edca80e45d6abc56d6f25e949b09a4c1cc95d3231ca41390b9b",
-        "what": "the release's workflow lines restored to the tag's; then only the launcher.rs read differs"
-      }
+      "sha256": "d307e835880d8edca80e45d6abc56d6f25e949b09a4c1cc95d3231ca41390b9b",
+      "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs"
     },
     "tests/test_desktop_shortcut.py": {
       "class": "W-i",
@@ -133,23 +138,23 @@
       "commits": [
         "604c87c20",
         "0c4eab0b5",
-        "110ecc936"
+        "110ecc936",
+        "91ae9dd0d"
       ],
-      "sha256": "4798c75fac16133443cc20d812ad111e39a5381aa6806e383c852102114a7864",
-      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added)",
-      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+      "sha256": "b06510d3f118d11ed502900e6ca3f2ddfa73dbe8061d5b8cf9b833f29b7a861b",
+      "keeps": "the edition build's assertions are the tag's; the launcher stand-in is make_release.RUST_BUILT's, unstamped, and make_gui.ps1 reads three source lists (the host's added)"
     },
     "tests/test_edition_window.py": {
       "class": "W-d",
       "decision": "D18",
       "commits": [
         "604c87c20",
-        "cec10a859"
+        "cec10a859",
+        "91ae9dd0d"
       ],
-      "sha256": "da865df7b28cca2a8760a8aeb1e357addfd2f51e7e3a480ab47430098cc01da0",
+      "sha256": "a931d117ee90cf78c38aa5cf70504539dcdc629bda4cc8c8c68123f36bbaa4d1",
       "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
-      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)",
-      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+      "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
     },
     "tests/test_gui_advanced_reconnect.py": {
       "class": "W-i",
@@ -240,7 +245,7 @@
       ],
       "sha256": "6a0d0c150ab0527c3302412c0e9bf6f03ec5d6f23b05283f1aead77ff83a0542",
       "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND)",
-      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder, since in two (CAR_REBUILD_ADVANCED_ELSEWHERE=1, as the tag's test was) cargo's path hash of the standard crates makes them differ today (GROUNDWORK 'Seat gate2twin'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
+      "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
     },
     "tests/test_installer_window.py": {
       "class": "W-i",
@@ -305,12 +310,13 @@
         "604c87c20",
         "0c4eab0b5",
         "e045d52b0",
-        "607c9d598"
+        "607c9d598",
+        "91ae9dd0d",
+        "ffa59f109"
       ],
-      "sha256": "41cfe8316bfcdfaade1f3e56f807889454bf79ba817f0cc4a522c45de15914da",
+      "sha256": "0dbddec9eef348c30f743ac6280083ff0af0c33cd9be7b4fa06b8919306b6c3c",
       "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
-      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's",
-      "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+      "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
@@ -345,43 +351,7 @@
       "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml"
     }
   },
-  "restored": {
-    "tests/test_split_runs.py": {
-      "by": "gate2ci",
-      "how": "test.yml disabled in the private repository instead of a job guard (Q5)",
-      "sha256_now": "112ecc098b1f9c58f548500904a808ae0667a2200368c3882beed1f6a157749a"
-    },
-    "tests/test_release_notes_bound.py": {
-      "by": "gate2ci",
-      "how": "--repository after --output (TEST-EDITS)",
-      "sha256_now": "cc5d245079a5a9d6aa45daf8317a4c361c5073c487989f3af1dc0f519869c042"
-    },
-    "tests/test_build_tooling_audit.py": {
-      "by": "gate2ci",
-      "how": "the tag's fetch line with the token in the step's environment",
-      "sha256_now": "2c47b0e0ae4d0e2808da65ad6d41e547b503199816418f89e8d59979394fbb67"
-    },
-    "tests/test_installer_v0623_audit.py": {
-      "by": "gate2ci",
-      "how": "the bootstrap reads $older only when it exists",
-      "sha256_now": "354ec14a55ac817f88a28c53b1a57e2bc72baf3ff05b653a53a06bd1f1327562"
-    },
-    "tests/test_setup.py": {
-      "by": "gate2ci",
-      "how": "the release's tag entry-point names",
-      "sha256_now": "edc6b7f8d0b6b3bda0d8331955af0384c0aa76bf39706012511aa4f9d839bb81"
-    },
-    "tests/test_legacy_bootstraps.py": {
-      "by": "gate2ci",
-      "how": "the release's tag entry-point names",
-      "sha256_now": "6e962769ec2d296ebb00f8f9976af959fff2236b8b43d27c7f8199a55567275b"
-    },
-    "advanced/tests/test_advanced_page_standard.py": {
-      "by": "ui4 + Integration 15",
-      "how": "make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe; Integration 15 restores the tag's file",
-      "sha256_now": "44e3cadaa1c0326a9ce193a47551a0ad2462ae89706c5181923ebcced0bd3483"
-    }
-  },
+  "restored": {},
   "dev": {
     "tests/test_gui_v0624_day_header.py": {
       "commit": "5cefe5161",

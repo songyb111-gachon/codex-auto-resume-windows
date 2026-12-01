@@ -194,22 +194,19 @@ class ShapeTests(unittest.TestCase):
                     named += 1
         self.assertGreaterEqual(named, 7)
 
-    def test_the_files_other_seats_restore_are_expected_byte_equal_to_the_tag(self):
-        """gate2ci's workflow-shape files and test_advanced_page_standard are not amendments: they return to the tag's
-        text, so they are in 'restored' alone - and nothing else is."""
-        self.assertEqual(set(self.listing["restored"]), RESTORED_BY_SEATS)
+    def test_the_files_other_seats_restored_are_the_tags_and_on_no_list(self):
+        """gate2ci's workflow-shape files and test_advanced_page_standard returned to the tag's text (Integration 15
+        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment."""
+        self.assertEqual(self.listing["restored"], {})
         for path in RESTORED_BY_SEATS:
             self.assertNotIn(path, self.listing["amended"])
-            self.assertRegex(self.listing["restored"][path]["sha256_now"], r"^[0-9a-f]{64}$")
 
-    def test_only_ui4_s_three_files_wait_for_their_digest(self):
-        """ui4 (car-v0627-ui3 91ae9dd0d) edits test_edition_build, test_edition_window and test_reproducible again, none
-        back to the tag's: Integration 15 sets their digests on purpose after it merges, and nothing else waits so."""
-        waiting = sorted(path for path, entry in self.listing["amended"].items() if "recompute" in entry)
-        self.assertEqual(waiting, ["tests/test_edition_build.py", "tests/test_edition_window.py",
-                                   "tests/test_reproducible.py"])
-        for path in waiting:
-            self.assertIn("Integration 15", self.listing["amended"][path]["recompute"])
+    def test_no_file_waits_for_its_digest(self):
+        """ui4's three files (test_edition_build, test_edition_window, test_reproducible) had their digests set on
+        purpose at Integration 15 part 2: nothing waits with 'recompute' or 'pending' any more."""
+        waiting = sorted(path for path, entry in self.listing["amended"].items()
+                         if "recompute" in entry or "pending" in entry)
+        self.assertEqual(waiting, [])
 
     def test_every_retirement_is_d8s(self):
         for path, entry in self.listing["retired"].items():
