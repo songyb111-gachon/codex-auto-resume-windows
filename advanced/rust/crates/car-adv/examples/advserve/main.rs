@@ -857,6 +857,24 @@ fn runtime_call(
                         None => Err(Fault::new("AttributeError", "no such method of this code")),
                     };
                 }
+                // seat GF4: a goal_continuation's P3 `gate(name, record, facts)` as a test calls it on the code (its Code
+                // hook): the word it says, or DEFER. Any other kind of answer is not one a gate gives.
+                if word(&method) == Some("gate") {
+                    let item = |at: usize| match &arguments {
+                        Value::Array(items) => items.get(at).cloned().unwrap_or(Value::Null),
+                        _ => Value::Null,
+                    };
+                    return match code.gate(&item(0), &item(1), &item(2)) {
+                        Ok(car_adv::capabilities::Said::Defer) => Ok(Value::from("DEFER")),
+                        Ok(car_adv::capabilities::Said::Word(found)) => {
+                            let mut said = car_machine::json::Map::new();
+                            said.insert("word".into(), Value::from(found.as_str()));
+                            Ok(Value::Object(said))
+                        }
+                        Ok(_) => Err(Fault::new("TypeError", "a gate answers a word or DEFER")),
+                        Err(raised) => Err(Fault::class(&raised.class)),
+                    };
+                }
                 // seat proxy4a2: window_anchor's memory between its two reads (`code._pending`), car-adv's test seam
                 if word(&method) == Some("_pending") {
                     let anchor = code

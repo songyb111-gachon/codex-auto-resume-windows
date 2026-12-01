@@ -50,11 +50,22 @@ class RustCode:
         if name.startswith("_"):
             return None
         if name in self.METHODS.get(self.capability, ()):
+            if name == "gate":
+                return lambda *arguments: self._gate(list(arguments))
             return lambda *arguments: self._runtime._call("code_call", self.capability, name, list(arguments))
         raise AttributeError("advproxy: %s of car-adv's %s is not forwarded" % (name, self.capability))
 
+    def _gate(self, arguments):
+        """goal_continuation's P3 `gate(name, record, facts)` (seat GF4): car-adv's answer as the reference's - the
+        Alternative it says, or DEFER."""
+        from codex_auto_resume.domain.plug import DEFER, Alternative
+        said = self._runtime._call("code_call", self.capability, "gate", arguments)
+        if said == "DEFER":
+            return DEFER
+        return Alternative(said["word"])
+
     # The code's own methods a surface or a test calls, car-adv's (advserve `code_call`).
-    METHODS = {"usage_pause": ("notices", "holding", "holds")}
+    METHODS = {"usage_pause": ("notices", "holding", "holds"), "goal_continuation": ("gate",)}
     # The private attributes of a code a test reads, car-adv's (advserve `code_call`): window_anchor's occasion held
     # between its two reads (car-adv `WindowAnchor::pending_seen`, a test seam).
     PRIVATE = {"window_anchor": ("_pending",)}

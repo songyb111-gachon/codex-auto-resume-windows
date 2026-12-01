@@ -115,6 +115,10 @@ GREEN = {
     "test_advanced_examples.py": "proxy3 (statement.Catalogs forwarded: advserve op statement.*)",
     "test_advanced_word_keys.py": "proxy3 (statement.CATALOGS forwarded; images' two constants are data)",
     "test_advanced_goal_set_race.py": "proxy3 (P16: core's still_unloaded look and takes_words cross to car-adv's route)",
+    # seat GF4 (#70): goal_continuation's own P3 `gate(name, record, facts)` as a test calls it on the code crosses to car-adv
+    # (worlds.py RustCode METHODS, advserve `code_call` "gate"); with it UnverifiedTests' one red test is equal, 5 of 5.
+    "test_advanced_goal_verified_resets.py": "GF4 (the code's own `gate` forwarded: advserve code_call; mutations: car-adv's answer made DEFER and the forwarder's word made DEFER each turn it NOT GREEN)",
+    "test_advanced_p16_where.py": "GF4 (--run on the integrated tree: 4 of 4 equal, P16 through proxy4a's calls)",
     "test_advanced_open_codex_button.py": "proxy3 (an asked world: the test's registry reader and clock, worlds.rs button_world)",
     # proxy4b (completion part 4, the REST): module functions forwarded through advserve's `p4b` (ops_proxy4b.rs,
     # advproxy/proxy4b_cards.py), core's own looks asked back of the test
@@ -257,9 +261,6 @@ INTENDED = {
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_goal_verified_resets.py": ("S7.2e1", "4 of 5 equal through the proxy (proxy3); UnverifiedTests."
-                                              "test_the_goal_answers_a_verified_reset_only_once_the_reset_core_"
-                                              "recorded_has_passed differs - trace it against the reference"),
     "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
     "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
     "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
