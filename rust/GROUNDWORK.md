@@ -9708,3 +9708,120 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
+
+## Seat GF1: the core seam for #70's Goal try, verify and fall back - P23 (branch `car-v0627-gf1`, from `car-v0627-int15` `710599294`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF1, with the owner's
+answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every time, a 150 s
+window - the window and the tries are GF2's; core holds no memory and no window of its own). Re-diff:
+`python -X utf8 tests/rustdiff/rediff_gf1.py --reference v0.6.26`.
+
+### The seam, as GF2 uses it
+
+* **car-policy `plug/beta.rs`** (hand-written, beside the tag's `vocab_gen.rs`, which stays generated): `Point` and
+  `Alternative` are the tag's enums with `Point::Verify` ("verify", hook `verify`) and `Alternative::NotConfirmed`
+  ("not_confirmed") added last. `Point::ALL` / `Alternative::ALL` stay the TAG's lists in the tag's order (every table
+  built from them - the plug's export, car-adv's `CAPABILITY_POINTS`, the journal's points - is the tag's); `BETA` names
+  the new members; `parse` knows both. `HOOKS` / `ALTERNATIVES` give P23's hook and closed set `[NotConfirmed]`, read by
+  `hook_name` / `alternatives` before the generated maps. `plug::Point` / `plug::Alternative` re-export these.
+* **car-policy `plug/mod.rs`**: `Plug::verify(&self, record) -> Hook<Alternative>` (default DEFER);
+  `Guarded::verify(record) -> Answer<Alternative>`: asked ONLY while `wants(Point::Verify)` (the P20/P21 pattern) - NULL
+  and any plug that does not want it answer DEFER without being asked; a word outside `[NotConfirmed]`, an `Err` or a
+  panic is DEFER (the last two counted in `failures`). `PLUG_API` 8 -> 9.
+* **car-machine `vocab_beta.rs`** (hand-written, beside `vocab_gen.rs`): `CHANNEL_NOT_TAKEN` = "channel_not_taken";
+  `domain_public::{REASONS, CHANNEL_WITHDRAWALS = {channel_not_taken: not_delivered_on_open}, UNDETERMINED_WAITS}`;
+  `is_reason`, `undetermined_wait`, `stored_withdrawal` (SESSION_WITHDRAWALS, then CHANNEL_WITHDRAWALS, else the word)
+  read the tag's and the beta's together. `domain::public::reason_code` keeps `channel_not_taken` as a word (the
+  journal's reason and the record's public reason) instead of "other".
+* **car-scheduler**: `Host::channel_reason(&self, row, now) -> Py<Option<String>>`; `watch::channel_reason_of(plug, row,
+  now)` is the one answer (car-engine's `host.rs` calls it): NULL -> None; otherwise `plug.verify(row + {"now": now})`,
+  NOT_CONFIRMED -> `channel_not_taken`. `withdraw_reason` asks it after cancel, thread off, a person's turn or queued
+  input, superseded and Pause/Observe only, and only in the branch of a row neither `for_open` nor `to_session`, before
+  core's `not_loaded` and `expired`; a running turn that has not recorded who started it holds it (`undetermined_wait`).
+  `withdraw` stores `stored_withdrawal(shown)`: `withdraw_reason = not_delivered_on_open`, `last_error =
+  channel_not_taken`; P14 is told `withdrawn_unconfirmed` with `withdraw_reason not_delivered_on_open` (car-adv's two
+  tripwires on that word read the record's `queue_for_open`/SESSION facts, which this row has not - GF2 must check
+  `runtime/moved.rs:95,125` against a goal row). Then core's own paced deletes, settle and release, unchanged.
+  `correlate`: a P23 take-back that ran all the same is `dispatched_despite_delete` (the design's F7 (c)), not the
+  reference's `dispatched_while_observing` (kept for every core row: AUDIT-v0628 line of 2026-12-01).
+* **car-words `beta.rs`**: `reason.channel_not_taken` (English: "Taken back: Codex did not take the continuation in time.
+  It is sent the ordinary way once nothing ran."), `beta::text(key, locale, fields)` - English in every locale;
+  `UNTRANSLATED` lists the key for the translation seat. Not layered into `l10n::catalog`/`text` (the catalogs stay the
+  tag's copies); GF3 wires it where the timeline words a reason.
+* **car-harness**: `plugscript.rs` `Scripted::verify` (asked only where a script wants "verify" - no tag scenario does,
+  so `diffs_engine_plug` stays the tag's); `policy.rs` `Answering` wants P23 alone and answers it, `consult("verify",
+  word)`. `tests/rustdiff/channelrun.py`: an engine scenario in parts, a later part resuming the world an earlier one
+  left (the same ids, items, clock), on either side.
+* **tests/rustdiff**: `diffs_engine_channel.py` (`ChannelTakeBack`): P23 through the real car-engine, store and reader
+  (harness session, scripted plug), then v0.6.26's own Engine/Store/LocalSource and car-engine (NULL) each take up a copy
+  of that world (`moved`: the threads' rollout paths renamed - the reader takes a rollout under its home only) over the
+  same steps: equal traces, the release (`release_withdrawn`, `not_delivered_on_open`, claim refunded), one send; Rust
+  with the plug throughout: one take-back, two sends in all. This is the downgrade check on a scratch home.
+* **car-adv**: `PLUG_API` 9 only (the smallest answer: the trait's DEFER, and `runtime.wants(Verify)` is false because
+  `registry.at(Verify)` is empty - `CAPABILITY_POINTS` is built from the tag's `Point::ALL`). Behaviour unchanged.
+
+### What GF2 must do
+
+1. Add `Point::Verify` to the goal capability's points: `registry::CAPABILITY_POINTS` (from `Point::ALL`, the tag's)
+   must take `Point::BETA` too; `runtime/ask.rs` `hook()` routes `Point::Verify` to a new `Code::verify` (default DEFER);
+   `sending(Verify)` is None (a NOT_CONFIRMED is a take-back, never a send); `taken()` reads `alternatives(Verify)` already.
+2. `AdvancedPlug::verify(record)` -> `decided(self.ask(Point::Verify, &[record]))`; the record carries `now` (core's
+   clock) beside core's row; E3's window, digest and engine checks are the plug's, core has none.
+3. The journal's closed sets (`state/journal.rs` POINTS, `py::alternatives()`) are the tag's: "verify" and "not_confirmed"
+   journal as unknown words until GF2 joins `Point::BETA` / `Alternative::BETA` (advanced.sqlite schema 9 has no CHECK on
+   them; D13 keeps it frozen).
+4. P14: core tells `moved(record, "withdrawn_unconfirmed")` with `withdraw_reason` `not_delivered_on_open` and
+   `last_error` `channel_not_taken`; then the release `moved(record, <waiting state>)`, or `turn_started` (taken late), or
+   `submission_unknown` - E5-E8 read those.
+5. Intended differences. audit0's rails (9a7c0a6ea, merged here as f9c584189) hold one entry of GF1's:
+   `GF1-plug-api-9` (diffs_settings_plug `PlugDiff.test_plug_null_and_checks`, case `plug.tables PLUG_API`, 8 -> 9; the
+   family's new `judge` hook in settingsdiff.py routes that one value through `intended.held`, every other table still
+   compared). Nothing else differs with the NULL plug, so no other entry. The rest is advanced-only and has no
+   reference to compare with until GF4's goal corpus: `Point::Verify`, `Alternative::NotConfirmed`,
+   `channel_not_taken` (REASONS), CHANNEL_WITHDRAWALS, UNDETERMINED_WAITS + `channel_not_taken`, `reason_code`'s word,
+   correlate's `dispatched_despite_delete` for a P23 take-back, `reason.channel_not_taken`; GF4 writes their entries
+   where its advanced diffs meet them.
+6. Found by `diffs_engine_channel` (AUDIT-v0628, 2026-12-01, kept): the release keeps the first send's
+   `recovery_client_id`, so the ordinary continuation after ANY release is correlated against the old client id - in
+   codexsim, where every queue item carries one, it ends `submission_unknown` `ambiguous_receipt` (v0.6.26 alike). The
+   design's F2 ("one codex queue ... WORKED") meets it when the fallback send is queued under a client id (P15's
+   CLIENT_ID): GF2/GF4 should check F2 against it and bring it to the owner if the fallback must end recovered.
+
+### For the beta changelog
+
+Nothing user-visible in GF1 alone: the standard edition asks nothing new, and the advanced edition's plug never wants
+P23 until GF2. The changelog line belongs to GF2/GF3 (the try itself and its words).
+
+### Results
+
+```
+cargo test -p car-policy -p car-machine -p car-words -p car-scheduler     ok (car-scheduler tests/channel.rs: 8, F2/F6/F7a-c,
+                NULL and not-wanting plugs, for_open/to_session, core reasons first and the undetermined hold)
+run.py --reference v0.6.26 --reference-python bundled -k engine -k watcher -k policy -k scheduler -k plug -k ntended
+                Ran 66 tests in 7,412 s, OK; intended differences: 65 EQUAL, 1 INTENDED (GF1-plug-api-9), 0 DIFFER, 0 STALE
+                engine corpus 81 / 1,023 steps and walks 60 / 5,153 equal; engine plug corpus 81, walks 40, scripted 63 equal;
+                engine channel (GF1): v0.6.26 and car-engine settle the beta's world equal over 21 steps (1 send); whole run 2 sends
+after merging audit0 9a7c0a6ea and corefix (and 2b0f580db, the merge's missing import), run.py --build -k ChannelTakeBack -k PlugDiff
+                -k ntended: OK, 10 EQUAL, 1 INTENDED, 0 DIFFER, 0 STALE
+the 15 frozen modules, test_parts --worker tests (PYTHONPATH=src): Python 456 OK (1,057 s); CODEX_AR_CORE=rust 456 run, 1 FAIL
+                test_checkup BoundTests.test_only_the_newest_conversations_and_it_says_how_many_more (81 != 200, 131 in an
+                earlier run: a time-bounded look under load); alone under quiet.sh on the Rust lane: test_checkup 17 OK
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+privacy_scan.py on every file the seat added   clean
+check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the same with and without advanced/, 5 advanced built
+                twice the same; profile-path scan: none
+```
+
+### Mutations (scratchpad `car-v0627-gf1-mutate.py`: each alone in a tracked file, its tests run, restored; `git status` clean)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P23 asked for a for_open row (channel_reason before the for_open branch) | channel: p23_is_not_asked_for_a_for_open_or_to_session_row, core_reasons_win... |
+| 2 | the withdrawal map missing (CHANNEL_WITHDRAWALS not read) | channel: f2, f7b, ... (stored word `channel_not_taken`) |
+| 3 | PLUG_API left 8 | plug::beta p23_is_a_decision_point_of_one_answer (and GF1-plug-api-9 would DIFFER) |
+| 4 | the shown reason not stored (last_error the stored word) | channel: f2, core_reasons_win... |
+| 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
+| 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
+| 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
