@@ -68,4 +68,5 @@ pub mod tls;
 pub mod typeface;
 pub mod wake;
 pub mod widepath;
+pub mod win;
 pub mod winhttp;

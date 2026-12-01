@@ -17,14 +17,11 @@
 
 use std::path::Path;
 
-use windows::Win32::Foundation::{
-    CloseHandle, ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, HANDLE,
-};
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_FLAGS_AND_ATTRIBUTES, FILE_READ_ATTRIBUTES,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FileAttributeTagInfo, FindClose,
-    FindFirstFileW, GetFileInformationByHandleEx, OPEN_EXISTING, WIN32_FIND_DATAW,
+    FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_TAG_INFO, FILE_FLAG_BACKUP_SEMANTICS,
+    FILE_FLAG_OPEN_REPARSE_POINT, FileAttributeTagInfo, FindClose, FindFirstFileW,
+    GetFileInformationByHandleEx, WIN32_FIND_DATAW,
 };
 use windows::core::{HRESULT, PCWSTR};
 
@@ -61,22 +58,13 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
         return None;
     }
     let name = wide_os(path.as_os_str());
-    // SAFETY: `name` is NUL-terminated and outlives the call; the handle is closed below.
-    let opened = unsafe {
-        CreateFileW(
-            PCWSTR(name.as_ptr()),
-            FILE_READ_ATTRIBUTES.0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAGS_AND_ATTRIBUTES(
-                FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_BACKUP_SEMANTICS.0,
-            ),
-            None,
-        )
-    };
-    let handle: HANDLE = match opened {
-        Ok(handle) => handle,
+    let opened = crate::files::open_attributes(
+        &name,
+        FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_BACKUP_SEMANTICS.0,
+    );
+    let handle = match opened {
+        Ok(Some(handle)) => handle,
+        Ok(None) => return None,
         Err(error) => {
             let denied = HRESULT::from_win32(ERROR_ACCESS_DENIED.0);
             let busy = HRESULT::from_win32(ERROR_SHARING_VIOLATION.0);
@@ -90,16 +78,13 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
     // SAFETY: `handle` is open and `information` is a FILE_ATTRIBUTE_TAG_INFO of the size given.
     let read = unsafe {
         GetFileInformationByHandleEx(
-            handle,
+            handle.raw(),
             FileAttributeTagInfo,
             (&mut information as *mut FILE_ATTRIBUTE_TAG_INFO).cast(),
             std::mem::size_of::<FILE_ATTRIBUTE_TAG_INFO>() as u32,
         )
     };
-    // SAFETY: the handle was just opened.
-    unsafe {
-        let _ = CloseHandle(handle);
-    }
+    drop(handle);
     (read.is_ok() && information.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0)
         .then_some(information.ReparseTag)
 }
@@ -107,10 +92,10 @@ pub fn reparse_tag(path: &Path) -> Option<u32> {
 /// The tag a directory listing gives (`WIN32_FIND_DATAW.dwReserved0`), for a file that cannot be opened.
 fn found_tag(name: &[u16]) -> Option<u32> {
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `name` is NUL-terminated; `data` is a writable WIN32_FIND_DATAW; the search handle is closed below.
-    let search = unsafe { FindFirstFileW(PCWSTR(name.as_ptr()), &mut data) }.ok()?;
-    // SAFETY: FindFirstFileW gave `search`.
+    // SAFETY: `name` is NUL-terminated; `data` is a writable WIN32_FIND_DATAW; the search handle FindFirstFileW gives
+    // is closed at once with FindClose.
     unsafe {
+        let search = FindFirstFileW(PCWSTR(name.as_ptr()), &mut data).ok()?;
         let _ = FindClose(search);
     }
     (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0).then_some(data.dwReserved0)

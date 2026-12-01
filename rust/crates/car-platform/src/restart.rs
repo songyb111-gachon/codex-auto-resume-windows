@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HLOCAL, LocalFree, WIN32_ERROR};
+use windows::Win32::Foundation::{FILETIME, HANDLE, WIN32_ERROR};
 use windows::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1, SE_FILE_OBJECT,
     SetNamedSecurityInfoW,
@@ -22,12 +22,29 @@ use windows::Win32::System::RestartManager::{
     CCH_RM_SESSION_KEY, RM_UNIQUE_PROCESS, RmEndSession, RmRegisterResources, RmShutdown,
     RmStartSession,
 };
-use windows::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS, TerminateProcess, WaitForSingleObject,
-};
 use windows::core::{BOOL, PCWSTR, PWSTR};
 
 use crate::paths::wide;
+use crate::win;
+
+/// `RmStartSession`: the session, or the error number (`inventory` starts its sessions here too).
+pub(crate) fn start_session() -> Result<u32, u32> {
+    let mut session = 0u32;
+    let mut key = vec![0u16; CCH_RM_SESSION_KEY as usize + 1];
+    // SAFETY: out values of this frame, the key buffer as long as the API asks.
+    let code = unsafe { RmStartSession(&mut session, None, PWSTR(key.as_mut_ptr())) };
+    if code == WIN32_ERROR(0) {
+        Ok(session)
+    } else {
+        Err(code.0)
+    }
+}
+
+/// `RmEndSession(session)`: its error number.
+pub(crate) fn end_session(session: u32) -> u32 {
+    // SAFETY: a session this process started.
+    unsafe { RmEndSession(session) }.0
+}
 
 /// The Restart Manager's four calls, as `ask_close` makes them. Each answers the Win32 error code (0 is success).
 pub trait Manager {
@@ -68,15 +85,7 @@ fn filetime(value: u64) -> FILETIME {
 
 impl Manager for Windows {
     fn start_session(&self) -> Result<u32, u32> {
-        let mut session = 0u32;
-        let mut key = vec![0u16; CCH_RM_SESSION_KEY as usize + 1];
-        // SAFETY: out values of our own, the key buffer as long as the API asks.
-        let code = unsafe { RmStartSession(&mut session, None, PWSTR(key.as_mut_ptr())) };
-        if code == WIN32_ERROR(0) {
-            Ok(session)
-        } else {
-            Err(code.0)
-        }
+        start_session()
     }
 
     fn register(&self, session: u32, pid: u32, created: u64) -> u32 {
@@ -94,41 +103,30 @@ impl Manager for Windows {
     }
 
     fn end_session(&self, session: u32) -> u32 {
-        // SAFETY: a session this process started.
-        unsafe { RmEndSession(session) }.0
+        end_session(session)
     }
 }
 
 impl Kernel for Windows {
+    // The caller keeps each handle as a number and closes it with `close` (the reference's ctypes calls, one by one).
     fn open(&self, access: u32, pid: u32) -> isize {
-        // SAFETY: a plain open; the handle is closed by `close`.
-        match unsafe { OpenProcess(PROCESS_ACCESS_RIGHTS(access), false, pid) } {
-            Ok(handle) => handle.0 as isize,
-            Err(_) => 0,
-        }
+        win::open_process_raw(access, false, pid).0 as isize
     }
 
     fn wait(&self, handle: isize, millis: u32) -> u32 {
-        // SAFETY: a handle `open` gave.
-        unsafe { WaitForSingleObject(HANDLE(handle as *mut _), millis) }.0
+        win::wait(HANDLE(handle as *mut _), millis).0
     }
 
     fn created(&self, handle: isize) -> Option<u64> {
-        let mut times = [FILETIME::default(); 4];
-        let [creation, exit, kernel, user] = &mut times;
-        // SAFETY: four FILETIMEs of our own; a handle `open` gave.
-        unsafe { GetProcessTimes(HANDLE(handle as *mut _), creation, exit, kernel, user) }.ok()?;
-        Some((u64::from(times[0].dwHighDateTime) << 32) | u64::from(times[0].dwLowDateTime))
+        win::process_created(HANDLE(handle as *mut _))
     }
 
     fn terminate(&self, handle: isize, code: u32) -> bool {
-        // SAFETY: a handle `open` gave, opened with PROCESS_TERMINATE.
-        unsafe { TerminateProcess(HANDLE(handle as *mut _), code) }.is_ok()
+        win::terminate(HANDLE(handle as *mut _), code).is_ok()
     }
 
     fn close(&self, handle: isize) -> bool {
-        // SAFETY: a handle `open` gave, closed once.
-        unsafe { CloseHandle(HANDLE(handle as *mut _)) }.is_ok()
+        win::close_raw(HANDLE(handle as *mut _))
     }
 }
 
@@ -137,50 +135,40 @@ impl Kernel for Windows {
 /// that keeps no access list does not). `sid` is checked by the caller.
 pub fn private_folder(directory: &Path, sid: &str) -> bool {
     let sddl = wide(&format!("D:P(A;OICI;FA;;;{sid})"));
+    let path = wide(&directory.to_string_lossy());
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
-    // SAFETY: a NUL-terminated string of our own; the descriptor is freed with LocalFree below.
-    if unsafe {
-        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+    let (mut present, mut defaulted) = (BOOL(0), BOOL(0));
+    let mut dacl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: NUL-terminated strings of this frame; the descriptor Windows makes is owned (freed when the block ends)
+    // and holds the DACL handed on; out values of this frame.
+    unsafe {
+        if ConvertStringSecurityDescriptorToSecurityDescriptorW(
             PCWSTR(sddl.as_ptr()),
             SDDL_REVISION_1,
             &mut descriptor,
             None,
         )
-    }
-    .is_err()
-    {
-        return false;
-    }
-    let outcome = (|| {
-        let (mut present, mut defaulted) = (BOOL(0), BOOL(0));
-        let mut dacl: *mut ACL = std::ptr::null_mut();
-        // SAFETY: a descriptor Windows just made; out values of our own.
-        if unsafe { GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted) }
-            .is_err()
+        .is_err()
+        {
+            return false;
+        }
+        let _descriptor = win::Local::new(descriptor.0);
+        if GetSecurityDescriptorDacl(descriptor, &mut present, &mut dacl, &mut defaulted).is_err()
             || !present.as_bool()
         {
             return false;
         }
-        let path = wide(&directory.to_string_lossy());
-        // SAFETY: the path is NUL-terminated and outlives the call; the DACL lives in the descriptor.
-        let code = unsafe {
-            SetNamedSecurityInfoW(
-                PCWSTR(path.as_ptr()),
-                SE_FILE_OBJECT,
-                DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
-                None,
-                None,
-                Some(dacl),
-                None,
-            )
-        };
+        let code = SetNamedSecurityInfoW(
+            PCWSTR(path.as_ptr()),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+            None,
+            None,
+            Some(dacl),
+            None,
+        );
         code == WIN32_ERROR(0)
-    })();
-    // SAFETY: the descriptor ConvertStringSecurityDescriptorToSecurityDescriptorW allocated.
-    unsafe {
-        let _ = LocalFree(Some(HLOCAL(descriptor.0)));
     }
-    outcome
 }
 
 #[cfg(test)]

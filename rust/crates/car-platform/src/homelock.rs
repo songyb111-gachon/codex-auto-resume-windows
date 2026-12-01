@@ -13,16 +13,13 @@ use std::fs::File;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, HANDLE};
+use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, HANDLE};
 use windows::Win32::Storage::FileSystem::{
-    BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAGS_AND_ATTRIBUTES, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
-    FILE_SHARE_WRITE, GetFileInformationByHandle, LOCKFILE_EXCLUSIVE_LOCK,
-    LOCKFILE_FAIL_IMMEDIATELY, LockFileEx, OPEN_EXISTING, UnlockFileEx,
+    FILE_ATTRIBUTE_DIRECTORY, LOCKFILE_EXCLUSIVE_LOCK, LOCKFILE_FAIL_IMMEDIATELY, LockFileEx,
+    UnlockFileEx,
 };
 use windows::Win32::System::IO::OVERLAPPED;
-use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_ACCESS_RIGHTS};
-use windows::core::{HRESULT, PCWSTR};
+use windows::core::HRESULT;
 
 use crate::names::{INSTALL_LOCK, identity_lock_path};
 use crate::paths::wide;
@@ -34,19 +31,10 @@ const SYNCHRONIZE: u32 = 0x0010_0000;
 /// never owns it, even for an instant. A name that does not exist is no installation.
 pub fn install_in_progress() -> bool {
     let name = wide(INSTALL_LOCK);
-    // SAFETY: `name` is NUL-terminated and outlives the call.
-    match unsafe {
-        OpenMutexW(
-            SYNCHRONIZATION_ACCESS_RIGHTS(SYNCHRONIZE),
-            false,
-            PCWSTR(name.as_ptr()),
-        )
-    } {
+    match crate::win::open_mutex(SYNCHRONIZE, &name) {
+        // The handle is closed at once: the lock is only looked at.
         Ok(handle) => {
-            // SAFETY: the handle was just opened.
-            unsafe {
-                let _ = CloseHandle(handle);
-            }
+            drop(crate::win::Handle::new(handle));
             true
         }
         Err(error) => error.code() != HRESULT::from_win32(ERROR_FILE_NOT_FOUND.0),
@@ -60,28 +48,7 @@ pub fn folder_identity(path: &Path) -> Option<String> {
     if !path.is_dir() {
         return None;
     }
-    let name = crate::paths::wide_os(path.as_os_str());
-    // SAFETY: `name` is NUL-terminated and outlives the call.
-    let handle = unsafe {
-        CreateFileW(
-            PCWSTR(name.as_ptr()),
-            FILE_READ_ATTRIBUTES.0,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAGS_AND_ATTRIBUTES(FILE_FLAG_BACKUP_SEMANTICS.0),
-            None,
-        )
-    }
-    .ok()?;
-    let mut found = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: the handle is ours and the structure too.
-    let asked = unsafe { GetFileInformationByHandle(handle, &mut found) };
-    // SAFETY: the handle was just opened.
-    unsafe {
-        let _ = CloseHandle(handle);
-    }
-    asked.ok()?;
+    let found = crate::files::information(path)?;
     if found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY.0 == 0 {
         return None;
     }

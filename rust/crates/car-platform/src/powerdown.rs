@@ -17,22 +17,20 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, LUID};
+use windows::Win32::Foundation::{GetLastError, HANDLE, LUID};
 use windows::Win32::Security::{
-    AdjustTokenPrivileges, GetTokenInformation, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW,
-    SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_INFORMATION_CLASS, TOKEN_PRIVILEGES,
-    TOKEN_QUERY,
+    AdjustTokenPrivileges, LUID_AND_ATTRIBUTES, LookupPrivilegeValueW, SE_PRIVILEGE_ENABLED,
+    TOKEN_ADJUST_PRIVILEGES, TOKEN_PRIVILEGES, TOKEN_QUERY,
 };
-use windows::Win32::System::Power::{
-    GetPwrCapabilities, SYSTEM_POWER_CAPABILITIES, SetSuspendState,
-};
+use windows::Win32::System::Power::{SYSTEM_POWER_CAPABILITIES, SetSuspendState};
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::RemoteDesktop::{
     WTS_SESSION_INFOW, WTSEnumerateSessionsW, WTSFreeMemory,
 };
 use windows::Win32::System::Shutdown::{EWX_POWEROFF, ExitWindowsEx, SHUTDOWN_REASON};
 use windows::Win32::System::SystemInformation::GetTickCount;
-use windows::Win32::System::Threading::{GetCurrentProcess, GetCurrentProcessId, OpenProcessToken};
+
+use crate::win::{self, Handle};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::core::{PWSTR, w};
 
@@ -92,18 +90,8 @@ pub fn available_here(action: &str) -> (bool, Option<&'static str>) {
     available(action)
 }
 
-fn close(handle: HANDLE) {
-    // SAFETY: a handle this module opened.
-    unsafe {
-        let _ = CloseHandle(handle);
-    }
-}
-
-fn token(access: windows::Win32::Security::TOKEN_ACCESS_MASK) -> Option<HANDLE> {
-    let mut handle = HANDLE::default();
-    // SAFETY: this process's pseudo handle; a handle of our own comes back.
-    unsafe { OpenProcessToken(GetCurrentProcess(), access, &mut handle) }.ok()?;
-    (!handle.is_invalid()).then_some(handle)
+fn token(access: windows::Win32::Security::TOKEN_ACCESS_MASK) -> Option<Handle> {
+    win::token_of(win::CURRENT_PROCESS, access.0)
 }
 
 fn shutdown_luid() -> Option<LUID> {
@@ -117,27 +105,9 @@ fn shutdown_luid() -> Option<LUID> {
 pub fn holds_shutdown_privilege() -> Option<bool> {
     let luid = shutdown_luid()?;
     let handle = token(TOKEN_QUERY)?;
-    let class = TOKEN_INFORMATION_CLASS(TOKEN_PRIVILEGES_CLASS);
-    let mut needed = 0u32;
-    // SAFETY: asks the size.
-    let _ = unsafe { GetTokenInformation(handle, class, None, 0, &mut needed) };
-    if !(4..=1 << 20).contains(&needed) {
-        close(handle);
-        return None;
-    }
-    let mut buffer = vec![0u8; needed as usize];
-    // SAFETY: as long as the size asked.
-    let read = unsafe {
-        GetTokenInformation(
-            handle,
-            class,
-            Some(buffer.as_mut_ptr() as *mut _),
-            needed,
-            &mut needed,
-        )
-    };
-    close(handle);
-    read.ok()?;
+    let buffer = win::token_bytes(handle.raw(), TOKEN_PRIVILEGES_CLASS, 4..=1 << 20);
+    drop(handle);
+    let buffer = buffer?;
     let count = u32::from_le_bytes(buffer[..4].try_into().ok()?) as usize;
     let entry = std::mem::size_of::<LUID_AND_ATTRIBUTES>();
     if 4 + count * entry > buffer.len() {
@@ -155,9 +125,7 @@ pub fn holds_shutdown_privilege() -> Option<bool> {
 }
 
 fn capabilities() -> Option<SYSTEM_POWER_CAPABILITIES> {
-    let mut found = SYSTEM_POWER_CAPABILITIES::default();
-    // SAFETY: a structure of our own.
-    unsafe { GetPwrCapabilities(&mut found) }.then_some(found)
+    win::power_capabilities()
 }
 
 /// (true, None) when Windows lets this account do `action` on this PC now, else (false, why): no SeShutdownPrivilege
@@ -200,12 +168,11 @@ pub fn idle_seconds() -> Option<f64> {
         cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
         dwTime: 0,
     };
-    // SAFETY: a structure of our own with its size set.
-    if !unsafe { GetLastInputInfo(&mut last) }.as_bool() {
+    // SAFETY: a structure of this frame with its size set; then a plain query.
+    let (read, now) = unsafe { (GetLastInputInfo(&mut last).as_bool(), GetTickCount()) };
+    if !read {
         return None;
     }
-    // SAFETY: a plain query.
-    let now = unsafe { GetTickCount() };
     Some(f64::from(now.wrapping_sub(last.dwTime)) / 1000.0) // both wrap after 49.7 days
 }
 
@@ -213,26 +180,24 @@ pub fn idle_seconds() -> Option<f64> {
 /// disconnected - or None.
 pub fn other_sessions() -> Option<usize> {
     let mut own = 0u32;
-    // SAFETY: a plain query.
-    unsafe { ProcessIdToSessionId(GetCurrentProcessId(), &mut own) }.ok()?;
     let mut listing: *mut WTS_SESSION_INFOW = std::ptr::null_mut();
     let mut count = 0u32;
-    // SAFETY: out pointers of our own; the listing is freed below.
-    unsafe { WTSEnumerateSessionsW(None, 0, 1, &mut listing, &mut count) }.ok()?;
-    let mut total = 0;
-    for index in 0..count as usize {
-        // SAFETY: an index below the count the call returned.
-        let session = unsafe { &*listing.add(index) };
-        if session.SessionId != 0
-            && session.SessionId != own
-            && [WTS_ACTIVE, WTS_DISCONNECTED].contains(&session.State.0)
-        {
-            total += 1;
-        }
+    // SAFETY: out values of this frame; the listing WTSEnumerateSessionsW allocates is read only at indexes below the
+    // count it returned, and freed once with WTSFreeMemory.
+    unsafe {
+        ProcessIdToSessionId(std::process::id(), &mut own).ok()?;
+        WTSEnumerateSessionsW(None, 0, 1, &mut listing, &mut count).ok()?;
+        let total = (0..count as usize)
+            .map(|index| &*listing.add(index))
+            .filter(|session| {
+                session.SessionId != 0
+                    && session.SessionId != own
+                    && [WTS_ACTIVE, WTS_DISCONNECTED].contains(&session.State.0)
+            })
+            .count();
+        WTSFreeMemory(listing as *mut _);
+        Some(total)
     }
-    // SAFETY: allocated by WTSEnumerateSessionsW.
-    unsafe { WTSFreeMemory(listing as *mut _) };
-    Some(total)
 }
 
 /// The Windows error number the last `act` that was refused ended with, or None.
@@ -243,8 +208,7 @@ pub fn last_error() -> Option<u32> {
 }
 
 fn remember_error() {
-    // SAFETY: reads the thread's last error.
-    LAST_ERROR.store(unsafe { GetLastError() }.0, Ordering::SeqCst);
+    LAST_ERROR.store(win::last_error(), Ordering::SeqCst);
     HAS_LAST_ERROR.store(true, Ordering::SeqCst);
 }
 
@@ -260,10 +224,11 @@ fn privilege(handle: HANDLE, luid: LUID, enabled: bool) -> bool {
             },
         }],
     };
-    // SAFETY: the structure is ours.
-    let done = unsafe { AdjustTokenPrivileges(handle, false, Some(&change), 0, None, None) };
-    // SAFETY: reads the thread's last error.
-    done.is_ok() && unsafe { GetLastError() }.0 != ERROR_NOT_ALL_ASSIGNED
+    // SAFETY: the structure is this frame's; the last error is read on this thread right after.
+    unsafe {
+        AdjustTokenPrivileges(handle, false, Some(&change), 0, None, None).is_ok()
+            && GetLastError().0 != ERROR_NOT_ALL_ASSIGNED
+    }
 }
 
 /// Do `action` now: true when Windows took it. Sleep and hibernate return once this PC wakes; a shut down returns at
@@ -285,35 +250,32 @@ pub fn act(action: &str) -> bool {
         remember_error();
         return false;
     };
-    let enabled = privilege(handle, luid, true);
+    let enabled = privilege(handle.raw(), luid, true);
     let done = if !enabled {
         remember_error();
         false
-    } else if action == SHUT_DOWN {
-        // SAFETY: the one call that powers the PC off, reached only past `refused()`.
-        let done = unsafe {
-            ExitWindowsEx(
-                EWX_POWEROFF,
-                SHUTDOWN_REASON(SHTDN_REASON_MAJOR_APPLICATION | SHTDN_REASON_FLAG_PLANNED),
-            )
-        }
-        .is_ok();
-        if !done {
-            remember_error();
-        }
-        done
     } else {
-        // SAFETY: the one call that suspends the PC, reached only past `refused()`.
-        let done = unsafe { SetSuspendState(action == HIBERNATE, false, false) };
+        // SAFETY: the one call that powers the PC off or suspends it, reached only past `refused()`.
+        let done = unsafe {
+            if action == SHUT_DOWN {
+                ExitWindowsEx(
+                    EWX_POWEROFF,
+                    SHUTDOWN_REASON(SHTDN_REASON_MAJOR_APPLICATION | SHTDN_REASON_FLAG_PLANNED),
+                )
+                .is_ok()
+            } else {
+                SetSuspendState(action == HIBERNATE, false, false)
+            }
+        };
         if !done {
             remember_error();
         }
         done
     };
     if enabled {
-        privilege(handle, luid, false);
+        privilege(handle.raw(), luid, false);
     }
-    close(handle);
+    drop(handle);
     done
 }
 

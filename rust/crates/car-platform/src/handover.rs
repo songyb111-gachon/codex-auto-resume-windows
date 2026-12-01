@@ -137,13 +137,10 @@ pub fn ask(window: isize, pid: u32, text: &str) -> bool {
         },
     };
     // This process may bring a window forward - a person just chose the item - and lets the window do it itself.
-    // SAFETY: a plain permission call.
-    unsafe {
-        let _ = AllowSetForegroundWindow(pid);
-    }
     let mut answer = 0usize;
-    // SAFETY: `copy` and its buffer outlive the call.
+    // SAFETY: a plain permission call; then `copy` and its buffer outlive the send.
     let sent = unsafe {
+        let _ = AllowSetForegroundWindow(pid);
         SendMessageTimeoutW(
             HWND(window as *mut _),
             WM_COPYDATA,

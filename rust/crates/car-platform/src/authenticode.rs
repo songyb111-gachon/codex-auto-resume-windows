@@ -66,25 +66,22 @@ pub fn reason(status: i64) -> Option<&'static str> {
 
 fn common_name(state: HANDLE) -> Result<String, AdapterError> {
     let unreadable = AdapterError("signature_unreadable");
-    // SAFETY: the state WinVerifyTrust just produced, not yet closed.
-    let provider = unsafe { WTHelperProvDataFromStateData(state) };
-    if provider.is_null() {
-        return Err(unreadable);
-    }
-    // SAFETY: a provider data pointer from the call above.
-    let signer = unsafe { WTHelperGetProvSignerFromChain(provider, 0, 0, 0) };
-    if signer.is_null() {
-        return Err(unreadable);
-    }
-    // SAFETY: a signer pointer from the call above.
-    let cert = unsafe { WTHelperGetProvCertFromChain(signer, 0) };
-    // SAFETY: a CRYPT_PROVIDER_CERT or null.
-    if cert.is_null() || unsafe { (*cert).pCert.is_null() } {
-        return Err(unreadable);
-    }
     let mut name = vec![0u16; 256];
-    // SAFETY: the certificate context is alive until the state is closed; the buffer is ours.
+    // SAFETY: the state WinVerifyTrust just produced, not yet closed; each pointer is the call before's answer, read
+    // only where it is not null; the certificate context is alive until the state is closed; the buffer is ours.
     let length = unsafe {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return Err(unreadable);
+        }
+        let signer = WTHelperGetProvSignerFromChain(provider, 0, 0, 0);
+        if signer.is_null() {
+            return Err(unreadable);
+        }
+        let cert = WTHelperGetProvCertFromChain(signer, 0);
+        if cert.is_null() || (*cert).pCert.is_null() {
+            return Err(unreadable);
+        }
         CertGetNameStringW(
             (*cert).pCert,
             CERT_NAME_ATTR_TYPE,
@@ -123,17 +120,15 @@ pub fn signer(path: &std::path::Path) -> Result<String, AdapterError> {
         ..Default::default()
     };
     let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-    // SAFETY: structures of our own; the state is closed below whatever happens.
-    let status =
-        unsafe { WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _) };
-    let outcome = match reason(i64::from(status)) {
-        Some(refused) => Err(AdapterError(refused)),
-        None => common_name(data.hWVTStateData),
-    };
-    data.dwStateAction = WTD_STATEACTION_CLOSE;
-    // SAFETY: closes the state the verify call made.
+    // SAFETY: structures of our own; the state the verify call makes is closed by the second call whatever happens.
     unsafe {
+        let status = WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _);
+        let outcome = match reason(i64::from(status)) {
+            Some(refused) => Err(AdapterError(refused)),
+            None => common_name(data.hWVTStateData),
+        };
+        data.dwStateAction = WTD_STATEACTION_CLOSE;
         WinVerifyTrust(HWND::default(), &mut action, &mut data as *mut _ as *mut _);
+        outcome
     }
-    outcome
 }

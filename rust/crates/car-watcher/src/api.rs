@@ -162,10 +162,8 @@ impl LauncherWorld for SystemLauncher {
         std::env::var(name).ok()
     }
     fn take_env(&mut self, name: &str) -> Option<String> {
-        let found = std::env::var(name).ok();
-        // SAFETY of the call: the launcher's own thread reads and writes the environment before any watcher runs.
-        unsafe { std::env::remove_var(name) };
-        found
+        // `os.environ.pop(name)`: car-platform's start module removes it, so no child of this process sees it.
+        car_platform::spawn::take_from_environment(name)
     }
     fn sleep(&mut self, seconds: f64) {
         std::thread::sleep(Duration::from_secs_f64(seconds.max(0.0)));

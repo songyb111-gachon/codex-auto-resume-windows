@@ -11,7 +11,7 @@ use std::ffi::OsStr;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{CloseHandle, GetLastError, HANDLE, LPARAM};
+use windows::Win32::Foundation::{GetLastError, LPARAM};
 use windows::Win32::Globalization::{LCMAP_LOWERCASE, LCMapStringEx};
 use windows::Win32::Security::Cryptography::{BCRYPT_SHA256_ALG_HANDLE, BCryptHash};
 use windows::Win32::Storage::FileSystem::{
@@ -168,9 +168,11 @@ fn final_path(path: &str) -> Result<String, i32> {
     } else {
         path.to_string()
     });
-    // SAFETY: `name` outlives the call; the handle is closed below.
-    let handle: HANDLE = unsafe {
-        CreateFileW(
+    let mut buffer = vec![0u16; 1024];
+    // SAFETY: `name` outlives the call; the handle is owned (closed when the block ends); the buffer is this frame's
+    // and as long as the call is told; the last error is read with no call between.
+    unsafe {
+        let handle = CreateFileW(
             PCWSTR(name.as_ptr()),
             0,
             FILE_SHARE_MODE(0),
@@ -179,28 +181,20 @@ fn final_path(path: &str) -> Result<String, i32> {
             FILE_FLAGS_AND_ATTRIBUTES(FILE_FLAG_BACKUP_SEMANTICS.0),
             None,
         )
-    }
-    .map_err(|error| error.code().0 & 0xFFFF)?;
-    let mut buffer = vec![0u16; 1024];
-    let result = loop {
-        // SAFETY: the buffer is ours.
-        let length =
-            unsafe { GetFinalPathNameByHandleW(handle, &mut buffer, VOLUME_NAME_DOS) } as usize;
-        if length == 0 {
-            // SAFETY: no call between.
-            break Err(unsafe { GetLastError() }.0 as i32);
+        .map_err(|error| error.code().0 & 0xFFFF)?;
+        let _owned = crate::win::Handle::new(handle);
+        loop {
+            let length = GetFinalPathNameByHandleW(handle, &mut buffer, VOLUME_NAME_DOS) as usize;
+            if length == 0 {
+                break Err(GetLastError().0 as i32);
+            }
+            if length > buffer.len() {
+                buffer = vec![0u16; length + 1];
+                continue;
+            }
+            break Ok(String::from_utf16_lossy(&buffer[..length]));
         }
-        if length > buffer.len() {
-            buffer = vec![0u16; length + 1];
-            continue;
-        }
-        break Ok(String::from_utf16_lossy(&buffer[..length]));
-    };
-    // SAFETY: opened above.
-    unsafe {
-        let _ = CloseHandle(handle);
     }
-    result
 }
 
 /// `nt._findfirstfile(path)`: the name FindFirstFileW gives the last component (its real case, its long name), or
@@ -208,11 +202,11 @@ fn final_path(path: &str) -> Result<String, i32> {
 pub fn find_first_file(path: &str) -> Result<String, i32> {
     let name = wide(path);
     let mut data = WIN32_FIND_DATAW::default();
-    // SAFETY: `name` is NUL-terminated; `data` is a writable WIN32_FIND_DATAW; the search handle is closed below.
-    let search = unsafe { FindFirstFileW(PCWSTR(name.as_ptr()), &mut data) }
-        .map_err(|error| error.code().0 & 0xFFFF)?;
-    // SAFETY: FindFirstFileW gave `search`.
+    // SAFETY: `name` is NUL-terminated; `data` is a writable WIN32_FIND_DATAW; the search handle FindFirstFileW gives
+    // is closed at once with FindClose.
     unsafe {
+        let search = FindFirstFileW(PCWSTR(name.as_ptr()), &mut data)
+            .map_err(|error| error.code().0 & 0xFFFF)?;
         let _ = FindClose(search);
     }
     Ok(from_wide(&data.cFileName))
