@@ -1,0 +1,238 @@
+//! Seat O3: every probe's prerequisites, row family by row family (the owner's audit answer O3; audit0 wrote the
+//! table and its first rows). For each measurement: a blocked record the probe's asking branch writes is completed with
+//! a PASS (taken), then each observation it must hold is made to contradict a pass - changed, or left out - and the PASS
+//! is refused with `PASS_CONTRADICTED`, the file byte for byte as it was, while a FAIL is taken; `outcome` of the
+//! contradicted completion settles nothing, of the allowed one the pass.
+
+use super::*;
+
+const CODEX: &str = "0.155.0";
+
+fn folder(name: &str) -> PathBuf {
+    let folder =
+        std::env::temp_dir().join(format!("car-adv-o3-rows-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+fn parse(text: &str) -> Map {
+    match car_machine::compat::loads(text) {
+        Ok(Value::Object(found)) => found,
+        other => panic!("not an object: {text} ({other:?})"),
+    }
+}
+
+/// A blocked record of `measurement` observing `observed`, as `write` would leave it.
+fn blocked_record(measurement: Measurement, observed: &Map) -> Map {
+    let mut record = Map::new();
+    record.insert(Str::new("format"), text(MEASUREMENT_FORMAT));
+    record.insert(Str::new("step"), text(measurement.as_str()));
+    record.insert(Str::new("verdict"), text("blocked"));
+    record.insert(Str::new("recorded_at"), text("2026-11-27T10:00Z"));
+    record.insert(Str::new("product_version"), text("0.6.26"));
+    record.insert(Str::new("codex_version"), text(CODEX));
+    record.insert(Str::new("windows_build"), text("10.0.26100"));
+    record.insert(Str::new("observed"), Value::Object(observed.clone()));
+    record.insert(Str::new("note"), text("watch it"));
+    record
+}
+
+fn seed(here: &Path, measurement: Measurement, observed: &Map) -> PathBuf {
+    let target = path_for(measurement, Some(here));
+    let written = dumps(&blocked_record(measurement, observed))
+        .unwrap()
+        .unwrap();
+    write_text(&target, Some(&written)).unwrap();
+    target
+}
+
+fn finish(here: &Path, measurement: Measurement, verdict: Verdict) -> Result<PathBuf, Fault> {
+    let note = if verdict == Verdict::Pass {
+        "as_expected"
+    } else {
+        "not_as_expected"
+    };
+    complete(
+        measurement,
+        verdict,
+        note,
+        &text(CODEX),
+        "2026-12-01T10:00Z",
+        Some(here),
+    )
+}
+
+/// `outcome` of `observed`'s blocked record completed by a person with `verdict`.
+fn settled(measurement: Measurement, observed: &Map, verdict: &str) -> Option<(Verdict, String)> {
+    let mut record = blocked_record(measurement, observed);
+    let mut completion = Map::new();
+    completion.insert(Str::new("verdict"), text(verdict));
+    record.insert(Str::new("completion"), Value::Object(completion));
+    outcome(&Value::Object(record))
+}
+
+/// `allowed`: the observations of the probe's asking branch (a PASS is taken). `against`: each field and the JSON
+/// value that contradicts a pass, or `None` for the field left out.
+fn rows(name: &str, measurement: Measurement, allowed: &str, against: &[(&str, Option<&str>)]) {
+    let here = folder(name);
+    let allowed = parse(allowed);
+    seed(&here, measurement, &allowed);
+    let done = finish(&here, measurement, Verdict::Pass);
+    assert!(done.is_ok(), "{name}: the allowed pass is taken: {done:?}");
+    assert_eq!(
+        settled(measurement, &allowed, "pass"),
+        Some((Verdict::Pass, CODEX.to_owned())),
+        "{name}: the allowed pass settles"
+    );
+    assert!(
+        !against.is_empty(),
+        "{name}: a row has something to contradict"
+    );
+    for (field, value) in against {
+        let mut seen = allowed.clone();
+        match value {
+            Some(value) => {
+                seen.insert(Str::new(field), car_machine::compat::loads(value).unwrap());
+            }
+            None => {
+                seen.shift_remove(&Str::new(field));
+            }
+        }
+        let path = seed(&here, measurement, &seen);
+        let before = std::fs::read(&path).unwrap();
+        assert_eq!(
+            finish(&here, measurement, Verdict::Pass),
+            Err(Fault::Evidence(PASS_CONTRADICTED)),
+            "{name}: {field} = {value:?} contradicts a pass"
+        );
+        assert_eq!(
+            std::fs::read(&path).unwrap(),
+            before,
+            "{name}: {field}: nothing written"
+        );
+        assert_eq!(
+            settled(measurement, &seen, "pass"),
+            None,
+            "{name}: {field}: a contradicted pass settles nothing"
+        );
+        assert!(
+            finish(&here, measurement, Verdict::Fail).is_ok(),
+            "{name}: {field}: a FAIL is always taken"
+        );
+        assert_eq!(
+            settled(measurement, &seen, "fail"),
+            Some((Verdict::Fail, CODEX.to_owned())),
+            "{name}: {field}: a fail settles"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&here);
+}
+
+/// A measurement of [`PERSON_ONLY`]: whatever its record observed, a person's PASS is taken.
+fn person_only(name: &str, measurement: Measurement, odd: &str) {
+    assert!(PERSON_ONLY.contains(&measurement), "{name}");
+    assert!(prerequisites(measurement).is_empty(), "{name}");
+    let here = folder(name);
+    for observed in [odd, "{}", r#"{"thread_given": true}"#] {
+        seed(&here, measurement, &parse(observed));
+        let done = finish(&here, measurement, Verdict::Pass);
+        assert!(done.is_ok(), "{name}: {observed}: {done:?}");
+    }
+    let _ = std::fs::remove_dir_all(&here);
+}
+
+// ------------------------------------------------------------------------------------------------ measure.rs's own
+#[test]
+fn m3_wants_its_own_pass() {
+    rows(
+        "m3",
+        Measurement::M3,
+        r#"{"queue_add_accepted": true, "correlatable": true, "thread_given": true}"#,
+        &[
+            ("queue_add_accepted", Some("false")),
+            ("correlatable", Some("false")),
+            ("correlatable", None),
+            ("queue_add_accepted", Some("1")),
+        ],
+    );
+    // The probe's "not reached" record (a session that could not be opened) carries nothing it wants.
+    let here = folder("m3-not-reached");
+    seed(&here, Measurement::M3, &parse(r#"{"thread_given": true}"#));
+    assert_eq!(
+        finish(&here, Measurement::M3, Verdict::Pass),
+        Err(Fault::Evidence(PASS_CONTRADICTED))
+    );
+    let _ = std::fs::remove_dir_all(&here);
+}
+
+#[test]
+fn m6_is_the_persons_alone() {
+    person_only(
+        "m6",
+        Measurement::M6,
+        r#"{"approvals_declined": 0, "turn_ended_by_itself": false, "unsubscribed": false, "thread_given": true}"#,
+    );
+}
+
+// ------------------------------------------------------------------------------------------------ the wants themselves
+#[test]
+fn each_want_reads_its_field_as_the_probe_writes_it() {
+    let seen = parse(
+        r#"{"yes": true, "no": false, "none": null, "two": 2, "also_two": 2, "three": 3, "word": "reset", "float": 2.0,
+            "text_two": "2"}"#,
+    );
+    let at = |name: &str| seen.get(&Str::new(name));
+    let check = |want: Want, name: &str| holds(want, at(name), Some(&seen));
+    assert!(
+        check(Want::Is(true), "yes")
+            && !check(Want::Is(true), "no")
+            && !check(Want::Is(true), "gone")
+    );
+    assert!(!check(Want::Is(false), "none") && !check(Want::Is(true), "two"));
+    assert!(
+        check(Want::Isnt(false), "yes")
+            && check(Want::Isnt(false), "none")
+            && check(Want::Isnt(false), "gone")
+    );
+    assert!(!check(Want::Isnt(false), "no"));
+    assert!(
+        check(Want::AtLeast(2), "two")
+            && !check(Want::AtLeast(3), "two")
+            && !check(Want::AtLeast(0), "gone")
+    );
+    assert!(
+        !check(Want::AtLeast(1), "yes")
+            && !check(Want::AtLeast(1), "float")
+            && !check(Want::AtLeast(1), "text_two")
+    );
+    assert!(
+        check(Want::AtMost(2), "two")
+            && !check(Want::AtMost(2), "three")
+            && !check(Want::AtMost(9), "none")
+    );
+    assert!(check(Want::Word(&["reset"]), "word") && !check(Want::Word(&["Reset"]), "word"));
+    assert!(!check(Want::Word(&["reset"]), "none") && !check(Want::Word(&["reset"]), "gone"));
+    assert!(
+        check(Want::WordOrNull(&["reset"]), "none") && check(Want::WordOrNull(&["reset"]), "gone")
+    );
+    assert!(
+        check(Want::WordOrNull(&["reset"]), "word")
+            && !check(Want::WordOrNull(&["usable"]), "word")
+    );
+    assert!(!check(Want::WordOrNull(&["usable"]), "two"));
+    assert!(
+        check(Want::OrTrue("yes"), "no")
+            && check(Want::OrTrue("no"), "yes")
+            && !check(Want::OrTrue("no"), "no")
+    );
+    assert!(!check(Want::OrTrue("gone"), "none"));
+    assert!(check(Want::SameAs("also_two"), "two") && !check(Want::SameAs("three"), "two"));
+    assert!(!check(Want::SameAs("gone"), "two") && !check(Want::SameAs("two"), "float"));
+    assert!(check(Want::IsWhere("no", true), "none") && check(Want::IsWhere("yes", true), "yes"));
+    assert!(!check(Want::IsWhere("yes", true), "no") && !check(Want::IsWhere("yes", true), "gone"));
+    assert!(
+        check(Want::IsntWhere("yes", false), "none") && !check(Want::IsntWhere("yes", false), "no")
+    );
+    assert!(check(Want::IsntWhere("no", false), "no"));
+}

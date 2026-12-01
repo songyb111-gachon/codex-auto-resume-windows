@@ -393,46 +393,115 @@ pub fn os_class(error: &std::io::Error) -> &'static str {
     }
 }
 
-/// O3 (the owner's answer of 2026-11-28, an intended difference from v0.6.26): what the probe itself must have seen
-/// before a person's PASS can complete its blocked record - each observed field and the value it must hold. The person
-/// confirms what the probe cannot see; a PASS never overrides what it saw. A measurement not listed has no machine
-/// prerequisite yet (its probe's own sight is all the person's).
-pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, bool)] {
+/// O3 (the owner's answer of 2026-11-28, an intended difference from v0.6.26): one thing a probe's record must show
+/// before a person's PASS can complete it. The person confirms what the probe cannot see; a PASS never overrides what
+/// it saw.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Want {
+    /// The field is there and is this boolean.
+    Is(bool),
+    /// The field is not this boolean (absent or null is no contradiction: the probe could not tell).
+    Isnt(bool),
+    /// The field is a whole number at least this.
+    AtLeast(i64),
+    /// The field is a whole number at most this.
+    AtMost(i64),
+    /// The field is one of these words.
+    Word(&'static [&'static str]),
+    /// The field is null, absent or one of these words (a hand's word the probe keeps only when it is closed).
+    WordOrNull(&'static [&'static str]),
+    /// The field is true, or the named one is (either of two routes the probe takes).
+    OrTrue(&'static str),
+    /// The field is a whole number equal to the named one (a count of every conversation it sent to).
+    SameAs(&'static str),
+    /// Where the named field is true, this one is this boolean.
+    IsWhere(&'static str, bool),
+    /// Where the named field is true, this one is not this boolean (absent or null is no contradiction).
+    IsntWhere(&'static str, bool),
+}
+
+/// The measurements whose probe sees nothing a person's PASS could contradict: the step is the person's alone, and no
+/// observation of the record is the step failing (rust/GROUNDWORK.md "Seat O3" says why for each). Every other
+/// measurement has a row in [`prerequisites`].
+pub const PERSON_ONLY: [Measurement; 1] = [Measurement::M6];
+
+/// O3: what the probe itself must have seen before a person's PASS can complete its blocked record - each observed field
+/// and what it must hold. A probe that settles its own verdict (MW, M3, ...) wants everything its own PASS wants, so a
+/// blocked record of it ("run it again") is never passed by hand; a probe that asks the person wants what its asking
+/// branch wants. A measurement in [`PERSON_ONLY`] wants nothing.
+pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)] {
     use Measurement as M;
+    use Want::*;
     match measurement {
-        M::M1 => &[("loaded_listed", true), ("queue_listed", true)],
-        M::M2 => &[("goal_read", true), ("goal_set", true)],
+        M::M1 => &[("loaded_listed", Is(true)), ("queue_listed", Is(true))],
+        M::M2 => &[("goal_read", Is(true)), ("goal_set", Is(true))],
         M::M2b => &[
-            ("goal_found", true),
-            ("goal_set_active", true),
-            ("queue_add_accepted", true),
-            ("queued_turn_taken", true),
-            ("goal_active_after", true),
+            ("goal_found", Is(true)),
+            ("goal_set_active", Is(true)),
+            ("queue_add_accepted", Is(true)),
+            ("queued_turn_taken", Is(true)),
+            ("goal_active_after", Is(true)),
         ],
-        M::M5 => &[("queue_listed", true)],
-        M::M7 => &[("queue_add_accepted", true)],
-        M::Mh => &[("second_home_reached", true)],
-        M::Ma => &[("account_read", true)],
-        M::Mq | M::Mt => &[("loaded_listed", true)],
+        M::M3 => &[("queue_add_accepted", Is(true)), ("correlatable", Is(true))],
+        M::M5 => &[("queue_listed", Is(true))],
+        M::M7 => &[("queue_add_accepted", Is(true))],
+        M::Mh => &[("second_home_reached", Is(true))],
+        M::Ma => &[("account_read", Is(true))],
+        M::Mq | M::Mt => &[("loaded_listed", Is(true))],
         M::Mw => &[
-            ("wmi_started", true),
-            ("kill_on_close", true),
-            ("survived_codex_close", true),
-            ("job_kills_on_close", false),
+            ("wmi_started", Is(true)),
+            ("kill_on_close", Is(true)),
+            ("survived_codex_close", Is(true)),
+            ("job_kills_on_close", Is(false)),
         ],
         _ => &[],
     }
 }
 
-/// Whether `record`'s own observations contradict a pass of `measurement`: a prerequisite missing, or not the boolean
-/// it must be.
+/// Whether one observed value holds what `want` asks of it, among the record's `observed`.
+fn holds(want: Want, found: Option<&Value>, observed: Option<&Map>) -> bool {
+    let other = |name: &str| observed.and_then(|seen| seen.get(&Str::new(name)));
+    let whole = |value: Option<&Value>| match value {
+        Some(Value::Int(number)) => number.as_i64(),
+        _ => None,
+    };
+    let word = |value: Option<&Value>, words: &[&str]| matches!(value, Some(Value::Str(found)) if words.iter().any(|each| found.as_bytes() == each.as_bytes()));
+    match want {
+        Want::Is(wanted) => matches!(found, Some(Value::Bool(seen)) if *seen == wanted),
+        Want::Isnt(refused) => !matches!(found, Some(Value::Bool(seen)) if *seen == refused),
+        Want::AtLeast(least) => whole(found).is_some_and(|count| count >= least),
+        Want::AtMost(most) => whole(found).is_some_and(|count| count <= most),
+        Want::Word(words) => word(found, words),
+        Want::WordOrNull(words) => matches!(found, None | Some(Value::Null)) || word(found, words),
+        Want::OrTrue(name) => {
+            matches!(found, Some(Value::Bool(true)))
+                || matches!(other(name), Some(Value::Bool(true)))
+        }
+        Want::SameAs(name) => whole(found).is_some_and(|count| whole(other(name)) == Some(count)),
+        Want::IsWhere(name, wanted) => {
+            !matches!(other(name), Some(Value::Bool(true)))
+                || matches!(found, Some(Value::Bool(seen)) if *seen == wanted)
+        }
+        Want::IsntWhere(name, refused) => {
+            !matches!(other(name), Some(Value::Bool(true)))
+                || !matches!(found, Some(Value::Bool(seen)) if *seen == refused)
+        }
+    }
+}
+
+/// Whether `record`'s own observations contradict a pass of `measurement`: a prerequisite missing, or not what it must
+/// be.
 pub fn contradicts_pass(measurement: Measurement, record: &Map) -> bool {
     let observed = match record.get(&Str::new("observed")) {
         Some(Value::Object(observed)) => Some(observed),
         _ => None,
     };
-    prerequisites(measurement).iter().any(|(name, wanted)| {
-        !matches!(observed.and_then(|seen| seen.get(&Str::new(name))), Some(Value::Bool(found)) if found == wanted)
+    prerequisites(measurement).iter().any(|(name, want)| {
+        !holds(
+            *want,
+            observed.and_then(|seen| seen.get(&Str::new(name))),
+            observed,
+        )
     })
 }
 
@@ -582,6 +651,10 @@ fn measured_step(record: &Map) -> Option<Measurement> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "evidence_o3.rs"]
+mod o3_rows;
 
 #[cfg(test)]
 mod o3_tests {
