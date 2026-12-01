@@ -363,16 +363,13 @@ class DispatchNeverSelectsFromNoticesTests(EngineCase):
             if action == sqlite3.SQLITE_READ:
                 tables.append(first)
             return sqlite3.SQLITE_OK
-        attempt = self.h.engine.attempt
-
-        def watched(row):
-            self.h.store._connection.set_authorizer(authorize)
-            try:
-                return attempt(row)
-            finally:
-                self.h.store._connection.set_authorizer(None)
-        self.h.engine.attempt = watched
-        self.h.tick()
+        # Amended for the Rust core (tests/tag_amendments.json): the store's connection is watched for the whole tick,
+        # the send inside it, where the engine's own `attempt` was replaced on the instance - stricter, not looser.
+        self.h.store._connection.set_authorizer(authorize)
+        try:
+            self.h.tick()
+        finally:
+            self.h.store._connection.set_authorizer(None)
         self.assertEqual(len(self.h.backend.send_calls), 1, "the send this test watches happened")
         self.assertIn("interruptions", tables)
         self.assertNotIn("notices", tables)

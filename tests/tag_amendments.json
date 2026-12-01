@@ -266,7 +266,7 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "000000000"
+        "83139fb98"
       ],
       "sha256": "7df2910669e0ac0d2bd7f52371f3270838bad9e2cfacd02a70daa2ec955eb023",
       "keeps": "QuietHoursEngineTests' two race cases keep every assertion (schedule WAIT quiet_hours with nothing claimed; the claim given back released_before_send, attempt 1, never submitted, no queue start): the quiet hours are the engine's settings, reached as the clock moves while a tick runs - at the test backend's usage answer (after the gates) or as the test store's claim returns (before the last look) - where the engine's quiet_until was replaced on the instance"
@@ -321,6 +321,15 @@
       "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
       "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's",
       "recompute": "digest recomputed at Integration 15 after ui4 merges: car-v0627-ui3 91ae9dd0d edits this file again (make_gui.ps1 places car-bin's launcher at build/codex-auto-resume-mcp.exe), still not the tag's; sha256 here is this branch's text until then"
+    },
+    "tests/test_schema_v4.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "ec95acf425a8a76cbcda5d2b7eac7382d511f884c1ff7be4ce130d21144e652f",
+      "keeps": "DispatchNeverSelectsFromNoticesTests' whole send reads interruptions and never notices: the test store's authorizer watches the whole tick, the send inside it, where the engine's attempt was replaced on the instance - stricter, nothing dropped"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
