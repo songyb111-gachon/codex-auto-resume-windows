@@ -9792,3 +9792,137 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   written 2026-11-29 15:35 UTC by an earlier Rust-core run) is left as found: the main session decides (the real install's
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
+
+## Seat O3: every probe's prerequisites (the owner's audit answer O3, what audit0 left) (branch `car-v0627-o3`, from fixb's `12a65f21b`, 2026-12-01)
+
+A BETA seat. audit0 gave `evidence::prerequisites` rows for M1, M2, M2b, M5, M7, MH, MA, MQ, MT and MW; this seat read
+the asking branch of every other probe at v0.6.26 (`measure.py`) and in car-adv (`measure*.rs`) and gave each of the 53
+measurements a row or a place in `PERSON_ONLY` (car-adv `evidence.rs`). Commits: one per probe module (measure.rs's
+own and the wants, usage, looks, stage4, held, history, scratch, accounts), then the table as a whole, then the diff.
+
+### The rule each row follows
+* A probe that settles its own verdict (MW, M3, M4, MN, MB, MF, MHK, MWAKE, M3B, MTOK, MGAVE, MPROFILE, MAUTO) wants
+  everything its own PASS branch wants: every blocked record it writes says "run it again", so none is passed by hand.
+* A probe that asks the person ("... then set the verdict") wants what its asking branch(es) want: the branches that
+  say "run again" or fail are what a pass must not contradict. Where two asking branches differ (MP1 without a
+  template, MOPEN held by a process core does not find to be the app, MSTEER/MSTEER2 an answer that did not come, MSWAP
+  a sign-in that could not be told) the row takes both.
+* Only what the probe SAW: an observation that can mean "could not be read" (MQG's `turns_after_open` 0, MSTEER's
+  `latest_turn_unchanged`, MQP's `found_elsewhere` - the shipped PASS has 1 -, any `client_id_on_user_item`: M3B's
+  shipped PASS records `client_id_recorded` false) is no prerequisite.
+* A missing field, or one of another type, contradicts (audit0's rule) - so a probe's "not reached" record (only
+  `thread_given`) is never passed for a measurement with a row; for a `PERSON_ONLY` one it is, since the probe saw
+  nothing to contradict.
+
+### The wants (`evidence::Want`)
+`Is(bool)`; `Isnt(bool)` (absent or null is no contradiction: the probe could not tell); `AtLeast(n)`, `AtMost(n)`
+(a whole number; a bool or float is none); `Word(words)`; `WordOrNull(words)`; `OrTrue(other)` (either of two routes);
+`SameAs(other)` (a count equal to another); `IsWhere(other, b)` / `IsntWhere(other, b)` (only where `other` is true).
+
+### The table as built (beyond audit0's rows)
+| module | measurement | wants |
+|---|---|---|
+| measure.rs | M3 | queue_add_accepted, correlatable true (its own pass) |
+| usage | MP1 | server_listed true; entrypoint_kept true where template_kept |
+| usage | MU | windows_read, count_read, details_with_full_read, details_left_out true; running_windows >= 1; max_drift_seconds <= 600 (MU_TOLERANCE) |
+| usage | MN | count_read true, has_credits false, first/second_outcome no_credit or nothing_to_reset, count_unchanged true |
+| usage | MR | may_spend, limit_reached, has_credits true; first_outcome reset; count_down_by_one true; second_outcome already_redeemed; count_unchanged_on_retry true |
+| held | M4 | holders_read true, held_before false, plugin_stop_hooks_trusted >= 1, turn_status failed, hook_noted true, history_status_when_hook_ran failed |
+| held | MQO | holders_read true, held_before false, add_accepted, queued_while_not_held, taken true |
+| held | MQG | as MQO and goal_found, goal_set_active true |
+| held | MQP | conversations >= 2, held_before <= 0, accepted = queued_in_own = taken = conversations, queued_elsewhere <= 0 |
+| held | MC1 | add_accepted, taken, turn_started true |
+| held | MOPEN | holders_read true, held_before false, link_opened true, holders >= 1 |
+| held | MSTEER | history_read, turn_in_progress true, steer_calls >= 1, steer_accepted or answer_uncertain |
+| held | MSTEER2 | as MSTEER and app_refused false |
+| history | ME | history_read, turn_found true |
+| history | MS | edges_read, edge_present true |
+| history | MK | plan_read, plan_found true |
+| history | MXA | history_read true |
+| history | MO | holder session or unknown (never none or app) |
+| history | MX | compact_accepted true |
+| history | MC2 | history_read true, started_first db, rollout or same (never neither) |
+| history | M3B | turn_started, turn_in_history true |
+| history | MTOK | rollout_read true, token_events >= 2, keys_present, totals_monotone true |
+| history | MGAVE | history_read true, overloaded_after_capacity_retries >= 1, gave_up_after_capacity_retries <= 0 |
+| scratch | MB | write_accepted, read_back, removal_restores, version_conflict_refused true |
+| scratch | MF | default_differs true; resume_override_session_only or restore_read_back |
+| scratch | MHK | features_read, schema_read, plugin_hooks_listed, stop_event true |
+| scratch | MWAKE | timer_set, slept, woke_on_time true |
+| scratch | MB2 | override_in_force, nothing_written, signed_in_chatgpt, turn_completed, thread_kept_openai, listed_after true |
+| scratch | M4B | declared true |
+| scratch | MANCHOR | idle_before, request_exit_zero, window_started, reset_near_five_hours true |
+| scratch | MIMG | local_image_accepted or data_address_accepted; taken, turn_started true; queued_keeps_all not false |
+| accounts | MAL | account_read, signed_in_before, signed_out_seen, signed_in_again_seen true |
+| accounts | MALR | as MAL; busy_turn_running, busy_queued, busy_unknown false; restart_outcome restarted or restarted_signed_out |
+| accounts | MPROFILE | store_word usable or null; profile_given, app_unchanged, account_read, own_account, usage_read true; real_file_unchanged, real_still_signed_in not false |
+| accounts | MSWAP | store_word usable or null; profiles_given, swapped, looked true; signed_in_as_target, signed_in_as_first not false; swapped_back true where signed_in_as_target; first_usage_read not false where swapped_back |
+| accounts | MAUTO | engine_accepted, experimental_taken, schema_whole, features_answered true |
+
+### The empty rows (`PERSON_ONLY`) and why
+* **M6, M6B** (measure.rs, stage4): one asking branch whatever was seen; the person confirms no window, prompt or
+  console and the turn in Codex afterwards. The turn is followed only to a bound (`turn_ended_by_itself` false or no
+  `turn_status` is no failure of a headless turn), `approvals_declined` is a count (the shipped M6B PASS has 0), and
+  `unsubscribed` / `app_running_after` are not the step.
+* **MP2, MP3** (usage): the probe opens nothing (`session_opened` is always false; both shipped PASSes say so): the step
+  is the person's in the app.
+* **MIPC, MAWS, MCLOUD** (looks): read-only looks whose one note asks the person to confirm against the app or Codex's
+  documentation whatever the look found; the pipe not there at that moment, or help text that names no switch, does not
+  answer the question (the shipped MIPC PASS has frame_read false).
+
+### Tests (car-adv `src/evidence_o3.rs`, `cargo test -p car-adv --lib evidence`: 18 tests, with audit0's 4)
+* Per family (`m3_wants_its_own_pass`, `usage_rows`, `looks_are_the_persons_alone`, `m6b_is_the_persons_alone`,
+  `held_rows`, `history_rows`, `scratch_rows`, `accounts_rows`, `m6_is_the_persons_alone`): the asking branch's record
+  is completed with a PASS (taken, settles); each wanted field changed or left out: the PASS refused with
+  PASS_CONTRADICTED and the file byte-equal, `outcome` of that completion None, a FAIL taken and settling.
+* `each_want_reads_its_field_as_the_probe_writes_it` (every want on bool, null, int, float, text, absent);
+  `every_measurement_has_a_row_or_is_the_persons_alone` (a new measurement - GF5's `m2b-try` - fails it until decided);
+  `every_field_a_row_names_is_one_its_probe_writes` (the probe sources, include_str!); `every_word_a_row_wants_is_a_closed_word`;
+  `the_shipped_records_settle_as_before` (every completed record under docs/evidence still settles; no shipped PASS is
+  contradicted).
+
+### Diff (tests/rustdiff diffs_audit0 `O3Diff`, `FAMILIES`)
+68 completions: audit0's 12 M2b cases first (their entry names the case folders by index), then per family in
+`FAMILIES` (M3, M6, MU, MR, MP2, MIPC, M6B, MQP, MOPEN, MSTEER2, MO, MTOK, MIMG, MF, MALR, MSWAP) the asking branch's
+record and the contradicted one, each completed with a pass and a fail. The 12 contradicted passes and their files are
+INTENDED under the one entry `O3-m2b-prerequisites` (now 34 cases; summary widened; source still audit0's AUDIT line,
+and AUDIT-v0628.md has seat O3's line beside it); the PERSON_ONLY families, every allowed pass and every fail are EQUAL.
+Filled by the README's way (run without an entry, copy both answers): scratchpad `car-v0627-o3-fill.py` (the case
+names it found differing were exactly the contradicted passes). `run.py --build --reference v0.6.26 --reference-python
+bundled -k Intended -k diffs_audit0 -k diffs_advmeasure`: 38 tests OK (2685 s, a loaded PC); tests 32 EQUAL, 6
+INTENDED, 0 DIFFER; cases through the rails 8693 EQUAL, 88 INTENDED, 0 DIFFER, 0 STALE.
+Advanced proxy (`advproxy/ledger.py --run`, the guard checked first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7. Not run:
+test_advanced_page_failed_measurement (a GUI module that compiles the page; it reads the bridge's failed flags, never a
+completion or an outcome, which are all this seat changed). The proxy forwards no completion (evidence is THROUGH and
+the proxy runtime's complete_measurement is S7.4's): Rust's `complete` is reached by advmeasure's `ev_complete` alone.
+
+### Mutations
+scratchpad `car-v0627-o3-mutate.py`, each alone, the file put back byte for byte (tree clean after), all CAUGHT:
+core M3's row emptied (m3_wants_its_own_pass); usage MU's emptied (usage_rows); looks MIPC given a row
+(looks_are_the_persons_alone); stage4 M6B given a row (m6b_is_the_persons_alone); held MQP's emptied (held_rows);
+history MO's emptied (history_rows); scratch MIMG's emptied (scratch_rows); accounts MSWAP's emptied (accounts_rows) -
+each also by every_measurement_has_a_row_or_is_the_persons_alone; and the wants: OrTrue ignoring the other route
+(scratch_rows, held_rows), IsWhere holding whatever the other field (usage_rows, accounts_rows), SameAs reading only its
+own count (held_rows) - each also by each_want_reads_its_field_as_the_probe_writes_it.
+
+### Gates
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0 (rust/ unchanged by this seat). check_groundwork
+OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same; no profile path in
+any binary). privacy_scan clean on every file added or changed.
+
+### Re-diff
+`python -X utf8 tests/rustdiff/rediff_o3.py --reference v0.6.26` (measure.py, evidence.py and vocabulary.py changed since
+the tag, then O3Diff, MeasureEvidenceDiff and diffs_intended on the tag).
+
+### For GF5
+`m2b-try` shares M2b's row: add `M::M2b | M::M2bTry =>` (or the variant's name) in `prerequisites`; until then
+`every_measurement_has_a_row_or_is_the_persons_alone` fails on the new variant, and `every_field_a_row_names_is_one_its_probe_writes`
+holds the fields to what the probe writes.
+
+### For the beta changelog
+audit0's O3 sentence holds, widened: "A measurement completed by hand is no longer accepted as a pass when the probe
+itself saw the step fail or never reach the point it asks about (for example M2b's queued turn not taken, or MU with no
+5-hour window running); record a fail or measure again. Measurements whose step only a person can see (MP2, MP3, M6,
+M6B, MIPC, MAWS, MCLOUD) take the person's word as before."
