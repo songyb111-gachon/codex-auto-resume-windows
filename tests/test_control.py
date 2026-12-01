@@ -552,8 +552,15 @@ class BridgeTests(ControlTestCase):
         self.assertEqual(payload["error"], "argument must be JSON")
 
     def test_internal_failure_leaks_neither_traceback_nor_path(self):
-        with patch.object(control.Control, "get_status", side_effect=RuntimeError(str(self.home))):
-            code, payload = self.run_bridge("status")
+        # Amended for the Rust core (tests/tag_amendments.json): the failure inside is a stored record the store refuses,
+        # its bad value this home's path, where Control.get_status was replaced to raise with the path.
+        import sqlite3
+        from contextlib import closing
+        self.register()
+        with closing(sqlite3.connect(str(self.paths.state_dir / "state.sqlite"))) as db:
+            db.execute("UPDATE interruptions SET thread_id = ?", (str(self.home),))
+            db.commit()
+        code, payload = self.run_bridge("status")
         self.assertEqual(code, 1)
         self.assertNotIn(str(self.home), payload["error"])
         self.assertNotIn("Traceback", payload["error"])
@@ -1412,9 +1419,30 @@ class StopWatcherTests(ControlTestCase):
     def test_the_bridge_answers_with_ok_and_the_same_result(self):
         # The window and the command line have to mean the same thing by a stop, because
         # the instruction that sends people here does not say which one to use.
-        with patch.object(control.Control, "watcher_running", return_value=True):
-            direct = self.control.stop_watcher()
+        # Amended for the Rust core (tests/tag_amendments.json): a watcher that keeps holding its single-instance mutex
+        # is a thread of this test holding that mutex and the stop event, as a watcher does, which the bridge's own
+        # probe and stop see from its own process, where Control.watcher_running was replaced to say True and the stop
+        # event stood in for.
+        import threading
+        from codex_auto_resume.windows import StopEvent
+        held, release = threading.Event(), threading.Event()
+
+        def hold():
+            with Mutex(str(self.paths.state_dir), timeout=0.0), StopEvent(str(self.paths.state_dir)):
+                held.set()
+                release.wait(60)
+        self.running.stop()
+        holder = threading.Thread(target=hold)
+        holder.start()
+        try:
+            self.assertTrue(held.wait(10))
+            with patch.object(watcher, "StopEvent", StopEvent):
+                direct = self.control.stop_watcher()
             code, payload = self.run_bridge("stop-watcher")
+        finally:
+            release.set()
+            holder.join(10)
+            self.running.start()
         self.assertEqual(code, 0)
         self.assertIs(payload["ok"], True)
         self.assertEqual(payload["result"], direct)
