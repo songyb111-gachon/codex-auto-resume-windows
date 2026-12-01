@@ -10378,7 +10378,7 @@ rest of the workspace with CAR_NO_REAL_POWER=1 CAR_NO_REAL_LAUNCH=1: every binar
 programs on purpose through `start_detached` and are now refused by the guard - car-control tests/launch_detached.rs
 (2) and car-watcher api `a_refused_start_says_what_pythons_oserror_says` - both rc=0 rerun without the variable (rust.yml's
 cargo test sets none of the CAR_NO_REAL_* variables). advanced/rust: fmt, clippy, test (with both guards set), deny:
-rc=0. check_groundwork: OK (after `afcedcb6f`). check_rebuild: see the line below this section's gates (rerun after the 21:00 safe stop killed the first two). Release builds (run.py --build) of both
+rc=0. check_groundwork: OK (after `afcedcb6f`). check_rebuild (CAR_REBUILD_DIR=/d/car-target/car-v0627-guardfix/rebuild; two earlier runs in D:/car-target folders of no seat were emptied mid-build, as seat instfix found): rc=0, every standard program the same with and without the advanced tree, the advanced built twice the same, profile-path scan none. Release builds (run.py --build) of both
 workspaces; Rust core, rust_lanes.py --files test_rust_stub_machine test_rust_proxy_harness: standard 29 OK, advanced
 29 OK, nothing skipped (the built-stub tests ran). rediff_coreport2 --reference v0.6.26: diffs_coreport2 9 of 9 OK.
 rediff_coreharness --reference v0.6.26: Python lane OK, test_plug_points only the amendment list; test_checkup BoundTests
