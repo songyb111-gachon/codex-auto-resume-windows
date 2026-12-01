@@ -256,6 +256,18 @@ pub trait Edges {
     fn wording_limit(&self) -> i64;
     /// `wrapwords.PLACEHOLDERS`.
     fn wording_placeholders(&self) -> Vec<String>;
+    /// Whether this world can try the Goal channel on an engine M2b was not made on (v0.6.27 beta, #70; seat GF3): the
+    /// product's can, so goal_continuation's statement and listing warn of M2b as a part and say what the tries came to.
+    /// A world with no try (v0.6.26's, the reference diffs' stand-ins) answers false and shows exactly v0.6.26's.
+    fn goal_try(&self) -> bool {
+        false
+    }
+    /// What the Goal channel's tries came to, per engine (`goaltries.json`'s `engines[]`, read only: the watcher's
+    /// `GoalTries` writes it). Content-free: an engine's version and counts. Empty where none was ever made or the file
+    /// cannot be read.
+    fn goal_tries(&self) -> Vec<crate::engine::goaltry::Results> {
+        Vec::new()
+    }
 }
 
 /// The ids of the capabilities whose state other modules follow (`control/hookplugin.CAPABILITY`, `engine/powertasks.CAPABILITY`,

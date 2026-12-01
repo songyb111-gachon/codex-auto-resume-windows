@@ -122,9 +122,15 @@ pub fn compat_warning(view: &Value, definition: &CapabilityDef) -> Option<Arming
 /// `_rests_on(definition, parts=)`: the measurements `definition`'s statement warns of: its route's, and with `parts` those
 /// only a part rests on.
 pub fn rests_on(definition: &CapabilityDef, parts: bool) -> Vec<Measurement> {
+    rests_on_beta(definition, parts, false)
+}
+
+/// `rests_on`, where `beta` says the world can try the Goal channel (v0.6.27 beta, seat GF3): the parts a beta added
+/// (`registry::BETA_NARROWED_BY`: M2b for goal_continuation's try) are parts too. `beta` false is v0.6.26's exactly.
+pub fn rests_on_beta(definition: &CapabilityDef, parts: bool, beta: bool) -> Vec<Measurement> {
     let mut found = definition.measurements.clone();
     if parts {
-        found.extend(definition.narrowed_by.iter().copied());
+        found.extend(definition.narrowed(beta));
     }
     found
 }
@@ -138,9 +144,21 @@ pub fn warnings_for(
     parts: bool,
     checked: &Results,
 ) -> Vec<ArmingWarning> {
+    warnings_for_beta(definition, view, measured, parts, checked, false)
+}
+
+/// `warnings_for`, where `beta` says the world can try the Goal channel ([`rests_on_beta`]). Pure.
+pub fn warnings_for_beta(
+    definition: &CapabilityDef,
+    view: &Value,
+    measured: &Table,
+    parts: bool,
+    checked: &Results,
+    beta: bool,
+) -> Vec<ArmingWarning> {
     let version = engine_version(view);
     let mut found: BTreeSet<ArmingWarning> = BTreeSet::new();
-    for measurement in rests_on(definition, parts) {
+    for measurement in rests_on_beta(definition, parts, beta) {
         match autocheck::settled(measurement, version.as_deref(), measured, checked) {
             Settled::Failed => {
                 found.insert(ArmingWarning::MeasurementFailed);
@@ -725,7 +743,14 @@ impl<'a> Arming<'a> {
         };
         let table = self.table(view);
         let checked = self.checked(Some(view));
-        warnings_for(definition, view, &table, true, &checked)
+        warnings_for_beta(
+            definition,
+            view,
+            &table,
+            true,
+            &checked,
+            self.edges.goal_try(),
+        )
     }
 
     /// `check(definition, view, table=, checked=)`: how `definition` stands for the Codex in force, as a person is told it.
@@ -761,7 +786,7 @@ impl<'a> Arming<'a> {
             }
         };
         let (word, earlier) = autocheck::grade(
-            &rests_on(definition, true),
+            &rests_on_beta(definition, true, self.edges.goal_try()),
             version.as_deref(),
             table,
             checked,
@@ -2177,7 +2202,82 @@ impl<'a> Arming<'a> {
         );
         let check = self.check(definition, Some(&view), None, None);
         statement.insert("check".into(), check);
+        // v0.6.27 beta (#70): what the Goal channel's tries came to on this Codex, beside the check line. Nothing more
+        // is read for any other capability or in a world that cannot try, so their calls stay the tag's.
+        if self.tries_goal(definition) {
+            let (table, checked) = (self.table(&view), self.checked(Some(&view)));
+            if let Some(tried) = self.tried(definition, &view, &table, &checked) {
+                statement.insert("tried".into(), tried);
+            }
+        }
         Ok(Value::Object(statement))
+    }
+
+    /// Whether `definition` has a part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel try) and this
+    /// world can try it ([`Edges::goal_try`]).
+    pub fn tries_goal(&self, definition: &CapabilityDef) -> bool {
+        crate::registry::BETA_NARROWED_BY
+            .iter()
+            .any(|(id, measurement)| *id == definition.id && *measurement == Measurement::M2b)
+            && self.edges.goal_try()
+    }
+
+    /// The `tried` block of a capability whose part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel
+    /// try; GOAL-FALLBACK-DESIGN 2.4 and 4, seat GF3), as the statement and the listing show it beside `check`: `None`
+    /// (no key at all) for every other capability and in a world that cannot try (v0.6.26's: [`Edges::goal_try`]);
+    /// `null` where M2b is settled for the Codex in force (a PASS made on it, or a FAIL anywhere: no try is made) or that
+    /// Codex cannot be told; otherwise the engine M2b was not made on, what its tries came to (`worked`, `did_not`,
+    /// `unknown`, the `last` one and when, seconds since the epoch) and the window a try waits (`window_seconds`).
+    /// Content-free: an engine's version and counts, never a conversation, goal or queue id or a word.
+    pub fn tried(
+        &self,
+        definition: &CapabilityDef,
+        view: &Value,
+        table: &Table,
+        checked: &Results,
+    ) -> Option<Value> {
+        if !self.tries_goal(definition) {
+            return None;
+        }
+        let version = engine_version(view);
+        let word = crate::engine::goal::m2b_word(version.as_deref(), table, checked);
+        let (crate::engine::goal::M2bWord::Unsettled, Some(engine)) = (word, version) else {
+            return Some(Value::Null);
+        };
+        let results = self
+            .edges
+            .goal_tries()
+            .into_iter()
+            .find(|each| each.engine == engine);
+        let count = |pick: fn(&crate::engine::goaltry::Results) -> i64| {
+            int(results.as_ref().map_or(0, pick))
+        };
+        Some(record([
+            ("engine", text(&engine)),
+            ("worked", count(|each| each.worked)),
+            ("did_not", count(|each| each.did_not)),
+            ("unknown", count(|each| each.unknown)),
+            (
+                "last",
+                maybe_text(
+                    results
+                        .as_ref()
+                        .and_then(|each| each.last)
+                        .map(|came| came.as_str()),
+                ),
+            ),
+            (
+                "last_at",
+                results
+                    .as_ref()
+                    .and_then(|each| each.last_at)
+                    .map_or(Value::Null, Value::from),
+            ),
+            (
+                "window_seconds",
+                int(crate::engine::goaltry::WINDOW_SECONDS as i64),
+            ),
+        ]))
     }
 
     /// `listing()`: every capability as a surface shows it, in `registry.SHOWN_ORDER`.
@@ -2201,6 +2301,7 @@ impl<'a> Arming<'a> {
         // Read once for the whole list, which every snapshot with the page in front reads again.
         let table = self.table(&view);
         let checked = self.checked(Some(&view));
+        let beta = self.edges.goal_try();
         let mut on = 0;
         for definition in shown_in_order(self.registry) {
             let row = row_of(&rows, &definition.id);
@@ -2216,13 +2317,14 @@ impl<'a> Arming<'a> {
                 .collect();
             points.sort_unstable();
             points.dedup();
-            let measurements: Vec<&str> = definition
-                .narrowed_by
+            // v0.6.27 beta (#70): a part a beta added (M2b, goal_continuation's try) where this world can try.
+            let narrowed = definition.narrowed(beta);
+            let measurements: Vec<&str> = narrowed
                 .iter()
                 .chain(definition.measurements.iter())
                 .map(|each| each.as_str())
                 .collect();
-            shown.push(record([
+            let mut item = record([
                 ("id", text(&definition.id)),
                 (
                     "stored",
@@ -2275,7 +2377,9 @@ impl<'a> Arming<'a> {
                 ),
                 (
                     "warnings",
-                    warning_texts(&warnings_for(definition, &view, &table, true, &checked)),
+                    warning_texts(&warnings_for_beta(
+                        definition, &view, &table, true, &checked, beta,
+                    )),
                 ),
                 (
                     "confirmed_warnings",
@@ -2329,7 +2433,14 @@ impl<'a> Arming<'a> {
                 ("options", self.options_of(definition)),
                 ("rules_editor", Value::Bool(definition.rules_editor)),
                 ("samples", Value::Bool(definition.samples)),
-            ]));
+            ]);
+            // v0.6.27 beta (#70): goal_continuation's tries on this Codex, as its statement shows them.
+            if let (Some(tried), Value::Object(map)) =
+                (self.tried(definition, &view, &table, &checked), &mut item)
+            {
+                map.insert("tried".into(), tried);
+            }
+            shown.push(item);
         }
         record([
             ("generation", int(meta.generation)),
