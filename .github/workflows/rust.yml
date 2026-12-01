@@ -21,7 +21,8 @@ env:
 
 jobs:
   rust:
-    # Only in the public repository (the private one that builds the v0.6.27 pre-releases runs release.yml, not this).
+    # Only in the public repository, where every v0.6.27 release is built and published (a fork or a private copy runs none
+    # of it).
     if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     runs-on: windows-latest
     timeout-minutes: 60

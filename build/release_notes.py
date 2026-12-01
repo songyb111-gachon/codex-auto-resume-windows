@@ -82,7 +82,7 @@ def section(text: str, version: str) -> str:
 
 
 # The public repository: what the PRODUCT names (its update check, its bootstrap, its documents). The release notes alone take the
-# repository the release is made in (v0.6.27: the pre-releases are built by a private repository's own Actions), through
+# repository the release is made in (the public one for every release since the owner's 2026-12-01 decision), through
 # `--repository`, which release.yml gives from `github.repository`; without it a page's links are the public repository's, as always.
 PUBLIC_SLUG = "songyb111-gachon/codex-auto-resume-windows"
 REPO = "https://github.com/" + PUBLIC_SLUG
