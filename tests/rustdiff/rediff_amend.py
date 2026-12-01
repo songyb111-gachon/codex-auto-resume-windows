@@ -32,19 +32,18 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "test_control", "test_plug_points_2",
            "test_plug_points", "test_engine_shape", "test_compat_surfaces",
            # The owner's Rust-twins answer (2026-12-01): W-d files, their dropped checks skipped on the Rust core alone.
-           "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex"]
+           "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex",
+           "test_edition"]
 # W-d files of the GUI set: their Python lane runs through plans/proof/gui_lock.sh, printed here, not run.
 GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere"]
 # The Rust twins of the W-d files (tests/tag_amendments.json "twin"): cargo test of each, in the rust workspace.
-TWINS = [("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
+TWINS = [("car-bin", "twin_edition_from"), ("car-control", "twin_bridge_start_watcher"), ("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
          ("car-control", "twin_utf8_streams"), ("car-surface", "twin_usage_surfaces"),
          ("car-engine", "twin_continuation"), ("car-bin", "twin_start_with_codex"), ("car-codex", "twin_doctor_signer")]
 # Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
 # `start-watcher` through the bridge, and until seat guardfix's fixes CAR_NO_REAL_LAUNCH does not stop every start the
 # Rust core makes. Its Python lane runs always.
-AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere",
-                  # its doctor-and-compat test reads this PC's real ChatGPT app process (round 3)
-                  "test_compat_surfaces"]
+AFTER_GUARDFIX = ["test_control", "test_start_with_codex", "test_doctor_engine_elsewhere"]
 # What the amended injections stand in for: the engine's looks and gates, the bridge's status and stop, the class.
 STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/engine/options.py",
              "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
@@ -60,8 +59,8 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
 # or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
 LEFT = {
-    # test_compat_surfaces (run with --after-guardfix only): its doctor line reads this PC's ChatGPT app on the Rust core
-    "test_compat_surfaces.CommandLineTests.test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it",
+    # waiting for seat amend's next round (rust/GROUNDWORK.md "Seat amend" -> "Round 4", Left), run with --after-guardfix
+    "test_start_with_codex.SurfaceTests.test_the_mcp_server_starts_it_only_for_an_installation",
 }
 
 

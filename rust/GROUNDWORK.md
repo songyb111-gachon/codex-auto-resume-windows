@@ -10198,6 +10198,50 @@ checks), none failing. The two twins pass; mutations (scratchpad `twin_mutate3.p
 (announce.rs's guard dropped), the MCP role ignoring the installed home - **2 of 2 caught**. rediff_amend's LEFT is now the
 one doctor-and-compat row, run only with `--after-guardfix`.
 
+### Round 4: after seat guardfix (2026-12-02)
+
+`64bd5a823` merges car-v0627-guardfix `0b7687da9` (the one conflict, rust/GROUNDWORK.md, whose sections the two branches
+ordered differently: this branch's text kept whole, guardfix's section added whole after it, every line of theirs
+present - checked) and `859bba086` its tip `2c84ebdcf` (bridge serve starts v0.6.26's set-aside sweep again: the port gap
+of round 3, fixed in the product). Release builds of both workspaces and advserve; corefix's guard checked (12 OK); every
+run with CAR_NO_REAL_ENGINE/POWER/LAUNCH/SECRETS/NETWORK/PROCESSES and the codex.exe at a missing path.
+
+Rust core, standard lane, the six windowless files waiting for guardfix (test_edition, test_cli, test_downgrade,
+test_start_with_codex, test_compat_surfaces, test_control): 330 tests, 21 failing. **test_compat_surfaces passes whole**
+(the doctor no longer reads this PC's processes), so it leaves `AFTER_GUARDFIX` and LEFT. New: test_control StartWatcherTests
+`test_the_bridge_exposes_it` fails since guardfix (its patched Popen never reaches car-control's own start, which the
+launch guard refuses, and a refusal now fails the test).
+
+Done this round (one commit per file; the dropped checks skipped under CODEX_AR_CORE=rust alone, the Python lane keeps
+every check):
+
+| file (commit) | dropped on the Rust core | Rust twin | mutation |
+|---|---|---|---|
+| test_edition (`1ac72804a`) | EditionFromTests x4 (a Python Plug through `edition.plug`) | car-bin tests/twin_edition_from.rs: `install` in process with plugs of its own through the edition factory, guards and a private registry first (the bridge_set_aside.rs pattern): NULL notes the change, the new edition's plug is told the edition it replaced once, a damaged package refuses, a failing plug fails the install without its reason | the plug not told: caught |
+| test_control (`6222efb0e`) | StartWatcherTests `test_the_bridge_exposes_it` (W-d beside round 2's dashboard row) | car-control tests/twin_bridge_start_watcher.rs: the bridge's `start-watcher` over a scratch host that records starts (tests/twin_common now records them): ok, started true, one start of the installation's own watcher | start-watcher starting nothing: caught |
+
+Left (written so the next round can start at once):
+* **test_bridge_set_aside_sweep** `test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not`: the edit is in the
+  working tree (W-d, twin guardfix's car-bin tests/bridge_set_aside.rs, which already holds serve sweeping and status not)
+  but NOT committed: its Python-lane and Rust-core runs (GUI file) were queued behind the GUI lock (held by another seat's
+  advanced layout run from 01:29). Commit it with its entry once both runs pass; its twin's mutation (serve not starting
+  the sweep) is guardfix's own ("it FAILED while car-bin's serve left the sweep to the watcher").
+* **test_cli** (13): StartupTests x2 and UninstallSafetyTests x5 (FakeWinreg, `aumid_registration`, `unregister_aumid`,
+  `shortcut.uninstall`, `App.watcher_running` patched) - twins in car-bin in process on a private registry, as
+  twin_edition_from.rs does: install --startup registers the Run value once and pins the home; uninstall aborts on an unknown
+  or running watcher and removes no registration; the notification identity and Start-menu entry are removed only when
+  ours (the private hive's AUMID value written by the test first). `test_switching_a_conversation_off_tells_the_editions_plug...`
+  (edition plug) - a twin as twin_edition_from.rs with a recording plug. `test_logs_command_and_rotation_setup` (logging
+  handlers), `test_the_watcher_loop_reads_only_this_tests_codex_home`, `test_a_power_stop_from_a_toast...` - to classify
+  (each failed on this run; the last two may be ports, not patches). DiscoveryTests is ENV (fails on the Python lane too).
+* **test_downgrade** x2: the cancel's notice (`notifier.deliver` patched; the refused toast now fails the test) and the
+  installer's lock renamed by the test - W-d with twins in car-bin (the cancel announcing exactly one `cancelled` notice
+  of the thread; the command line under a held install lock upgrading nothing).
+* **test_start_with_codex** SurfaceTests `test_the_mcp_server_starts_it_only_for_an_installation`: W-d, twin
+  car-bin tests/twin_start_with_codex.rs (only for a home) and twin_installed_home.rs.
+* **GUI, queued behind the lock**: test_desktop_shortcut, test_add_remove, test_doctor_engine_elsewhere (its Rust-core run of
+  round 2's amendment).
+
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
 ### Step 0: corefix merged (`2e5407650`)
