@@ -9410,6 +9410,90 @@ check_rebuild.sh HEAD (e683dfb58, advanced again from nothing in one folder): rc
 **M-b (check_rebuild's mutant)**: a dangling commit off `e683dfb58` whose car-adv-bin build.rs sets `CAR_GATE2TWIN_BUILT`
 to the build's time and hook.rs prints it behind an env check: rc=1, `DIFFERENT codex-auto-resume-hook.exe`, every other
 advanced and standard program the same. Every check of the seat has run; nothing is left.
+
+## Seat audit0: the intended-difference rails and the owner's audit answers O3, O1, O4, O2, O5 (branch `car-v0627-audit0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+
+A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per step; the commits are named in
+`git log car-v0627-int15..car-v0627-audit0`.
+
+### 1. The rails (tests/rustdiff `intended.json`, `intended.py`, `diffs_intended.py`, README "Intended differences")
+From the first beta a Rust difference from v0.6.26 is allowed only as a named entry resting on the owner's word (an
+AUDIT-v0628.md line under "Intended differences the owner accepted", or a DECISIONS.md heading). `intended.held(test,
+case, reference, rust)` gives EQUAL / INTENDED / DIFFER / STALE per case; `run.py` prints the tally, each INTENDED entry
+and each STALE one, and exits 1 on any DIFFER or STALE (gate check 1: `0 DIFFER`, `0 STALE`). Routed through it so far:
+diffs_cli `CliBase.run_cli`'s exit code (case `"<argv> [<kind>] <world JSON>"`), diffs_advmeasure `Compare.held` (every
+case, named `<op>#<sha256[:12] of the case>`, and every left file, `file <case name>/<file>`), diffs_audit0's own cases.
+Every other comparison of every other family still asserts equality directly: a difference there is a plain failure
+(a DIFFER), as before.
+
+### 2.-6. The fixes
+- **O3** (car-adv `evidence.rs`): `prerequisites(measurement)` - M1 loaded_listed+queue_listed, M2 goal_read+goal_set,
+  M2b goal_found+goal_set_active+queue_add_accepted+queued_turn_taken+goal_active_after, M5 queue_listed, M7
+  queue_add_accepted, MH second_home_reached, MA account_read, MQ/MT loaded_listed, MW wmi_started+kill_on_close+
+  survived_codex_close true and job_kills_on_close false. `complete` refuses a PASS against them with the EvidenceError
+  `PASS_CONTRADICTED` before writing (the record stays byte-equal); a FAIL is always taken; `outcome` settles nothing from
+  a contradicted pass (one written by v0.6.26 too). NOT DONE: the probes of measure_usage/looks/stage4/held/history/
+  scratch/accounts (M4, M6, M6b, MQO, MSTEER, ... ~40) have no prerequisites yet - each needs its final "confirm" branch
+  read; add rows to the same table (GF5 adds `m2b-try`'s, sharing M2b's row).
+- **O1** (car-adv `compatdata.rs`): `lapsed()` (the newest valid adopted/bundled document that has expired and that no
+  fresh higher-sequence document in force supersedes) and `keep_fails()`; `table_for` lays the in-force document, then
+  keeps the lapsed one's FAILs for the exact engine. Future-dated documents keep nothing (the owner's answer names
+  expiry only; G6 also names future-dated data - for the owner if wanted). NOT DONE: the statement saying the fail comes
+  from expired data (the draft's suggestion; a words change for GF3/F seats) and test_advanced_compat_data's amendment.
+- **O4** (car-platform `powerdown::turned_off`, `available_here`, `TURNED_OFF = "no_power_action"`; car-control
+  host.rs `power_available` and power.rs `REASONS`; car-watcher afterwork.rs `ThisPowerdown::available`, watchloop.rs
+  `World::power_turned_off` (default false) + `POWER_TURNED_OFF_LINE`, app.rs `App::power_turned_off`): while
+  CAR_NO_POWER_ACTION is set the bridge's `power-action` offers no action, each with the reason `no_power_action`
+  (arming is refused as for any unavailable action), the watcher's check before a countdown says unavailable, and the
+  watcher logs one line at its start. `available` itself (the reference's twin) is unchanged.
+  LEFT, the C# part: gui/SettingsPower.cs `PowerUnavailableLine` does not know `no_power_action` yet (it falls to the
+  privilege or sleep sentence). Wanted: in the Then-list loop treat it as `no_privilege` is treated (one line for all
+  three) with the new key `power.unavailable.no_power_action`, English "Nothing is offered: CAR_NO_POWER_ACTION is set
+  for this program, so it never puts this PC to sleep or shuts it down." - then the GUI set, one module at a time.
+  Seam for gate check 2: every test runner sets the variable, so a Rust-core run of the standard suite now sees the
+  start line in auto-resume.log and `power-action` answering "not available" from the real host (the harness's acts
+  world is untouched).
+- **O2** (car-bin `setup.rs` `watcher_running_code`): 0 running, 1 the mutex was free (nothing runs), 2 cannot tell.
+  Files portfixc also touches: none (O2 is car-bin; O4 touched car-watcher app.rs - one method, `power_turned_off`, after
+  `edition_badge` - and watchloop.rs/afterwork.rs, outside portfixc's api.rs/app.rs edits otherwise). NOT DONE: a
+  legacy_bootstraps case (a stopped watcher plus a failed pick: no watcher started) - for the installer seat.
+- **O5**: entry only (diffs_audit0 `O5Diff`: the reference's text stream on the locale code page without UTF-8 mode,
+  as the installed CLI ran, against car-bin's UTF-8).
+
+### For the beta changelog
+- O3: A measurement completed by hand is no longer accepted as a pass when the probe itself saw the step fail (for
+  example M2b's queued turn not taken); record a fail or measure again.
+- O1: Advanced compatibility data that has expired keeps its "does not work" verdicts until newer data replaces them;
+  only its "works" verdicts lapse.
+- O4: When CAR_NO_POWER_ACTION is set, the watcher says so in its log at start and the Dashboard shows the power action
+  as not available.
+- O2: `plugin_setup watcher-running` now ends with 1 when no watcher runs (2 only when it cannot tell), so an update
+  that fails no longer starts a watcher you had stopped.
+- O5: The command line writes UTF-8 when its output goes to a file or a pipe (it used the console code page).
+
+### For seats F1-F22 / GF
+Add an entry as README "Intended differences" says: the fix with a Rust test that fails before it; the AUDIT-v0628 line
+appended under "Intended differences the owner accepted"; a case routed through `intended.held` (route the family's
+comparison helper if it is not yet, giving each case a stable name); run it once without an entry and copy both answers
+from the DIFFER message into the entry. `run.py -k Intended` checks the file (needs the plans folder: `CODEX_AR_PLANS`).
+New catalog keys from this seat for the translation seat: none in the core catalogs (the watcher's line is a log line,
+English only); the C# key above when the C# part lands.
+
+### audit0: diffs, mutations and gates (2026-12-01)
+- O1 entry: 662695a5a. `run.py -k diffs_audit0 -k diffs_intended`: tests 4 EQUAL, 4 INTENDED, 0 DIFFER; cases 19 EQUAL,
+  13 INTENDED, 0 DIFFER, 0 STALE. The wider check (diffs_audit0, diffs_intended, diffs_advmeasure*, CompatDataDiff,
+  SetupDiff, diffs_watcher_loop, diffs_bridge_acting): 8659 cases EQUAL, 33 INTENDED, only O1's case DIFFER before
+  its entry.
+- Mutations (scratchpad `car-v0627-audit0-mutate.py`, each alone, restored, tree clean), all caught: R1 O5's entry
+  removed (O5Diff DIFFER); R2 O4's allowed result changed (O4Diff DIFFER); R3 a stale entry on O1's equal fresh case
+  (STALE); R4 O2's entry with no source (IntendedShape fails); O3 `contradicts_pass` always false (o3_tests); O1
+  `keep_fails` keeps nothing (o1_tests); O4 `available_here` ignores the variable (power_guard); O4 no start line
+  (watcher_api); O2 not running answers 2 (table). O5 changes no code: R1 is its mutation.
+- Gates: rust and advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0 (after two test-module
+  fixes: IndexMap `shift_remove`, `format_args!`), cargo test --locked --no-fail-fast rc=0, cargo deny rc=0;
+  check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same;
+  no profile path in any binary).
+
 ## Seat gate2ci: gate check 2 on CI, and the tag tests the workflow and build text keep unedited (branch `car-v0627-gate2ci`, 2026-11-29)
 
 Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (owner 2026-11-29).
@@ -9709,6 +9793,139 @@ the tag, then test_rust_stub_machine on the Python lane and the 22 files this se
   notification buttons go nowhere until a Repair or reinstall registers it again).
 * test_rust_release (advanced lane) and test_gui_layout need parts of their own, or a re-deal from CI's seconds.
 
+## Seat O3: every probe's prerequisites (the owner's audit answer O3, what audit0 left) (branch `car-v0627-o3`, from fixb's `12a65f21b`, 2026-12-01)
+
+A BETA seat. audit0 gave `evidence::prerequisites` rows for M1, M2, M2b, M5, M7, MH, MA, MQ, MT and MW; this seat read
+the asking branch of every other probe at v0.6.26 (`measure.py`) and in car-adv (`measure*.rs`) and gave each of the 53
+measurements a row or a place in `PERSON_ONLY` (car-adv `evidence.rs`). Commits: one per probe module (measure.rs's
+own and the wants, usage, looks, stage4, held, history, scratch, accounts), then the table as a whole, then the diff.
+
+### The rule each row follows
+* A probe that settles its own verdict (MW, M3, M4, MN, MB, MF, MHK, MWAKE, M3B, MTOK, MGAVE, MPROFILE, MAUTO) wants
+  everything its own PASS branch wants: every blocked record it writes says "run it again", so none is passed by hand.
+* A probe that asks the person ("... then set the verdict") wants what its asking branch(es) want: the branches that
+  say "run again" or fail are what a pass must not contradict. Where two asking branches differ (MP1 without a
+  template, MOPEN held by a process core does not find to be the app, MSTEER/MSTEER2 an answer that did not come, MSWAP
+  a sign-in that could not be told) the row takes both.
+* Only what the probe SAW: an observation that can mean "could not be read" (MQG's `turns_after_open` 0, MSTEER's
+  `latest_turn_unchanged`, MQP's `found_elsewhere` - the shipped PASS has 1 -, any `client_id_on_user_item`: M3B's
+  shipped PASS records `client_id_recorded` false) is no prerequisite.
+* A missing field, or one of another type, contradicts (audit0's rule) - so a probe's "not reached" record (only
+  `thread_given`) is never passed for a measurement with a row; for a `PERSON_ONLY` one it is, since the probe saw
+  nothing to contradict.
+
+### The wants (`evidence::Want`)
+`Is(bool)`; `Isnt(bool)` (absent or null is no contradiction: the probe could not tell); `AtLeast(n)`, `AtMost(n)`
+(a whole number; a bool or float is none); `Word(words)`; `WordOrNull(words)`; `OrTrue(other)` (either of two routes);
+`SameAs(other)` (a count equal to another); `IsWhere(other, b)` / `IsntWhere(other, b)` (only where `other` is true).
+
+### The table as built (beyond audit0's rows)
+| module | measurement | wants |
+|---|---|---|
+| measure.rs | M3 | queue_add_accepted, correlatable true (its own pass) |
+| usage | MP1 | server_listed true; entrypoint_kept true where template_kept |
+| usage | MU | windows_read, count_read, details_with_full_read, details_left_out true; running_windows >= 1; max_drift_seconds <= 600 (MU_TOLERANCE) |
+| usage | MN | count_read true, has_credits false, first/second_outcome no_credit or nothing_to_reset, count_unchanged true |
+| usage | MR | may_spend, limit_reached, has_credits true; first_outcome reset; count_down_by_one true; second_outcome already_redeemed; count_unchanged_on_retry true |
+| held | M4 | holders_read true, held_before false, plugin_stop_hooks_trusted >= 1, turn_status failed, hook_noted true, history_status_when_hook_ran failed |
+| held | MQO | holders_read true, held_before false, add_accepted, queued_while_not_held, taken true |
+| held | MQG | as MQO and goal_found, goal_set_active true |
+| held | MQP | conversations >= 2, held_before <= 0, accepted = queued_in_own = taken = conversations, queued_elsewhere <= 0 |
+| held | MC1 | add_accepted, taken, turn_started true |
+| held | MOPEN | holders_read true, held_before false, link_opened true, holders >= 1 |
+| held | MSTEER | history_read, turn_in_progress true, steer_calls >= 1, steer_accepted or answer_uncertain |
+| held | MSTEER2 | as MSTEER and app_refused false |
+| history | ME | history_read, turn_found true |
+| history | MS | edges_read, edge_present true |
+| history | MK | plan_read, plan_found true |
+| history | MXA | history_read true |
+| history | MO | holder session or unknown (never none or app) |
+| history | MX | compact_accepted true |
+| history | MC2 | history_read true, started_first db, rollout or same (never neither) |
+| history | M3B | turn_started, turn_in_history true |
+| history | MTOK | rollout_read true, token_events >= 2, keys_present, totals_monotone true |
+| history | MGAVE | history_read true, overloaded_after_capacity_retries >= 1, gave_up_after_capacity_retries <= 0 |
+| scratch | MB | write_accepted, read_back, removal_restores, version_conflict_refused true |
+| scratch | MF | default_differs true; resume_override_session_only or restore_read_back |
+| scratch | MHK | features_read, schema_read, plugin_hooks_listed, stop_event true |
+| scratch | MWAKE | timer_set, slept, woke_on_time true |
+| scratch | MB2 | override_in_force, nothing_written, signed_in_chatgpt, turn_completed, thread_kept_openai, listed_after true |
+| scratch | M4B | declared true |
+| scratch | MANCHOR | idle_before, request_exit_zero, window_started, reset_near_five_hours true |
+| scratch | MIMG | local_image_accepted or data_address_accepted; taken, turn_started true; queued_keeps_all not false |
+| accounts | MAL | account_read, signed_in_before, signed_out_seen, signed_in_again_seen true |
+| accounts | MALR | as MAL; busy_turn_running, busy_queued, busy_unknown false; restart_outcome restarted or restarted_signed_out |
+| accounts | MPROFILE | store_word usable or null; profile_given, app_unchanged, account_read, own_account, usage_read true; real_file_unchanged, real_still_signed_in not false |
+| accounts | MSWAP | store_word usable or null; profiles_given, swapped, looked true; signed_in_as_target, signed_in_as_first not false; swapped_back true where signed_in_as_target; first_usage_read not false where swapped_back |
+| accounts | MAUTO | engine_accepted, experimental_taken, schema_whole, features_answered true |
+
+### The empty rows (`PERSON_ONLY`) and why
+* **M6, M6B** (measure.rs, stage4): one asking branch whatever was seen; the person confirms no window, prompt or
+  console and the turn in Codex afterwards. The turn is followed only to a bound (`turn_ended_by_itself` false or no
+  `turn_status` is no failure of a headless turn), `approvals_declined` is a count (the shipped M6B PASS has 0), and
+  `unsubscribed` / `app_running_after` are not the step.
+* **MP2, MP3** (usage): the probe opens nothing (`session_opened` is always false; both shipped PASSes say so): the step
+  is the person's in the app.
+* **MIPC, MAWS, MCLOUD** (looks): read-only looks whose one note asks the person to confirm against the app or Codex's
+  documentation whatever the look found; the pipe not there at that moment, or help text that names no switch, does not
+  answer the question (the shipped MIPC PASS has frame_read false).
+
+### Tests (car-adv `src/evidence_o3.rs`, `cargo test -p car-adv --lib evidence`: 18 tests, with audit0's 4)
+* Per family (`m3_wants_its_own_pass`, `usage_rows`, `looks_are_the_persons_alone`, `m6b_is_the_persons_alone`,
+  `held_rows`, `history_rows`, `scratch_rows`, `accounts_rows`, `m6_is_the_persons_alone`): the asking branch's record
+  is completed with a PASS (taken, settles); each wanted field changed or left out: the PASS refused with
+  PASS_CONTRADICTED and the file byte-equal, `outcome` of that completion None, a FAIL taken and settling.
+* `each_want_reads_its_field_as_the_probe_writes_it` (every want on bool, null, int, float, text, absent);
+  `every_measurement_has_a_row_or_is_the_persons_alone` (a new measurement - GF5's `m2b-try` - fails it until decided);
+  `every_field_a_row_names_is_one_its_probe_writes` (the probe sources, include_str!); `every_word_a_row_wants_is_a_closed_word`;
+  `the_shipped_records_settle_as_before` (every completed record under docs/evidence still settles; no shipped PASS is
+  contradicted).
+
+### Diff (tests/rustdiff diffs_audit0 `O3Diff`, `FAMILIES`)
+68 completions: audit0's 12 M2b cases first (their entry names the case folders by index), then per family in
+`FAMILIES` (M3, M6, MU, MR, MP2, MIPC, M6B, MQP, MOPEN, MSTEER2, MO, MTOK, MIMG, MF, MALR, MSWAP) the asking branch's
+record and the contradicted one, each completed with a pass and a fail. The 12 contradicted passes and their files are
+INTENDED under the one entry `O3-m2b-prerequisites` (now 34 cases; summary widened; source still audit0's AUDIT line,
+and AUDIT-v0628.md has seat O3's line beside it); the PERSON_ONLY families, every allowed pass and every fail are EQUAL.
+Filled by the README's way (run without an entry, copy both answers): scratchpad `car-v0627-o3-fill.py` (the case
+names it found differing were exactly the contradicted passes). `run.py --build --reference v0.6.26 --reference-python
+bundled -k Intended -k diffs_audit0 -k diffs_advmeasure`: 38 tests OK (2685 s, a loaded PC); tests 32 EQUAL, 6
+INTENDED, 0 DIFFER; cases through the rails 8693 EQUAL, 88 INTENDED, 0 DIFFER, 0 STALE.
+Advanced proxy (`advproxy/ledger.py --run`, the guard checked first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7. Not run:
+test_advanced_page_failed_measurement (a GUI module that compiles the page; it reads the bridge's failed flags, never a
+completion or an outcome, which are all this seat changed). The proxy forwards no completion (evidence is THROUGH and
+the proxy runtime's complete_measurement is S7.4's): Rust's `complete` is reached by advmeasure's `ev_complete` alone.
+
+### Mutations
+scratchpad `car-v0627-o3-mutate.py`, each alone, the file put back byte for byte (tree clean after), all CAUGHT:
+core M3's row emptied (m3_wants_its_own_pass); usage MU's emptied (usage_rows); looks MIPC given a row
+(looks_are_the_persons_alone); stage4 M6B given a row (m6b_is_the_persons_alone); held MQP's emptied (held_rows);
+history MO's emptied (history_rows); scratch MIMG's emptied (scratch_rows); accounts MSWAP's emptied (accounts_rows) -
+each also by every_measurement_has_a_row_or_is_the_persons_alone; and the wants: OrTrue ignoring the other route
+(scratch_rows, held_rows), IsWhere holding whatever the other field (usage_rows, accounts_rows), SameAs reading only its
+own count (held_rows) - each also by each_want_reads_its_field_as_the_probe_writes_it.
+
+### Gates
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0 (rust/ unchanged by this seat). check_groundwork
+OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same; no profile path in
+any binary). privacy_scan clean on every file added or changed.
+
+### Re-diff
+`python -X utf8 tests/rustdiff/rediff_o3.py --reference v0.6.26` (measure.py, evidence.py and vocabulary.py changed since
+the tag, then O3Diff, MeasureEvidenceDiff and diffs_intended on the tag).
+
+### For GF5
+`m2b-try` shares M2b's row: add `M::M2b | M::M2bTry =>` (or the variant's name) in `prerequisites`; until then
+`every_measurement_has_a_row_or_is_the_persons_alone` fails on the new variant, and `every_field_a_row_names_is_one_its_probe_writes`
+holds the fields to what the probe writes.
+
+### For the beta changelog
+audit0's O3 sentence holds, widened: "A measurement completed by hand is no longer accepted as a pass when the probe
+itself saw the step fail or never reach the point it asks about (for example M2b's queued turn not taken, or MU with no
+5-hour window running); record a fail or measure again. Measurements whose step only a person can see (MP2, MP3, M6,
+M6B, MIPC, MAWS, MCLOUD) take the person's word as before."
 ## Seat GF1: the core seam for #70's Goal try, verify and fall back - P23 (branch `car-v0627-gf1`, from `car-v0627-int15` `710599294`, 2026-12-01)
 
 A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF1, with the owner's
@@ -10062,3 +10279,109 @@ privacy_scan.py on every file the seat added or wrote   clean
 check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
                       built twice the same; profile-path scan: none
 ```
+
+## Seat GF5: #70's m2b-try probe and the live checklist (branch `car-v0627-gf5`, from `car-v0627-o3` `20784fdf3` + `car-v0627-gf2` `de361207b`, 2026-12-01)
+
+A BETA seat (GOAL-FALLBACK-DESIGN.md section 7 row GF5; 5.3's live check). Step 0 merged car-v0627-gf2 at `de361207b`
+(`--no-ff`, both sides of GROUNDWORK and intended.json kept). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf5.py
+--reference v0.6.26`. The live checklist: `outputs/plans/v0627-m2btry-live-checklist.md` (outside the repo, for the
+main session to hand to the measurement session).
+
+### The probe as built
+
+* **`vocabulary.rs`**: the beta's `Measurement` - the tag's 53 members in the tag's order, then `M2bTry` (`m2b-try`);
+  `Measurement::BETA`, `WORDS`; and `ENUMS` / `parse_member` shadowing `vocabulary_gen`'s (an item defined in the module
+  wins over the glob import), so every reader of `crate::vocabulary` - parse, the bridge's `measure` / `measure-verdict`,
+  evidence, O3's table-wide tests - sees the beta's list. `vocabulary_gen.rs` stays the tag's (`gen_advpolicy.py
+  --check`).
+* **`measure.rs` `m2b_try`**: needs the session factory's `shared()` opener (the live `LiveFactory` has one; none: "no
+  session was provided", not reached). Reads the goal (`thread/goal/get`; none: blocked `goal_found` false) and its
+  identity (F21's `goal_identity`, never written), then builds the product's `GoalContinuation` over a `GoalWorld` of its
+  own: the channel's session through `shared(M2bTry)` (`TryChannel`, a `codex::session::Channel` over a
+  `MeasureSession`), the goals database read as the product reads it with a **paused** goal standing in for a
+  usage-limited one (the person cannot make Codex pause a goal for a limit), M2b `Unsettled`, `held` Some(true), the
+  clock and the engine in force as the probe last set them, and a `GoalTries` over a `MemoryFile` - **never**
+  `GoalTries::real`. P5 (`sender`) on a usage-limit record of a fresh interruption id: no channel (goal not paused) is
+  blocked `tried` false, nothing set or queued. The channel's send (v0.6.26's set + read back + add, the entry written
+  first); not accepted: blocked with `send_outcome` (`not_started`/`unknown`). Then core's watch: every `m2b_poll` the
+  item looked for in `thread/queue/list`; gone = taken (P14 `turn_started`); while there, P23 `verify` with core's `now`
+  (`goaltry::decide`, 150 s). NOT_CONFIRMED: core's take-back over the probe's session - `thread/queue/delete`
+  (`queuedSubmissionId`) at most 5, `m2b_try_delete_gap` (10 s) apart, an adapter error as a refusal; one that says
+  deleted, then `m2b_try_settle` (300 s, core's delivery window), then the item must be gone. Confirmed: P14 the
+  release (`withdrawn_unconfirmed` + `channel_not_taken` -> `waiting`), then ONE ordinary continuation (a plain queued
+  turn, no goal) followed M2b's 60 s. Not confirmed (or undecided): P14 `submission_unknown`, nothing more sent.
+* **Observed** (booleans and counts only - the record's closed words stay the tag's: a first version wrote `worked` /
+  `not_taken` and evidence refused them as not closed): `goal_found`, `goal_was_active`, `tried`, `goal_set_active`,
+  `queue_add_accepted`, `queued_turn_taken`, `taken_seconds`, `taken_back`, `window_passed`, `goal_changed`,
+  `engine_changed`, `deletes`, `withdrawal_confirmed`, `ordinary_sent`, `ordinary_taken`, `came_worked`,
+  `came_did_not`, `came_unknown` (none: void), `goal_active_after` (F21: the same goal id before and after). Verdict
+  always blocked.
+* **`evidence.rs`**: `M::M2b | M::M2bTry` share one prerequisites row (O3): a PASS needs the try's turn taken with the
+  same goal active after it. A try is never M2b's record and `measured_gen.rs` gets no m2b-try row.
+* **`codex/protocol.rs`**: `MEASUREMENT_METHODS` gains m2b-try's row (M2b's four and `thread/queue/delete`, already in
+  core's `PROTOCOL_METHODS`, so `ADVANCED_METHODS` is unchanged and no capability's allowed calls widen - no
+  `CAPABILITY_METHODS` row names it). Side effect: `evidence::closed` counts measured methods, so the method name
+  `thread/queue/delete` is now a closed word an observation may hold.
+* **`Timing`**: `m2b_try_delete_gap` 10.0, `m2b_try_settle` 300.0. A hand `engine_in_force` (tests only; the live
+  `SystemLive` gives none, so the run's engine is the record's version throughout).
+
+### Outcomes and tests (`measure::gf5_m2b_try_tests`, a scratch fake Codex: goal + goals_1.sqlite + queue + scripted deletes)
+
+| outcome | test |
+|---|---|
+| taken | taken_in_time_worked_and_nothing_is_taken_back (5 s, worked, no delete, one add, set before add, record content-free, O3 PASS taken) |
+| not taken | not_taken_is_taken_back_at_150_seconds_then_the_ordinary_continuation_goes_once (delete at exactly +150 s, did_not, ordinary after >= 300 s, two adds, O3 PASS refused / FAIL taken) |
+| withdrawn | withdrawn_on_a_later_delete_once_one_says_deleted (false, adapter error, true: 3 deletes 10 s apart, did_not, ordinary sent) |
+| withdrawal refused | a_withdrawal_refused_five_times_ends_unknown_and_sends_nothing_more (5 deletes, unknown, one add only) |
+| goal replaced | a_goal_replaced_while_queued_is_taken_back_at_once_and_counts_nothing (goal_changed, void, goal_active_after false, neither goal id in the record) |
+| engine changed | the_engine_changed_while_queued_is_taken_back_and_counts_for_neither (engine_changed, void) |
+| no try | no_goal_or_a_goal_not_paused_makes_no_try |
+| listing | m2b_try_is_a_measurement_of_its_own_beside_the_tags (the tag's members first, m2b-try last, ENUMS, parse_member, the methods, the shared row) |
+
+O3's `every_measurement_has_a_row_or_is_the_persons_alone` and `every_field_a_row_names_is_one_its_probe_writes` pass
+with m2b-try on M2b's row. `cargo test -p car-adv --lib -- measure evidence vocabulary protocol`: 31 passed.
+
+### Mutations (scratchpad `car-v0627-gf5-mutate.py`, each alone, the file put back byte for byte; all CAUGHT)
+
+taken: the item gone never seen (6 tests); not taken: P23 never asked (5); withdrawn: the first delete taken as
+deleted (withdrawn, refused); withdrawal refused: the ordinary continuation sent without a confirmed take-back
+(refused); goal replaced: the goal's id not read (replaced); engine changed: the engine not handed to P23 (engine);
+O3: m2b-try without M2b's row (every_measurement_has_a_row..., the listing test, no_goal...).
+
+### Diffs
+
+The reference has no m2b-try: nothing of the probe itself is diffed. Where the beta's member shows, two intended
+entries (tests/rustdiff/intended.json, source DECISIONS.md "Goal continuation on unmeasured engines"):
+`GF5-m2b-try-listed` (VocabularyDiff `vocab.enums`: Measurement 53 -> 54, `m2b-try` last) and `GF5-m2b-try-methods`
+(InuseDiff.test_protocol `pr.tables`: the `m2b-try` row, and `measured` gains `thread/queue/delete`). To route the
+second, `tests/rustdiff/advcodex.py` `compare` goes through `intended.held_where_named` (advdiff's way, seat fixb);
+equal cases pass as before. Filled by the README's way (scratchpad `car-v0627-gf5-fill.py`: exactly those two cases
+differed). AUDIT-v0628.md has one GF5 line.
+`run.py --reference v0.6.26 --reference-python bundled -k test_protocol -k VocabularyDiff -k diffs_advmeasure -k O3Diff
+-k diffs_intended -k ntended`: Ran 38 tests in 801 s, OK; intended differences: tests 33 EQUAL, 5 INTENDED, 0 DIFFER;
+cases through the rails 11570 EQUAL, 87 INTENDED, 0 DIFFER, 0 STALE (M2b's probe and every completion the tag's, with
+F21/F22/O3's entries as before).
+Advanced proxy (`advproxy/ledger.py --run`, the guard first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7.
+
+### Gates
+
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0. check_groundwork OK (17 standard, 3
+advanced crates); check_rebuild rc=0 (every program the same, no profile path in any binary). privacy_scan clean on
+every file added or changed.
+
+### For the integration
+
+* Files touched beyond the probe: `vocabulary.rs` (the beta enum; GF3/GF4 seats reading `Measurement::ALL` now see 54
+  members), `evidence.rs` (one match arm), `codex/protocol.rs` (one row), `tests/rustdiff/advcodex.py` (`compare`
+  through the intended rails, advdiff's way) and two intended entries.
+* The main session's at the beta (dev's product has no m2b-try yet, so `plan.py` would refuse now): car-measure's
+  `bridge.ps1` (`m2b-try` in `$script:CarIds`, a Rust boot for the beta) and car-advanced-compat's `catalog.json` (an
+  `m2b-try` id: its `plan.py` refuses while the catalog and the product's `Measurement` differ).
+* The record lands only from a source tree (`evidence::default_directory`); the checklist says how.
+
+### For the beta changelog
+
+"Advanced: a measurement of its own, m2b-try, lets the Goal try be checked on a Codex version M2b was not made on; it
+never counts as M2b."

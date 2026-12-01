@@ -292,6 +292,13 @@ def grow(steps, home, slept):
                 connection.commit()
             finally:
                 connection.close()
+        for sql in step.get("goals_sql") or ():
+            connection = sqlite3.connect(Path(home) / "goals_1.sqlite")
+            try:
+                connection.execute(sql[0], sql[1:])
+                connection.commit()
+            finally:
+                connection.close()
         for thread, lines in (step.get("append") or {}).items():
             with (Path(home) / "sessions" / ("rollout-" + thread + ".jsonl")).open("ab") as stream:
                 for line in lines:
@@ -448,7 +455,8 @@ def _line(line) -> bytes:
 def build_home(root: Path, spec: dict) -> Path:
     """A Codex home on disk from a case's declarative `home` (codexdiff.Home's tables and rollouts): `threads`, `turns`,
     `items`, `users` (a person's messages with a client id), `edges`, `state_sql` / `history_sql` (raw statements),
-    `append` (rollout lines per thread: events, or {"$hex": raw}), `files` (relative path: hex) and `remove`."""
+    `append` (rollout lines per thread: events, or {"$hex": raw}), `files` (relative path: hex), `goals_sql` (statements on
+    goals_1.sqlite) and `remove`."""
     from rustdiff import codexdiff
     home = codexdiff.Home(root)
 
@@ -486,6 +494,15 @@ def build_home(root: Path, spec: dict) -> Path:
         target.write_bytes(bytes.fromhex(raw))
     for sql in spec.get("after_sql") or ():
         home.state(*rooted(sql))
+    for sql in spec.get("goals_sql") or ():
+        # Codex's goals database (codex/goals): the goal's id the audit's F21 compares (seat fixb).
+        import sqlite3
+        connection = sqlite3.connect(root / "goals_1.sqlite")
+        try:
+            connection.execute(sql[0], sql[1:])
+            connection.commit()
+        finally:
+            connection.close()
     for name in spec.get("remove") or ():
         (root / name).unlink()
     return root

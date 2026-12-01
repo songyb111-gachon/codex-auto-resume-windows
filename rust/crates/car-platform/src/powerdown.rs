@@ -73,6 +73,25 @@ pub fn refuses() -> bool {
     refused()
 }
 
+/// The reason [`available_here`] gives while [`NO_POWER_ACTION`] is set (O4).
+pub const TURNED_OFF: &str = "no_power_action";
+
+/// O4 (the owner's answer of 2026-11-28, an intended difference from v0.6.26, which had no such switch): whether
+/// [`NO_POWER_ACTION`] is set in this process's environment, so `act` never acts.
+pub fn turned_off() -> bool {
+    std::env::var_os(NO_POWER_ACTION).is_some()
+}
+
+/// What the product offers (the bridge's `power-action`, the watcher's check before it counts down): [`available`],
+/// except that while [`NO_POWER_ACTION`] is set no action is available, with [`TURNED_OFF`] as the reason - the product
+/// never offers or arms an action it will not take.
+pub fn available_here(action: &str) -> (bool, Option<&'static str>) {
+    if turned_off() && [SLEEP, HIBERNATE, SHUT_DOWN].contains(&action) {
+        return (false, Some(TURNED_OFF));
+    }
+    available(action)
+}
+
 fn close(handle: HANDLE) {
     // SAFETY: a handle this module opened.
     unsafe {

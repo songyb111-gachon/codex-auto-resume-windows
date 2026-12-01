@@ -29,6 +29,7 @@ differences").
 from __future__ import annotations
 
 from collections import Counter
+import hashlib
 import json
 from pathlib import Path
 
@@ -111,6 +112,40 @@ def held(test, case: str, reference, rust, message: str = "", entries=None) -> s
             found, test.id(), case, why, (" (%s)" % message) if message else "",
             json.dumps(_json(reference))[:1500], json.dumps(_json(rust))[:1500]))
     return found
+
+
+_LOADED: list | None = None
+
+
+def case_digest(label: str, case) -> str:
+    """A stable name for a case of a family whose cases are lists or objects (advdiff's, advreport's; seat fixb): its
+    label and the first 12 hex digits of the sha256 of its JSON, every absolute path in it as `<path>` (a scratch home
+    or the tag's tree is in another place on each run)."""
+    def scrub(value):
+        if isinstance(value, str):
+            return "<path>" if len(value) > 2 and value[1:3] in (":\\", ":/") else value
+        if isinstance(value, (list, tuple)):
+            return [scrub(each) for each in value]
+        if isinstance(value, dict):
+            return {key: scrub(each) for key, each in value.items()}
+        return value
+    text = json.dumps(scrub(case), sort_keys=True, ensure_ascii=True, default=repr)
+    return "%s#%s" % (label, hashlib.sha256(text.encode("ascii")).hexdigest()[:12])
+
+
+def held_where_named(test, label: str, case, reference, rust, equal: bool, message: str = "") -> str:
+    """For a family that compares in its own way (`equal`, seat fixb): an equal case no entry names passes as it always
+    did; any other goes through `held` under `case_digest(label, case)` - a difference no entry names is a DIFFER, as
+    the family's plain failure was, and a named case is judged as every entry is."""
+    global _LOADED
+    if _LOADED is None:
+        _LOADED = load()
+    name = case_digest(label, case)
+    family, method = test_name(test)
+    if equal and entry_for(family, method, name, _LOADED) is None:
+        TALLY["EQUAL"] += 1
+        return "EQUAL"
+    return held(test, name, reference, rust, message)
 
 
 def stale(ran: set, entries=None) -> list[str]:

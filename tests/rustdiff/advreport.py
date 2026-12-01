@@ -179,13 +179,14 @@ class ReportDiff(unittest.TestCase):
 
     def same(self, label: str, cases: list, expected: list, actual: list) -> None:
         self.assertEqual(len(actual), len(expected), label)
+        from rustdiff import intended
         for index, (want, got) in enumerate(zip(expected, actual)):
             want, got = untag(want), untag(got)
-            if diffs.encode(want) != diffs.encode(got):
-                self.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, advdiff.first_difference(want, got),
-                    json.dumps(cases[index], ensure_ascii=False)[:300],
-                    json.dumps(want, ensure_ascii=False)[:600], json.dumps(got, ensure_ascii=False)[:600]))
+            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            intended.held_where_named(
+                self, label, cases[index], want, got, diffs.encode(want) == diffs.encode(got),
+                "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(want, got),
+                                                         json.dumps(cases[index], ensure_ascii=False)[:300]))
 
     def family(self, script: str, *, label: str, expect_cases: int = 1, chunk: int = 400, compare=None,
                readonly: bool = False) -> dict:

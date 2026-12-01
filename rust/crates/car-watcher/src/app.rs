@@ -526,6 +526,9 @@ impl World for App {
     fn edition_badge(&self) -> Option<String> {
         (!self.plug.is_null()).then(|| self.plug.badge().to_owned())
     }
+    fn power_turned_off(&self) -> bool {
+        car_platform::powerdown::turned_off()
+    }
     fn open_store(&mut self) -> Res<(Rc<Store>, Option<i64>)> {
         let mut options = car_store::Options::new(Arc::new(Probe));
         options.migrate = true;

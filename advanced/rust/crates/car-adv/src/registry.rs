@@ -297,8 +297,33 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
         add("a resident answers at P8 and P22 alone: it sends nothing to Codex");
     }
     let requires: BTreeSet<&String> = definition.requires.iter().collect();
-    if requires.len() != definition.requires.len() || definition.requires.contains(&definition.id) {
+    // The audit's F8 (seat fixb): each required id has an id's shape too (the reference checked only that it was text).
+    if requires.len() != definition.requires.len()
+        || definition.requires.contains(&definition.id)
+        || !definition.requires.iter().all(|other| id_shape(other))
+    {
         add("requires");
+    }
+    // F8: a wording key named twice (the reference did not check `wordings`; a key the state keeps nothing for cannot be
+    // named here: `WordingKey` is closed).
+    if definition
+        .wordings
+        .iter()
+        .enumerate()
+        .any(|(at, key)| definition.wordings[..at].contains(key))
+    {
+        add("wordings");
+    }
+    // F8: `sends` that disagrees with the points - "sends nothing" where a point other than P3 leads to a send, or an
+    // action (which sends nothing to Codex) said to send. `steer_send` (P8 alone, sends) and `usage_pause` (P3 and P8,
+    // sends nothing) agree.
+    let a_point_sends = points
+        .iter()
+        .any(|point| *point != Point::Gates && crate::runtime::sending(*point).is_some());
+    if (definition.sends == Some(false) && a_point_sends)
+        || (definition.sends == Some(true) && action)
+    {
+        add("sends");
     }
     found
 }
