@@ -374,6 +374,12 @@ pub fn app_paired(
     (pairing, app.logged)
 }
 
+/// `codex.pairing.app_running_now()`: whether any process of the Codex app's package runs now; None where the process
+/// list could not be read. This PC's real app is left out where the real-engine guard is on (car-codex `Platform`).
+pub fn app_running_now() -> Option<bool> {
+    car_codex::pairing::app_running_now(&car_codex::system::Platform::new())
+}
+
 fn refusal(class: &str, message: impl Into<String>) -> Refusal {
     Refusal {
         class: class.to_owned(),

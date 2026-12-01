@@ -222,5 +222,21 @@ class PairingDiff(OutsideBase):
                          "health check     : problem - ChatGPT app : running, but its Codex server could not be matched")
 
 
+
+class AppRunningNowDiff(OutsideBase):
+    """(b) `app_running_now()`: a doctor whose engine is not found - with the app closed it waits for the app (no
+    failure), with the app's main running it fails on the engine and stops there."""
+
+    def test_no_engine_with_the_app_closed_and_running(self):
+        for running in (False, True):
+            with self.subTest(running=running):
+                if running:
+                    self.open_app()
+                theirs, mine = self.both("doctor", named=False)
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                self.assertEqual(mine["log"], theirs["log"])
+                self.assertEqual(theirs["out"][0].startswith("codex.exe        : FAIL ("), running, theirs["out"])
+
+
 if __name__ == "__main__":
     unittest.main()

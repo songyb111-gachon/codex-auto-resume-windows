@@ -391,6 +391,9 @@ impl Outside for SystemOutside {
             app_look: pairing.app_look.unwrap_or("None").to_owned(),
         }
     }
+    fn app_running_now(&self) -> Option<bool> {
+        car_watcher::cliengine::app_running_now()
+    }
     fn backend_logged(&self) -> Vec<String> {
         std::mem::take(
             &mut *LOGGED
