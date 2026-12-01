@@ -523,6 +523,69 @@ fn the_window_the_words_name_is_the_try_s() {
     assert_eq!(WINDOW_SECONDS, 150.0);
 }
 
+fn diagnostics(shared: &Shared) -> Map {
+    shared.enter(car_adv::surfaces::diagnostics)
+}
+
+#[test]
+fn diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made() {
+    let base = home("diagnostics");
+    let trying = world(Some(ENGINE), true);
+    let shared = runtime(&base, &trying, m2_here());
+    assert_eq!(diagnostics(&shared).get("goal_tries"), None, "never tried");
+    *lock(&trying.tries) = vec![
+        Results {
+            engine: OTHER.into(),
+            worked: 0,
+            did_not: 0,
+            unknown: 1,
+            last: Some(Came::Unknown),
+            last_at: Some(T0 - 7200.0),
+        },
+        Results {
+            engine: ENGINE.into(),
+            worked: 1,
+            did_not: 4,
+            unknown: 0,
+            last: Some(Came::Worked),
+            last_at: Some(T0 - 30.25),
+        },
+    ];
+    let engine = |name: &str, counts: [i64; 3], last: &str, at: f64| {
+        object(&[
+            ("engine", Value::from(name)),
+            ("worked", Value::from(counts[0])),
+            ("did_not", Value::from(counts[1])),
+            ("unknown", Value::from(counts[2])),
+            ("last", Value::from(last)),
+            ("last_at", Value::Float(at)),
+        ])
+    };
+    let want = object(&[
+        ("window_seconds", Value::from(150_i64)),
+        (
+            "engines",
+            Value::Array(vec![
+                engine(OTHER, [0, 0, 1], "unknown", T0 - 7200.0),
+                engine(ENGINE, [1, 4, 0], "worked", T0 - 30.25),
+            ]),
+        ),
+    ]);
+    let shown = diagnostics(&shared);
+    assert_eq!(shown.get("goal_tries"), Some(&want));
+    // Whatever the Codex in force: Diagnostics is the record, not the statement's line.
+    let _ = std::fs::remove_dir_all(&base);
+    let other = home("diagnostics-cannot");
+    let cannot = world(Some(ENGINE), false);
+    *lock(&cannot.tries) = lock(&trying.tries).clone();
+    assert_eq!(
+        diagnostics(&runtime(&other, &cannot, m2_here())).get("goal_tries"),
+        None,
+        "a world that cannot try says nothing of tries"
+    );
+    let _ = std::fs::remove_dir_all(&other);
+}
+
 #[test]
 fn the_product_reads_goaltries_json_without_writing_and_keeps_only_the_results() {
     use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};

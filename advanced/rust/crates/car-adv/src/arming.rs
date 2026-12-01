@@ -2213,6 +2213,41 @@ impl<'a> Arming<'a> {
         Ok(Value::Object(statement))
     }
 
+    /// Diagnostics' `goal_tries` (v0.6.27 beta, #70; GOAL-FALLBACK-DESIGN 4, seat GF3): what the Goal channel's tries
+    /// came to on each engine M2b was not made on, as `goaltries.json` keeps them - `{"window_seconds", "engines": [{"engine",
+    /// "worked", "did_not", "unknown", "last", "last_at"}]}`, oldest engine first. `None` in a world that cannot try and
+    /// where no try was ever made, so the export says nothing it did not before. Content-free: no conversation, goal or
+    /// queue id, no word, no path.
+    pub fn goal_tries_view(&self) -> Option<Value> {
+        if !self.edges.goal_try() {
+            return None;
+        }
+        let results = self.edges.goal_tries();
+        if results.is_empty() {
+            return None;
+        }
+        let engines: Vec<Value> = results
+            .iter()
+            .map(|each| {
+                record([
+                    ("engine", text(&each.engine)),
+                    ("worked", int(each.worked)),
+                    ("did_not", int(each.did_not)),
+                    ("unknown", int(each.unknown)),
+                    ("last", maybe_text(each.last.map(|came| came.as_str()))),
+                    ("last_at", each.last_at.map_or(Value::Null, Value::from)),
+                ])
+            })
+            .collect();
+        Some(record([
+            (
+                "window_seconds",
+                int(crate::engine::goaltry::WINDOW_SECONDS as i64),
+            ),
+            ("engines", Value::Array(engines)),
+        ]))
+    }
+
     /// Whether `definition` has a part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel try) and this
     /// world can try it ([`Edges::goal_try`]).
     pub fn tries_goal(&self, definition: &CapabilityDef) -> bool {
