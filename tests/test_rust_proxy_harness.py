@@ -129,6 +129,51 @@ class RealWorldTests(unittest.TestCase):
         self.assertGuarded(lanes.ENVIRONMENT)
 
 
+class EditionStubTests(unittest.TestCase):
+    """Each lane's stub hands the plug its edition's codex-auto-resume.exe hands car-bin: the standard workspace's
+    car-core-stub the NULL plug, the advanced workspace's example of the same body car-adv's (seat coreharness)."""
+    STANDARD = ROOT / "rust" / "target" / "release" / "car-core-stub.exe"
+    ADVANCED = ROOT / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
+
+    def test_the_advanced_lane_starts_the_advanced_stub(self):
+        shim = _by_path("rust_proxy_harness_shim_edition", "shim.py")
+        for edition, expected in (("advanced", self.ADVANCED), ("standard", self.STANDARD), ("", self.STANDARD)):
+            with self.subTest(edition=edition), \
+                    mock.patch.dict("os.environ", {"CODEX_AR_EDITION": edition, "CODEX_AR_CORE_EXE": "",
+                                                   "CARGO_TARGET_DIR": ""}):
+                self.assertEqual(shim.executable(), expected)
+
+    def test_the_stub_answers_for_this_repository(self):
+        shim = _by_path("rust_proxy_harness_shim_root", "shim.py")
+        self.assertEqual(shim.stub_environment(["status"], {})["CODEX_AR_PROJECT_ROOT"], str(ROOT))
+        self.assertEqual(shim.stub_environment(["status"], {"CODEX_AR_PROJECT_ROOT": "D:\\elsewhere"})
+                         ["CODEX_AR_PROJECT_ROOT"], "D:\\elsewhere")
+
+    def test_each_stub_says_its_edition(self):
+        """Where both are built (the Rust lanes; the Python lanes have no cargo build): `bridge status` of a scratch home
+        says the edition each stub's plug is."""
+        import json
+        import subprocess
+        import tempfile
+        missing = [str(path) for path in (self.STANDARD, self.ADVANCED) if not path.is_file()]
+        if missing:
+            self.skipTest("not built: %s" % ", ".join(missing))
+        shim = _by_path("rust_proxy_harness_shim_run", "shim.py")
+        with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as home:
+            for stub, edition in ((self.STANDARD, "standard"), (self.ADVANCED, "advanced")):
+                with self.subTest(edition=edition):
+                    environment = shim.stub_environment(["--home", home, "status"], {
+                        name: value for name, value in __import__("os").environ.items()
+                        if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE")})
+                    environment.update(CAR_NO_REAL_ENGINE="1", CODEX_AUTO_RESUME_CODEX_EXE=str(
+                        Path(home) / "no-codex" / "codex.exe"))
+                    done = subprocess.run([str(stub), "bridge", "--home", home, "status"], capture_output=True,
+                                          env=environment, stdin=subprocess.DEVNULL, timeout=120,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    self.assertEqual(done.returncode, 0, done.stderr[-400:])
+                    self.assertEqual(json.loads(done.stdout)["status"]["edition"], edition)
+
+
 class PlugObjectTests(unittest.TestCase):
     def test_a_guard_enters_once(self):
         proxy = _proxy()

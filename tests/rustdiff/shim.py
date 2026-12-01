@@ -93,10 +93,15 @@ def wanted() -> bool:
 
 
 def executable() -> Path:
-    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build."""
+    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
+    advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
+    the advanced edition's plug (seat coreharness: advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:
         return Path(named)
+    if os.environ.get("CODEX_AR_EDITION") == "advanced":
+        return CRATE.parents[2] / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
     target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else CRATE.parents[1] / "target"
     return target / "release" / "car-core-stub.exe"
 
@@ -149,6 +154,10 @@ def stub_environment(arguments, environ=None) -> dict:
     # or program of ours started where the core reaches them - the test's patches of powerdown, the Dashboard's opener
     # and subprocess are Python's, which the stub cannot see.
     environment.update(REAL_WORLD)
+    # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
+    # where target/ is a junction (a seat's build on D:), the program's own folder is not under the repository.
+    if not environment.get("CODEX_AR_PROJECT_ROOT"):
+        environment["CODEX_AR_PROJECT_ROOT"] = str(CRATE.parents[2])
     if not environment.get("CODEX_HOME"):
         environment["CODEX_HOME"] = str(folder / "codex")
     named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)

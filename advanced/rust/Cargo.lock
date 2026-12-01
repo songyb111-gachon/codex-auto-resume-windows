@@ -34,7 +34,11 @@ version = "0.0.0"
 dependencies = [
  "car-adv",
  "car-bin",
+ "car-config",
+ "car-control",
+ "car-machine",
  "car-platform",
+ "car-policy",
 ]
 
 [[package]]
