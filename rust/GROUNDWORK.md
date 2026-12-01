@@ -10062,3 +10062,176 @@ privacy_scan.py on every file the seat added or wrote   clean
 check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
                       built twice the same; profile-path scan: none
 ```
+
+## Seat GF3: #70's Goal try as a person sees it - the statement, the listing, Diagnostics, 22 catalogs and the page (branch `car-v0627-gf3`, from `car-v0627-gf2` `35864ec8e`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF3, with the
+owner's answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every
+time, 150 s, revision 2 kept and the capability stays on with the changed card shown, no separate switch). GF2's
+finished tip (ce4934bef) and its newest (de361207b: the release clears a take-back's client id) are merged here. Re-diff:
+`python -X utf8 tests/rustdiff/rediff_gf3.py --reference v0.6.26`.
+
+### What a person sees now
+
+* **The listing's points**: goal_continuation still lists the tag's [gates, sender, unloaded] - `verify` is GF2's
+  `BETA_POINTS` only (asked, not listed): a point word tells a person nothing the statement does not, and listing it
+  would differ every listing for nothing.
+* **The registry's beta entry** (`registry.rs`, beside GF2's `BETA_POINTS`): `BETA_NARROWED_BY` = [(goal_continuation,
+  M2b)] and `BETA_CODES` = goal_continuation's (tried, worked, did_not, unknown, taken_back). `CapabilityDef::narrowed(beta)`
+  adds the part only where the world can try; `code` / `owns_code` (and the binding's `has_code`, `state/ask.rs`) read the
+  beta's codes. The definition's own `narrowed_by` and `codes` stay the tag's, so `registry.definitions`, `problems()`
+  and every registry diff are v0.6.26's.
+* **The seam** (`seam::Edges`): `goal_try()` (default false) and `goal_tries()` (default none). The product's
+  `SystemEdges` answers true and reads `goaltries.json`'s `engines[]` READ ONLY (`RealFile::read` + `Tries::read`: a
+  surface never expires or rewrites the watcher's file; missing, oversized or damaged reads as none). Every stand-in world
+  (advprobe, advserve, advturns, advtrace, advportfix, GF2's goaltry_world) keeps the default, so v0.6.26's worlds - and
+  every reference diff - make the tag's calls and show the tag's answers.
+* **arming.rs**: `rests_on_beta` / `warnings_for_beta` (the tag's `rests_on` / `warnings_for` are them with beta false).
+  Where the world can try, goal_continuation's statement and listing warn `unmeasured` where M2b is unsettled and
+  `measurement_failed` where it failed (existing ids and words - a v0.6.26 reader parses the stored confirmations); the
+  check grade counts M2b; the listing's `measurements` is ["m2b", "m2"]; `standing` still reads the route's measurements
+  only (parts=false), so nothing trips and a capability turned on before the beta stays on (owner's Q4; test
+  `turned_on_before_the_beta_it_stays_on...`). `Arming::tried` - the statement's and the listing item's `tried` beside
+  `check`: no key for any other capability or a world that cannot try; `null` where M2b is settled (PASS here, FAIL
+  anywhere) or Codex cannot be told; else `{engine, worked, did_not, unknown, last, last_at, window_seconds: 150}` for
+  the engine in force (another engine's results never shown there). `Arming::goal_tries_view` - Diagnostics'
+  `goal_tries` (`surfaces::diagnostics`, beside `auto_check`): `{window_seconds, engines: [...]}` every engine the file
+  keeps, only where one try was ever made. Content-free: an engine's version and numbers.
+* **The catalogs** (all 22, each language in its own words, key order kept, `build/l10n/advanced/*.basis.json` record
+  the English; `build/l10n.py --advanced check` clean): `statement.goal_continuation.does` (last sentence: the try, the
+  150 s window, the take-back and the ordinary continuation once confirmed) and `.risks` (where M2b passed / failed; the
+  goal stays active after a take-back - pause it in Codex; an unconfirmed take-back sends nothing again, unknown, the
+  feature turns itself off; a try that did not work is only counted and the next interruption tries again, each time the
+  ordinary continuation about seven to eight minutes later; results on this computer only, never sent, never a
+  measurement). The page's tried line: `page.tried.none`, `.counts`, `.last.worked`, `.last.did_not`, `.last.unknown`.
+  The number 150 is written in the texts (the statement's fields are not filled); `goaltry_surfaces` holds every
+  language's two fields to `WINDOW_SECONDS`.
+* **AdvancedPage.cs** `TriedLine`: under the check line in the capability's card and in the turn-on question; "not tried
+  yet" or the counts, then the last try with when (`When`, this PC's clock). Nothing where the statement has no `tried`.
+
+### Tests and results
+
+```
+cargo test -p car-adv --lib beta_tests                       2 ok (registry: the part only where the world can try; the codes)
+cargo test -p car-adv --test goaltry_surfaces                11 ok (a world that cannot try is v0.6.26; unmeasured -> unmeasured +
+                tried none; the counts are the engine in force's; settled / failed / elsewhere / unknown; no other capability
+                changes; on before the beta stays on, on now confirms the part; Diagnostics only where a try was made; the
+                product reads goaltries.json without writing, damaged/oversized = none; every language's tried words,
+                placeholders, advanced-words and the 150 in does/risks)
+run.py --build -k diffs_advpolicy -k diffs_advsurface -k diffs_advplug -k diffs_advturns -k diffs_advstore -k diffs_advmake -k ntended
+                (before the entries) 37 tests: 34 EQUAL, 3 DIFFER = the new GoalTried family's beta cases only
+run.py -k GoalTried -k ntended (after)  OK; 13 cases INTENDED, 0 DIFFER, 0 STALE; every "same" line of the family equal
+build/l10n.py --advanced check          every catalog complete and current
+make_gui.ps1 (standard, advanced)       both build (into the scratchpad)
+GUI set (one module at a time through gui_lock.sh): the 32 tests/ modules that read advanced/gui (standard lane) and 41
+                advanced/tests modules (advanced lane; test_advanced_shots* left out: pictures are the main session's):
+                all OK except, under the PC's load, test_gui_first_frame (2 budgets), test_gui_late_words_reopened (2),
+                test_gui_mirrored_window (MirrorAuditTests setUpClass timed out). Alone under quiet.sh: first_frame 11 OK,
+                late_words 8 OK; mirrored_window's audit timed out again (rc 124) - it renders the STANDARD window in each
+                right-to-left language, whose build has no advanced source; its MirrorSourceTests (which scan
+                AdvancedPage.cs's fills) 9 OK and MirrorKeyTests 4 OK alone. CI judges the audit.
+advanced lane, tag tests on the catalogs (test_advanced_registry, _korean_words, _second_round_words, _words_late,
+                _failed_measurement_words, _usage_word_split, _goal): 130 run, 2 FAIL - the two key-set tests named under
+                "For GF4" (they pin v0.6.26's PAGE_KEYS; any new catalog key fails them)
+tests/wiregolden.py (check)             rc 0: no golden changed - the goldens are the standard edition's bridge and MCP,
+                which this seat does not touch; nothing regenerated
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0 (after faa1defe0); clippy rc=0; test rc=0 except car-adv-bin hook_launcher
+                a_child_that_ended_while_its_own_child_held_the_pipe... once under load (a pipe timing; 10 OK alone; not
+                touched); cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR=D:\g3r)   rc=0; profile-path scan: none (a first try under a longer D: folder failed
+                writing one object file; the rerun passed)
+privacy_scan.py on every file the seat added or wrote   clean
+```
+
+### Mutations (scratchpad `car-v0627-gf3-mutate.py`: each alone in a tracked file, its tests run, restored)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | the beta's part never read (narrowed = narrowed_by) | goaltry_surfaces: unmeasured..., settled..., turned_on_before... |
+| 2 | the statement's warnings read the part in a world that cannot try | a_world_that_cannot_try_shows_exactly_v0626, turned_on_before... |
+| 3 | the beta's codes not journalled | registry beta_tests: goal_continuation_journals... |
+| 4 | tried shown where M2b passed here | a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell |
+| 5 | the counts of whichever engine comes first | the_counts_are_the_engine_in_force_s_alone |
+| 6 | the window said as 60 seconds | the_counts..., an_unmeasured..., a_settled... |
+| 7 | tried on every capability | no_other_capability_gains_a_word_or_a_part |
+| 8 | the listing names the tag's measurements only | an_unmeasured_engine_warns_of_m2b... |
+| 9 | Diagnostics carry the tries where the world cannot try | diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made |
+| 10 | the product's surface expires and rewrites goaltries.json (GoalTries::results) | the_product_reads_goaltries_json_without_writing... |
+| 11 | ko's tried line loses {engine} | every_language_says_the_tried_line... |
+| 12 | de's statement forgets the 150 | every_language_says_the_tried_line... |
+
+(A first version of mutation 2 changed the tag's `rests_on`, which Arming no longer calls; it survived and was replaced
+by the mutation of what Arming does call.)
+
+### Intended differences (intended.json, each citing DECISIONS "Goal continuation on unmeasured engines")
+
+* `GF3-statement-tried` (diffs_advsurface_goaltried `GoalTriedDiff.test_the_statement`, 6 cases: never tried, tried,
+  passed elsewhere, passed here, failed, engine unknown) - `tried`, warning ids and `check`.
+* `GF3-listing-m2b` (`test_the_listing`, the same 6) - `tried`, warnings, `check`, `measurements`.
+* `GF3-diagnostics-goal-tries` (`test_diagnostics`, 1) - `goal_tries`.
+* AUDIT-v0628.md: one line under "Intended differences the owner accepted" (2026-12-01, GF3).
+* No `added_words` strip (auditleft's rail) is needed for the advanced catalogs: every family that reads them (advpolicy
+  words and arming, advusage, advcourier, advsurface through advserve) reads the TAG's catalogs on both sides; the new
+  words are held by goaltry_surfaces instead.
+
+### Wire goldens
+
+Unchanged and not regenerated: `tests/wiregolden.py` checks clean (the goldens are the standard edition's bridge and MCP
+answers; the advanced statement, listing and Diagnostics are not in them).
+
+### For GF4 (diffs and ledger)
+
+* The statement / listing / Diagnostics differences have their family (`diffs_advsurface_goaltried`, three entries
+  GF3-*). GF4's goal corpus (`diffs_advturns_goaltry.py`) is the try itself; it does not need to repeat these.
+* A world that can try in a diff: advserve reads `CAR_ADVSERVE_GOAL_TRIES` (a goaltries.json document) - AskEdges then
+  answers `goal_try` true and `goal_tries` from it. GF4's advturns world can do the same for `Edges` (its TraceEdges
+  keeps the default today).
+* The proxy: the tag's advanced test files that read goal_continuation's statement or listing see no change through
+  advserve (no variable there). On the PRODUCT host (CODEX_AR_CORE=rust with car-adv-host / car-adv-bin, SystemEdges)
+  goal_continuation's listing and statement differ as above: a ledger line is needed only where a proxied file reads
+  them through the product host.
+* TAG TESTS THAT PIN THE CATALOG'S KEYS (fail on every lane, Python and Rust, from this seat's new keys - and from
+  auditleft's `warning.measurement_failed.expired` the same way): `advanced/tests/test_advanced_registry.py`
+  `ShippedCatalogTests.test_every_language_has_exactly_the_english_keys_and_none_is_empty` and
+  `.test_the_page_s_words_are_every_page_key_every_name_and_the_three_states` (they compare the catalogs with v0.6.26's
+  `statement.PAGE_KEYS` / `WARNING_KEYS`). Each needs an AMENDED entry by the owner's word (tests/tag_amendments.json):
+  the set compared gains the beta's keys (the five `page.tried.*`, and auditleft's one), every other assertion kept.
+  Not edited here (no tag test is edited without the owner).
+
+### For GF5 (the M2b-try probe)
+
+* The probe's result is never the tries file (O3); the surfaces read `goaltries.json` only. A probe run on a scratch
+  home with `GoalTries::real(scratch paths)` shows its tries in that home's statement and Diagnostics, nowhere else.
+* For the live check (5.3 L1-L3): the card's tried line and Diagnostics' `goal_tries` are where `did_not` going 1 -> 2
+  is read; the statement's `tried.engine` names the engine the line is for.
+
+### For the integration
+
+* Files: `registry.rs` (BETA_NARROWED_BY, BETA_CODES, narrowed, owns_code - beside GF2's BETA_POINTS), `state/ask.rs`
+  (has_code), `seam.rs` (two default methods), `product/edges.rs` (SystemEdges), `arming.rs` (rests_on_beta,
+  warnings_for_beta, tried, tries_goal, goal_tries_view; statement and listing), `surfaces.rs` (diagnostics),
+  `examples/advserve/proxied.rs` (the variable), the 22 catalogs + bases, `AdvancedPage.cs`, `tests/goaltry_surfaces.rs`,
+  `tests/rustdiff/diffs_advsurface_goaltried.py`, `rediff_gf3.py`, `intended.json`.
+* auditleft also edits `Arming::statement` (O1's expired-fail words), `seam::Edges` (`lapsed_fails`) and all 22 catalogs
+  (one key): both are additive - keep both methods, both statement additions (theirs rewrites a warning's text, mine
+  inserts `tried`), and both keys in every catalog and basis.
+* NOT wired (outside this seat's files): core's timeline reason `reason.channel_not_taken` (car-words `beta.rs`, English
+  in every locale, `UNTRANSLATED`) - History still shows the stored row as core shows `not_delivered_on_open`; a
+  translation/core seat moves it into the 22 core catalogs and the timeline.
+* `measure_accounts.rs` (mauto's per-capability grades) still reads the tag's `narrowed_by`: a measurement record, not
+  a surface, left as the tag's.
+* Pictures: the Advanced features page's card for goal_continuation gains a line; pictures are the main session's.
+
+### For the beta changelog (both editions first; then the advanced edition)
+
+Standard edition: nothing changes.
+
+Advanced edition: "Goal continuation now tries the Goal channel on a version of Codex that measurement M2b was not made
+on, while the app has the conversation open, and says so: its statement explains the try (the goal set active first, the
+continuation taken back if Codex has not taken it within 150 seconds, then the ordinary continuation), warns that M2b is
+not measured on your version, and its card shows how the tries on this version went - worked, did not work, or could
+not be confirmed, and the last one. Diagnostics carry the same counts per version of Codex. Nothing about a try leaves
+your computer, and a try never counts as a measurement. Thanks to [@Kdevaulo](https://github.com/Kdevaulo) for
+[#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)."
