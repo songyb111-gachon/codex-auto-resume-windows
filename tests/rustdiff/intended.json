@@ -1430,5 +1430,41 @@
    }
   },
   "summary": "A settings file nested past the JSON depth is unreadable (the defaults stand), not an exception."
+ },
+ {
+  "id": "F6-protocol-reader-ended",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F6 - a call to the app-server helper whose reader has ended (the helper exited, or sent a line nested too deep) answers `protocol_unavailable` at once, where v0.6.26 waited the whole 25 s, and so did every later call of that helper (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_codex_appserver_transport",
+  "test": "TransportDiff.test_usage_and_delete",
+  "cases": {
+   "usage and delete case 25, op 1 (backend.usage)": {
+    "reference": {
+     "ok": {
+      "seconds": "call wait",
+      "usage": {
+       "available": null,
+       "limit_type": "unknown",
+       "reason": "usage_probe_unavailable",
+       "reset_at": null
+      }
+     }
+    },
+    "rust": {
+     "ok": {
+      "seconds": "none",
+      "usage": {
+       "available": null,
+       "limit_type": "unknown",
+       "reason": "usage_probe_unavailable",
+       "reset_at": null
+      }
+     }
+    }
+   }
+  },
+  "summary": "A usage read from a helper that exited at once answers at once, not after 25 seconds."
  }
 ]
