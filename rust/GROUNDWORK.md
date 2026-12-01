@@ -9933,6 +9933,70 @@ core; test_plug_points with only the ten amendment-list ids allowed to fail; the
 * test_checkup / test_neutral_plug_4 stay load-dependent on both lanes (the reference's reading): a CI red there is the
   test's budget, not the core's - compare with the Python lane's same part before calling it Rust's.
 
+### Follow-ups (the coordinator's three, 2026-12-01)
+
+**1. Seat coreport2's power and launch guards** (`f42586ecd`). car-platform realworld.rs (coreport2 `96eb503ef`, not merged
+here) refuses a power action where CAR_NO_REAL_POWER is set and a window or program of ours (the Dashboard's hand-over, a
+start of the chat window) where CAR_NO_REAL_LAUNCH is. Both are set to "1" wherever the lane starts a Rust process:
+shim.py's `stub_environment` (beside CAR_NO_REAL_IPC, whatever the test set), the engine proxy's and the surface proxy's
+`car-harness serve` (each now started with an environment of its own), and rust_lanes.py's ENVIRONMENT, which every worker
+and its children inherit (test_rust_lanes holds the table). Inert until Integration 16 merges both branches; nothing of
+coreport2's code is copied. planproxy's PlanProbe is C#, not the Rust core, and is left. Then (`b2b661b3d`, coreport2 `88c10ed11`
+"For coreharness") the stub's two name files of its machine folder beside CAR_NO_REAL_TOAST - `power.txt`,
+`launches.txt`, where realworld.rs appends each refusal - a file the test named itself kept, unset, empty (no guard) or
+the lane's own "1" (no record) replaced. Not made: failing the test that reached one, as no_real_toast does for a toast
+(coreport2's "if wanted"); the records are there for it. car-platform tests/inherit.rs starts real programs on purpose:
+no lane test runs that cargo test, and the gates' `cargo test` is not given either variable. Held by
+test_rust_proxy_harness RealWorldTests (four places); mutants - the stub's update dropped, the engine proxy's environment
+without them, the lane's "1" kept as the stub's value - caught.
+
+**2. The advanced lane's stub carries the advanced plug** (`6c0548795`). car-core-stub's body is now
+`rust/crates/car-harness/src/corestub.rs` (`main_with(plugs, depth)`), not a module of the car-harness library: the
+standard stub (`src/bin/car-core-stub.rs`) includes it with `Plugs::null`, and a new example of the advanced workspace,
+`advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs`, includes the same file with the factory the advanced
+codex-auto-resume.exe hands car-bin - car-adv's `product::plug_in` over `advanced/` (an installation holds both packages
+in `app\src`; the repository keeps the advanced one in `advanced/src`, as the Python lane's PYTHONPATH does) - and
+installs Windows' UI languages as that main does. The shim starts the example where CODEX_AR_EDITION is advanced
+(test_parts' ADVANCED lane) and names the repository to either stub (`CODEX_AR_PROJECT_ROOT`, unless the test set it):
+with target/ a junction to D:, `current_exe()` is the D: path, so the stubs' own "four folders up" was not the
+repository. The stub's host is unchanged (car-control's plain SystemHost in both; the products' WatcherHost is
+coreport's note, not taken here). Built by rust.yml's rust-build job (one more line, its exe kept for the lanes) and by
+core.py's `build_rest`; car-adv-bin takes car-config, car-control, car-machine and car-policy as dev-dependencies
+(advanced Cargo.lock: 4 lines, no new crate). check_rebuild: every standard program the same with and without the
+advanced tree (the example is the advanced workspace's). Held by test_rust_proxy_harness EditionStubTests: the lane's
+choice of stub, the repository named, and - where both are built - `bridge status` of a scratch home says "standard"
+from the standard stub and "advanced" from the example. Mutants - the shim ignoring the edition (Python), the example
+handing `Plugs::null` (release rebuild) - caught.
+
+**3. test_compat_surfaces and test_doctor_engine_elsewhere: not planted - PATCH rows for the owner's amendment list.**
+Both fixtures' engine is `b"MZ-..."` at the official location, and what it answers is the test's Python stand-in:
+test_compat_characterization's Fixture patches `subprocess.run` with `FakeCodex.run` (`--version` and `queue --help`
+answered from the script, any other command an AssertionError), and test_doctor_engine_elsewhere's SignedEngineCase
+patches as well `authenticode.signer` (Windows' signature answer), the process list and the identities the pairing
+confirms. A program planted where the fixture writes codex.exe (car-fake-codex with a fake.json) would answer the Rust
+core from a script the harness copied out of the test's FakeCodex, not from the test's own stand-in (its calls never
+reach `FakeCodex.calls`, its AssertionError for an unexpected command never fires), and replacing the fixture's file
+changes the size and mtime the product keys an engine on (pairing's `_OFFICIAL`, test_engine_moved's builds); the
+doctor's signature, process list and pairing stand-ins cannot be reached by any program at all. Either would pass for
+a reason other than the behaviour checked, so neither is done. Both stay on the amendment list as PATCH (their checks
+hold on the Python lane; the Rust twins of discovery and the doctor's live view are coreport's and coreport2's).
+On this branch (coreport's discovery port not merged) both also fail for the seam: test_compat_surfaces 8 F and
+test_doctor_engine_elsewhere 9 F + 2 E on the Rust core, the doctor's and status' engine lines `engine_discovery_not_ported`
+/ "unavailable"; once coreport's port is in, what is left of them is the PATCH above.
+
+**Runs, mutations and gates of the follow-ups.** Python lane: test_rust_proxy_harness (14), test_rust_stub_machine,
+test_rust_lanes, test_workflow_privilege, test_release_rust_payload, test_private_release: OK, nothing skipped where both
+stubs are built. Rust core: test_rust_proxy_harness, test_rust_stub_machine, test_rust_lanes OK in both lanes; test_cli
+13 failing in the standard lane and the same 13 ids in the advanced lane (corefix's PATCH/ENV/PORT rows, nothing new
+from the advanced plug); test_compat_surfaces and test_doctor_engine_elsewhere as item 3 says. rediff_coreharness:
+Python lane OK, test_plug_points only the amendment list; test_checkup and test_neutral_plug_4 failed again under load
+(row c). Mutations, each reverted: the stub's guards not set; the engine proxy's server without them; the lane's "1" kept
+as the stub's value; the shim ignoring the edition; the advanced example handing `Plugs::null` (release rebuild; test
+caught it, restored and rebuilt, OK) - 5 of 5 caught; item 3 adds no code to mutate. Gates: rust and advanced/rust fmt,
+clippy -D warnings, test, deny: rc=0; check_groundwork OK after the stub's comments stopped naming the advanced tree
+(`6cb4ee1c2`); check_rebuild (D:) rc=0, every standard program the same with and without the advanced
+tree, profile-path scan clean. privacy_scan clean on every added file.
+
 ## Seat amend: gate check 2's PATCH/LEDGER rows on the owner's amendment list (branch `car-v0627-amend`, from coreharness `6935457f5`, 2026-12-01)
 
 The owner's decision (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01): a tag test that

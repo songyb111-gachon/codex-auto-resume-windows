@@ -78,7 +78,10 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         for line in ("(cd rust && . tools/rustflags.sh release && cargo build --release --locked)",
                      "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)",
                      "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv "
-                     "--example advserve)"):
+                     "--example advserve)",
+                     # seat coreharness: the advanced lane's stub, with the advanced edition's plug
+                     "(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked -p car-adv-bin "
+                     "--example car-core-stub)"):
             self.assertIn(line + "\n", step + "\n")
         self.assertIn("shell: bash", step)
 
@@ -88,7 +91,8 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         self.assertIn("if-no-files-found: error", upload)
         # The shim's binary, the engine's and the surface's harness, the hook launcher, the MCP launcher, advserve.
         read = ["rust/target/release/car-core-stub.exe", "rust/target/release/car-harness.exe",
-                "advanced/rust/target/release/examples/advserve.exe", *lanes.MUST_RUN.values()]
+                "advanced/rust/target/release/examples/advserve.exe",
+                "advanced/rust/target/release/examples/car-core-stub.exe", *lanes.MUST_RUN.values()]
         for path in read:
             with self.subTest(path=path):
                 self.assertTrue(any(fnmatch.fnmatch(path, each) for each in globs), globs)
@@ -175,7 +179,8 @@ class WhichFilesALaneRunsTests(unittest.TestCase):
         self.assertEqual(lanes.suites("advanced"), (("tests", tp.ADVANCED),))
 
     def test_the_rust_core_is_asked_for_and_the_rust_sides_guards_are_set(self):
-        self.assertEqual(lanes.ENVIRONMENT, {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1"})
+        self.assertEqual(lanes.ENVIRONMENT, {"CODEX_AR_CORE": "rust", "CAR_NO_REAL_ENGINE": "1", "CAR_NO_POWER_ACTION": "1",
+                                             "CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"})
 
     def test_a_part_runs_through_test_parts_with_the_rust_core_and_the_lanes_own_suites(self):
         tp = lanes.parts_module()

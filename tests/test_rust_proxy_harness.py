@@ -76,6 +76,113 @@ class StartTests(unittest.TestCase):
         self.assertIsNone(proxy.PIPE.process)
 
 
+def _by_path(name: str, file: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tests" / "rustdiff" / file)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class RealWorldTests(unittest.TestCase):
+    """car-platform realworld.rs (seat coreport2) refuses a power action where CAR_NO_REAL_POWER is set and a window or
+    program of ours where CAR_NO_REAL_LAUNCH is: every Rust process the lane starts is given both - the stub, the engine
+    proxy's and the surface proxy's car-harness, and every worker of the lane (whose children inherit them)."""
+    GUARDS = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
+
+    def assertGuarded(self, environment):
+        self.assertEqual({name: environment.get(name) for name in self.GUARDS}, self.GUARDS)
+
+    def test_the_stub_runs_with_both_each_recording_beside_the_toasts(self):
+        shim = _by_path("rust_proxy_harness_shim", "shim.py")
+        folder = shim._machine_folder()
+        records = {"CAR_NO_REAL_POWER": str(folder / "power.txt"), "CAR_NO_REAL_LAUNCH": str(folder / "launches.txt")}
+        for given in ({"PATH": "C:\\Windows"}, {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""},
+                      {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}):          # the lane's workers' own
+            with self.subTest(given=given):
+                made = shim.stub_environment(["status"], given)
+                self.assertEqual({name: made[name] for name in records}, records)
+                self.assertEqual(Path(made["CAR_NO_REAL_TOAST"]).parent, Path(made["CAR_NO_REAL_POWER"]).parent)
+        # A file the test named itself is kept, as its other own values are.
+        own = {"CAR_NO_REAL_POWER": "D:\\scratch\\power.txt", "CAR_NO_REAL_LAUNCH": "D:\\scratch\\launches.txt"}
+        made = shim.stub_environment(["status"], dict(own))
+        self.assertEqual({name: made[name] for name in own}, own)
+
+    def recorded_start(self, module, start):
+        seen = []
+
+        def popen(arguments, **keywords):
+            seen.append(keywords.get("env"))
+            return types.SimpleNamespace(poll=lambda: None)
+        with mock.patch.object(module, "_lane_popen", lambda: popen), \
+                mock.patch.dict("os.environ", {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""}):
+            start()
+        self.assertEqual(len(seen), 1)
+        self.assertIsNotNone(seen[0], "started with an environment of its own")
+        return seen[0]
+
+    def test_the_engine_proxys_server_runs_with_both(self):
+        proxy = _proxy()
+        self.assertGuarded(self.recorded_start(proxy, proxy.PIPE.start))
+
+    def test_the_surface_proxys_server_runs_with_both(self):
+        surface = _by_path("rust_proxy_harness_surfaceproxy", "surfaceproxy.py")
+        pipe = surface.Pipe()
+        self.assertGuarded(self.recorded_start(surface, pipe.start))
+        pipe.process = None                     # its stop, registered at exit, has nothing to end
+        if pipe.home:
+            import shutil
+            shutil.rmtree(pipe.home, ignore_errors=True)
+
+    def test_every_worker_of_the_lane_runs_with_both(self):
+        lanes = _by_path("rust_proxy_harness_rust_lanes", "rust_lanes.py")
+        self.assertGuarded(lanes.ENVIRONMENT)
+
+
+class EditionStubTests(unittest.TestCase):
+    """Each lane's stub hands the plug its edition's codex-auto-resume.exe hands car-bin: the standard workspace's
+    car-core-stub the NULL plug, the advanced workspace's example of the same body car-adv's (seat coreharness)."""
+    STANDARD = ROOT / "rust" / "target" / "release" / "car-core-stub.exe"
+    ADVANCED = ROOT / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
+
+    def test_the_advanced_lane_starts_the_advanced_stub(self):
+        shim = _by_path("rust_proxy_harness_shim_edition", "shim.py")
+        for edition, expected in (("advanced", self.ADVANCED), ("standard", self.STANDARD), ("", self.STANDARD)):
+            with self.subTest(edition=edition), \
+                    mock.patch.dict("os.environ", {"CODEX_AR_EDITION": edition, "CODEX_AR_CORE_EXE": "",
+                                                   "CARGO_TARGET_DIR": ""}):
+                self.assertEqual(shim.executable(), expected)
+
+    def test_the_stub_answers_for_this_repository(self):
+        shim = _by_path("rust_proxy_harness_shim_root", "shim.py")
+        self.assertEqual(shim.stub_environment(["status"], {})["CODEX_AR_PROJECT_ROOT"], str(ROOT))
+        self.assertEqual(shim.stub_environment(["status"], {"CODEX_AR_PROJECT_ROOT": "D:\\elsewhere"})
+                         ["CODEX_AR_PROJECT_ROOT"], "D:\\elsewhere")
+
+    def test_each_stub_says_its_edition(self):
+        """Where both are built (the Rust lanes; the Python lanes have no cargo build): `bridge status` of a scratch home
+        says the edition each stub's plug is."""
+        import json
+        import subprocess
+        import tempfile
+        missing = [str(path) for path in (self.STANDARD, self.ADVANCED) if not path.is_file()]
+        if missing:
+            self.skipTest("not built: %s" % ", ".join(missing))
+        shim = _by_path("rust_proxy_harness_shim_run", "shim.py")
+        with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as home:
+            for stub, edition in ((self.STANDARD, "standard"), (self.ADVANCED, "advanced")):
+                with self.subTest(edition=edition):
+                    environment = shim.stub_environment(["--home", home, "status"], {
+                        name: value for name, value in __import__("os").environ.items()
+                        if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE")})
+                    environment.update(CAR_NO_REAL_ENGINE="1", CODEX_AUTO_RESUME_CODEX_EXE=str(
+                        Path(home) / "no-codex" / "codex.exe"))
+                    done = subprocess.run([str(stub), "bridge", "--home", home, "status"], capture_output=True,
+                                          env=environment, stdin=subprocess.DEVNULL, timeout=120,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                    self.assertEqual(done.returncode, 0, done.stderr[-400:])
+                    self.assertEqual(json.loads(done.stdout)["status"]["edition"], edition)
+
+
 class PlugObjectTests(unittest.TestCase):
     def test_a_guard_enters_once(self):
         proxy = _proxy()

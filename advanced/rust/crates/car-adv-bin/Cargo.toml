@@ -36,3 +36,11 @@ car-adv = { path = "../car-adv" }
 car-bin = { path = "../../../../rust/crates/car-bin" }
 # The hook launcher starts the core through the one starter (CREATE_NO_WINDOW, PLAN 6.7).
 car-platform = { path = "../../../../rust/crates/car-platform" }
+
+# Seat coreharness: the advanced lane's car-core-stub (examples/car-core-stub.rs), whose body is the standard stub's own
+# source and names these of the standard workspace's crates.
+[dev-dependencies]
+car-config = { path = "../../../../rust/crates/car-config" }
+car-control = { path = "../../../../rust/crates/car-control" }
+car-machine = { path = "../../../../rust/crates/car-machine" }
+car-policy = { path = "../../../../rust/crates/car-policy" }
