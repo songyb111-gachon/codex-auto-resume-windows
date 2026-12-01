@@ -128,7 +128,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "000000000"
+        "df252d054"
       ],
       "sha256": "1ce0052585adc8e89140e430e9d3cd9365a0cfebcc75c9c2c323a202f817b80c",
       "keeps": "every check is the tag's on the Python lane; on the Rust core the two checks that patch continuation.for_settings and build to raise are skipped",
@@ -168,6 +168,16 @@
       ],
       "sha256": "689cda17f57383a8bc5e2107510add1b211a3482706cd7bafcc8dc3e0a03e5b1",
       "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\\bin and the words it is given are `desktop-shortcut make|remove`"
+    },
+    "tests/test_doctor_engine_elsewhere.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "0f7424c55070f32cd9c93c7957e2ccdc20596f2c19481b24d697c3661c398cd2",
+      "keeps": "every check is the tag's on the Python lane, and SetupsLastWordTests (coreport2's) runs on both; on the Rust core AnotherOfficialEngineTests and StillAProblemTests, which stand in for Windows' signature answer, the process list and the pairing identities, are skipped",
+      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not"
     },
     "tests/test_edition_build.py": {
       "class": "W-i",
