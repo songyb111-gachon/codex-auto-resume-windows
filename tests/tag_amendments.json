@@ -199,7 +199,7 @@
       "decision": "rust twins",
       "commits": [
         "2653daeaf",
-        "000000000"
+        "e88063b19"
       ],
       "sha256": "42285f9bc77d268ae8bc95eee639dc8e72e569527100e3a6d0c3def10fbee460",
       "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",

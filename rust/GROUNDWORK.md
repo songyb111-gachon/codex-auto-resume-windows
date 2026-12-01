@@ -10248,6 +10248,97 @@ Left for the next round (each with its plan):
 * **test_desktop_shortcut** 1 and **test_add_remove** 2 above: twins in car-bin's uninstall in process on a private registry
   (a shortcut it cannot read: a warning, and the uninstall goes on; the Apps entry removed, or kept when asked).
 
+### Round 5: seat amend2 finishes the list (2026-12-02)
+
+Seat amend's context ran out after round 4; seat amend2 continued on the same branch from `c31c0e1a1`, no product
+code, no harness file and no GUI file changed. corefix's guard checked first (test_rust_stub_machine 14 OK); every
+run with CAR_NO_REAL_ENGINE/POWER/LAUNCH/SECRETS/NETWORK/PROCESSES and the codex.exe at a missing path. Release builds
+of round 4 (`859bba086`'s product sources; nothing under rust/crates/*/src changed since).
+
+The Rust core at the start (rust_lanes, test_cli + test_downgrade): 80 tests, 14 F + 1 E - test_cli 13 (StartupTests
+2, UninstallSafetyTests 5 rows (one of them its [advanced] subtest), the plug row, logs, watcher loop, power stop,
+DiscoveryTests), test_downgrade 2.
+
+**The shared machine** (`rust/crates/car-bin/tests/twin_machine/mod.rs`): every car-bin twin of this round runs the
+command line in process. `guards(name)` sets the process's guards once (a private registry through
+`private_for_this_process`, scratch LOCALAPPDATA/APPDATA/USERPROFILE/HOME/Desktop/CODEX_HOME, every refusal recorded
+into the scratch folder, earlier runs' folders removed); `Knobs` is SystemHost delegated method by method with three
+knobs - `watcher_running` (`App.watcher_running` patched), `install_in_progress` (the test's own install-lock name
+held) and the edition name - and it records starts instead of making them; `Recording` is SystemOutside with every
+call written down and a Desktop removal whose PowerShell can be made to end with a code (car-platform's own
+`uninstall_desktop` over a `Starter` that starts nothing). `nothing_else_reached` asserts no power action, window,
+secret or network was reached (only the refused toasts, counted where a twin wants one).
+
+| file (commit) | dropped on the Rust core (CODEX_AR_CORE=rust alone) | Rust twin | mutation (caught) |
+|---|---|---|---|
+| test_cli (`ca63cfbe0`, `1e99f97f8`) | StartupTests' two FakeWinreg read-backs (after install's own answers); UninstallSafetyTests unknown/running, aborted-removes-nothing, identity not ours, identity ours (whole tests); the power stop (whole test: the core's toast is refused and counted); the logging handler's type (after `logs`); the loop's patched `source_checks` recorder (after `run --once`'s exit code) | car-bin tests/twin_cli.rs: install --startup twice ("registered", then the autostart line's "already registered (unchanged)", one Run value ending in run) and CODEX_AUTO_RESUME_HOME pinned with no --home; uninstall over an unknown or running watcher (knob, and a thread holding the real mutex) aborts, removes no registration (Run value, protocol, AUMID) and calls no remover; the AUMID and Start Menu entry removed only when the identity's icon is this home's; the CLI's log rolls at 1,000,000 bytes into five backups; `run --once`'s evaluator reads the planted CODEX_HOME (sessions_directory PASS, the profile's .codex absent); a power stop: the two refused URIs change nothing and raise nothing, the batch's writes stop_at, one toast refused by the guard, cancels nothing, logs both lines without the nonce, and notifier::activate hands the announcer one notice titled toast_power_stopped | an unknown watcher not aborting; another's identity removed; startup::install always writing (first missed: the protocol line's "already registered (unchanged)" satisfied a loose check - the twin now asks for the autostart line; then caught); six backups; the evaluator reading another home; the power stop raising no toast |
+| test_downgrade (`592df7e21`) | ConvertedStateUnderTheInstallLockTests: the cancel and the commands under the lock; the installer's own setup (whole tests: the lock's name is the test's, the notice caught at notifier.deliver) | car-bin tests/twin_downgrade.rs: the install lock answered held over a schema-3 state made by `downgrade-state --to 3`: the cancel and a pause exit 0, a status is refused, exactly one announce_cancelled of the conversation (one toast refused; build_cancelled's kind "cancelled", key the thread), schema 3 and no backup; enable under the lock upgrades nothing; open_state without the hold (legacy always and never, on copies) and the watcher's own open (migrate, check) upgrade, one backup, the switch held | the CLI's opener not holding while installing; the cancel announcing nothing |
+| test_desktop_shortcut (`1e99f97f8`; the W-i S6.2a edit `23aacba3b` kept, class now W-d) | EngineTests' uninstall past a shortcut it cannot read (`pwsh.run` -> 1), after the check before it | car-bin tests/twin_desktop_uninstall.rs: another installation's shortcut stays (no "desktop shortcut"); with the PowerShell ending 1 the uninstall warns, goes on to its last line, exits 0, the link unchanged | an unreadable shortcut taken for ours |
+| test_add_remove (`e1a65dbd1`) | WiringTests' two read-backs of the Apps entry from the FakeWinreg (after the uninstall's exit code) | car-bin tests/twin_add_remove.rs: over the private registry, the entry car-platform's register wrote is removed and said; with CODEX_AUTO_RESUME_KEEP_ENTRY left and not said; asked nothing, removed | the keep-entry ask read backwards |
+
+**Port gaps found (not amended; for the main session - each row stays the tag's and fails on the Rust core):**
+
+* test_cli `test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not`: car-bin's
+  `cancel` never tells the edition's plug the conversation is off. v0.6.26 `src/codex_auto_resume/commands/records.py:114`
+  (`_told_off(app, thread_id)` in `cmd_cancel`); Rust `rust/crates/car-bin/src/cli.rs:735` `cmd_cancel` has no
+  `machine.plugs.get(&app.paths).conversation_off(&thread)` (`cmd_disable` at :561 has it). Measured in process with a
+  recording plug: told once (the disable), not twice.
+* test_cli `test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away` [advanced]: `uninstall --keep-state`
+  writes `b"standard\r\n"` whatever edition runs - `rust/crates/car-bin/src/cli.rs:1764` (`note_edition_left`), where
+  v0.6.26 `src/codex_auto_resume/commands/install.py:137` writes `edition.name().value + "\n"`; the advanced Rust exe
+  (car-adv-bin `main_for` over car-bin's cli) notes "standard", so the installer reads an advanced reinstall as an entry
+  and starts every capability off (K2). Seen by reading on the same root, not tested here: SystemHost's `edition_name`
+  is a constant "standard" (`rust/crates/car-control/src/host.rs:642`) and car-watcher's WatcherHost delegates to it, so
+  the advanced exe's `setup` would register the Apps entry under the standard edition's key
+  (`rust/crates/car-bin/src/setup.rs:347`; v0.6.26 `scripts/plugin_setup.py` `addremove.register(home,
+  edition.name().value, ...)`) and status's plugin copy would say installed "standard".
+
+**ENV, not amended:** test_cli DiscoveryTests `test_a_refusal_names_the_checks_that_failed_and_no_version` reads
+CODEX_AUTO_RESUME_CODEX_EXE (its first test pops it inside its own patch; the second does not), which every Rust seat's
+run keeps at a missing path: "Configured codex.exe does not exist". On the Python lane it fails the same way with the
+variable set and passes (2 OK) without it; rust_lanes on CI does not set it. rediff_amend runs DiscoveryTests once more
+without the variable on the Python lane (its checks are the test's lambdas: nothing starts).
+
+**test_doctor_engine_elsewhere, at the coordinator's word** (`ff6038e8e` merges car-v0627-coreport2 `5009a5014`
+--no-ff, the one conflict rust/GROUNDWORK.md, both sides kept whole; `e88063b19`): seat coreport2's follow-up found no
+port gap in SetupsLastWordTests `test_an_unofficial_one_still_warns` (round 4 above had it as "looks like a port gap"):
+the scenario is Python patches only, so the Rust core reads the app closed. The row is skipped on the Rust core; its
+twins are diffs_coreport2 PairingDiff on real processes (the unsigned engine of the app's package: unmatched on both
+sides, exit 1, the problem line; the engine found: paired, exit 0 - run here: `run.py --reference v0.6.26
+--reference-python bundled -k PairingDiff` 8 of 8 OK) and round 2's car-codex twin_doctor_signer.rs; its mutation (the
+doctor not failing on an unmatched app) is coreport2's, caught. The OK-line row still runs on both (on the Rust core it
+passes with the app read closed).
+
+**Runs:** Python lane - test_cli 47 OK + the DiscoveryTests ENV row (2 OK without the variable), test_downgrade 32 OK;
+through gui_lock.sh test_desktop_shortcut 53 OK, test_add_remove 73 OK, test_doctor_engine_elsewhere 9 OK. Rust core
+(standard lane, release stub, every guard) - rediff_amend `--after-guardfix` over the 16 windowless files: only LEFT
+fails (the two port-gap rows and the ENV row; 26 W-d skips); the three GUI files through gui_lock.sh: 135 tests, 124
+pass, 11 skipped (the W-d checks), none failing. The four twins: cargo test, every one OK; 10 mutations, all caught
+(table). `python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26 --after-guardfix`: Python lane 698 tests,
+only the ENV row not passing (allowed), DiscoveryTests 2 OK without the variable, the 15 twins OK, the Rust core OK
+(only LEFT); it failed overall only on the judge, which met test_doctor_engine_elsewhere's edit made while it ran
+(listed since by `e88063b19`). The judge's other lines are the integration's housekeeping (gate2ci's restored files,
+test_convergence's pending text, test_reproducible's recompute), not this seat's.
+
+rediff_amend now: AMENDED + test_cli, test_downgrade; GUI + test_desktop_shortcut, test_add_remove; TWINS + the four
+car-bin twins; LEFT = the two port-gap rows and the ENV row; PY_LEFT = the ENV row on the Python lane, which runs again
+without CODEX_AUTO_RESUME_CODEX_EXE; every CAR_NO_REAL_* guard (SECRETS, NETWORK, PROCESSES added); STOOD_FOR + the
+v0.6.26 files the twins stand in for.
+
+**Gates** (both workspaces, CAR_NO_REAL_ENGINE and CAR_NO_REAL_POWER set, the codex.exe at a missing path): rust - fmt
+--check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny --locked check: rc 0 each;
+advanced/rust - the same, rc 0 each. car-platform powerdown's unit tests asked `act` for sleep, hibernate, shut_down and
+nonsense, refused and recorded by CAR_NO_REAL_POWER as designed (nothing reached Windows). check_groundwork OK (17
+standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:) rc 0: every program the same with and without the
+advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every file
+this seat added or edited. Nothing pushed.
+
+Re-run: `python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26 --after-guardfix` (and the GUI lines it
+prints, through gui_lock.sh, one module at a time).
+
+Counts after round 5: 21 files on the amendment list by seats amend and amend2 (6 W-i, 15 W-d with twins); left on the
+Rust core in them only the two port gaps above (for the main session) and DiscoveryTests' ENV row.
+
 ## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
 
 ### Step 0: corefix merged (`2e5407650`)

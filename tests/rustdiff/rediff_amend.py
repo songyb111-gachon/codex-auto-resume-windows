@@ -11,8 +11,10 @@ amend"). This says which of the reference files the amended injections stand in 
 amended file on the Python lane (the reference), and every amended file on the Rust core (tests/rustdiff/rust_lanes.py
 --files, the rust workspace's release build needed), where the only failures allowed are LEFT: the rows of the same
 files that still wait for a harness forward or for the owner (the section names each). Exit 0 only when all pass.
-CODEX_AUTO_RESUME_CODEX_EXE is kept at a missing path, CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1 and CAR_NO_REAL_LAUNCH=1,
-as every Rust seat's run.
+CODEX_AUTO_RESUME_CODEX_EXE is kept at a missing path, CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1,
+CAR_NO_REAL_SECRETS=1, CAR_NO_REAL_NETWORK=1 and CAR_NO_REAL_PROCESSES=1, as every Rust seat's run; test_cli's
+DiscoveryTests, whose second test reads that variable (ENV, not a port matter), runs once more without it on the Python
+lane alone (its engine checks are the test's own lambdas: nothing is started).
 """
 from __future__ import annotations
 
@@ -33,11 +35,15 @@ AMENDED = ["test_postpone_and_tiers", "test_schema_v4", "test_plug_records", "te
            "test_plug_points", "test_engine_shape", "test_compat_surfaces",
            # The owner's Rust-twins answer (2026-12-01): W-d files, their dropped checks skipped on the Rust core alone.
            "test_json_writers", "test_usage_surfaces", "test_single_rules", "test_continuation", "test_start_with_codex",
-           "test_edition"]
+           "test_edition",
+           # seat amend2 (round 5): the last rows of the list
+           "test_cli", "test_downgrade"]
 # W-d files of the GUI set: their Python lane runs through plans/proof/gui_lock.sh, printed here, not run.
-GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere", "test_bridge_set_aside_sweep"]
+GUI = ["test_bridge_encoding", "test_doctor_engine_elsewhere", "test_bridge_set_aside_sweep", "test_desktop_shortcut",
+       "test_add_remove"]
 # The Rust twins of the W-d files (tests/tag_amendments.json "twin"): cargo test of each, in the rust workspace.
-TWINS = [("car-bin", "twin_edition_from"), ("car-control", "twin_bridge_start_watcher"), ("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
+TWINS = [("car-bin", "twin_cli"), ("car-bin", "twin_downgrade"), ("car-bin", "twin_desktop_uninstall"),
+         ("car-bin", "twin_add_remove"), ("car-bin", "twin_edition_from"), ("car-control", "twin_bridge_start_watcher"), ("car-engine", "twin_null_never_told"), ("car-bin", "twin_installed_home"), ("car-control", "twin_json_writers"), ("car-control", "twin_control_dashboard"),
          ("car-control", "twin_utf8_streams"), ("car-surface", "twin_usage_surfaces"),
          ("car-engine", "twin_continuation"), ("car-bin", "twin_start_with_codex"), ("car-codex", "twin_doctor_signer")]
 # Run on the Rust core only with --after-guardfix (seat review10's safety note, 2026-12-01): test_control drives
@@ -54,11 +60,29 @@ STOOD_FOR = ["src/codex_auto_resume/engine/__init__.py", "src/codex_auto_resume/
              "src/codex_auto_resume/win/sync.py",
              "src/codex_auto_resume/controlcli.py", "src/codex_auto_resume/store/validate.py",
              "src/codex_auto_resume/compat/cache.py", "src/codex_auto_resume/compat/views.py",
-             "tests/test_compat_characterization.py"] + \
+             "tests/test_compat_characterization.py",
+             # seat amend2's twins: install/uninstall, the records' commands, the registrations, the log, the probes,
+             # the notices, the install lock and PowerShell
+             "src/codex_auto_resume/commands/install.py", "src/codex_auto_resume/commands/records.py",
+             "src/codex_auto_resume/startup.py", "src/codex_auto_resume/shortcut.py",
+             "src/codex_auto_resume/addremove.py", "src/codex_auto_resume/logbook.py",
+             "src/codex_auto_resume/compat/probes.py", "src/codex_auto_resume/notifier.py",
+             "src/codex_auto_resume/win/homelock.py", "src/codex_auto_resume/pwsh.py"] + \
             ["tests/%s.py" % name for name in AMENDED]
 # The rows of the amended files that still fail on the Rust core: each waits for a harness forward ("For coreharness")
 # or for the owner ("Back to the owner") in rust/GROUNDWORK.md "Seat amend". Any other failure fails this run.
-LEFT = set()   # round 4: every row of the amended files passes or is a W-d skip on the Rust core
+LEFT = {
+    # Port gaps seat amend2 found (round 5; rust/GROUNDWORK.md "Seat amend" -> "Round 5"), for the main session, never
+    # amended: car-bin's `cancel` does not tell the edition's plug the conversation is off (v0.6.26 records.py
+    # `_told_off`), and `uninstall --keep-state` notes "standard" whatever edition runs (v0.6.26 install.py
+    # `edition.name().value`).
+    "test_cli.CliTests.test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not",
+    "test_cli.UninstallSafetyTests.test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away",
+    # ENV: the test reads CODEX_AUTO_RESUME_CODEX_EXE, which this command keeps at a missing path (run again below).
+    "test_cli.DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version",
+}
+# The same ENV row on the Python lane: allowed there, and run again without the variable, where it must pass.
+PY_LEFT = {"test_cli.DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version"}
 
 
 def failed_tests(document: dict) -> set:
@@ -102,13 +126,24 @@ def main(argv=None) -> int:
     sys.stdout.flush()
     with tempfile.TemporaryDirectory(prefix="car-rediff-amend-") as scratch:
         environment = dict(os.environ, CAR_NO_REAL_ENGINE="1", CAR_NO_REAL_POWER="1", CAR_NO_REAL_LAUNCH="1",
+                           CAR_NO_REAL_SECRETS="1", CAR_NO_REAL_NETWORK="1", CAR_NO_REAL_PROCESSES="1",
                            CODEX_AUTO_RESUME_CODEX_EXE=str(Path(scratch) / "no-codex" / "codex.exe"))
         environment.pop("CODEX_AR_CORE", None)
         environment.pop("CODEX_AR_EDITION", None)
-        python = subprocess.run([sys.executable, "-X", "utf8", "-m", "unittest", "test_tag_amendments.ShapeTests",
+        lane = ("import sys, unittest; suite = unittest.defaultTestLoader.loadTestsFromNames(sys.argv[1:]); "
+                "result = unittest.TextTestRunner(verbosity=1).run(suite); "
+                "bad = {test.id().split(' ', 1)[0] for test, _ in result.failures + result.errors} | "
+                "{test.id() for test in result.unexpectedSuccesses}; left = set(%r); "
+                "print('python lane: left (ENV) %%s; not left: %%s' %% (sorted(bad & left), sorted(bad - left))); "
+                "sys.exit(1 if bad - left or not result.testsRun else 0)" % sorted(PY_LEFT))
+        python = subprocess.run([sys.executable, "-X", "utf8", "-c", lane, "test_tag_amendments.ShapeTests",
                                  "test_tag_amendments.JudgeTests", "test_rust_stub_machine", *AMENDED], cwd=ROOT,
                                 env=dict(environment, PYTHONPATH=os.pathsep.join(("src", "tests"))),
                                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
+        unset = {key: value for key, value in environment.items() if key != "CODEX_AUTO_RESUME_CODEX_EXE"}
+        python = python or subprocess.run([sys.executable, "-X", "utf8", "-m", "unittest", "test_cli.DiscoveryTests"],
+                                          cwd=ROOT, env=dict(unset, PYTHONPATH=os.pathsep.join(("src", "tests"))),
+                                          stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         listed = judged(environment)
         python = python or listed
         environment.pop("PYTHONPATH", None)
