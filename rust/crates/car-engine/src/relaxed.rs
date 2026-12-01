@@ -30,6 +30,11 @@ pub const UNADMITTED_SECONDS: f64 = 60.0;
 pub const CHAIN_WALK: usize = 64;
 
 impl Engine {
+    /// `(_early_at, _early_look)`: when P7's early window opened, and the record it is looking at early, if any.
+    pub fn early_window(&self) -> (Option<f64>, Option<String>) {
+        (self.early_at, self.early_look.clone())
+    }
+
     /// `chain_started_at(row)`: when a record's task first failed, on the clock (v0.6.14).
     pub fn chain_started_at(&self, row: &Row) -> Py<Value> {
         if py::eq(get(row, "chain_origin_id"), get(row, "interruption_id")) {

@@ -258,6 +258,10 @@ class Engine(metaclass=_ReferenceNames):
         set_(self, "_worker_stores", {})
         set_(self, "_raised", {})
         set_(self, "_usage_cached", False)
+        # Seat coreharness (round 3): car-engine's own fields a test reads, mirrored after every call (`_mirror`).
+        set_(self, "_early_at", None)
+        set_(self, "_early_look", None)
+        set_(self, "_seen_queued_cleared_at", float("-inf"))
         self.store, self.source, self.backend = store, source, backend
         self.plug = guard(plug)
         self.dispatch_lock, self.clock = dispatch_lock, clock
@@ -361,6 +365,13 @@ class Engine(metaclass=_ReferenceNames):
             object.__setattr__(self, "handed_waits", state["handed_waits"])
         if "usage_cached" in state:
             object.__setattr__(self, "_usage_cached", bool(state["usage_cached"]))
+        # Seat coreharness (round 3): P7's early window; when the proofs seen queued were last forgotten.
+        for name in ("early_at", "early_look"):
+            if name in state:
+                object.__setattr__(self, "_" + name, state[name])
+        if "seen_queued_cleared_at" in state:
+            at = state["seen_queued_cleared_at"]
+            object.__setattr__(self, "_seen_queued_cleared_at", float("-inf") if at is None else at)
         counted = state.get("plug_failures")
         if isinstance(counted, int) and hasattr(self.plug, "failures"):
             # The hooks car-engine asks are counted by car-policy's Guarded; the ones the test's store asks as its
@@ -727,6 +738,10 @@ class Engine(metaclass=_ReferenceNames):
         """`_owner(thread_id, turn_id)` (engine/detect.py): which of this home's records put its continuation into the
         turn - car-engine's own owner read (seat coreharness round 3)."""
         return self._call("owner", thread_id, turn_id)
+
+    def _sighted(self, key):
+        """`_sighted(key)` (engine/resend.py): a record's proof seen in Codex's queue (seat coreharness round 3)."""
+        return self._call("sighted", key)
 
     # ------------------------------------------------------------------ the engine's methods
     def tick(self):

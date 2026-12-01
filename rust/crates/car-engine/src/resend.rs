@@ -38,6 +38,11 @@ impl Engine {
         )
     }
 
+    /// `_seen_queued_cleared_at`: when the proofs seen in Codex's queue were last forgotten (never: -inf).
+    pub fn seen_queued_cleared_at(&self) -> f64 {
+        self.seen_queued_cleared_at
+    }
+
     /// `_sighted(key)`: a record's proof was seen in Codex's queue: it is never resent after.
     pub fn sighted(&mut self, key: &str) {
         if self.plug.is_null() {

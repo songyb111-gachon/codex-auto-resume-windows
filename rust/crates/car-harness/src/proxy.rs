@@ -1285,6 +1285,14 @@ fn state(engine: &Engine) -> Value {
         ("usage_cached", Value::Bool(engine.usage_cached().is_some())),
         // Seat corefix: the hooks of the test's plug that raised, as car-policy's Guarded counts them (`plug.failures`).
         ("plug_failures", Value::from(engine.plug.failures() as i64)),
+        // Seat coreharness (round 3): what a test reads of the engine's own fields - P7's early window, when the
+        // proofs seen queued were last forgotten (null for never: -inf).
+        ("early_at", opt_f(engine.early_window().0)),
+        ("early_look", opt_s(engine.early_window().1.as_deref())),
+        ("seen_queued_cleared_at", {
+            let at = engine.seen_queued_cleared_at();
+            if at.is_finite() { f(at) } else { Value::Null }
+        }),
     ])
 }
 
@@ -1350,13 +1358,17 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             .map_or(Value::Null, |(at, windows)| {
                 Value::Array(vec![f(at), Value::Array(windows)])
             }))),
-        // Seat coreharness (round 3): `_owner(thread, turn)` (engine/detect.py), which test_plug_points asks of the
-        // engine itself.
+        // Seat coreharness (round 3): `_owner(thread, turn)` (engine/detect.py) and `_sighted(key)` (engine/resend.py),
+        // which test_plug_points and test_plug_points_2 ask of the engine itself.
         "owner" => result(
             engine
                 .owner(&word(args, 0), &word(args, 1))
                 .map(|found| opt_s(found.as_deref())),
         ),
+        "sighted" => {
+            engine.sighted(&word(args, 0));
+            result(Ok(Value::Null))
+        }
         // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
         "chain_categories" => result(
             engine
