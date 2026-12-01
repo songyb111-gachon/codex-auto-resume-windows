@@ -86,7 +86,9 @@ class WinDiff(AdvCodexRestDiff):
                  ["wn.timer", {"scheme": [[0, None]]}, [["allowed"]]],
                  ["wn.timer", {"dc": ["raise"], "status": [0]}, [["allowed"]]],
                  ["wn.timer", {"free": ["raise"]}, [["allowed"]]],
-                 ["wn.timer", {"status": ["raise"]}, [["on_battery"], ["allowed"]]]]
+                 ["wn.timer", {"status": ["raise"]}, [["on_battery"], ["allowed"]]],
+                 # seat fixb, the audit's F11: a scheme handed back with a failing code (freed in Rust only)
+                 ["wn.timer", {"scheme": [[2, "ffeeddccbbaa99887766554433221100"]]}, [["allowed"]]]]
         cases += [["wn.timer", timer_script(rng), timer_steps(rng)] for _ in range(1500)]
         self.same("waketimer", cases)
 

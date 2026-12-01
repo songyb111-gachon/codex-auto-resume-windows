@@ -80,9 +80,15 @@ impl WakeTimer {
     fn read_allowed(&mut self) -> Result<bool, Raised> {
         let battery = self.on_battery()?;
         let (code, scheme) = self.power.active_scheme()?;
-        let Some(scheme) = scheme.filter(|_| code == 0) else {
+        let Some(scheme) = scheme else {
             return Ok(false);
         };
+        if code != 0 {
+            // The audit's F11 (seat fixb): a scheme Windows handed back with a failing code is freed too - the
+            // reference returned before its `LocalFree`, and the scheme leaked.
+            self.kernel.local_free(&scheme)?;
+            return Ok(false);
+        }
         // The scheme is freed whatever the read did (the reference's `finally`).
         let read =
             self.power
@@ -141,7 +147,75 @@ impl WakeTimer {
 
 #[cfg(test)]
 mod tests {
-    use super::filetime;
+    use super::*;
+    use car_platform::wake::Scheme;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct Kernel(Arc<AtomicUsize>);
+
+    impl TimerKernel for Kernel {
+        fn create_waitable_timer(&mut self, _access: u32) -> Result<Handle, Raised> {
+            Ok(0)
+        }
+        fn set_waitable_timer(
+            &mut self,
+            _: Handle,
+            _: i64,
+            _: i32,
+            _: bool,
+        ) -> Result<bool, Raised> {
+            Ok(false)
+        }
+        fn cancel_waitable_timer(&mut self, _: Handle) -> Result<bool, Raised> {
+            Ok(false)
+        }
+        fn close_handle(&mut self, _: Handle) -> Result<bool, Raised> {
+            Ok(true)
+        }
+        fn system_power_status(&mut self) -> Result<Option<u8>, Raised> {
+            Ok(Some(1))
+        }
+        fn local_free(&mut self, _scheme: &Scheme) -> Result<(), Raised> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+    }
+
+    struct Power(u32);
+
+    impl PowerSettings for Power {
+        fn active_scheme(&mut self) -> Result<(u32, Option<Scheme>), Raised> {
+            Ok((
+                self.0,
+                Some(Scheme {
+                    pointer: 0x1000,
+                    guid: 7,
+                }),
+            ))
+        }
+        fn read_value_index(
+            &mut self,
+            _: bool,
+            _: &Scheme,
+            _: u128,
+            _: u128,
+        ) -> Result<(u32, u32), Raised> {
+            Ok((0, ENABLE))
+        }
+    }
+
+    /// The audit's F11 (seat fixb): a scheme handed back with a failing code is freed once, as a good one is.
+    #[test]
+    fn a_scheme_with_a_failing_code_is_freed() {
+        for (code, allowed) in [(0, true), (2, false)] {
+            let freed = Arc::new(AtomicUsize::new(0));
+            let mut timer =
+                WakeTimer::new(Box::new(Kernel(Arc::clone(&freed))), Box::new(Power(code)));
+            assert_eq!(timer.allowed(), allowed, "code {code}");
+            assert_eq!(freed.load(Ordering::SeqCst), 1, "code {code}: freed once");
+        }
+    }
 
     #[test]
     fn filetime_rounds_half_to_even_and_wraps_as_c_longlong() {

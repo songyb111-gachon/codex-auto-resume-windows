@@ -451,11 +451,13 @@ class AdvCodexDiff(unittest.TestCase):
 
     def compare(self, label, cases, want, got):
         self.assertEqual(len(want), len(got), label)
+        from rustdiff import intended
         for index, (one, other) in enumerate(zip(want, got)):
-            if diffs.encode(one) != diffs.encode(other):
-                self.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, advdiff.first_difference(one, other), json.dumps(cases[index], ensure_ascii=False)[:600],
-                    json.dumps(one, ensure_ascii=False)[:600], json.dumps(other, ensure_ascii=False)[:600]))
+            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            intended.held_where_named(
+                self, label, cases[index], one, other, diffs.encode(one) == diffs.encode(other),
+                "%s: case %d differs at %s; case %s" % (label, index, advdiff.first_difference(one, other),
+                                                         json.dumps(cases[index], ensure_ascii=False)[:600]))
 
     def same(self, label: str, cases: list, *, world: dict | None = None, profile: Path | None = None,
              chunk: int = 4000) -> list:
