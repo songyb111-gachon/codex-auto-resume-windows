@@ -102,7 +102,9 @@ class LaneEnvironmentTests(unittest.TestCase):
                             (str(own / ".codex" / "inner"), dict(self.base, USERPROFILE=str(own)))):
             with self.subTest(given=given):
                 replaced = self.ledger.lane_environment(dict(base, CODEX_HOME=given), self.profile)
-                self.assertEqual(Path(replaced["CODEX_HOME"]), self.profile.resolve() / ".codex")
+                # the lane's own default (Integration 15 part 2): a scratch folder beside the profile, never in it
+                self.assertEqual(Path(replaced["CODEX_HOME"]),
+                                 self.profile.resolve().parent / (self.profile.name + "-codex-home"))
 
     def test_the_reference_resolves_every_default_inside_the_run(self):
         """The reference's own resolution under the lane's environment: its Codex home, the profile, the advanced
