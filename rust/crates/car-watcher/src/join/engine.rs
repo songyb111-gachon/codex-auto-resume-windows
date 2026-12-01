@@ -68,6 +68,10 @@ impl TickEngine for Driven {
     fn set_retiring(&mut self, retiring: bool) {
         self.0.retiring = retiring;
     }
+    #[cfg(feature = "soak-probe")]
+    fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        self.0.probe_sizes()
+    }
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>> {
         Ok(py(self.0.source.latest_failures(since, &[], true, true))?
             .into_iter()

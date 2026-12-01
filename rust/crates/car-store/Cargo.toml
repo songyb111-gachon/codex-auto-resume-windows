@@ -9,6 +9,11 @@ description = "The state this product keeps: state.sqlite, its schema, migration
 [lints]
 workspace = true
 
+[features]
+# Seat soakmem: the soak's memory probe (`memprobe`: SQLite's own counters, a connection's page cache); never in a
+# shipped build.
+soak-probe = []
+
 [dependencies]
 # Rows, records and every answer are car-machine's Python-model values; the gates column is written by its writer (D5).
 car-machine = { path = "../car-machine" }

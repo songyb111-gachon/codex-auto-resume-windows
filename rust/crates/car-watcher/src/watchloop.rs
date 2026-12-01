@@ -77,6 +77,11 @@ pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn set_retiring(&mut self, retiring: bool);
     /// `engine.source.latest_failures(since, admissible=True, shapes=True)`.
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>>;
+    /// The soak probe's look (feature `soak-probe`): each long-lived collection's size, by name.
+    #[cfg(feature = "soak-probe")]
+    fn probe_sizes(&self) -> Vec<(&'static str, usize)> {
+        Vec::new()
+    }
 }
 
 /// What `App` hands the loop: every call it makes of `self`.
@@ -690,6 +695,8 @@ fn tick_body(
         waking.before(Some(sleeper), &values, &log)?;
     }
     engine.tick()?;
+    #[cfg(feature = "soak-probe")]
+    crate::probe::after_tick(&engine.probe_sizes(), store);
     // ok = True is the caller's, once this returns.
     other_homes(world, state, store)
 }

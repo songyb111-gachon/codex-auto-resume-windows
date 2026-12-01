@@ -14,6 +14,9 @@ workspace = true
 # CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM (registry.rs `proof`). Only the proof build turns it on, with
 # CAR_PROOF_REGISTRY_BUILD=1 and a target folder of its own (tests/test_rust_instfix.py); a shipped build never has it.
 proof-registry = []
+# Seat soakmem: the soak's memory probe (`memprobe`: every heap's `HeapSummary`), only for the probe core the soak builds in a
+# target folder of its own; a shipped build never has it (car-host's `abi_exports` reads the release DLL).
+soak-probe = ["windows/Win32_System_Memory"]
 
 [dependencies]
 car-machine = { path = "../car-machine" }

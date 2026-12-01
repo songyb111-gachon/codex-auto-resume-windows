@@ -22,6 +22,8 @@ pub mod join;
 pub mod launcher;
 pub mod notices;
 pub mod plugnotices;
+#[cfg(feature = "soak-probe")]
+pub mod probe;
 pub mod reading;
 pub mod rescan;
 pub mod setaside;

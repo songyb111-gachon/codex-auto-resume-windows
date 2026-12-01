@@ -20,6 +20,10 @@ exports = []
 # The panic test (P6-DESIGN 1.3): CAR_CORE_PANIC names an export, `tick` or `worker` to panic once there. Never in a
 # shipped build: tests/panic_feature.rs reads the release DLL for the variable's name.
 panic-test = ["car-watcher/panic-test"]
+# Seat soakmem: the soak's memory probe (car-watcher's src/probe.rs, CAR_SOAK_PROBE). Built only as
+# `cargo build --release --locked -p car-host --features soak-probe --target-dir <a folder of its own>` for
+# tests/rustdiff/soak.py --probe; never in a shipped build: abi_exports reads the release DLL for the variable.
+soak-probe = ["car-watcher/soak-probe"]
 
 [dependencies]
 car-control = { path = "../car-control" }

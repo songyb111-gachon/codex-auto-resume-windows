@@ -40,6 +40,12 @@ an event with no answer by its deadline, a second send for one conversation, or 
 
 The report (JSON and text) holds counts, kinds, times and numbers, no conversation id, no text and no path of a person.
 Verdict: no crash, memory flat (`memory_rule`), every event answered. The processes it started are ended by pid.
+
+`--probe` (seat soakmem): the watcher is given CAR_SOAK_PROBE, naming `<report>-probe.jsonl` beside the report. A core built
+with car-host's feature `soak-probe` (`cargo build --release --locked -p car-host --features soak-probe --target-dir
+target/soakprobe`, then `--core-dir target/soakprobe/release`) appends one line there every 30 s: the bytes Rust holds, what
+SQLite holds, every heap's summary and every long-lived collection's size (car-watcher's src/probe.rs). A shipped core
+writes nothing there; the report then says no probe line was written.
 """
 from __future__ import annotations
 
@@ -379,6 +385,7 @@ class World:
         # The product's own Python: this tree's src (the v0.6.26 tag's), or a tag's, taken out of git (--reference).
         self.src = Path(src) if src else ROOT / "src"
         self.started = []                 # (name, Popen) of every process this world started: ended by pid at the end
+        self.probe = None                 # --probe: the file CAR_SOAK_PROBE names for the watcher
         self.watcher = None
         self.app_main = None
         self.server_pid = None
@@ -401,13 +408,17 @@ class World:
 
     def environment(self) -> dict:
         env = {key: value for key, value in os.environ.items()
-               if not key.upper().startswith(("CODEX_AUTO_RESUME", "CAR_CORE", "CODEX_HOME"))}
+               if not key.upper().startswith(("CODEX_AUTO_RESUME", "CAR_CORE", "CODEX_HOME", "CAR_SOAK_PROBE"))}
         base = self.base
         env.update(USERPROFILE=str(base / "profile"), HOME=str(base / "profile"), LOCALAPPDATA=str(self.local),
                    APPDATA=str(self.local), CODEX_HOME=str(self.codex_home), ProgramW6432=str(self.program),
                    CODEX_AUTO_RESUME_HOME=str(self.home), CODEX_AUTO_RESUME_CODEX_EXE=str(self.engine_exe),
                    # The core's real-engine guard: nothing of this PC's installed Codex is found, listed or started.
-                   CAR_NO_REAL_ENGINE="1", PYTHONPATH=str(self.src))
+                   CAR_NO_REAL_ENGINE="1", PYTHONPATH=str(self.src),
+                   # The Rust lane's other guards (seat coreport2): no power action, no program or window started for a person.
+                   CAR_NO_REAL_POWER="1", CAR_NO_REAL_LAUNCH="1")
+        if self.probe is not None:
+            env["CAR_SOAK_PROBE"] = str(self.probe)
         return env
 
     def write_settings(self, style: str | None = None) -> None:
@@ -711,6 +722,7 @@ class Soak:
             import released
             src = released.package(options.reference)
         self.world = World(base, options.engine, core_dir, src)
+        self.world.probe = getattr(options, "probe_file", None)
         self.world.install_stand_ins(compile_world(tools))
         if options.engine == "rust":
             self.world.install_rust(compile_host(tools))
@@ -955,7 +967,50 @@ class Soak:
                   "queue": {"continuations_sent": len(self.codex.requests), "deletes": self.codex.deletes},
                   "events": [event.view(self.origin) for event in self.events],
                   "samples": self.samples, "log": self.log_lines[-400:]}
+        probe = getattr(self.options, "probe_file", None)
+        if probe is not None:
+            report["probe"] = probe_summary(probe)
         return report
+
+
+def read_probe(path) -> list:
+    """The probe's lines (car-watcher's src/probe.rs), each a dict; a damaged line is skipped."""
+    lines = []
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except OSError:
+        return lines
+    for line in text.splitlines():
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict):
+            lines.append(found)
+    return lines
+
+
+def probe_summary(path) -> dict:
+    """The first and the last probe line's numbers, and every size that changed between them (file name only)."""
+    lines = read_probe(path)
+    summary = {"file": Path(path).name, "lines": len(lines)}
+    if not lines:
+        return summary
+    first, last = lines[0], lines[-1]
+
+    def numbers(line):
+        heaps = line.get("heaps") or [[0, 0, 0]]
+        return {"t": line.get("t"), "private": line.get("private"), "rust_live": line.get("rust_live"),
+                "rust_blocks": line.get("rust_blocks"), "sqlite_used": line.get("sqlite_used"),
+                "store_cache": line.get("store_cache"), "process_heap_allocated": heaps[0][0],
+                "process_heap_committed": heaps[0][1], "heaps": len(heaps),
+                "heaps_committed": sum(each[1] for each in heaps)}
+    summary.update(first=numbers(first), last=numbers(last))
+    sizes_first, sizes_last = first.get("sizes") or {}, last.get("sizes") or {}
+    summary["sizes_changed"] = {name: [sizes_first.get(name), sizes_last.get(name)]
+                                for name in sorted(set(sizes_first) | set(sizes_last))
+                                if sizes_first.get(name) != sizes_last.get(name)}
+    return summary
 
 
 def text_report(report: dict) -> str:
@@ -984,6 +1039,19 @@ def text_report(report: dict) -> str:
         report["queue"]["continuations_sent"], report["queue"]["deletes"], ", ".join(report["child_processes_seen"]) or "none"))
     if verdict.get("left_running"):
         lines.append("STILL RUNNING: %s" % verdict["left_running"])
+    probe = report.get("probe")
+    if probe is not None and not probe["lines"]:
+        lines.append("probe: no line was written (a core built without car-host's feature soak-probe?)")
+    elif probe is not None:
+        mib = lambda value: "-" if value is None else "%.2f" % (value / 1048576)
+        first, last = probe["first"], probe["last"]
+        lines.append("probe: %d lines; MiB first -> last: rust %s -> %s, sqlite %s -> %s, process heap allocated %s -> %s, "
+                     "committed %s -> %s, all heaps committed %s -> %s (%s -> %s heaps)" % (
+                         probe["lines"], mib(first["rust_live"]), mib(last["rust_live"]), mib(first["sqlite_used"]),
+                         mib(last["sqlite_used"]), mib(first["process_heap_allocated"]), mib(last["process_heap_allocated"]),
+                         mib(first["process_heap_committed"]), mib(last["process_heap_committed"]),
+                         mib(first["heaps_committed"]), mib(last["heaps_committed"]), first["heaps"], last["heaps"]))
+        lines.append("probe sizes that changed: %s" % (json.dumps(probe["sizes_changed"]) or "none"))
     return "\n".join(lines) + "\n"
 
 
@@ -1000,6 +1068,9 @@ def main(argv=None) -> int:
     parser.add_argument("--work", default=None, help="where the scratch tree is made (default: the system's temporary folder)")
     parser.add_argument("--report-dir", required=True, help="a folder outside the repository")
     parser.add_argument("--keep", action="store_true", help="keep the scratch tree")
+    parser.add_argument("--probe", action="store_true",
+                        help="give the watcher CAR_SOAK_PROBE (<report>-probe.jsonl): a core built with the feature soak-probe "
+                             "writes its memory numbers there every 30 s")
     parser.add_argument("--fault", choices=("crash", "queue-fails"), default=None,
                         help="prove the verdict catches a fault: crash (the watcher is killed at 40 s) or queue-fails (every "
                              "continuation is refused by Codex's queue)")
@@ -1011,6 +1082,8 @@ def main(argv=None) -> int:
     except ValueError:
         pass
     report_dir.mkdir(parents=True, exist_ok=True)
+    name = "soak-%s-%sh-%s" % (options.engine, ("%g" % options.hours).replace(".", "_"), time.strftime("%Y%m%d-%H%M%S"))
+    options.probe_file = report_dir / (name + "-probe.jsonl") if options.probe else None
     soak = Soak(options)
     ended = []
 
@@ -1027,7 +1100,6 @@ def main(argv=None) -> int:
         base = getattr(soak, "base", None)
         if base is not None and not options.keep:
             shutil.rmtree(base, ignore_errors=True)
-    name = "soak-%s-%sh-%s" % (options.engine, ("%g" % options.hours).replace(".", "_"), time.strftime("%Y%m%d-%H%M%S"))
     (report_dir / (name + ".json")).write_text(json.dumps(report, indent=1), encoding="utf-8")
     text = text_report(report)
     (report_dir / (name + ".txt")).write_text(text, encoding="utf-8")

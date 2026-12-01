@@ -8,6 +8,10 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Seat soakmem: the soak's memory probe (`Engine::probe_sizes`); never in a shipped build.
+soak-probe = []
+
 [dependencies]
 car-codex = { path = "../car-codex" }
 car-machine = { path = "../car-machine" }

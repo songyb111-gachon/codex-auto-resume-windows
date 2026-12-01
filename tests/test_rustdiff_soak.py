@@ -155,6 +155,58 @@ class VerdictTests(unittest.TestCase):
         self.assertIn("events answered: 2 of 2", text)
 
 
+class ProbeTests(unittest.TestCase):
+    """--probe (seat soakmem): the watcher's CAR_SOAK_PROBE file read back, and the guards every world's watcher gets."""
+
+    def line(self, t, rust, sizes, heaps=((10 << 20, 12 << 20, 16 << 20), (1 << 20, 2 << 20, 4 << 20))):
+        return json.dumps({"t": t, "private": 20 << 20, "rust_live": rust, "rust_blocks": 100, "rust_allocations": 1000,
+                           "sqlite_used": 3 << 20, "sqlite_high": 4 << 20, "store_cache": 1 << 20,
+                           "heaps": [list(each) for each in heaps], "sizes": sizes})
+
+    def test_the_summary_reads_the_first_and_last_line_and_names_what_changed(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            path = Path(folder) / "soak-rust-1h-probe.jsonl"
+            path.write_text("\n".join([self.line(0.0, 5 << 20, {"told": 1, "announced": 4}), "{damaged",
+                                       self.line(60.0, 7 << 20, {"told": 9, "announced": 4})]) + "\n", encoding="utf-8")
+            summary = soak.probe_summary(path)
+        self.assertEqual(summary["file"], "soak-rust-1h-probe.jsonl")
+        self.assertEqual(summary["lines"], 2)
+        self.assertEqual(summary["first"]["rust_live"], 5 << 20)
+        self.assertEqual(summary["last"]["rust_live"], 7 << 20)
+        self.assertEqual(summary["last"]["process_heap_committed"], 12 << 20)
+        self.assertEqual(summary["last"]["heaps_committed"], 14 << 20)
+        self.assertEqual(summary["sizes_changed"], {"told": [1, 9]})
+
+    def test_a_core_without_the_probe_is_said_so(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            summary = soak.probe_summary(Path(folder) / "none.jsonl")
+        self.assertEqual(summary, {"file": "none.jsonl", "lines": 0})
+        verdict = soak.verdict_of([], samples(60), None, 3600.0, [])
+        report = {"engine": "rust", "hours": 1.0, "verdict": verdict, "samples": samples(60), "child_processes_seen": [],
+                  "queue": {"continuations_sent": 0, "deletes": 0}, "probe": summary}
+        self.assertIn("probe: no line was written", soak.text_report(report))
+
+    def test_the_watcher_gets_the_probe_only_when_asked_and_always_the_guards(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            base = soak.long_path(folder)
+            world = soak.World(base, "rust", CORE, None)
+            saved = os.environ.get("CAR_SOAK_PROBE")
+            os.environ["CAR_SOAK_PROBE"] = str(base / "inherited.jsonl")
+            try:
+                env = world.environment()
+                self.assertNotIn("CAR_SOAK_PROBE", env)
+                world.probe = base / "asked.jsonl"
+                self.assertEqual(world.environment()["CAR_SOAK_PROBE"], str(base / "asked.jsonl"))
+            finally:
+                if saved is None:
+                    os.environ.pop("CAR_SOAK_PROBE", None)
+                else:
+                    os.environ["CAR_SOAK_PROBE"] = saved
+            for name in ("CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH"):
+                with self.subTest(name):
+                    self.assertEqual(env[name], "1")
+
+
 class CheckTests(unittest.TestCase):
     """Soak.check: what answers an event, what fails it and what leaves it waiting (a stand-in Codex and state, no process)."""
 

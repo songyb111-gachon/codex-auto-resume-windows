@@ -35,6 +35,8 @@ pub mod journal;
 pub mod ledger;
 pub mod legacy;
 pub mod machine;
+#[cfg(feature = "soak-probe")]
+pub mod memprobe;
 pub mod migrations;
 pub mod open;
 pub mod plugclaims;

@@ -266,6 +266,15 @@ pub fn memory(path: Option<&Path>, writable: bool) -> Arc<Mutex<ChainMemory>> {
     )
 }
 
+/// The soak probe's look (seat soakmem, feature `soak-probe`): how many chain memories this process holds.
+#[cfg(feature = "soak-probe")]
+pub fn probe_memories() -> usize {
+    MEMORIES
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .len()
+}
+
 fn winpathed(path: &Path) -> String {
     car_config::winpath::path_str(&path.to_string_lossy())
 }
