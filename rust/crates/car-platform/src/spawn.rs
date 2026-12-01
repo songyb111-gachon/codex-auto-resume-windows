@@ -595,3 +595,18 @@ impl Starter for SystemStarter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_variable_taken_from_the_environment_is_answered_once_and_gone() {
+        let name = format!("CAR_PLATFORM_TAKE_TEST_{}", std::process::id());
+        // SAFETY: a variable of this test's own name, which no other test reads.
+        unsafe { std::env::set_var(&name, "1") };
+        assert_eq!(take_from_environment(&name).as_deref(), Some("1"));
+        assert!(std::env::var_os(&name).is_none());
+        assert_eq!(take_from_environment(&name), None);
+    }
+}
