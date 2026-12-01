@@ -92,11 +92,20 @@ class RealWorldTests(unittest.TestCase):
     def assertGuarded(self, environment):
         self.assertEqual({name: environment.get(name) for name in self.GUARDS}, self.GUARDS)
 
-    def test_the_stub_runs_with_both(self):
+    def test_the_stub_runs_with_both_each_recording_beside_the_toasts(self):
         shim = _by_path("rust_proxy_harness_shim", "shim.py")
-        self.assertGuarded(shim.stub_environment(["status"], {"PATH": "C:\\Windows"}))
-        # A test's own value is not what decides it: the guards are the lane's.
-        self.assertGuarded(shim.stub_environment(["status"], {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""}))
+        folder = shim._machine_folder()
+        records = {"CAR_NO_REAL_POWER": str(folder / "power.txt"), "CAR_NO_REAL_LAUNCH": str(folder / "launches.txt")}
+        for given in ({"PATH": "C:\\Windows"}, {"CAR_NO_REAL_POWER": "", "CAR_NO_REAL_LAUNCH": ""},
+                      {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}):          # the lane's workers' own
+            with self.subTest(given=given):
+                made = shim.stub_environment(["status"], given)
+                self.assertEqual({name: made[name] for name in records}, records)
+                self.assertEqual(Path(made["CAR_NO_REAL_TOAST"]).parent, Path(made["CAR_NO_REAL_POWER"]).parent)
+        # A file the test named itself is kept, as its other own values are.
+        own = {"CAR_NO_REAL_POWER": "D:\\scratch\\power.txt", "CAR_NO_REAL_LAUNCH": "D:\\scratch\\launches.txt"}
+        made = shim.stub_environment(["status"], dict(own))
+        self.assertEqual({name: made[name] for name in own}, own)
 
     def recorded_start(self, module, start):
         seen = []

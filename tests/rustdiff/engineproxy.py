@@ -44,7 +44,8 @@ def _lane_popen():
 
 ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = object()
-# As tests/rustdiff/shim.py's REAL_WORLD (seat coreharness; this file loads by path, alone).
+# car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD names them (seat coreharness; this file loads
+# by path, alone): set, the server refuses a power action and a launch of ours, keeping no record.
 REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1"}
 
 
