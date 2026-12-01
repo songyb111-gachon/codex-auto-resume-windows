@@ -257,10 +257,11 @@ if mode in ("cli", "dispatch"):
 '''
 
 
-def run_reference(home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None):
+def run_reference(home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None, tree=None):
     """The tag's command line (mode "cli") or `codex-auto-resume.exe`'s dispatch (mode "dispatch") on `home`, from the
-    tag's own tree (src, scripts): (code, stdout, stderr, calls)."""
-    tree = gen_cli.tree(tag or reference.TAG)
+    tag's own tree (src, scripts), or from `tree` (a copy of it a diff has changed: the advanced package beside src, seat
+    edfix): (code, stdout, stderr, calls)."""
+    tree = Path(tree) if tree is not None else gen_cli.tree(tag or reference.TAG)
     folder = Path(tempfile.mkdtemp(prefix="car-v0627-mcp-cli-spec-"))
     try:
         spec = {"world": world, "mode": mode, "home": str(home), "argv": list(argv),
@@ -280,9 +281,11 @@ def run_reference(home: Path, world: dict, argv, *, mode="dispatch", stdin: byte
     return done.returncode, done.stdout, done.stderr, calls
 
 
-def run_rust(harness: core.Harness, home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None):
-    """car-bin on `home` through car-harness's `cli.run`: (code, stdout, stderr, calls)."""
-    tree = gen_cli.tree(tag or reference.TAG)
+def run_rust(harness: core.Harness, home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None,
+             tree=None):
+    """car-bin on `home` through car-harness's `cli.run`: (code, stdout, stderr, calls). `tree` is the project root the
+    reference ran from, where a diff gave it one."""
+    tree = Path(tree) if tree is not None else gen_cli.tree(tag or reference.TAG)
     _, line = harness.call("cli.run", home=str(home), world=world, argv=list(argv), input=stdin.hex(),
                            project_root=str(tree), entry=mode)
     reply = json.loads(line.decode("utf-8"))["reply"]

@@ -12803,3 +12803,64 @@ changed file. AUDIT-v0628: FIXED under ui5's line, plus two lines (the refusal k
   reads it; route it (`app.new {store: true}` when the test's engine has a store) if one does.
 * The loop's `Homes` is handed to every reload with an engine, so a home started by `Homes::sync` gets later reloads; its first
   values still come from `home_engine` (the stored values and the keys at its start), as `Homes._engine` does.
+## Seat edfix: the edition an uninstall notes (branch `car-v0627-edfix`, from instfix `7013a9d28`, 2026-11-30)
+
+One difference between the port and v0.6.26's uninstall, found by Integration 14's reading of car-bin and left for this seat:
+`_note_edition_left` (commands/install.py) writes the edition that RUNS - `edition.name().value + "\n"`, text mode, so
+`advanced\r\n` on Windows - to `config\edition-left.txt`, and both installers read it (`$leftBy -cne 'advanced'`): an advanced
+uninstall that keeps the data, then an advanced reinstall, is the same edition coming back and its capabilities stay as an
+update keeps them (K2, amended 2026-10-18); `standard`, or no note, enters the edition and setup is told `--edition-from
+standard`, which turns every capability off. car-bin's `note_edition_left` wrote the fixed bytes `standard\r\n`, so on the
+advanced edition every capability would have started off after such a reinstall.
+
+* **Fix (`dd381980f`, car-bin cli.rs).** `note_edition_left(paths, io, pid, edition)` writes `format!("{edition}\r\n")`; the word is
+  `edition_running(machine)` = `car_policy::plug::edition::name(<project root>\src)` - the advanced package's presence beside
+  core's `src`, which is what `edition.name()` looks at, and what the installer and the bootstrap can read too - not the plug
+  (a damaged advanced installation, whose plug is a DamagedPlug, still notes advanced, as the reference does, and nothing is
+  built or loaded to answer: `Plugs::get` is not called). The refusals (state folder not ours, the note a link, the folder
+  not confined) and the warning's text are as before and were already the tag's. Unit tests (`edition_note_tests`, 5): the word
+  and the CRLF for both editions, a note replaced, the warning with no temporary file left, no note in a folder that is not
+  ours, and `edition_running`'s look (a folder of the package's name with no `__init__.py` is no edition).
+* **Diff (`d61820d31`, tests/rustdiff/diffs_edfix.py `NoteDiff`, 4 tests, 25 uninstall runs).** The tag's `cli.main` and car-harness's
+  `cli.run` over the same scratch installation: `uninstall --keep-state` (with and without `--keep-logs`, the advanced state
+  beside it), five older notes replaced, no note without `--keep-state`, none in a state folder with no marker, none through a junction
+  where the file goes, and the warning where a folder is. The advanced tree is a copy of the tag's with the tag's
+  `codex_auto_resume_advanced` beside `src` (`advanced_tree`; the reference's `edition.name()` and car-bin's look find it
+  alike); cliworld's `run_reference` / `run_rust` and diffs_cli's `CliBase.run_cli` take an optional `tree`. **On 7013a9d28 it fails
+  in 7 of its subtests, every advanced one that writes a note** (`reference b'advanced\r\n', rust b'standard\r\n'`);
+  the standard ones and the refusals were equal already. After the fix: equal, with diffs_cli's CommandsDiff and SetupDiff.
+* **Installer proof (`6520e06ff`, tests/test_rust_edition_left.py, 4 tests).** build/rust_install/install.ps1 whole on a scratch
+  home with test_rust_install's Scratch, stage and stand-ins; the wrapper (as test_rust_install_undo_state's) makes two answers
+  of the stub core real: `uninstall` also runs the REAL advanced core's own `uninstall` (the core built with car-platform's
+  `proof-registry` into advanced/rust/target/proofreg - `CAR_PROOF_REGISTRY_BUILD=1 cargo build --release --locked -p car-adv-bin
+  --bin codex-auto-resume --features car-platform/proof-registry --target-dir target/proofreg`, in advanced/rust after
+  `. tools/rustflags.sh release` - copied to a scratch `app\bin` with the package's marker in `app\src`, its registry a scratch
+  hive, Start menu / Desktop / Codex folders the scratch's), and `setup --edition-from` turns every capability of the advanced
+  settings off, as car-adv's `edition_changed` does. Proofs: the real core's note is `advanced\r\n`; after the keep-data
+  uninstall the reinstall is told nothing about an edition change (two `setup` calls, none with `--edition-from`) and both
+  armed capabilities are still armed; with the old note `standard\r\n`, and with no note, the reinstall's setup is `setup
+  --edition-from standard` and both are off (the wrapper is sensitive to the note); the proof core carries the mark and the
+  release core does not.
+* **Mutation checks** (each alone, restored by `git checkout`; scripts in the scratchpad): M1 the fixed word back
+  (`b"standard\r\n"`) -> 2 unit tests, and the diff's 7 on 7013a9d28, which is this mutation; M2 the line ending `\n` -> 2 unit tests;
+  M3 the note skipped on `--keep-state` (the call removed; harness and the advanced proof core rebuilt) -> the diff
+  (13 subtests: the note is on the reference only) and the installer proof (3 of 4); M4 `edition_running` always standard -> the
+  `edition_running` unit test; M5 the warning's last word changed -> the warning's unit test; M6 the ownership check dropped ->
+  the unit test of a folder that is not ours. 6 of 6 caught.
+* **Re-diff**: `python -X utf8 tests/rustdiff/rediff_edfix.py --reference v0.6.26` (followed: commands/install.py, edition.py,
+  build/install/install.ps1, scripts/plugin_setup.py; runs diffs_edfix and diffs_cli, the car-bin note tests and the installer
+  proof).
+* **Audit line** (AUDIT-v0628.md, edfix): none new - the port was stricter in no way here; it wrote the wrong word. Kept as the
+  reference has it: the note's word is the package's presence, so a damaged advanced installation notes advanced.
+* **For later seats / Integration 15:** the advanced proof core (`advanced/rust/target/proofreg`) is a build the installer proofs
+  can use for any real-core step of the advanced edition (its registry is a scratch hive; never HKCU); `check_groundwork`
+  forbids the package's name and `advanced\` in rust/, so tests there take `Edition::Advanced.as_str()` and
+  `edition::ADVANCED_PACKAGE`. The README of rustdiff and rediff_instfix.py's BUILD line are unchanged; add the advanced
+  proof build to a release run's lines where it wants test_rust_edition_left (it skips with the build command otherwise).
+* **Gates** (both workspaces, after the last source commit `566a85292`): fmt --check, clippy --locked --all-targets -D warnings,
+  test --locked --no-fail-fast (rust/: 268 passed, 2 ignored; advanced/rust: 74 passed), deny --locked check: rc=0 in both;
+  check_groundwork rc=0; **check_rebuild** (CAR_REBUILD_DIR=/d/car-target/car-v0627-edfix/rebuild) rc=0, profile-path scan none.
+  Diffs: `run.py --reference v0.6.26 --reference-python bundled -k diffs_edfix -k diffs_cli` rc=0 (CLI commands 35 runs, plugin_setup
+  192 runs, the uninstall note equal on both trees). test_rust_edition_left: standard lane Ran 4, OK, no skip (98 s, detached);
+  advanced lane (CODEX_AR_EDITION=advanced, advanced/src on the path) Ran 4, OK, no skip (107 s). Nothing of this seat is left
+  undone; the pictures are not touched (no drawing, panel, bridge answer or version changed).
