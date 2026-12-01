@@ -55,7 +55,8 @@ impl DefinitionAsked for CapabilityDef {
     }
 
     fn has_code(&self, word: &Value) -> bool {
-        word_of(word).is_some_and(|text| self.codes.iter().any(|code| code == text))
+        // Its own codes, and a v0.6.27 beta's for it (`registry::BETA_CODES`).
+        word_of(word).is_some_and(|text| self.owns_code(text))
     }
 
     fn code_of(&self, word: &Value) -> Option<String> {
