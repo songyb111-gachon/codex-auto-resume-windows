@@ -13,7 +13,7 @@ use car_adv::codex::lineage::Child;
 use car_adv::codex::session::{Channel, SessionError};
 use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
-use car_adv::engine::goal::{GoalSeen, GoalWorld, m2b_passed};
+use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_passed};
 use car_adv::engine::headless::{Follows, RunWorld, TurnsReader, Unreadable};
 use car_adv::engine::opentarget::OpenWorld;
 use car_adv::engine::steer::SteerWorld;
@@ -519,8 +519,12 @@ impl World {
                     _ => None,
                 }
             }),
-            m2b: Arc::new(move || passed),
+            m2b: Arc::new(move || M2bWord::of_pass(passed)),
             clock: Arc::new(move || *clock.lock().unwrap_or_else(PoisonError::into_inner)),
+            // v0.6.26's world has no seam for the Goal try (seat GF2): nothing is tried, as the reference.
+            held: Arc::new(|_| None),
+            engine: Arc::new(|| None),
+            tries: None,
         }
     }
 
