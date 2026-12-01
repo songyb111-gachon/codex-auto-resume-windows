@@ -8003,5 +8003,51 @@
    }
   },
   "summary": "The capability registry's own check refuses three more kinds of malformed definition (shipped data only)."
+ },
+ {
+  "id": "GF1-plug-api-9",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_settings_plug",
+  "test": "PlugDiff.test_plug_null_and_checks",
+  "cases": {
+   "plug.tables PLUG_API": {
+    "reference": 8,
+    "rust": 9
+   }
+  },
+  "summary": "The plug interface is version 9 in the beta (P23, verify, for the Goal channel's try): an advanced crate written for v0.6.26's 8 is not loaded; nothing a person sees changes."
+ },
+ {
+  "id": "GF2-release-clears-client-id",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "GF2's F2 question: the fallback after a take-back (main session's pick, 2026-12-01 ~18:40; the owner may revise)"
+  },
+  "family": "diffs_engine_channel",
+  "test": "ChannelTakeBack.test_not_confirmed_is_taken_back_and_v0626_settles_it_as_the_beta_does",
+  "cases": {
+   "the take-back released, then the ordinary continuation": {
+    "reference": {
+     "recovery_client_id": "kept",
+     "end": [
+      "submission_unknown",
+      "ambiguous_receipt",
+      2
+     ]
+    },
+    "rust": {
+     "recovery_client_id": null,
+     "end": [
+      "turn_completed",
+      null,
+      2
+     ]
+    }
+   }
+  },
+  "summary": "After the Goal try is taken back, the release gives up the try's own client id, so the ordinary continuation that follows can end recovered where Codex tags its queue items; v0.6.26 keeps the id on every release (a downgraded watcher still ends that interruption unknown, never sending again)."
  }
 ]

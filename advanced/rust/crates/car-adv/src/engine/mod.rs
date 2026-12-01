@@ -21,6 +21,7 @@ pub mod feed;
 pub mod fleet;
 pub mod foropen;
 pub mod goal;
+pub mod goaltry;
 pub mod headless;
 pub mod hookclaims;
 pub mod keepgoing;

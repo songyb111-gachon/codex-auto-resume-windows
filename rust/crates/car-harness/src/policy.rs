@@ -456,6 +456,13 @@ impl Plug for Answering {
     fn admission(&self, _: &Value) -> plug::Hook<Alternative> {
         self.answer()
     }
+    /// P23 (v0.6.27 beta): asked only of a plug that wants it - this one wants P23 alone, which no tag case reads.
+    fn wants(&self, point: Point) -> Result<bool, HookFailed> {
+        Ok(point == Point::Verify)
+    }
+    fn verify(&self, _: &Value) -> plug::Hook<Alternative> {
+        self.answer()
+    }
 }
 
 /// A plug that wants P21 and answers it with one value: `Guarded.power`'s check, end to end.
@@ -502,6 +509,7 @@ fn consult(point: &str, word: &Value) -> Py<Value> {
         Point::Supervision => guarded.supervise(&record),
         Point::Delivery => guarded.delivery(&record),
         Point::Admission => guarded.admission(&record),
+        Point::Verify => guarded.verify(&record),
         _ => return Err("ValueError"),
     };
     Ok(Value::Array(vec![

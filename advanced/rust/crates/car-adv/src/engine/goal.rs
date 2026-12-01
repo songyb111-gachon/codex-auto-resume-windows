@@ -8,6 +8,16 @@
 //!
 //! Its seams ([`GoalWorld`]): the app-server session (`session=`), the goals reader (`home=`: a goal that cannot be read
 //! is no goal), M2b's verdict for the Codex in force (`view=`, `measured=`), and the clock.
+//!
+//! v0.6.27 beta (#70, seat GF2; GOAL-FALLBACK-DESIGN 2): where M2b was never made on the Codex in force (no verdict, or a
+//! PASS on another Codex), P5 TRIES the channel while the app holds the conversation - the goal set active and the
+//! continuation queued exactly as v0.6.26 does it, an entry in `goaltries.json` written first ([`super::goaltry`]) -
+//! and P23 (`verify`) has core take it back where Codex did not take it within 150 s, or the goal or the engine changed;
+//! core then releases it and sends the ordinary continuation (P5 and P3 defer for that interruption). P14 (`moved`)
+//! records what each try came to. A PASS on this very Codex is v0.6.26's channel, a FAIL (or the automatic check's
+//! GONE) v0.6.26's DEFER; nothing a try records ever changes what the next interruption is asked (the owner's Q1). The
+//! world's three beta seams - `held`, `engine`, `tries` - each answer "cannot tell" in a world that has none, and then
+//! nothing is tried: what every v0.6.26 diff's world gives.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -15,10 +25,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 use car_config::Paths;
 use car_machine::domain::ids;
 use car_machine::json::{Map, Str, Value};
+use car_machine::vocab_gen::domain_states::TERMINAL;
 use car_policy::classify::failures::reset_verified_value;
 use car_policy::classify::vocab_gen::failures;
 use car_policy::plug::{Alternative, Channel, Route};
 
+use super::goaltry::{Came, GoalNow, GoalTries, Phase, Why, decide, goal_digest, key_of};
 use super::markerfree::{Open, no_session, not_started, prompt_passes, queue_id, text_input};
 use crate::capabilities::{Code, Raised, Said, Spoke};
 use crate::codex::session::{self, SessionError};
@@ -45,26 +57,89 @@ pub struct GoalSeen {
 /// `Goals(home).read(thread_id)`, every failure None (`_goal`: a goal that cannot be read is no goal).
 pub type GoalLook = Arc<dyn Fn(&Value) -> Option<GoalSeen> + Send + Sync>;
 
+/// How M2b stands for the Codex in force, as P5 reads it (GOAL-FALLBACK-DESIGN 2.1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum M2bWord {
+    /// A PASS made on this very Codex: v0.6.26's channel.
+    Pass,
+    /// A FAIL on any Codex, or the automatic check's GONE for M2b's calls: DEFER, as v0.6.26.
+    Fail,
+    /// No verdict, or a PASS on another Codex (the automatic check never stands in): a try, where 2.2 holds.
+    Unsettled,
+    /// The Codex in force, the view or the table cannot be told: DEFER.
+    Unknown,
+}
+
+impl M2bWord {
+    /// v0.6.26's `_m2b()` as a word: a pass, or nothing to tell a FAIL from no verdict by (no try is made of it).
+    pub fn of_pass(passed: bool) -> M2bWord {
+        if passed {
+            M2bWord::Pass
+        } else {
+            M2bWord::Unknown
+        }
+    }
+}
+
+/// `settled(M2B, version, table, checked)` as P5's word: the version unknown is Unknown; HERE a pass; FAILED and GONE a
+/// fail; STANDS_IN and UNSETTLED unsettled - a try is never made a PASS by the automatic check.
+pub fn m2b_word(
+    version: Option<&str>,
+    table: &crate::measured::Table,
+    checked: &crate::autocheck::Results,
+) -> M2bWord {
+    use crate::autocheck::Settled;
+    if version.is_none() {
+        return M2bWord::Unknown;
+    }
+    match crate::autocheck::settled(crate::vocabulary::Measurement::M2b, version, table, checked) {
+        Settled::Here => M2bWord::Pass,
+        Settled::Failed | Settled::Gone => M2bWord::Fail,
+        Settled::StandsIn | Settled::Unsettled => M2bWord::Unsettled,
+    }
+}
+
+/// `app_holds(paths, thread)`: whether the running app holds a conversation now; None where that cannot be told.
+pub type HeldLook = Arc<dyn Fn(&Value) -> Option<bool> + Send + Sync>;
+
 /// The seams the code is made with.
 #[derive(Clone)]
 pub struct GoalWorld {
     pub open: Open,
     pub goal: GoalLook,
-    /// `_m2b()`: M2b's recorded verdict a pass for the Codex in force (any failure: no).
-    pub m2b: Arc<dyn Fn() -> bool + Send + Sync>,
+    /// `_m2b()`: how M2b stands for the Codex in force (any failure: Unknown).
+    pub m2b: Arc<dyn Fn() -> M2bWord + Send + Sync>,
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
+    /// `app_holds(paths, thread)`: True where the running app holds the conversation now, None where that cannot be
+    /// told (no try).
+    pub held: HeldLook,
+    /// The Codex in force as the view names it, None where it cannot be told (no try).
+    pub engine: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    /// The tries and their file; None in a world that keeps none (no try).
+    pub tries: Option<Arc<GoalTries>>,
 }
 
 impl GoalWorld {
-    /// What `make(paths)` gives: no session, no goals (no Codex home known here), no M2b, the system clock.
+    /// What `make(paths)` gives: no session, no goals (no Codex home known here), no M2b, the system clock, and nothing
+    /// to try with.
     pub fn bare() -> GoalWorld {
         GoalWorld {
             open: no_session(),
             goal: Arc::new(|_| None),
-            m2b: Arc::new(|| false),
+            m2b: Arc::new(|| M2bWord::Unknown),
             clock: Arc::new(crate::state::session::wall_clock),
+            held: Arc::new(|_| None),
+            engine: Arc::new(|| None),
+            tries: None,
         }
     }
+}
+
+/// A try P5 named (E1): the interruption's key and the Codex it is tried on. Nothing is written until the send.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Try {
+    pub key: String,
+    pub engine: String,
 }
 
 /// `m2b_passed(view, measured)`: a pass on the very version the Compatibility Registry's view names. `entry` is
@@ -224,8 +299,31 @@ impl GoalHands {
     }
 
     /// `send(thread_id, prompt, client_id=None)`: the goal set active, then the words added to the queue; never
-    /// raises.
-    pub fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
+    /// raises. With a try (E2), its entry is written once the goal is read and before anything is asked of Codex - a
+    /// write that fails is not_started - and an answer of not_started drops it (VOID).
+    pub fn send(
+        &self,
+        thread_id: &str,
+        prompt: &Str,
+        client_id: Option<&str>,
+        attempt: Option<&Try>,
+    ) -> Value {
+        let told = self.sent(thread_id, prompt, client_id, attempt);
+        if let (Some(attempt), Some(tries)) = (attempt, &self.world.tries)
+            && is(field(&told, "outcome"), "not_started")
+        {
+            tries.ended(&attempt.key, Came::Void, false, (self.world.clock)());
+        }
+        told
+    }
+
+    fn sent(
+        &self,
+        thread_id: &str,
+        prompt: &Str,
+        client_id: Option<&str>,
+        attempt: Option<&Try>,
+    ) -> Value {
         let thread = word(thread_id);
         if !ids::is_uuid(&thread)
             || !prompt_passes(prompt)
@@ -245,6 +343,19 @@ impl GoalHands {
         else {
             return not_started("queue_preflight_failed");
         };
+        if let Some(attempt) = attempt {
+            let written = self.world.tries.as_ref().is_some_and(|tries| {
+                tries.begin(
+                    &attempt.key,
+                    &attempt.engine,
+                    &goal_digest(&before.goal_id),
+                    (self.world.clock)(),
+                )
+            });
+            if !written {
+                return not_started("queue_preflight_failed");
+            }
+        }
         let mut channel = match self.opened() {
             Ok(channel) => channel,
             Err(told) => return told,
@@ -307,12 +418,23 @@ impl Route for GoalRoute {
     }
 }
 
-/// The channel core sends through (P5).
-pub struct GoalChannel(GoalHands);
+/// The channel core sends through (P5): v0.6.26's, or a try on an engine M2b was not made on.
+pub struct GoalChannel {
+    hands: GoalHands,
+    attempt: Option<Try>,
+}
+
+impl GoalChannel {
+    /// The try this channel carries, if it is one.
+    pub fn attempt(&self) -> Option<&Try> {
+        self.attempt.as_ref()
+    }
+}
 
 impl Channel for GoalChannel {
     fn send(&self, thread_id: &str, prompt: &Str, client_id: Option<&str>) -> Value {
-        self.0.send(thread_id, prompt, client_id)
+        self.hands
+            .send(thread_id, prompt, client_id, self.attempt.as_ref())
     }
 }
 
@@ -334,6 +456,52 @@ impl GoalContinuation {
 
     fn now(&self) -> f64 {
         (self.hands.world.clock)()
+    }
+
+    /// The try's entry for `record`'s interruption, if one is in flight or fell back, with the key and the moment it
+    /// was read at (`now`, else the world's clock). A world with no tries asks nothing at all - not even the clock - so
+    /// every v0.6.26 world sees exactly the calls the reference makes.
+    fn entry(
+        &self,
+        record: &Value,
+        now: Option<f64>,
+    ) -> Option<(String, super::goaltry::Entry, f64)> {
+        let tries = self.hands.world.tries.as_ref()?;
+        let Value::Str(id) = field(record, "interruption_id") else {
+            return None;
+        };
+        let key = key_of(id.as_str()?);
+        let now = now.unwrap_or_else(|| self.now());
+        let entry = tries.entry(&key, now)?;
+        Some((key, entry, now))
+    }
+
+    /// E1, conditions 2-5 of 2.2 (condition 1 is the caller's `limited`): the try P5 may name for `record`, if any.
+    fn attempt(&self, record: &Value) -> Option<Try> {
+        let world = &self.hands.world;
+        let tries = world.tries.as_ref()?;
+        if !tries.writable() {
+            return None;
+        }
+        let engine = (world.engine)()?;
+        let Value::Str(id) = field(record, "interruption_id") else {
+            return None;
+        };
+        let key = key_of(id.as_str()?);
+        if (world.held)(field(record, "thread_id")) != Some(true) {
+            return None;
+        }
+        Some(Try { key, engine })
+    }
+
+    /// The goal as P23 and P14 compare it with the entry's: its digest and status, None where it cannot be read.
+    fn goal_now(&self, record: &Value) -> Option<GoalNow> {
+        self.hands
+            .goal(field(record, "thread_id"))
+            .map(|goal| GoalNow {
+                digest: goal_digest(&goal.goal_id),
+                status: goal.status,
+            })
     }
 }
 
@@ -365,6 +533,14 @@ impl Code for GoalContinuation {
         if !is(name, "thread_available") || !usage_record(record) {
             return Ok(Said::Defer);
         }
+        // The owner's Q3 (2026-11-29): a try taken back is not held for the goal's runtime - the try just showed it did
+        // not carry the conversation on - so the ordinary continuation goes as soon as core releases it.
+        if self
+            .entry(record, None)
+            .is_some_and(|(_, entry, _)| entry.phase != Phase::Sent)
+        {
+            return Ok(Said::Defer);
+        }
         let key = super::emptyreply::thread_key(field(record, "interruption_id"));
         let goal = self.hands.goal(field(record, "thread_id"));
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
@@ -384,12 +560,115 @@ impl Code for GoalContinuation {
         })
     }
 
-    /// P5: the channel only where M2b passed for the Codex in force and the goal is paused by the usage limit.
+    /// P5: the channel where M2b passed for the Codex in force and the goal is paused by the usage limit (v0.6.26); a
+    /// try of it where M2b is unsettled and 2.2 holds (v0.6.27 beta); DEFER anywhere else - and for an interruption a
+    /// try is in flight for or fell back from (one try per interruption).
     fn sender(&mut self, record: &Value) -> Spoke {
-        if !(self.hands.world.m2b)() || self.hands.limited(record).is_none() {
+        let word = (self.hands.world.m2b)();
+        if word != M2bWord::Pass && word != M2bWord::Unsettled {
             return Ok(Said::Defer);
         }
-        Ok(Said::Channel(Box::new(GoalChannel(self.hands.clone()))))
+        if self.entry(record, None).is_some() {
+            return Ok(Said::Defer);
+        }
+        let attempt = match word {
+            M2bWord::Pass => None,
+            _ => match self.attempt(record) {
+                Some(attempt) => Some(attempt),
+                None => return Ok(Said::Defer),
+            },
+        };
+        if self.hands.limited(record).is_none() {
+            return Ok(Said::Defer);
+        }
+        Ok(Said::Channel(Box::new(GoalChannel {
+            hands: self.hands.clone(),
+            attempt,
+        })))
+    }
+
+    /// P23 (E3): NOT_CONFIRMED where the try's item is still queued past the window, or the goal or the engine changed;
+    /// DEFER for a row no try of this process's file knows (a v0.6.26 send, a damaged file: core's own `expired`).
+    fn verify(&mut self, record: &Value) -> Spoke {
+        let now = match field(record, "now") {
+            Value::Float(now) => Some(*now),
+            Value::Int(now) => now.as_i64().map(|now| now as f64),
+            _ => None,
+        };
+        let Some((key, entry, now)) = self.entry(record, now) else {
+            return Ok(Said::Defer);
+        };
+        let (engine, goal) = if entry.phase == Phase::Sent {
+            ((self.hands.world.engine)(), self.goal_now(record))
+        } else {
+            (None, None)
+        };
+        let Some(why) = decide(&entry, now, engine.as_deref(), goal.as_ref()) else {
+            return Ok(Said::Defer);
+        };
+        if let Some(tries) = &self.hands.world.tries {
+            tries.taking_back(&key, why, now);
+        }
+        Ok(Said::Word(Alternative::NotConfirmed))
+    }
+
+    /// Whether core is taking `record` back for this try's P23 answer (its entry is TAKING_BACK).
+    fn taking_back(&mut self, record: &Value) -> Option<bool> {
+        Some(
+            self.entry(record, None)
+                .is_some_and(|(_, entry, _)| entry.phase == Phase::TakingBack),
+        )
+    }
+
+    /// P14 (E5-E8): what the try came to, once core moved its record.
+    fn moved(&mut self, record: &Value, state: &str) -> Option<Result<(), Raised>> {
+        let (key, entry, now) = self.entry(record, None)?;
+        let tries = self.hands.world.tries.as_ref()?;
+        if entry.phase == Phase::FellBack {
+            if TERMINAL.contains(&state) {
+                tries.drop_entry(&key, now);
+            }
+            return Some(Ok(()));
+        }
+        match state {
+            "submitting" | "queued" | "withdrawn_unconfirmed" => {}
+            "turn_started" => {
+                // E5: a turn ran (on time, or taken late despite the delete). Nothing more is ever sent.
+                let came = match self.goal_now(record) {
+                    Some(goal)
+                        if goal.digest == entry.goal
+                            && (goal.status == GoalStatus::Active.as_str()
+                                || goal.status == GoalStatus::Complete.as_str()) =>
+                    {
+                        Came::Worked
+                    }
+                    _ => Came::DidNot,
+                };
+                tries.ended(&key, came, false, now);
+            }
+            "submission_unknown" => tries.ended(&key, Came::Unknown, false, now),
+            other => {
+                // E6: core released our take-back to waiting - it sends the ordinary continuation. E8: anything else.
+                let released = entry.phase == Phase::TakingBack
+                    && is(field(record, "state"), "withdrawn_unconfirmed")
+                    && is(
+                        field(record, "last_error"),
+                        car_machine::vocab_beta::CHANNEL_NOT_TAKEN,
+                    )
+                    && !TERMINAL.contains(&other);
+                if released {
+                    let came = if entry.why.unwrap_or(Why::NotTaken) == Why::NotTaken {
+                        Came::DidNot
+                    } else {
+                        Came::Void
+                    };
+                    tries.ended(&key, came, true, now);
+                } else {
+                    tries.ended(&key, Came::Void, false, now);
+                }
+            }
+        }
+        Some(Ok(()))
     }
 }
 
@@ -401,4 +680,88 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
 /// `GoalContinuation(paths, ...)` with an entry point's or a test's own world.
 pub fn make_with(paths: &Paths, world: GoalWorld) -> Option<Box<dyn Code>> {
     Some(Box::new(GoalContinuation::new(paths.clone(), world)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{M2bWord, m2b_word};
+    use crate::autocheck::Results;
+    use crate::measured::Table;
+    use crate::vocabulary::{AutoResult, Measurement, Verdict};
+    use car_policy::plug::Point;
+
+    const HERE: &str = "codex-cli 0.168.0-alpha.2";
+
+    fn table(verdict: Verdict, on: &str) -> Table {
+        Table::from([(Measurement::M2b, (verdict, on.to_owned()))])
+    }
+
+    fn checked(result: AutoResult) -> Results {
+        Results::from([(Measurement::M2b, result)])
+    }
+
+    /// 2.1: a PASS here is v0.6.26's channel, a FAIL anywhere (or the automatic check's GONE) v0.6.26's DEFER; no verdict
+    /// or a PASS on another Codex is unsettled - and the automatic check's PASS never stands in for M2b.
+    #[test]
+    fn m2b_word_is_the_route_table() {
+        let none = Results::new();
+        assert_eq!(
+            m2b_word(Some(HERE), &table(Verdict::Pass, HERE), &none),
+            M2bWord::Pass
+        );
+        assert_eq!(
+            m2b_word(Some(HERE), &table(Verdict::Pass, "codex-cli 0.1.0"), &none),
+            M2bWord::Unsettled
+        );
+        assert_eq!(
+            m2b_word(Some(HERE), &Table::new(), &none),
+            M2bWord::Unsettled
+        );
+        for on in [HERE, "codex-cli 0.1.0"] {
+            assert_eq!(
+                m2b_word(Some(HERE), &table(Verdict::Fail, on), &none),
+                M2bWord::Fail
+            );
+        }
+        assert_eq!(
+            m2b_word(Some(HERE), &Table::new(), &checked(AutoResult::Fail)),
+            M2bWord::Fail
+        );
+        assert_eq!(
+            m2b_word(
+                Some(HERE),
+                &table(Verdict::Pass, "codex-cli 0.1.0"),
+                &checked(AutoResult::Pass)
+            ),
+            M2bWord::Unsettled
+        );
+        assert_eq!(
+            m2b_word(None, &table(Verdict::Pass, HERE), &none),
+            M2bWord::Unknown
+        );
+        assert_eq!(M2bWord::of_pass(true), M2bWord::Pass);
+        assert_eq!(M2bWord::of_pass(false), M2bWord::Unknown);
+    }
+
+    /// P23 is goal_continuation's alone, a point the plug does not keep for itself, asked through `answers_at` while the
+    /// definition's `points` (listed, compared with v0.6.26) stay the tag's.
+    #[test]
+    fn p23_is_goal_continuations_beta_point() {
+        use crate::registry::{self, BETA_POINTS};
+        assert_eq!(BETA_POINTS, &[(super::CAPABILITY, Point::Verify)]);
+        for (_, point) in BETA_POINTS {
+            assert!(Point::BETA.contains(point));
+            assert!(!registry::capability_points().contains(point));
+        }
+        let shipped = registry::Registry::new(registry::definitions()).expect("registry");
+        let asked: Vec<&str> = shipped
+            .at(Point::Verify)
+            .into_iter()
+            .map(|definition| definition.id.as_str())
+            .collect();
+        assert_eq!(asked, [super::CAPABILITY]);
+        let goal = shipped.get(super::CAPABILITY).expect("goal_continuation");
+        assert!(!goal.points.contains(&Point::Verify));
+        assert_eq!(goal.points, [Point::Gates, Point::Sender, Point::Unloaded]);
+    }
 }

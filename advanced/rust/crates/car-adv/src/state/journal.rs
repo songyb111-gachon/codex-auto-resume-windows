@@ -7,6 +7,7 @@
 
 use car_machine::json::Value;
 use car_policy::plug::vocab_gen::domain_plug::POINTS;
+use car_policy::plug::{Alternative, Point};
 use rusqlite::Connection;
 
 use super::ask::{DefinitionAsked, RegistryAsked};
@@ -64,13 +65,30 @@ fn reason(value: &Value) -> Value {
     closed(value, ArmingWarning::ALL)
 }
 
+/// The points a journal line may name: the tag's, then the ones a v0.6.27 beta added (P23 `verify`). advanced.sqlite
+/// (schema 9, D13) has no CHECK on them, so a v0.6.26 reader after a downgrade reads the word as it is.
+fn points() -> Vec<&'static str> {
+    POINTS
+        .iter()
+        .copied()
+        .chain(Point::BETA.iter().map(|point| point.as_str()))
+        .collect()
+}
+
+/// The answers a journal line may name: the tag's alternatives, then the betas' (P23's `not_confirmed`).
+fn answers() -> Vec<&'static str> {
+    let mut found = py::alternatives();
+    found.extend(Alternative::BETA.iter().map(|answer| answer.as_str()));
+    found
+}
+
 /// `_answer(value)` (the module's): an alternative, or a point's name.
 fn answer_word(value: &Value) -> Value {
-    let found = closed(value, &py::alternatives());
+    let found = closed(value, &answers());
     if sql::truthy(&found) {
         return found;
     }
-    closed(value, POINTS)
+    closed(value, &points())
 }
 
 /// `strftime("%Y-%m-%d", gmtime(seconds))`.
@@ -136,7 +154,7 @@ impl AdvancedState {
                 self.code(code, &capability),
                 reason(reason_word),
                 closed(actor_word, Actor::ALL),
-                closed(point, POINTS),
+                closed(point, &points()),
                 self.answer(answer),
             ],
         )?;
@@ -218,7 +236,10 @@ impl AdvancedState {
                     sql::key("actor"),
                     closed(sql::get(&row, "actor"), Actor::ALL),
                 );
-                line.insert(sql::key("point"), closed(sql::get(&row, "point"), POINTS));
+                line.insert(
+                    sql::key("point"),
+                    closed(sql::get(&row, "point"), &points()),
+                );
                 line.insert(sql::key("answer"), self.answer(sql::get(&row, "answer")));
                 line
             })
