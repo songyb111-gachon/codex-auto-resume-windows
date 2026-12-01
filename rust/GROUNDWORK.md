@@ -10252,3 +10252,160 @@ caught it, restored and rebuilt, OK) - 5 of 5 caught; item 3 adds no code to mut
 clippy -D warnings, test, deny: rc=0; check_groundwork OK after the stub's comments stopped naming the advanced tree
 (`6cb4ee1c2`); check_rebuild (D:) rc=0, every standard program the same with and without the advanced
 tree, profile-path scan clean. privacy_scan clean on every added file.
+
+## Seat guardfix: REVIEW-gate2's FIX and NOTE findings, and the parity gaps review10 and coreport2 named (branch `car-v0627-guardfix`, from coreport2 `88c10ed11`, 2026-12-01)
+
+### Step 0
+
+`83d5fead6` merges car-v0627-coreharness `59b881b2f` (--no-ff; the only conflict was this file, both sections kept) and
+`028845945` merges car-v0627-review10 `e3b12c0ee` (its two reproductions, review10_launch_guard.rs and
+review10_marker_check.rs, both failing by design at the merge).
+
+### 1. FIX 1: CAR_NO_REAL_LAUNCH covers every start of a program of ours (`b0dfb5032`)
+
+Before: car-platform's launch guard sat in `start_inheriting_nothing` and `handover::hand_over` only; review10's stub run
+of `bridge start-watcher` over a planted host started it. After, in car-platform `spawn.rs` (D3: the one place):
+
+| starter | guarded | callers | why |
+|---|---|---|---|
+| `start_detached` | yes (after the real-engine guard): nothing started, `start\t<command line>` recorded, an `OSError` "refused: CAR_NO_REAL_LAUNCH is set, ..." answered | car-control `SystemHost::launch` / `launch_without` (`start-watcher`, the Dashboard's Start, setup's watcher start), car-bin `open_dashboard` (after setup) and `link_main` (the link handler's core), car-watcher's launcher `start_child` / `relaunch`, car-adv MW's helper, cliengine's `run` handed to the host (item 6) | every start that outlives its caller is a program of ours; no process can be answered in its place, so the start is refused as an OSError and each caller takes its own OSError path (`start-watcher` answers `start_failed`) |
+| `launch` (new) | yes, as above | car-surface `SystemLaunch` (a card's link through explorer.exe) | a program a person sees |
+| `start_inheriting_nothing` | yes (coreport2's: answers pid 0) | the Dashboard's and the chat's openers | unchanged |
+| `handover::hand_over` | yes (coreport2's) | the Dashboard's hand-over | unchanged |
+| `start`, `start_guarded`, `Starter::run` | **no** | Codex's engine and app server, PowerShell (the toast has CAR_NO_REAL_TOAST), car-bin's MCP launcher relay and setup's installer, car-legacy, the install test's double, car-adv's hook launcher relay, courier start, gh runner (FIX 3 guards it), autocheck and update-check helpers | the helpers the core waits for or reads; the tag test test_no_console_windows (W-i) pins `SystemStarter.start(` in the MCP and hook relays, and test_hook_launcher runs the hook launcher on the Rust lane with CAR_NO_REAL_LAUNCH=1 |
+
+review10_launch_guard.rs: its third half asks `launch` where it asked `start` (start stays unguarded, above), and a new
+last half holds that a helper's `start` still runs and records nothing; it passes. End to end as review10 did it (debug
+car-core-stub, car-fake-codex planted as `<home>\app\bin\CodexAutoResume.exe`, every stub guard set): `bridge
+start-watcher` answers `{"ok": false, "error": "could not start the watcher: refused: ...", "error_code":
+"start_failed"}`, fake.log.jsonl is not written, launches.txt holds `start\t...CodexAutoResume.exe --home ... run`.
+tests/rustdiff/shim.py's comment says what the guard covers. Tests that start built programs on purpose keep doing so:
+car-platform's own (inherit.rs, detached.rs: run without the variable, as the gates do), test_rust_instfix (drops
+`CAR_*`), test_rust_install (the double starts its watchers from Python; setup's Dashboard after install is now refused
+on the Rust lane, which no test reads), test_rust_updown (the host is not supervised there).
+
+### 2. FIX 2: realworld_guard.rs's marker can be left (`5193bb4b3`)
+
+The marker command is plain words (`cmd.exe /c type nul > <marker>`) and the file is looked for before any other
+assertion, so a dropped guard fails "the program ran under the guard" first, in both halves. review10_marker_check.rs now
+holds realworld_guard.rs's construction (plain words leave the file unguarded; the quoted form is kept as the
+counter-example) and passes.
+
+### 3. FIX 3: the advanced lane's stub reaches nothing live (`7b6636c13`)
+
+Both ways, layered: car-platform realworld gains **CAR_NO_REAL_SECRETS** (`credman::Windows` read/write/delete refused
+before even the prefix's look, `secret\t<op>\t<target>` recorded, never the secret) and **CAR_NO_REAL_NETWORK**
+(`winhttp::send` reaches nothing but 127.0.0.1; car-adv `report::github::ProcessRunner` - the report's gh and Codex's own
+sign-in/sign-out - starts nothing; recorded by scheme and host, or program file name and first word). The advanced
+`car-core-stub` example sets both itself where unset ("1") before anything runs, and installs its cards' world before
+car-adv's plug installs the product's: the product's world with `start`, `run`, `account_read`, `account_switch`,
+`restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in`, `measuring` taken from `World::bare()`. The shim
+names `secrets.txt` / `network.txt` beside the toasts'; both proxies' servers and every lane worker get "1"
+(rust_lanes.ENVIRONMENT). End to end on the debug example (`bridge serve`: advanced-courier, -api, -accounts, -account,
+-courier-test, -remote-pair-state on a scratch home): ten Credential Manager reads, all refused and recorded; nothing
+written, no network, no launch. Never run against the real Credential Manager: the Rust tests ask only a target outside
+the prefix and a plain-HTTP address beyond 127.0.0.1, so a broken guard still touches nothing.
+
+### 4. NOTE 3: a recorded refusal fails the test that reached it (`120c20921`)
+
+shim `_refused_toasts` hands every fresh line of power.txt, launches.txt, secrets.txt and network.txt to
+tests/no_real_toast.py's `_hits` (claimed by the running test, which fails; unclaimed ends the worker with 1), once each,
+and says the refused line on stderr (no_real_toast is a tag file, so its failure text, which names the toast, is not
+edited). Honest tests do not fail for it: only the stub's runs record (proxies and workers have "1"), and a record means
+the Rust core would have reached this PC where the Python test stood in with a patch the stub cannot see - the same
+reason the toast route fails a test. No tests/ file names the secret-reading advanced commands (review10's grep), so the
+advanced lane does not turn red from secrets.txt.
+
+### 5. NOTE 4: CAR_INTENDED_COLLECT needs --authoring, never on CI (`076272bed`)
+
+tests/rustdiff/run.py ends with 2 before importing or building anything where the variable is set without
+`--authoring`, and on CI (GITHUB_ACTIONS or CI) whatever is given; with `--authoring` a run whose collect file gained a
+line ends with 1. intended.py is fixa's (not in this branch); the guard keys on the variable alone, so it holds once fixa
+is merged. run.py's last line conflicts textually with fixa's (`return authored(0 if result.wasSuccessful() else 1,
+before)` against fixa's `... and holds else 1`): keep both, `return authored(0 if result.wasSuccessful() and holds else 1,
+before)`.
+
+### 6. NOTE 1: `run` without --once draws the icon (`7e11ed395`)
+
+v0.6.26 `runtime/loop.py` `icon = None if once else self._start_tray(stop)`: the CLI's own process drew the tray (where
+`show_tray`), and GUIDE documents `run` as "Run the watcher in the foreground". In Rust only the C# host draws it (the
+`surfaces` event of car-watcher's Events; the console core has no consumer, so it waited 5 s and ran without). Now
+car-bin `SystemOutside::run_watcher` hands such a run (not --once, show_tray on, no --poll, no --codex-exe of its own,
+the home's `app\bin\CodexAutoResume.exe` there; car-watcher `cliengine::hands_to_host`) to `cliengine::run_through_host`:
+the host started as setup starts it (`host_argv`, CODEX_HOME = the command's Codex home) through `start_detached`
+(launch-guarded), each line it logs mirrored on stderr unless --quiet (CR LF, as the in-process mirror), Ctrl+C/Break or
+the console closing signalling its stop event (car-platform `console::interrupts_stop`, v0.6.26's KeyboardInterrupt),
+its exit code the run's. Where it cannot be started, the run goes on in-process without the icon (v0.6.26: "A tray that
+cannot start costs the icon only"). E2E (debug stub, car-fake-codex as host): exit 2 relayed, host args `--home <home>
+run`, CODEX_HOME given; under CAR_NO_REAL_LAUNCH refused, recorded, and the in-process watcher runs.
+What still differs: the host's launcher writes launcher.log lines the Python CLI did not; a run with `--poll` or
+`--codex-exe` stays in-process without the icon (the host's start carries neither).
+
+### 7. coreport2's seams left (`02f965529` and below)
+
+* `Joined::served_elsewhere`: falls back to the plug's list where core's pairing saw none (`served_or_plugs`), as
+  cliengine and v0.6.26 final S5. Fixed.
+* `history`'s OSError class: unreachable - LocalSource turns every OS error into SourceError/skip (car-codex
+  source.rs :403/:503), and `LocalSource::new`'s `Error::Os` (paths.rs :129) would need car-codex's `Error::Os` to carry
+  the kind. Not changed.
+* `pairing_of`/`app_identity` raising a class v0.6.26 does not catch (car-codex transport.rs :564 lets out what Python's
+  `except (AdapterError, OSError, KeyError, TypeError)` lets out: Sqlite, Python("ValueError"), Source...) reads as no
+  identity; v0.6.26's status/doctor end in a traceback (cli.py catches CliError/ConfigError/StoreError/StartupError only).
+  And `activate`'s openers end with exit 1 and nothing on stderr where the tag's uncaught OSError prints a traceback.
+  Both would mean printing a Python traceback naming .py files that no longer exist: **for the owner** below.
+
+### Tests and mutations
+
+Rust: car-platform realworld_guard, review10_launch_guard, review10_marker_check, secrets_network_guard; car-adv
+network_guard; car-watcher run_host_guard, cliengine `only_a_run_that_draws_the_icon_goes_to_the_host`,
+`the_hosts_log_is_mirrored_line_by_line`, maker `served_tests`. Python lane: test_rust_stub_machine (NOTE 3),
+test_rust_proxy_harness (guard tables, the advanced example's source, and - where the release example is built - its
+refused secret reads), test_rust_lanes, test_rustdiff_run_authoring: OK.
+Mutations, each alone and restored (scratchpad `car-v0627-guardfix-rmut.py`, `car-v0627-guardfix-pymut.py`): detached
+start unguarded; `launch` unguarded; `start` guarded too (the helper half); start_inheriting_nothing unguarded (fails on
+the marker); a bare "1" not refusing (marker); credman read / write / delete unguarded; winhttp unguarded; gh runner
+unguarded; served_elsewhere without the plug's fallback; `run` to the host ignoring show_tray; the host started outside
+the guarded detached start; the mirror without rollover; the example without its secrets guard; its world installed
+after the plug; its restart hand live; the shim without secrets.txt; the lanes without the network guard; NOTE 3's route
+taking toasts only; a refusal counted twice; run.py without its refusal; CI allowed; an authoring run passing -
+**24 of 24 caught**.
+
+### Gates
+
+At `7e11ed395`'s sources (`afcedcb6f` only reworded two comments): rust: fmt --check, clippy --locked --all-targets
+-D warnings, deny --locked check: rc=0; test --locked --no-fail-fast: car-platform without CAR_NO_REAL_LAUNCH rc=0; the
+rest of the workspace with CAR_NO_REAL_POWER=1 CAR_NO_REAL_LAUNCH=1: every binary ok but two that start their test
+programs on purpose through `start_detached` and are now refused by the guard - car-control tests/launch_detached.rs
+(2) and car-watcher api `a_refused_start_says_what_pythons_oserror_says` - both rc=0 rerun without the variable (rust.yml's
+cargo test sets none of the CAR_NO_REAL_* variables). advanced/rust: fmt, clippy, test (with both guards set), deny:
+rc=0. check_groundwork: OK (after `afcedcb6f`). check_rebuild: see the line below this section's gates (rerun after the 21:00 safe stop killed the first two). Release builds (run.py --build) of both
+workspaces; Rust core, rust_lanes.py --files test_rust_stub_machine test_rust_proxy_harness: standard 29 OK, advanced
+29 OK, nothing skipped (the built-stub tests ran). rediff_coreport2 --reference v0.6.26: diffs_coreport2 9 of 9 OK.
+rediff_coreharness --reference v0.6.26: Python lane OK, test_plug_points only the amendment list; test_checkup BoundTests
+169 of 200 under load (checkup's 10-second budget, coreharness row c), then 18 OK alone with test_neutral_plug_4.
+rediff_guardfix: OK. privacy_scan: clean on every added file. Not run here: test_host_row_menu (GUI, coreharness's,
+untouched by this seat).
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_guardfix.py --reference v0.6.26`: the reference files this seat stands for,
+changed since the tag; the cargo tests above (car-platform's without CAR_NO_REAL_LAUNCH, the rest with the guards
+naming scratch files) and the four Python-lane modules.
+
+### For the integration
+
+* Integration 16 takes this branch (coreharness and review10 already in) beside seat amend; r2 restructures car-platform
+  and will meet `spawn.rs` (`launch`, `launch_guard` in `start_detached`), `realworld.rs` (two variables, two functions),
+  `credman.rs` (`Windows::guarded`), `winhttp.rs` (the guard after `target`) and `console.rs` (`interrupts_stop`).
+* fixa's run.py: see item 5 for the one conflicting line.
+* `cargo test` with CAR_NO_REAL_LAUNCH set: car-platform's inherit.rs and detached.rs, car-control's launch_detached.rs and
+  car-watcher api's `a_refused_start_says_what_pythons_oserror_says` start their programs on purpose and fail under it;
+  run them without it (CI sets none).
+* The advanced example must be rebuilt (release) for the lanes: rust.yml's rust-build job builds it.
+
+### For the owner
+
+Two proposed intended entries (the port cannot print the tag's traceback, whose frames name .py files):
+* `status`/`doctor` where `app_identity` raises a class `_app_paired` does not catch: v0.6.26 ends in a Python traceback
+  (exit 1); Rust reads it as no identity and prints the rest ("not running / not paired" or the unmatched line).
+* `activate`'s Dashboard/chat openers raising: v0.6.26 prints a traceback (exit 1); Rust exits 1 with nothing on stderr.
