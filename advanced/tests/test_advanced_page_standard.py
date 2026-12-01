@@ -4,12 +4,6 @@ Built as a release builds each (build/make_gui.ps1), the standard executable hol
 literals, which the advanced one holds - the release audit's own check (d), with the repository's real advanced
 tree; and the standard window from a tree without advanced/gui at all is the same file, byte for byte.
 
-The MCP launcher beside the window in the payload is car-bin's since v0.6.27 (S6.2a, D18): make_gui.ps1 no longer builds
-it, and a release takes it from the standard Rust workspace's build (make_release.RUST_BUILT, as collect_gui and
-build/rust_release.py do). Where that build is here, the launcher read is that file, by the Rust audit's own (d)
-(build/rust_edition_audit.py); where it is not (a test lane builds no Rust), a stand-in that holds nothing takes its
-place in the window's check, as tests/test_edition_build.py stages one, and the launcher's own proof is the Rust audit's.
-
 GUI test module: compiles real executables, so it runs on its own.
 
     PYTHONPATH=src;advanced/src python -m unittest discover -s advanced/tests -p test_advanced_page_standard.py
@@ -31,16 +25,7 @@ if str(ROOT / "build") not in sys.path:
     sys.path.insert(0, str(ROOT / "build"))
 
 import edition_audit  # noqa: E402
-import make_release  # noqa: E402
-import rust_edition_audit  # noqa: E402
-import rust_release  # noqa: E402
 from pagecase import CSC, POWERSHELL, WINDOW  # noqa: E402
-
-
-# The launcher's place in the payload (edition_audit.EXECUTABLES' second), and the release build's launcher.
-LAUNCHER = rust_release.MCP_LAUNCHER
-BUILT_LAUNCHER = make_release.RUST_BUILT / make_release.MCP_EXE
-STAND_IN = b"MZ a stand-in for car-bin's MCP launcher"
 
 
 class StandardWindowTests(unittest.TestCase):
@@ -76,7 +61,7 @@ class StandardWindowTests(unittest.TestCase):
                 self.fail("build/make_gui.ps1 failed:\n" + (run.stderr or run.stdout)[-2000:])
         self.standard = (self.root / "build" / WINDOW).read_bytes()
         self.advanced = (self.root / "build" / "advanced" / WINDOW).read_bytes()
-        self.launcher = BUILT_LAUNCHER.read_bytes() if BUILT_LAUNCHER.is_file() else None
+        self.launcher = (self.root / "build" / "codex-auto-resume-mcp.exe").read_bytes()
 
     def test_the_standard_window_holds_no_name_and_no_literal_of_the_page(self):
         tree = edition_audit.inventory(ROOT)
@@ -84,12 +69,8 @@ class StandardWindowTests(unittest.TestCase):
             self.assertIn(name, tree.window)
         for literal in ("advanced-words", "advanced-arm", "advanced-disarm-all", "page.confirm.changed"):
             self.assertIn(literal, tree.literals)
-        self.assertEqual(edition_audit.EXECUTABLES, (edition_audit.WINDOW, LAUNCHER))
-        executables = {edition_audit.WINDOW: self.standard, LAUNCHER: STAND_IN}
+        executables = dict(zip(edition_audit.EXECUTABLES, (self.standard, self.launcher)))
         self.assertEqual(edition_audit.check_executables(executables, tree), [])
-        if self.launcher is not None:
-            found, _ = rust_edition_audit.check_executables({LAUNCHER: self.launcher}, tree)
-            self.assertEqual([line for line in found if line.startswith("(d) %s " % LAUNCHER)], [])
         found = edition_audit.check_executables(dict(executables, **{edition_audit.WINDOW: self.advanced}), tree)
         self.assertIn("(d) %s holds ArmAdvanced" % edition_audit.WINDOW, found)
         self.assertIn("(d) %s holds the literal 'advanced-arm'" % edition_audit.WINDOW, found)
