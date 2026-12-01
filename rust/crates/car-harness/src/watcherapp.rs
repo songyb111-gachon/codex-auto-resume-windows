@@ -10,8 +10,15 @@
 //! `TickEngine` that records `apply_policy`), so nothing of Codex is asked; the proxy then builds the test's engine as
 //! the reference does. Nothing here opens a window, starts a program or raises a toast (the proxy's harness runs with a
 //! `SystemRoot` that holds no PowerShell).
+//!
+//! Seat watchfix: `app.new {homes: N, store: true}` gives App's reloads N other homes (car-watcher's `Homes`, each
+//! run's engine a recorder) and opens the state at the home's state folder once (`engine.store`, where Observe only and
+//! the administrator's pause are written), and `app.refresh {engine, store, homes, refuse}` hands a reload that state,
+//! those homes, and which of their
+//! engines refuse (a panic in `apply_policy`, as a reference engine raises); the reply says `refused` and what each
+//! home's engine was handed (`homes_applied`). Without those fields a refresh is ui5's, unchanged: no state, no homes.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
@@ -32,9 +39,10 @@ use car_watcher::app::{App, EngineMaker, Start};
 use car_watcher::dashboard::{OpenError, ValueError};
 use car_watcher::events::Events;
 use car_watcher::fail::{Failed, Res};
+use car_watcher::homes::{HeldLock, HomeBackend, HomeRun, Homes};
 use car_watcher::join::{Announce, Bound};
 use car_watcher::surface::Press;
-use car_watcher::watchloop::{TickEngine, World};
+use car_watcher::watchloop::{Reload, TickEngine, World};
 
 use crate::object;
 
@@ -144,13 +152,43 @@ impl Host for AppHost {
 }
 
 type Calls = Rc<RefCell<Vec<Value>>>;
+/// Each other home's engine: what it was handed, and whether it refuses.
+type HomeCalls = Vec<(Calls, Rc<Cell<bool>>)>;
 
 fn managed_value(managed: &Managed) -> Value {
     Value::Array(managed.codes().into_iter().map(Value::from).collect())
 }
 
-/// The engine App was handed: it records what `apply_policy` was given and does nothing else.
-struct Recorder(Calls);
+/// The engine App was handed: it records what `apply_policy` was given and does nothing else; one whose refusal is
+/// set panics there instead, recording nothing.
+struct Recorder(Calls, Rc<Cell<bool>>);
+
+impl Recorder {
+    fn new(calls: &Calls) -> Recorder {
+        Recorder(Rc::clone(calls), Rc::default())
+    }
+}
+
+/// Another home's lock and backend, which a reload never asks.
+struct NoLock;
+
+impl HeldLock for NoLock {
+    fn identity(&self) -> Option<String> {
+        None
+    }
+    fn held(&self) -> bool {
+        true
+    }
+    fn exit(&mut self) {}
+}
+
+struct NoBackend;
+
+impl HomeBackend for NoBackend {
+    fn app_identity(&mut self) -> Res<Value> {
+        Ok(Value::Null)
+    }
+}
 
 impl car_watcher::waking::Sleeper for Recorder {
     fn after_sleep(&mut self, _since: f64, _slept: f64) -> Res<()> {
@@ -187,6 +225,9 @@ impl TickEngine for Recorder {
         Map::new()
     }
     fn apply_policy(&mut self, values: &Value, managed: &Managed) {
+        if self.1.get() {
+            std::panic::panic_any("this home's engine refuses the policy");
+        }
         self.0
             .borrow_mut()
             .push(Value::Array(vec![values.clone(), managed_value(managed)]));
@@ -219,7 +260,7 @@ impl EngineMaker for Maker {
             Value::Object(values.clone()),
             managed_value(managed),
         ]));
-        Ok(Box::new(Recorder(Rc::clone(&self.applied))))
+        Ok(Box::new(Recorder::new(&self.applied)))
     }
 }
 
@@ -326,6 +367,10 @@ struct Held {
     applied: Calls,
     announce: Rc<RefCell<Option<Announce>>>,
     woken: Arc<AtomicUsize>,
+    /// The other homes a reload hands the policy to, and each one's engine's calls and refusal.
+    homes: Homes,
+    home_calls: HomeCalls,
+    store: Option<Store>,
 }
 
 thread_local! {
@@ -367,7 +412,37 @@ fn state(held: &Held) -> Map {
     );
     map.insert("made".into(), drain(&held.made));
     map.insert("applied".into(), drain(&held.applied));
+    if !held.home_calls.is_empty() {
+        let each = held.home_calls.iter().map(|(calls, _)| drain(calls));
+        map.insert("homes_applied".into(), Value::Array(each.collect()));
+    }
     map
+}
+
+/// `app.new {homes: N}`: N other homes (at most three), each run's engine a recorder.
+fn other_homes(request: &Map) -> (Homes, HomeCalls) {
+    let count = match request.get("homes") {
+        Some(Value::Int(number)) => number.as_i64().unwrap_or(0).clamp(0, 3),
+        _ => 0,
+    };
+    let mut homes = Homes::default();
+    let mut calls = Vec::new();
+    for index in 0..count {
+        let recorder = Recorder(Rc::default(), Rc::default());
+        calls.push((Rc::clone(&recorder.0), Rc::clone(&recorder.1)));
+        homes.runs.push(HomeRun {
+            key: format!("home-{index}"),
+            path: format!("home-{index}"),
+            alias: Value::Null,
+            lock: Rc::new(RefCell::new(Box::new(NoLock))),
+            backend: Box::new(NoBackend),
+            engine: Box::new(recorder),
+            retiring: false,
+            other_home: false,
+            asked_at: f64::NEG_INFINITY,
+        });
+    }
+    (homes, calls)
 }
 
 fn open(request: &Map) -> Result<Held, String> {
@@ -386,6 +461,7 @@ fn open(request: &Map) -> Result<Held, String> {
     let made: Calls = Rc::default();
     let applied: Calls = Rc::default();
     let announce = Rc::new(RefCell::new(None));
+    let (homes, home_calls) = other_homes(request);
     let app = App::new(Start {
         paths,
         project_root: root,
@@ -400,6 +476,14 @@ fn open(request: &Map) -> Result<Held, String> {
         }),
         popup: car_watcher::surface::new_popup(),
     });
+    // `engine.store` (`app.new {store: true}`): opened once, as the engine the reference builds holds its own.
+    let store = if matches!(request.get("store"), Some(Value::Bool(true))) {
+        let options = car_store::Options::new(Arc::new(car_watcher::app::Probe));
+        let opened = Store::open_with(Path::new(&app.paths.state_dir), options);
+        Some(opened.map_err(|error| Failed::from(error).class)?)
+    } else {
+        None
+    };
     Ok(Held {
         app,
         host,
@@ -408,6 +492,9 @@ fn open(request: &Map) -> Result<Held, String> {
         applied,
         announce,
         woken: Arc::new(AtomicUsize::new(0)),
+        homes,
+        home_calls,
+        store,
     })
 }
 
@@ -429,8 +516,36 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
     match call {
         "app.refresh" => {
             if matches!(request.get("engine"), Some(Value::Bool(true))) {
-                let mut engine: Box<dyn TickEngine> = Box::new(Recorder(Rc::clone(&held.applied)));
-                World::refresh_settings(&mut held.app, Some(&mut engine));
+                let refused: Vec<i64> = match request.get("refuse") {
+                    Some(Value::Array(items)) => items
+                        .iter()
+                        .filter_map(|item| match item {
+                            Value::Int(number) => number.as_i64(),
+                            _ => None,
+                        })
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                for (index, (_, refuse)) in held.home_calls.iter().enumerate() {
+                    refuse.set(refused.contains(&(index as i64)));
+                }
+                let store = held
+                    .store
+                    .as_ref()
+                    .filter(|_| matches!(request.get("store"), Some(Value::Bool(true))));
+                let with_homes = matches!(request.get("homes"), Some(Value::Bool(true)));
+                let mut engine: Box<dyn TickEngine> = Box::new(Recorder::new(&held.applied));
+                let (app, homes) = (&mut held.app, &mut held.homes);
+                let reload = Reload {
+                    engine: &mut *engine,
+                    store,
+                    homes: with_homes.then_some(homes),
+                };
+                // A refusal ends the reload as the reference's raise ends `refresh_settings` (the loop records it).
+                let ended = catch_unwind(AssertUnwindSafe(|| {
+                    World::refresh_settings(app, Some(reload));
+                }));
+                answer.insert("refused".into(), Value::Bool(ended.is_err()));
             } else {
                 World::refresh_settings(&mut held.app, None);
             }

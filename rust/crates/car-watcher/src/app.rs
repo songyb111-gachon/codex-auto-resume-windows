@@ -29,7 +29,7 @@ use crate::fail::{Failed, Res};
 use crate::health::Health;
 use crate::homes::{HeldLock, HomeBackend, HomesApp};
 use crate::waking::Waking;
-use crate::watchloop::{Adapter, Fired, TickEngine, World};
+use crate::watchloop::{Adapter, Fired, Reload, TickEngine, World};
 
 /// The engine and everything it is built from, as App builds it (`backend`, `engine`, `engine_moved`,
 /// `_compatibility_tick`, `engine_state`, `home_backend`, `home_engine`).
@@ -182,7 +182,9 @@ pub struct App {
     settings: Map,
     settings_good: bool,
     settings_unread: bool,
-    settings_stamp: Option<(u128, u64)>,
+    /// `_settings_stamp_seen`: the file's stamp at the last good read (None inside: no file then), or None while no
+    /// read was good yet - the reference's False, which no stamp equals, so even a missing file is read then.
+    settings_stamp: Option<Option<(u128, u64)>>,
     mutex: Option<car_platform::sync::Mutex>,
     stop: Option<car_platform::sync::StopEvent>,
     wake: Option<car_platform::sync::WakeEvent>,
@@ -274,7 +276,7 @@ impl App {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = app.settings.clone();
         if app.settings_good {
-            app.settings_stamp = stamp(&app.paths.settings_file);
+            app.settings_stamp = Some(stamp(&app.paths.settings_file));
         }
         let held = Rc::clone(&app.home_lock);
         let bound = crate::join::Bound {
@@ -559,25 +561,22 @@ impl World for App {
             .maker
             .engine(store, &values, &managed, Arc::clone(&self.plug))?;
         // `_observe_only` and `_managed_pause`, as App.engine makes them good before the first tick.
-        if let Err(failed) = crate::fail::guarded(|| {
-            store.set_observe_only(matches!(
-                self.settings.get("observe_only"),
-                Some(Value::Bool(true))
-            ))?;
-            Ok(())
-        }) {
-            self.record_failure("observe-only switch", &failed);
-        }
+        self.observe_only(store);
         self.managed_pause(store);
         Ok(engine)
     }
     fn compatibility_tick(&mut self) {
         self.maker.compatibility_tick();
     }
-    fn refresh_settings(&mut self, engine: Option<&mut Box<dyn TickEngine>>) {
+    fn refresh_settings(&mut self, engine: Option<Reload<'_>>) {
+        // v0.6.11: the policy keys are asked every tick, the way the file's stamp is, and a Pause one holds is made
+        // good before the tick whatever else changed.
         let held = self.host.managed();
         let now = stamp(&self.paths.settings_file);
-        if now == self.settings_stamp && held == self.managed {
+        if Some(now) == self.settings_stamp && held == self.managed {
+            if let Some(store) = engine.and_then(|reload| reload.store) {
+                self.managed_pause(store);
+            }
             return;
         }
         let keys_changed = held != self.managed;
@@ -593,10 +592,10 @@ impl World for App {
             ));
             self.managed = held.clone();
         }
-        if now != self.settings_stamp
+        if Some(now) != self.settings_stamp
             && let Some(stored) = self.read_settings()
         {
-            self.settings_stamp = now;
+            self.settings_stamp = Some(now);
             self.stored = stored;
             self.settings_good = true;
         }
@@ -610,8 +609,18 @@ impl World for App {
             .shared_settings
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = self.settings.clone();
-        if let Some(engine) = engine {
-            engine.apply_policy(&Value::Object(self.stored.clone()), &held);
+        if let Some(reload) = engine {
+            // runtime/app.py:432-438: the default home's engine, then every other home's in the order they were
+            // started (a refusal ends the reload there, as the reference's raise does), then the two writes.
+            let stored = Value::Object(self.stored.clone());
+            reload.engine.apply_policy(&stored, &held);
+            if let Some(homes) = reload.homes {
+                homes.apply_policy(&stored, &held);
+            }
+            if let Some(store) = reload.store {
+                self.observe_only(store);
+                self.managed_pause(store);
+            }
         }
         let settings = Value::Object(self.settings.clone());
         self.events.queue_settings(&settings);
@@ -851,6 +860,22 @@ impl App {
             notices.notice(event, detail, false).map(|_| ())
         };
         self.notices.edition_notices(added, &mut notice)
+    }
+
+    /// `_observe_only(engine)`: Observe only written into the state as the settings in force say it; a write that
+    /// fails is recorded and changes nothing that is sent.
+    fn observe_only(&self, store: &Store) {
+        let result = crate::fail::guarded(|| {
+            store.set_observe_only(
+                self.settings
+                    .get("observe_only")
+                    .is_some_and(car_machine::pyval::truthy),
+            )?;
+            Ok(())
+        });
+        if let Err(failed) = result {
+            self.record_failure("observe-only switch", &failed);
+        }
     }
 
     /// `_managed_pause(engine)`: an administrator's DisableAutoResume written into the state as a Pause.
