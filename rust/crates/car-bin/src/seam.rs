@@ -165,9 +165,10 @@ pub trait Outside: Send + Sync {
         let _ = path;
         Some("restart_manager_not_ported".to_owned())
     }
-    /// `app.source().latest_failures(now - 60)`.
-    fn history(&self, codex_home: &str, since: f64) -> History {
-        let _ = (codex_home, since);
+    /// `app.source().latest_failures(now - 60)`: `app.source()` is `LocalSource(app.codex_home,
+    /// chains=chain_memory(app.paths.split_chains_file))`.
+    fn history(&self, app: &App, since: f64) -> History {
+        let _ = (app, since);
         History::Failed("NotImplementedError".to_owned())
     }
     /// `app.run(once=..., poll=...)`: the watcher in the foreground.
@@ -393,6 +394,14 @@ impl Outside for SystemOutside {
     }
     fn app_running_now(&self) -> Option<bool> {
         car_watcher::cliengine::app_running_now()
+    }
+    fn history(&self, app: &App, since: f64) -> History {
+        match car_watcher::cliengine::history(&app.paths.split_chains_file, &app.codex_home, since)
+        {
+            Ok(()) => History::Readable,
+            Err(class) if class == "HistoryNotYet" => History::NotYet,
+            Err(class) => History::Failed(class),
+        }
     }
     fn resource_users(&self, path: &Path) -> Option<String> {
         car_platform::inventory::resource_users(&[&path.to_string_lossy()])

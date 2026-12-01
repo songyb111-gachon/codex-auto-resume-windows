@@ -129,5 +129,17 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
         "{said}"
     );
 
+    // (d) `app.source().latest_failures(now - 60)`: read, not refused as unported. A Codex home with no state database
+    // at all is v0.6.26's SourceError (only a state database holding no conversation makes it HistoryNotYet; the
+    // diff's HistoryDiff has that home and a readable one).
+    let (_, said, _) = doctor();
+    assert!(
+        said.contains(
+            "local history    : FAIL (SourceError)
+"
+        ),
+        "{said}"
+    );
+
     let _ = std::fs::remove_dir_all(&place);
 }

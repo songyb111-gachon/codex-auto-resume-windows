@@ -380,6 +380,27 @@ pub fn app_running_now() -> Option<bool> {
     car_codex::pairing::app_running_now(&car_codex::system::Platform::new())
 }
 
+/// The doctor's `app.source().latest_failures(now - 60)`: Ok where the history was read, else the class of what it
+/// raised (`HistoryNotYet` where Codex has made no history yet).
+pub fn history(split_chains_file: &str, codex_home: &str, since: f64) -> Result<(), String> {
+    let chains = car_codex::chains::memory(Some(Path::new(split_chains_file)), true);
+    let source = car_codex::source::LocalSource::new(
+        Arc::new(car_control::host::PlatformOs),
+        codex_home,
+        Some(chains),
+    )
+    .map_err(|error| error.class().to_owned())?;
+    source
+        .latest_failures(
+            &Value::Float(since),
+            &std::collections::BTreeSet::new(),
+            false,
+            false,
+        )
+        .map(|_| ())
+        .map_err(|error| error.class().to_owned())
+}
+
 fn refusal(class: &str, message: impl Into<String>) -> Refusal {
     Refusal {
         class: class.to_owned(),

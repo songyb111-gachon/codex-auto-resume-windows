@@ -266,5 +266,38 @@ class RestartManagerDiff(OutsideBase):
                                  else ["restart manager  : ok"], theirs["out"])
 
 
+
+class HistoryDiff(OutsideBase):
+    """(d) `app.source().latest_failures(now - 60)`: a doctor on a Codex home with no database, with Codex's three
+    (codexsim), with a state database and no history yet (HistoryNotYet), and with a history file that is no database."""
+
+    def test_homes_readable_not_yet_and_refused(self):
+        import sys
+        sys.path.insert(0, str(core.ROOT / "tests"))
+        import codexsim
+        codex = self.place / "codex"
+        for case in ("empty", "readable", "not_yet", "damaged"):
+            with self.subTest(case):
+                shutil.rmtree(codex, ignore_errors=True)
+                codex.mkdir(parents=True)
+                for home in self.homes():
+                    shutil.rmtree(home, ignore_errors=True)
+                if case != "empty":
+                    codexsim.CodexHome(codex)
+                if case == "not_yet":
+                    (codex / "thread_history_1.sqlite").unlink()
+                if case == "damaged":
+                    (codex / "thread_history_1.sqlite").write_bytes(b"not a database" * 64)
+                theirs, mine = self.both("doctor")
+                self.assertEqual((mine["code"], mine["out"]), (theirs["code"], theirs["out"]), mine["err"])
+                said = [line for line in theirs["out"] if line.startswith("local history")]
+                self.assertEqual(len(said), 1, theirs["out"])
+                if case == "readable":
+                    self.assertEqual(said, ["local history    : readable"])
+                if case == "not_yet":
+                    self.assertEqual(said, ["local history    : not created yet (Codex makes it with the first saved "
+                                            "conversation)"])
+
+
 if __name__ == "__main__":
     unittest.main()

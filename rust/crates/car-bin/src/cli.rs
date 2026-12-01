@@ -1372,7 +1372,7 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
         io.say("restart manager  : skipped (no coordination lock file)");
     }
     progress(machine, io, "check", 6, DOCTOR_CHECKS);
-    match outside.history(&app.codex_home, app.host().now() - 60.0) {
+    match outside.history(&app, app.host().now() - 60.0) {
         History::Readable => io.say("local history    : readable"),
         History::NotYet => io.say(&format!("local history    : {HISTORY_NOT_YET}")),
         History::Failed(class) => {

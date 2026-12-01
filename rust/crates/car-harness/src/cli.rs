@@ -261,7 +261,7 @@ impl Outside for WorldOutside {
             .err()
             .map(|raised| raised.message)
     }
-    fn history(&self, _codex_home: &str, _since: f64) -> History {
+    fn history(&self, _app: &App, _since: f64) -> History {
         self.acts.call("history", vec![]);
         match self.get("history") {
             Value::Str(word) if word.as_str() == Some("not_yet") => History::NotYet,
