@@ -236,6 +236,24 @@ GREEN = {
     "test_advanced_page_accounts.py": "page (no advanced code: NO_CODE)",
 }
 
+# The beta's intended differences a file's tests meet (seat GF4, #70's Goal try; v0.6.27 beta): file -> [(the test, the
+# intended-difference entry that holds it, what the beta does there)]. A file's row says them after its own reason, so a
+# red or changed line of the file is read as the owner's choice (DECISIONS.md "Goal continuation on unmeasured engines")
+# and not as a defect. The proxy's own world (advserve) gives goal_continuation no seam for the try - the app's hold,
+# the Codex in force, the tries' file: `held`/`engine` None, `tries` None - so through it every line below still stays
+# v0.6.26's and the status above is unchanged; the product's world (product/worlds.rs) has the seams, and
+# tests/rustdiff/diffs_advturns_goaltry.py holds each of these differences step by step against the tag.
+INTENDED = {
+    "test_advanced_goal.py": [
+        ("LoadedTests.test_without_m2b_the_standard_queue_route_stands_and_the_goal_is_left_alone, line 393: the subTests {} "
+         "and PASS on codex-cli 0.1.0", "GF4-route-try-on-unmeasured-engine",
+         "where the app holds the conversation the beta TRIES the Goal channel (the goal set active, the continuation "
+         "queued, core takes it back at 150 s if Codex has not taken it) instead of one ordinary send with the goal left "
+         "alone; the FAIL subTest stays narrowed, as every test that has M2b PASS on this Codex stays the channel of "
+         "v0.6.26"),
+    ],
+}
+
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
@@ -448,6 +466,8 @@ def rows(tag: str) -> list:
             latest = [each for each in advledger.ORDER if each in seats]
             unlock = latest[-1] if latest else sorted(seats)[0]
             status, why = "waits for %s" % unlock, ", ".join(sorted(waits))
+        for test, entry, what in INTENDED.get(name, ()):
+            why += "; beta, intended (%s): %s - %s" % (entry, test, what)
         out.append({"file": name, "status": status, "why": why, "advancedcase": base["advancedcase"]})
     return out
 
