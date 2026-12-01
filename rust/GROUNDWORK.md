@@ -10245,3 +10245,78 @@ the same after `GC.Collect()`, and `GC.CollectionCount(2)` every 30 s. If it dro
 
 `python -X utf8 tests/rustdiff/rediff_soak.py --reference v0.6.26` (the soak seat's) still runs the self-checks. Then the
 three accelerated runs above. No new re-diff: this seat changed no ported behaviour.
+
+### The .NET host's reservation, settled (b234d4bec, 2026-12-01 evening)
+
+The question was whether the C# host keeps managed objects alive, which would make its growth a leak. It does not.
+
+A probe host (HostMain.cs `HostSoakProbe`) is compiled only with `/define:SOAK_PROBE`, and only by `soak.py --probe`.
+make_gui.ps1 never defines it: test_rustdiff_soak builds the host both ways and checks that the shipped one carries neither
+`CAR_SOAK_PROBE` nor the field names. A make_gui.ps1 build was also checked by hand. Every 30 s the probe host writes:
+
+* `GC.GetTotalMemory(false)`;
+* the same after `GC.Collect()`, `GC.WaitForPendingFinalizers()` and `GC.Collect()` (`GetTotalMemory(true)`);
+* the three generations' collection counts.
+
+The run was accelerated, Rust host, `--slot-seconds 40`, scratchpad `car-v0627-soakmem-accel-hostgc-killed.log`. Its probe
+file is `soak-rust-2h-20261201-191643-probe.jsonl`, 213 host lines to 6410 s. The owner's safe stop at 21:00 ended it at
+6410 s of 7200; a full rerun was started at 22:36 (`car-v0627-soakmem-accel-hostgc.log`).
+
+* **The managed heap after a full collection is 0.061-0.062 MiB, from the first line to the last.** Before the forced
+  collection it is 0.08-0.14 MiB.
+* **The CLR collects almost never on its own:** 0 collections in the first 30 s. Over 6400 s the gen0 count exceeds the
+  forced ones by about 2.
+* **The host's 384 MiB reservation is the GC's initial segments.** .NET 4.x reserves the small-object and large-object
+  segments, 256 + 128 MiB, in one block.
+  * With a full collection every 30 s it held 0.39 MiB from 1745 s to 6410 s.
+  * In the earlier run with no forced collections (host3) it grew 0.39 -> 1.70 MiB over the same span.
+* So the growth was garbage between the CLR's rare gen0 collections, bounded by the gen0 budget. Nothing is kept alive.
+
+**The finding is (b) whole:** the Rust core's capped collections and SQLite cache, the process heap's high-water mark, and
+the CLR's collection timing. No leak for a host seat.
+
+### The owner's rule, implemented (6525b3267)
+
+PARITY, per DECISIONS.md "Two owner answers (2026-12-01 ~19:35)": the Rust rise must be at most the v0.6.26 rise on the
+same script plus 1 MiB. Handles stay within +25 and threads within +8.
+
+* `soak.py --paired` runs the v0.6.26 Python watcher beside the Rust one, in its own world, and writes
+  `<report>-reference.json`. `--reference-report` names an earlier reference run instead.
+* A run is "not judged", and never passes, when there is no reference, when the reference ran another script, or when it
+  has too few samples.
+* Mutations: 4 of 4 caught (scratchpad `car-v0627-soakmem-mutate2.py`): the allowed rise widened to 10 MiB; "not judged"
+  passing; a reference of another script accepted; the reference started on another slot.
+* `test_rustdiff_soak`: 52 tests OK, 1 skipped (the self-check). One run showed a transient StandIn PermissionError while
+  the PC was loaded; it passed on the rerun.
+* A 0.08 h `--paired` check worked end to end: the reference report was loaded and both rises were reported.
+* Note for the owner: the rule is literal, so a negative reference rise (noise) lowers the allowance below 1 MiB. That
+  0.08 h check allowed 0.35 MiB.
+
+**The 24-hour pair for gate check 6.** Not started here, as the coordinator asked. Run it on a quiet PC:
+
+```
+cargo build --release --locked -p car-host        (in rust/)
+python -X utf8 tests/rustdiff/soak.py --engine rust --paired --hours 24 --report-dir <folder outside the repository>
+```
+
+Run it detached, with CAR_NO_REAL_ENGINE=1, CAR_NO_REAL_POWER=1, CAR_NO_REAL_LAUNCH=1, and CODEX_AUTO_RESUME_CODEX_EXE at
+a missing path.
+
+**Open point before the pair.** In every accelerated run with several worlds at once, on a loaded PC, the Rust and the
+Python worlds alike left about 28 % of their events unanswered, many as "waiting_for_app". The 24-hour run alone answered
+574 of 574. So run a 1-hour `--paired` run at the default slot (150 s) on a quiet PC first:
+
+* if both worlds answer everything, the pair is sound;
+* if "waiting_for_app" shows in both, the worlds see each other's app processes; then run the two 24-hour runs one after
+  the other, with `--reference-report`.
+
+### GUI checks for the HostMain.cs change
+
+* make_gui.ps1 builds, and its host carries no probe.
+* 38 modules that read the host's sources, or are host guards, were run through gui_lock.sh one at a time:
+  * 36 passed.
+  * test_gui_first_frame (2: the first-frame budget, the first font's wait) failed under load. These are timing tests of
+    the settings window, not the host.
+  * test_gui_reopen_behind_finish (1) also failed under load.
+* The rerun of those two alone under quiet.sh (scratchpad `car-v0627-soakmem-quiet.log`) was still running at this
+  hand-back. The change itself is a block that is compiled out without SOAK_PROBE.
