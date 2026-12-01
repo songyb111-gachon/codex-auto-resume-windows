@@ -636,3 +636,11 @@ under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <wha
 add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.
+
+Authoring aids (seat fixa): `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
+leaves, settings, codex, app-server, config and store families report) be written to the file as one JSON line - family, test,
+case, both answers - instead of failing, so every case of an entry can be copied from one run; never set it on CI. A long
+case is named by `intended.case_name(label, case)` (its first 200 characters and a digest), and `intended.reordered(a, b)`
+says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
+The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
+with every family a fix touched and the Rust tests that hold each group.
