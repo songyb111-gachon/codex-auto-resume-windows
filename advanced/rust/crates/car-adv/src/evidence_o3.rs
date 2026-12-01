@@ -803,3 +803,133 @@ fn accounts_rows() {
         ],
     );
 }
+
+// ------------------------------------------------------------------------------------------------ the table as a whole
+/// Every field a row names, and every field a want names beside it.
+fn named(measurement: Measurement) -> Vec<&'static str> {
+    let mut names = Vec::new();
+    for (field, want) in prerequisites(measurement) {
+        names.push(*field);
+        match want {
+            Want::OrTrue(other)
+            | Want::SameAs(other)
+            | Want::IsWhere(other, _)
+            | Want::IsntWhere(other, _) => names.push(*other),
+            _ => {}
+        }
+    }
+    names
+}
+
+#[test]
+fn every_measurement_has_a_row_or_is_the_persons_alone() {
+    for measurement in Measurement::all() {
+        let empty = prerequisites(*measurement).is_empty();
+        assert_eq!(
+            empty,
+            PERSON_ONLY.contains(measurement),
+            "{}: a row, or PERSON_ONLY with its reason in GROUNDWORK (never both, never neither)",
+            measurement.as_str()
+        );
+    }
+}
+
+#[test]
+fn every_field_a_row_names_is_one_its_probe_writes() {
+    let sources = [
+        include_str!("measure.rs"),
+        include_str!("measure_usage.rs"),
+        include_str!("measure_looks.rs"),
+        include_str!("measure_stage4.rs"),
+        include_str!("measure_held.rs"),
+        include_str!("measure_history.rs"),
+        include_str!("measure_scratch.rs"),
+        include_str!("measure_accounts.rs"),
+    ]
+    .concat();
+    for measurement in Measurement::all() {
+        for field in named(*measurement) {
+            // MIMG's two shapes write `<shape>_accepted` through format!.
+            let written = match field {
+                "local_image_accepted" | "data_address_accepted" => {
+                    sources.contains("\"{name}_accepted\"")
+                        && sources.contains(&format!("\"{}\"", field.trim_end_matches("_accepted")))
+                }
+                _ => sources.contains(&format!("\"{field}\"")),
+            };
+            assert!(written, "{}: no probe writes {field}", measurement.as_str());
+        }
+    }
+}
+
+#[test]
+fn every_word_a_row_wants_is_a_closed_word() {
+    for measurement in Measurement::all() {
+        for (field, want) in prerequisites(*measurement) {
+            if let Want::Word(words) | Want::WordOrNull(words) = want {
+                for word in *words {
+                    assert!(
+                        closed(word),
+                        "{} {field}: {word} is no closed word",
+                        measurement.as_str()
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Every record the repository keeps under docs/evidence (the tag's measurements of each Codex): a person's completion
+/// of it still settles as it did - none of them is contradicted by the rows.
+#[test]
+fn the_shipped_records_settle_as_before() {
+    fn walk(folder: &Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.starts_with("measurement-") && name.ends_with(".json"))
+            {
+                found.push(path);
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../docs/evidence");
+    let mut found = Vec::new();
+    walk(&root, &mut found);
+    assert!(
+        found.len() > 40,
+        "the shipped records are read: {}",
+        found.len()
+    );
+    let mut completed = 0;
+    for path in found {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let Ok(Value::Object(record)) = car_machine::compat::loads(&text) else {
+            panic!("{}", path.display());
+        };
+        let Some(Value::Object(completion)) = record.get(&Str::new("completion")) else {
+            continue;
+        };
+        let Some(step) = measured_step(&record) else {
+            continue;
+        };
+        completed += 1;
+        let said = completion.get(&Str::new("verdict"));
+        assert!(
+            outcome(&Value::Object(record.clone())).is_some(),
+            "{}: its {said:?} settles nothing now",
+            path.display()
+        );
+        assert!(
+            !contradicts_pass(step, &record)
+                || !matches!(said, Some(Value::Str(word)) if word.as_bytes() == b"pass"),
+            "{}: a shipped pass is contradicted",
+            path.display()
+        );
+    }
+    assert!(completed > 20, "completed records read: {completed}");
+}
