@@ -10427,7 +10427,7 @@ reading the real list (caught: real rows with no path appear), process_identity 
 (the fixture's engine bytes cannot run); test_rust_stub_machine OK. car-platform clippy -D warnings, fmt, check_groundwork:
 OK.
 
-### 9. The long-lived bridge's set-aside sweep (seat amend's finding; `SWEEP_COMMIT`)
+### 9. The long-lived bridge's set-aside sweep (seat amend's finding; `898847c62`)
 
 v0.6.26 `controlcli.main`: `serve` starts `sweep_soon(control)` first - `setaside.sweep(control.paths)` on a daemon thread
 after each of `SWEEP_AFTER = (3, 10, 30, 120, 600)` seconds, stopping once a look leaves no `.old-<stamp>` candidate (or on
