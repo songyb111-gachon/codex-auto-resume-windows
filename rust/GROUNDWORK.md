@@ -10539,7 +10539,9 @@ v0.6.27-alpha). The rule of stage 3: the structure changes, the behaviour does n
 * `kernel::refuse_if_squatted(Handle, existed) -> Result<Handle, Squatted>` (no outside caller; was `HANDLE`): a
   squatted object is closed; an unreadable label gives the handle back, and `sync` leaks it as the reference does
   (AUDIT-v0628, R2 kept). `sync::Mutex`/`StopEvent`/`WakeEvent`/`DemoEvent`/`KeptMutex` hold `Handle`s
-  (`KeptMutex` no longer closes a squatted mutex twice: AUDIT-v0628, R2 NOT kept, for the owner).
+  (`KeptMutex` no longer closes a squatted mutex twice: an audit FIX, AUDIT-v0628 under "Intended differences the
+  owner accepted", "2026-12-01, r2 cb0cc61db: KeptMutex closes a squatted mutex once"; commit `2ea641657` adds its
+  test and diff, below).
 * `ipc_pipe::Pipe` holds two `Handle`s (event, then pipe: `close()`'s order is the fields' drop order) and lost its
   `unsafe impl Send`; `server_trusted` keeps the token buffers alive while their SIDs are read (AUDIT-v0628, R2
   Rust-only defect).
@@ -10561,14 +10563,11 @@ functions, `wake::{TimerKernel, EventKernel}` and `restart::Kernel` raw-handle s
 ctypes-shaped call logs depend on them: they move to `win::Handle` only with car-adv, R8/R9).
 
 ### Numbers
-* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 165** (win.rs 31, presence 15, registry 10, kernel 8,
-  ipc_pipe 6, the rest 5 or fewer each); car-watcher 3 -> 2. **The done-check's 80 is missed**: every line left is
-  one safe function around one distinct Windows call, one function's block of calls, an `unsafe extern` declaration
-  or callback, or an `unsafe fn`'s contract; going lower would mean merging unrelated wrappers into one block, which
-  only games the count. The registry's 10 (one per `Registry` method, corefix's private-hive guard among them), the
-  WinRT vtable reads (presence) and the advanced seams' one-call methods are the bulk.
+* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 166**; car-watcher 3 -> 2. See "For the owner" below.
 * R0's bench (`car-harness bench tick --records 10,100 --samples 20`, release, the PC loaded - not measurements):
-  before p50 943.6 / 5047.7 ms, 42,785 / 412,985 allocations per tick; after: in the chain still running at hand-back (scratchpad `car-v0627-r2-step2.log`, `== bench after`).
+  before p50 943.6 / 5047.7 ms, 42,785 / 412,985 allocations per tick; after (`cb0cc61db`, same fixtures, same flags) p50 312.1 / 2885.9 ms, p99 451.8 / 3961.9 ms, 42,785 / 412,985
+  allocations per tick - the same allocations (R2 touches no tick code); the time halved only because the PC was less
+  loaded at 01:00 than at 20:00, so no regression past the ratchet and no gain claimed.
 * Waits (tests/waits.rs, debug, loaded PC): a child's end seen 4.4-15.0 ms after it (median 10.1 ms of 5); a 10 s
   idle wait on a child costs this thread 60,499 cycles and no wake-up, the old 10 ms poll 109,409,786 cycles and 766
   wake-ups in the same 10 s (4,596 a minute).
@@ -10579,14 +10578,23 @@ ctypes-shaped call logs depend on them: they move to `win::Handle` only with car
 `tests/handles.rs` (one test, so nothing else opens handles while the count is read; each call warmed up 100 times
 first), `tests/waits.rs` (starts this test binary itself as the child, through the one starter; like inherit.rs it
 runs WITHOUT `CAR_NO_REAL_LAUNCH` and skips, saying so, where it is set - guardfix's guard in every starter will make
-that the case for the guarded gate run too), `spawn::tests` (the environment removal), `win::tests`.
+that the case for the guarded gate run too), `spawn::tests` (the environment removal), `win::tests`, `tests/squatted.rs` (the audit FIX: a Low-labelled mutex of
+the test's own stands in for a squatter; `KeptMutex` and `sync::Mutex` refuse it and close their handle, count held over
+1,000 takes). `tests/rustdiff/diffs_r2.py` `KeptMutexDiff` (probe op `kept_mutex_squatted`): the reference's
+`ReportMutex.take()` and `KeptMutex::take` on the same kind of squat both answer busy - EQUAL. The reference's second
+close shows in no answer: `CloseHandle` of a value already closed fails silently outside a debugger, and strict handle
+checks (ProcessStrictHandleCheckPolicy) do not cover it - R2 put the second close back into KeptMutex under that policy
+and the test still passed - so there is no rustdiff case for it and no intended.json entry (the rails' entries need a
+case whose two answers differ).
 
 ### Mutations
 Script `car-v0627-r2-mutate.py` (scratchpad; each break alone, its test, the file restored by `git checkout`): M1 Handle leaks
 (tests/handles), M2 Local owns nothing (handles: parse_command), M3 HostState::Inside spelled unknown (golden), M4 wait_child
 takes a timeout for an end (waits), M5 wait_child polls every 0.2 ms (waits: cycles), M6 the mark stays in the environment
-(spawn::tests), M7 process_times answers creation as exit (waits), M8 KeptMutex keeps no handle (kept_tests). Results: in
-`car-v0627-r2-step2.log` (`== mutations`), still running at hand-back.
+(spawn::tests), M7 process_times answers creation as exit (waits), M8 KeptMutex keeps no handle (kept_tests): **all 8
+CAUGHT** (exit 101 each), tree clean after. By hand at `2ea641657`: M9 the refused squatted handle leaked instead of closed
+(`kernel::refuse_if_squatted`): CAUGHT by tests/squatted.rs; M9b the reference's second close put back into KeptMutex:
+NOT caught, and cannot be (above) - the reason there is no intended entry.
 
 ### Gates
 At `cb0cc61db` (step1 log): rust and advanced/rust fmt --check, clippy --locked --all-targets -D warnings, test --locked
@@ -10594,9 +10602,29 @@ At `cb0cc61db` (step1 log): rust and advanced/rust fmt --check, clippy --locked 
 ratchet rc=0. Python (wait_quiet): test_rustdiff_script_command, _refguard, _private_temp, test_no_console_windows,
 test_repo_hygiene, test_privacy_claims: 69 run, 1 FAIL that is the base's (refguard's DISCOVERY_SUBJECTS does not name
 coreport's diffs_coreport.py / diffs_coreport2.py). Diff families (`-k platform_ coreport corefix codex_homes
-watcher_launcher stdfix_launcher`) and check_rebuild: running at hand-back (`car-v0627-r2-step2.log`); the first run was
-killed by the 21:00 safe stop.
+watcher_launcher stdfix_launcher`, release build of `cb0cc61db`, the reference on the bundled 3.14.10): 70 tests, 66 EQUAL,
+3 INTENDED, 1 DIFFER - `diffs_coreport2` `RunConsoleDiff.test_run_once_mirrors_its_log_unless_quiet` (both subtests),
+the same with coreport2's own `rediff_coreport2.py` environment: the Rust log has O4's line "power action turned off:
+CAR_NO_POWER_ACTION is set ..." (audit0's accepted intended difference, merged here with fixa in step 0), which the test
+compares with a plain assertEqual where the rails' `held` would allow it. Not R2's (no log line comes from car-platform);
+see "For the integration". `diffs_codex_homes` passed this time (step 0's two reference timeouts were load).
+check_rebuild at `cb0cc61db` (CAR_REBUILD_DIR on D:): rc=0. After `2ea641657` (tests, the probe op, `Starter::run`'s
+remainder wait): car-platform fmt, clippy -D warnings, every car-platform test (guarded and unguarded) green;
+`-k platform_ -k diffs_r2` (debug probe rebuilt): 28 tests, 28 EQUAL, 0 DIFFER.
 
+### For the owner: the unsafe-lines goal (<= 80) is missed at 166
+Per module (R0's rule): win 31, presence 15, registry 10, kernel 8, ipc_pipe 6; typeface, spawn, restart, powerdown,
+power, paths, handover, acl 5 each; winhttp, wake, network, credman 4; shortcut, realengine, ownprocess, measurehands,
+localclock, files, dpapi, authenticode 3; widepath, registry_reads, links, inventory, homelock, console 2; sync, random,
+languages, cmdline 1. Each line left is one of: a safe function around one distinct Windows call (win's 31: every call
+two or more modules made, written once); one function's block of calls under one SAFETY note; an `unsafe extern`
+declaration or a callback Windows calls (handover, power, presence's vtable types, authenticode's wintrust imports); or
+an `unsafe fn`'s contract (`win::Local::new`, presence's `method`). Getting to 80 would mean putting unrelated wrappers
+into one block (all of the registry's 10 methods, every WinRT read, the advanced seams' one-call trait methods each a
+separate method by design) - the count falls and nothing is safer, every SAFETY note gets vaguer. Two real ways down
+remain, both other seats' work: the advanced raw-handle seams (`wake`, `restart::Kernel`, `measurehands`) onto
+`win::Handle` when car-adv moves (R8/R9, about 10 lines), and presence's hand-made vtable calls onto the `windows`
+crate's typed WinRT projection (a new `windows` feature and its code size, about 10 lines). The ratchet now holds 166.
 ### For the integration (files another seat may also touch)
 * `rust/crates/car-platform/src/spawn.rs` - **guardfix** (CAR_NO_REAL_LAUNCH in every starter, coordinator
   2026-12-01): R2 changed the bodies of `start_inheriting_nothing` (handle closes), `start_detached` (one unsafe block
@@ -10610,5 +10638,12 @@ killed by the 21:00 safe stop.
 * `rust/crates/car-watcher/src/api.rs` (`take_env`, R7's crate later).
 * `rust/crates/car-harness/tests/data/emulation_baseline.json` (R1 too).
 * `rust/GROUNDWORK.md` (this section).
+* Base reds that are not R2's, left for the integration: `tests/test_rustdiff_refguard.py`
+  `test_only_the_listed_discovery_subjects_run_discovery_or_leave_the_engine_path_unset` (refguard.DISCOVERY_SUBJECTS
+  does not name `diffs_coreport.py` / `diffs_coreport2.py`), and `diffs_coreport2` `RunConsoleDiff` against O4's intended
+  log line once fixa (audit0) and coreport2 meet (route its log comparison through `intended.held`, or the O4 entry
+  covers that family too).
+* `tests/rustdiff/diffs_r2.py`, `rust/crates/car-platform/examples/probe.rs` (op `kept_mutex_squatted`),
+  `rust/crates/car-platform/tests/squatted.rs`.
 * Re-diff: `python -X utf8 tests/rustdiff/rediff_r2.py --reference v0.6.26` (the car-platform sources and the
   reference's `win/` files changed since the tag, then the platform and coreport families and car-platform's tests).
