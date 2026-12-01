@@ -186,6 +186,20 @@ class ProbeTests(unittest.TestCase):
                   "queue": {"continuations_sent": 0, "deletes": 0}, "probe": summary}
         self.assertIn("probe: no line was written", soak.text_report(report))
 
+    def test_the_console_engine_runs_the_console_core_from_the_core_folder(self):
+        with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
+            base = soak.long_path(folder)
+            core = base / "core"
+            core.mkdir()
+            (core / "codex-auto-resume.exe").write_bytes(b"MZ")
+            world = soak.World(base, "rust-console", core, None)
+            world.install_console()
+            command = world.watcher_command()
+            self.assertEqual(Path(command[0]), world.home / "app" / "bin" / "codex-auto-resume.exe")
+            self.assertTrue(Path(command[0]).is_file())
+            self.assertEqual(command[1:], ["--home", str(world.home), "run"])
+            self.assertEqual(world.started, [])
+
     def test_the_watcher_gets_the_probe_only_when_asked_and_always_the_guards(self):
         with tempfile.TemporaryDirectory(prefix="car-soak-test-") as folder:
             base = soak.long_path(folder)

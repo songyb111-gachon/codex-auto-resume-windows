@@ -9,7 +9,9 @@ What it starts, all on a scratch tree under %TEMP% (never the real install, Code
 
 * the watcher: `--engine rust` is the C# host `CodexAutoResume.exe` (gui/host.sources, built here by csc as
   tests/test_host_shell.py builds it) beside this tree's `car_core.dll` (rust/target/release); `--engine python` is the
-  v0.6.26 product (this tree's `src` is the tag's: `git diff v0.6.26 HEAD -- src` is empty) on the bundled Python 3.14.10
+  v0.6.26 product (`--engine rust-console`, seat soakmem: the same Rust watcher loop run by the console core
+  `codex-auto-resume.exe --home H run` from `--core-dir`, with no C# host and no .NET runtime in the process - the control
+  that tells the host's runtime from the core's memory; `--engine python`: the v0.6.26 product (this tree's `src` is the tag's: `git diff v0.6.26 HEAD -- src` is empty) on the bundled Python 3.14.10
   (tests/rustdiff/refpython.py), with no reference guard - the soak is no reference run, its process lookups are the
   point, and they find only the stand-in processes below because ProgramW6432 and LOCALAPPDATA name the scratch tree;
 * the Codex stand-in (tests/rustdiff/SoakWorld.cs, compiled by csc): `ChatGPT.exe`, the app's main, in the scratch
@@ -480,6 +482,8 @@ class World:
     def watcher_command(self) -> list:
         if self.engine == "rust":
             return [str(self.home / "app" / "bin" / "CodexAutoResume.exe"), "--home", str(self.home), "run"]
+        if self.engine == "rust-console":
+            return [str(self.home / "app" / "bin" / "codex-auto-resume.exe"), "--home", str(self.home), "run"]
         # The bundled runtime ignores PYTHONPATH (its ._pth file isolates it), so the product's folder goes on sys.path in
         # the program text. No reference guard (refguard.py): this is a product run on a scratch tree, not a reference, and
         # what it looks up is the scratch tree's own stand-in processes (ProgramW6432 and LOCALAPPDATA name it).
@@ -493,6 +497,13 @@ class World:
         bin_folder.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(host, bin_folder / "CodexAutoResume.exe")
         shutil.copyfile(self.core_dir / "car_core.dll", bin_folder / "car_core.dll")
+        (self.home / "runtime.json").write_text(json.dumps({"home": str(self.home)}), encoding="utf-8")
+
+    def install_console(self) -> None:
+        """--engine rust-console: the console core alone (it links the watcher; no DLL, no host)."""
+        bin_folder = self.home / "app" / "bin"
+        bin_folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(self.core_dir / "codex-auto-resume.exe", bin_folder / "codex-auto-resume.exe")
         (self.home / "runtime.json").write_text(json.dumps({"home": str(self.home)}), encoding="utf-8")
 
     def start_watcher(self) -> subprocess.Popen:
@@ -711,8 +722,8 @@ class Soak:
         base = long_path(tempfile.mkdtemp(prefix="car-soak-", dir=options.work))
         self.base = base
         core_dir = Path(options.core_dir)
-        if options.engine == "rust":
-            for need in ("car_core.dll",):
+        if options.engine in ("rust", "rust-console"):
+            for need in (("car_core.dll",) if options.engine == "rust" else ("codex-auto-resume.exe",)):
                 if not (core_dir / need).is_file():
                     raise SystemExit("no %s in %s: build it with `cargo build --release --locked` in rust/" % (need, core_dir))
         tools = base / "tools"
@@ -726,6 +737,8 @@ class Soak:
         self.world.install_stand_ins(compile_world(tools))
         if options.engine == "rust":
             self.world.install_rust(compile_host(tools))
+        elif options.engine == "rust-console":
+            self.world.install_console()
         # The state is made with the product's own store (this tree's src, the tag's): the Rust watcher opens the same file.
         sys.path.insert(0, str(self.world.src))
         # The state, as the product makes it, enabled now: failures before this are never taken up.
@@ -1057,7 +1070,7 @@ def text_report(report: dict) -> str:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="the watcher's soak on a scratch home (tests/rustdiff/soak.py)")
-    parser.add_argument("--engine", choices=("rust", "python"), default="rust")
+    parser.add_argument("--engine", choices=("rust", "rust-console", "python"), default="rust")
     parser.add_argument("--hours", type=float, default=1.0)
     parser.add_argument("--slot-seconds", type=float, default=SLOT_SECONDS)
     parser.add_argument("--sample-seconds", type=float, default=60.0)
