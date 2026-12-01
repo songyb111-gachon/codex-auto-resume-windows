@@ -10067,3 +10067,33 @@ DoctorDiff failing-engine case first differed - its reference refused the proces
 Rust core's truthful "closed" - and its reference now hands the profile-filtered list as this seat's does
 (`diffs_coreport.py`); then diffs_coreport 9 of 9, diffs_coreport2 9 of 9, its Rust-core part (test_cli `run --once`,
 test_notice_stay through gui_lock.sh) 19 OK.
+
+## Seat soakmem: the 24-hour soak's memory finding (branch `car-v0627-soakmem`, from coreport2 `88c10ed11`, 2026-12-01) - IN PROGRESS
+
+Stopped before the finding; what is done and what is left, exactly.
+
+### Done
+* Step 0: car-v0627-soakfix `7b73792b0` merged (`f802fd0f6`).
+* A probe core (car-host feature `soak-probe`, never shipped: abi_exports `the_release_dll_has_no_soak_probe` reads the
+  release DLL): car-watcher src/probe.rs writes one JSON line every 30 s to CAR_SOAK_PROBE - Rust's live bytes (a counting
+  allocator), its peak and largest block per interval, SQLite's memory and the state connection's page cache, every heap's
+  HeapSummary, the address space by kind (private / mapped / image, writable-committed) and the largest writable
+  allocations, every Engine collection's size and car-codex's caches. `soak.py --probe`, `--engine rust-console` (the
+  console core's `run`: no C# host, no .NET), and `writable_db` (the driver's Codex writes never through SQLite's silent
+  read-only open, which ended the first accelerated run at 3480 s).
+* Accelerated run 1 (Rust host, `--slot-seconds 40`, 86 events in 58 min, PC loaded by builds): private 13.8 -> 20.2 MiB,
+  the same fast rise as the 24 h run. Rust's own live bytes 0.10 -> 0.35 MiB (Engine `announced`/`passed_known` grow by a few
+  entries an event - capped or tiny); SQLite 0.25 -> 0.44 MiB (the state page cache follows state.sqlite, capped at 2 MiB by
+  cache_size -2000); process heap allocated 2.0 -> 2.5 MiB but committed 2.7 -> 8.3 MiB (a high-water that steps up);
+  MEM_PRIVATE as a whole only ~3.9 MiB of 13.6 at start: most private commit is outside the heaps and outside
+  MEM_PRIVATE (images' write-copy pages or mapped sections - the .NET host's, or DLLs loaded), which probe3 now splits.
+  So far: NOT a Rust-collection leak; the growth is heap commit high-water plus memory outside Rust's heap.
+
+### Left
+1. Build probe3 (`cargo build --release --locked -p car-host --features soak-probe --target-dir target/soakprobe` and
+   `-p car-bin --bin codex-auto-resume --features car-watcher/soak-probe`), copy to scratchpad `car-v0627-soakmem-core-probe3`.
+2. Accelerated runs, one at a time: Rust host 3 h, rust-console 2 h, python 2-3 h (`--slot-seconds 40`, `--probe` for Rust),
+   reports in scratchpad `car-v0627-soakmem-reports`; viewer `car-v0627-soakmem-probeview.py`.
+3. Decide (a)/(b) from the split; write "For the owner" (proposed rule) and "For the integration"; gates in both workspaces,
+   check_groundwork, check_rebuild; mutations so far: writable_db's user_version write removed -> the held-database test
+   fails; the plain codexsim scope -> test_the_driver_writes_codex_through_it fails.

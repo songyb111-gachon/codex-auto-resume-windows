@@ -5,8 +5,9 @@
 //! [`EVERY`]: the private bytes Windows counts for this process, the bytes Rust holds now (a counting allocator over
 //! `System`, the blocks, every allocation so far, the most held at once and the largest block since the last line), what
 //! SQLite holds (all connections, its high-water mark since the last line, the
-//! state connection's page cache), every heap's `HeapSummary` (the process heap first), the private allocations (the
-//! eight that commit most: base, committed, span), and the size of every long-lived
+//! state connection's page cache), every heap's `HeapSummary` (the process heap first), the address space by kind (private,
+//! mapped, image: allocations, committed, writable-committed) and the ten private or mapped allocations with most
+//! writable-committed (kind, base, bytes, span), and the size of every long-lived
 //! collection of the engine and of car-codex's caches. Numbers and field names only: no id, no text, no path.
 
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -147,18 +148,38 @@ fn line(t: f64, sizes: &[(&'static str, usize)], store: &car_store::Store) -> St
             if at == 0 { "" } else { ", " }
         );
     }
-    let regions = car_platform::memprobe::private_allocations();
-    let private_total: u64 = regions.iter().map(|each| each.1).sum();
-    let _ = write!(
-        text,
-        "], \"private_allocations\": {}, \"private_committed\": {private_total}, \"largest_private\": [",
-        regions.len()
-    );
-    for (at, (base, committed, spans)) in regions.iter().take(8).enumerate() {
+    use car_platform::memprobe::{IMAGE, MAPPED, PRIVATE};
+    let space = car_platform::memprobe::allocations();
+    text.push_str("], \"space\": {");
+    for (at, (name, kind)) in [("private", PRIVATE), ("mapped", MAPPED), ("image", IMAGE)]
+        .into_iter()
+        .enumerate()
+    {
+        let of_kind = space.iter().filter(|each| each.kind == kind);
+        let (count, committed, writable) = of_kind.fold((0u64, 0u64, 0u64), |sum, each| {
+            (sum.0 + 1, sum.1 + each.committed, sum.2 + each.writable)
+        });
         let _ = write!(
             text,
-            "{}[{base}, {committed}, {spans}]",
+            "{}\"{name}\": [{count}, {committed}, {writable}]",
             if at == 0 { "" } else { ", " }
+        );
+    }
+    let mut biggest: Vec<_> = space
+        .iter()
+        .filter(|each| each.kind != IMAGE && each.writable > 0)
+        .collect();
+    biggest.sort_by_key(|each| std::cmp::Reverse(each.writable));
+    text.push_str("}, \"largest_writable\": [");
+    for (at, each) in biggest.iter().take(10).enumerate() {
+        let _ = write!(
+            text,
+            "{}[{}, {}, {}, {}]",
+            if at == 0 { "" } else { ", " },
+            each.kind,
+            each.base,
+            each.writable,
+            each.span
         );
     }
     text.push_str("], \"sizes\": {");
