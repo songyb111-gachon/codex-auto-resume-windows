@@ -943,6 +943,33 @@ fn number(value: Option<&Value>) -> f64 {
     value.and_then(arithmetic).unwrap_or(0.0)
 }
 
+/// The test's `presend_problem(claim)` (engineproxy `engine.presend_problem`, called as dispatch calls it: `forced=True`
+/// only where forced): None to send, (target, reason, delay) to give the claim back, or its raise. An answer that does
+/// not unpack into three is the reference's TypeError/ValueError at `target, why, delay = problem`.
+fn asked_presend_problem(
+    claim: Option<&Map>,
+    forced: bool,
+) -> Py<Option<car_engine::delivery::Problem>> {
+    let found = ask(
+        "engine.presend_problem",
+        vec![
+            claim.map_or(Value::Null, |claim| Value::Object(claim.clone())),
+            Value::Bool(forced),
+        ],
+    )?;
+    match found {
+        Value::Null => Ok(None),
+        Value::Array(parts) if parts.len() == 3 => {
+            let target = text(&parts[0]).ok_or("TypeError")?.to_owned();
+            let why = text(&parts[1]).ok_or("TypeError")?.to_owned();
+            let delay = arithmetic(&parts[2]).ok_or("TypeError")?;
+            Ok(Some((target, why, delay)))
+        }
+        Value::Array(_) => Err("ValueError"),
+        _ => Err("TypeError"),
+    }
+}
+
 /// An administrator's policy keys, as `managed.Managed`'s fields name them.
 pub fn managed(value: &Value) -> Option<Managed> {
     let Value::Object(fields) = value else {
@@ -1122,6 +1149,11 @@ fn sync(engine: &mut Engine, given: &Map) {
         let mut fresh = Options::default();
         fresh.apply(options);
         engine.options = fresh;
+    }
+    // seat proxy5j2: a test's replacement of `presend_problem` on the engine, asked in car-engine's own look's place
+    if let Some(value) = given.get("presend_problem") {
+        engine.presend_problem_replaced =
+            truthy(value).then(|| Box::new(asked_presend_problem) as _);
     }
     if let Some(value) = given.get("retiring") {
         engine.retiring = truthy(value);

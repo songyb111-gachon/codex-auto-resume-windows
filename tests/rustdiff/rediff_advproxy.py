@@ -31,6 +31,12 @@ SCOPE = ["advanced/tests", "advanced/src/codex_auto_resume_advanced/runtime.py",
          "advanced/src/codex_auto_resume_advanced/codex/credits.py",
          "src/codex_auto_resume/pwsh.py", "src/codex_auto_resume/store/ledger.py",
          "src/codex_auto_resume/store/plugclaims.py",
+         # proxy5j: the Stop hook's code, whose gate a test calls (once_more's is below)
+         "advanced/src/codex_auto_resume_advanced/engine/hookclaims.py",
+         # proxy5j2: core's pre-send look a test replaces and its two callers, what the hook's claim asks of core
+         "src/codex_auto_resume/engine/delivery.py", "src/codex_auto_resume/engine/dispatch.py",
+         "src/codex_auto_resume/engine/routes.py", "src/codex_auto_resume/quiet.py", "src/codex_auto_resume/managed.py",
+         "src/codex_auto_resume/control/policy.py",
          # proxy4b: the module functions forwarded (proxy4b_cards.py) and core's pairing they ask
          "advanced/src/codex_auto_resume_advanced/codex/swap.py", "advanced/src/codex_auto_resume_advanced/images.py",
          "advanced/src/codex_auto_resume_advanced/control/chat.py",
@@ -124,6 +130,9 @@ def main(argv=None) -> int:
     if args.build:
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-adv", "--example", "advserve"],
                        cwd=str(ROOT / "advanced" / "rust"), check=True, creationflags=NO_WINDOW)
+        # proxy5j2: core's engine proxy too - a GREEN file's test sets its own pre-send look on core's engine
+        subprocess.run(["cargo", "build", "--release", "--locked", "-p", "car-harness"],
+                       cwd=str(ROOT / "rust"), check=True, creationflags=NO_WINDOW)
     spec = importlib.util.spec_from_file_location("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
     ledger = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ledger)

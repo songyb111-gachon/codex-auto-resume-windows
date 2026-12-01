@@ -378,14 +378,19 @@ GREEN = {
     "test_advanced_open_target.py": "proxy5i (open_to_send's world asked: the module's five hands as the test replaced them; core_candidate/own_candidate car-adv's; registry.problems stays the reference's by table.py's row)",
     "test_advanced_paced_expiry.py": "proxy5i (reset_message's patched `_session` the session its world opens)",
     "test_advanced_reset_credit.py": "proxy5i (schedule asked of car-adv's code; EarlyReset's probe set on car-adv's; core's errand guard read through car-harness, so Observe only refuses the write)",
+    # proxy5j: car-adv's ledger and state on the test's own connection, asked statement by statement (proxy5j_ledger)
+    "test_advanced_subagent_told_at_send.py": "proxy5j (a replaced runtime.ledger.claim asked by car-adv's Runtime::claim: runtime::claim::with_replaced_claim; P11 on core's own connection)",
+    "test_advanced_once_more.py": "proxy5j (runtime.ledger car-adv's ClaimLedger on the test's connection: state::sql::run_elsewhere; once_more's schedule asked: proxy5f_codes.HOOKS)",
+    "test_advanced_state.py": "proxy5j (attach and claim_record car-adv's on the test's own connection: state::sql::run_elsewhere, sql::autocommit)",
+    # proxy5j2: core's engine proxy asks a replaced pre-send look; the Stop hook's shared claim car-adv's
+    "test_advanced_ledger.py": "proxy5j2 (proxy5j's P11 on core's own connection; `engine.presend_problem = lambda claim: ...` asked by car-engine in its own look's place: Engine::presend_problem_replaced, engineproxy.py)",
+    "test_advanced_hook_claim.py": "proxy5j2 (engine.hookclaims car-adv's: claim, blocked_at, spent_on; managed_policy asked, a replaced quiet_until and held_by_records asked through hookclaims::with_replaced, the latter on the claim's own connection)",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
 # the tests that hold it. A file leaves this only into GREEN.
 RUN_WAITS = {
-    "test_advanced_hook_claim.py": ('P11 host', "P11 crosses (proxy3): 14 of 20 equal; the six ClaimTests/CoreHoldsTests drive the Stop hook's claim (hook.handler, S7.3c) on core's connection beside the watcher's"),
-    "test_advanced_ledger.py": ('P11 host', "P11 crosses (proxy3): 23 of 29 equal; the six (BothTablesTests, GlobalHourTests) arrange records on the test's own connection inside its transaction (`state.claim_record(connection, ...)`, `guard(plug).claim_ledger(connection, ...)`) - car-adv's ledger reads the file from advserve's own connection; not traced"),
-    "test_advanced_state.py": ('P11 host', "61 of 63 equal; AttachTests and RecordTests attach the file to the test's own connection (`state.attach(connection)`, `claim_record(connection, ...)`) - a connection advserve cannot hold"),
+    # proxy5f: reset_message's session and gate through the proxy (19 of 21 equal)
     # S7.3a's --run (debug advserve, bundled 3.14.10): what still holds each file of the surfaces' row
     "test_advanced_keep_on.py": ("integrated host", "27 of 28 equal (proxy5f2: `arming.resender` and the runtime's `_send_again` car-adv's, a test's replacement of `_send_again` asked at P7 - proxy5f_keepon); ReinstallTests runs `cli.main(['install', '--edition-from', 'standard'])` with `edition.plug` patched to the test's plug, and on Rust `cli.main` is car-core-stub's `cmd_install` (rust/crates/car-bin/src/cli.rs) in a child process: it holds the standard plug only ('the standard edition's plug has nothing to do') and has no pipe to the test, so the reference's `plug.edition_changed(previous)` (commands/install.py `_edition_changed`) never crosses to car-adv's `Arming::edition_entered` - the integrated host's (the advanced binary's install with car-adv's plug)"),
     # Integration 12's --run (the integrated tree: car-harness and advserve built, bundled 3.14.10): the queue's files
@@ -396,15 +401,10 @@ RUN_WAITS = {
     "test_advanced_manual_switch.py": ("S7.3d", "16 of 17 equal; test_the_bridge_command hands Python stand-ins for the "
                                        "switch the Rust bridge reaches through surfaces::World (the bare world here)"),
     # proxy2 part 2: the files whose one red test is a send of a plug record (P11 at reserve_record)
-    "test_advanced_subagent_told_at_send.py": ("P11 host", "P11 crosses now (proxy3); its one test replaces "
-                                               "`runtime.ledger.claim` - the reference's ClaimLedger instance - to hold "
-                                               "once, which car-adv's Runtime::claim never asks (it asks its own ledger)"),
     # proxy4b's --run (release advserve, bundled 3.14.10)
     # proxy4a's --run (bundled 3.14.10)
-    "test_advanced_once_more.py": ("P11 host", "13 of 14 equal on car-adv's OnceMore (proxy4a); OnlyOnceTests drives "
-                                   "`runtime.ledger.claim(connection, ...)` - the reference's ClaimLedger attaching the "
-                                   "file to the test's own connection (`state.attach`), which advserve cannot hold"),
     # proxy5a2's --run (bundled 3.14.10), traced
+    # proxy4a2: engine.usage is THROUGH (its constants data); these drive the module's class by name
     # decided (owner's rule Q3 (c): all 281 unedited on Rust, never a reference-only class): these two patch an old
     # version's whole UsageStop in (`patch.multiple(UsageStop, **vars(old.UsageStop))`) - Python code of v0.6.25 run as
     # the code; only the integrated host can run that beside car-adv

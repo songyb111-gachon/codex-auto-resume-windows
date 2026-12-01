@@ -22,7 +22,9 @@
 //! `StopHook` (P3's gate, P8's `tick`) is the plug-side half: it asks the plug trait of S7.2a and is not here; what it calls is
 //! [`blocked_at`] and `hookplugin::follow`.
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -63,6 +65,42 @@ pub struct World<'a> {
     pub managed: &'a dyn Fn() -> Result<Managed>,
     pub clock: &'a dyn LocalClock,
     pub tokens: Arc<dyn Tokens>,
+}
+
+/// A test seam (seat proxy5j2, the advanced proxy; the product installs none): what a test replaced of what the claim
+/// calls by name in the reference - `quiet.quiet_until(now, source)` (`mock.patch.object(quiet, "quiet_until", ...)`)
+/// and `ledger.held_by_records(connection, thread_id, now, own)` (a recording function) - asked in car-adv's own
+/// place while `body` of [`with_replaced`] runs.
+#[derive(Default)]
+pub struct Replaced {
+    /// `quiet_until(now, source)`: its answer (None: not quiet), or Err where it raised.
+    #[allow(clippy::type_complexity)]
+    pub quiet_until: Option<Box<dyn Fn(&Value, &Value) -> std::result::Result<Value, ()>>>,
+    /// `held_by_records(connection, thread_id, now, own)` on the claim's own connection.
+    #[allow(clippy::type_complexity)]
+    pub held_by_records: Option<Box<dyn Fn(&Connection, &Value, f64, &[&str]) -> Result<bool>>>,
+}
+
+thread_local! {
+    static REPLACED: RefCell<Option<Rc<Replaced>>> = const { RefCell::new(None) };
+}
+
+/// `body` with what `replaced` names asked in car-adv's own place (the test seam above).
+pub fn with_replaced<R>(replaced: Replaced, body: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Rc<Replaced>>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let before = self.0.take();
+            REPLACED.with(|held| *held.borrow_mut() = before);
+        }
+    }
+    let before = REPLACED.with(|held| held.borrow_mut().replace(Rc::new(replaced)));
+    let _restore = Restore(before);
+    body()
+}
+
+fn replaced() -> Option<Rc<Replaced>> {
+    REPLACED.with(|held| held.borrow().clone())
 }
 
 /// `held(connection, schema, interruption_id, now)`: P11, inside core's claim with this edition's file attached as `schema`:
@@ -191,13 +229,13 @@ fn core_holds(
     if attempts + hooks >= CORE_DAILY_CAP {
         return Ok(true);
     }
-    held_by_records(
-        connection,
-        thread_id,
-        now,
-        &own_paced(registry),
-        CORE_DAILY_CAP,
-    )
+    let own = own_paced(registry);
+    if let Some(asked) = replaced()
+        && let Some(asked_held) = &asked.held_by_records
+    {
+        return asked_held(connection, thread_id, now, &own);
+    }
+    held_by_records(connection, thread_id, now, &own, CORE_DAILY_CAP)
 }
 
 struct SettingsHome<'a>(&'a Paths);
@@ -232,7 +270,14 @@ pub fn policy(paths: &Paths, now: f64, world: &World<'_>) -> Option<Limits> {
         managed::quiet_sources(&own_value, &held)
     };
     let now_value = Value::Float(now);
+    let asked = replaced();
     for source in &sources {
+        if let Some(quiet_until) = asked.as_ref().and_then(|held| held.quiet_until.as_ref()) {
+            match quiet_until(&now_value, source) {
+                Ok(Value::Null) => continue,
+                _ => return None,
+            }
+        }
         match quiet::quiet_until(&now_value, source, world.clock) {
             Ok(None) => {}
             _ => return None,

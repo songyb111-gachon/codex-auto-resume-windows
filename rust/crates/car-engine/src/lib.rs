@@ -136,6 +136,10 @@ pub struct Engine {
     pub detection_failed: Option<bool>,
     /// v0.6.26 (review V6): what each record the plug handed over this tick waits for, by conversation.
     pub handed_waits: Map,
+    /// A test seam (S4.2's scenario proxy, seat proxy5j2; the product sets none): `presend_problem` as a test replaced
+    /// it on the engine (`engine.presend_problem = lambda claim: ...`), asked in car-engine's own last look's place at
+    /// the two sends that make it (dispatch's and the route's).
+    pub presend_problem_replaced: Option<PresendProblem>,
     pub(crate) draw_source: Box<dyn FnMut() -> f64>,
     pub(crate) local: Box<dyn LocalClock>,
     pub(crate) environ: Environ,
@@ -251,6 +255,7 @@ impl Engine {
             options,
             detection_failed: None,
             handed_waits: Map::new(),
+            presend_problem_replaced: None,
             draw_source: given.draw,
             local: given.local,
             environ: given.environ,
@@ -479,3 +484,7 @@ pub type RecordProblem = Box<
         &Value,
     ) -> Py<Option<(car_policy::plug::RecordMove, &'static str, &'static str)>>,
 >;
+
+/// `presend_problem(claim, forced)` as a test replaced it: (target, reason, delay) to give the claim back, None to send,
+/// Err its raise.
+pub type PresendProblem = Box<dyn FnMut(Option<&Row>, bool) -> Py<Option<delivery::Problem>>>;

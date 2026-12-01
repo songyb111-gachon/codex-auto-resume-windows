@@ -47,6 +47,8 @@ mod ops_proxy5f3;
 mod ops_proxy5g;
 mod ops_proxy5h;
 mod ops_proxy5i;
+mod ops_proxy5j;
+mod ops_proxy5j2;
 mod ops_proxy5k;
 #[path = "../advprobe/ops_pure.rs"]
 #[allow(dead_code)]
@@ -233,6 +235,7 @@ fn main() {
     ops_proxy5b4::install();
     ops_proxy5c::install();
     ops_proxy5h::install();
+    ops_proxy5j::install();
     while let Some(line) = wire::read() {
         let reply = handle(&line);
         wire::write(&reply);
@@ -250,7 +253,10 @@ pub fn handle(line: &Value) -> Value {
     ops_proxy5h::methods(line);
     wire::serve_workers();
     ops_proxy5a::module_values(line);
-    let reply = match car_machine::caught::catch(|| dispatch(line)) {
+    // seat proxy5j2: the test process's language variables, which car-adv's surfaces read for `system`
+    let caught =
+        ops_proxy5j2::with_environ_of(line, || car_machine::caught::catch(|| dispatch(line)));
+    let reply = match caught {
         Ok(Ok(value)) => object([("ok", value)]),
         Ok(Err(fault)) => object([
             ("raised", text(&fault.class)),
@@ -476,6 +482,10 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         // seat proxy5k: fleet_view - engine/fleet.py's functions, control/fleet.py's commands, the passes (ops_proxy5k.rs)
         "p5k" => ops_proxy5k::call(line),
         "p5i" => ops_proxy5i::call(line),
+        // seat proxy5j: car-adv's ledger and state on the test's own connection (ops_proxy5j.rs)
+        "p5j" => ops_proxy5j::call(line),
+        // seat proxy5j2: the Stop hook's shared claim, car-adv's engine::hookclaims (ops_proxy5j2.rs)
+        "p5j2" => ops_proxy5j2::call(line),
         // seat proxy4a: a code a test made itself, by its forwarder's session (ops_proxy4a.rs)
         "proxy4a" => ops_proxy4a::call(line),
         "op" => {

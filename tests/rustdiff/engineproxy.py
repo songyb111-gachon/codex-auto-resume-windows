@@ -370,7 +370,9 @@ class Engine(metaclass=_ReferenceNames):
     def _call(self, method, *args):
         with PIPE.lock:
             object.__setattr__(self, "_raised", {})
-            reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=self._sync())
+            sync = self._sync()
+            sync["presend_problem"] = self._presend_problem_replaced()     # seat proxy5j2
+            reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=sync)
             self._mirror(reply.get("state") if isinstance(reply, dict) else None)
             self._raise_if(reply)
             return reply.get("result")
@@ -429,6 +431,11 @@ class Engine(metaclass=_ReferenceNames):
                     found.tm_wday]
         if name == "local.mktime":
             return time.mktime(tuple(args) + (0, 0, -1))
+        if name == "engine.presend_problem":        # seat proxy5j2: the test's own `presend_problem`
+            claim, forced = args
+            replaced = self.__dict__["presend_problem"]
+            found = replaced(claim, forced=True) if forced else replaced(claim)
+            return None if found is None else [getattr(each, "value", each) for each in found]
         raise NotImplementedError(name)
 
     def _store_call(self, method, args):
@@ -690,6 +697,17 @@ class Engine(metaclass=_ReferenceNames):
     def presend_problem(self, claim, forced=False):
         found = self._call("presend_problem", claim, forced)
         return None if found is None else tuple(found)
+
+    # seat proxy5j2: a test that sets its own `presend_problem` on the engine (`engine.presend_problem = lambda claim:
+    # ...`) has car-engine ask that one in its own last look's place before a send (car-engine
+    # `Engine::presend_problem_replaced`, set at each call from `_call`'s sync), called as the reference's dispatch calls
+    # it - `forced=True` only where forced. The engine's own bound method put back is its own again.
+    def _presend_problem_replaced(self) -> bool:
+        found = self.__dict__.get("presend_problem")
+        if found is None:
+            return False
+        own = getattr(found, "__func__", None) is Engine.presend_problem and getattr(found, "__self__", None) is self
+        return not own
 
     def detection_since(self, settings):
         return self._call("detection_since", settings)

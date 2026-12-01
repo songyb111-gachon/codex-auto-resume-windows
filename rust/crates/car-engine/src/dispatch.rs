@@ -609,7 +609,7 @@ impl Engine {
         }
         self.moved(&current, "submitting");
         let claim = self.store.get(&key)?;
-        let mut problem = self.presend_problem(claim.as_ref(), forced)?;
+        let mut problem = self.presend_look(claim.as_ref(), forced)?;
         if problem.is_none()
             && let (Some(client), Some(claim)) = (&client, &claim)
             && self.proof(claim) != *client

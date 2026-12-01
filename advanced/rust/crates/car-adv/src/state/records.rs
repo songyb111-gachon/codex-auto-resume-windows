@@ -144,7 +144,7 @@ impl AdvancedState {
     ) -> Result<bool> {
         py::key(record_id, "record id")?;
         let now = py::timestamp(now, "time")?;
-        if connection.is_autocommit() {
+        if sql::autocommit(connection) {
             return Err(Error::state("a record is claimed only inside core's claim"));
         }
         if !self.attach(connection)? {

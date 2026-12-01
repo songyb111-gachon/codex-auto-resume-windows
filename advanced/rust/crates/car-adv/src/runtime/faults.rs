@@ -21,11 +21,13 @@ use crate::vocabulary::{
 /// none, and [`Faults::replaced`] is then always None.
 pub type Replaced = dyn Fn() -> crate::state::Result<Vec<crate::state::sql::Row>> + Send + Sync;
 
-/// The state methods that raise, by name; and the reads a test replaced (seat proxy5a3).
+/// The state methods that raise, by name; the reads a test replaced (seat proxy5a3); and the methods a test replaced
+/// with a function of its own (seat proxy5j: [`ReplacedCall`]).
 #[derive(Default)]
 pub struct Faults(
     Mutex<BTreeSet<String>>,
     Mutex<BTreeMap<String, Arc<Replaced>>>,
+    Mutex<BTreeSet<String>>,
 );
 
 impl Faults {
@@ -58,6 +60,22 @@ impl Faults {
         }
     }
 
+    /// `method` is answered by the test's own function from now on (`true`) or no more (`false`): see
+    /// [`install_replaced`].
+    pub fn replace_call(&self, method: &str, replaced: bool) {
+        let mut held = self.2.lock().unwrap_or_else(PoisonError::into_inner);
+        if replaced {
+            held.insert(method.to_owned());
+        } else {
+            held.remove(method);
+        }
+    }
+
+    fn call_replaced(&self, method: &str) -> bool {
+        let held = self.2.lock().unwrap_or_else(PoisonError::into_inner);
+        !held.is_empty() && held.contains(method)
+    }
+
     /// Whether `method` raises now: named here, or by the installed class-level patches (see [`install_class`]).
     pub fn raises(&self, method: &str) -> bool {
         if CLASS.get().is_some_and(|class| class(method)) {
@@ -85,6 +103,21 @@ pub fn install_class(class: Box<Class>) {
 /// method raises for every caller). Always false in the product, which installs none.
 pub fn class_raises(method: &str) -> bool {
     CLASS.get().is_some_and(|class| class(method))
+}
+
+/// A state method a test replaced with a function of its own (`state.move = move`, test_advanced_ledger's
+/// SubmissionUnknownTests: it raises the first time, then calls the real one): asked with the call's arguments by the
+/// reference's names (`move(capability, target, *, actor, reason, ..., at)`), its answer the call's - a value, or the
+/// fault it raised. The advanced proxy's test seam (seat proxy5j), given once; [`Faults::replace_call`] names the methods
+/// of one runtime it answers. The product installs none.
+pub type ReplacedCall =
+    dyn Fn(&str, Vec<(&'static str, Value)>) -> StateResult<Value> + Send + Sync;
+
+static REPLACED: std::sync::OnceLock<Box<ReplacedCall>> = std::sync::OnceLock::new();
+
+/// The test seam above, given once (advserve `ops_proxy5j`).
+pub fn install_replaced(replaced: Box<ReplacedCall>) {
+    let _ = REPLACED.set(replaced);
 }
 
 /// The state as `Arming` reaches it: the runtime's own, with the methods [`Faults`] names raising.
@@ -132,6 +165,43 @@ impl StatePort for Faulted<'_> {
         at: f64,
     ) -> StateResult<(bool, i64)> {
         self.check("move_to")?;
+        if self.faults.call_replaced("move_to")
+            && let Some(replaced) = REPLACED.get()
+        {
+            let word = |text: &str| Value::Str(text.into());
+            let mut keywords: Vec<(&'static str, Value)> = vec![
+                ("capability", word(capability)),
+                ("state", word(state.as_str())),
+                ("actor", word(actor.as_str())),
+            ];
+            if let Some(reason) = reason {
+                keywords.push(("reason", word(reason.as_str())));
+            }
+            if let Some(revision) = revision {
+                keywords.push(("revision", revision.clone()));
+            }
+            if let Some(version) = engine_version {
+                keywords.push(("engine_version", word(version)));
+            }
+            if let Some(warnings) = warnings {
+                let said = warnings.iter().map(|each| word(each.as_str())).collect();
+                keywords.push(("warnings", Value::Array(said)));
+            }
+            if let Some(generation) = generation {
+                keywords.push(("generation", Value::from(generation)));
+            }
+            keywords.push(("at", Value::Float(at)));
+            let answer = replaced("move", keywords)?;
+            let Value::Array(pair) = answer else {
+                return Err(StateFault::State);
+            };
+            let moved = matches!(pair.first(), Some(Value::Bool(true)));
+            let after = match pair.get(1) {
+                Some(Value::Int(number)) => number.as_i64().unwrap_or(0),
+                _ => 0,
+            };
+            return Ok((moved, after));
+        }
         self.inner.move_to(
             capability,
             state,

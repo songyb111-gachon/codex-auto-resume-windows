@@ -211,7 +211,7 @@ impl Engine {
         }
         self.moved(current, "submitting");
         let claim = self.store.get(&key)?;
-        if let Some((target, why, delay)) = self.presend_problem(claim.as_ref(), forced)? {
+        if let Some((target, why, delay)) = self.presend_look(claim.as_ref(), forced)? {
             self.release(&key, claim.as_ref(), &target, &why, delay)?;
             self.log(
                 Some(&s(current, "thread_id")),
