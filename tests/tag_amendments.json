@@ -10,7 +10,8 @@
     "refguard": "reference runs refuse real discovery (tests/rustdiff/refguard.py; the Rust seats' safety rule)",
     "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
     "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
-    "additive": "an addition only: every tag assertion stays and the file is stricter"
+    "additive": "an addition only: every tag assertion stays and the file is stricter",
+    "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -260,6 +261,15 @@
       ],
       "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
+    },
+    "tests/test_postpone_and_tiers.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "7df2910669e0ac0d2bd7f52371f3270838bad9e2cfacd02a70daa2ec955eb023",
+      "keeps": "QuietHoursEngineTests' two race cases keep every assertion (schedule WAIT quiet_hours with nothing claimed; the claim given back released_before_send, attempt 1, never submitted, no queue start): the quiet hours are the engine's settings, reached as the clock moves while a tick runs - at the test backend's usage answer (after the gates) or as the test store's claim returns (before the last look) - where the engine's quiet_until was replaced on the instance"
     },
     "tests/test_privacy_bare_hosts.py": {
       "class": "S",
