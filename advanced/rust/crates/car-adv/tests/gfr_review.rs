@@ -1298,18 +1298,20 @@ fn gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation() {
 /// limit is account-wide: the conversations the app holds are interrupted together and reset together, so 17 tries can
 /// start in one tick, and the first try's entry is dropped while its item is still queued.
 #[test]
-#[ignore = "finding GFR-3 (REVIEW-gf.md): the 17th try drops the first try's entry; run with --ignored"]
-fn finding_gfr3_the_seventeenth_try_drops_the_first_entry_in_flight() {
+fn gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept() {
+    // Fixed (seat GF2): P5 names no try while sixteen are in flight - the seventeenth goes v0.6.26's ordinary way - and
+    // the cap never drops a try in flight.
     let mut case = Case::new("cap");
     for index in 0..17 {
         let id = format!("i-{index:02}");
         case.codex.goal("usage_limited");
         case.interrupted(&id);
-        assert_eq!(
-            case.tick(&id, f64::from(index) * 0.01),
-            Sent::Channel,
-            "{id}"
-        );
+        let expected = if index < 16 {
+            Sent::Channel
+        } else {
+            Sent::Ordinary
+        };
+        assert_eq!(case.tick(&id, f64::from(index) * 0.01), expected, "{id}");
     }
     assert_eq!(case.tries().pending.len(), 16);
     // What the first interruption then comes to when Codex does not take it: P23 knows nothing of it (DEFER), so no
@@ -1331,8 +1333,7 @@ fn finding_gfr3_the_seventeenth_try_drops_the_first_entry_in_flight() {
 /// take-back): the goal the try set active makes P3 hold the fallen-back interruption 600 s before core's ordinary
 /// continuation goes (2.3: "P5 and P3 DEFER for this interruption").
 #[test]
-#[ignore = "finding GFR-3 (REVIEW-gf.md): a fallen-back interruption held 600 s; run with --ignored"]
-fn finding_gfr3b_a_dropped_fell_back_entry_brings_back_the_hold_q3_removed() {
+fn gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held() {
     let mut case = Case::new("capfb");
     case.interrupted("i-00");
     assert_eq!(case.tick("i-00", 0.0), Sent::Channel);

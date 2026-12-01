@@ -30,8 +30,14 @@ pub const WINDOW_SECONDS: f64 = 150.0;
 pub const ENTRY_LIFE_SECONDS: f64 = 86_400.0;
 /// At most this many engines' results, the oldest dropped.
 pub const ENGINES_LIMIT: usize = 8;
-/// At most this many tries in flight, the oldest dropped.
-pub const PENDING_LIMIT: usize = 16;
+/// At most this many tries in flight (`sent`, `taking_back`): P5 names no further try while they fill it, and the
+/// interruption goes v0.6.26's ordinary way (REVIEW-gf GFR-3).
+pub const IN_FLIGHT_LIMIT: usize = 16;
+/// At most this many entries in all: the tries in flight and the interruptions that fell back. Past it the fallen-back
+/// entries go first, oldest first; one in flight goes only when nothing else can (never, while P5 keeps to
+/// [`IN_FLIGHT_LIMIT`]) - so a try in flight is always taken back, and the owner's Q3 (no P3 hold after a take-back)
+/// holds for as many fallen-back interruptions as a whole account's limit can bring at once.
+pub const PENDING_LIMIT: usize = 2 * IN_FLIGHT_LIMIT;
 /// A file larger than this is read as damaged.
 pub const MAX_BYTES: u64 = 65_536;
 
@@ -335,8 +341,14 @@ impl Tries {
     fn cap(&mut self) {
         let over = self.engines.len().saturating_sub(ENGINES_LIMIT);
         self.engines.drain(..over);
-        let over = self.pending.len().saturating_sub(PENDING_LIMIT);
-        self.pending.drain(..over);
+        while self.pending.len() > PENDING_LIMIT {
+            let at = self
+                .pending
+                .iter()
+                .position(|entry| entry.phase == Phase::FellBack)
+                .unwrap_or(0);
+            self.pending.remove(at);
+        }
     }
 
     /// E9: entries older than [`ENTRY_LIFE_SECONDS`] dropped (an entry from the future is kept: P23's own check takes a
@@ -563,6 +575,21 @@ impl GoalTries {
         .0
     }
 
+    /// How many tries are in flight (`sent` or `taking_back`).
+    pub fn in_flight(&self, now: f64) -> usize {
+        self.with(now, |tries| {
+            (
+                tries
+                    .pending
+                    .iter()
+                    .filter(|entry| entry.phase != Phase::FellBack)
+                    .count(),
+                false,
+            )
+        })
+        .0
+    }
+
     /// E2: the entry written before anything is asked of Codex; false where it could not be written.
     pub fn begin(&self, key: &str, engine: &str, goal: &str, at: f64) -> bool {
         let entry = Entry {
@@ -751,7 +778,7 @@ mod tests {
     }
 
     #[test]
-    fn caps_keep_the_newest_eight_engines_and_sixteen_entries() {
+    fn caps_keep_eight_engines_and_drop_fallen_back_entries_before_any_in_flight() {
         let tries = memory();
         for index in 0..20 {
             let key = key_of(&format!("i-{index}"));
@@ -762,6 +789,7 @@ mod tests {
                 T0 + index as f64
             ));
         }
+        assert_eq!(tries.in_flight(T0), 20);
         for index in 0..20 {
             tries.ended(
                 &key_of(&format!("i-{index}")),
@@ -773,7 +801,7 @@ mod tests {
         let read = Tries::read(&tries.file.read().unwrap());
         assert_eq!(read.engines.len(), ENGINES_LIMIT);
         assert!(read.pending.is_empty());
-        // The 16 newest entries were kept, so only their engines (4..19) were counted, the newest 8 kept.
+        // Every entry was kept and counted; the newest 8 engines stay.
         let engines: Vec<&str> = read
             .engines
             .iter()
@@ -781,8 +809,9 @@ mod tests {
             .collect();
         assert_eq!(engines.first(), Some(&"engine 12"));
         assert_eq!(engines.last(), Some(&"engine 19"));
+        // Past the cap with nothing fallen back, the oldest goes (P5 never lets it get there: IN_FLIGHT_LIMIT).
         let tries = memory();
-        for index in 0..20 {
+        for index in 0..(PENDING_LIMIT + 4) {
             tries.begin(
                 &key_of(&format!("i-{index}")),
                 ENGINE,
@@ -796,6 +825,27 @@ mod tests {
         );
         assert!(tries.entry(&key_of("i-3"), T0).is_none());
         assert!(tries.entry(&key_of("i-4"), T0).is_some());
+        // With entries fallen back, they go first - the newest one too - and no try in flight is dropped.
+        let tries = memory();
+        tries.begin(&key_of("fb-old"), ENGINE, &goal_digest("g"), T0);
+        tries.ended(&key_of("fb-old"), Came::DidNot, true, T0);
+        for index in 0..(PENDING_LIMIT - 2) {
+            tries.begin(
+                &key_of(&format!("i-{index}")),
+                ENGINE,
+                &goal_digest("g"),
+                T0,
+            );
+        }
+        tries.begin(&key_of("fb-new"), ENGINE, &goal_digest("g"), T0);
+        tries.ended(&key_of("fb-new"), Came::DidNot, true, T0);
+        assert_eq!(tries.in_flight(T0), PENDING_LIMIT - 2);
+        tries.begin(&key_of("one more"), ENGINE, &goal_digest("g"), T0);
+        tries.begin(&key_of("and one"), ENGINE, &goal_digest("g"), T0);
+        assert!(tries.entry(&key_of("fb-old"), T0).is_none());
+        assert!(tries.entry(&key_of("fb-new"), T0).is_none());
+        assert!(tries.entry(&key_of("i-0"), T0).is_some());
+        assert_eq!(tries.in_flight(T0), PENDING_LIMIT);
     }
 
     #[test]
