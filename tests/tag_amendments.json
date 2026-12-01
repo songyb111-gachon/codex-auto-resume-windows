@@ -118,7 +118,8 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "c4491df8c"
+        "c4491df8c",
+        "14687a4ca"
       ],
       "sha256": "e4305fac222b3350cff8cd64e635b30b23677cab536a839523c846894594c171",
       "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; the dashboard-part check (Store.history patched) is skipped on the Rust core alone (W-d)",
@@ -396,6 +397,16 @@
       ],
       "sha256": "ec95acf425a8a76cbcda5d2b7eac7382d511f884c1ff7be4ce130d21144e652f",
       "keeps": "DispatchNeverSelectsFromNoticesTests' whole send reads interruptions and never notices: the test store's authorizer watches the whole tick, the send inside it, where the engine's attempt was replaced on the instance - stricter, nothing dropped"
+    },
+    "tests/test_single_rules.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "000000000"
+      ],
+      "sha256": "9c1ddae0f0ed25ea657e660ecf73c9f7c7da276e3b8b96dd927ca47f41b9cdab",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP server check (reconfigure calls on Python stream objects) is skipped",
+      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
     },
     "tests/test_structural_invariants.py": {
       "class": "W-d",

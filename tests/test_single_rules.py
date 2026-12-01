@@ -452,6 +452,10 @@ class Utf8Tests(unittest.TestCase):
                 self.assertEqual((out.calls, into.calls), (wanted, wanted))
 
     def test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the Rust core reconfigures no Python stream; the Rust twin is
+        # rust/crates/car-control/tests/twin_utf8_streams.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs")
         def run(out, into):
             with patch.object(sys, "stdout", out), patch.object(sys, "stdin", into), \
                     patch.object(mcp_server, "Control"), patch.object(mcp_server, "Server"):
