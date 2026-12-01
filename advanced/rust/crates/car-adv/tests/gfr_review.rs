@@ -214,6 +214,9 @@ impl TriesFile for SharedFile {
     fn write(&self, value: &Value) -> bool {
         self.0.write(value)
     }
+    fn present(&self) -> bool {
+        self.0.present()
+    }
 }
 
 struct TestEdges {

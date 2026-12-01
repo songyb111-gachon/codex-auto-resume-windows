@@ -480,7 +480,7 @@ impl GoalContinuation {
     fn attempt(&self, record: &Value) -> Option<Try> {
         let world = &self.hands.world;
         let tries = world.tries.as_ref()?;
-        if !tries.writable() || tries.in_flight(self.now()) >= super::goaltry::IN_FLIGHT_LIMIT {
+        if tries.in_flight(self.now()) >= super::goaltry::IN_FLIGHT_LIMIT || !tries.writable() {
             return None;
         }
         let engine = (world.engine)()?;

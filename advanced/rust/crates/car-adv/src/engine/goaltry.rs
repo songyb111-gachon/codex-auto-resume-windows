@@ -300,27 +300,30 @@ impl Tries {
     /// The file's form read; anything damaged - the wrong format, a list that is no list, any entry or result out of
     /// shape - is the empty file (E10: P23 then defers for rows it does not know, and core's own `expired` ends them).
     pub fn read(value: &Value) -> Tries {
+        Tries::parse(value).unwrap_or_default()
+    }
+
+    /// The file's form, or None where it is damaged in any way [`Tries::read`] reads as empty.
+    pub fn parse(value: &Value) -> Option<Tries> {
         let Value::Object(map) = value else {
-            return Tries::default();
+            return None;
         };
         if text_of(map, "format") != Some(FORMAT) {
-            return Tries::default();
+            return None;
         }
         let (Some(Value::Array(engines)), Some(Value::Array(pending))) =
             (map.get("engines"), map.get("pending"))
         else {
-            return Tries::default();
+            return None;
         };
         let engines: Option<Vec<Results>> = engines.iter().map(Results::read).collect();
         let pending: Option<Vec<Entry>> = pending.iter().map(Entry::read).collect();
-        match (engines, pending) {
-            (Some(engines), Some(pending)) => {
-                let mut tries = Tries { engines, pending };
-                tries.cap();
-                tries
-            }
-            _ => Tries::default(),
-        }
+        let mut tries = Tries {
+            engines: engines?,
+            pending: pending?,
+        };
+        tries.cap();
+        Some(tries)
     }
 
     /// The file's form.
@@ -424,6 +427,11 @@ pub fn decide(
 pub trait TriesFile: Send + Sync {
     /// The file's value; None where there is none or it cannot be read as JSON (damaged: read as empty).
     fn read(&self) -> Option<Value>;
+    /// Whether a file is there at all, readable or not (REVIEW-gf GFR-3n): one that is there but cannot be read, or is
+    /// damaged, is never overwritten. A file that keeps no such distinction says no.
+    fn present(&self) -> bool {
+        false
+    }
     /// The whole file replaced; false where it could not be written.
     fn write(&self, value: &Value) -> bool;
 }
@@ -449,6 +457,10 @@ impl TriesFile for RealFile {
         }
         let raw = car_machine::pyfile::read(&path).ok()?;
         car_machine::json::from_str(std::str::from_utf8(&raw).ok()?).ok()
+    }
+
+    fn present(&self) -> bool {
+        std::fs::symlink_metadata(self.path()).is_ok()
     }
 
     fn write(&self, value: &Value) -> bool {
@@ -494,6 +506,13 @@ impl TriesFile for MemoryFile {
         car_machine::json::from_str(held.as_deref()?).ok()
     }
 
+    fn present(&self) -> bool {
+        self.text
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+    }
+
     fn write(&self, value: &Value) -> bool {
         if self.refuse.load(std::sync::atomic::Ordering::SeqCst) {
             return false;
@@ -514,11 +533,14 @@ impl TriesFile for MemoryFile {
 }
 
 /// The tries of one installation, for one process: read once (E9), every change written whole at once. One failed write
-/// and no try starts again until the watcher restarts (condition 5).
+/// and no try starts again until the watcher restarts (condition 5). A file that is there but cannot be read, or is
+/// damaged, is read as empty (E10) and REFUSED: never overwritten, no try started while it stands (REVIEW-gf GFR-3n) -
+/// as v0.6.26's store never resets a state file it cannot read; P5 then defers, v0.6.26's ordinary continuation.
 pub struct GoalTries {
     file: Box<dyn TriesFile>,
     held: Mutex<Option<Tries>>,
     broken: std::sync::atomic::AtomicBool,
+    refused: std::sync::atomic::AtomicBool,
 }
 
 impl GoalTries {
@@ -527,6 +549,7 @@ impl GoalTries {
             file,
             held: Mutex::new(None),
             broken: std::sync::atomic::AtomicBool::new(false),
+            refused: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
@@ -542,15 +565,23 @@ impl GoalTries {
     fn with<R>(&self, now: f64, f: impl FnOnce(&mut Tries) -> (R, bool)) -> (R, bool) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let tries = held.get_or_insert_with(|| {
-            self.file
-                .read()
-                .map(|value| Tries::read(&value))
-                .unwrap_or_default()
+            let parsed = match self.file.read() {
+                Some(value) => Tries::parse(&value),
+                None if self.file.present() => None,
+                None => Some(Tries::default()),
+            };
+            parsed.unwrap_or_else(|| {
+                self.refused
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                Tries::default()
+            })
         });
         let expired = tries.expire(now);
         let (answer, changed) = f(tries);
         let mut written = true;
-        if changed || expired {
+        if self.refused.load(std::sync::atomic::Ordering::SeqCst) {
+            written = !(changed || expired);
+        } else if changed || expired {
             written = self.file.write(&tries.value());
             if !written {
                 self.broken.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -559,9 +590,11 @@ impl GoalTries {
         (answer, written)
     }
 
-    /// Condition 5: no write has failed in this process.
+    /// Condition 5: no write has failed in this process, and the file is not one refused as unreadable (asked after a
+    /// read: [`GoalTries::in_flight`] first).
     pub fn writable(&self) -> bool {
         !self.broken.load(std::sync::atomic::Ordering::SeqCst)
+            && !self.refused.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// The entry for `key`, if one is in flight (or fell back).
@@ -970,7 +1003,17 @@ mod tests {
             Some(Phase::Sent)
         );
         std::fs::write(&written, b"\xff\xfe damaged").unwrap();
-        assert!(GoalTries::real(&paths).entry(&key_of("i"), T0).is_none());
+        let damaged = GoalTries::real(&paths);
+        assert!(damaged.entry(&key_of("i"), T0).is_none());
+        // Refused, never overwritten (REVIEW-gf GFR-3n).
+        assert!(!damaged.writable());
+        assert!(!damaged.begin(&key_of("j"), ENGINE, &goal_digest("g"), T0));
+        assert_eq!(std::fs::read(&written).unwrap(), b"\xff\xfe damaged");
+        // A missing file is the empty one, written at the first try.
+        std::fs::remove_file(&written).unwrap();
+        let fresh = GoalTries::real(&paths);
+        assert!(fresh.begin(&key_of("k"), ENGINE, &goal_digest("g"), T0));
+        assert!(fresh.writable());
         let _ = std::fs::remove_dir_all(&scratch);
     }
 

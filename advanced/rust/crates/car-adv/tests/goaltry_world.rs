@@ -220,6 +220,9 @@ impl TriesFile for SharedFile {
     fn write(&self, value: &Value) -> bool {
         self.0.write(value)
     }
+    fn present(&self) -> bool {
+        self.0.present()
+    }
 }
 
 struct TestEdges {
@@ -1366,6 +1369,24 @@ fn f10_an_unwritable_file_sends_nothing_and_a_damaged_one_ends_as_v0626() {
     case.at(600.0);
     assert_eq!(case.state("i"), "failed");
     assert_eq!(case.ordinary(), 0);
+    // The damaged file is refused, never overwritten (REVIEW-gf GFR-3n): the next interruption is not tried and goes
+    // v0.6.26's ordinary way; the file is as it was.
+    case.codex.goal("usage_limited");
+    case.interrupted("i-2");
+    assert_eq!(case.tick("i-2", 700.0), Sent::Ordinary);
+    assert_eq!(lock(&case.file.text).as_deref(), Some("{damaged"));
+    // A file that parses but is out of shape is refused the same way.
+    let mut case = Case::new("f10-shape");
+    *lock(&case.file.text) =
+        Some(r#"{"format": "car-goal-tries/2", "engines": [], "pending": []}"#.into());
+    case.restart();
+    case.interrupted("i");
+    assert_eq!(case.tick("i", 0.0), Sent::Ordinary);
+    assert!(
+        lock(&case.file.text)
+            .as_deref()
+            .is_some_and(|text| text.contains("/2"))
+    );
 }
 
 #[test]
