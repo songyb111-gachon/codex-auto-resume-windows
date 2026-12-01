@@ -236,3 +236,83 @@ fn each_want_reads_its_field_as_the_probe_writes_it() {
     );
     assert!(check(Want::IsntWhere("no", false), "no"));
 }
+
+// ------------------------------------------------------------------------------------------------ measure_usage.rs
+#[test]
+fn usage_rows() {
+    rows(
+        "mp1",
+        Measurement::Mp1,
+        r#"{"servers": 1, "named_lookup": true, "server_listed": true, "template_kept": true,
+            "entrypoint_kept": true, "thread_given": false}"#,
+        &[
+            ("server_listed", Some("false")),
+            ("server_listed", None),
+            ("entrypoint_kept", Some("false")),
+            ("entrypoint_kept", None),
+        ],
+    );
+    // No template to tell by: the person is asked whatever the entrypoint read.
+    rows(
+        "mp1-no-template",
+        Measurement::Mp1,
+        r#"{"servers": 1, "named_lookup": false, "server_listed": true, "template_kept": false,
+            "entrypoint_kept": false, "thread_given": false}"#,
+        &[("server_listed", Some("false"))],
+    );
+    rows(
+        "mu",
+        Measurement::Mu,
+        r#"{"windows_read": true, "count_read": true, "details_with_full_read": true, "details_left_out": true,
+            "running_windows": 1, "max_drift_seconds": 600, "thread_given": false}"#,
+        &[
+            ("running_windows", Some("0")),
+            ("max_drift_seconds", Some("601")),
+            ("windows_read", Some("false")),
+            ("count_read", Some("false")),
+            ("details_with_full_read", Some("false")),
+            ("details_left_out", Some("false")),
+            ("details_left_out", None),
+        ],
+    );
+    rows(
+        "mn",
+        Measurement::Mn,
+        r#"{"count_read": true, "has_credits": false, "first_outcome": "no_credit",
+            "second_outcome": "nothing_to_reset", "count_unchanged": true, "thread_given": false}"#,
+        &[
+            ("has_credits", Some("true")),
+            ("first_outcome", Some(r#""reset""#)),
+            ("second_outcome", Some(r#""unknown""#)),
+            ("count_unchanged", Some("false")),
+            ("count_read", None),
+        ],
+    );
+    rows(
+        "mr",
+        Measurement::Mr,
+        r#"{"may_spend": true, "limit_reached": true, "has_credits": true, "first_outcome": "reset",
+            "count_down_by_one": true, "five_hour_changed": false, "weekly_changed": false,
+            "ordinary_usage_allowed": false, "second_outcome": "already_redeemed",
+            "count_unchanged_on_retry": true, "thread_given": false}"#,
+        &[
+            ("may_spend", Some("false")),
+            ("limit_reached", Some("false")),
+            ("has_credits", Some("false")),
+            ("first_outcome", Some(r#""no_credit""#)),
+            ("count_down_by_one", Some("false")),
+            ("second_outcome", Some(r#""reset""#)),
+            ("count_unchanged_on_retry", Some("false")),
+        ],
+    );
+    person_only(
+        "mp2",
+        Measurement::Mp2,
+        r#"{"session_opened": false, "thread_given": false}"#,
+    );
+    person_only(
+        "mp3",
+        Measurement::Mp3,
+        r#"{"session_opened": false, "thread_given": false}"#,
+    );
+}

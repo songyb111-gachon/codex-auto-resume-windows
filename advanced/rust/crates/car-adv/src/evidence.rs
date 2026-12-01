@@ -423,7 +423,7 @@ pub enum Want {
 /// The measurements whose probe sees nothing a person's PASS could contradict: the step is the person's alone, and no
 /// observation of the record is the step failing (rust/GROUNDWORK.md "Seat O3" says why for each). Every other
 /// measurement has a row in [`prerequisites`].
-pub const PERSON_ONLY: [Measurement; 1] = [Measurement::M6];
+pub const PERSON_ONLY: [Measurement; 3] = [Measurement::M6, Measurement::Mp2, Measurement::Mp3];
 
 /// O3: what the probe itself must have seen before a person's PASS can complete its blocked record - each observed field
 /// and what it must hold. A probe that settles its own verdict (MW, M3, ...) wants everything its own PASS wants, so a
@@ -453,6 +453,40 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("kill_on_close", Is(true)),
             ("survived_codex_close", Is(true)),
             ("job_kills_on_close", Is(false)),
+        ],
+        // measure_usage.rs. MP1 asks the person only where a server lists the panel's tool, and fails a kept template
+        // whose entrypoint was dropped.
+        M::Mp1 => &[
+            ("server_listed", Is(true)),
+            ("entrypoint_kept", IsWhere("template_kept", true)),
+        ],
+        // MU asks the person only where the usage read carried the reset credits, a window ran and its reset held
+        // (`MU_TOLERANCE`, 600 seconds; the record keeps the drift's whole seconds).
+        M::Mu => &[
+            ("windows_read", Is(true)),
+            ("count_read", Is(true)),
+            ("details_with_full_read", Is(true)),
+            ("details_left_out", Is(true)),
+            ("running_windows", AtLeast(1)),
+            ("max_drift_seconds", AtMost(600)),
+        ],
+        // MN settles its own pass: no credit, both consumes refused, the count unmoved.
+        M::Mn => &[
+            ("count_read", Is(true)),
+            ("has_credits", Is(false)),
+            ("first_outcome", Word(&["no_credit", "nothing_to_reset"])),
+            ("second_outcome", Word(&["no_credit", "nothing_to_reset"])),
+            ("count_unchanged", Is(true)),
+        ],
+        // MR asks the person only after one consume reset the limit, spent one credit and was not spent again.
+        M::Mr => &[
+            ("may_spend", Is(true)),
+            ("limit_reached", Is(true)),
+            ("has_credits", Is(true)),
+            ("first_outcome", Word(&["reset"])),
+            ("count_down_by_one", Is(true)),
+            ("second_outcome", Word(&["already_redeemed"])),
+            ("count_unchanged_on_retry", Is(true)),
         ],
         _ => &[],
     }
