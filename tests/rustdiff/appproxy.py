@@ -288,13 +288,28 @@ def _make(Reference):
                 if first or values.get("interface_language") != kept.get("interface_language"):
                     l10n.set_preference(values.get("interface_language"))
                 kept = values
+            # seat core5: what car-watcher holds now, against which a test's later assignment is told (`_assigned`)
+            self._told = (dict(answer["settings"]), dict(answer["stored"]))
             handed = self._inbox._handed if isinstance(getattr(self, "_inbox", None), _RustInbox) else None
             for _ in range(int(answer.get("woken", 0))):
                 if handed is not None:
                     handed()
             return answer
 
+        def _assigned(self):
+            """What the test assigned of `settings` / `_stored` since car-watcher last answered (seat core5:
+            test_watcher_health's loop sets both before `run`), to be taken by car-watcher's App before the step."""
+            told = getattr(self, "_told", None) or ({}, {})
+            changed = {}
+            for name, value, before in (("settings", self.settings, told[0]), ("stored", self._stored, told[1])):
+                if isinstance(value, dict) and value != before:
+                    changed[name] = dict(value)
+            return changed
+
         def _rust_step(self, call, asks=None, **fields):
+            assigned = self._assigned()
+            if assigned:
+                fields["assigned"] = assigned
             held = self._read_managed()
             holding = _as_the_test_reads_it(self.paths.settings_file)
             with holding:
