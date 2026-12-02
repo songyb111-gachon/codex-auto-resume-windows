@@ -255,6 +255,14 @@ fn a_world_with_no_local_evidence_answers_v0626s_marks() {
     }
 }
 
+/// A card case: its name, the table, what the evidence holds, and the card's (unproven, failed, local).
+type Case = (
+    &'static str,
+    Table,
+    Option<Option<Proofs>>,
+    (Value, Value, Option<Value>),
+);
+
 #[test]
 fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
     let local = |worked: i64, unknown: i64| {
@@ -265,12 +273,7 @@ fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
         ])
     };
     let seen = Some(Some(after_turn(ENGINE, 3, 1)));
-    let cases: [(
-        &str,
-        Table,
-        Option<Option<Proofs>>,
-        (Value, Value, Option<Value>),
-    ); 9] = [
+    let cases: [Case; 9] = [
         // Unmeasured here, results seen: shown in place of the mark.
         (
             "unmeasured",
