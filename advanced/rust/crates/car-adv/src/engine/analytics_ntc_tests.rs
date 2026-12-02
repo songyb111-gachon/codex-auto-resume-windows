@@ -40,10 +40,8 @@ const FOUR: [&str; 4] = [
 
 /// One rollout's bytes read from the start, as a pass reads a new file.
 fn checked(name: &str, lines: &[String]) -> tokens::Check {
-    let folder = std::env::temp_dir().join(format!(
-        "car-v0627-nt-c-ua-{name}-{}",
-        std::process::id()
-    ));
+    let folder =
+        std::env::temp_dir().join(format!("car-v0627-nt-c-ua-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("scratch folder");
     let path = folder.join("rollout.jsonl");
@@ -60,8 +58,13 @@ fn checked(name: &str, lines: &[String]) -> tokens::Check {
         size: data.len() as i64,
         changed_ns: 1,
     };
-    let read = tokens::read(&rollout, None, tokens::PASS_BYTES, &car_platform::localclock::Crt)
-        .expect("read");
+    let read = tokens::read(
+        &rollout,
+        None,
+        tokens::PASS_BYTES,
+        &car_platform::localclock::Crt,
+    )
+    .expect("read");
     let _ = std::fs::remove_dir_all(&folder);
     read.check
 }
@@ -130,7 +133,8 @@ fn a_read_tells_what_mtoks_automatic_half_would_see() {
 #[test]
 fn the_check_changes_nothing_the_reader_keeps() {
     // The numbers by day of a read with and without total_tokens are the same: the check is read beside them.
-    let folder = std::env::temp_dir().join(format!("car-v0627-nt-c-ua-same-{}", std::process::id()));
+    let folder =
+        std::env::temp_dir().join(format!("car-v0627-nt-c-ua-same-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("scratch folder");
     let read = |name: &str, lines: &[String]| {
@@ -148,9 +152,18 @@ fn the_check_changes_nothing_the_reader_keeps() {
             size: data.len() as i64,
             changed_ns: 1,
         };
-        tokens::read(&rollout, None, tokens::PASS_BYTES, &car_platform::localclock::Crt).expect("read")
+        tokens::read(
+            &rollout,
+            None,
+            tokens::PASS_BYTES,
+            &car_platform::localclock::Crt,
+        )
+        .expect("read")
     };
-    let with = read("a.jsonl", &[count(5, Some(20), &FOUR), count(9, Some(36), &FOUR)]);
+    let with = read(
+        "a.jsonl",
+        &[count(5, Some(20), &FOUR), count(9, Some(36), &FOUR)],
+    );
     let without = read("b.jsonl", &[count(5, None, &FOUR), count(9, None, &FOUR)]);
     assert_eq!(with.days, without.days);
     assert!(!with.days.is_empty());
@@ -185,7 +198,10 @@ fn a_pass_comes_to_verified_unknown_then_contradicted() {
         Outcome::Unknown
     );
     assert_eq!(
-        pass_outcome(&[bad, tokens::Check::NONE], Some(&record(Some(Outcome::Unknown)))),
+        pass_outcome(
+            &[bad, tokens::Check::NONE],
+            Some(&record(Some(Outcome::Unknown)))
+        ),
         Outcome::Contradicted
     );
     assert_eq!(
@@ -198,17 +214,36 @@ fn a_pass_comes_to_verified_unknown_then_contradicted() {
 fn the_cards_route_follows_the_standing_and_the_last_pass() {
     let last = |outcome| record(Some(outcome));
     // v0.6.26's answers where the measurement settled it, whatever was seen here.
-    for seen in [None, Some(last(Outcome::Contradicted)), Some(last(Outcome::Verified))] {
-        assert_eq!(route_here(Standing::FailHere, seen.as_ref(), true), "lifetime");
+    for seen in [
+        None,
+        Some(last(Outcome::Contradicted)),
+        Some(last(Outcome::Verified)),
+    ] {
+        assert_eq!(
+            route_here(Standing::FailHere, seen.as_ref(), true),
+            "lifetime"
+        );
         assert_eq!(route_here(Standing::Pass, seen.as_ref(), true), "per_day");
-        assert_eq!(route_here(Standing::FailHere, seen.as_ref(), false), "lifetime");
+        assert_eq!(
+            route_here(Standing::FailHere, seen.as_ref(), false),
+            "lifetime"
+        );
         assert_eq!(route_here(Standing::Pass, seen.as_ref(), false), "per_day");
     }
     for standing in [Standing::FailElsewhere, Standing::Unsettled] {
         assert_eq!(route_here(standing, None, true), "per_day");
-        assert_eq!(route_here(standing, Some(&last(Outcome::Verified)), true), "per_day");
-        assert_eq!(route_here(standing, Some(&last(Outcome::Unknown)), true), "per_day");
-        assert_eq!(route_here(standing, Some(&last(Outcome::Contradicted)), true), "lifetime");
+        assert_eq!(
+            route_here(standing, Some(&last(Outcome::Verified)), true),
+            "per_day"
+        );
+        assert_eq!(
+            route_here(standing, Some(&last(Outcome::Unknown)), true),
+            "per_day"
+        );
+        assert_eq!(
+            route_here(standing, Some(&last(Outcome::Contradicted)), true),
+            "lifetime"
+        );
     }
     // Evidence that cannot be read: v0.6.26's route (a FAIL made anywhere narrows; none read per day).
     assert_eq!(route_here(Standing::FailElsewhere, None, false), "lifetime");
@@ -232,13 +267,24 @@ fn two_failed_passes_narrow_one_engine_and_a_clean_one_widens_it_again() {
         let record = proof.record(ROUTE, engine, at);
         let outcome = pass_outcome(checks, record.as_ref());
         proof.record_outcome(ROUTE, engine, outcome, at);
-        route_here(Standing::FailElsewhere, proof.record(ROUTE, engine, at).as_ref(), proof.readable())
+        route_here(
+            Standing::FailElsewhere,
+            proof.record(ROUTE, engine, at).as_ref(),
+            proof.readable(),
+        )
     };
     assert_eq!(pass(ENGINE, &bad, T0), "per_day");
     assert_eq!(pass(ENGINE, &bad, T0 + 600.0), "lifetime");
     assert_eq!(pass(ENGINE, &bad, T0 + 1200.0), "lifetime");
     // A newer engine starts afresh.
-    assert_eq!(route_here(Standing::FailElsewhere, proof.record(ROUTE, NEWER, T0).as_ref(), true), "per_day");
+    assert_eq!(
+        route_here(
+            Standing::FailElsewhere,
+            proof.record(ROUTE, NEWER, T0).as_ref(),
+            true
+        ),
+        "per_day"
+    );
     assert_eq!(pass(NEWER, &bad, T0 + 1300.0), "per_day");
     // A clean pass widens the first again; a pass with nothing to tell changes nothing.
     assert_eq!(pass(ENGINE, &clean, T0 + 1800.0), "per_day");

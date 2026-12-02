@@ -804,10 +804,27 @@ mod ntc_tests {
         let waited = row("at_time", Some("wait"));
         let series = row("recurring", Some("wait"));
         for shown in [&after, &queued] {
-            assert_eq!(after_turn_outcome(shown, "delivered"), Some(Outcome::Verified));
-            assert_eq!(after_turn_outcome(shown, "unproven"), Some(Outcome::Unknown));
-            for other in ["sent", "superseded", "handed_over", "withdrawn", "withdraw_refused", "released",
-                          "not_started", "waiting", "expired", "cancelled", ""] {
+            assert_eq!(
+                after_turn_outcome(shown, "delivered"),
+                Some(Outcome::Verified)
+            );
+            assert_eq!(
+                after_turn_outcome(shown, "unproven"),
+                Some(Outcome::Unknown)
+            );
+            for other in [
+                "sent",
+                "superseded",
+                "handed_over",
+                "withdrawn",
+                "withdraw_refused",
+                "released",
+                "not_started",
+                "waiting",
+                "expired",
+                "cancelled",
+                "",
+            ] {
                 assert_eq!(after_turn_outcome(shown, other), None, "{other}");
             }
         }

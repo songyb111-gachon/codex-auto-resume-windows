@@ -246,7 +246,11 @@ fn a_world_with_no_local_evidence_answers_v0626s_marks() {
         let base = home(&format!("none-{index}"));
         let shared = runtime(&base, &world(Some(ENGINE), None), measured);
         let found = card(&shared);
-        assert_eq!(marks(&found), (Some(&unproven), Some(&failed), None), "{index}");
+        assert_eq!(
+            marks(&found),
+            (Some(&unproven), Some(&failed), None),
+            "{index}"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 }
@@ -261,28 +265,77 @@ fn this_pcs_results_replace_the_mark_and_a_fail_elsewhere_is_no_failure() {
         ])
     };
     let seen = Some(Some(after_turn(ENGINE, 3, 1)));
-    let cases: [(&str, Table, Option<Option<Proofs>>, (Value, Value, Option<Value>)); 9] = [
+    let cases: [(
+        &str,
+        Table,
+        Option<Option<Proofs>>,
+        (Value, Value, Option<Value>),
+    ); 9] = [
         // Unmeasured here, results seen: shown in place of the mark.
-        ("unmeasured", Table::new(), seen.clone(), (T, F, Some(local(3, 1)))),
+        (
+            "unmeasured",
+            Table::new(),
+            seen.clone(),
+            (T, F, Some(local(3, 1))),
+        ),
         // Q-B: a FAIL made on another Codex is no failure here; the results are shown.
-        ("fail elsewhere", table(&[(Measurement::Mt, Verdict::Fail, OLDER)]), seen.clone(), (T, F, Some(local(3, 1)))),
+        (
+            "fail elsewhere",
+            table(&[(Measurement::Mt, Verdict::Fail, OLDER)]),
+            seen.clone(),
+            (T, F, Some(local(3, 1))),
+        ),
         // A PASS made elsewhere is unmeasured here.
-        ("pass elsewhere", table(&[(Measurement::Mt, Verdict::Pass, OLDER)]), seen.clone(), (T, F, Some(local(3, 1)))),
+        (
+            "pass elsewhere",
+            table(&[(Measurement::Mt, Verdict::Pass, OLDER)]),
+            seen.clone(),
+            (T, F, Some(local(3, 1))),
+        ),
         // A FAIL made here stays a failure, whatever was seen; a PASS here is no mark at all.
-        ("fail here", table(&[(Measurement::Mt, Verdict::Fail, ENGINE)]), seen.clone(), (T, T, None)),
-        ("pass here", table(&[(Measurement::Mt, Verdict::Pass, ENGINE)]), seen.clone(), (F, F, None)),
+        (
+            "fail here",
+            table(&[(Measurement::Mt, Verdict::Fail, ENGINE)]),
+            seen.clone(),
+            (T, T, None),
+        ),
+        (
+            "pass here",
+            table(&[(Measurement::Mt, Verdict::Pass, ENGINE)]),
+            seen.clone(),
+            (F, F, None),
+        ),
         // Nothing seen on this engine (another engine's results only): the plain mark.
-        ("other engine", Table::new(), Some(Some(after_turn(NEWER, 2, 0))), (T, F, None)),
-        ("empty", Table::new(), Some(Some(Proofs::default())), (T, F, None)),
+        (
+            "other engine",
+            Table::new(),
+            Some(Some(after_turn(NEWER, 2, 0))),
+            (T, F, None),
+        ),
+        (
+            "empty",
+            Table::new(),
+            Some(Some(Proofs::default())),
+            (T, F, None),
+        ),
         // Evidence that cannot be read: v0.6.26's words (a FAIL made anywhere is a failure).
-        ("unreadable fail elsewhere", table(&[(Measurement::Mt, Verdict::Fail, OLDER)]), Some(None), (T, T, None)),
+        (
+            "unreadable fail elsewhere",
+            table(&[(Measurement::Mt, Verdict::Fail, OLDER)]),
+            Some(None),
+            (T, T, None),
+        ),
         ("unreadable", Table::new(), Some(None), (T, F, None)),
     ];
     for (name, measured, seen, (unproven, failed, shown)) in cases {
         let base = home(&name.replace(' ', "-"));
         let shared = runtime(&base, &world(Some(ENGINE), seen), measured);
         let found = card(&shared);
-        assert_eq!(marks(&found), (Some(&unproven), Some(&failed), shown.as_ref()), "{name}");
+        assert_eq!(
+            marks(&found),
+            (Some(&unproven), Some(&failed), shown.as_ref()),
+            "{name}"
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
     // The Codex cannot be told: no result can be keyed to it, and a FAIL is a failure.
@@ -308,24 +361,64 @@ fn the_analytics_route_reads_mtok_here_and_the_last_pass() {
         proof.proofs(T0 + 601.0)
     };
     let cases: [(&str, Table, Option<Option<Proofs>>, &str); 7] = [
-        ("none fail elsewhere", table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]), None, "lifetime"),
-        ("fail elsewhere", table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]), Some(Some(Proofs::default())), "per_day"),
-        ("fail elsewhere failed twice", table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]), Some(Some(failed_twice())), "lifetime"),
-        ("unmeasured failed twice", Table::new(), Some(Some(failed_twice())), "lifetime"),
-        ("fail here", table(&[(Measurement::Mtok, Verdict::Fail, ENGINE)]), Some(Some(Proofs::default())), "lifetime"),
-        ("pass here failed twice", table(&[(Measurement::Mtok, Verdict::Pass, ENGINE)]), Some(Some(failed_twice())), "per_day"),
-        ("unreadable fail elsewhere", table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]), Some(None), "lifetime"),
+        (
+            "none fail elsewhere",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            None,
+            "lifetime",
+        ),
+        (
+            "fail elsewhere",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            Some(Some(Proofs::default())),
+            "per_day",
+        ),
+        (
+            "fail elsewhere failed twice",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            Some(Some(failed_twice())),
+            "lifetime",
+        ),
+        (
+            "unmeasured failed twice",
+            Table::new(),
+            Some(Some(failed_twice())),
+            "lifetime",
+        ),
+        (
+            "fail here",
+            table(&[(Measurement::Mtok, Verdict::Fail, ENGINE)]),
+            Some(Some(Proofs::default())),
+            "lifetime",
+        ),
+        (
+            "pass here failed twice",
+            table(&[(Measurement::Mtok, Verdict::Pass, ENGINE)]),
+            Some(Some(failed_twice())),
+            "per_day",
+        ),
+        (
+            "unreadable fail elsewhere",
+            table(&[(Measurement::Mtok, Verdict::Fail, OLDER)]),
+            Some(None),
+            "lifetime",
+        ),
     ];
     for (name, measured, seen, wanted) in cases {
         let base = home(&format!("ua-{}", name.replace(' ', "-")));
         let shared = runtime(&base, &world(Some(ENGINE), seen), measured);
-        let way = shared.enter(|runtime| match runtime.arming().local_standing(Measurement::Mtok) {
-            Some(here) => route_here(here.standing, here.record(ROUTE), here.seen.is_some()),
-            None => {
-                let verdict = runtime.arming().verdict("mtok").ok().flatten();
-                route(&verdict.map_or(Value::Null, Value::from))
-            }
-        });
+        let way =
+            shared.enter(
+                |runtime| match runtime.arming().local_standing(Measurement::Mtok) {
+                    Some(here) => {
+                        route_here(here.standing, here.record(ROUTE), here.seen.is_some())
+                    }
+                    None => {
+                        let verdict = runtime.arming().verdict("mtok").ok().flatten();
+                        route(&verdict.map_or(Value::Null, Value::from))
+                    }
+                },
+            );
         assert_eq!(way, wanted, "{name}");
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -349,7 +442,11 @@ fn every_language_says_this_pcs_after_this_turn_line_in_its_own_words() {
         found.sort();
         found.dedup();
         assert_eq!(found, ["unknown", "worked"], "{locale}");
-        assert_eq!(words.get("page.queue.local"), Some(said), "{locale}: advanced-words hands it");
+        assert_eq!(
+            words.get("page.queue.local"),
+            Some(said),
+            "{locale}: advanced-words hands it"
+        );
         if *locale != "en" {
             assert_ne!(said, &english["page.queue.local"], "{locale} is English");
         }
@@ -359,8 +456,13 @@ fn every_language_says_this_pcs_after_this_turn_line_in_its_own_words() {
             "statement.usage_analytics.does",
             "statement.goal_continuation.does",
         ] {
-            let text = own.get(key).unwrap_or_else(|| panic!("{locale} has no {key}"));
-            assert!(car_words::l10n::placeholders(text).is_empty(), "{locale} {key}");
+            let text = own
+                .get(key)
+                .unwrap_or_else(|| panic!("{locale} has no {key}"));
+            assert!(
+                car_words::l10n::placeholders(text).is_empty(),
+                "{locale} {key}"
+            );
             if *locale != "en" {
                 assert_ne!(text, &english[key], "{locale} {key} is English");
             }

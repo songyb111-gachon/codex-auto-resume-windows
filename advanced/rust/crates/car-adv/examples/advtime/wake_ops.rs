@@ -295,7 +295,8 @@ fn ua(case: &Map) -> Value {
             if let Some(Value::Object(measured)) = proof.get("measured") {
                 for (name, pair) in measured.iter() {
                     let pair = list(pair);
-                    let measurement = car_adv::vocabulary::Measurement::parse(&text(&Value::Str(name.clone())));
+                    let measurement =
+                        car_adv::vocabulary::Measurement::parse(&text(&Value::Str(name.clone())));
                     let verdict = pair
                         .first()
                         .map(text)
@@ -307,7 +308,9 @@ fn ua(case: &Map) -> Value {
                 }
             }
             code.with_proof(car_adv::engine::analytics::ProofSeam {
-                proof: std::sync::Arc::new(car_adv::engine::localproof::LocalProof::real(&made.paths)),
+                proof: std::sync::Arc::new(car_adv::engine::localproof::LocalProof::real(
+                    &made.paths,
+                )),
                 standing: std::sync::Arc::new(move || {
                     let standing = car_adv::engine::localproof::standing(
                         car_adv::vocabulary::Measurement::Mtok,

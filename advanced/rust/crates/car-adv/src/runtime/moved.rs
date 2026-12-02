@@ -113,7 +113,10 @@ impl Runtime {
         let Some(outcome) = crate::engine::promptqueue::after_turn_outcome(moved, movement) else {
             return;
         };
-        let Some(here) = self.arming.local_standing(crate::vocabulary::Measurement::Mt) else {
+        let Some(here) = self
+            .arming
+            .local_standing(crate::vocabulary::Measurement::Mt)
+        else {
             return;
         };
         let (Some(engine), Standing::FailElsewhere | Standing::Unsettled) =
