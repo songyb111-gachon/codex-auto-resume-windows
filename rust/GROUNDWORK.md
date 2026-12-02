@@ -14983,3 +14983,15 @@ additions (GF3's `goal_try`/`goal_tries`/`goal_tries_refused` and `tried` beside
   trusted even if OpenAI's certificate changes its name, so recovery no longer stops at 'unsupported Codex location' (the
   exact OpenAI name is still checked first)."
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
+
+### The end run and the gates (every run: CODEX_AUTO_RESUME_CODEX_EXE missing; CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/IPC=1, CAR_NO_POWER_ACTION=1, CAR_NO_REAL_REGISTRY a scratch folder, CAR_NO_REAL_TOAST a scratch file)
+
+* `rediff_nu_c.py --reference v0.6.26` (bundled 3.14.10, `--build`; families diffs_codex_nu8, diffs_store_ledger,
+  diffs_codex_appserver, diffs_codex_compat, diffs_finalport, diffs_advcodex_autocheck, diffs_store, ntended): Ran 59
+  tests in 1,967 s, OK; tests 57 EQUAL, 2 INTENDED, 0 DIFFER; cases 2,080 EQUAL, 14 INTENDED (NU8-package-signer 9,
+  NU8-package-signer-engine-checks 5), 0 DIFFER, 0 STALE; both Rust targets pass.
+* rust: fmt --check, clippy --locked --all-targets -D warnings, deny: rc=0; test --locked --no-fail-fast: every test
+  passes but car-platform's `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / _TOAST unset at
+  their start (they set their own); run with those two unset: 1 + 1 passed.
+* advanced/rust: fmt, clippy, test, deny rc=0. check_groundwork OK (17 + 3 crates). check_rebuild (CAR_REBUILD_DIR on
+  D:, given as /d/...; a `D:\...` value makes tar read it as a host) rc=0, no profile path.
