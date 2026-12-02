@@ -58,10 +58,11 @@ def quiet_scenarios() -> dict:
 
 def long_reading() -> dict:
     """A reading as car-codex `usage::parse_usage` makes it of a reply with 24 spent windows of distinct lengths: its
-    limit type joins their minutes ("10001m,10002m,..."), 167 characters."""
+    limit type joins their minutes ("10001m,10002m,..."), 167 characters. The first is the codex bucket's (seat nufix:
+    since NUR-N4 only the codex window corroborates, so it is the one that speaks)."""
     minutes = [10_001 + each for each in range(24)]
-    windows = [{"bucket": "other", "window": "primary" if each % 2 == 0 else "secondary", "used_percent": 100,
-                "window_minutes": m, "reset_at": RESET} for each, m in enumerate(minutes)]
+    windows = [{"bucket": "codex" if each == 0 else "other", "window": "primary" if each % 2 == 0 else "secondary",
+                "used_percent": 100, "window_minutes": m, "reset_at": RESET} for each, m in enumerate(minutes)]
     kinds = ",".join(sorted("%dm" % m for m in minutes))
     return {"available": False, "reset_at": RESET, "limit_type": kinds,
             "reason": "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed", "windows": windows}

@@ -79,8 +79,22 @@ fn a_snapshot_shows_a_window_spent_only_with_a_reset_not_before_the_failure() {
         "{\"reset_at\": 1788631600, \"limit_type\": \"codex:primary\", \"uncertain\": false}"
     )));
     assert!(snapshot_spent(&map(
-        "{\"reset_at\": 1788631600.5, \"limit_type\": \"premium:secondary\", \"uncertain\": true}"
+        "{\"reset_at\": 1788631600.5, \"limit_type\": \"codex:secondary\", \"uncertain\": true}"
     )));
+    // Seat nufix (REVIEW-nu NUR-N4): another bucket's window (another model's) never corroborates.
+    for other in [
+        "premium:secondary",
+        "other:primary",
+        "codex_other_model:primary",
+        "codexx:primary",
+    ] {
+        assert!(
+            !snapshot_spent(&map(&format!(
+                "{{\"reset_at\": 1788631600, \"limit_type\": \"{other}\", \"uncertain\": false}}"
+            ))),
+            "{other}"
+        );
+    }
     // the 90 % hint is evidence to ask, never a window spent
     let high = map(&format!(
         "{{\"reset_at\": 1788631600, \"limit_type\": \"{PRIMARY_HINT}\", \"uncertain\": true}}"
@@ -110,7 +124,7 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     // one window spent, its reset after the failure: that reset
     assert_eq!(
         reading_spent(
-            &reading("[{\"used_percent\": 100, \"reset_at\": 1788631600}]"),
+            &reading("[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788631600}]"),
             done
         ),
         Some(Value::from(1_788_631_600))
@@ -118,14 +132,14 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     // at the failure's own second counts; one second before does not
     assert_eq!(
         reading_spent(
-            &reading("[{\"used_percent\": 100, \"reset_at\": 1788628000}]"),
+            &reading("[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788628000}]"),
             done
         ),
         Some(Value::from(1_788_628_000))
     );
     assert_eq!(
         reading_spent(
-            &reading("[{\"used_percent\": 100, \"reset_at\": 1788627999}]"),
+            &reading("[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788627999}]"),
             done
         ),
         None
@@ -133,14 +147,18 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     // past 100 is spent; 99.99 is not
     assert!(
         reading_spent(
-            &reading("[{\"used_percent\": 104.5, \"reset_at\": 1788631600}]"),
+            &reading(
+                "[{\"bucket\": \"codex\", \"used_percent\": 104.5, \"reset_at\": 1788631600}]"
+            ),
             done
         )
         .is_some()
     );
     assert_eq!(
         reading_spent(
-            &reading("[{\"used_percent\": 99.99, \"reset_at\": 1788631600}]"),
+            &reading(
+                "[{\"bucket\": \"codex\", \"used_percent\": 99.99, \"reset_at\": 1788631600}]"
+            ),
             done
         ),
         None
@@ -149,7 +167,7 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     assert_eq!(
         reading_spent(
             &reading(
-                "[{\"used_percent\": 100, \"reset_at\": 1788631600}, {\"used_percent\": 100, \"reset_at\": 1789000000}]"
+                "[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788631600}, {\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1789000000}]"
             ),
             done
         ),
@@ -158,7 +176,7 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     assert_eq!(
         reading_spent(
             &reading(
-                "[{\"used_percent\": 100, \"reset_at\": 1788631600}, {\"used_percent\": 100, \"reset_at\": null}]"
+                "[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788631600}, {\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": null}]"
             ),
             done
         ),
@@ -168,7 +186,27 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     assert_eq!(
         reading_spent(
             &reading(
-                "[{\"used_percent\": 100, \"reset_at\": 1788000000}, {\"used_percent\": 100, \"reset_at\": 1788631600}]"
+                "[{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788000000}, {\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788631600}]"
+            ),
+            done
+        ),
+        Some(Value::from(1_788_631_600))
+    );
+    // Seat nufix (REVIEW-nu NUR-N4): a spent window of another bucket (another model's), or one naming none, never
+    // counts; the codex window beside it decides.
+    assert_eq!(
+        reading_spent(
+            &reading(
+                "[{\"bucket\": \"other\", \"used_percent\": 100, \"reset_at\": 1788631600}, {\"bucket\": \"premium\", \"used_percent\": 100, \"reset_at\": 1788631600}, {\"used_percent\": 100, \"reset_at\": 1788631600}, {\"bucket\": \"codex\", \"used_percent\": 20, \"reset_at\": 1788631600}]"
+            ),
+            done
+        ),
+        None
+    );
+    assert_eq!(
+        reading_spent(
+            &reading(
+                "[{\"bucket\": \"other\", \"used_percent\": 100, \"reset_at\": 1789999999}, {\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788631600}]"
             ),
             done
         ),
@@ -176,14 +214,14 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     );
     // nothing spent, no windows, damaged windows, wrong types, no reading
     for text in [
-        "{\"available\": true, \"windows\": [{\"used_percent\": 40, \"reset_at\": 1788631600}]}",
+        "{\"available\": true, \"windows\": [{\"bucket\": \"codex\", \"used_percent\": 40, \"reset_at\": 1788631600}]}",
         "{\"available\": false, \"windows\": []}",
         "{\"available\": false}",
-        "{\"available\": false, \"windows\": {\"used_percent\": 100}}",
+        "{\"available\": false, \"windows\": {\"bucket\": \"codex\", \"used_percent\": 100}}",
         "{\"available\": false, \"windows\": [5, null, \"x\", [100]]}",
-        "{\"available\": false, \"windows\": [{\"used_percent\": \"100\", \"reset_at\": 1788631600}]}",
-        "{\"available\": false, \"windows\": [{\"used_percent\": true, \"reset_at\": 1788631600}]}",
-        "{\"available\": false, \"windows\": [{\"used_percent\": 100, \"reset_at\": \"soon\"}]}",
+        "{\"available\": false, \"windows\": [{\"bucket\": \"codex\", \"used_percent\": \"100\", \"reset_at\": 1788631600}]}",
+        "{\"available\": false, \"windows\": [{\"bucket\": \"codex\", \"used_percent\": true, \"reset_at\": 1788631600}]}",
+        "{\"available\": false, \"windows\": [{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": \"soon\"}]}",
         "{\"available\": false, \"windows\": [{\"reset_at\": 1788631600}]}",
         "null",
         "[]",
@@ -193,9 +231,13 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
     }
     // a huge reading: every window read, the spent one found
     let mut many: Vec<String> = (0..5000)
-        .map(|_| "{\"used_percent\": 12, \"reset_at\": 1788631600}".to_owned())
+        .map(|_| {
+            "{\"bucket\": \"codex\", \"used_percent\": 12, \"reset_at\": 1788631600}".to_owned()
+        })
         .collect();
-    many.push("{\"used_percent\": 100, \"reset_at\": 1788639999}".to_owned());
+    many.push(
+        "{\"bucket\": \"codex\", \"used_percent\": 100, \"reset_at\": 1788639999}".to_owned(),
+    );
     assert_eq!(
         reading_spent(&reading(&format!("[{}]", many.join(","))), done),
         Some(Value::from(1_788_639_999))

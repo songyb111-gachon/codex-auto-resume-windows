@@ -102,8 +102,8 @@ fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
 /// FINDING (NOTE): the spent window may be any bucket's - another model's (`limit_id`) - not the one the failed turn
 /// ran on; v0.6.26's reading itself says the blocking bucket is not attributed
 /// (`one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed`). Shown for both sources.
+// Seat nufix: fixed (only the codex bucket corroborates, in the snapshot and in the reading); runs by default.
 #[test]
-#[ignore = "NUR-N4: fails today; run with --include-ignored"]
 fn a_spent_window_of_another_bucket_is_not_this_turns_usage() {
     let lines = vec![
         snapshot("codex", 20, LATER),
@@ -145,5 +145,17 @@ fn a_spent_window_of_another_bucket_is_not_this_turns_usage() {
     assert!(
         !failures::snapshot_spent(&found) && read.is_none(),
         "another bucket's spent window corroborates: snapshot {found:?}, reading {read:?}"
+    );
+    // Seat nufix: and another bucket's spent window never hides the codex window's own: at 95 % it still asks the
+    // live reading, as it would alone.
+    let high = vec![
+        snapshot("codex", 95, LATER),
+        snapshot("codex_other_model", 100, LATER),
+        complete("turn-that-failed", true),
+    ];
+    let found = scanned("other-bucket-high", &high, "turn-that-failed");
+    assert!(
+        failures::snapshot_high(&found) && !failures::snapshot_spent(&found),
+        "the codex window at 95 % is what the scan says: {found:?}"
     );
 }

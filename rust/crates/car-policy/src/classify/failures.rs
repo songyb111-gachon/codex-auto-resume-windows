@@ -469,14 +469,19 @@ pub fn corroborable(entry: &Value) -> Option<Str> {
 
 /// `snapshot_spent(hint)`: whether the rollout's rate-limit snapshot before the failure (the reset hint
 /// `payload::choose_reset` makes of it) shows a window spent: one at 100 % or more whose reset is not before the
-/// failure. The 90 % hint and an unknown hint are no window spent.
+/// failure. The 90 % hint and an unknown hint are no window spent. Seat nufix (REVIEW-nu NUR-N4): only a window of the
+/// codex bucket (`codex:primary`, `codex:secondary`) - never another model's.
 pub fn snapshot_spent(hint: &Map) -> bool {
     let limit = get(hint, "limit_type");
     matches!(get(hint, "reset_at"), Value::Int(_) | Value::Float(_))
-        && matches!(limit, Value::Str(_))
+        && matches!(limit, Value::Str(word)
+            if word.as_str().is_some_and(|word| word.starts_with(CODEX_WINDOW)))
         && !pyval::is(limit, UNKNOWN)
         && !pyval::is(limit, PRIMARY_HINT)
 }
+
+/// The limit type of a codex-bucket window `payload::choose_reset` names (`codex:<window>`): the one bucket NU6 reads.
+pub const CODEX_WINDOW: &str = "codex:";
 
 /// `snapshot_high(hint)`: whether the snapshot shows the codex window high enough (90 % or more, its reset not before
 /// the failure) to ask the live usage whether it is spent.
@@ -486,7 +491,8 @@ pub fn snapshot_high(hint: &Map) -> bool {
 
 /// `reading_spent(reading, completed_at)`: whether a live usage reading (`usage::parse_usage`'s, its `windows`) shows
 /// a window spent - 100 % or more - whose reset is unknown or not before the failure; with the reset then: the latest
-/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent.
+/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent. Seat nufix
+/// (REVIEW-nu NUR-N4): only a window of the codex bucket (`"bucket": "codex"`) counts - never another model's.
 pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
     let Value::Object(reading) = reading else {
         return None;
@@ -501,6 +507,9 @@ pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
         let Value::Object(window) = window else {
             continue;
         };
+        if !pyval::is(get(window, "bucket"), "codex") {
+            continue;
+        }
         let used = get(window, "used_percent");
         let spent = matches!(used, Value::Int(_) | Value::Float(_))
             && pyval::is_finite(used).unwrap_or(false)
