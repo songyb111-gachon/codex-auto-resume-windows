@@ -102,6 +102,33 @@ impl Runtime {
             })
     }
 
+    /// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message that went by Codex's own queue
+    /// behind a running turn (After this turn, or "Add it to Codex's queue now") came to on the Codex in force, kept in
+    /// `localproof.json` for `prompt_queue.after_turn`: delivered VERIFIED, unknown UNKNOWN; every other end (cancelled,
+    /// taken back by a Pause, superseded, handed over) counts nothing. Only where this PC keeps local evidence
+    /// (`Arming::local_standing`: never a v0.6.26 world) and MT is not settled on that Codex (no PASS, no FAIL made on
+    /// it); written after core's move, outside every state transaction. Nothing here changes what is sent.
+    fn after_turn_seen(&self, moved: &crate::state::sql::Row, movement: &str) {
+        use crate::engine::localproof::{LocalProof, Route, Standing};
+        let Some(outcome) = crate::engine::promptqueue::after_turn_outcome(moved, movement) else {
+            return;
+        };
+        let Some(here) = self.arming.local_standing(crate::vocabulary::Measurement::Mt) else {
+            return;
+        };
+        let (Some(engine), Standing::FailElsewhere | Standing::Unsettled) =
+            (here.engine.as_deref(), here.standing)
+        else {
+            return;
+        };
+        LocalProof::shared(&self.paths).record_outcome(
+            Route::PromptQueueAfterTurn,
+            engine,
+            outcome,
+            self.now(),
+        );
+    }
+
     /// `_words_sent(record)` (v0.6.18): a claim that carried a capability's words committed - it is told so.
     fn words_sent(&self, record: &Value) {
         let texted = self
@@ -289,6 +316,9 @@ impl Runtime {
                 self.state
                     .counted(&capability, &Value::Str(code.into()), &at()),
             )?;
+        }
+        if capability.as_str_value() == Some(crate::engine::promptqueue::CAPABILITY) {
+            self.after_turn_seen(&moved, movement);
         }
         if car_machine::pyval::truthy(moved.get("trip").unwrap_or(&Value::Null))
             && let Some(capability) = capability.as_str_value()

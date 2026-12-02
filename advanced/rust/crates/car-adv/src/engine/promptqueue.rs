@@ -33,6 +33,28 @@ pub const LONG: &str = "long_reset_message";
 pub const SHORT_LIMIT: usize = 2000;
 pub const DUE_FOR: f64 = 86400.0;
 
+/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ"): what a queued message's end (core's P14 move of its record,
+/// `movement`; `row` the prompt as the store held it) tells of `prompt_queue.after_turn` - the route MT measures, a
+/// message that goes by Codex's own queue behind a running turn (After this turn, or "Add it to Codex's queue now"):
+/// delivered VERIFIED, unknown UNKNOWN, None for every other end (cancelled, taken back, superseded, handed over) and for
+/// a message that waits for the turn to end instead.
+pub fn after_turn_outcome(row: &Row, movement: &str) -> Option<super::localproof::Outcome> {
+    use super::localproof::Outcome;
+    let outcome = match movement {
+        "delivered" => Outcome::Verified,
+        "unproven" => Outcome::Unknown,
+        _ => return None,
+    };
+    let after_turn = sql::py_eq(
+        sql::get(row, "trigger"),
+        &word(PromptTrigger::AfterTurn.as_str()),
+    ) || sql::py_eq(
+        sql::get(row, "while_running"),
+        &word(WhileRunning::Queue.as_str()),
+    );
+    after_turn.then_some(outcome)
+}
+
 /// `PERIODS[every]`: how far apart a series' occurrences fall.
 pub fn period(every: &Value) -> Option<i64> {
     match every {
@@ -756,4 +778,44 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
 /// `PromptQueue(paths, session=...)` with an entry point's or a test's own session and turn history.
 pub fn make_with(paths: &Paths, open: Open, running: TurnRunning) -> Option<Box<dyn Code>> {
     Some(Box::new(PromptQueue::new(paths.clone(), open, running)))
+}
+
+#[cfg(test)]
+mod ntc_tests {
+    //! What a queued message's end tells of After this turn (v0.6.27 beta.2, seat nt-c; PQ's F-cases).
+    use super::after_turn_outcome;
+    use crate::engine::localproof::Outcome;
+    use crate::state::sql::{Row, key, string};
+
+    fn row(trigger: &str, while_running: Option<&str>) -> Row {
+        let mut row = Row::new();
+        row.insert(key("trigger"), string(trigger));
+        row.insert(
+            key("while_running"),
+            while_running.map_or(car_machine::json::Value::Null, string),
+        );
+        row
+    }
+
+    #[test]
+    fn delivered_worked_unknown_unknown_and_every_other_end_counts_nothing() {
+        let after = row("after_turn", None);
+        let queued = row("at_time", Some("queue"));
+        let waited = row("at_time", Some("wait"));
+        let series = row("recurring", Some("wait"));
+        for shown in [&after, &queued] {
+            assert_eq!(after_turn_outcome(shown, "delivered"), Some(Outcome::Verified));
+            assert_eq!(after_turn_outcome(shown, "unproven"), Some(Outcome::Unknown));
+            for other in ["sent", "superseded", "handed_over", "withdrawn", "withdraw_refused", "released",
+                          "not_started", "waiting", "expired", "cancelled", ""] {
+                assert_eq!(after_turn_outcome(shown, other), None, "{other}");
+            }
+        }
+        // A message that waits for the running turn to end is not MT's route.
+        for shown in [&waited, &series] {
+            assert_eq!(after_turn_outcome(shown, "delivered"), None);
+            assert_eq!(after_turn_outcome(shown, "unproven"), None);
+        }
+        assert_eq!(after_turn_outcome(&Row::new(), "delivered"), None);
+    }
 }
