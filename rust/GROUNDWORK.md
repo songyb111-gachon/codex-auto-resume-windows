@@ -14942,7 +14942,8 @@ make_gui both; rust_release.py --edition standard|advanced --setup (tree version
 rust_edition_audit.py --dist <cand> --version 0.6.26 --setups     rc=0: (a)-(h) but (e) found nothing
 smoke (gui_lock)   advanced: every check ok but the link (the smoke's own guard against guardfix's) -> e79dc1913;
                    every program carries 0.6.26.0 / 0.6.26 / the product / the publisher; no answer "not ported/wired";
-                   the tripwire unchanged. RERUN after e79dc1913: SMOKE_RESULT
+                   the tripwire unchanged. Rerun after e79dc1913: both archives PASS every check (28
+                   each), registrations unchanged, nothing left behind
 run.py --build --reference v0.6.26 --reference-python bundled -v   RUNPY_RESULT
 ```
 
