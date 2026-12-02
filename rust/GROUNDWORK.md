@@ -15130,3 +15130,77 @@ and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/redi
   half only; the advanced edition keeps an expired newer one as old. A comment, not changed here (bootstrap is the
   installer seat's file).
 * test_advanced_compat_data.py:229 (`expires_at > now`) is NU1's, untouched.
+
+## Seat nu-c: an engine trusted by the Codex app package's signer (NU8) and the store's claim ledger held to v0.6.26 (branch `car-v0627-nu-c`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
+
+Step 0: `car-v0627-nu2` `c5861d59c` merged `--no-ff` (2b276fdf6); both seams and `Arming::statement` keep each side's
+additions (GF3's `goal_try`/`goal_tries`/`goal_tries_refused` and `tried` beside nu2's `local_proofs` and `local`).
+
+### NU8 - same-signer trust (car-codex; NO-UPKEEP-PLAN 2.7; DECISIONS.md "The no-upkeep plan's questions" Q8)
+
+* `pairing::official_engine` (12d6d5ff3): the reference's answers first and unchanged (`official_location`,
+  `openai_signature` for exactly "OpenAI OpCo, LLC", the signature's own refusal); where the signer is someone else, the
+  new `PACKAGE_SIGNER` ("package_signer") when `app_signed_by(name)`: a package of the app's family
+  (`System::package_roots`) whose `<folder>\app\ChatGPT.exe` is a `package_app` path as written and as resolved, a file,
+  with a valid trusted signature (`System::signer`, car-platform's offline WinVerifyTrust) whose signer is exactly the
+  engine's (never empty); `wrong_signer` otherwise. Only signatures are read; nothing is started. car-platform needed
+  nothing new (D3 holds: both calls were already there).
+* Cache: the engine's file is read once per (path, size, time) as before; an entry with a non-OpenAI signer keeps that
+  name and is judged again against the package on every ask (cheap: `GetPackagesByPackageFamily` and a stat), so an app
+  removed, updated or installed since is followed with no re-hash. The mains' signers have their own table (8 entries,
+  the minute rule for `signature_unreadable`/`_untrusted`).
+* No words: a person sees recovery work instead of "unsupported Codex location"; no statement, Diagnostics or locale text
+  changes (the reason word is not shown anywhere; `official_location` stays the check's name).
+* Tests: car-codex `tests/nu8_package_signer.rs` (4 tests; fail on the reference's rule). Mutations, each caught and
+  reverted: never trusts (M1), empty signer allowed (M2), resolved main not checked (M3), cache hit not re-judged (M4), a
+  passing main error kept forever (M5), case-insensitive compare (M6), the main's own path not checked (M7, caught after
+  a linked-folder case was added).
+* Diff: `diffs_codex_nu8.py` - 31 official_engine worlds (45 ops: 36 EQUAL, 9 INTENDED) and the backend's E1 over three
+  fake engines (5 INTENDED: the E1 PASS, the version and the queue flags asked, `compatible` ok); intended entries
+  `NU8-package-signer`, `NU8-package-signer-engine-checks` (DECISIONS.md heading). AUDIT-v0628.md line appended.
+
+### The store's claim ledger and errand guard (COVERAGE.md T2 #1 and #4)
+
+* `diffs_store_ledger.py` + car-harness `store.ledger` (`src/storeledger.rs`): car-store's `reserve_record`,
+  `record_guard` and `errand_guard` with a scripted ledger that runs statements on the claim's handle, against the tag's
+  Store with the same plug. 9 scenarios, 208 cases through the rails, all EQUAL (after the fix below).
+* **Port gap found and fixed** (3053eb120, car-store `ledger.rs`; not an intended difference - Rust now equals v0.6.26):
+  the handle answered `OperationalError` for an authorizer refusal (CPython: SQLITE_AUTH and unnamed codes are
+  `DatabaseError`); rusqlite's `prepare` prepared the text after the first statement (its refusal or syntax error
+  answered where CPython says `ProgrammingError` and never prepares it; `SELECT 1;;` passed); an empty text or a comment
+  raised (CPython: no rows); a NUL reached SQLite. Now `one_statement` prepares once as `pysqlite_statement_create` does
+  (NUL first, `lstrip_sql` on the tail; the probe's ATTACH taken off the judge so the real prepare lets it on once) and
+  `class_of` maps codes as `get_exception_class`. Test: car-store `tests/nu_c_ledger_statements.rs` (3 tests, fail
+  before); mutations L1-L6 (class back, tail unchecked, probe ATTACH kept, empty an error, NUL let through, `--` not
+  skipped) each caught.
+* Diff-level mutations (harness rebuilt each time, restored): notices readable (D2), errand guard ignoring Observe only
+  (D3), the attach check skipping the state file (D4), NU8 never trusting (D5: 2 DIFFER, the entries STALE) - caught;
+  the authorizer letting DETACH (D1) stays green: an equivalent mutant (DETACH reaches the authorizer with no schema, so
+  the core-schema rule refuses it anyway, on both sides).
+
+### For later seats and the main session
+
+* car-bin `roles::engine_trusted` (install.ps1's check of the Store engine) still answers 0 only for `openai_signature`,
+  as v0.6.26: with a renamed certificate the watcher trusts the package engine but the installer does not. Widening it to
+  `package_signer` too is one line, outside this seat's files - the main session's choice (it is then an intended
+  difference of diffs_cli / the install diffs).
+* A live look by the measurement session: that the installed app's `app\ChatGPT.exe` carries an Authenticode signature
+  at all. If it does not, `app_signed_by` is always false and the product behaves exactly as v0.6.26 (fail closed).
+* car-adv's own ledger runs through `runtime.claim`; it never met the handle's classes in a diff - the advanced ledger
+  families judge it.
+* For the beta.2 changelog: "Both editions: a Codex engine signed by the same publisher as your installed Codex app is
+  trusted even if OpenAI's certificate changes its name, so recovery no longer stops at 'unsupported Codex location' (the
+  exact OpenAI name is still checked first)."
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
+
+### The end run and the gates (every run: CODEX_AUTO_RESUME_CODEX_EXE missing; CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/IPC=1, CAR_NO_POWER_ACTION=1, CAR_NO_REAL_REGISTRY a scratch folder, CAR_NO_REAL_TOAST a scratch file)
+
+* `rediff_nu_c.py --reference v0.6.26` (bundled 3.14.10, `--build`; families diffs_codex_nu8, diffs_store_ledger,
+  diffs_codex_appserver, diffs_codex_compat, diffs_finalport, diffs_advcodex_autocheck, diffs_store, ntended): Ran 59
+  tests in 1,967 s, OK; tests 57 EQUAL, 2 INTENDED, 0 DIFFER; cases 2,080 EQUAL, 14 INTENDED (NU8-package-signer 9,
+  NU8-package-signer-engine-checks 5), 0 DIFFER, 0 STALE; both Rust targets pass.
+* rust: fmt --check, clippy --locked --all-targets -D warnings, deny: rc=0; test --locked --no-fail-fast: every test
+  passes but car-platform's `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / _TOAST unset at
+  their start (they set their own); run with those two unset: 1 + 1 passed.
+* advanced/rust: fmt, clippy, test, deny rc=0. check_groundwork OK (17 + 3 crates). check_rebuild (CAR_REBUILD_DIR on
+  D:, given as /d/...; a `D:\...` value makes tar read it as a host) rc=0, no profile path.
