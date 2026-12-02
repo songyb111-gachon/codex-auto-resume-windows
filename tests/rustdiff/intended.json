@@ -12646,5 +12646,284 @@
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
+ },
+ {
+  "id": "NU8-package-signer",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_codex_nu8",
+  "test": "PackageSignerDiff.test_official_engine",
+  "cases": {
+   "renamed, main the same #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "renamed, main the same #1 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "unicode, main the same #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "huge, main the same #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "the exact name in lower case, main the same #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "renamed, two packages #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "renamed, the app removed and installed again #0 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "renamed, the app removed and installed again #4 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   },
+   "renamed, main unreadable then signed #5 official_engine": {
+    "reference": {
+     "ok": [
+      false,
+      "wrong_signer"
+     ]
+    },
+    "rust": {
+     "ok": [
+      true,
+      "package_signer"
+     ]
+    }
+   }
+  },
+  "summary": "A codex.exe outside the official folder whose Authenticode signer is not exactly \"OpenAI OpCo, LLC\" but is exactly the signer of the installed Codex app package's main (app\\ChatGPT.exe of a package of the app's family) is official (package_signer), where v0.6.26 said wrong_signer; every other answer, the exact name first, is v0.6.26's."
+ },
+ {
+  "id": "NU8-package-signer-engine-checks",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_codex_nu8",
+  "test": "PackageSignerDiff.test_engine_checks",
+  "cases": {
+   "renamed engine, main the same #1 backend.engine_checks": {
+    "reference": {
+     "ok": {
+      "official_location": "FAIL",
+      "version_runs": "UNAVAILABLE",
+      "queue_flags": "UNAVAILABLE",
+      "version": null,
+      "signature": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "official_location": "PASS",
+      "version_runs": "PASS",
+      "queue_flags": "PASS",
+      "version": "codex-cli 0.171.0",
+      "signature": "<stamp>"
+     }
+    }
+   },
+   "renamed engine, main the same #2 backend.engine_checks": {
+    "reference": {
+     "ok": {
+      "official_location": "FAIL",
+      "version_runs": "UNAVAILABLE",
+      "queue_flags": "UNAVAILABLE",
+      "version": null,
+      "signature": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "official_location": "PASS",
+      "version_runs": "PASS",
+      "queue_flags": "PASS",
+      "version": "codex-cli 0.171.0",
+      "signature": "<stamp>"
+     }
+    }
+   },
+   "renamed engine, main the same #3 backend.compatible": {
+    "reference": {
+     "error": "AdapterError",
+     "code": "unsupported_codex_location"
+    },
+    "rust": {
+     "ok": null
+    }
+   },
+   "renamed engine, main the same #4 backend.state": {
+    "reference": {
+     "ok": {
+      "codex_home": "<scratch>\\case-1\\codex-home",
+      "codex_exe": "<scratch>\\case-1\\elsewhere\\codex.exe",
+      "engine_version": null,
+      "engine_verified": false,
+      "queue_remote_supported": false,
+      "served_elsewhere": [],
+      "app_look": null,
+      "app_look_why": null,
+      "looked": false,
+      "server_holds": null,
+      "layout": null,
+      "protocol_results": {},
+      "session_holder": null,
+      "last_checks": {
+       "official_location": "FAIL",
+       "version_runs": "UNAVAILABLE",
+       "queue_flags": "UNAVAILABLE",
+       "version": null,
+       "signature": null
+      },
+      "reason": "app_server_unmatched"
+     }
+    },
+    "rust": {
+     "ok": {
+      "codex_home": "<scratch>\\case-1\\codex-home",
+      "codex_exe": "<scratch>\\case-1\\elsewhere\\codex.exe",
+      "engine_version": "codex-cli 0.171.0",
+      "engine_verified": false,
+      "queue_remote_supported": false,
+      "served_elsewhere": [],
+      "app_look": null,
+      "app_look_why": null,
+      "looked": false,
+      "server_holds": null,
+      "layout": null,
+      "protocol_results": {},
+      "session_holder": null,
+      "last_checks": {
+       "official_location": "PASS",
+       "version_runs": "PASS",
+       "queue_flags": "PASS",
+       "version": "codex-cli 0.171.0",
+       "signature": "<stamp>"
+      },
+      "reason": "app_server_unmatched"
+     }
+    }
+   },
+   "renamed engine, main the same asked": {
+    "reference": {
+     "log": [],
+     "stdin": ""
+    },
+    "rust": {
+     "log": [
+      {
+       "args": [
+        "--version"
+       ],
+       "cwd": "<the starter's own working folder>",
+       "codex_home": "<scratch>\\case-1\\codex-home",
+       "otel": "true"
+      },
+      {
+       "args": [
+        "queue",
+        "--help"
+       ],
+       "cwd": "<the starter's own working folder>",
+       "codex_home": "<scratch>\\case-1\\codex-home",
+       "otel": "true"
+      }
+     ],
+     "stdin": ""
+    }
+   }
+  },
+  "summary": "Such an engine passes E1 (official_location), so its version and queue flags are asked and recovery works, where v0.6.26 refused it as an unsupported Codex location without asking either."
  }
 ]
