@@ -252,18 +252,9 @@ pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
 /// two of them over one file would each overwrite what the other kept. Every capability that keeps local evidence takes
 /// it from here.
 pub fn local_proof(paths: &Paths) -> Arc<crate::engine::localproof::LocalProof> {
-    use std::collections::HashMap;
-    use std::sync::OnceLock;
-    type Held = Mutex<HashMap<String, Arc<crate::engine::localproof::LocalProof>>>;
-    static HELD: OnceLock<Held> = OnceLock::new();
-    let mut held = HELD
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    Arc::clone(
-        held.entry(paths.advanced_dir.clone())
-            .or_insert_with(|| Arc::new(crate::engine::localproof::LocalProof::real(paths))),
-    )
+    // REVIEW-nt NTR-1: the one static is the engine's (`narrowed::shared`, keyed by the advanced folder as this was), so
+    // reset_credit and parallel_dispatch hold the very same store as keep_going and subagent_parent.
+    crate::engine::narrowed::shared(paths)
 }
 
 /// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2, seat nt-a; NARROW-TRY-DESIGN 2.4, 2.5): the Codex

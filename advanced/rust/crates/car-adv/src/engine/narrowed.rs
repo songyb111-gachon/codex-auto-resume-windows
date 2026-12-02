@@ -77,8 +77,10 @@ impl Narrowing {
     }
 }
 
-/// The process's one evidence writer for a home (seat nu2: "one `LocalProof::real(paths)` per process ... shared by
-/// `Arc`"): every capability of the product that records asks for it here, so two never hold two copies of one file.
+/// The process's one evidence writer for an advanced folder (seat nu2: "one `LocalProof::real(paths)` per process ...
+/// shared by `Arc`"): every capability of the product that records asks for it here - `product::worlds::local_proof`
+/// answers this same instance (REVIEW-nt NTR-1) - so two never hold two copies of one file. Keyed by the folder the
+/// file lives in (`paths.advanced_dir`), which two homes never share.
 pub fn shared(paths: &Paths) -> Arc<LocalProof> {
     static HELD: OnceLock<Mutex<HashMap<String, Arc<LocalProof>>>> = OnceLock::new();
     let mut held = HELD
@@ -86,7 +88,7 @@ pub fn shared(paths: &Paths) -> Arc<LocalProof> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
     Arc::clone(
-        held.entry(paths.home.clone())
+        held.entry(paths.advanced_dir.clone())
             .or_insert_with(|| Arc::new(LocalProof::real(paths))),
     )
 }
