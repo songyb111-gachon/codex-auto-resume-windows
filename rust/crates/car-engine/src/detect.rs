@@ -304,6 +304,11 @@ impl Engine {
         let asking = self.plug.wants(Point::Admission)
             && !self.observing(&settings)
             && !self.managed.disable_auto_resume;
+        // Seat nufix (REVIEW-nu NUR-2): no live usage reading - in the product an app-server start - where v0.6.26 reads
+        // none: Observe only, the usage-limit category switched off, the administrator's disable.
+        let quiet = self.observing(&settings)
+            || !self.recovers(USAGE_LIMIT)
+            || self.managed.disable_auto_resume;
         let mut found = match self.source.latest_failures(since, &wanted, asking, true) {
             Ok(found) => found,
             // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
@@ -318,7 +323,7 @@ impl Engine {
             let mut record = self.keyed(detect(&whole)?)?;
             let mut hint = None;
             if record.is_none()
-                && let Some((found, corroborated)) = self.corroborated(raw, &shape)?
+                && let Some((found, corroborated)) = self.corroborated(raw, &shape, quiet)?
             {
                 (record, hint) = (Some(found), Some(corroborated));
             }
@@ -357,8 +362,10 @@ impl Engine {
     /// failure is under CORROBORATION_SECONDS old - the live usage reading (`reading_spent`, the 30 s reading
     /// `usage()` keeps). None for everything else, which goes on exactly as in v0.6.26: a classified failure, an
     /// untagged one, a conversation switched off, one already recorded, and one looked at before and not corroborated
-    /// (`uncorroborated`: each is looked at once). No message is read; the tag itself is never logged.
-    fn corroborated(&mut self, raw: &Map, shape: &Value) -> Py<Option<(Map, Map)>> {
+    /// (`uncorroborated`: each is looked at once). No message is read; the tag itself is never logged. Where `quiet`
+    /// (nothing would be sent: Observe only, the usage-limit category off, the administrator's disable - seat nufix,
+    /// REVIEW-nu NUR-2) the live usage is never read: the snapshot alone may still speak, as it starts nothing.
+    fn corroborated(&mut self, raw: &Map, shape: &Value, quiet: bool) -> Py<Option<(Map, Map)>> {
         let mut entry = raw.clone();
         entry.insert(Str::from("shape"), shape.clone());
         let entry = Value::Object(entry);
@@ -390,7 +397,9 @@ impl Engine {
             return Ok(Some((record, hint)));
         }
         let now = self.now();
-        if failures::snapshot_high(&snapshot) && now - completed <= failures::CORROBORATION_SECONDS
+        if !quiet
+            && failures::snapshot_high(&snapshot)
+            && now - completed <= failures::CORROBORATION_SECONDS
         {
             // An unreadable reading is no evidence either way: looked at again at the next check, while still fresh.
             let Ok(reading) = self.usage() else {
