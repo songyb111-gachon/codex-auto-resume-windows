@@ -219,6 +219,10 @@ class CliTests(unittest.TestCase):
         from codex_auto_resume import edition
         from codex_auto_resume.domain.plug import Plug
         told = []
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the edition's plug is patched in this process,
+        # which the Rust core's command line cannot see; the Rust twin is rust/crates/car-bin/tests/twin_cancel_told_off.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cancel_told_off.rs")
 
         class Told(Plug):
             def conversation_off(self, thread_id):
@@ -591,8 +595,14 @@ class UninstallSafetyTests(unittest.TestCase):
         from codex_auto_resume import edition
         from codex_auto_resume.domain.plug import Edition
         paths = config.Paths(self.home)
+        running = edition.name()
         for which in Edition:
             with self.subTest(which):
+                # Amended for the Rust core (tests/tag_amendments.json, class W-d): `edition.name` is patched in this
+                # process, so on the Rust core only the edition that runs is asked; the other's Rust twins are
+                # rust/crates/car-bin/src/cli.rs (edition_note_tests) and rust/crates/car-control/tests/edition_name.rs.
+                if os.environ.get("CODEX_AR_CORE") == "rust" and which is not running:
+                    self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/src/cli.rs")
                 shutil.rmtree(self.home, ignore_errors=True)
                 self.cli("install")
                 with patch.object(edition, "name", return_value=which):
