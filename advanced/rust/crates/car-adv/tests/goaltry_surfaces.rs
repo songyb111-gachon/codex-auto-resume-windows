@@ -695,3 +695,96 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
         }
     }
 }
+
+/// Seat beta1 (the first beta's open item (a)): since GF-R's GFR-3n a tries file that is there but cannot be read, or is
+/// damaged, is REFUSED by the watcher - no try is made while it stands, and it is never overwritten. Diagnostics says
+/// so (`goal_tries.unreadable`), so a person who wonders why goal continuation never tries on an unmeasured Codex can
+/// see the reason; the statement and every other surface are unchanged. A missing file is no tries (nothing to say);
+/// a readable one shows its engines with no such key.
+#[test]
+fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
+    use car_adv::engine::goaltry::{FILE, GoalTries, goal_digest, key_of};
+    let base = home("refused");
+    let paths = paths_of(&base);
+    let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
+    let trying = world(Some(ENGINE), true);
+    let measured = m2_here();
+    let options = Options {
+        registry: Arc::clone(&registry),
+        clock: Arc::new(|| T0),
+        policy: Arc::new(|| Ok(car_adv::policy::none())),
+        view: {
+            let world = Arc::clone(&trying);
+            Some(Arc::new(move || Ok(world.view())))
+        },
+        measured: Some(Arc::new(move || Ok(measured.clone()))),
+        live: None,
+        catalogs: Catalogs::new(locales(), Box::new(|| "en".to_owned())),
+        edges: Box::new(car_adv::product::edges::SystemEdges::new(
+            paths.clone(),
+            &base,
+            registry,
+        )),
+        maker: Arc::new(|_: &CapabilityDef, _: &car_config::Paths| None),
+        tokens: Arc::new(Counter(Mutex::new(0))),
+        log: None,
+        auto_check: None,
+    };
+    let shared = Shared::new(paths.clone(), options);
+    assert_eq!(diagnostics(&shared).get("goal_tries"), None, "no file");
+    let file = Path::new(&paths.advanced_dir).join(FILE);
+    let refused = object(&[
+        ("window_seconds", Value::from(150_i64)),
+        ("engines", Value::Array(Vec::new())),
+        ("unreadable", Value::Bool(true)),
+    ]);
+    std::fs::create_dir_all(&paths.advanced_dir).expect("advanced folder");
+    for damaged in [
+        b"{not json".to_vec(),
+        br#"{"format": "car-goal-tries/2", "engines": [], "pending": []}"#.to_vec(),
+        br#"{"format": "car-goal-tries/1", "engines": 3, "pending": "x"}"#.to_vec(),
+        vec![b' '; 70_000],
+    ] {
+        std::fs::write(&file, &damaged).expect("write");
+        assert_eq!(
+            diagnostics(&shared).get("goal_tries"),
+            Some(&refused),
+            "{:?}",
+            String::from_utf8_lossy(&damaged[..damaged.len().min(40)])
+        );
+        // What the watcher's own GoalTries makes of the same file: refused, no try, the bytes kept.
+        let watcher = GoalTries::real(&paths);
+        assert!(!watcher.begin(
+            &key_of("interruption-refused"),
+            ENGINE,
+            &goal_digest("goal-refused"),
+            T0
+        ));
+        assert_eq!(std::fs::read(&file).expect("kept"), damaged);
+    }
+    // A folder where the file goes: there, and cannot be read.
+    std::fs::remove_file(&file).expect("remove");
+    std::fs::create_dir(&file).expect("a folder in its place");
+    assert_eq!(diagnostics(&shared).get("goal_tries"), Some(&refused));
+    std::fs::remove_dir(&file).expect("remove the folder");
+    // Readable again (the watcher writes it): its engines, and no `unreadable` key.
+    let watcher = GoalTries::real(&paths);
+    assert!(watcher.begin(
+        &key_of("interruption-good"),
+        ENGINE,
+        &goal_digest("goal-good"),
+        T0
+    ));
+    watcher.ended(&key_of("interruption-good"), Came::Worked, true, T0 + 30.0);
+    let shown = diagnostics(&shared);
+    let tries = shown.get("goal_tries").expect("a try was made");
+    assert_eq!(get(tries, "unreadable"), None, "{tries:?}");
+    assert_eq!(
+        get(tries, "engines").map(|engines| match engines {
+            Value::Array(items) => items.len(),
+            _ => 0,
+        }),
+        Some(1)
+    );
+    let _ = std::fs::remove_dir_all(&base);
+}

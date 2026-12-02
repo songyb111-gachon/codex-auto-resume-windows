@@ -2216,14 +2216,18 @@ impl<'a> Arming<'a> {
     /// Diagnostics' `goal_tries` (v0.6.27 beta, #70; GOAL-FALLBACK-DESIGN 4, seat GF3): what the Goal channel's tries
     /// came to on each engine M2b was not made on, as `goaltries.json` keeps them - `{"window_seconds", "engines": [{"engine",
     /// "worked", "did_not", "unknown", "last", "last_at"}]}`, oldest engine first. `None` in a world that cannot try and
-    /// where no try was ever made, so the export says nothing it did not before. Content-free: no conversation, goal or
-    /// queue id, no word, no path.
+    /// where no try was ever made, so the export says nothing it did not before. Where the file is there but refused
+    /// (unreadable or damaged: no try is made while it stands, GFR-3n), `"unreadable": true` is added (seat beta1).
+    /// Content-free: no conversation, goal or queue id, no word, no path.
     pub fn goal_tries_view(&self) -> Option<Value> {
         if !self.edges.goal_try() {
             return None;
         }
         let results = self.edges.goal_tries();
-        if results.is_empty() {
+        // Seat beta1: a tries file that is there but refused (GFR-3n) stops every try; Diagnostics says so, with no
+        // engines (none can be read), even where no try was ever made.
+        let refused = self.edges.goal_tries_refused();
+        if results.is_empty() && !refused {
             return None;
         }
         let engines: Vec<Value> = results
@@ -2239,13 +2243,17 @@ impl<'a> Arming<'a> {
                 ])
             })
             .collect();
-        Some(record([
+        let mut shown = vec![
             (
                 "window_seconds",
                 int(crate::engine::goaltry::WINDOW_SECONDS as i64),
             ),
             ("engines", Value::Array(engines)),
-        ]))
+        ];
+        if refused {
+            shown.push(("unreadable", Value::Bool(true)));
+        }
+        Some(record(shown))
     }
 
     /// Whether `definition` has a part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel try) and this

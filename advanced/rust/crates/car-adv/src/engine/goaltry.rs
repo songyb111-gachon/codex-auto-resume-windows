@@ -532,6 +532,17 @@ impl TriesFile for MemoryFile {
     }
 }
 
+/// The tries `file` keeps as [`GoalTries`] reads them: the empty tries where there is no file, None where it is REFUSED -
+/// there but unreadable (too large, not JSON, a folder in its place) or damaged in any way [`Tries::parse`] refuses
+/// (REVIEW-gf GFR-3n). One rule for the watcher and for Diagnostics, which says a refused file (seat beta1).
+pub fn load(file: &dyn TriesFile) -> Option<Tries> {
+    match file.read() {
+        Some(value) => Tries::parse(&value),
+        None if file.present() => None,
+        None => Some(Tries::default()),
+    }
+}
+
 /// The tries of one installation, for one process: read once (E9), every change written whole at once. One failed write
 /// and no try starts again until the watcher restarts (condition 5). A file that is there but cannot be read, or is
 /// damaged, is read as empty (E10) and REFUSED: never overwritten, no try started while it stands (REVIEW-gf GFR-3n) -
@@ -565,12 +576,7 @@ impl GoalTries {
     fn with<R>(&self, now: f64, f: impl FnOnce(&mut Tries) -> (R, bool)) -> (R, bool) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let tries = held.get_or_insert_with(|| {
-            let parsed = match self.file.read() {
-                Some(value) => Tries::parse(&value),
-                None if self.file.present() => None,
-                None => Some(Tries::default()),
-            };
-            parsed.unwrap_or_else(|| {
+            load(self.file.as_ref()).unwrap_or_else(|| {
                 self.refused
                     .store(true, std::sync::atomic::Ordering::SeqCst);
                 Tries::default()

@@ -268,6 +268,12 @@ pub trait Edges {
     fn goal_tries(&self) -> Vec<crate::engine::goaltry::Results> {
         Vec::new()
     }
+    /// Whether `goaltries.json` is there but REFUSED (unreadable or damaged; `goaltry::load`): the watcher then makes no
+    /// try while it stands and never overwrites it (REVIEW-gf GFR-3n), and Diagnostics says so (seat beta1). A world
+    /// with no file of its own answers false.
+    fn goal_tries_refused(&self) -> bool {
+        false
+    }
 }
 
 /// The ids of the capabilities whose state other modules follow (`control/hookplugin.CAPABILITY`, `engine/powertasks.CAPABILITY`,

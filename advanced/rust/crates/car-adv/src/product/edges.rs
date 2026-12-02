@@ -186,6 +186,14 @@ impl Edges for SystemEdges {
         .unwrap_or_default()
     }
 
+    fn goal_tries_refused(&self) -> bool {
+        // Read only, by the watcher's own rule (`goaltry::load`): there, and unreadable or damaged.
+        crate::engine::goaltry::load(&crate::engine::goaltry::RealFile {
+            paths: self.paths.clone(),
+        })
+        .is_none()
+    }
+
     fn wording_placeholders(&self) -> Vec<String> {
         crate::engine::wrapwords::PLACEHOLDERS
             .iter()
