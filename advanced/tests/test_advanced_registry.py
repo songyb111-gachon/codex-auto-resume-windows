@@ -934,6 +934,13 @@ class StatementTests(unittest.TestCase):
         self.assertEqual(catalogs.text(statement.title_key(Field.DOES), "fr"), "What it does")
 
 
+# The page keys an owner-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
+# (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3). They join the sets the two tests below compare
+# (tests/tag_amendments.json, decision "beta-features"); every other assertion is the tag's.
+BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worked", "page.tried.last.did_not",
+                  "page.tried.last.unknown"}
+
+
 class ShippedCatalogTests(unittest.TestCase):
     """The words this edition ships now: held to core's catalog rules by core's reader."""
 
@@ -952,7 +959,7 @@ class ShippedCatalogTests(unittest.TestCase):
                          | {statement.title_key(field) for field in statement.FIELDS}
                          | {"state.off", "state.shadow", "state.armed"}
                          | set(statement.WARNING_KEYS)
-                         | set(statement.PAGE_KEYS)
+                         | set(statement.PAGE_KEYS) | BETA_PAGE_KEYS
                          | set(statement.CONTINUATION_KEYS)
                          | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
                          | shipped_statements)
@@ -970,7 +977,7 @@ class ShippedCatalogTests(unittest.TestCase):
         capability the edition ships and the three states' words - in the person's language, each language's own - and
         (v0.6.20) the edition's own continuations, which See an example shows as what is sent."""
         english = statement.CATALOGS.words("en")
-        wanted = (set(statement.PAGE_KEYS) | {"state.off", "state.shadow", "state.armed"}
+        wanted = (set(statement.PAGE_KEYS) | BETA_PAGE_KEYS | {"state.off", "state.shadow", "state.armed"}
                   | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}
                   | set(statement.CONTINUATION_KEYS))
         self.assertEqual(set(english), wanted)
