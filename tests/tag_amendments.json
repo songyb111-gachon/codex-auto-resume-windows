@@ -348,10 +348,11 @@
       "class": "W-d",
       "decision": "P6 Q4",
       "commits": [
-        "859258401"
+        "859258401",
+        "63ba75119"
       ],
-      "sha256": "6a0d0c150ab0527c3302412c0e9bf6f03ec5d6f23b05283f1aead77ff83a0542",
-      "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND)",
+      "sha256": "cb3a151457c4fabb09aa4acbaa1bef7a0dc8b30da9f2981a3fcf5129b2beae68",
+      "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND; the relays read `SystemStarter.start_listed(` since seat spawnfix)",
       "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
     },
     "tests/test_installer_window.py": {
@@ -378,10 +379,12 @@
       "decision": "S6.2a",
       "commits": [
         "01107f390",
-        "6393da369"
+        "6393da369",
+        "5e2d0a08f",
+        "8d7e2a331"
       ],
-      "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
-      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
+      "sha256": "010809e0fc50e87dd53dc97104ec0df8b996a2a58fe935bb62dfd838f942b20a",
+      "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start_listed (seat spawnfix); make_gui places the Rust launcher and builds no C# one (D18; the main session's wording, Integration 16)"
     },
     "tests/test_plug_points.py": {
       "class": "W-d",
