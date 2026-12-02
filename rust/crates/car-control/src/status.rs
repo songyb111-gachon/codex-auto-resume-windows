@@ -74,13 +74,17 @@ pub fn how_it_ended(
 /// self-check's line for that label, composed here from the product's own words (`car_words::beta`) so the window needs
 /// no catalog key of its own and `strings` stays what v0.6.26 serves. Anything else is as the reader made it.
 fn worded(control: &Control, found: Value) -> Value {
+    let environ = |name: &str| control.host.environ(name);
+    let windows = || control.host.windows_languages();
+    worded_in(found, car_words::l10n::current(&environ, &windows))
+}
+
+/// `worded` in `locale`: a self-check with an `unknown_label` gets that label's `text`.
+pub fn worded_in(found: Value, locale: &str) -> Value {
     let Value::Object(mut check) = found else {
         return found;
     };
     if let Some(Value::Object(label)) = check.get_mut("unknown_label") {
-        let environ = |name: &str| control.host.environ(name);
-        let windows = || control.host.windows_languages();
-        let locale = car_words::l10n::current(&environ, &windows);
         let word = |name: &str| match label.get(name) {
             Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
             _ => String::new(),

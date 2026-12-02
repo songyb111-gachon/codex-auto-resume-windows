@@ -103,6 +103,17 @@ pub fn complete(notice: &Notice, shown: &Value) -> bool {
     car_surface::notifier::complete(notice, shown, &show).unwrap_or(false)
 }
 
+/// v0.6.27 beta.2 (NU5): the switch a watcher notice is told under: its own, but for the notice of a label of Codex's this
+/// version does not know, which goes under the needs-you switch as a conversation that needs a person does - it is one
+/// nothing here will recover.
+pub fn governing(event: &str) -> &str {
+    if event == "unknown_label" {
+        "needs_you"
+    } else {
+        event
+    }
+}
+
 /// What a route needs of the watcher: its settings in force, its plug (P20), its state folder and its events.
 #[derive(Clone)]
 pub struct Route {
@@ -160,13 +171,9 @@ impl Route {
             .any(|(name, _)| *name == event);
         // v0.6.27 beta.2 (NU5): the notice of a label this version does not know is told under the needs-you switch,
         // as a conversation that needs a person is: it is one that nothing here will recover.
-        let governing = if event == "unknown_label" {
-            "needs_you"
-        } else {
-            event
-        };
         if !power
-            && !car_policy::settings::notification_enabled(&values, governing).map_err(fail)?
+            && !car_policy::settings::notification_enabled(&values, governing(event))
+                .map_err(fail)?
         {
             return Ok(false);
         }
@@ -330,6 +337,27 @@ mod tests {
         events.attach_cards();
         events.end(0);
         assert!(!events.inbox().post(notice("fourth", false)));
+    }
+
+    #[test]
+    fn the_notice_of_an_unknown_label_is_told_under_the_needs_you_switch_and_the_master_switch() {
+        let told = |settings: &str| {
+            let values = car_machine::json::from_str(settings).expect("settings");
+            car_policy::settings::notification_enabled(&values, governing("unknown_label"))
+                .expect("a switch")
+        };
+        assert!(told("{}"), "on until a person turns it off");
+        assert!(!told("{\"notify_needs_you\": false}"));
+        assert!(told(
+            "{\"notify_needs_you\": true, \"notify_starting\": false}"
+        ));
+        assert!(!told("{\"notifications\": false}"));
+        // No switch of its own: a setting by that name decides nothing.
+        assert!(told("{\"notify_unknown_label\": false}"));
+        // Every other notice is told under its own name, as before.
+        for event in ["resumed", "needs_you", "near_limit", "python_returned"] {
+            assert_eq!(governing(event), event);
+        }
     }
 
     #[test]
