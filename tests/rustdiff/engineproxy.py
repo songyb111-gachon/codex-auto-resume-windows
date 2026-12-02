@@ -268,7 +268,16 @@ class Engine(metaclass=_ReferenceNames):
         # (tests/neutral.py, tests/callrecord.py) patch that one function, and see this engine built as they see
         # the reference's.
         from codex_auto_resume.engine import options as reference_options
-        reference_options.OptionsMixin.__init__(self, *arguments, **keywords)
+        built = reference_options.OptionsMixin.__init__
+        if getattr(built, "__module__", None) == reference_options.__name__ and not getattr(built, "rust_core", None):
+            # Integration 16 (step 3e): install() has not run - a diff that builds the reference's Engine and this one in
+            # one process (diffs_engine_panics, diffs_engine_pool) - so the reference's own OptionsMixin.__init__ is
+            # still in place, and run on this object it would set the proxy's fields (`_usage_cache` calls car-harness)
+            # before `_open` made the session (corefix's form read `_session` there and raised). The proxy's own
+            # constructor runs instead; a harness's patch of that function (not the reference's own) still sees it.
+            self._open(*arguments, **keywords)
+            return
+        built(self, *arguments, **keywords)
 
     def _open(self, store, source, backend, *, dispatch_lock=nullcontext, clock=time.time, log=None,
               options=None, notify=None, language=None, home_lock=None, engine_state=None, plug=None,
