@@ -103,7 +103,13 @@ pub fn powershell() -> PathBuf {
                 .filter(|value| !value.is_empty())
         })
         .unwrap_or_else(|| "C:\\Windows".to_string());
-    PathBuf::from(root)
+    powershell_under(&root)
+}
+
+/// `Path(root) / "System32" / ...`: the system folder as pathlib tidies it (`C:/Windows` is `C:\Windows`, repeated and
+/// trailing separators one or none), as the tag's `powershell()` builds it.
+fn powershell_under(root: &str) -> PathBuf {
+    PathBuf::from(crate::paths::pathlib_text(root))
         .join("System32")
         .join("WindowsPowerShell")
         .join("v1.0")
@@ -450,6 +456,31 @@ pub fn unregister(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Seat covinst (diffs_covinst KeptUninstallerDiff, SystemRoot=C:/Windows): pathlib makes the root's slashes
+    /// backslashes and tidies its separators; a PathBuf join kept them as given.
+    #[test]
+    fn powershell_is_under_the_system_folder_as_pathlib_tidies_it() {
+        let want = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+        for root in [
+            r"C:\Windows",
+            "C:/Windows",
+            r"C:\Windows\",
+            "C:/Windows/",
+            r"C:\\Windows",
+            "C:/./Windows",
+        ] {
+            assert_eq!(powershell_under(root).to_string_lossy(), want, "{root}");
+        }
+        assert_eq!(
+            powershell_under("D:/Odd Root").to_string_lossy(),
+            r"D:\Odd Root\System32\WindowsPowerShell\v1.0\powershell.exe"
+        );
+        assert_eq!(
+            powershell_under("Windows").to_string_lossy(),
+            r"Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+        );
+    }
 
     /// portfixc (AUDIT-v0628 88): a manifest nested past what `json.loads` reads raises RecursionError out of
     /// `display_name` (the reference catches OSError, ValueError, KeyError and TypeError); one below the limit is read.
