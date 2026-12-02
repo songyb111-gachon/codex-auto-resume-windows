@@ -254,10 +254,19 @@ impl Inner {
     /// person's own spend on it seen to work (`localproof`'s `Verified`); None (ask first) anywhere else, and in a world
     /// with no narrowing.
     fn proven_here(&self, now: f64) -> Option<String> {
-        let stand = self
-            .narrowing
-            .as_ref()?
-            .stand(Route::ResetCreditAutoSpend, now)?;
+        let narrowing = self.narrowing.as_ref()?;
+        // REVIEW-nt NTR-2: while a spend begun as evidence has no known outcome, no other spends on its own (the design:
+        // "an unknown outcome -> UNPROVEN"); the route reopens only when that one is settled verified.
+        if narrowing
+            .proof
+            .proofs(now)
+            .pending
+            .iter()
+            .any(|attempt| attempt.route == Route::ResetCreditAutoSpend)
+        {
+            return None;
+        }
+        let stand = narrowing.stand(Route::ResetCreditAutoSpend, now)?;
         (stand.decision.wide && stand.decision.because == Because::Verified)
             .then_some(stand.engine)
             .flatten()
