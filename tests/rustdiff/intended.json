@@ -12646,5 +12646,2191 @@
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
+ },
+ {
+  "id": "NTA-kg-clean-plan-full-count",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kf1_clean_plan_the_persons_count #9 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:c993613a8e1f3b90]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Carry on with the next step of the plan."
+       }
+      ]
+     }
+    }
+   },
+   "kf1_clean_plan_the_persons_count #10 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 0,
+        "engine": "0.155.0",
+        "last": "verified",
+        "last_at": 1800000000.0,
+        "route": "keep_going.full_count",
+        "streak": 1,
+        "unknown": 0,
+        "verified": 1
+       }
+      ]
+     }
+    }
+   },
+   "kf1_clean_plan_the_persons_count journal": {
+    "reference": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ],
+    "rust": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.found keep_going None None None @0.0"
+    ]
+   },
+   "kf1_clean_plan_the_persons_count tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       5,
+       "Carry on with the next step of the plan.",
+       1,
+       1800000000.0,
+       null,
+       null,
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "on",
+       null,
+       null
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000000.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "found",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   },
+   "kf6_damaged_file_per_conversation_check_only #14 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:c993613a8e1f3b90]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Carry on with the next step of the plan."
+       }
+      ]
+     }
+    }
+   },
+   "kf6_damaged_file_per_conversation_check_only journal": {
+    "reference": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.stopped keep_going None None None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ],
+    "rust": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.found keep_going None None None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ]
+   },
+   "kf6_damaged_file_per_conversation_check_only tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ],
+      [
+       "0a1b2c3d-0001-7000-8000-000000000002",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       2
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       5,
+       "Carry on with the next step of the plan.",
+       1,
+       1800000000.0,
+       null,
+       null,
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "on",
+       null,
+       null
+      ],
+      [
+       "0a1b2c3d-0001-7000-8000-000000000002",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000000.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "found",
+       20833,
+       1
+      ],
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   },
+   "kg_engine_not_told_checks_the_plan_alone #9 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:c993613a8e1f3b90]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Carry on with the next step of the plan."
+       }
+      ]
+     }
+    }
+   },
+   "kg_engine_not_told_checks_the_plan_alone journal": {
+    "reference": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ],
+    "rust": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.found keep_going None None None @0.0"
+    ]
+   },
+   "kg_engine_not_told_checks_the_plan_alone tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       5,
+       "Carry on with the next step of the plan.",
+       1,
+       1800000000.0,
+       null,
+       null,
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "on",
+       null,
+       null
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000000.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "found",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   }
+  },
+  "summary": "keep_going on a Codex MK was not measured on: a conversation whose plan reads with every step's status understood is kept going up to the person's count, not three, and the reading is kept in localproof.json; v0.6.26 stops it at three."
+ },
+ {
+  "id": "NTA-kg-fail-elsewhere-is-unsettled",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kg_mk_fail_elsewhere_checks_the_plan #9 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:c993613a8e1f3b90]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Carry on with the next step of the plan."
+       }
+      ]
+     }
+    }
+   },
+   "kg_mk_fail_elsewhere_checks_the_plan #10 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 0,
+        "engine": "0.155.0",
+        "last": "verified",
+        "last_at": 1800000000.0,
+        "route": "keep_going.full_count",
+        "streak": 1,
+        "unknown": 0,
+        "verified": 1
+       }
+      ]
+     }
+    }
+   },
+   "kg_mk_fail_elsewhere_checks_the_plan journal": {
+    "reference": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ],
+    "rust": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.found keep_going None None None @0.0"
+    ]
+   },
+   "kg_mk_fail_elsewhere_checks_the_plan tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "measurement_failed"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "measurement_failed"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       5,
+       "Carry on with the next step of the plan.",
+       1,
+       1800000000.0,
+       null,
+       null,
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "on",
+       null,
+       null
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000000.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "found",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   }
+  },
+  "summary": "Q-B: an MK FAIL made on another Codex no longer keeps keep_going to three on this one; the plan's own reading decides, as where MK was never measured. v0.6.26 narrows on a FAIL made anywhere."
+ },
+ {
+  "id": "NTA-kg-no-plan-after-k-readings",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kf3_no_plan_after_three_clean_readings #10 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:c993613a8e1f3b90]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Carry on with the next step of the plan."
+       }
+      ]
+     }
+    }
+   },
+   "kf3_no_plan_after_three_clean_readings journal": {
+    "reference": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.stopped keep_going None None None @0.0"
+    ],
+    "rust": [
+     "armed keep_going None None None @0.0",
+     "acted keep_going tick tick None @0.0",
+     "keep.found keep_going None None None @0.0"
+    ]
+   },
+   "kf3_no_plan_after_three_clean_readings tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "done",
+       "count_spent",
+       1800000000.0
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "stopped",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "keep_going",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       5,
+       "Carry on with the next step of the plan.",
+       1,
+       1800000000.0,
+       null,
+       null,
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [
+      [
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       5,
+       3,
+       1800000000.0,
+       "on",
+       null,
+       null
+      ]
+     ],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "c993613a8e1f3b90790443914a83958c8b1add4b25dacbec35371e64bc4b348a",
+       "keep_going",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000000.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "keep_going",
+       "found",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   }
+  },
+  "summary": "keep_going on a Codex MK was not measured on: a conversation with no plan is kept going up to the person's count once three plan readings in a row were verified on that Codex; v0.6.26 stops it at three."
+ },
+ {
+  "id": "NTA-kg-readings-kept",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_keep_going",
+  "cases": {
+   "kf2_unknown_status_three #10 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 1,
+        "engine": "0.155.0",
+        "last": "contradicted",
+        "last_at": 1800000000.0,
+        "route": "keep_going.full_count",
+        "streak": 0,
+        "unknown": 0,
+        "verified": 0
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "keep_going's plan readings on a Codex MK was not measured on are kept per engine in localproof.json (verified, contradicted); the conversation's answers are v0.6.26's where the reading does not open the wider route. v0.6.26 keeps no such file."
+ },
+ {
+  "id": "NTA-sp-fail-elsewhere-is-unsettled",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_subagent",
+  "cases": {
+   "sp_ms_fail_elsewhere_self_checks #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sp_ms_fail_elsewhere_self_checks #6 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sp_ms_fail_elsewhere_self_checks #8 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:d628a43d4bfa060a]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Subagent 0a1b2c3d-0001-7000-8000-000000000101 stopped: usage limit. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000102 stopped: temporary error. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000103 stopped: interrupted. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000104 stopped: error. Resume or respawn it only if it is still needed."
+       }
+      ]
+     }
+    }
+   },
+   "sp_ms_fail_elsewhere_self_checks #9 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 0,
+        "engine": "0.155.0",
+        "last": "verified",
+        "last_at": 1800000061.0,
+        "route": "subagent_parent.follow_up",
+        "streak": 1,
+        "unknown": 0,
+        "verified": 1
+       }
+      ]
+     }
+    }
+   },
+   "sp_ms_fail_elsewhere_self_checks calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sp_ms_fail_elsewhere_self_checks journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0",
+     "sub.followed_up subagent_parent None None None @61.0"
+    ]
+   },
+   "sp_ms_fail_elsewhere_self_checks tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "subagent_parent",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "measurement_failed"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "subagent_parent",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "measurement_failed"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       5,
+       "Subagent 0a1b2c3d-0001-7000-8000-000000000101 stopped: usage limit. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000102 stopped: temporary error. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000103 stopped: interrupted. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000104 stopped: error. Resume or respawn it only if it is still needed.",
+       1,
+       1800000061.0,
+       null,
+       null,
+       null
+      ],
+      [
+       "57c40023137ebec9eb9d8a8bd335be7e3d43596f3dabc81b8e8fa8fac6c85414",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "d8979770262e9d4c8894d00ac73d89ba69fbdfa846216bd022c2a5347d58a11a",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "58717186df1685f4115af07437158a5e39e6e14576f75264d420b90fb3aa42e7",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "e0297d4ea7565aa6b1c7af749ec2c769adfc283986690f308d25364122c7d308",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       "subagent_parent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000061.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "subagent_parent",
+       "followed_up",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   }
+  },
+  "summary": "Q-B: an MS FAIL made on another Codex no longer stops 5b on this one; the self-checked look runs as where MS was never measured. v0.6.26 narrows on a FAIL made anywhere."
+ },
+ {
+  "id": "NTA-sp-follow-up-after-two-looks",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_subagent",
+  "cases": {
+   "sf1_seen_twice_one_follow_up #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up #6 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up #8 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:d628a43d4bfa060a]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Subagent 0a1b2c3d-0001-7000-8000-000000000101 stopped: usage limit. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000102 stopped: temporary error. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000103 stopped: interrupted. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000104 stopped: error. Resume or respawn it only if it is still needed."
+       }
+      ]
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up #9 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 0,
+        "engine": "0.155.0",
+        "last": "verified",
+        "last_at": 1800000061.0,
+        "route": "subagent_parent.follow_up",
+        "streak": 1,
+        "unknown": 0,
+        "verified": 1
+       }
+      ]
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up #11 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up #13 records": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "value": [
+       {
+        "marker": "[codex-auto-resume:d628a43d4bfa060a]",
+        "ordinal": 5,
+        "purpose": "continuation",
+        "queue_id": null,
+        "record_id": "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+        "sent_at": null,
+        "state": "waiting",
+        "thread_id": "0a1b2c3d-0001-7000-8000-000000000001",
+        "withdraw": false,
+        "words": "Subagent 0a1b2c3d-0001-7000-8000-000000000101 stopped: usage limit. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000102 stopped: temporary error. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000103 stopped: interrupted. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000104 stopped: error. Resume or respawn it only if it is still needed."
+       }
+      ]
+     }
+    }
+   },
+   "sf1_seen_twice_one_follow_up calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996522.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sf1_seen_twice_one_follow_up journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0",
+     "sub.followed_up subagent_parent None None None @61.0"
+    ]
+   },
+   "sf1_seen_twice_one_follow_up tables": {
+    "reference": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "subagent_parent",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    },
+    "rust": {
+     "account_seen": [],
+     "admissions": [],
+     "arming": [
+      [
+       "subagent_parent",
+       "armed",
+       1800000000.0,
+       "dashboard",
+       null,
+       1,
+       "0.155.0",
+       "unmeasured"
+      ]
+     ],
+     "chat_messages": [],
+     "continuations": [
+      [
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       5,
+       "Subagent 0a1b2c3d-0001-7000-8000-000000000101 stopped: usage limit. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000102 stopped: temporary error. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000103 stopped: interrupted. Resume or respawn it only if it is still needed.\nSubagent 0a1b2c3d-0001-7000-8000-000000000104 stopped: error. Resume or respawn it only if it is still needed.",
+       1,
+       1800000061.0,
+       null,
+       null,
+       null
+      ],
+      [
+       "57c40023137ebec9eb9d8a8bd335be7e3d43596f3dabc81b8e8fa8fac6c85414",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "d8979770262e9d4c8894d00ac73d89ba69fbdfa846216bd022c2a5347d58a11a",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "58717186df1685f4115af07437158a5e39e6e14576f75264d420b90fb3aa42e7",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ],
+      [
+       "e0297d4ea7565aa6b1c7af749ec2c769adfc283986690f308d25364122c7d308",
+       "subagent_parent",
+       "subagent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       null,
+       5,
+       null,
+       0,
+       1800000061.0,
+       1800000061.0,
+       "mentioned",
+       null
+      ]
+     ],
+     "credit_spends": [],
+     "feed": [],
+     "headless_runs": [],
+     "hook_claims": [],
+     "keep_going": [],
+     "meta": [
+      [
+       1,
+       1,
+       24
+      ]
+     ],
+     "meter": [],
+     "opens": [],
+     "options": [],
+     "outbox": [],
+     "overrides": [],
+     "prompts": [],
+     "readings": [
+      [
+       1,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ]
+     ],
+     "records": [
+      [
+       "d628a43d4bfa060ac1981cfb20d37f7e3c4ee79da769db00eb34ed80ed2a181a",
+       "subagent_parent",
+       "0a1b2c3d-0001-7000-8000-000000000001",
+       "waiting",
+       1800000061.0,
+       null,
+       0,
+       null,
+       null,
+       0
+      ]
+     ],
+     "remote": [],
+     "reset_rules": [],
+     "restarts": [],
+     "rules": [],
+     "sampler": [
+      [
+       "subagent_parent",
+       "followed_up",
+       20833,
+       1
+      ]
+     ],
+     "samples": [],
+     "spend": [],
+     "steers": [],
+     "token_days": [],
+     "token_files": [],
+     "usage_samples": [],
+     "windows": [],
+     "wordings": []
+    }
+   }
+  },
+  "summary": "subagent_parent on a Codex MS was not measured on: 5b looks once a minute, checks its reading of the subagents and sends the parent one follow-up once the same stopped subagent has been seen on two looks at least 30 s apart; the outcome is kept in localproof.json. v0.6.26 never looks until MS passed."
+ },
+ {
+  "id": "NTA-sp-restart-starts-again",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_restart",
+  "cases": {
+   "sf5_restart_1 #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf5_restart_1 #7 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf5_restart_1 #12 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf5_restart_1 calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996522.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sf5_restart_1 journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0",
+     "acted subagent_parent tick tick None @61.0",
+     "acted subagent_parent tick tick None @122.0"
+    ]
+   }
+  },
+  "summary": "subagent_parent on a Codex MS was not measured on: a restart between the two looks forgets the first sighting (it is memory only), so the follow-up waits for two more looks; v0.6.26 never looks."
+ },
+ {
+  "id": "NTA-sp-self-checked-look-sends-nothing",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_narrowtry_a",
+  "test": "NarrowTryDiff.test_subagent",
+  "cases": {
+   "sf2_seen_once_then_gone #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf2_seen_once_then_gone #7 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf2_seen_once_then_gone calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sf2_seen_once_then_gone journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0"
+    ]
+   },
+   "sf4_lineage_raises_adds_nothing #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf4_lineage_raises_adds_nothing #6 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf4_lineage_raises_adds_nothing #9 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 2,
+        "engine": "0.155.0",
+        "last": "contradicted",
+        "last_at": 1800000061.0,
+        "route": "subagent_parent.follow_up",
+        "streak": 0,
+        "unknown": 0,
+        "verified": 0
+       }
+      ]
+     }
+    }
+   },
+   "sf4_lineage_raises_adds_nothing calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sf4_lineage_raises_adds_nothing journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0"
+    ]
+   },
+   "sf4_unknown_child_status_adds_nothing #3 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf4_unknown_child_status_adds_nothing #6 tick": {
+    "reference": {
+     "ok": "DEFER"
+    },
+    "rust": {
+     "ok": {
+      "object": "errands"
+     }
+    }
+   },
+   "sf4_unknown_child_status_adds_nothing #9 localproof": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "format": "car-local-proof/1",
+      "pending": [],
+      "records": [
+       {
+        "contradicted": 2,
+        "engine": "0.155.0",
+        "last": "contradicted",
+        "last_at": 1800000061.0,
+        "route": "subagent_parent.follow_up",
+        "streak": 0,
+        "unknown": 0,
+        "verified": 0
+       }
+      ]
+     }
+    }
+   },
+   "sf4_unknown_child_status_adds_nothing calls": {
+    "reference": [],
+    "rust": [
+     "[\"turns\",\"recent\",1799996400.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]",
+     "[\"turns\",\"recent\",1799996461.0]",
+     "[\"source\",\"latest\",\"T01\",[]]",
+     "[\"turns\",\"latest\",\"T01\"]",
+     "[\"lineage\",\"children\",\"T01\"]"
+    ]
+   },
+   "sf4_unknown_child_status_adds_nothing journal": {
+    "reference": [
+     "armed subagent_parent None None None @0.0"
+    ],
+    "rust": [
+     "armed subagent_parent None None None @0.0",
+     "acted subagent_parent tick tick None @0.0"
+    ]
+   }
+  },
+  "summary": "subagent_parent on a Codex MS was not measured on: the self-checked look reads the conversations and their subagents each minute but sends nothing where a stopped subagent was seen only once, or where the reading fails its check (kept as contradicted). v0.6.26 does not look at all (P8 answers DEFER)."
  }
 ]
