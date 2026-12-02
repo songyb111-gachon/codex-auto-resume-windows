@@ -14813,3 +14813,111 @@ privacy_scan.py on every file this seat added or wrote   clean
   refuses "1"), and car-platform's registry_override / toast_guard tests want both unset.
 * Not done here: the timeline showing `reason.channel_not_taken` (GUI); the pictures of the Advanced page's tried line
   (main session); car-measure's `m2b-try` id and #71's data (GF5's list); the three pre-existing reds named above.
+
+## Seat nu2: the per-engine local evidence store (branch `car-v0627-nu2`, from `car-v0627-gf2` `d3ac16ffb`, 2026-12-02)
+
+A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the owner's answers
+of 2026-12-02 (DECISIONS.md "The product's goal", "The seven narrowed capabilities" Q-A..Q-E, "The no-upkeep plan's
+questions"). Wired into NO capability: a store, the owner's rules as pure functions, a read API and the statement's
+`local` field. Re-diff: `python -X utf8 tests/rustdiff/rediff_nu2.py --reference v0.6.26`.
+
+### What is built
+
+* **`advanced/rust/crates/car-adv/src/engine/localproof.rs` (new; tests in `engine/localproof_tests.rs`)**:
+  `config/advanced/localproof.json`, format `car-local-proof/1`: `records[]` = per (route, engine) `verified`,
+  `contradicted`, `unknown`, `streak` (verified in a row since the last contradiction or unknown), `last`, `last_at`;
+  `pending[]` = attempts in flight, each `key` (sha-256("local-proof:" + the caller's token)[:32]), `route`, `engine`,
+  `at`. Content-free: no conversation id, no words, no path (a test plants a token and scans the file). Written whole by
+  car-machine's writer (`write_json_atomic`) after goaltry's folder checks; read at most 128 KiB.
+* **The closed route list `ROUTES`** (capability, the measurement that narrows it, its gate): `reset_credit.auto_spend`
+  (MR, Evidence k=1 - Q-C: the person's own first verified spend), `keep_going.full_count` (MK, Evidence k=K=3 -
+  NO-UPKEEP question 1's K, Q-A), and SelfChecked (wide at once on an unsettled engine; the records are shown, never
+  decide): `parallel_dispatch.workers` (MQ, Q-E: Workers at once, not the ramp), `prompt_queue.after_turn` (MT),
+  `subagent_parent.follow_up` (MS), `usage_analytics.per_day` (MTOK), `account_switch.button` (MALR),
+  `goal_continuation.goal_channel` (M2b, Q-B "and M2b"). A test holds: every route's capability is in
+  `registry::definitions()` and none in `waiting()` (never a hidden capability), its measurement is in its
+  `narrowed_by` (M2b: the beta's Goal try), and every registry part is a route.
+* **The C1 helper `standing(measurement, engine, table) -> Standing`** {Pass, FailHere, FailElsewhere, Unsettled}: the
+  table as `arming.verdict` reads it (`Standing::tag_verdict` is the tag's answer, a test holds it for every input), with
+  Q-B naming a FAIL made on another engine; a FAIL where the engine cannot be told is FailHere; the automatic check is
+  NOT read (the tag's narrowing never reads it - reading it would narrow usage_analytics where v0.6.26 does not).
+* **`decide(route, standing, engine, record, readable) -> Decision {wide, because}`** (pure): Pass -> wide `measured`
+  (the file not consulted); FailHere -> narrow `failed_here` (never overridden); FailElsewhere/Unsettled -> SelfChecked
+  wide `self_checked`; Evidence: no engine -> narrow `no_engine`; not readable -> narrow `unreadable`; the record of
+  THIS route on THIS engine with `streak >= k` -> wide `verified_here`, else narrow `not_yet`.
+* **`LocalProof`** (the one writer, the watcher's): read once per process; the attempts an earlier process left end
+  UNKNOWN at that first read (closing their routes) and the change is written at once; an attempt older than 24 h ends
+  UNKNOWN; `record_outcome(route, engine, outcome, now)` for what awaited nothing (a reading, a look);
+  `begin(token, route, engine, now)` BEFORE acting on an awaited attempt (false = take the narrow route: refused file,
+  a failed write, 32 in flight, the token in flight already, an engine that is no version line) and
+  `settle(token, outcome, now)`; `decide`, `record`, `proofs`, `in_flight`, `readable`. A file there but unreadable,
+  damaged or over the size is REFUSED (never overwritten, nothing held, every evidence route narrow until restart; only
+  a missing file is empty - GFR-3n); one failed write makes it unwritable until restart (the memory may be ahead of the
+  file). Caps: at most 8 engines (the one moved longest ago dropped WHOLE - which can only close routes); attempts are
+  never dropped by a cap (a 33rd `begin` is refused, GFR-3). `peek(file)` is the read-only view for readers that never
+  write (the Dashboard).
+* **The statement field**: `seam::Edges::local_proofs()` (default None: every world but the product's - nothing is read,
+  no statement changes; the examples' and tests' Edges are untouched); `SystemEdges` peeks at the real file.
+  `Arming::statement` inserts `local` after `check` only when `localproof::shows` (a route of the capability AND a
+  record of it on the engine in force, or an unreadable file) - the table is read only then. `local` =
+  `{"engine", "readable", "routes": [{"route", "measurement", "standing", "wide", "because", "needed", "verified",
+  "contradicted", "unknown", "streak", "last", "last_at"}]}`. No words or locales yet, no listing/Diagnostics row, no
+  C# page change, no wire golden change (no golden home has the file).
+
+### Tests and mutations
+
+`cargo test --locked -p car-adv --lib localproof`: 14 tests (routes, standing, decide over every input, K/close/reopen,
+round trip with no token, an earlier process's attempt closes the route, 24 h life, the in-flight cap, the engines'
+cap, 16 damaged forms refused and never overwritten, a failed write, engine text, the statement field, the real file
+in a scratch home). `cargo test --locked -p car-adv --test localproof_statement`: 4 tests over car-adv's real runtime
+and arming (every shipped capability's statement equal with no evidence, an empty file, another engine's record and no
+engine; `local` only on keep_going with the record, the rest of the statement the tag's; FAIL here narrow / FAIL
+elsewhere decided by the record; an unreadable file shown on every narrowed capability).
+Mutations (scratchpad `car-v0627-nu2-mutate.py`, each alone, both test targets): M1 `streak > k`, M2 a contradiction
+keeps the streak, M3 an unknown keeps it, M4 a FAIL elsewhere narrows (no Q-B), M5 a FAIL here overridden, M6 an
+unreadable file read as empty, M7 an earlier process's attempts not ended, M8 the in-flight cap doubled, M9 the field
+shown with no record, M10 an unreadable file does not close, M11 a self-checked route waits for evidence, M12 a failed
+write keeps the evidence trusted - 12 of 12 caught.
+
+### For the NT seats (design note)
+
+* **Where to call it**: outside every launch guard and every SQLite transaction (as `goaltries.json`, REVIEW-gf
+  GFR-N1) - after core lets the guard go, in the plug's own look or P14's `moved`. Build one `LocalProof::real(paths)`
+  per process (worlds.rs, beside `GoalTries::real`), shared by `Arc`; never in a measurement (O3: a probe keeps its
+  evidence in memory, as m2b-try does).
+* **Asking**: `let standing = localproof::standing(def.measurement, engine, &table)` with the table `Edges::table_for`
+  gives (build + data in force; O1's kept FAILs included), then `proof.decide(route, standing, engine, now).wide`
+  replaces `measured(...)`/`passed(...)` at the narrowing point. A PASS here and a FAIL here answer exactly v0.6.26's
+  without reading the file.
+* **Recording**: an outcome on the WIDE route that is awaited (a spend, a send) goes through `begin` (written before
+  acting; false -> take the narrow route) and `settle`, so a lost outcome closes the route at the next start; a reading
+  or look uses `record_outcome`. Verified = what the measurement would have seen (RC: count -1, window moved, ordinary
+  usage allowed; KG: every plan status a known word); Contradicted = it would have failed; Unknown = cannot be told;
+  Void = no result. Only `Gate::Evidence` routes are decided by the records; NT1's KG may read `plan_clean` as
+  `decide(...).wide` for the "no plan found" case and keep the per-conversation check of its own.
+* **Q-B at the other decision points**: `standing` is the one helper; M2b's `m2b_word` (goal.rs) still reads
+  `autocheck::settled` (a FAIL anywhere is Fail) - wiring Q-B into it is an NT seat's (an intended difference then).
+* **Surfaces**: words for `local` (statement texts, 22 locales), a listing/Diagnostics row and the C# line are NT0/NT4's;
+  the export may carry `peek`'s records.
+* **Intended differences**: nothing differs from v0.6.26 until a capability writes records (no home of any diff has the
+  file). The NT seat that first writes records adds the entries (statement `local`, the wider routes) under DECISIONS.md
+  "The seven narrowed capabilities".
+* **Merge note**: GF3 (`car-v0627-gf3`) also inserts a field after `check` in `Arming::statement` and adds Edges methods
+  at the end of the trait - both sides are kept at the merge.
+
+### Diffs and gates (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/REGISTRY/TOAST/IPC=1 and CAR_NO_POWER_ACTION=1)
+
+* `rediff_nu2.py --reference v0.6.26` (bundled 3.14.10, `-k diffs_adv -k ntended`): Ran 205 tests in 3627 s; rails 196
+  EQUAL, 7 INTENDED, 1 DIFFER; cases 1197124 EQUAL, 254 INTENDED, 0 DIFFER, 0 STALE. The one failure is
+  `diffs_advsurface.AdvSurfaceDiff`: its Rust run stops at scenario six's `power-tasks.json` (not written), because
+  CAR_NO_POWER_ACTION is set and O4 makes core offer no power action, so the power-tasks arm is refused - nothing of
+  this seat (no power code touched; the statement adds nothing with no evidence file). Not rerun without that guard
+  (the seat may not drop a guard); the main session's run with its own environment judges it. Both Rust targets of the
+  store pass.
+* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny: rc=0.
+* rust (nothing of it changed but this file): fmt, clippy, deny rc=0; test rc=101 for two car-platform guard tests
+  only (`registry_override`, `toast_guard`), which expect CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset at their
+  start and this seat's environment sets both to 1 (the registry test refused "1" as not an absolute folder before any
+  write). Not rerun without the guards, for the same reason.
+* check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
+  added or changed.
