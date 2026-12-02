@@ -19,7 +19,8 @@ What it proves is what v0.6.26's smoke proved for the Python archive, the Rust w
   check) and `doctor`; no answer of any command may say a part is "not ported" or "not wired";
 * the bridge answers `status` with the archive's version and edition; the MCP launcher, started as Codex starts it,
   answers the MCP handshake (initialize, tools/list) through the core and ends when its input closes;
-* the link program runs a core command windowless and ends with the core's code;
+* the link program runs a core command windowless and ends with the core's code (with the launch guard alone lifted
+  for it; under the guard it starts nothing and the guard records the core it would have started);
 * the watcher host starts the watcher of the scratch home (its single-instance mutex is that home's), puts no
   visible window on any screen while it runs (the scratch settings turn the icon, the cards and the toasts off), and
   ends with 0 when `codex-auto-resume.exe stop` asks it to; no console window opens during the link's or the host's run;
@@ -163,15 +164,29 @@ def environment(workspace, base_env) -> dict:
     return kept
 
 
-def environment_problems(env, workspace) -> list:
-    """Why `env` may not be handed to a program of the archive; empty when it may."""
+# The one guard a child may be started without, and only the link program (Integration 16): seat guardfix's
+# CAR_NO_REAL_LAUNCH refuses every start that outlives its caller's own start - the link handler's core among them - so
+# the link is run under it (refused and recorded, nothing started) and once more with it lifted alone (the archive's
+# own core, started by the link, answers `status` in the scratch home under every other guard).
+LIFTABLE = "CAR_NO_REAL_LAUNCH"
+LINK_PROGRAM = "codex-auto-resume-link.exe"
+
+
+def environment_problems(env, workspace, lifted=()) -> list:
+    """Why `env` may not be handed to a program of the archive; empty when it may. `lifted` names the guards this
+    child runs without (LIFTABLE alone; `Run.program` allows it to the link program alone)."""
     problems = []
     for name in REDIRECTED:
         value = env.get(name)
         if not value or not base._inside(value, workspace):
             problems.append("%s is not inside %s" % (name, workspace))
+    for name in lifted:
+        if name != LIFTABLE:
+            problems.append("%s may not be lifted" % name)
+        elif env.get(name):
+            problems.append("%s is lifted but set" % name)
     for name in SWITCHES:
-        if not env.get(name):
+        if name not in lifted and not env.get(name):
             problems.append("%s is not set" % name)
     if Path(env.get(CODEX_EXE) or "").exists():
         problems.append("%s names a file that exists" % CODEX_EXE)
@@ -335,8 +350,10 @@ class Run:
             self.failures.append("%s: %s" % (name, str(detail)[-900:]))
         return ok
 
-    def program(self, argv, env, *, stdin=b"", timeout=120):
-        problems = environment_problems(env, self.workspace)
+    def program(self, argv, env, *, stdin=b"", timeout=120, lifted=()):
+        if lifted and Path(argv[0]).name != LINK_PROGRAM:
+            raise RuntimeError("refused to start %s without %s: only the link program is" % (argv[0], ", ".join(lifted)))
+        problems = environment_problems(env, self.workspace, lifted)
         if problems:
             raise RuntimeError("refused to start %s: %s" % (argv[0], "; ".join(problems)))
         done = subprocess.run([str(a) for a in argv], env=env, input=stdin, capture_output=True, timeout=timeout,
@@ -491,7 +508,15 @@ def main(argv=None) -> int:
 
         link = home / "app" / "bin" / "codex-auto-resume-link.exe"
         screen = visible_windows()
-        code, _, both = run.program([link, "--home", home, "--quiet", "status"], env)
+        record = workspace / "launches.txt"
+        guarded = dict(env, **{LIFTABLE: str(record)})
+        code, _, both = run.program([link, "--home", home, "--quiet", "status"], guarded)
+        recorded = record.read_text(encoding="utf-8", errors="replace") if record.exists() else ""
+        check("the link program under the launch guard starts nothing and says the core it would start",
+              code != 0 and recorded.startswith("start\t") and "codex-auto-resume.exe" in recorded
+              and "status" in recorded, "code %s; recorded %r; %s" % (code, recorded, both))
+        lifted = {name: value for name, value in env.items() if name != LIFTABLE}
+        code, _, both = run.program([link, "--home", home, "--quiet", "status"], lifted, lifted=(LIFTABLE,))
         put_up = new_windows(screen, visible_windows(), set())
         check("the link program runs a core command windowless and ends with its code", code == 0, both)
         check("no console window opened during the link's run", not put_up, "; ".join(put_up))

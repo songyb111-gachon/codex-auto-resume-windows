@@ -26,6 +26,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -131,6 +132,34 @@ class EnvironmentTests(unittest.TestCase):
             with patch.object(rsmoke.subprocess, "run", side_effect=AssertionError("started")):
                 with self.assertRaises(RuntimeError):
                     run.program([sys.executable], dict(good, USERPROFILE=r"C:\Users\ExampleUser"))
+
+    def test_only_the_link_program_runs_without_the_launch_guard_and_without_it_alone(self):
+        """Integration 16: seat guardfix's CAR_NO_REAL_LAUNCH refuses the link handler's start of the core, so the
+        smoke runs the link under it (refused, recorded) and once with that one guard lifted - for the link alone."""
+        with tempfile.TemporaryDirectory() as workspace:
+            good = rsmoke.environment(workspace, self.BASE)
+            lifted = {k: v for k, v in good.items() if k != rsmoke.LIFTABLE}
+            self.assertEqual(rsmoke.environment_problems(lifted, workspace, (rsmoke.LIFTABLE,)), [])
+            self.assertTrue(rsmoke.environment_problems(lifted, workspace), "lifted without saying so")
+            self.assertTrue(rsmoke.environment_problems(good, workspace, (rsmoke.LIFTABLE,)), "lifted but set")
+            for name in rsmoke.SWITCHES:
+                if name != rsmoke.LIFTABLE:
+                    with self.subTest(name=name):
+                        bare = {k: v for k, v in good.items() if k != name}
+                        self.assertTrue(rsmoke.environment_problems(bare, workspace, (name,)), "only LIFTABLE")
+            run = rsmoke.Run(Path(workspace), "0.6.27-alpha")
+            with patch.object(rsmoke.subprocess, "run", side_effect=AssertionError("started")):
+                for program in (Path(workspace) / "codex-auto-resume.exe", Path(workspace) / "CodexAutoResume.exe"):
+                    with self.subTest(program=program.name), self.assertRaises(RuntimeError):
+                        run.program([program], lifted, lifted=(rsmoke.LIFTABLE,))
+            started = []
+
+            def recorded(argv, **_keywords):
+                started.append(argv)
+                return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+            with patch.object(rsmoke.subprocess, "run", side_effect=recorded):
+                run.program([Path(workspace) / rsmoke.LINK_PROGRAM, "status"], lifted, lifted=(rsmoke.LIFTABLE,))
+            self.assertEqual(len(started), 1)
 
 
 class CheckRuleTests(unittest.TestCase):
