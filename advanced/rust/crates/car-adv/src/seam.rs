@@ -274,6 +274,13 @@ pub trait Edges {
     fn goal_tries_refused(&self) -> bool {
         false
     }
+    /// v0.6.27 beta (seat nu2): what this PC has seen of the narrowed routes on each Codex engine
+    /// (`engine::localproof`), read and never written: `None` in a world that keeps no local evidence (v0.6.26's: every
+    /// world but the product's, so nothing is read and no statement changes), `Some(None)` where the file is there but
+    /// cannot be read or is damaged, `Some(Some(proofs))` otherwise (a missing file is the empty one).
+    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+        None
+    }
 }
 
 /// The ids of the capabilities whose state other modules follow (`control/hookplugin.CAPABILITY`, `engine/powertasks.CAPABILITY`,
