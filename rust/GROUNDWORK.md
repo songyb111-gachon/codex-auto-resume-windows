@@ -14459,3 +14459,133 @@ not measured on your version, and its card shows how the tries on this version w
 not be confirmed, and the last one. Diagnostics carry the same counts per version of Codex. Nothing about a try leaves
 your computer, and a try never counts as a measurement. Thanks to [@Kdevaulo](https://github.com/Kdevaulo) for
 [#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)."
+## Seat GF4: #70's diffs and ledger (branch `car-v0627-gf4`, from `car-v0627-gf2` `ce4934bef`, then GF2's `de361207b` merged, 2026-12-01)
+
+A BETA seat (merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF4. Re-diff:
+`python -X utf8 tests/rustdiff/rediff_goal.py --reference v0.6.26` (names the scope files changed since the tag, reruns the diffs,
+the goal corpus of `diffs_advturns_cont`, the intended-difference rails, car-adv's `goaltry_world` and `goaltry_claim`;
+`--ledger` also the goal files' proxy lines). Nothing of the product changed here: this seat is tests, harness and the proxy's
+forwarder.
+
+### What it compares
+
+v0.6.26 never tries: where M2b has no record for the Codex in force (or a PASS on another Codex) its P5 answers DEFER, core
+sends the ordinary continuation, there is no P23 (`Point("verify")` is a ValueError there) and no `goaltries.json`. So
+`tests/rustdiff/diffs_advturns_goaltry.py` runs the same steps on both sides (34 scenarios, 260 steps: `route_*` 15, `f1`..`f13`
+and the channel's refusals 15, the tries file 3, a restart in three processes over one home 1) and judges every step's answer,
+every call the fakes were asked and the journal through `intended.held`: EQUAL, INTENDED (an entry of intended.json names the case
+and both sides still answer what it says) or DIFFER; every other table of advanced.sqlite must be equal. The Rust side runs with
+advturns' new `try` seam (`examples/advturns/world.rs` `goal_world_in`: M2b as the route's word over the scenario's measurements,
+`try.held`, `try.engine`, `try.auto`, the tries' own file in the scenario's home; `["tries"]` reads it and `["tries_plant"]`
+plants a file or a folder, on both sides). Without a `try` seam the world is v0.6.26's, so every other advanced diff is untouched.
+Result after merging GF2 `de361207b`: `run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended
+-k AdvTurnsContDiff -k ChannelTakeBack`: 10 tests OK; cases through the rails 176 EQUAL, 153 INTENDED (152 of this seat's, 1 GF2's),
+0 DIFFER, 0 STALE. F15 (nothing planted - thread, goal, queue ids, words, interruption ids - in `goaltries.json` or the journal)
+is asserted in every scenario's judge.
+
+### The intended differences, for the owner
+
+Each is an entry of tests/rustdiff/intended.json; the sources are DECISIONS.md's "Goal continuation on unmeasured engines" and
+"Owner picks 2026-11-29" (the 150 s window, try every time, no P3 hold after a take-back).
+
+| entry | what a person notices, against v0.6.26 |
+|---|---|
+| GF4-route-try-on-unmeasured-engine (17 cases) | where M2b has no PASS on this Codex (none, a PASS on another, the automatic check's PASS - which never stands in) and the app holds the conversation, P5 names the Goal channel and the send writes its entry, sets the goal active and queues the continuation; v0.6.26 sends the ordinary continuation. A FAIL, the automatic check's GONE, a PASS here, not held, cannot tell, no engine, an unwritable file, off, never armed and no capability stay EQUAL (v0.6.26's answers, call for call) |
+| GF4-route-reads-the-goal-first (1) | on such a Codex the beta reads the conversation's goal before it finds nothing to try (goal not usage_limited); the answer is the same |
+| GF4-route-watched-would-try (2) | watched, the journal says `would_have` for the try and the goal is read; nothing is sent or written |
+| GF4-f1-taken-in-time (9) | taken in time: P23 stays DEFER inside the window, a turn on the same goal counts `worked`; P3 holds while the entry is `sent`, as v0.6.26 holds for the goal; the next interruption tries again |
+| GF4-f2-never-taken (10) | not taken: DEFER at 60 s and 149.9 s, NOT_CONFIRMED at 150 s (v0.6.26 has no P23), `did_not` after the release; the interruption is not tried again; no P3 hold for it (the owner's Q3: v0.6.26 holds) |
+| GF4-f2c-tried-every-time (12) | three untaken tries on one engine: three tries, three take-backs, `did_not` 3; nothing recorded stops the next (the owner's "every time") |
+| GF4-f3-taken-no-turn (6) | taken with no turn: `unknown` 1, never sent again |
+| GF4-f4-goal-ended-while-queued (21) | the goal ended (complete, paused, cleared) while queued: taken back at once, nothing counted; ended after the turn started: `did_not` |
+| GF4-f5-goal-replaced (6) | another goal while queued: taken back (`goal_changed`); only digests are kept |
+| GF4-f6-f7-take-back-unconfirmed (13) | a take-back core could not confirm: `unknown`; deleted but it ran anyway: `worked`; nothing is sent twice |
+| GF4-f11-core-reason-void (7) | cancelled / superseded: the entry ends, nothing counted |
+| GF4-f9-engine-changed (6) | the Codex changed: taken back, counted for neither |
+| GF4-f13-clock-moved-back (6) | a clock moved back is "not taken": taken back |
+| GF4-f8-restart (9) | a restart after the add and again after the take-back: the file drives P23 and P14; one try, the fallback not tried again |
+| GF4-f10-the-tries-file (16) | an unwritable file: the send is `not_started` before anything is asked of Codex, then P5 defers until the watcher restarts; a damaged or wrong-shaped file reads as empty and is replaced whole |
+| GF4-send-not-started (11) | the channel's own refusals: a refused set drops the entry; a goal not active after the set is `unknown` and P23 judges the entry |
+| GF2-release-clears-client-id | GF2's (merged): the fallback after a take-back ends recovered, as "GF2's F2 question" decided; it is core's release, not reachable at the plug, so this file's scenarios stop at P14's release |
+
+Not driven at the plug, and where each is held: F11's core reasons themselves and F12's `for_open`/`to_session` rows (core's: GF1's
+car-scheduler `tests/channel.rs`), F14 (arming's `settle`, the arming suite), F16 (the standard edition: NULL is never asked
+P23 - `diffs_engine*`, `diffs_engine_plug` and the proxy stay the tag's, and GF2's `f16_...`), the real watch and store (GF2's
+`goaltry_world.rs`, F1-F16).
+
+### The try after a recovery claim (`advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 3 tests)
+
+fix72's finding (#72): the claim ledger leaves advanced.sqlite ATTACHed to core's connection, so every `BEGIN IMMEDIATE` core takes
+afterwards reserves it, and a write on the advanced state's OWN connection inside such a transaction waits out its 10 s. In a
+scratch home with car-store's real store and the real `AdvancedPlug`: after a real claim (`reserve_record` through the plug's
+ledger) the whole try - P5, the send (also inside `submission_guard`), P23 at 60 s, 149.9 s and 150 s, P14's take-back and release,
+P5 again - answers, writes `goaltries.json` and journals exactly as without the claim, every step under 5 s; and a control shows
+the claim did attach (a state write inside the guard waits and fails). fix72's car-store change (the errand guard letting go of
+attached files) is NOT needed: the try writes no advanced.sqlite inside a launch guard and car-engine runs the channel after the
+guard is let go; so car-v0627-fix72 was not merged here.
+
+### The ledger lines (`tests/rustdiff/advproxy/ledger.py`)
+
+* `INTENDED`: `test_advanced_goal.py` `LoadedTests.test_without_m2b_the_standard_queue_route_stands_and_the_goal_is_left_alone`
+  (line 393), subTests `{}` and `PASS on codex-cli 0.1.0`, is the beta's GF4-route-try-on-unmeasured-engine (the FAIL subTest stays
+  narrowed); printed after the file's own reason. The proxy's world (advserve) gives goal_continuation none of the try's seams, so
+  through the proxy the file's status is unchanged (it waits for S7.2e1's forwarders, as before).
+* `test_advanced_goal_verified_resets.py` is GREEN: after GF2's `de361207b` (the advproxy channel-send guard) 4 of 5 were equal; the
+  fifth, `UnverifiedTests.test_the_goal_answers_a_verified_reset_only_once_the_reset_core_recorded_has_passed`, calls
+  goal_continuation's own `gate`, which advproxy did not forward. Now `RustCode.METHODS["goal_continuation"] = ("gate",)` (worlds.py
+  `_gate`: the word as the reference's `Alternative`, or `DEFER`) and advserve's `code_call` answers `gate(name, record, facts)` from
+  the Code hook. `ledger.py --run`: 5 of 5 GREEN (its RUN_WAITS line gone). `test_advanced_p16_where.py` runs 4 of 4 GREEN (added to
+  GREEN too); `test_advanced_goal_set_race.py` stays GREEN; `test_advanced_channel_consent.py` stays NOT GREEN (it reaches no
+  advserve call: the test makes engine.goal's route and engine.markerfree's channel itself).
+
+### Mutations (scratch `car-v0627-gf4-mutate.py`: each alone in a tracked file, the family's scenarios run, restored; `git status` clean)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P5 tries on a FAIL engine (`sender`'s word test) | route_fail_here_defers, route_fail_on_another_codex_defers, route_automatic_check_gone_defers: DIFFER |
+| 2 | the window never fires (`decide`) | f2_never_taken_taken_back_at_150_s: DIFFER (Rust drifted from the entry) |
+| 3 | `moved` records `turn_started` as did_not | f1_taken_in_time_worked: DIFFER |
+| 4 | the owner's Q3 hold skip removed | f2_never_taken_taken_back_at_150_s: the entry's case is now EQUAL on both sides, a failure |
+| 5 | FELL_BACK not consulted at P5 | f2_never_taken_taken_back_at_150_s: DIFFER (a channel where v0.6.26 answers BACKEND) |
+| 6 | the raw goal id kept in the file | f5_goal_replaced_while_queued: the privacy assertion and DIFFER |
+| 7 | the try's seams left on in the plain world | route_plain_world_tries_nothing: an EQUAL case DIFFERs |
+| 8 | an entry removed from intended.json | f3_taken_with_no_turn_unknown: DIFFER (no entry names the case) |
+| 9 | advserve's `gate` answers DEFER | `ledger.py --run test_advanced_goal_verified_resets.py`: NOT GREEN, the gate test differs |
+| 10 | the forwarder's word made DEFER | the same: NOT GREEN |
+
+(1-8 ran on the debug advturns; they were started without `wait_quiet.sh`, which only runs the command.)
+
+### Gates
+
+```
+## advanced/rust  fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0;
+                  test --locked --no-fail-fast rc=0 (car-adv: lib 63, goaltry_claim 3, goaltry_world 20, review7_attach 2, advserve 14, ...)
+## rust           fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=0 (GF2's car-store change is in this tree)
+check_groundwork.py   OK
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced ones built
+                      twice the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended -k AdvTurnsContDiff -k ChannelTakeBack
+                      10 tests OK; 176 EQUAL, 153 INTENDED, 0 DIFFER, 0 STALE
+ledger.py --run test_advanced_goal_verified_resets.py test_advanced_p16_where.py test_advanced_goal_set_race.py   3 of 3 GREEN
+privacy_scan.py on every file the seat added or touched   clean
+```
+The first run of the advanced tests had one red test of this seat's own (the claim test's control opened its state inside the guard,
+so what failed was the opening); fixed in 440f957aa, 3 of 3 since.
+
+Not run: the Python lanes (no Python file of the product changed; only the rustdiff harness), the GUI set (no gui/*.cs), the
+pictures (rule 4), `ledger.py --run` of the whole table.
+
+### For GF5 (the probe)
+
+* The try's seams in a scenario: `seams.try = {held, engine, auto}` (world.rs `goal_world_in`); a probe that wants the plug's
+  answers on a fake Codex can copy `GoalTryCase.judge` and `lifecycle_corpus` (steps `sender`, `send`, `verify`, `moved`, `tries`).
+* `goaltries.json` left by a probe never counts as an M2b record (O3); `["tries"]` shows what a run left.
+
+### For the integration
+
+* New: `tests/rustdiff/diffs_advturns_goaltry.py`, `rediff_goal.py`, `advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 16
+  entries in `intended.json` (GF1's and GF2's kept; the merge of car-v0627-gf2 had one conflict in that file, both sides' entries kept).
+  Touched: `examples/advturns/world.rs` and `main.rs` (additive seams and ops), `tests/rustdiff/advturnsworld.py` (two ops),
+  `advproxy/ledger.py` (INTENDED, two GREEN lines, one RUN_WAITS line gone), `advproxy/worlds.py` (the `gate` forwarder), advserve
+  `main.rs` (`code_call` "gate"). If Integration 15's part 2 also moved test_advanced_goal_verified_resets in GREEN/RUN_WAITS, keep one
+  line.
