@@ -216,6 +216,9 @@ class _HarnessGuard:
     def __init__(self, engine):
         self._engine, self._used, self._held = engine, False, False
 
+    # plughands._Once, the shape a Python errand is handed: entered once, and False - no guard, no transaction - when
+    # entered again. car-engine's guards are a closure that enters and leaves one guard per call, so one asked for and
+    # entered twice is one call (seat covcases); how many an errand asks for is car-engine's count.
     def __enter__(self):
         if self._used:
             return False
@@ -635,6 +638,9 @@ class Engine(metaclass=_ReferenceNames):
             return {"value": plain(answer)}
         number = len(self._plug_objects) + 1
         self._plug_objects[number] = answer
+        # A method is had only where it can be called, as domain/plug.py's Guarded takes one (`callable(run)`,
+        # `callable(send)`, `callable(pools)`, `callable(start)`, `callable(resume)`): an object whose `resume` is 2 is
+        # no route there, so it is none here (seat covcases); `takes_words` and `told` are looked up as they are.
         return {"object": number, "has": [name for name in ("run", "send", "pools", "resume", "takes_words", "start",
                                                         "told") if self._has(answer, name)]}
 
