@@ -9,6 +9,7 @@ pub mod bridge;
 pub mod classify;
 pub mod cli;
 pub mod codex;
+pub mod covhost;
 pub mod defaults;
 pub mod engine;
 pub mod judge;

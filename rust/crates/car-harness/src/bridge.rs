@@ -437,7 +437,14 @@ pub fn run(home: &Path, request: &Map) -> Value {
     };
     let acts = Arc::clone(&host.acts);
     let host = real_checks(&world, host, home);
-    let control = car_control::Control::new(paths, host, Arc::new(Guarded::null()));
+    // Seat covhost: the world's `surface_plug` stands in for the edition's plug (P10 answers of the world's own).
+    let plug = match world.get("surface_plug") {
+        Some(Value::Object(spec)) => {
+            Guarded::new(Box::new(crate::covhost::SurfacePlug(spec.clone())))
+        }
+        _ => Guarded::null(),
+    };
+    let control = car_control::Control::new(paths, host, Arc::new(plug));
     let input = match request.get("input") {
         Some(Value::Str(text)) => unhex(text.as_str().unwrap_or_default()),
         _ => Vec::new(),
