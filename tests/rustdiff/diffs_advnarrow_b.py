@@ -27,6 +27,20 @@ from rustdiff.advturns import KEY, OTHER_KEY, arm, record, scenario
 from rustdiff.diffs_advturns_goaltry import GoalTryCase
 
 SOURCE = "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+# A collecting run (the seat's, once, to read both answers before writing the entries): every case that differs is
+# appended to this file as a JSON line instead of judged. Never set in a judging run.
+COLLECT = os.environ.get("CAR_NTB_COLLECT")
+
+
+def judge(test, case: str, reference, rust) -> None:
+    """One case through `intended.held`, or into the collecting run's file."""
+    if COLLECT:
+        if json.dumps(reference, sort_keys=True) != json.dumps(rust, sort_keys=True):
+            with open(COLLECT, "a", encoding="utf-8") as kept:
+                kept.write(json.dumps({"test": intended.test_name(test), "case": case, "reference": reference,
+                                       "rust": rust}, ensure_ascii=False) + chr(10))
+        return
+    intended.held(test, case, reference, rust)
 
 # ------------------------------------------------------------------------------------------------ reset_credit (RC)
 
@@ -155,9 +169,8 @@ class NarrowCreditDiff(unittest.TestCase):
                 got, got_state = self.run_side("rust", home, profile, request, ops, replies, planted)
                 self.assertEqual(len(want), len(got), label)
                 for index, (one, other) in enumerate(zip(want, got)):
-                    intended.held(self, "%s #%d %s" % (label, index, json.dumps(ops[index], sort_keys=True)[:60]),
-                                  one, other)
-                intended.held(self, "%s state" % label, want_state, got_state)
+                    judge(self, "%s #%d %s" % (label, index, json.dumps(ops[index], sort_keys=True)[:60]), one, other)
+                judge(self, "%s state" % label, want_state, got_state)
                 self.assertEqual(records_of(home), kept, "%s: the evidence Rust kept" % label)
                 text = (home / "config" / "advanced" / "localproof.json")
                 text = text.read_text(encoding="utf-8") if text.is_file() else ""
@@ -198,6 +211,9 @@ def parallel_corpus() -> list:
 
 class NarrowParallelDiff(GoalTryCase, unittest.TestCase):
     """parallel_dispatch's P12 on a Codex MQ did not pass on, against the tag's."""
+
+    def verdict(self, case: str, reference, rust) -> None:
+        judge(self, case, reference, rust)
 
     def test_parallel(self):
         self.judge_all(parallel_corpus())
@@ -282,7 +298,7 @@ class NarrowAccountDiff(unittest.TestCase):
         self.assertEqual([label for label, _, _ in want], [label for label, _, _ in got], "the same lines, in order")
         self.assertEqual(want[-1][0] if want else None, "END", "the scenarios ran to their end")
         for (label, _, reference), (_, _, rust_said) in zip(want, got):
-            intended.held(self, label, reference, rust_said)
+            judge(self, label, reference, rust_said)
 
 
 if __name__ == "__main__":
