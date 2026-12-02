@@ -2671,3 +2671,7 @@ pub struct KeepRequest {
 #[cfg(test)]
 #[path = "arming_nu9_tests.rs"]
 mod nu9_tests;
+
+#[cfg(test)]
+#[path = "arming_nur_tests.rs"]
+mod nur_tests;
