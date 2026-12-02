@@ -27,6 +27,12 @@ PRELUDE_RUST = r'''
 import importlib.util, os, sys
 os.environ["CODEX_AR_CORE"] = "rust"
 os.environ["CODEX_AR_ADVSERVE_EXE"] = sys.argv[2]
+# audit0's O4 (an intended difference, diffs_audit0 O4Diff): while CAR_NO_POWER_ACTION is set the Rust core offers no
+# power action, so power_after_tasks could arm nothing here and part 6 would stop. The variable only keeps a process
+# from ACTING, and nothing acts in this scenario: the bridge and car-control never act, and no watcher runs (the one
+# caller of car-platform's act is car-watcher's after-work countdown). The reference lane keeps it; v0.6.26 offers
+# the actions whatever it says. (seat beta1)
+os.environ.pop("CAR_NO_POWER_ACTION", None)
 spec = importlib.util.spec_from_file_location("rustdiff_shim", sys.argv[1])
 shim = importlib.util.module_from_spec(spec)
 sys.modules["rustdiff_shim"] = shim

@@ -31,7 +31,14 @@ TIMING = {"m2b_queue": "_M2B_QUEUE_SECONDS", "m2b_poll": "_M2B_POLL_SECONDS", "m
 
 
 def _module():
-    return sys.modules[MODULE]
+    """The reference's measure module as the proxy installed it. A caller that never imported it (the surfaces'
+    `measure` command, which the reference imports inside its function) imports it here, as the reference would on
+    that call (seat beta1: advsurface's part 1 raised KeyError)."""
+    found = sys.modules.get(MODULE)
+    if found is None:
+        import importlib
+        found = importlib.import_module(MODULE)
+    return found
 
 
 def _reference_run():
