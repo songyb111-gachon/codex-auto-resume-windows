@@ -1369,6 +1369,8 @@ class FixedModulesTests(unittest.TestCase):
         "test_community_advanced_records": "reads its own copies of the fixture report",
         "test_workflow_privilege": "reads the workflows, not the data",
         "test_rule_copies": "reads the receiver's source for its version rule, not the data",
+        # Amended for the Rust port (tests/tag_amendments.json, class S): the shim's own test, not the tag's.
+        "test_rust_proxy_harness": "points reported.BUNDLED at counts files it writes itself (the Rust core's overlay)",
     }
     # The files, the reader that writes them, and the one module that reads the counts in the product.
     NAMES = ("reported.json", "evidence/community", "reader.COMMUNITY", "community_report",
