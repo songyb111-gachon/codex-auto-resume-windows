@@ -17,13 +17,13 @@ use car_config::Paths;
 use car_machine::json::{Map, Value};
 use car_policy::plug::{Alternative, Errand, Guards, HookFailed, View};
 
+use super::localproof::{Because, Outcome, Route, Standing};
+use super::narrowed::Narrowing;
 use super::resetwatch::{self, Failed, Family, Resets, Row, Watch, num};
 use super::usage::{Bound, field, is_word};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::credits;
 use crate::codex::session::{Channel, SessionError};
-use super::localproof::{Because, Outcome, Route, Standing};
-use super::narrowed::Narrowing;
 
 pub const CAPABILITY: &str = "reset_credit";
 /// One spend for each filling of a window, two in a day, seven in a week.
@@ -906,7 +906,8 @@ fn spend_seen(seen: &Seen, after: Option<&Value>, family: &Family) -> Outcome {
     };
     let under = num(field(&window, "used_percent")).is_ok_and(|used| used < 100.0);
     let reset_at = field(&window, "reset_at");
-    let moved = !matches!(reset_at, Value::Null) && !car_machine::pyval::eq(reset_at, &seen.reset_at);
+    let moved =
+        !matches!(reset_at, Value::Null) && !car_machine::pyval::eq(reset_at, &seen.reset_at);
     if under || moved {
         Outcome::Verified
     } else {

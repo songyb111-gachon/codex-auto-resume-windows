@@ -103,7 +103,11 @@ fn choose(state: &AdvancedState, workers: i64) {
 }
 
 /// P12's answer for two due records, the binding's MQ verdict `verdict` and the narrowing `narrowed`.
-fn partition(state: &Arc<AdvancedState>, verdict: Option<&str>, narrowed: Option<Narrowing>) -> Value {
+fn partition(
+    state: &Arc<AdvancedState>,
+    verdict: Option<&str>,
+    narrowed: Option<Narrowing>,
+) -> Value {
     let held = Arc::clone(state);
     let word = verdict.map(str::to_owned);
     let binding = Binding::scope(

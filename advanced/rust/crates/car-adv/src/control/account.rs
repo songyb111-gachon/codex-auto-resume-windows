@@ -350,11 +350,17 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         let shown = if tried && outcome == restarts::RESTARTED {
             let before = held().shown.get(&job_home).cloned();
             let after = shown_of(&(job_world.account_read)(&paths));
-            before.filter(car_machine::pyval::truthy).map(|before| before != after)
+            before
+                .filter(car_machine::pyval::truthy)
+                .map(|before| before != after)
         } else {
             None
         };
-        let ended = if shown == Some(true) { NOT_FOLLOWED } else { outcome };
+        let ended = if shown == Some(true) {
+            NOT_FOLLOWED
+        } else {
+            outcome
+        };
         held().restarts.insert(job_home, ended.into());
         if let Some(code) = ended_counted(how) {
             count(&me, code);

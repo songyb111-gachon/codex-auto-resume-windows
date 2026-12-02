@@ -267,7 +267,12 @@ fn look(code: &ResetCredit, shared: &Arc<world::Shared>) -> Value {
 
 /// The person's Use now on a full window: one look spends (as v0.6.26) - the replies: the look's reading, the spend's
 /// detailed reading, the consume's answer, then (`after`) the reading the narrowing asks right after a `reset`.
-fn use_now(home: &Home, narrowed: Option<Narrowing>, answer: &str, after: &str) -> Arc<world::Shared> {
+fn use_now(
+    home: &Home,
+    narrowed: Option<Narrowing>,
+    answer: &str,
+    after: &str,
+) -> Arc<world::Shared> {
     home.rule(0, false);
     let shared = world(&[
         reply(100, RESET5, 2, false),
@@ -322,16 +327,29 @@ fn record(home: &Home) -> Option<(i64, i64, i64, i64)> {
 fn rf1_a_persons_spend_that_worked_is_kept_as_evidence() {
     let home = home("rf1");
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
-    let shared = use_now(&home, Some(narrowed), RESET, &reply(5, RESET5 + 18_000, 1, true));
+    let shared = use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
     assert_eq!(home.spends().len(), 1, "the spend itself is v0.6.26's");
     assert_eq!(record(&home), Some((1, 0, 0, 1)));
     // The one reading after the reset is the only call added: the look's, the detailed one, the consume, then it.
     let log = shared.take_log();
     let calls = car_machine::json::to_string(&log, &car_machine::json::Options::new()).unwrap();
-    assert_eq!(calls.matches("account/rateLimits/read").count(), 3, "{calls}");
+    assert_eq!(
+        calls.matches("account/rateLimits/read").count(),
+        3,
+        "{calls}"
+    );
     // Content-free: no key, no account, no credit id.
     let kept = std::fs::read_to_string(home.file()).unwrap();
-    for planted in ["acct_ExampleUser", "rc_ExampleUser", "00000000-0000-4000-8000"] {
+    for planted in [
+        "acct_ExampleUser",
+        "rc_ExampleUser",
+        "00000000-0000-4000-8000",
+    ] {
         assert!(!kept.contains(planted), "{planted} in {kept}");
     }
 }
@@ -348,7 +366,11 @@ fn rf2_a_spend_whose_reading_does_not_show_it_is_a_contradiction() {
         use_now(&home, Some(narrowed), RESET, &after);
         assert_eq!(record(&home), Some((0, 1, 0, 0)), "{label}");
         let next = home.carried(&format!("rf2b-{}", label.replace(' ', "-")));
-        due_rule(&next, Some(narrowing(&next, Some(ENGINE), Table::new())), false);
+        due_rule(
+            &next,
+            Some(narrowing(&next, Some(ENGINE), Table::new())),
+            false,
+        );
         assert!(next.spends().is_empty(), "{label}: the due rule asks first");
         assert!(next.reasons().contains(&"ask_first".to_owned()), "{label}");
     }
@@ -358,15 +380,24 @@ fn rf2_a_spend_whose_reading_does_not_show_it_is_a_contradiction() {
 fn a_reading_that_cannot_tell_is_unknown() {
     let home = home("unread");
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
-    use_now(&home, Some(narrowed), RESET, r#"{"raise": "adapter", "code": "protocol_timeout"}"#);
+    use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        r#"{"raise": "adapter", "code": "protocol_timeout"}"#,
+    );
     assert_eq!(record(&home), Some((0, 0, 1, 0)));
 }
 
 #[test]
 fn rc_after_one_verified_spend_a_due_rule_spends_on_its_own() {
     let home = home("rc");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, ENGINE, Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
     due_rule(&home, Some(narrowed), false);
     let spends = home.spends();
@@ -380,8 +411,12 @@ fn rc_after_one_verified_spend_a_due_rule_spends_on_its_own() {
 #[test]
 fn v0626_without_the_narrowing_every_such_rule_asks_first() {
     let home = home("tag");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, ENGINE, Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     due_rule(&home, None, false);
     assert!(home.spends().is_empty());
     assert!(home.reasons().contains(&"ask_first".to_owned()));
@@ -390,8 +425,12 @@ fn v0626_without_the_narrowing_every_such_rule_asks_first() {
 #[test]
 fn ask_me_first_still_asks_on_a_proven_engine() {
     let home = home("askfirst");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, ENGINE, Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
     due_rule(&home, Some(narrowed), true);
     assert!(home.spends().is_empty());
@@ -401,14 +440,23 @@ fn ask_me_first_still_asks_on_a_proven_engine() {
 #[test]
 fn rf7_another_engines_evidence_opens_nothing() {
     let home = home("rf7");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, "0.169.0", Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        "0.169.0",
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
     due_rule(&home, Some(narrowed), false);
     assert!(home.spends().is_empty());
     let blind = home.carried("rf7b");
     let none = narrowing(&blind, None, Table::new());
-    use_now(&blind, Some(none), RESET, &reply(5, RESET5 + 18_000, 1, true));
+    use_now(
+        &blind,
+        Some(none),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
     assert_eq!(blind.spends().len(), 1, "the person's spend goes");
     assert_eq!(record(&blind), None, "no engine: nothing kept");
 }
@@ -418,11 +466,24 @@ fn rf9_mr_failed_here_never_learns_and_never_spends_on_its_own() {
     let home = home("rf9");
     let failed = table(&[(Measurement::Mr, Verdict::Fail, ENGINE)]);
     home.verdict("mr", "fail");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, ENGINE, Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     let narrowed = narrowing(&home, Some(ENGINE), failed.clone());
-    use_now(&home, Some(narrowed), RESET, &reply(5, RESET5 + 18_000, 1, true));
-    assert_eq!(record(&home), Some((1, 0, 0, 1)), "the person's spend is not read back");
+    use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
+    assert_eq!(
+        record(&home),
+        Some((1, 0, 0, 1)),
+        "the person's spend is not read back"
+    );
     let next = home.carried("rf9b");
     due_rule(&next, Some(narrowing(&next, Some(ENGINE), failed)), false);
     assert!(next.spends().is_empty(), "the due rule asks first");
@@ -434,10 +495,19 @@ fn qb_a_fail_on_another_codex_is_unsettled() {
     home.verdict("mr", "fail");
     let elsewhere = table(&[(Measurement::Mr, Verdict::Fail, "0.160.0")]);
     let narrowed = narrowing(&home, Some(ENGINE), elsewhere.clone());
-    use_now(&home, Some(narrowed), RESET, &reply(5, RESET5 + 18_000, 1, true));
+    use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
     assert_eq!(record(&home), Some((1, 0, 0, 1)));
     let next = home.carried("qbb");
-    due_rule(&next, Some(narrowing(&next, Some(ENGINE), elsewhere)), false);
+    due_rule(
+        &next,
+        Some(narrowing(&next, Some(ENGINE), elsewhere)),
+        false,
+    );
     assert_eq!(next.spends().len(), 1, "spent on its own");
     assert_eq!(record(&next), Some((2, 0, 0, 2)));
 }
@@ -448,7 +518,12 @@ fn rf10_mr_passed_here_never_reads_or_writes_the_evidence() {
     home.verdict("mr", "pass");
     let passed = table(&[(Measurement::Mr, Verdict::Pass, ENGINE)]);
     let narrowed = narrowing(&home, Some(ENGINE), passed.clone());
-    use_now(&home, Some(narrowed), RESET, &reply(5, RESET5 + 18_000, 1, true));
+    use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
     let next = home.carried("rf10b");
     due_rule(&next, Some(narrowing(&next, Some(ENGINE), passed)), false);
     assert_eq!((home.spends().len(), next.spends().len()), (1, 1));
@@ -462,11 +537,20 @@ fn rf8_a_damaged_file_is_refused_kept_and_asks_first() {
     std::fs::create_dir_all(&home.paths.advanced_dir).unwrap();
     std::fs::write(home.file(), b"{not json").unwrap();
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
-    use_now(&home, Some(narrowed), RESET, &reply(5, RESET5 + 18_000, 1, true));
+    use_now(
+        &home,
+        Some(narrowed),
+        RESET,
+        &reply(5, RESET5 + 18_000, 1, true),
+    );
     assert_eq!(home.spends().len(), 1, "the person's spend still goes");
     assert_eq!(std::fs::read(home.file()).unwrap(), b"{not json");
     let next = home.carried("rf8b");
-    due_rule(&next, Some(narrowing(&next, Some(ENGINE), Table::new())), false);
+    due_rule(
+        &next,
+        Some(narrowing(&next, Some(ENGINE), Table::new())),
+        false,
+    );
     assert!(next.spends().is_empty(), "the due rule asks first");
     assert_eq!(std::fs::read(next.file()).unwrap(), b"{not json");
 }
@@ -474,8 +558,12 @@ fn rf8_a_damaged_file_is_refused_kept_and_asks_first() {
 #[test]
 fn rf4_an_unknown_outcome_closes_the_route_when_it_is_settled() {
     let home = home("rf4");
-    home.proof()
-        .record_outcome(Route::ResetCreditAutoSpend, ENGINE, Outcome::Verified, NOW - 60.0);
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Verified,
+        NOW - 60.0,
+    );
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
     home.rule(1, false);
     let shared = world(&[
@@ -491,7 +579,11 @@ fn rf4_an_unknown_outcome_closes_the_route_when_it_is_settled() {
         look(&code, &shared);
     }
     assert_eq!(home.spends().len(), 1);
-    assert_eq!(narrowed.proof.in_flight(NOW + 902.0), 1, "begun before the consume");
+    assert_eq!(
+        narrowed.proof.in_flight(NOW + 902.0),
+        1,
+        "begun before the consume"
+    );
     // Ten minutes on, MR not passed: the spend ends unknown (and the capability trips), and so does the attempt.
     home.at(901.0 + 601.0);
     let tripped = look(&code, &shared);

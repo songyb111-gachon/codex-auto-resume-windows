@@ -207,7 +207,6 @@ fn world(engine: Option<&str>, seen: Option<Option<Proofs>>, measured: &Table) -
     })
 }
 
-
 fn definition(shared: &Shared) -> CapabilityDef {
     shared.enter(|runtime| runtime.registry.get(ID).expect("shipped").clone())
 }
@@ -253,7 +252,12 @@ fn card(shared: &Shared) -> Value {
 }
 
 /// The card of an armed account_switch in a world: the engine, the evidence (None: v0.6.26's world) and the table.
-fn armed_card(case: &str, engine: Option<&str>, seen: Option<Option<Proofs>>, measured: Table) -> Value {
+fn armed_card(
+    case: &str,
+    engine: Option<&str>,
+    seen: Option<Option<Proofs>>,
+    measured: Table,
+) -> Value {
     // A card reads the account through the process's one world: the tests that read take turns.
     let _serial = lock(&SERIAL);
     let shared = runtime(&home(case), &world(engine, seen, &measured), measured);
@@ -317,9 +321,17 @@ fn a_pass_here_is_v0626s_button_with_no_mark() {
 #[test]
 fn off_is_refused_as_before() {
     let _serial = lock(&SERIAL);
-    let shared = runtime(&home("off"), &world(Some(ENGINE), kept(), &Table::new()), Table::new());
+    let shared = runtime(
+        &home("off"),
+        &world(Some(ENGINE), kept(), &Table::new()),
+        Table::new(),
+    );
     let found = card(&shared);
-    assert_eq!(get(&found, "refusal"), Some(&Value::from("not_on")), "{found:?}");
+    assert_eq!(
+        get(&found, "refusal"),
+        Some(&Value::from("not_on")),
+        "{found:?}"
+    );
     let switched = shared.enter(|runtime| account::switch(runtime).expect("switch"));
     assert_eq!(get(&switched, "refusal"), Some(&Value::from("not_on")));
 }
@@ -360,7 +372,11 @@ fn scripted() {
 
 static SERIAL: Mutex<()> = Mutex::new(());
 
-fn wait(shared: &Shared, busy: &str, which: fn(&car_adv::runtime::Runtime) -> Option<String>) -> String {
+fn wait(
+    shared: &Shared,
+    busy: &str,
+    which: fn(&car_adv::runtime::Runtime) -> Option<String>,
+) -> String {
     for _ in 0..500 {
         let now = shared.enter(which);
         if now.as_deref() != Some(busy) {
@@ -376,15 +392,27 @@ fn switch_and_restart(case: &str, measured: Table, reads: Vec<Value>) -> (String
     let _serial = lock(&SERIAL);
     scripted();
     *lock(&READS) = reads;
-    let shared = runtime(&home(case), &world(Some(ENGINE), kept(), &measured), measured);
+    let shared = runtime(
+        &home(case),
+        &world(Some(ENGINE), kept(), &measured),
+        measured,
+    );
     arm(&shared, Some(ENGINE));
     let switched = shared.enter(|runtime| account::switch(runtime).expect("switch"));
-    assert_eq!(get(&switched, "switch"), Some(&Value::from("waiting")), "{switched:?}");
+    assert_eq!(
+        get(&switched, "switch"),
+        Some(&Value::from("waiting")),
+        "{switched:?}"
+    );
     let signed = wait(&shared, account::WAITING, account::switching);
     let mut now = Map::new();
     now.insert(Str::from("now"), Value::Bool(true));
     let asked = shared.enter(|runtime| account::restart(runtime, &now).expect("restart"));
-    assert_eq!(get(&asked, "restart"), Some(&Value::from("restarting")), "{asked:?}");
+    assert_eq!(
+        get(&asked, "restart"),
+        Some(&Value::from("restarting")),
+        "{asked:?}"
+    );
     let restarted = wait(&shared, account::RESTARTING, account::restarting);
     (signed, restarted, card(&shared))
 }
@@ -396,7 +424,10 @@ fn af1_af4_the_restart_is_read_back() {
         Table::new(),
         vec![account("new@example.com"), account("new@example.com")],
     );
-    assert_eq!((signed.as_str(), restarted.as_str()), ("signed_in", "restarted"));
+    assert_eq!(
+        (signed.as_str(), restarted.as_str()),
+        ("signed_in", "restarted")
+    );
     assert_eq!(get(&found, "restart"), Some(&Value::from("restarted")));
     let (_, restarted, found) = switch_and_restart(
         "notfollowed",
@@ -405,7 +436,11 @@ fn af1_af4_the_restart_is_read_back() {
     );
     assert_eq!(restarted, account::NOT_FOLLOWED);
     assert_eq!(get(&found, "restart"), Some(&Value::from("not_followed")));
-    assert_eq!(get(&found, "button"), Some(&Value::Bool(true)), "the switch is offered again, no restart");
+    assert_eq!(
+        get(&found, "button"),
+        Some(&Value::Bool(true)),
+        "the switch is offered again, no restart"
+    );
     // A PASS on the engine in force: the restart is v0.6.26's, not read back.
     let passed = table(&[(Measurement::Malr, Verdict::Pass, ENGINE)]);
     let (_, restarted, _) = switch_and_restart(
