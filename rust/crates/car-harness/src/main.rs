@@ -98,6 +98,10 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
         (Some(call), _) if call.starts_with("app.") => {
             ok("value", car_harness::watcherapp::answer(call, &whole()))
         }
+        // Seat covhost: once-words, the app's list of homes and a plug's declared tools (src/covhost.rs).
+        (Some(call), _) if call.starts_with("covhost.") => {
+            car_harness::covhost::answer(call, &whole())
+        }
         (Some("codex.script"), _) => match request.get("cases").and_then(|_| leaves::read(request))
         {
             Some(Value::Object(parsed)) => ok(
