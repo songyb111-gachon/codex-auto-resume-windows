@@ -302,8 +302,12 @@ fn the_reader_sees_what_it_is_written_to_see() {
     );
     assert_eq!(found.strings["OriginalFilename"], "codex-auto-resume.exe");
     assert_eq!(Pe::read(&core).subsystem(), 3);
-    let proof = std::fs::read(env!("CARGO_BIN_EXE_car-core-proof")).expect("the built proof program");
-    assert!(version_of(&proof).is_none(), "the proof program, never shipped, has none");
+    let proof =
+        std::fs::read(env!("CARGO_BIN_EXE_car-core-proof")).expect("the built proof program");
+    assert!(
+        version_of(&proof).is_none(),
+        "the proof program, never shipped, has none"
+    );
     let setup = std::fs::read(env!("CARGO_BIN_EXE_codex-auto-resume-setup"))
         .expect("the built setup program");
     assert_eq!(Pe::read(&setup).subsystem(), 2, "a GUI program reads 2");
