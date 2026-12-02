@@ -1,13 +1,13 @@
 """Which Rust code no test or diff runs (seat cov): the compiler's own coverage, nothing downloaded.
 
     python -X utf8 tests/rustdiff/covmeasure.py all --work D:\\car-target\\cov --report <folder>
-    python -X utf8 tests/rustdiff/covmeasure.py build|test|rustdiff|proxy|report --work W --report R [-k NAME ...]
+    python -X utf8 tests/rustdiff/covmeasure.py build|test|rustdiff|frozen|proxy|report --work W --report R [-k NAME ...]
 
 From the repository root. Python standard library only; the toolchain's llvm-tools-preview component (llvm-profdata,
 llvm-cov, found beside the pinned rustc) does the counting.
 
-* `build`: both workspaces with `-C instrument-coverage` (and `-runtime-counter-relocation`, so a profile is written
-  while a process runs and a process a test kills keeps its counts) into `<work>/target/std` and `<work>/target/adv` -
+* `build`: both workspaces with `-C instrument-coverage` (and `-runtime-counter-relocation`, which continuous mode needs;
+  continuous mode itself, `%c`, is not used: on Windows it made an instrumented loop over 100 times slower) into `<work>/target/std` and `<work>/target/adv` -
   never a workspace's own target/. Release binaries, libraries and examples (what tests/rustdiff runs) and the test
   binaries (`cargo test --no-run`). The release profile keeps its settings but LTO and the one codegen unit (build time
   only) and strip (llvm-cov reads the binary). Every artifact cargo names is listed in `<work>/objects.txt`.
@@ -15,6 +15,8 @@ llvm-cov, found beside the pinned rustc) does the counting.
 * `rustdiff`: tests/rustdiff/run.py (no `--build`: it would build without instrumentation) with CARGO_TARGET_DIR,
   CARGO_TARGET_DIR_ADVANCED, CODEX_AR_ADVSTORE_EXE and CODEX_AR_ADVSERVE_EXE pointing at the instrumented builds;
   `--reference v0.6.26 --reference-python bundled` and the `-k` patterns given.
+* `frozen`: the 15 frozen scenario modules (tests/neutral.py) through scripts/test_parts.py's worker on
+  CODEX_AR_CORE=rust - car-engine's main exerciser, through engineproxy's `car-harness serve`.
 * `proxy`: tests/rustdiff/advproxy/ledger.py --run on the GREEN files named (or all of GREEN).
 * `report`: llvm-profdata merge of every stage's profiles, llvm-cov export over every object, and `<report>/summary.json`
   (per crate and file: lines and regions, test modules and test files apart) and `<report>/unreached.json` (every
@@ -23,7 +25,8 @@ llvm-cov, found beside the pinned rustc) does the counting.
 Every run has the guards: CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE, CAR_NO_POWER_ACTION,
 CAR_NO_REAL_REGISTRY (private hives under the work folder), CAR_NO_REAL_TOAST (a file there), CAR_NO_REAL_IPC, and the
 names LAUNCH, PROCESSES, SECRETS and NETWORK as well (no code reads those today). Each process writes its own profile:
-LLVM_PROFILE_FILE = `<work>/prof/<stage>/%p-%m%c.profraw`.
+LLVM_PROFILE_FILE = `<work>/prof/<stage>/%p-%m.profraw`. A profile is written when a process exits - through the C
+runtime's exit, or std::process::exit through EXIT_SHIM below; one a test kills (TerminateProcess) writes none.
 """
 from __future__ import annotations
 
@@ -43,6 +46,33 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 STREAMS = {"stdout": sys.stdout, "stderr": sys.stderr}
 FLAGS = "-C instrument-coverage -C llvm-args=-runtime-counter-relocation"
 GUARDS = ("ENGINE", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "IPC")
+# The folder under <work> the builds go to (--target): a second build beside a run that still uses the first.
+TARGET = ["target"]
+# std::process::exit is ExitProcess on Windows, which skips the C runtime's atexit list - where the profile runtime writes
+# its file - and every product binary ends that way (car-bin, car-harness serve, the stub, car-legacy, car-adv-bin). This
+# object, linked into every coverage build (never a product build), defines the import slot `__imp_ExitProcess` (an object
+# file's definition is taken before kernel32's import library), writes the profile and then calls the real ExitProcess.
+EXIT_SHIM = r"""
+#![no_std]
+unsafe extern "C" {
+    fn __llvm_profile_write_file() -> i32;
+}
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetModuleHandleA(name: *const u8) -> *mut core::ffi::c_void;
+    fn GetProcAddress(module: *mut core::ffi::c_void, name: *const u8) -> *mut core::ffi::c_void;
+}
+unsafe extern "system" fn exit_with_profile(code: u32) -> ! {
+    unsafe {
+        __llvm_profile_write_file();
+        let real = GetProcAddress(GetModuleHandleA(b"kernel32.dll\0".as_ptr()), b"ExitProcess\0".as_ptr());
+        let real: unsafe extern "system" fn(u32) -> ! = core::mem::transmute(real);
+        real(code)
+    }
+}
+#[unsafe(no_mangle)]
+pub static __imp_ExitProcess: unsafe extern "system" fn(u32) -> ! = exit_with_profile;
+"""
 
 
 def tools() -> Path:
@@ -53,9 +83,21 @@ def tools() -> Path:
     return Path(sysroot) / "lib" / "rustlib" / host / "bin"
 
 
+def exit_shim(work: Path) -> Path:
+    """The ExitProcess object (EXIT_SHIM), compiled once into <work> with the pinned rustc."""
+    obj = work / "exitshim.obj"
+    if not obj.is_file():
+        source = work / "exitshim.rs"
+        source.write_text(EXIT_SHIM, encoding="utf-8")
+        subprocess.run(["rustc", "-O", "--emit=obj", "--crate-type=lib", "-C", "panic=abort", str(source), "-o", str(obj)],
+                       cwd=STD, check=True, creationflags=NO_WINDOW)
+    return obj
+
+
 def environment(work: Path, stage: str | None) -> dict:
     env = dict(os.environ)
-    env.update(RUSTFLAGS=FLAGS, CARGO_BUILD_JOBS=env.get("CARGO_BUILD_JOBS", "4"),
+    flags = FLAGS + (" -C link-arg=%s" % (work / "exitshim.obj") if (work / "exitshim.obj").is_file() else "")
+    env.update(RUSTFLAGS=flags, CARGO_BUILD_JOBS=env.get("CARGO_BUILD_JOBS", "4"),
                CARGO_PROFILE_RELEASE_LTO="off", CARGO_PROFILE_RELEASE_CODEGEN_UNITS="16",
                CARGO_PROFILE_RELEASE_STRIP="none", CARGO_INCREMENTAL="0")
     env.pop("RUSTC_WRAPPER", None)
@@ -65,20 +107,22 @@ def environment(work: Path, stage: str | None) -> dict:
         env["CAR_NO_REAL_" + name] = "1"
     env["CAR_NO_REAL_REGISTRY"] = str(work / "hives")
     env["CAR_NO_REAL_TOAST"] = str(work / "toasts.txt")
-    env["CARGO_TARGET_DIR"] = str(work / "target" / "std")
-    env["CARGO_TARGET_DIR_ADVANCED"] = str(work / "target" / "adv")
-    env["CODEX_AR_ADVSTORE_EXE"] = str(work / "target" / "adv" / "release" / "examples" / "advstore.exe")
-    env["CODEX_AR_ADVSERVE_EXE"] = str(work / "target" / "adv" / "release" / "examples" / "advserve.exe")
+    target = work / TARGET[0]
+    env["CARGO_TARGET_DIR"] = str(target / "std")
+    env["CARGO_TARGET_DIR_ADVANCED"] = str(target / "adv")
+    env["CODEX_AR_ADVSTORE_EXE"] = str(target / "adv" / "release" / "examples" / "advstore.exe")
+    env["CODEX_AR_ADVSERVE_EXE"] = str(target / "adv" / "release" / "examples" / "advserve.exe")
     if stage:
         folder = work / "prof" / stage
         folder.mkdir(parents=True, exist_ok=True)
-        env["LLVM_PROFILE_FILE"] = str(folder / "%p-%m%c.profraw")
+        # no %c: continuous mode works on Windows but made an instrumented loop over 100 times slower (1 s -> past 100 s)
+        env["LLVM_PROFILE_FILE"] = str(folder / "%p-%m.profraw")
     return env
 
 
 def cargo(work: Path, workspace: Path, target: str, args: list, stage: str, objects: list | None = None) -> int:
     env = environment(work, stage)
-    env["CARGO_TARGET_DIR"] = str(work / "target" / target)
+    env["CARGO_TARGET_DIR"] = str(work / TARGET[0] / target)
     argv = ["cargo", *args, "--locked", "--manifest-path", str(workspace / "Cargo.toml")]
     if objects is None:
         print("$", " ".join(argv), flush=True)
@@ -102,7 +146,8 @@ def cargo(work: Path, workspace: Path, target: str, args: list, stage: str, obje
     return process.wait()
 
 
-def build(work: Path) -> int:
+def build(work: Path, release_only: bool = False) -> int:
+    exit_shim(work)
     objects: list = []
     rc = 0
     for workspace, target in ((STD, "std"), (ADV, "adv")):
@@ -110,8 +155,9 @@ def build(work: Path) -> int:
         # a profile path they would write default_*.profraw into the source folders they run in
         rc |= cargo(work, workspace, target, ["build", "--release", "--workspace", "--lib", "--bins", "--examples"],
                     "build", objects)
-        rc |= cargo(work, workspace, target, ["test", "--no-run", "--workspace"], "build", objects)
-    (work / "objects.txt").write_text("\n".join(sorted(set(objects))) + "\n", encoding="utf-8")
+        if not release_only:
+            rc |= cargo(work, workspace, target, ["test", "--no-run", "--workspace"], "build", objects)
+    (work / ("objects.txt" if TARGET[0] == "target" else "objects-%s.txt" % TARGET[0])).write_text("\n".join(sorted(set(objects))) + "\n", encoding="utf-8")
     print("objects: %d" % len(set(objects)), flush=True)
     return rc
 
@@ -130,6 +176,20 @@ def rustdiff(work: Path, patterns: list) -> int:
         argv += ["-k", pattern]
     print("$", " ".join(argv), flush=True)
     return subprocess.run(argv, cwd=ROOT, env=environment(work, "rustdiff"), creationflags=NO_WINDOW, **STREAMS).returncode
+
+
+def frozen(work: Path) -> int:
+    """The 15 frozen scenario modules (tests/neutral.py MODULES) on the Rust core: scripts/test_parts.py's worker with
+    CODEX_AR_CORE=rust, whose Engine is engineproxy's car-engine in `car-harness serve` - the engine's main exerciser."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import neutral
+    env = environment(work, "frozen")
+    env.update(CODEX_AR_CORE="rust", PYTHONPATH="src")
+    env.pop("CODEX_AR_EDITION", None)
+    argv = [sys.executable, "-X", "utf8", str(ROOT / "scripts" / "test_parts.py"), "--worker", "tests", "--report",
+            str(work / "frozen-report.json"), *[name + ".py" for name in neutral.MODULES]]
+    print("$", " ".join(argv), flush=True)
+    return subprocess.run(argv, cwd=ROOT, env=env, creationflags=NO_WINDOW, **STREAMS).returncode
 
 
 def proxy(work: Path, files: list) -> int:
@@ -224,15 +284,20 @@ def fn_name(lines: list, start: int) -> str:
 def report(work: Path, out: Path) -> int:
     bin_dir = tools()
     out.mkdir(parents=True, exist_ok=True)
-    raws = sorted(str(path) for stage in ("test", "rustdiff", "proxy") for path in (work / "prof" / stage).glob("*.profraw")
+    raws = sorted(str(path) for stage in ("test", "rustdiff", "frozen", "proxy") for path in (work / "prof" / stage).glob("*.profraw")
                   if path.stat().st_size > 0)
     listing = out / "profraws.txt"
     listing.write_text("\n".join(raws) + "\n", encoding="utf-8")
     data = out / "merged.profdata"
     subprocess.run([str(bin_dir / "llvm-profdata.exe"), "merge", "-sparse", "-failure-mode=warn", "-f", str(listing), "-o",
                     str(data)], check=True, creationflags=NO_WINDOW)
-    objects = [line for line in (work / "objects.txt").read_text(encoding="utf-8").splitlines() if line and Path(line).is_file()]
-    args = ["-instr-profile", str(data), objects[0]] + [part for obj in objects[1:] for part in ("-object", obj)]
+    objects = sorted({line for listing in sorted(work.glob("objects*.txt"))
+                      for line in listing.read_text(encoding="utf-8").splitlines() if line and Path(line).is_file()})
+    # a response file: hundreds of objects pass the 32,767 characters of a command line
+    response = out / "objects.rsp"
+    parts = [objects[0]] + [each for obj in objects[1:] for each in ("-object", obj)]
+    response.write_text("".join('"%s"\n' % part.replace("\\", "/") for part in parts), encoding="utf-8")
+    args = ["-instr-profile", str(data), "@" + str(response)]
     ignore = ["-ignore-filename-regex", r"(\\|/)(\.cargo|\.rustup|rustc)(\\|/)|^/rustc/"]
     exported = out / "export.json"
     with exported.open("wb") as handle:
@@ -326,24 +391,29 @@ def report(work: Path, out: Path) -> int:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="tests/rustdiff/covmeasure.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("stage", choices=["build", "test", "rustdiff", "proxy", "report", "all"])
+    parser.add_argument("stage", choices=["build", "test", "rustdiff", "frozen", "proxy", "report", "all"])
     parser.add_argument("--work", required=True, help="the build and profile folder (outside the repository; on D:)")
     parser.add_argument("--report", help="where the report goes (default: <work>/report)")
+    parser.add_argument("--target", default="target", help="the build folder under <work> (default: target)")
+    parser.add_argument("--release-only", action="store_true", help="build: the release artifacts only, no test binaries")
     parser.add_argument("-k", dest="patterns", action="append", help="rustdiff: only these test names (run.py's -k)")
     parser.add_argument("files", nargs="*", help="proxy: the GREEN files to run (none: every GREEN and ready file)")
     args = parser.parse_args(argv)
     work = Path(args.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
+    TARGET[0] = args.target
     out = Path(args.report).resolve() if args.report else work / "report"
     rc = 0
     if args.stage in ("build", "all"):
-        rc |= build(work)
+        rc |= build(work, args.release_only)
     if args.stage in ("test", "all"):
         rc |= test(work)
     if args.stage in ("rustdiff", "all"):
         rc |= rustdiff(work, args.patterns) << 2
+    if args.stage in ("frozen", "all"):
+        rc |= frozen(work) << 3
     if args.stage == "proxy":
-        rc |= proxy(work, args.files) << 3
+        rc |= proxy(work, args.files) << 5
     if args.stage in ("report", "all"):
         rc |= report(work, out) << 4
     return rc
