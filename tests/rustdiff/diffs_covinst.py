@@ -44,7 +44,9 @@ from ctypes import wintypes
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import sqlite3
 import stat
 import subprocess
 import sys
@@ -347,7 +349,8 @@ class Machine:
         return read_links(found)
 
     def files(self) -> dict:
-        """Every file under the home but the core itself: its bytes (logs without their time stamps)."""
+        """Every file under the home but the core itself: its bytes (logs without their time stamps; a SQLite
+        database by its rows, not its pages, whose layout is each writer's own)."""
         out = {}
         for path in sorted(self.home.rglob("*")):
             relative = path.relative_to(self.folder).as_posix()
@@ -355,10 +358,30 @@ class Machine:
                 out[relative + "/"] = None
             elif relative != "home/app/bin/codex-auto-resume.exe":
                 data = path.read_bytes()
+                if data.startswith(b"SQLite format 3\x00"):
+                    out[relative] = sqlite_rows(path)
+                    continue
                 if path.suffix == ".log":
                     data = b"\n".join(line.split(b" ", 2)[-1] for line in data.splitlines())
                 out[relative] = data.decode("utf-8", "replace")
         return out
+
+
+STAMP = re.compile(r"^\[\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\] ", re.MULTILINE)
+
+
+def unstamped(text: str) -> str:
+    """Console lines without the `[YYYY-MM-DD HH:MM:SS] ` both sides print first (the clock, not the program)."""
+    return STAMP.sub("[stamp] ", text)
+
+
+def sqlite_rows(path: Path) -> list:
+    """A database's schema and rows, sorted: what a reader of it gets."""
+    connection = sqlite3.connect("file:%s?mode=ro" % path.as_posix(), uri=True)
+    try:
+        return sorted(connection.iterdump())
+    finally:
+        connection.close()
 
 
 class RegistrationsDiff(diffs.Base):
@@ -417,8 +440,8 @@ class RegistrationsDiff(diffs.Base):
                 if store is None:
                     self.fail("%s: the reference wrote no result (%r)" % (name, err[-1500:]))
                 store = normal_store(store)
-                ran.append({"argv": argv, "code": code, "out": out.decode("utf-8", "replace"),
-                            "err": err.decode("utf-8", "replace"), "store": store, "links": machine.links(),
+                ran.append({"argv": argv, "code": code, "out": unstamped(out.decode("utf-8", "replace")),
+                            "err": unstamped(err.decode("utf-8", "replace")), "store": store, "links": machine.links(),
                             "files": machine.files()})
             seen.append(ran)
         for want, got in zip(*seen):
@@ -430,7 +453,9 @@ class RegistrationsDiff(diffs.Base):
                 self.assertEqual(got["err"], want["err"], "%s: stderr differs" % label)
             self.assertEqual(got["store"], want["store"], "%s: the registry differs" % label)
             self.assertEqual(got["links"], want["links"], "%s: the shortcuts differ" % label)
-            self.assertEqual(got["files"], want["files"], "%s: the files differ" % label)
+            self.assertEqual(sorted(got["files"]), sorted(want["files"]), "%s: the files made differ" % label)
+            for relative, data in want["files"].items():
+                self.assertEqual(got["files"][relative], data, "%s: %s differs" % (label, relative))
         RECORD.append("covinst registrations %s: %d step(s) equal" % (name, len(steps)))
 
     # ---------------------------------------------------------------- the cases
@@ -720,7 +745,10 @@ class LaunchersDiff(diffs.Base):
                               creationflags=NO_WINDOW, timeout=120)
         took = time.monotonic() - started
         log = home / "standin-log.txt"
-        given = log.read_text(encoding="utf-8").replace(str(home), "<home>") if log.is_file() else None
+        # The stand-in's argument count is each launcher's own command line (the tag's runtime\python.exe with the
+        # bridge's script, Rust's core with its words: PLAN 6.4), not a relay difference; the folder and the input are.
+        given = ("\n".join(line for line in log.read_text(encoding="utf-8").replace(str(home), "<home>").splitlines()
+                           if not line.startswith("args ")) if log.is_file() else None)
         return {"code": done.returncode, "out": done.stdout, "err": done.stderr.replace(str(home).encode(), b"<home>"),
                 "given": given, "took": took}
 
@@ -839,6 +867,7 @@ json.dump({"powershell": str(addremove.powershell()),
 class KeptUninstallerDiff(diffs.Base):
     def test_remove_kept_over_each_home(self):
         base = self.profile("kept").resolve()
+        (base / "rs-profile").mkdir(parents=True, exist_ok=True)
         sides = {}
         for side in ("reference", "rust"):
             folder = base / side
@@ -986,6 +1015,7 @@ TEXTS = ["", "settings", "pending", "about\nopen:dialog", "\ud55c\uad6d\uc5b4 \u
 class HandoverDiff(diffs.Base):
     def test_ask_sends_what_the_tag_sends(self):
         base = self.profile("handover").resolve()
+        (base / "rs-profile").mkdir(parents=True, exist_ok=True)
         exe = base / "not-running" / "CodexAutoResumeSettings.exe"
         hand = [[None, None], ["pending", None], ["about", "row:1"]]
         for answer in (TAKEN, 0, TAKEN + 1):
@@ -1033,6 +1063,12 @@ def own_sid() -> str:
     advapi = ctypes.WinDLL("advapi32", use_last_error=True)
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    advapi.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi.GetTokenInformation.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD,
+                                           ctypes.POINTER(wintypes.DWORD)]
+    advapi.ConvertSidToStringSidW.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.LPWSTR)]
     token = wintypes.HANDLE()
     if not advapi.OpenProcessToken(kernel.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
         raise OSError("no token")
@@ -1040,7 +1076,7 @@ def own_sid() -> str:
         size = wintypes.DWORD()
         advapi.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))
         buffer = ctypes.create_string_buffer(size.value)
-        if not advapi.GetTokenInformation(token, 1, buffer, size, ctypes.byref(size)):
+        if not advapi.GetTokenInformation(token, 1, buffer, size.value, ctypes.byref(size)):
             raise OSError("no token user")
         sid = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p))[0]
         text = wintypes.LPWSTR()
@@ -1049,7 +1085,7 @@ def own_sid() -> str:
         try:
             return text.value
         finally:
-            kernel.LocalFree(text)
+            kernel.LocalFree(ctypes.cast(text, ctypes.c_void_p))
     finally:
         kernel.CloseHandle(token)
 
@@ -1064,6 +1100,7 @@ class AccountDiff(diffs.Base):
                 "S-1-5-11", "S-1-5-80-0", "", "S-1", "S-1-5-21-x", "not a sid", "S-1-5-21-1-2-3-99999999999",
                 "S-1-5-18\x00tail", "s-1-5-18", " S-1-5-18"]
         base = self.profile("account").resolve()
+        (base / "rs-profile").mkdir(parents=True, exist_ok=True)
         want = platform_ref(ACCOUNT_SCRIPT, {"sids": sids}, base / "py-profile")
         with Probe(base / "rs-profile") as probe:
             got = [probe.ask("acl_account", sid=sid) for sid in sids]
