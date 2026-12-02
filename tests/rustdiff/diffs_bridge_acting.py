@@ -24,6 +24,7 @@ Run by run.py; never by the lanes' discovery.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -87,7 +88,9 @@ def armed(**changes) -> dict:
     arming = {"nonce": "0123456789abcdef", "action": "shut_down", "after": "any_end", "repeat": "always",
               "grace_seconds": 1800, "armed_at": at, "since": at, "carried": [], "stop_at": None}
     arming.update(changes.pop("armed", {}))
-    document = {"format": "codex-auto-resume-power-action/1", "armed": arming, "shown": None, "last": None}
+    # The file's own FORMAT (poweraction.FORMAT); "codex-auto-resume-power-action/1", written here until seat covhost,
+    # is no file the tag believes, so every arming of test_power_writers was read as none on both sides.
+    document = {"format": "codex-auto-resume/power-action/1", "armed": arming, "shown": None, "last": None}
     document.update(changes)
     return document
 
@@ -948,6 +951,24 @@ class ControlCallDiff(ActingBase):
                                                 "nonce": nonce}))]
         for label, document in files:
             for method, args in calls:
+                with self.subTest(file=label, method=method, args=args):
+                    self.call(method, args, tune=power_file(document), label="%s on %s %r" % (method, label, args))
+        # Seat covhost: an Always whose nonce is the first token the stream hands out, so the next batch's fresh nonce
+        # is asked twice (`_fresh_nonce`); a Once and an Always ended and finished; an arming the stream's clock is
+        # before (`since` = max(now, armed_at)); and the files that are no file the tag believes, which write nothing.
+        first = hashlib.sha256(b"token-1-0").digest()[:8].hex()
+        ends = [("power_batch_end", [first, "done", None]), ("power_batch_end", [first, "skipped", now() - 900]),
+                ("power_batch_end", [first, "failed", now()]), ("power_batch_finish", [first, None]),
+                ("power_batch_finish", [first, now() - 900])]
+        later = [("first token", armed(armed={"nonce": first})),
+                 ("first token, once", armed(armed={"nonce": first, "repeat": "once"})),
+                 ("first token, stopped", armed(armed={"nonce": first, "stop_at": now() - 5})),
+                 ("first token, armed ahead", armed(armed={"nonce": first, "armed_at": now() + 30,
+                                                           "since": now() + 30})),
+                 ("old format", dict(armed(armed={"nonce": first}), format="codex-auto-resume-power-action/1")),
+                 ("not JSON", b"{"), ("a list", b"[]")]
+        for label, document in later:
+            for method, args in ends:
                 with self.subTest(file=label, method=method, args=args):
                     self.call(method, args, tune=power_file(document), label="%s on %s %r" % (method, label, args))
 
