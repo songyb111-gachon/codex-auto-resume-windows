@@ -281,7 +281,9 @@ class WindowTests(unittest.TestCase):
         # and (perffix) EditionPageSteps, the steps it is built ahead in.
         # v0.6.24 final (J9): TabsHeld - the tabs whose room the row keeps until it is known whether they show - declared and
         # called once.
-        self.assertEqual(self.cut_lines, 22 + 24, "twenty-two declarations and twenty-four calls")
+        # v0.6.27-beta.2 (seat tl): TimelineLineWritten - the Timeline's line written from one event of the journal - the
+        # twenty-third, declared once and called once.
+        self.assertEqual(self.cut_lines, 23 + 25, "twenty-three declarations and twenty-five calls")
         self.assertEqual(self.standard, (self.work / "without" / WINDOW).read_bytes())
 
     def test_the_advanced_window_carries_the_overlay_and_the_standard_one_does_not(self):
