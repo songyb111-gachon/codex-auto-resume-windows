@@ -13584,3 +13584,34 @@ guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_sur
 
 * LAST-FILES-DESIGN's seats L1-L5 and the class (B)/(C) files; P1-P3 and spawnfix's kept differences (seat spawnfix2's).
 * A capability `make` answering None (Integration 14's AUDIT line): the main session's P-seat.
+
+## Seat nu1: no test is judged by the date it runs on (branch `car-v0627-nu1`, from Integration 15 part 2 `38c5aae7d`, 2026-12-02)
+
+NO-UPKEEP-PLAN row 3, DECISIONS "The no-upkeep plan's questions" Q3. A BETA seat: Python tests only, no Rust file touched.
+
+* **The test that stopped every release on 2027-02-05** (`advanced/tests/test_advanced_compat_data.py`,
+  `PublishedFileTests`, renamed `test_the_published_file_is_valid_and_cites_only_what_exists`): it asks the product's
+  validator, `expires_at > published_at` and every cited record, and prints the days left (or "expired N days ago (an old
+  label, not a failure)") to stderr. `advanced/tests/test_advanced_compat_data_dated.py` runs that same test on a stand-in
+  file: the repository's own and one that expired a day after publication pass; eleven malformed files, a citation of a
+  record that is not there and a verdict the record does not say fail.
+* **Every other test that read the clock against a fixed date**, found by running the non-GUI standard modules that read the
+  clock with the clock moved forward (a scratch `sitecustomize` shifting `time.time` and `datetime.now`; 0, 211 and 1100 days):
+  the bundled data on main expires **2027-02-12**, and `test_compat.OlderReleasesTests` (one subtest per release tag) asked
+  it "standing" at the real clock - red from that day; three fixture documents expired **2027-06-01** (`test_compat_io`,
+  `test_compat_surfaces`, `test_compat_bootstrap`: the bootstrap runs a child that no clock shift reaches, read by hand), and
+  `test_compat_io` published one in 2031. Now: the fixtures expire in 2099 (that one is published in 2098), and the probe asks on
+  the day after the data on main was published. After the change the nine compat modules pass at 0, 211 and 1100 days.
+* **`tests/test_dated_fixtures.py`** holds it: each fixture stands now and thirty years on; the old literal does not stand a
+  year and a half on; no file of `tests/` or `advanced/tests/` writes an expiry before 2060 unless it pins its clock (PINNED:
+  test_compat's NOW, test_reported_isolation's lambda, wiregolden's pinned installation) or writes one to be refused.
+* Amendment list: five files, class W-i, decision `no-upkeep Q3`. Not changed: tests whose clock is pinned (test_compat's
+  `NOW`, `wiregolden`, `test_reported_isolation`), fixed instants given to a function (`test_own_values`, `test_postpone_and_tiers`,
+  `test_screenshots`' PINNED), and the shift's own artifacts (test_source, test_tooling_round2, test_prerelease_offer,
+  test_bootstrap_pick_restore, test_mcpui_compat: they mix a shifted `time.time` with an unshifted `gmtime()`, a file's mtime or
+  a child's clock - they pass at the real clock).
+* Not reached: the GUI and popup modules (the shift was run on non-window modules; a window test that draws "today" through
+  `brand.day_look_at(time.time())` meets a special day on that calendar day, a recurring risk, not an expiry) - listed, not changed.
+* For later seats: a new fixture takes an expiry past 2060; the standard bundled data itself still expires about 90 days
+  after it is published (never breaks recovery, row 11), and the tests above no longer care. `tests/test_tag_amendments`
+  also reports the two files spawnfix edited (see Integration 15 part 2, "Needs the owner"); that is not this seat's.
