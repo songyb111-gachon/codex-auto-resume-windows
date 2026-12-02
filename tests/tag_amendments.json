@@ -11,7 +11,8 @@
     "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
     "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
     "additive": "an addition only: every tag assertion stays and the file is stricter",
-    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"
+    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)",
+    "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -30,6 +31,15 @@
       "sha256": "9c889a9c22047357456fcddd863a8dc9d475ef5685016cb25daaba953b85db3f",
       "keeps": "every reset-page scenario and assertion but the retired Python version card's (scenario_python_limits and its one test) is the tag's",
       "twin": "none: the Python version card is gone by D8 (P7 Q1 (a))"
+    },
+    "advanced/tests/test_advanced_registry.py": {
+      "class": "W-i",
+      "decision": "beta-features",
+      "commits": [
+        "6bf1ebe28"
+      ],
+      "sha256": "a5b0620a5c0cbd33fe93b86e60dda08b8e2ae6e02d0aeaf38b5d02f2cf0b28bc",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
