@@ -404,6 +404,21 @@ INTENDED = {
          "alone; the FAIL subTest stays narrowed, as every test that has M2b PASS on this Codex stays the channel of "
          "v0.6.26"),
     ],
+    # seat beta1: fixb's F21 (M2b's goal_active_after holds only where the goal's identity is read from Codex's goals
+    # database; the test's fake session has none), merged into the first beta with car-v0627-gf2
+    "test_advanced_measure.py": [
+        ("M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only", "F21-m2b-goal-identity",
+         "the record's goal_active_after is false where the goal's identity cannot be read from Codex's goals database "
+         "(the test's session has no database); v0.6.26 said true from the status alone"),
+    ],
+}
+
+# What `--run` takes as the beta's intended difference rather than a red test (seat beta1): test id -> the entry of
+# tests/rustdiff/intended.json whose diff holds it. Only a test that passes on the reference's lane and fails on the
+# proxy's counts as intended; each was checked to fail on that one assertion alone.
+RUN_INTENDED = {
+    "test_advanced_measure.M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only":
+        "F21-m2b-goal-identity",
 }
 
 # What a run found that the imports cannot say (`--run`): the seat or the reason a file still waits for, each with
@@ -752,14 +767,19 @@ def run(files, debug: bool, pages: bool = False) -> int:
             rust, calls = _lane([name], True, scratch, debug)
             want, got = _outcomes(python), _outcomes(rust)
             differ = sorted(key for key in set(want) | set(got) if want.get(key) != got.get(key))
-            bad = sorted(key for key, outcome in got.items() if outcome not in ("pass", "skip", "expected-failure"))
+            meant = sorted(key for key in differ if key in RUN_INTENDED and want.get(key) == "pass"
+                           and got.get(key) == "fail")
+            differ = [key for key in differ if key not in meant]
+            bad = sorted(key for key, outcome in got.items() if outcome not in ("pass", "skip", "expected-failure")
+                         and key not in meant)
             ok = bool(got) and not differ and not bad and (sum(calls.values()) > 0 or name in NO_CODE)
             worst = worst or (0 if ok else 1)
             green += ok
             print("%-52s %s  tests %d  calls %s%s" % (name, "GREEN" if ok else "NOT GREEN", len(got),
                                                      json.dumps(calls, sort_keys=True),
                                                      "" if not differ else "  differ: " + ", ".join(differ[:6])) +
-                  ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])))
+                  ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])) +
+                  "".join("  intended (%s): %s" % (RUN_INTENDED[key], key) for key in meant))
     print("GREEN %d of %d files run" % (green, len(files)))
     return worst
 
