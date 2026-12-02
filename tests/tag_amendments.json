@@ -162,10 +162,11 @@
         "604c87c20",
         "cec10a859",
         "91ae9dd0d",
-        "cf5972eec"
+        "cf5972eec",
+        "b90739265"
       ],
-      "sha256": "69b8ba4dc44c72b0b9ef9d2c868dea9cf936452f115932822609556ce6cef33d",
-      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call), every other assertion unchanged",
+      "sha256": "5451f1072488452c5998c4b3a47454cba8015cd84d7907087921e6e65195994b",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
     },
     "tests/test_gui_advanced_reconnect.py": {
