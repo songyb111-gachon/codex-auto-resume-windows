@@ -175,7 +175,9 @@ class _HarnessView:
             raise AttributeError(name)
 
         def read(*arguments, **keywords):
-            return self._engine._callback(["view", name, plain(list(arguments))])
+            found = self._engine._callback(["view", name, plain(list(arguments))])
+            # storeview.last_usage: (when, the windows) - a pair, which the pipe's JSON carries as a list (seat covcases)
+            return tuple(found) if name == "last_usage" and isinstance(found, list) else found
         return read
 
 
@@ -184,13 +186,21 @@ class _HarnessGuard:
     guard held while the block runs (car-harness proxyplug.rs `guard_entered`)."""
 
     def __init__(self, engine):
-        self._engine = engine
+        self._engine, self._used, self._held = engine, False, False
 
+    # plughands._Once, the shape a Python errand is handed: entered once, and False - no guard, no transaction - when
+    # entered again. car-engine's guards are a closure that enters and leaves one guard per call, so one asked for and
+    # entered twice is one call (seat covcases); how many an errand asks for is car-engine's count.
     def __enter__(self):
+        if self._used:
+            return False
+        self._used = self._held = True
         return self._engine._callback(["guard_enter"])
 
     def __exit__(self, *unused):
-        self._engine._callback(["guard_exit"])
+        if self._held:
+            self._held = False
+            self._engine._callback(["guard_exit"])
         return False
 
 
@@ -537,9 +547,14 @@ class Engine(metaclass=_ReferenceNames):
             return {"value": plain(answer)}
         number = len(self._plug_objects) + 1
         self._plug_objects[number] = answer
+        # A method is had only where it can be called, as domain/plug.py's Guarded takes one (`callable(run)`,
+        # `callable(send)`, `callable(pools)`, `callable(start)`, `callable(resume)`): an object whose `resume` is 2 is
+        # no route there, so it is none here (seat covcases); `takes_words` and `told` are looked up as they are.
+        methods = ("run", "send", "pools", "resume", "start")
         return {"object": number, "has": [name for name in ("run", "send", "pools", "resume", "takes_words", "start",
                                                         "told")
-                                          if getattr(answer, name, None) is not None]}
+                                          if (callable(getattr(answer, name, None)) if name in methods
+                                              else getattr(answer, name, None) is not None)]}
 
     def _plug_object(self, found, name, arguments):
         if name == "run":
@@ -558,8 +573,9 @@ class Engine(metaclass=_ReferenceNames):
             return {"value": plain(found.resume(thread_id, launch_guard=nullcontext(True), still_unloaded=unloaded,
                                                 **handed))}
         if name == "takes_words":
-            taken = getattr(found, "takes_words")
-            return {"value": plain(taken() if callable(taken) else taken)}
+            # domain/plug.py Guarded.unloaded: `getattr(answer, "takes_words", False) is True` - a route without one
+            # takes no words (seat covcases: asked as `getattr(found, "takes_words")`, every such route was DEFER)
+            return {"value": getattr(found, "takes_words", False) is True}
         if name == "start":
             return {"value": plain(found.start(arguments[0]))}
         return {"value": plain(getattr(found, name)(*arguments))}
