@@ -14978,3 +14978,45 @@ and the main session's Q5). Step 0 merged `car-v0627-nu2` `c5861d59c` (`b60d1c88
   reads usage once and records nothing.
 * Re-diff: `python -X utf8 tests/rustdiff/rediff_nua.py --reference v0.6.26` (followed files, then `-k diffs_engine -k
   diffs_classify -k diffs_codex -k diffs_watcher_loop -k ntended`, then both Rust test files).
+* Mutations (each alone, reverted; scratchpad `car-v0627-nu-a-mutate.py`, `-mutate-engine.py`), 10 of 10 caught: M1 the 90 %
+  hint counts as spent, M2 a reading spent from 99 %, M3 a reset at the failure's own second too early, M4 every unknown
+  corroborable, M5 a task_complete with no error counts, M6 the corroborated mark not needed (Rust tests); E1 the live usage
+  read for every unknown tag, E2 a corroborated record not kept by `valid_interruption`, E3 a switched-off conversation
+  corroborated (diffs_engine_nu6 + rails). E4 (E6's mark, `&&` -> `||`) was MISSED by the diff - a known-tag record is still
+  found by `detect` first and the watcher never counts it - and caught by the Rust test (M6): equivalent at the engine.
+* Re-diff run (`--no-build`, binaries of 3e7c2ddc8): 95 tests, intended differences 83 EQUAL, 3 INTENDED, 9 DIFFER; cases 6
+  INTENDED, 0 DIFFER, 0 STALE. The 9 are EnginePanicDiff (6) and EnginePoolDiff (3) ERRORS in the Python harness
+  (engineproxy's `_usage_cache` setter asks `_session` inside OptionsMixin.__init__) - pre-existing, named by GF2 and beta1
+  at their bases; no file of theirs changed here. Engine corpus, walks, plug families, classify, codex, watcher loop: equal.
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK=1, CAR_NO_POWER_ACTION=1;
+  REGISTRY/TOAST/IPC left to the shim): rust fmt, clippy (after faaa46702), test, deny rc=0; advanced/rust fmt, clippy,
+  deny rc=0, test rc=101 for one timing test only (`courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`,
+  left None, under the full run's load) - rerun alone: smtp 4 of 4 pass; car-adv unchanged by this seat but the nu2 merge.
+  check_groundwork rc=0; check_rebuild rc=0. privacy_scan clean on every file added or changed.
+
+### For the beta.2 changelog
+
+"When Codex reports an error this version does not know and its usage shows a window spent at that moment, the
+conversation is now recovered as a usage limit after the reset, instead of being left stopped; every error this version
+knows is handled exactly as before." (both editions)
+
+### Left (not done here) and what later seats need
+
+* **NU5 is not built** (context spent on NU6's diffs and mutations). The design, for the seat that takes it:
+  - the counter: a pure car-codex function mapping a passed-over skip kind (`source.rs` `row_problem` / `eligibility`:
+    "thread_source <word>", "originator <word>", `skips::kind` makes the word printable or `other`/`none`/`subagent`) to an
+    unknown label where the word is on NO list - thread_source not in OWN_THREAD_SOURCES, INTERNAL_THREAD_SOURCES,
+    `agent_created_thread`; originator not in DESKTOP/ADOPTED/EXEC_FORK/NOT_DESKTOP_ORIGINATORS, ORIGINATORS_CLI/IDE (a word with
+    a space reads `other` and is counted as `other`, never shown);
+  - where: the watcher's once-a-minute self-check look beside `unknown_errors` (`watchloop.rs`), from `passed_over` of the
+    last day - `{"kind", "word", "count"}` of the newest unknown label, kept per engine in the self-check note
+    (car-machine `domain/public.rs` self_check_note, car-policy's two `selfcheck.rs` readers);
+  - the surface: a wire field beside `UnknownError` (bridge goldens regenerate), DashboardData.cs's line with
+    `selfcheck.unknown_label` in the 22 standard locales ("Codex marks some of your conversations in a way this version does
+    not know: {kind} {word} ({n} in the last day). They are not recovered."), the advanced catalog's variant pointing to
+    "every desktop conversation" (P19), one notice per engine; the standard edition takes nothing new up (A15 unchanged).
+  The existing error-tag half of NU5 is v0.6.26's self-check line; this seat only leaves corroborated failures out of it.
+* A live check by the measurement session (NO-UPKEEP-PLAN: NU6 needs one): a real unknown tag cannot be made on demand;
+  the scenario diffs stand in until Codex ships one.
+* Merge: additive edits only in `failures.rs` (end of file), `detect.rs`, `seam.rs`/`caught.rs` (a defaulted Source method),
+  `lib.rs` (one field), `join/engine.rs`, intended.json (3 entries appended), GROUNDWORK (this section).
