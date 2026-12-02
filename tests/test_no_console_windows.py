@@ -623,7 +623,12 @@ class WindowStartTests(unittest.TestCase):
         # CREATE_NO_WINDOW.
         script = _read("build/make_gui.ps1")
         self.assertRegex(script, r"Build -Name 'CodexAutoResumeSettings\.exe' -Target 'winexe'")
-        self.assertNotIn("codex-auto-resume-mcp.exe", script)
+        # make_gui places the Rust launcher and builds no C# one (Integration 16, tests/tag_amendments.json): the
+        # release build of the standard workspace copied into the output, and no console (-Target 'exe') C# build.
+        self.assertRegex(script, r"Join-Path \$workspace 'target\\release\\codex-auto-resume-mcp\.exe'")
+        self.assertRegex(script, r"\$placed = Join-Path \$Out 'codex-auto-resume-mcp\.exe'")
+        self.assertNotRegex(script, r"Build -Name 'codex-auto-resume-mcp\.exe'")
+        self.assertNotRegex(script, r"-Target 'exe'")
         for main in ("rust/crates/car-bin/src/bin/mcp.rs", "advanced/rust/crates/car-adv-bin/src/bin/hook.rs"):
             with self.subTest(main):
                 self.assertNotIn("windows_subsystem", _read(main))
