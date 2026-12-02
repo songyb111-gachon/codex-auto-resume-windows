@@ -119,11 +119,13 @@ class OldDataDiff(advcodex.AdvCodexDiff):
             for case, one, other in zip(cases, want, got):
                 label = "%s: %s" % (name, case[0])
                 dump("diffs_nub OldDataDiff", label, one, other)
-                intended.held(self, label, one, other)
+                with self.subTest(case=label):
+                    intended.held(self, label, one, other)
                 reached += 1
             label = "%s: the files left" % name
             dump("diffs_nub OldDataDiff", label, want_files, got_files)
-            intended.held(self, label, want_files, got_files)
+            with self.subTest(case=label):
+                intended.held(self, label, want_files, got_files)
             reached += 1
         RECORD.append("nub old data: %d homes, %d cases through the rails" % (len(HOMES), reached))
 
@@ -146,38 +148,42 @@ def results_of(rows):
 
 def typed_row(row):
     return {"state": ArmingState(row["state"]), "since": row["since"], "actor": Actor(row["actor"]),
-            "reason": None, "statement_revision": row["statement_revision"], "engine_version": row["engine_version"],
+            "reason": None if row["reason"] is None else OffReason(row["reason"]),
+            "statement_revision": row["statement_revision"], "engine_version": row["engine_version"],
             "warnings": tuple(ArmingWarning(w) for w in row["warnings"]), "keep_on": row["keep_on"],
-            "send_again": False}
+            "send_again": row["send_again"]}
 
 def pol(shape):
-    return policy_module.Policy(forbid=False, force_shadow=shape["force_shadow"], allowed=None)
+    return policy_module.Policy(forbid=shape["forbid"], force_shadow=shape["force_shadow"], allowed=shape["allowed"])
 
 def view(engine, state, d):
     found = {"found": True, "version": engine} if engine else {"found": False}
     caps = {d.compat: {"state": state, "reason": "local_checks_passed"}} if d.compat else {}
     return {"status": "ok", "engine": found, "capabilities": caps}
 
+CLEAR = {"forbid": False, "force_shadow": False, "allowed": None}
+SHADOW = {"forbid": False, "force_shadow": True, "allowed": None}
 names, cases = [], []
 for d in DEFS:
     dumped = dump_def(d)
     def row(**changes):
         made = {"state": "armed", "since": 1789990000.5, "actor": "dashboard", "statement_revision": d.revision,
-                "engine_version": OLD, "warnings": ["unmeasured"], "keep_on": False}
+                "engine_version": OLD, "warnings": ["unmeasured"], "keep_on": False, "reason": None,
+                "send_again": False}
         made.update(changes)
         return made
     scenarios = (
-        ("clean", row(), {"force_shadow": False}, view(NEW, "COMPATIBLE", d), []),
-        ("incompatible", row(), {"force_shadow": False}, view(NEW, "INCOMPATIBLE", d), []),
-        ("failed here", row(), {"force_shadow": False}, view(NEW, "FAILED_HERE", d), []),
-        ("statement changed", row(statement_revision=d.revision + 1), {"force_shadow": False}, view(NEW, "COMPATIBLE", d), []),
-        ("a call gone", row(), {"force_shadow": False}, view(NEW, "COMPATIBLE", d),
+        ("clean", row(), CLEAR, view(NEW, "COMPATIBLE", d), []),
+        ("incompatible", row(), CLEAR, view(NEW, "INCOMPATIBLE", d), []),
+        ("failed here", row(), CLEAR, view(NEW, "FAILED_HERE", d), []),
+        ("statement changed", row(statement_revision=d.revision + 1), CLEAR, view(NEW, "COMPATIBLE", d), []),
+        ("a call gone", row(), CLEAR, view(NEW, "COMPATIBLE", d),
          [[str(m), "fail"] for m in d.measurements[:1]]),
-        ("kept on", row(keep_on=True), {"force_shadow": False}, view(NEW, "COMPATIBLE", d), []),
-        ("same version", row(engine_version=NEW), {"force_shadow": False}, view(NEW, "COMPATIBLE", d), []),
-        ("watched", row(state="shadow"), {"force_shadow": False}, view(NEW, "COMPATIBLE", d), []),
-        ("forced to watch", row(), {"force_shadow": True}, view(NEW, "COMPATIBLE", d), []),
-        ("engine unknown", row(), {"force_shadow": False}, view(None, "COMPATIBLE", d), []),
+        ("kept on", row(keep_on=True), CLEAR, view(NEW, "COMPATIBLE", d), []),
+        ("same version", row(engine_version=NEW), CLEAR, view(NEW, "COMPATIBLE", d), []),
+        ("watched", row(state="shadow"), CLEAR, view(NEW, "COMPATIBLE", d), []),
+        ("forced to watch", row(), SHADOW, view(NEW, "COMPATIBLE", d), []),
+        ("engine unknown", row(), CLEAR, view(None, "COMPATIBLE", d), []),
     )
     for scenario, made, shape, shown, checked in scenarios:
         for reack in ("off", "pending", "checked"):
@@ -208,5 +214,6 @@ class ReacknowledgeDiff(advdiff.AdvDiff):
         self.assertEqual(len(actual), len(expected))
         for name, want, got in zip(names, expected, actual):
             dump("diffs_nub ReacknowledgeDiff", name, want, got)
-            intended.held(self, name, want, got)
+            with self.subTest(case=name):
+                intended.held(self, name, want, got)
         RECORD.append("nub reacknowledge: %d standing cases through the rails" % len(cases))
