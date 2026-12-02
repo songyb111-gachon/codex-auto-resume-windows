@@ -639,8 +639,13 @@ impl Host for SystemHost {
         Value::Object(map)
     }
 
+    /// `edition.name().value`: the advanced package's presence beside core's `src` (car-policy `edition::name`, the
+    /// rule car-bin's `edition_running` and the installer read) - the edition this build runs as, which status's plugin
+    /// copy, setup's Apps entry and the watcher's host say (Integration 16; it answered "standard" whatever ran).
     fn edition_name(&self) -> String {
-        "standard".to_owned()
+        car_policy::plug::edition::name(&Path::new(&self.project_root).join("src"))
+            .as_str()
+            .to_owned()
     }
 
     fn superseded(&self) -> bool {
