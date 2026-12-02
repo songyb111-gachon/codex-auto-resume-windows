@@ -627,3 +627,71 @@ fn the_product_adopts_an_expired_newer_download_and_labels_it_old() {
     assert_eq!(get(&shown, "sequence"), Some(&Value::from(7_i64)));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+// ------------------------------------------------------------------------------------------------------ the words
+
+/// The turn-on question's version line says what NU9 does, in every language, and the window's English fallback is the
+/// catalog's English; the kept-on line the page shows for it (`page.kept.engine_changed`) is in every language already.
+#[test]
+fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() {
+    let folder = locales();
+    let english = read_catalog(&folder.join("en.json"));
+    let said = english
+        .get("page.confirm.version")
+        .expect("the English line")
+        .clone();
+    assert!(said.contains("automatic check"), "{said}");
+    assert!(!said.contains("A new version of Codex turns it off"), "{said}");
+    let page = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../gui/AdvancedPage.cs"),
+    )
+    .expect("the page's source");
+    assert!(
+        page.contains(&format!("\"page.confirm.version\", \"{said}\"")),
+        "the window's fallback is the catalog's English"
+    );
+    let kept = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../gui/AdvancedKeepOn.cs"),
+    )
+    .expect("the keep-on source");
+    assert!(kept.contains("notice != \"engine_changed\""));
+    let mut languages = 0;
+    for entry in std::fs::read_dir(&folder).expect("locales") {
+        let path = entry.expect("entry").path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+            continue;
+        }
+        languages += 1;
+        let table = read_catalog(&path);
+        let line = table
+            .get("page.confirm.version")
+            .unwrap_or_else(|| panic!("{path:?}"));
+        assert_eq!(line.matches("{version}").count(), 1, "{path:?}");
+        assert_eq!(line.matches('{').count(), 1, "{path:?}: one placeholder");
+        assert!(line.contains("Codex"), "{path:?}");
+        let name = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or("");
+        if name != "en" {
+            assert_ne!(line, &said, "{name} is in its own words");
+        }
+        assert!(
+            table
+                .get("page.kept.engine_changed")
+                .is_some_and(|line| !line.trim().is_empty()),
+            "{path:?}"
+        );
+    }
+    assert_eq!(languages, 22);
+}
+
+fn read_catalog(path: &Path) -> std::collections::BTreeMap<String, String> {
+    let text = std::fs::read_to_string(path).expect("a catalog");
+    let Ok(Value::Object(map)) = car_machine::json::from_str(&text) else {
+        panic!("{path:?} is not an object")
+    };
+    map.iter()
+        .filter_map(|(key, value)| match value {
+            Value::Str(text) => Some((key.as_str()?.to_owned(), text.as_str()?.to_owned())),
+            _ => None,
+        })
+        .collect()
+}
