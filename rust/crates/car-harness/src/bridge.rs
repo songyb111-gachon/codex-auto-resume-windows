@@ -42,7 +42,7 @@ pub struct WorldHost {
     compat_view: Value,
     installed: bool,
     account_codex_home: Option<String>,
-    app_homes: Vec<String>,
+    app_homes: Vec<Str>,
     boot: Boot,
     /// S5.1b: the acting calls' answers, and the record of the calls made.
     pub acts: Arc<crate::acting::Acts>,
@@ -162,7 +162,16 @@ impl WorldHost {
             compat_view: world.get("compat_view").cloned().unwrap_or(Value::Null),
             installed: matches!(world.get("installed"), Some(Value::Bool(true))),
             account_codex_home: text_of(world, "account_codex_home"),
-            app_homes: strings("app_homes"),
+            app_homes: match world.get("app_homes") {
+                Some(Value::Array(items)) => items
+                    .iter()
+                    .filter_map(|each| match each {
+                        Value::Str(text) => Some(text.clone()),
+                        _ => None,
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            },
             boot,
             acts: Arc::new(crate::acting::Acts::from_world(world)),
             text_size: world.get("text_size").cloned().unwrap_or(Value::Float(1.0)),
@@ -260,7 +269,7 @@ impl Host for WorldHost {
         self.account_codex_home.clone()
     }
 
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<Str> {
         self.app_homes.clone()
     }
 

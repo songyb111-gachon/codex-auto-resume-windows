@@ -121,7 +121,7 @@ impl Host for AppHost {
     fn account_codex_home(&self) -> Option<String> {
         None
     }
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<car_machine::json::Str> {
         Vec::new()
     }
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock> {
