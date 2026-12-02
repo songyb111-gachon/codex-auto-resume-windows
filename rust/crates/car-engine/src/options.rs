@@ -346,6 +346,12 @@ impl Engine {
         delay
     }
 
+    /// `_more_quiet`: each window an administrator's QuietHours key holds beside the person's own (empty with none) -
+    /// what `apply_policy` adopted, read by a harness that mirrors the engine's fields (seat core5).
+    pub fn more_quiet(&self) -> &[Value] {
+        &self.more_quiet
+    }
+
     /// `quiet_until(now)`: the end of the quiet hours `now` falls in, or None.
     pub fn quiet_until(&self, now: f64) -> Py<Option<f64>> {
         let now = Value::Float(now);

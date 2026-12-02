@@ -1237,6 +1237,8 @@ fn state(engine: &Engine) -> Value {
             }
             Value::Object(cached)
         }),
+        // Seat core5: `_more_quiet`, the administrator's quiet windows apply_policy adopted (test_managed reads it).
+        ("more_quiet", Value::Array(engine.more_quiet().to_vec())),
         ("early_at", opt_f(engine.early_window().0)),
         ("early_look", opt_s(engine.early_window().1.as_deref())),
         ("seen_queued_cleared_at", {
