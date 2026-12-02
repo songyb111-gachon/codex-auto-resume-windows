@@ -95,7 +95,7 @@ $requests = @([IO.File]::ReadAllLines($env:CAR_REQUESTS) | Where-Object { $_ })
 
 def a_document(sequence=NEWER, **extra):
     value = {"format": "codex-auto-resume-compat/1", "sequence": sequence,
-             "published_at": "2026-09-18T00:00:00Z", "expires_at": "2027-06-01T00:00:00Z",
+             "published_at": "2026-09-18T00:00:00Z", "expires_at": "2099-01-01T00:00:00Z",
              "min_product": "0.6.4", "requires_signature": False, "engines": [], "advisories": []}
     value.update(extra)
     return value
