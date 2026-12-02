@@ -274,23 +274,22 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
     machine: M,
     wait: impl Fn(f64) + Send + 'static,
 ) -> Option<std::thread::JoinHandle<()>> {
-    std::thread::Builder::new()
-        .name("set-aside sweep".to_owned())
-        .spawn(move || {
-            for delay in SWEEP_AFTER {
-                wait(delay);
-                // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
-                // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
-                let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
-                }));
-                match looked {
-                    Ok(false) => {}
-                    Ok(true) | Err(_) => return,
-                }
+    // A deep stack (car_machine::stack, AUDIT-v0628 :195): the sweep reads the installation's files.
+    car_machine::stack::try_spawn_deep("set-aside sweep", move || {
+        for delay in SWEEP_AFTER {
+            wait(delay);
+            // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
+            // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
+            let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
+            }));
+            match looked {
+                Ok(false) => {}
+                Ok(true) | Err(_) => return,
             }
-        })
-        .ok()
+        }
+    })
+    .ok()
 }
 
 #[cfg(test)]
