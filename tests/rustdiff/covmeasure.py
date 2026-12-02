@@ -48,6 +48,13 @@ FLAGS = "-C instrument-coverage -C llvm-args=-runtime-counter-relocation"
 GUARDS = ("ENGINE", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "IPC")
 # The folder under <work> the builds go to (--target): a second build beside a run that still uses the first.
 TARGET = ["target"]
+# The workspaces `build` and `test` work in (--only: one of them, seat covcases), and what `test` hands cargo test in place of
+# `--workspace` (--cargo-test: one crate's test file, say).
+WORKSPACES = [("std", "adv")]
+CARGO_TEST: list = []
+# Profiles merged earlier, merged again with this run's (--with-profdata: a later seat counts its own runs on top of the
+# whole measurement - functions whose source did not change keep their hash, so their counts still apply).
+EARLIER: list = []
 # std::process::exit is ExitProcess on Windows, which skips the C runtime's atexit list - where the profile runtime writes
 # its file - and every product binary ends that way (car-bin, car-harness serve, the stub, car-legacy, car-adv-bin). This
 # object, linked into every coverage build (never a product build), defines the import slot `__imp_ExitProcess` (an object
@@ -151,12 +158,14 @@ def build(work: Path, release_only: bool = False) -> int:
     objects: list = []
     rc = 0
     for workspace, target in ((STD, "std"), (ADV, "adv")):
+        if target not in WORKSPACES[0]:
+            continue
         # "build": the build scripts and proc macros are instrumented too (RUSTFLAGS reaches host crates), and without
         # a profile path they would write default_*.profraw into the source folders they run in
         rc |= cargo(work, workspace, target, ["build", "--release", "--workspace", "--lib", "--bins", "--examples"],
                     "build", objects)
         if not release_only:
-            rc |= cargo(work, workspace, target, ["test", "--no-run", "--workspace"], "build", objects)
+            rc |= cargo(work, workspace, target, ["test", "--no-run", *(CARGO_TEST or ["--workspace"])], "build", objects)
     (work / ("objects.txt" if TARGET[0] == "target" else "objects-%s.txt" % TARGET[0])).write_text("\n".join(sorted(set(objects))) + "\n", encoding="utf-8")
     print("objects: %d" % len(set(objects)), flush=True)
     return rc
@@ -165,7 +174,9 @@ def build(work: Path, release_only: bool = False) -> int:
 def test(work: Path) -> int:
     rc = 0
     for workspace, target in ((STD, "std"), (ADV, "adv")):
-        rc |= cargo(work, workspace, target, ["test", "--workspace", "--no-fail-fast"], "test") << 1
+        if target not in WORKSPACES[0]:
+            continue
+        rc |= cargo(work, workspace, target, ["test", *(CARGO_TEST or ["--workspace"]), "--no-fail-fast"], "test") << 1
     return rc
 
 
@@ -285,7 +296,7 @@ def report(work: Path, out: Path) -> int:
     bin_dir = tools()
     out.mkdir(parents=True, exist_ok=True)
     raws = sorted(str(path) for stage in ("test", "rustdiff", "frozen", "proxy") for path in (work / "prof" / stage).glob("*.profraw")
-                  if path.stat().st_size > 0)
+                  if path.stat().st_size > 0) + [str(Path(each).resolve()) for each in EARLIER]
     listing = out / "profraws.txt"
     listing.write_text("\n".join(raws) + "\n", encoding="utf-8")
     data = out / "merged.profdata"
@@ -397,11 +408,18 @@ def main(argv=None) -> int:
     parser.add_argument("--target", default="target", help="the build folder under <work> (default: target)")
     parser.add_argument("--release-only", action="store_true", help="build: the release artifacts only, no test binaries")
     parser.add_argument("-k", dest="patterns", action="append", help="rustdiff: only these test names (run.py's -k)")
+    parser.add_argument("--only", choices=["std", "adv"], help="build, test: this workspace alone")
+    parser.add_argument("--cargo-test", help="build, test: what cargo test (--no-run) is handed in place of --workspace")
+    parser.add_argument("--with-profdata", action="append", default=[], help="report: an earlier merged.profdata to add")
     parser.add_argument("files", nargs="*", help="proxy: the GREEN files to run (none: every GREEN and ready file)")
     args = parser.parse_args(argv)
     work = Path(args.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     TARGET[0] = args.target
+    if args.only:
+        WORKSPACES[0] = (args.only,)
+    CARGO_TEST[:] = args.cargo_test.split() if args.cargo_test else []
+    EARLIER[:] = args.with_profdata
     out = Path(args.report).resolve() if args.report else work / "report"
     rc = 0
     if args.stage in ("build", "all"):
