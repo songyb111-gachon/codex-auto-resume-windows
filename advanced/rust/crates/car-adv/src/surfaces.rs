@@ -687,7 +687,8 @@ pub fn account_view(runtime: &Runtime) -> Map {
     notices_of(runtime, capability, "account", found)
 }
 
-/// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade.
+/// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
+/// in the v0.6.27 betas, what the Goal channel's tries came to per engine (`goal_tries`, `Arming::goal_tries_view`).
 pub fn diagnostics(runtime: &Runtime) -> Map {
     let mut shown = badge(runtime);
     let found = runtime.arming().samples_view();
@@ -709,6 +710,10 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
         && pyval::truthy(&check)
     {
         shown.insert(Str::new("auto_check"), check);
+    }
+    // v0.6.27 beta (#70): what the Goal channel's tries came to per engine, only where one was ever made.
+    if let Some(tries) = runtime.arming().goal_tries_view() {
+        shown.insert(Str::new("goal_tries"), tries);
     }
     shown
 }

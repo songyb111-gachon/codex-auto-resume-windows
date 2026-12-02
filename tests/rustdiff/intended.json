@@ -8021,6 +8021,368 @@
   "summary": "The plug interface is version 9 in the beta (P23, verify, for the Goal channel's try): an advanced crate written for v0.6.26's 8 is not loaded; nothing a person sees changes."
  },
  {
+  "id": "GF3-statement-tried",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_the_statement",
+  "cases": {
+   "statement never tried": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.169.0-alpha.1",
+      "worked": 0,
+      "did_not": 0,
+      "unknown": 0,
+      "last": null,
+      "last_at": null,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": {
+      "grade": "unmeasured",
+      "version": null
+     }
+    }
+   },
+   "statement tried": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": {
+      "grade": "unmeasured",
+      "version": null
+     }
+    }
+   },
+   "statement passed elsewhere": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": {
+      "grade": "unmeasured",
+      "version": null
+     }
+    }
+   },
+   "statement passed here": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    }
+   },
+   "statement failed": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "measurement_failed"
+     ],
+     "check": {
+      "grade": "failed",
+      "version": null
+     }
+    }
+   },
+   "statement engine unknown": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [
+      "unmeasured",
+      "engine_unknown"
+     ],
+     "check": {
+      "grade": "unmeasured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "unmeasured",
+      "engine_unknown"
+     ],
+     "check": {
+      "grade": "unmeasured",
+      "version": null
+     }
+    }
+   }
+  },
+  "summary": "Where the world can try (the advanced edition's product), goal_continuation's statement warns that M2b is not measured on the Codex in force (or failed), its check line counts M2b, and it gains `tried` - the engine, what its Goal channel tries came to and the 150 s window, or null where M2b is settled or Codex unknown; every field text and the rest of the statement stay v0.6.26's."
+ },
+ {
+  "id": "GF3-listing-m2b",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_the_listing",
+  "cases": {
+   "listing never tried": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.169.0-alpha.1",
+      "worked": 0,
+      "did_not": 0,
+      "unknown": 0,
+      "last": null,
+      "last_at": null,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": "unmeasured",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "listing tried": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": "unmeasured",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "listing passed elsewhere": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "unmeasured"
+     ],
+     "check": "unmeasured",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "listing passed here": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "listing failed": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "measurement_failed"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "listing engine unknown": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [
+      "unmeasured",
+      "engine_unknown"
+     ],
+     "check": "unmeasured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "unmeasured",
+      "engine_unknown"
+     ],
+     "check": "unmeasured",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   }
+  },
+  "summary": "Where the world can try, goal_continuation's listing item names m2b beside m2, warns of an unmeasured or failed M2b, grades its check with M2b and gains the statement's `tried`; every other field and every other capability stay v0.6.26's."
+ },
+ {
+  "id": "GF3-diagnostics-goal-tries",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_diagnostics",
+  "cases": {
+   "diagnostics": {
+    "reference": {
+     "goal_tries": "<absent>"
+    },
+    "rust": {
+     "goal_tries": {
+      "window_seconds": 150,
+      "engines": [
+       {
+        "engine": "codex-cli 0.167.0-alpha.3.2",
+        "worked": 0,
+        "did_not": 0,
+        "unknown": 1,
+        "last": "unknown",
+        "last_at": 1799992800.0
+       },
+       {
+        "engine": "codex-cli 0.168.0-alpha.2",
+        "worked": 2,
+        "did_not": 1,
+        "unknown": 0,
+        "last": "did_not",
+        "last_at": 1799999909.5
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "Where the world can try and a try was ever made, the Diagnostics export's advanced section gains `goal_tries`: the 150 s window and, per Codex version, how many tries worked, did not or could not be confirmed and the last one - no id, no word; the rest stays v0.6.26's."
+ },
+ {
   "id": "GF2-release-clears-client-id",
   "source": {
    "file": "DECISIONS.md",
