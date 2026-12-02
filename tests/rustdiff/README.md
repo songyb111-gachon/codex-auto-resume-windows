@@ -636,3 +636,14 @@ under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <wha
 add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.
+
+## No-upkeep NU7 and NU9 (seat nu-b, v0.6.27 beta.2)
+
+`diffs_nub.py`: `OldDataDiff` runs ten homes (a download, an adopted and a bundled advanced document in the orders around
+the one difference) through `cd.table_for`, `cd.in_force`, `cd.read` and the files left, the tag against car-adv's
+`advcodex` in a world with `"keep_old": true` (the product's adoption, `compatdata::adopt_beta`; the reference ignores
+the key); `ReacknowledgeDiff` runs `arming.standing` against `arming.pure.standing_beta` (advprobe) for five capabilities,
+ten scenarios around a Codex update and the automatic check's three words. Every case goes through `intended.held` by
+name; the differences are the entries `NU7-*` and `NU9-*` (DECISIONS.md "The no-upkeep plan's questions"), everything
+else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff:
+`python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
