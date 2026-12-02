@@ -250,6 +250,9 @@ impl Source for Caught<dyn Source> {
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         car_scheduler::caught(|| self.0.reset_hint(thread_id, turn_id))
     }
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        car_scheduler::caught(|| self.0.failure_snapshot(thread_id, turn_id))
+    }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         car_scheduler::caught(|| self.0.turn_markers(thread_id, turn_id, markers))
     }
