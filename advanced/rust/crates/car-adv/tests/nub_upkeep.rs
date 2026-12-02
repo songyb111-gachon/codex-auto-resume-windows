@@ -448,7 +448,11 @@ fn checked_clean_it_stays_on_with_the_notice_and_says_so_once() {
 /// confirmed, whatever the automatic check's word (v0.6.26's world: off as a changed version).
 #[test]
 fn a_warning_confirmed_on_the_old_version_still_turns_it_off_on_the_new_one() {
-    for reack in [Reacknowledge::Pending, Reacknowledge::Checked] {
+    for reack in [
+        Reacknowledge::Pending,
+        Reacknowledge::Checked,
+        Reacknowledge::CouldNotTell,
+    ] {
         let base = home(&format!("confirmed-{reack:?}"));
         let world = world(OLD, Some(reack));
         *lock(&world.compat) = "INCOMPATIBLE";
@@ -519,6 +523,7 @@ fn kept_on_and_the_same_version_are_untouched() {
         Reacknowledge::Off,
         Reacknowledge::Pending,
         Reacknowledge::Checked,
+        Reacknowledge::CouldNotTell,
     ] {
         let base = home(&format!("kept-{reack:?}"));
         let kept = world(OLD, Some(reack));
@@ -628,7 +633,11 @@ fn the_product_reads_the_automatic_checks_record() {
             record(Some(NEW), "{\"m1\": \"pass\"}", now - 9_000.0),
             Reacknowledge::Checked,
         ),
-        (record(Some(NEW), "{}", now - 9_000.0), Reacknowledge::Off),
+        // Seat nufix (REVIEW-nu NUR-N3): graded nothing could not tell (it was Off).
+        (
+            record(Some(NEW), "{}", now - 9_000.0),
+            Reacknowledge::CouldNotTell,
+        ),
         (record(None, "{}", now - 5.0), Reacknowledge::Pending),
         (record(None, "{}", now - 9_000.0), Reacknowledge::Off),
         ("{".to_owned(), Reacknowledge::Pending),
@@ -704,6 +713,11 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         .expect("the English line")
         .clone();
     assert!(said.contains("automatic check"), "{said}");
+    // Seat nufix (REVIEW-nu NUR-4): a check that runs but cannot tell keeps it on, and the line says so.
+    assert!(
+        said.contains("cannot tell, it stays on") && said.contains("not been measured"),
+        "{said}"
+    );
     assert!(
         !said.contains("A new version of Codex turns it off"),
         "{said}"

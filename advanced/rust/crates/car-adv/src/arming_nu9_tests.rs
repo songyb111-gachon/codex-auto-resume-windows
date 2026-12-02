@@ -1,7 +1,8 @@
 //! v0.6.27 beta.2, seat nu-b (NO-UPKEEP-PLAN NU9; DECISIONS.md "The no-upkeep plan's questions" Q7): a capability on and
 //! not kept on stays on across a Codex update, with the ENGINE_CHANGED notice, when the automatic check ran on the new
 //! version and nothing that trips holds; it is held (nothing written) while that check is still to come, and turns off as
-//! in v0.6.26 where the check cannot tell. `Reacknowledge::Off` is v0.6.26's `standing` exactly.
+//! in v0.6.26 where the check could not be made. `Reacknowledge::Off` is v0.6.26's `standing` exactly. (Seat nufix:
+//! a record of this version with no readable word is `CouldNotTell` - on with the notice, as REVIEW-nu NUR-N3 decided.)
 
 use super::*;
 use crate::vocabulary::{AutoResult, Measurement};
@@ -10,10 +11,11 @@ use car_machine::json::Map;
 const OLD: &str = "codex-cli 0.170.0";
 const NEW: &str = "codex-cli 0.171.0";
 const NOW: f64 = 1_790_000_000.0;
-const REACKS: [Reacknowledge; 3] = [
+const REACKS: [Reacknowledge; 4] = [
     Reacknowledge::Off,
     Reacknowledge::Pending,
     Reacknowledge::Checked,
+    Reacknowledge::CouldNotTell,
 ];
 
 fn object(pairs: &[(&str, Value)]) -> Value {
@@ -159,10 +161,10 @@ fn the_automatic_checks_record_says_pending_checked_or_off() {
             Reacknowledge::Checked,
         ),
         (
-            "this version graded nothing",
+            "this version graded nothing (seat nufix: could not tell)",
             Some(record(Value::from(NEW), &[], at(9_999.0), rev)),
             Some(NEW),
-            Reacknowledge::Off,
+            Reacknowledge::CouldNotTell,
         ),
         (
             "an attempt running",

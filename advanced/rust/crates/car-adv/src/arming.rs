@@ -222,13 +222,20 @@ pub enum Reacknowledge {
     /// this point: a changed statement, a failed measurement, a FAIL here, incompatible data, a failed local or automatic
     /// check), it stays on and notes ENGINE_CHANGED as a kept-on capability does (`page.kept.engine_changed`).
     Checked,
+    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N3; DECISIONS.md "REVIEW-nu's findings"): the check ran on this version
+    /// and its record holds no word the product reads (graded nothing, or only names and words it does not know): it
+    /// could not tell. As a check that could not tell for what a capability rests on, it stays on with the ENGINE_CHANGED
+    /// notice unless a warning that trips holds - with every measurement counted unchecked (UNMEASURED where the data
+    /// does not settle it), never as a check that passed.
+    CouldNotTell,
 }
 
 /// v0.6.27 beta.2 (NU9): how the automatic check's `record` (`autocheck.json`, as `autocheck::read_record` reads it -
 /// shaped, or none) stands for the Codex `engine` in force at `now`. Pure.
 ///
 /// * none, another revision, or a record of another version: the check for this one is still to come -> Pending;
-/// * a record of exactly this version with results -> Checked; with none (the schema graded nothing) -> Off;
+/// * a record of exactly this version with a result the product reads (a known measurement, a known word) -> Checked;
+///   with none (the schema graded nothing, or nothing readable) -> CouldNotTell (seat nufix, NUR-N3: it was Off);
 /// * an attempt not finished (no version written): Pending while it is younger than `autocheck::AT_MOST_EVERY` (a run
 ///   takes at most two children of `CHILD_SECONDS`), else Off - the failed attempt may be an earlier version's, so a
 ///   capability is never held on an attempt nobody is making.
@@ -244,11 +251,16 @@ pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64)
     }
     match record.get("engine") {
         Some(Value::Str(version)) if version.as_bytes() == engine.as_bytes() => {
-            if matches!(record.get("results"), Some(Value::Object(results)) if !results.is_empty())
+            let readable = |(name, word): (&car_machine::json::Str, &Value)| {
+                name.as_str().and_then(parse::<Measurement>).is_some()
+                    && matches!(word, Value::Str(word)
+                        if word.as_str().and_then(parse::<AutoResult>).is_some())
+            };
+            if matches!(record.get("results"), Some(Value::Object(results)) if results.iter().any(readable))
             {
                 Reacknowledge::Checked
             } else {
-                Reacknowledge::Off
+                Reacknowledge::CouldNotTell
             }
         }
         Some(Value::Str(_)) => Reacknowledge::Pending,
@@ -361,7 +373,13 @@ pub fn standing_beta(
                 // check), it turns off exactly as it would with nothing confirmed; only v0.6.26's own answer (`Off`)
                 // keeps turning it off as the tag does.
                 if reack != Reacknowledge::Off {
-                    let found = warnings_for(definition, view, measured, false, checked);
+                    let unchecked = Results::new();
+                    let graded = if reack == Reacknowledge::CouldNotTell {
+                        &unchecked
+                    } else {
+                        checked
+                    };
+                    let found = warnings_for(definition, view, measured, false, graded);
                     if let Some((_, reason)) =
                         TRIPPING.iter().find(|(warning, _)| found.contains(warning))
                     {
@@ -390,8 +408,9 @@ pub fn standing_beta(
                             notice: None,
                         };
                     }
-                    // Nothing tripping holds on the new version: on, with the notice.
-                    Reacknowledge::Checked => {}
+                    // Nothing tripping holds on the new version: on, with the notice (a check that could not tell
+                    // shows its UNMEASURED warning beside it).
+                    Reacknowledge::Checked | Reacknowledge::CouldNotTell => {}
                 }
             }
             notice = notice.or(Some(OffReason::EngineChanged));

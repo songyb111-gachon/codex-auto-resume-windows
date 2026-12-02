@@ -3,9 +3,10 @@
 //! the new version did NOT come back clean for what that capability rests on.
 //!
 //! The owner's Q7 (DECISIONS.md "The no-upkeep plan's questions"): it stays on "when the automatic check finds nothing
-//! tripping"; the new English of `page.confirm.version`: "it stays on ... unless an automatic check of the new version
-//! finds a problem or cannot be made; then it turns off". Each test below states what the person was told and fails
-//! where the code keeps the capability on.
+//! tripping"; the main session's picks (DECISIONS.md "REVIEW-nu's findings", 2026-12-03): a check that FAILS on the new
+//! version turns it off exactly as without the old confirmation (NUR-1, fixed); a check that cannot tell keeps it on with
+//! the ENGINE_CHANGED notice and its UNMEASURED warning, and the words say so (NUR-4); a record with no readable word
+//! could not tell (NUR-N3). Seat nufix turned nur's reproductions into these regression tests.
 
 use super::*;
 use crate::vocabulary::{AutoResult, Measurement};
@@ -89,7 +90,6 @@ fn checked(
 /// before TRIPPING), which was harmless in v0.6.26 because every version change turned a not-kept-on capability off;
 /// with `Reacknowledge::Checked` it reaches the engine-change branch and stays ARMED although the automatic check of the
 /// new version FAILED (or the new version's data says FAIL, or it failed here, or it is incompatible).
-// Seat nufix: NUR-1 is fixed (`standing_beta` looks at the full warnings of the new version); this runs by default.
 #[test]
 fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_trips_it() {
     let definition = definition();
@@ -99,13 +99,14 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
         .into_iter()
         .collect();
     let compatible = view("COMPATIBLE", "local_checks_passed", &definition);
-    let cases: Vec<(&str, Value, Table, Results, Vec<ArmingWarning>)> = vec![
+    let cases: Vec<(&str, Value, Table, Results, Vec<ArmingWarning>, OffReason)> = vec![
         (
             "the automatic check of the new version found a call gone",
             compatible.clone(),
             Table::new(),
             gone,
             vec![ArmingWarning::AutoCheckFailed],
+            OffReason::AutoCheckFailed,
         ),
         (
             "the new version's measurement failed",
@@ -113,6 +114,7 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
             failed,
             Results::new(),
             vec![ArmingWarning::MeasurementFailed],
+            OffReason::MeasurementFailed,
         ),
         (
             "it failed here on the new version",
@@ -120,6 +122,7 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
             Table::new(),
             Results::new(),
             vec![ArmingWarning::FailedHere],
+            OffReason::FailedHere,
         ),
         (
             "the new version is incompatible",
@@ -127,15 +130,70 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
             Table::new(),
             Results::new(),
             vec![ArmingWarning::Incompatible],
+            OffReason::Incompatible,
         ),
     ];
     let mut wrong = Vec::new();
-    for (name, found, table, results, confirmed) in cases {
-        let row = row(&definition, confirmed);
-        let standing = checked(&definition, &found, &table, &results, &row);
-        if standing.state == ArmingState::Armed {
-            wrong.push(format!("{name}: {standing:?}"));
+    for (name, found, table, results, confirmed, reason) in cases {
+        let row = row(&definition, confirmed.clone());
+        let stood = checked(&definition, &found, &table, &results, &row);
+        if stood.state == ArmingState::Armed {
+            wrong.push(format!("{name}: {stood:?}"));
         }
+        // Off exactly as with nothing confirmed: the same change, whatever the check's word (but v0.6.26's own).
+        let mut unconfirmed = row.clone();
+        unconfirmed.warnings = Vec::new();
+        let none_confirmed = checked(&definition, &found, &table, &results, &unconfirmed);
+        let off = Standing {
+            state: ArmingState::Off,
+            change: Some(reason),
+            held: None,
+            notice: None,
+        };
+        assert_eq!(none_confirmed, off, "{name}: nothing confirmed");
+        for reack in [
+            Reacknowledge::Pending,
+            Reacknowledge::Checked,
+            Reacknowledge::CouldNotTell,
+        ] {
+            let graded = if reack == Reacknowledge::CouldNotTell {
+                Results::new()
+            } else {
+                results.clone()
+            };
+            if reack == Reacknowledge::CouldNotTell && confirmed == [ArmingWarning::AutoCheckFailed]
+            {
+                // A record that could not tell holds no FAIL: nothing of the new version trips; on, with the notice.
+                continue;
+            }
+            assert_eq!(
+                standing_beta(
+                    &definition,
+                    Some(&row),
+                    &crate::policy::none(),
+                    &found,
+                    &table,
+                    &graded,
+                    reack,
+                ),
+                off,
+                "{name} {reack:?}"
+            );
+        }
+        // The tag's answer is untouched: v0.6.26 turns it off as a changed version.
+        assert_eq!(
+            standing(
+                &definition,
+                Some(&row),
+                &crate::policy::none(),
+                &found,
+                &table,
+                &results
+            )
+            .change,
+            Some(OffReason::EngineChanged),
+            "{name}: v0.6.26"
+        );
     }
     assert!(
         wrong.is_empty(),
@@ -144,16 +202,14 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
     );
 }
 
-/// FINDING (FIX): `reacknowledgement` answers `Checked` for the whole installation as soon as the record of the new
-/// version holds ANY result (`arming.rs` `reacknowledgement`), and `Unmeasured` is not a tripping warning; so a
-/// capability whose own measurements the check could not grade on the new version (`AutoResult::Unknown`) or did not
-/// grade at all stays on - while `page.confirm.version` tells the person it turns off when the check "cannot be made".
+/// NUR-4 (decided: the rule stays, the words change): `reacknowledgement` answers `Checked` for the whole installation
+/// once the record of the new version holds a readable result, and a capability whose own measurements the check could
+/// not grade (`AutoResult::Unknown`) or did not grade at all STAYS ON, with the ENGINE_CHANGED notice and its UNMEASURED
+/// warning - and `page.confirm.version` says so in every language (`nub_upkeep`'s words test).
 #[test]
-#[ignore = "NUR-4: fails today; run with --include-ignored"]
-fn a_check_that_could_not_be_made_for_what_it_rests_on_does_not_keep_it_on() {
+fn a_check_that_could_not_tell_for_what_it_rests_on_keeps_it_on_with_the_notice_and_unmeasured() {
     let definition = definition();
     let rests = rests_on_beta(&definition, false, false);
-    let measurement = rests[0];
     let compatible = view("COMPATIBLE", "local_checks_passed", &definition);
     let unknown: Results = rests
         .iter()
@@ -167,27 +223,32 @@ fn a_check_that_could_not_be_made_for_what_it_rests_on_does_not_keep_it_on() {
         .expect("a measurement the capability does not rest on");
     let elsewhere: Results = [(other, AutoResult::Pass)].into_iter().collect();
     let row = row(&definition, Vec::new());
-    let mut wrong = Vec::new();
     for (name, results) in [
-        ("graded unknown (could not be made)", unknown),
+        ("graded unknown (could not tell)", unknown),
         ("not graded at all", elsewhere),
     ] {
-        let standing = checked(&definition, &compatible, &Table::new(), &results, &row);
-        if standing.state == ArmingState::Armed {
-            wrong.push(format!("{name} ({measurement:?}): {standing:?}"));
-        }
+        assert_eq!(
+            checked(&definition, &compatible, &Table::new(), &results, &row),
+            Standing {
+                state: ArmingState::Armed,
+                change: None,
+                held: None,
+                notice: Some(OffReason::EngineChanged),
+            },
+            "{name}"
+        );
+        assert!(
+            warnings_for(&definition, &compatible, &Table::new(), false, &results)
+                .contains(&ArmingWarning::Unmeasured),
+            "{name}: the page shows UNMEASURED beside the notice"
+        );
     }
-    assert!(
-        wrong.is_empty(),
-        "stays ON on the new Codex with nothing it rests on checked there:\n{}",
-        wrong.join("\n")
-    );
 }
 
-/// FINDING (NOTE): a record of the new version whose results hold no word the product reads (a damaged or a newer
-/// file) is `Checked` too - nothing graded, kept on.
+/// NUR-N3 (decided): a record of the new version whose results hold no word the product reads (a damaged or a newer
+/// file, or none at all) could not tell - never `Checked`; it keeps a capability on as a check that could not tell does,
+/// with every measurement counted unchecked (UNMEASURED), never as a pass.
 #[test]
-#[ignore = "NUR-N3: fails today; run with --include-ignored"]
 fn a_record_whose_results_say_nothing_readable_is_not_a_check() {
     let record = object(&[
         ("format", Value::from(crate::autocheck::FORMAT)),
@@ -203,8 +264,67 @@ fn a_record_whose_results_say_nothing_readable_is_not_a_check() {
         ),
         ("gone", Value::Object(Map::new())),
     ]);
-    assert_ne!(
-        reacknowledgement(Some(&record), Some(NEW), 1_790_000_000.0),
-        Reacknowledge::Checked
+    let reack = reacknowledgement(Some(&record), Some(NEW), 1_790_000_000.0);
+    assert_ne!(reack, Reacknowledge::Checked);
+    assert_eq!(reack, Reacknowledge::CouldNotTell);
+    let mut empty = record.clone();
+    if let Value::Object(fields) = &mut empty {
+        fields.insert("results".into(), Value::Object(Map::new()));
+    }
+    assert_eq!(
+        reacknowledgement(Some(&empty), Some(NEW), 1_790_000_000.0),
+        Reacknowledge::CouldNotTell,
+        "graded nothing"
+    );
+    // It trips as any check would where the data in force says FAIL (the person's old confirmation aside), and otherwise
+    // stays on with the notice and nothing graded: UNMEASURED.
+    let definition = definition();
+    let rests = rests_on_beta(&definition, false, false);
+    let compatible = view("COMPATIBLE", "local_checks_passed", &definition);
+    let failed: Table = [(rests[0], (Verdict::Fail, NEW.to_owned()))]
+        .into_iter()
+        .collect();
+    let confirmed = row(&definition, vec![ArmingWarning::MeasurementFailed]);
+    let found = standing_beta(
+        &definition,
+        Some(&confirmed),
+        &crate::policy::none(),
+        &compatible,
+        &failed,
+        &Results::new(),
+        reack,
+    );
+    assert_eq!(
+        found.change,
+        Some(OffReason::MeasurementFailed),
+        "{found:?}"
+    );
+    let on = standing_beta(
+        &definition,
+        Some(&row(&definition, Vec::new())),
+        &crate::policy::none(),
+        &compatible,
+        &Table::new(),
+        &Results::new(),
+        reack,
+    );
+    assert_eq!(
+        on,
+        Standing {
+            state: ArmingState::Armed,
+            change: None,
+            held: None,
+            notice: Some(OffReason::EngineChanged),
+        }
+    );
+    assert!(
+        warnings_for(
+            &definition,
+            &compatible,
+            &Table::new(),
+            false,
+            &Results::new()
+        )
+        .contains(&ArmingWarning::Unmeasured)
     );
 }
