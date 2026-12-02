@@ -207,6 +207,66 @@ fn standing_of(state: ArmingState) -> Standing {
     }
 }
 
+/// v0.6.27 beta.2 (seat nu-b, NO-UPKEEP-PLAN NU9; DECISIONS.md "The no-upkeep plan's questions" Q7, an intended difference
+/// from v0.6.26): what a capability on and NOT kept on does when the Codex version changes from the one the person
+/// acknowledged - as the automatic check (`autocheck`) has come to on the version in force ([`reacknowledgement`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reacknowledge {
+    /// v0.6.26's: it turns off with ENGINE_CHANGED (every world but the product's; and in the product where the check
+    /// cannot tell: it ran on this version and graded nothing, or its last attempt failed and is not running now).
+    Off,
+    /// The check has not run on this version yet, or is running: it reads off, held as `compat_unknown`, and nothing is
+    /// written - the next read after the check decides.
+    Pending,
+    /// The check ran on this version and recorded what it found: unless a warning that trips holds (the order before
+    /// this point: a changed statement, a failed measurement, a FAIL here, incompatible data, a failed local or automatic
+    /// check), it stays on and notes ENGINE_CHANGED as a kept-on capability does (`page.kept.engine_changed`).
+    Checked,
+}
+
+/// v0.6.27 beta.2 (NU9): how the automatic check's `record` (`autocheck.json`, as `autocheck::read_record` reads it -
+/// shaped, or none) stands for the Codex `engine` in force at `now`. Pure.
+///
+/// * none, another revision, or a record of another version: the check for this one is still to come -> Pending;
+/// * a record of exactly this version with results -> Checked; with none (the schema graded nothing) -> Off;
+/// * an attempt not finished (no version written): Pending while it is younger than `autocheck::AT_MOST_EVERY` (a run
+///   takes at most two children of `CHILD_SECONDS`), else Off - the failed attempt may be an earlier version's, so a
+///   capability is never held on an attempt nobody is making.
+pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64) -> Reacknowledge {
+    let Some(engine) = engine else {
+        return Reacknowledge::Off;
+    };
+    let Some(Value::Object(record)) = record else {
+        return Reacknowledge::Pending;
+    };
+    if record.get("revision") != Some(&Value::from(crate::autocheck::REVISION)) {
+        return Reacknowledge::Pending;
+    }
+    match record.get("engine") {
+        Some(Value::Str(version)) if version.as_bytes() == engine.as_bytes() => {
+            if matches!(record.get("results"), Some(Value::Object(results)) if !results.is_empty()) {
+                Reacknowledge::Checked
+            } else {
+                Reacknowledge::Off
+            }
+        }
+        Some(Value::Str(_)) => Reacknowledge::Pending,
+        _ => {
+            let tried = match record.get("tried_at") {
+                Some(Value::Float(at)) => Some(*at),
+                Some(Value::Int(at)) => at.as_i64().map(|at| at as f64),
+                _ => None,
+            };
+            match tried {
+                Some(at) if (0.0..crate::autocheck::AT_MOST_EVERY).contains(&(now - at)) => {
+                    Reacknowledge::Pending
+                }
+                _ => Reacknowledge::Off,
+            }
+        }
+    }
+}
+
 /// `standing(definition, row, policy, view, measured, checked)`. Pure. The order is the order of what overrides what: a
 /// changed statement, and a warning the person did not confirm that says what it stands on went wrong, turn it off whatever
 /// else holds; a policy reads it down; and "on" is on only for the Codex version the person acknowledged.
@@ -217,6 +277,28 @@ pub fn standing(
     view: &Value,
     measured: &Table,
     checked: &Results,
+) -> Standing {
+    standing_beta(
+        definition,
+        row,
+        policy,
+        view,
+        measured,
+        checked,
+        Reacknowledge::Off,
+    )
+}
+
+/// [`standing`], where a capability on and not kept on meets a new Codex version as `reack` says (v0.6.27 beta.2 NU9):
+/// [`Reacknowledge::Off`] is v0.6.26's `standing` exactly.
+pub fn standing_beta(
+    definition: &CapabilityDef,
+    row: Option<&ArmRow>,
+    policy: &Policy,
+    view: &Value,
+    measured: &Table,
+    checked: &Results,
+    reack: Reacknowledge,
 ) -> Standing {
     let stored = row.map_or(ArmingState::Off, |row| row.state);
     let Some(row) = row else {
@@ -272,12 +354,26 @@ pub fn standing(
                 };
             }
             if !kept {
-                return Standing {
-                    state: ArmingState::Off,
-                    change: Some(OffReason::EngineChanged),
-                    held: None,
-                    notice: None,
-                };
+                match reack {
+                    Reacknowledge::Off => {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: Some(OffReason::EngineChanged),
+                            held: None,
+                            notice: None,
+                        };
+                    }
+                    Reacknowledge::Pending => {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: None,
+                            held: Some(ArmingWarning::CompatUnknown),
+                            notice: None,
+                        };
+                    }
+                    // Nothing tripping held above (a notice there has already turned it off): on, with the notice.
+                    Reacknowledge::Checked => {}
+                }
             }
             notice = notice.or(Some(OffReason::EngineChanged));
         }
@@ -866,11 +962,24 @@ impl<'a> Arming<'a> {
         };
         let measured = self.table(view);
         let checked = self.checked(Some(view));
+        // v0.6.27 beta.2 (NU9): the automatic check's word on a new Codex version, asked only where a capability on and
+        // not kept on was acknowledged for another version (nothing more is read otherwise).
+        let version = engine_version(view);
+        let reack = if version.is_some()
+            && rows.iter().any(|(_, row)| {
+                row.state == ArmingState::Armed && !row.keep_on && row.engine_version != version
+            }) {
+            self.edges.engine_checked(version.as_deref())
+        } else {
+            Reacknowledge::Off
+        };
         let mut states = States::default();
         let mut why: Vec<(String, String)> = Vec::new();
         for definition in self.registry.iter() {
             let row = row_of(&rows, &definition.id);
-            let found = standing(definition, row, policy, view, &measured, &checked);
+            let found = standing_beta(
+                definition, row, policy, view, &measured, &checked, reack,
+            );
             if let Some(change) = found.change {
                 self.off(&definition.id, change);
             } else if let Some(notice) = found.notice
@@ -2559,3 +2668,7 @@ pub struct KeepRequest {
     pub confirmed: Value,
     pub actor: Value,
 }
+
+#[cfg(test)]
+#[path = "arming_nu9_tests.rs"]
+mod nu9_tests;

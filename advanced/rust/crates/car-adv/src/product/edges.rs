@@ -119,6 +119,15 @@ impl Edges for SystemEdges {
         ))
     }
 
+    fn engine_checked(&self, engine: Option<&str>) -> crate::arming::Reacknowledge {
+        // Read only: the watcher's `autocheck::tend` is the one writer. A record that cannot be read is none (Pending:
+        // the check rewrites it at its next look).
+        let record = crate::autocheck::read_record(Path::new(&self.paths.advanced_dir))
+            .ok()
+            .flatten();
+        crate::arming::reacknowledgement(record.as_ref(), engine, super::now())
+    }
+
     fn compat_data_old(&self) -> Option<Value> {
         crate::compatdata::old_label(
             Some(Path::new(&self.paths.state_dir)),

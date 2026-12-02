@@ -288,6 +288,13 @@ pub trait Edges {
     fn compat_data_old(&self) -> Option<Value> {
         None
     }
+    /// v0.6.27 beta.2 (seat nu-b, NU9): what the automatic check has come to on the Codex `engine` in force, for a
+    /// capability on and not kept on that the person acknowledged for another version (`arming::reacknowledgement` over
+    /// `autocheck.json`). `Off` - v0.6.26's turn-off - in every world but the product's.
+    fn engine_checked(&self, engine: Option<&str>) -> crate::arming::Reacknowledge {
+        let _ = engine;
+        crate::arming::Reacknowledge::Off
+    }
 }
 
 /// The ids of the capabilities whose state other modules follow (`control/hookplugin.CAPABILITY`, `engine/powertasks.CAPABILITY`,
