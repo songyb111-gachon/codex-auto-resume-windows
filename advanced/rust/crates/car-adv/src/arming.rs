@@ -2210,6 +2210,23 @@ impl<'a> Arming<'a> {
                 statement.insert("tried".into(), tried);
             }
         }
+        // v0.6.27 beta (seat nu2): what this PC has seen of the capability's narrowed routes on the Codex in force,
+        // beside the check line - only in a world that keeps local evidence, and only where it holds a record of one of
+        // them (or cannot be read), so every other statement is the tag's key for key and nothing more is read.
+        if let Some(seen) = self.edges.local_proofs() {
+            let engine = engine_version(&view);
+            if crate::engine::localproof::shows(&definition.id, engine.as_deref(), seen.as_ref()) {
+                let table = self.table(&view);
+                if let Some(local) = crate::engine::localproof::statement_field(
+                    &definition.id,
+                    engine.as_deref(),
+                    &table,
+                    seen.as_ref(),
+                ) {
+                    statement.insert("local".into(), local);
+                }
+            }
+        }
         Ok(Value::Object(statement))
     }
 
