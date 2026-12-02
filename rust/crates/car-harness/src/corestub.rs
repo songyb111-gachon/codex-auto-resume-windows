@@ -1,0 +1,134 @@
+//! car-core-stub's body, one source for both editions' stubs (seat coreharness): the standard workspace's
+//! `car-core-stub` (src/bin/car-core-stub.rs, the NULL plug) and the other workspace's example of the same name (with
+//! the advanced edition's own plug), each of which includes this file by path. Not a module of the car-harness library,
+//! and naming nothing of the other workspace: no standard program changes with it there or not.
+//!
+//! The program the CODEX_AR_CORE=rust shim starts (tests/rustdiff/shim.py): the Python entry point's name, then its own
+//! argv - `bridge <controlcli argv>`, `mcp <mcpserver argv>`, `cli <cli argv>` - run by car-bin exactly as
+//! `codex-auto-resume.exe` runs them (S5.2). `cli` is the command line itself, never `plugin_setup.py`'s commands of
+//! the same names (`codex-auto-resume.exe status` is plugin_setup's; `cli.main(["status"])` is the CLI's).
+//!
+//! The installation it answers for is the repository the shim runs from: `CODEX_AR_PROJECT_ROOT`, else the folder
+//! `depth` above this program (`main_with`), where `.codex-plugin/plugin.json` gives the version and `src/` the
+//! package.
+//!
+//! It runs on a registry of its own (seat corefix): the test that starts it stands in for `winreg` in Python, which
+//! this program cannot see, so before anything else HKEY_CURRENT_USER and HKEY_LOCAL_MACHINE are private hives
+//! (car-platform `registry::private_for_this_process`), and it refuses to run where they cannot be made.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use car_bin::cli::{Io, Machine};
+use car_control::host::Host;
+
+fn project_root(depth: usize) -> String {
+    if let Ok(named) = std::env::var("CODEX_AR_PROJECT_ROOT")
+        && !named.is_empty()
+    {
+        return named;
+    }
+    let exe = std::env::current_exe().unwrap_or_default();
+    exe.ancestors()
+        .nth(depth)
+        .map(PathBuf::from)
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// The stub's `main`: `plugs` makes the edition's plugs (the standard edition's NULL, or the advanced edition's own
+/// factory, as each edition's codex-auto-resume.exe hands car-bin), and the repository is `depth` folders above this
+/// program (`rust/target/release/car-core-stub.exe`: 4; the other workspace's example, one folder deeper in a workspace
+/// one folder deeper: 6).
+pub fn main_with(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
+    // The real-engine guard (car-platform `realengine`): a test-only binary never finds, lists or starts this PC's
+    // installed Codex engine or app. SAFETY: the first statement of main, before any thread exists.
+    unsafe { std::env::set_var("CAR_NO_REAL_ENGINE", "1") };
+    // The real-registry guard (seat corefix): the test that started this program stands in for `winreg` in Python,
+    // which this program cannot see, so its registry is a private one (car-platform `registry::private_for_this_process`):
+    // the folder the shim names, else one of this program's own under %TEMP% (its older hives swept first).
+    if std::env::var_os(car_platform::registry::NO_REAL_REGISTRY)
+        .is_none_or(|value| value.is_empty())
+    {
+        let folder = std::env::temp_dir().join("car-core-stub-registry");
+        sweep(&folder);
+        // SAFETY: still the first statements of main, before any thread exists.
+        unsafe { std::env::set_var(car_platform::registry::NO_REAL_REGISTRY, &folder) };
+    }
+    if let Err(reason) = car_platform::registry::private_for_this_process() {
+        eprintln!("car-core-stub: {reason}; nothing is run, as the real registry would be next");
+        std::process::exit(3);
+    }
+    // A thread with the stack for a deeply nested document (car_machine::stack).
+    car_machine::stack::run_deep(move || run(plugs, depth));
+}
+
+/// The hives an earlier run of this program left in `folder` an hour ago or more (one still loaded cannot be removed,
+/// and is left).
+fn sweep(folder: &std::path::Path) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let hour = std::time::Duration::from_secs(3600);
+    for entry in entries.flatten() {
+        let old = entry
+            .metadata()
+            .and_then(|found| found.modified())
+            .ok()
+            .and_then(|modified| modified.elapsed().ok())
+            .is_some_and(|age| age >= hour);
+        if old {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
+fn run(plugs: fn() -> Arc<car_bin::cli::Plugs>, depth: usize) {
+    let arguments: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|each| each.to_string_lossy().into_owned())
+        .collect();
+    let root = project_root(depth);
+    let host: Arc<dyn Host> = Arc::new(car_control::host::SystemHost::new(&root));
+    let machine = Machine {
+        host,
+        outside: Arc::new(car_bin::seam::SystemOutside),
+        project_root: root,
+        env: Arc::new(|name: &str| std::env::var(name).ok()),
+        plugs: plugs(),
+    };
+    let stdout = std::io::stdout();
+    let stderr = std::io::stderr();
+    let (mut out, mut err) = (stdout.lock(), stderr.lock());
+    let mut io = Io {
+        out: &mut out,
+        err: &mut err,
+        silent: false,
+    };
+    let stdin = std::io::stdin();
+    let mut input = stdin.lock();
+    let code = match arguments.split_first() {
+        Some((entry, rest)) if entry == "bridge" => {
+            car_bin::roles::bridge(&machine, rest, &mut io, &mut input)
+        }
+        Some((entry, rest)) if entry == "mcp" => {
+            car_bin::roles::mcp(&machine, rest, &mut io, &mut input)
+        }
+        Some((entry, rest)) if entry == "cli" => {
+            match car_bin::argparse::parse_args(
+                car_bin::parsers_gen::PARSERS,
+                car_bin::parsers_gen::CLI,
+                rest,
+            ) {
+                Ok(args) => car_bin::cli::run(&machine, &args, &mut io),
+                Err(exit) => car_bin::roles::shown(exit, &mut io),
+            }
+        }
+        _ => {
+            eprintln!("car-core-stub: an entry point is bridge, mcp or cli");
+            3
+        }
+    };
+    std::process::exit(code);
+}

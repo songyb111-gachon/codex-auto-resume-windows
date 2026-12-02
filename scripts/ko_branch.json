@@ -43,7 +43,8 @@
     "LICENSE": "The authoritative licence text. A translation would be a second licence.",
     "skills/codex-auto-resume/SKILL.md": "Instructions Codex reads to operate the plugin, not prose a person reads. Translating it would make the two branches behave differently, which is exactly what generating ko from main exists to prevent.",
     "docs/WINGET.md": "A maintainer's note on submitting the winget manifests, read by the one person who submits them, who reads English; the files it describes are English.",
-    ".github/GENERATED-BRANCH.md": "Written by the generator, for maintainers, and only exists on ko."
+    ".github/GENERATED-BRANCH.md": "Written by the generator, for maintainers, and only exists on ko.",
+    "tests/rustdiff/README.md": "The Rust port's differential harness: its commands and recorded runs, read by the developers who port the core beside the test code it describes; nothing a user reads, and never on main before the port is."
   },
   "_reviewed_comment": [
     "The English source each Korean document was last translated from.",
@@ -71,7 +72,7 @@
     "docs/DEVELOPMENT.md": "90efa57e0d061301c95113c606ca6e8bcbec4773a5f50ebff431da00abb8f5f7",
     "docs/PLUGIN.md": "cc1328f95a439cdb07059a8924942638e2f6f76f668706494b81123d373e2faa",
     "docs/VERIFY.md": "c06bb0baa05793b3792aa32e007ecfdfadcd9a242bc3f465f2d33bbcea17135c",
-    "docs/FEATURE_MATRIX.md": "b8f851ede99f37e727d0983585e0fe1bd0bcd74426a4d8c9672060b48436da93",
+    "docs/FEATURE_MATRIX.md": "e16ea6674aedce789a06c193cc1e144f8f8aceee38856b465609bd9bc0cb9501",
     "docs/LIVE_ACCEPTANCE.md": "b646dcc7699263cf2877428a4702087087d484a6088817a1b3ef950398b03d70",
     "docs/ROADMAP.md": "aa789482ceb42d36ba6183f0826b90acba68e52b33224b6f7e522254293421da",
     "docs/GUIDE.md": "512be9451656e4947f24885ec3b5ce83c8f917cb5139b611c5a5f814f23ea617",

@@ -214,6 +214,11 @@ _LOCAL = {
     "gui/WindowRender.cs": {"job", "forms", "frame", "answer", "combo", "listed", "scroll", "Map(forms, locale)",
                             "selected", "menu", "Map(forms, answersOf)", "chrome", "dialog", "explain",
                             "renderStill"},
+    # v0.6.27 (S6.2b): the watcher host reads car_core.dll's own answers, never a bridge or MCP reply - car_start's
+    # reply (`answer`: its abi, ok and error) and a car_next_event event (`found`: the pump's kind and its fields);
+    # car-host's contract holds them (tests/test_host_contract.py).
+    "gui/HostMain.cs": {"answer"},
+    "gui/HostPump.cs": {"found"},
 }
 
 # The window was two files until v0.6.10-alpha, when each became several. The three tables above
@@ -470,6 +475,10 @@ def window_reads():
     reads = []
     for path in sorted(GUI.glob("*.cs")):
         name = "gui/" + path.name
+        if name in guiscan.SURFACE:
+            # v0.6.27 (S6.3): the watcher host's surfaces read the core's events and their render jobs, never a bridge
+            # or MCP answer; the events' fields are car-host's tables (tests/test_host_contract.py).
+            continue
         text = path.read_text(encoding="utf-8")
         members = _members(text)
         line = lambda offset: text.count("\n", 0, offset) + 1  # noqa: E731

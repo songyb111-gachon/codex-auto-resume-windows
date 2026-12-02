@@ -1,0 +1,307 @@
+"""Seat portfixa: the port differences REVIEW-adv and the audit left open in car-adv and car-engine, each held to the
+v0.6.26 tag by the same scenario on both sides (outputs/plans/v0627-rust/REVIEW-adv.md F1-F3, N1, N3, N4; AUDIT-v0628
+:178, :224).
+
+The reference runs under the tag's own advanced edition (`advref.run`, on the bundled 3.14.10), the Rust side is car-adv's
+example `advportfix` (advanced/rust/crates/car-adv/examples/advportfix); every home is a scratch folder, no window is
+shown, and nothing reaches the network but a test's own loopback.
+
+    python -X utf8 tests/rustdiff/run.py --build --reference v0.6.26 --reference-python bundled -k PortFixA
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from rustdiff import advref, advreport
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+EXAMPLE = "advportfix"
+
+
+def rust(cases: list) -> list:
+    """`advportfix`'s answers to `cases` ([op, arg, ...] each)."""
+    exe = advreport.binary(EXAMPLE)
+    if not exe.is_file():
+        advreport.build(EXAMPLE)
+    done = subprocess.run([str(exe)], input=json.dumps({"cases": cases}).encode("utf-8"), capture_output=True,
+                          creationflags=NO_WINDOW, timeout=900)
+    if done.returncode != 0:
+        raise AssertionError("advportfix failed (%d): %s" % (done.returncode, done.stderr[-3000:].decode("utf-8", "replace")))
+    return json.loads(done.stdout.decode("utf-8"))["results"]
+
+
+def reference(script: str, *arguments) -> dict:
+    """The tag's answer: the script prints one JSON value."""
+    done = advref.run(script, *arguments)
+    if done.returncode != 0:
+        raise AssertionError("the reference failed (%d): %s" % (done.returncode, done.stderr[-3000:].decode("utf-8", "replace")))
+    return json.loads(done.stdout.decode("utf-8"))
+
+
+GIL = r'''
+import json, sys, threading, time, sqlite3
+from pathlib import Path
+from codex_auto_resume import config
+from codex_auto_resume.domain.plug import DEFER, Surface
+from codex_auto_resume_advanced import policy
+from codex_auto_resume_advanced.plug import AdvancedPlug
+from codex_auto_resume_advanced.registry import REGISTRY
+
+NOW = 1800000000.0
+home = Path(sys.argv[1])
+plug = AdvancedPlug(config.Paths(home), registry=REGISTRY, clock=lambda: NOW, policy=lambda: policy.NONE,
+                    view=lambda: {}, measured=lambda: {})
+def said(value):
+    if value is DEFER:
+        return "DEFER"
+    return str(value) if hasattr(value, "value") else value
+def ceiling(hourly, generation):
+    return {"command": "advanced-ceiling", "argument": {"global_hourly": hourly, "generation": generation}}
+def surface(facts):
+    try:
+        return said(plug.surface(Surface.BRIDGE, facts))
+    except Exception:
+        return "raised"
+made = surface(ceiling(5, plug.runtime.state.meta()["generation"]))
+core = sqlite3.connect(home / "core.sqlite", timeout=10, isolation_level=None, check_same_thread=False)
+attached = plug.runtime.state.attach(core)
+core.execute("BEGIN IMMEDIATE")
+following = plug.runtime.state.meta()["generation"]
+out = {}
+writer = threading.Thread(target=lambda: out.update(write=surface(ceiling(4, following))))
+writer.start()
+time.sleep(0.3)
+record = {"interruption_id": "a" * 64, "thread_id": "0a1b2c3d-0001-7000-8000-000000000001", "state": "waiting",
+          "category": "usage_limit"}
+started = time.monotonic()
+try:
+    claimed = said(plug.claim_ledger(core, record, NOW, frozenset()))
+except Exception:
+    claimed = "raised"
+waited = time.monotonic() - started
+core.execute("COMMIT")
+writer.join()
+after = plug.runtime.state.meta()["global_hourly"]
+plug.runtime.state.close()
+core.close()
+print(json.dumps({"made": made, "attached": bool(attached), "claim": claimed,
+                  "claim_came": "at once" if waited < 2 else "late", "write": out["write"], "global_hourly": after}))
+'''
+
+
+class PortFixAGilDiff(unittest.TestCase):
+    """a1 (REVIEW-adv F1): a claim through the plug while another thread's plug call waits on SQLite for that claim."""
+
+    def test_the_claim_goes_on_while_the_other_write_waits(self):
+        with tempfile.TemporaryDirectory(prefix="portfixa-gil-") as scratch:
+            theirs, mine = Path(scratch) / "reference", Path(scratch) / "rust"
+            theirs.mkdir()
+            mine.mkdir()
+            expected = reference(GIL, str(theirs))
+            [actual] = rust([["gil", str(mine)]])
+        self.assertEqual(actual, {"ok": expected})
+        self.assertEqual(expected["claim_came"], "at once")
+        self.assertEqual(expected["write"].get("generation"), 2)
+
+
+# ------------------------------------------------------------------------------------------ a2: one bound, exit and output
+# A child that exits at once while one it started holds the pipes for HOLD seconds (cmd /c start /b PING): the tag's
+# `communicate(timeout=)` bounds the output's end too. PING asks loopback only.
+HOLD = 8
+
+
+def system32(name: str) -> str:
+    import os
+    return str(Path(os.environ["SystemRoot"]) / "System32" / name)
+
+
+def held(seconds: int = HOLD) -> list:
+    return [system32("cmd.exe"), "/c", "start", "/b", system32("PING.EXE"), "-n", str(seconds + 1), "127.0.0.1"]
+
+
+def gh_cases() -> list:
+    """[argv, stdin (text or None), timeout, (the seconds that part the answer's time classes)]."""
+    return [
+        [[system32("cmd.exe"), "/c", "echo", "answered"], None, 5, [3]],
+        [[system32("cmd.exe"), "/c", "exit", "3"], None, 5, [3]],
+        [[system32("cmd.exe"), "/c", "exit", "-1"], None, 5, [3]],      # returncode: Windows' unsigned 4294967295
+        [[system32("cmd.exe"), "/c", "more"], "from stdin\r\n", 5, [3]],
+        [[system32("PING.EXE"), "-n", "6", "127.0.0.1"], None, 2, [3.5]],
+        [held(), None, 3, [5.5]],
+    ]
+
+
+def came(seconds: float, parts: list) -> int:
+    return sum(seconds >= part for part in parts)
+
+
+GH = r'''
+import json, os, sys, time
+from codex_auto_resume_advanced.report import github
+cases = json.loads(sys.argv[1])
+found = []
+for argv, stdin, timeout, parts in cases:
+    started = time.monotonic()
+    try:
+        code, out, err = github.run_process(argv, env=dict(os.environ), cwd=os.environ["SystemRoot"],
+                                            stdin=None if stdin is None else stdin.encode("utf-8"), timeout=timeout)
+        answer = {"code": code, "out": out, "err": err}
+    except Exception as exc:
+        answer = {"raised": type(exc).__name__}
+    answer["came"] = sum(time.monotonic() - started >= part for part in parts)
+    found.append(answer)
+print(json.dumps(found))
+'''
+
+FINISH = r'''
+import json, subprocess, sys, time
+from codex_auto_resume_advanced.engine import anchor
+cases = json.loads(sys.argv[1])
+found = []
+for argv, timeout, parts in cases:
+    started = time.monotonic()
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+    answer = anchor.finish_request(process, timeout=timeout)
+    answer["came"] = sum(time.monotonic() - started >= part for part in parts)
+    found.append(answer)
+print(json.dumps(found))
+'''
+
+
+def finish_cases() -> list:
+    """[argv, timeout, parts]: what finish_request answers, and when."""
+    return [
+        [[system32("cmd.exe"), "/c", "echo", "tokens"], 5, [3]],
+        [[system32("PING.EXE"), "-n", "6", "127.0.0.1"], 2, [3.5]],
+        [held(), 2, [5.5]],
+    ]
+
+
+class PortFixAGhDiff(unittest.TestCase):
+    """a2 (REVIEW-adv F3): the gh runner's one time limit covers gh's output as well as its exit."""
+
+    def test_the_runner_answers_as_communicate(self):
+        cases = gh_cases()
+        expected = reference(GH, json.dumps(cases))
+        actual = rust([["gh", case] for case in cases])
+        for case, want, got in zip(cases, expected, actual):
+            self.assertEqual(got, {"ok": want}, case)
+        self.assertEqual(expected[-1]["raised"], "GhTimeout")
+
+
+class PortFixAFinishDiff(unittest.TestCase):
+    """a2: the anchor's request (and the weekly check, which shares `communicate`) bounded the same way."""
+
+    def test_finish_request_answers_as_communicate(self):
+        cases = finish_cases()
+        expected = reference(FINISH, json.dumps(cases))
+        actual = rust([["finish", case] for case in cases])
+        for case, want, got in zip(cases, expected, actual):
+            self.assertEqual(got, {"ok": want}, case)
+        self.assertEqual(expected[-1]["end"], "timed_out")
+
+# --------------------------------------------------------------------------------- a3: a creating open's OSError
+ENSURE = r'''
+import json, sys
+from pathlib import Path
+from codex_auto_resume import config
+from codex_auto_resume_advanced.state import AdvancedState, StateError
+from codex_auto_resume_advanced.registry import REGISTRY
+found = []
+for home, blocked in json.loads(sys.argv[1]):
+    home = Path(home)
+    home.mkdir(parents=True, exist_ok=True)
+    if blocked:
+        (home / blocked).parent.mkdir(parents=True, exist_ok=True)
+        (home / blocked).write_bytes(b"")
+    state = AdvancedState(config.Paths(home), registry=REGISTRY, clock=lambda: 1800000000.0)
+    try:
+        found.append({"written": state.set_global_hourly(5, generation=0, actor="dashboard")})
+    except Exception as exc:
+        found.append({"raised": type(exc).__name__, "state": isinstance(exc, StateError), "said": str(exc)})
+    finally:
+        state.close()
+print(json.dumps(found))
+'''
+
+
+class PortFixAEnsureDiff(unittest.TestCase):
+    """a3 (REVIEW-adv N1, AUDIT :178): `Paths.ensure()`'s OSError on a creating open is the state's own refusal,
+    StateError("cannot open the advanced state"), as `_opened`'s `except (OSError, sqlite3.Error)` makes it."""
+
+    def test_an_oserror_of_ensure_is_a_state_error(self):
+        blocks = [None, "logs", "config", "config/advanced"]   # the last: ensure() passes, the folder's mkdir fails
+        with tempfile.TemporaryDirectory(prefix="portfixa-ensure-") as scratch:
+            expected = reference(ENSURE, json.dumps([[str(Path(scratch) / ("reference-%d" % index)), block]
+                                                     for index, block in enumerate(blocks)]))
+            actual = rust([["ensure", str(Path(scratch) / ("rust-%d" % index)), block]
+                           for index, block in enumerate(blocks)])
+        self.assertEqual(actual, [{"ok": each} for each in expected])
+        self.assertEqual(expected[1], {"raised": "StateError", "state": True, "said": "cannot open the advanced state"})
+
+
+# ------------------------------------------------------------------------------------- a4: the courier's own name
+LAN = r'''
+import json
+from codex_auto_resume_advanced.courier import api
+print(json.dumps(api.lan_addresses()))
+'''
+
+
+class PortFixALanDiff(unittest.TestCase):
+    """a4 (REVIEW-adv N3): `lan_addresses` resolves `socket.gethostname()` - the DNS host name - with or without
+    %COMPUTERNAME% in the environment (the courier starts with its parent's). No request leaves the PC."""
+
+    def test_the_addresses_are_the_host_names(self):
+        import os
+        expected = reference(LAN)
+        for environment in (dict(os.environ), {k: v for k, v in os.environ.items() if k.upper() != "COMPUTERNAME"}):
+            exe = advreport.binary(EXAMPLE)
+            if not exe.is_file():
+                advreport.build(EXAMPLE)
+            done = subprocess.run([str(exe)], input=json.dumps({"cases": [["lan"]]}).encode("utf-8"),
+                                  capture_output=True, env=environment, creationflags=NO_WINDOW, timeout=300)
+            self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+            self.assertEqual(json.loads(done.stdout.decode("utf-8"))["results"], [{"ok": expected}],
+                             "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
+
+
+# ------------------------------------------------------------------------------- a5: the real transport's sends pool
+from rustdiff.appserverdiff import AppBase, Fake, facts, op  # noqa: E402
+
+POOL_THREAD = "0a1b2c3d-0001-7000-8000-00000000000a"
+POOL_HELP = "Usage: codex queue [OPTIONS]\n\n  --thread <ID>     the conversation\n  --message <TEXT>  what to send\n"
+
+
+class PortFixAPoolDiff(AppBase):
+    """a5 (AUDIT :224): the reference's P12 pool sends through core's own backend from its workers (`_pooled`: `sender is
+    self.backend`), each receipt waited for beside the others'; car-engine's real Transport hands that send
+    (`worker_send`) and waits for receipts the same way. Two and three sends at once, each `codex queue` 2 s long."""
+
+    def test_sends_wait_beside_each_other(self):
+        known = facts()
+        made = []
+        for count in (2, 3):
+            root = self.scratch / ("pool-%d" % count)
+            root.mkdir()
+            root = root.resolve()
+            local, home = root / "local", root / "codex-home"
+            home.mkdir(parents=True)
+            fake = Fake(local, {
+                "version": {"stdout": "codex-cli 0.171.0\n", "code": 0}, "help": {"stdout": POOL_HELP, "code": 0},
+                "queue": {"stdout": "Queued message 0a1b2c3d-0001-7000-8000-0000000000ff for thread {thread}.\n",
+                          "code": 0, "sleep": 2},
+                "server": {"answers": {}}})
+            env = {"LOCALAPPDATA": str(local), "ProgramW6432": r"C:\Program Files", "USERPROFILE": str(root / "profile")}
+            made.append({"world": {"env": env, "pid": 4242, "clock": 2000.0},
+                         "ops": [op("backend.new", str(home), str(fake.exe), False, known["version"], known["bundled"]),
+                                 op("backend.compatible"),
+                                 op("backend.sends_beside", POOL_THREAD, "keep going", count, 3.5)]})
+        self.script(made, "pooled sends")
+        expected = self.reference_answers(made)
+        self.assertTrue(all(case["results"][-1]["ok"]["beside"] for case in expected), expected)

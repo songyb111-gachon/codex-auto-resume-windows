@@ -84,11 +84,14 @@ def stand_in(builder, work: Path, root: Path = ROOT) -> None:
     (built / "advanced").mkdir(parents=True, exist_ok=True)
     (built / builder.GUI_EXE).write_bytes(STANDARD_WINDOW)
     (built / "advanced" / builder.GUI_EXE).write_bytes(ADVANCED_WINDOW)
-    (built / builder.MCP_EXE).write_bytes(LAUNCHER)
+    # v0.6.27: the MCP launcher is car-bin's, from the standard Rust workspace's build (D18), not make_gui.ps1's.
+    rust = work / "rust-release"
+    rust.mkdir(parents=True, exist_ok=True)
+    (rust / builder.MCP_EXE).write_bytes(LAUNCHER)
+    builder.RUST_BUILT = rust
     # make_gui.ps1 stamps what it builds, and the build refuses an executable without its tree's stamp:
     # the stand-ins are stamped for `root`, as a build of it would have left them.
     gui_stamp.write(built / builder.GUI_EXE, root, "standard", "window")
-    gui_stamp.write(built / builder.MCP_EXE, root, "standard", "launcher")
     if (root / "advanced" / "gui" / "window.sources").is_file():
         gui_stamp.write(built / "advanced" / builder.GUI_EXE, root, "advanced", "window")
     builder.ROOT = root
@@ -287,10 +290,16 @@ class WindowBuildScriptTests(unittest.TestCase):
 
     def test_the_overlay_is_read_only_for_the_advanced_window(self):
         self.assertEqual(self.script.count(r"Read-SourceList 'advanced\gui\window.sources'"), 1)
-        self.assertEqual(self.script.count("Read-SourceList '"), 2, "the window's list and the overlay")
+        # v0.6.27: and the host's own list (gui/host.sources), which only the standard run reads.
+        self.assertEqual(self.script.count("Read-SourceList '"), 3, "the window's list, the overlay and the host's")
+        self.assertEqual(self.script.count(r"Read-SourceList 'gui\host.sources'"), 1)
         branch = self.script[self.script.index("if ($Edition -eq 'advanced') {\n    $WindowSources"):]
         branch = branch[:branch.index("}")]
         self.assertIn(r"Read-SourceList 'advanced\gui\window.sources'", branch)
+        host = self.script[self.script.index("if ($Edition -eq 'standard') {"):]
+        host = host[:host.index("\n}")]
+        self.assertIn(r"Read-SourceList 'gui\host.sources'", host)
+        self.assertNotIn(r"advanced\gui", host, "the host is one file for both editions")
 
     def test_the_advanced_window_goes_where_the_release_build_takes_it_from(self):
         builder = load_builder("make_release_window")
@@ -299,11 +308,19 @@ class WindowBuildScriptTests(unittest.TestCase):
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
         self.assertIn("build/advanced/", ignored)
 
-    def test_only_the_standard_run_builds_the_shared_launcher(self):
-        launcher = self.script.index("-Name 'codex-auto-resume-mcp.exe'")
+    def test_it_compiles_no_launcher_and_places_cargos_since_the_rust_core(self):
+        """v0.6.27: the MCP launcher is car-bin's Rust one (D18), so make_gui.ps1 compiles the window (and the host) alone;
+        the standard run places the launcher from the standard workspace's release build beside them, as v0.6.26's
+        standard run left its own (advanced/tests/test_advanced_page_standard.py reads it there)."""
+        self.assertEqual(self.script.count("\nBuild -Name "), 1)
+        self.assertNotIn("-Name 'codex-auto-resume-mcp.exe'", self.script)
+        self.assertNotIn("McpLauncher.cs", self.script)
+        launcher = self.script.index(r"'target\release\codex-auto-resume-mcp.exe'")
         guard = self.script.rindex("if ($Edition -eq 'standard') {", 0, launcher)
-        self.assertNotIn("}", self.script[guard + len("if ($Edition -eq 'standard') {"):launcher])
-
+        self.assertGreater(guard, self.script.index("Build -Name 'CodexAutoResume.exe'"), "a block of its own")
+        self.assertIn("$placed = Join-Path $Out 'codex-auto-resume-mcp.exe'", self.script[launcher:])
+        # Built, when the workspace has none yet, as build/rust_release.py's build() builds it.
+        self.assertIn("'. tools/rustflags.sh release && cargo build --release --locked'", self.script[launcher:])
 
 LIFT = r"""
 $ErrorActionPreference = 'Stop'
