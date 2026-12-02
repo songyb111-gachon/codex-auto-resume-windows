@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 
 from rustdiff import actworld as aw
 from rustdiff import cliworld as cw
@@ -79,6 +80,23 @@ def core_words(program: str, words: list, home: Path) -> list:
     return words[script + 1:]
 
 
+def host_done(home: Path, seconds: float = 120.0):
+    """Wait for the watcher host car-legacy started and did not wait for (its table: `run` is "started, not waited
+    for") to end - its record is written as it ends. car-legacy returns once Windows started it, so its image is open
+    until it exits: it can be deleted only then (Integration 16: under load the record came ~0.2 s after car-legacy
+    returned, and the next line's fresh copy of the folder met the host's open image)."""
+    image = home / "app" / "bin" / "CodexAutoResume.exe"
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            image.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise AssertionError("the watcher host car-legacy started is still running after %d s" % seconds)
+            time.sleep(0.1)
+
+
 class LegacyShapesDiff(CliBase):
     @classmethod
     def setUpClass(cls):
@@ -117,6 +135,8 @@ class LegacyShapesDiff(CliBase):
                 stdin = b'{"jsonrpc": "2.0", "id": 1, "method": "ping"}\n' if "-c" in argv else b""
                 done = subprocess.run([str(home / "runtime" / program), *argv], input=stdin, capture_output=True,
                                       env=environment, cwd=str(workspace), creationflags=NO_WINDOW, timeout=600)
+                if argv[-1:] == ["run"]:
+                    host_done(home)
                 records = [json.loads(line) for line in (spec.with_name("world.json.calls").read_text(
                     encoding="utf-8").splitlines() if spec.with_name("world.json.calls").is_file() else [])]
                 # Refused lines end 2 with nothing run; the core's own 2 (setup unconfirmed, watcher-running stopped) is
