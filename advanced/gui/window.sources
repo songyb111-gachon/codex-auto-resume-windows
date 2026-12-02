@@ -20,7 +20,8 @@
 # example, each capability's before and after drawn from sample data - and (v0.6.20, #50) a delivered message followed
 # through from History - and (v0.6.20, Discussion #57) the tasks the power action waits for, and the form they are
 # picked with - and (v0.6.22) the loopback API's address and token, and Telegram's paired chat and commands - and
-# (v0.6.22 final) the saved accounts' usage meters. v0.6.23's Python version card is retired (D8).
+# (v0.6.22 final) the saved accounts' usage meters, and (v0.6.27-beta.2) the Timeline's reason for a Goal try taken back.
+# v0.6.23's Python version card is retired (D8).
 
 [advanced]
 advanced/gui/AdvancedPage.cs
@@ -39,6 +40,7 @@ advanced/gui/AdvancedAnchor.cs
 advanced/gui/AdvancedReport.cs
 advanced/gui/AdvancedUsage.cs
 advanced/gui/AdvancedRuns.cs
+advanced/gui/AdvancedTimeline.cs
 advanced/gui/AdvancedChat.cs
 advanced/gui/AdvancedCourier.cs
 advanced/gui/AdvancedAnalytics.cs
