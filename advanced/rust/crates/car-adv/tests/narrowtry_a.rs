@@ -982,3 +982,59 @@ fn no_table_no_wider_route() {
     assert_eq!(narrowing.unsettled(Route::SubagentFollowUp, T0), None);
     assert_eq!(narrowing.unsettled(Route::KeepGoingFullCount, T0), None);
 }
+
+// ------------------------------------------------------------------------------------------------ the words
+
+/// Every advanced language says both routes (seat nt-a): keep_going's `does` names MK, the three and a FAIL on the
+/// version; subagent_parent's names MS and the two looks; both `risks` say what is kept on this computer and name the
+/// measurement. English holds the exact sentences.
+#[test]
+fn every_language_says_both_routes() {
+    let mut seen = 0;
+    for entry in std::fs::read_dir(locales()).expect("locales") {
+        let path = entry.expect("entry").path();
+        if path.extension().and_then(|found| found.to_str()) != Some("json") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).expect("catalog");
+        let catalog = car_machine::json::from_str(&text).expect("JSON");
+        let word = |key: &str| match &catalog {
+            Value::Object(map) => match map.get(key) {
+                Some(Value::Str(found)) => found.as_str().unwrap_or_default().to_owned(),
+                _ => panic!("{} has no {key}", path.display()),
+            },
+            _ => panic!("not an object"),
+        };
+        let (kg, kg_risks) = (
+            word("statement.keep_going.does"),
+            word("statement.keep_going.risks"),
+        );
+        let (sp, sp_risks) = (
+            word("statement.subagent_parent.does"),
+            word("statement.subagent_parent.risks"),
+        );
+        let name = path.display().to_string();
+        assert_eq!(kg.matches("MK").count(), 2, "{name}: {kg}");
+        assert!(kg.matches('3').count() >= 2, "{name}: {kg}");
+        assert_eq!(sp.matches("MS").count(), 2, "{name}: {sp}");
+        assert!(
+            kg_risks.contains("MK") && kg_risks.contains("Codex"),
+            "{name}"
+        );
+        assert!(
+            sp_risks.contains("MS") && sp_risks.contains("Codex"),
+            "{name}"
+        );
+        if name.ends_with("en.json") {
+            assert!(kg.contains(
+                "unless the conversation's plan is read with every step's status understood; a conversation with no \
+                 plan gets the count you chose once three plans in a row have been read that way"
+            ));
+            assert!(sp.contains("two looks at least half a minute apart"));
+            assert!(kg_risks.contains("never counts as a measurement"));
+            assert!(sp_risks.contains("a reading that does not check out sends nothing"));
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 22, "every advanced language");
+}
