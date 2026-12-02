@@ -356,6 +356,23 @@ impl App {
         (&self.settings, &self.stored)
     }
 
+    /// What a test assigned of the reference App's `settings` and `_stored` (seat core5: test_watcher_health's loop
+    /// sets both before `run`), taken as that App's attributes are: the settings in force (and what the surfaces read
+    /// of them) and the stored ones, nothing read or written. Test-only, as [`App::harness_settings`].
+    #[doc(hidden)]
+    pub fn harness_assign_settings(&mut self, settings: Option<Map>, stored: Option<Map>) {
+        if let Some(settings) = settings {
+            self.settings = settings;
+            *self
+                .shared_settings
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = self.settings.clone();
+        }
+        if let Some(stored) = stored {
+            self.stored = stored;
+        }
+    }
+
     pub(crate) fn control(&self) -> car_control::Control {
         car_control::Control::new(
             self.paths.clone(),

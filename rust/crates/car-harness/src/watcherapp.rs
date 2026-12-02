@@ -514,6 +514,15 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             .unwrap_or_else(PoisonError::into_inner) =
             crate::bridge::managed_of(request.get("managed"));
     }
+    // Seat core5: what the test assigned of App's `settings` / `_stored` since the last answer (the App proxy sends
+    // only those it changed), taken before the step as the reference's attributes are.
+    if let Some(Value::Object(assigned)) = request.get("assigned") {
+        let map = |name: &str| match assigned.get(name) {
+            Some(Value::Object(values)) => Some(values.clone()),
+            _ => None,
+        };
+        held.app.harness_assign_settings(map("settings"), map("stored"));
+    }
     let mut answer = Map::new();
     match call {
         "app.refresh" => {
