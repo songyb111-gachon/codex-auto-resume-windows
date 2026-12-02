@@ -14998,12 +14998,18 @@ and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/redi
   already refuses `expires_at <= published_at`, so `now >= expires_at` implies `published_at < now`; the clause is O1's
   `lapsed` test kept for symmetry.
 * Gates: advanced/rust fmt --check rc=0 (after d438d0536), clippy --locked --all-targets -D warnings rc=0, deny rc=0,
-  test --locked --no-fail-fast: see the RETURN; rust fmt, clippy, deny rc=0 (nothing of rust/ changed but this file;
-  its tests not rerun); check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (every program the
-  same, no profile path).
-* GUI set (advanced/gui changed): the first two modules ran (test_dialog_list_card 8 OK, test_edition_audit 37 OK) before
-  the set was stopped to let the diffs run on this loaded PC; the rest - tests/ modules that read advanced/gui and the
-  advanced lane's page and catalog modules (scratchpad `car-v0627-nu-b-guiset.sh`) - is named in the RETURN.
+  test --locked --no-fail-fast rc=0 (a first run had courier smtp `a_quit_that_never_ends_is_cut_at_the_time_in_all`
+  fail on its time under the PC's load - untouched code; alone OK, the whole suite again rc=0); rust fmt, clippy, deny
+  rc=0 (nothing of rust/ changed but this file; its tests not rerun); check_groundwork OK (17 standard, 3 advanced
+  crates); check_rebuild rc=0 (every program the same, no profile path).
+* GUI set (advanced/gui changed), one module at a time through gui_lock.sh (each ran without the lock: none shows a
+  window): standard lane test_dialog_list_card, test_edition_audit (37), test_edition_build, test_l10n,
+  test_unread_keys_removed, test_rtl_values_kept OK; test_gui_late_words_reopened failed one budget under load, alone
+  under quiet.sh 8 OK; advanced lane test_advanced_word_keys, _keep_on, _keep_on_every, _registry, _korean_words,
+  _second_round_words, _words_late, _failed_measurement_words, _page_arming, _rows, _window_findings, _page_standard
+  OK. NOT RUN (the PC was too loaded for the whole set: the edition modules took 20 minutes each): the other ~26 tests/
+  modules that read advanced/gui (layout, motion, mirrored window, dialogs) and ~40 advanced page/layout modules - the
+  list is scratchpad `car-v0627-nu-b-guiset.sh`; the main session's GUI set or CI judges them.
 
 ### For the beta.2 changelog
 - NU7: "Advanced: compatibility data is no longer renewed on a schedule. Once it has expired it is kept as old data: its
