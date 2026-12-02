@@ -12680,7 +12680,6 @@
       "usageLimitExceeded_detected",
       "reset_expected",
       "blocking_limit_uncertain",
-      "not_taken_up",
       "continuation_submitted"
      ]
     }
@@ -12721,7 +12720,6 @@
       "usageLimitExceeded_detected",
       "reset_expected",
       "blocking_limit_uncertain",
-      "not_taken_up",
       "continuation_submitted"
      ]
     }

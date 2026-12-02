@@ -325,6 +325,10 @@ impl Engine {
             if record.is_none()
                 && let Some((found, corroborated)) = self.corroborated(raw, &shape, quiet)?
             {
+                // Seat nufix (REVIEW-nu NUR-6): a failure registered here is never also told as passed over - the
+                // history still calls its turn unknown (`say_passed_over`), as a usage limit Codex named is not.
+                self.passed_known
+                    .keep(turn_key(get(&found, "turn_id")), SKIPS_KEPT);
                 (record, hint) = (Some(found), Some(corroborated));
             }
             let admissible = record.is_none() && truthy(&admissible);

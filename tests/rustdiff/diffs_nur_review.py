@@ -17,25 +17,62 @@ outside the intended entries `NU6-*`:
   `limit_type`); the register raises, `collect` returns the error, and a usage limit Codex named on another conversation
   in the same read is not registered while the reading lasts (each tick, for up to CORROBORATION_SECONDS).
 
-Each test reproduces a finding of plans/v0627-rust/REVIEW-nu.md and fails today, so it runs only where CAR_NUR_FINDINGS=1:
+Each test reproduced a finding of plans/v0627-rust/REVIEW-nu.md; seat nufix fixed them (NUR-2, NUR-3, NUR-6) and the
+class runs by default now - CAR_NUR_FINDINGS=1 changes nothing:
 
-    CAR_NUR_FINDINGS=1 python -X utf8 tests/rustdiff/run.py --reference v0.6.26 --reference-python bundled -k diffs_nur_review
+    python -X utf8 tests/rustdiff/run.py --reference v0.6.26 --reference-python bundled -k diffs_nur_review
 """
 from __future__ import annotations
 
-import os
 import unittest
 
 from rustdiff import diffs_engine
 from rustdiff.diffs_engine import BASE, RESET, T1, T2, TURN_A, TURN_B, Scenario
 from rustdiff.diffs_engine_inputs import managed
-from rustdiff.diffs_engine_nu6 import failed, logged, records, spent_reading
+from rustdiff.diffs_engine_nu6 import DONE, NEW_TAG, failed, logged, records, spent_reading
 
 RECORD: list[str] = []
 
 
 def count(trace, name) -> int:
     return sum(1 for step in trace for call in step["calls"] if call[0] == name)
+
+
+def snapshot_event(bucket: str, used: int) -> dict:
+    return {"type": "event_msg", "payload": {"type": "token_count", "rate_limits": {
+        "limit_id": bucket, "primary": {"used_percent": used, "resets_at": RESET}}}}
+
+
+def complete_event(turn: str, error: bool) -> dict:
+    payload = {"type": "task_complete", "turn_id": turn}
+    if error:
+        payload["error"] = {"codex_error_info": "weekly_limit_reached"}
+    return {"type": "event_msg", "payload": payload}
+
+
+def foreign_scenarios() -> dict:
+    """Seat nufix (REVIEW-nu NUR-5, NUR-N4): a snapshot a later turn ran past, another model's spent window in the
+    snapshot, and another model's spent window in the live reading - each passed over exactly as v0.6.26 passes it."""
+    found = {}
+    other = {"available": False, "reset_at": RESET, "limit_type": "10080m",
+             "reason": "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed",
+             "windows": [{"bucket": "codex", "window": "primary", "used_percent": 20, "window_minutes": 300,
+                          "reset_at": RESET},
+                         {"bucket": "other", "window": "primary", "used_percent": 100, "window_minutes": 10_080,
+                          "reset_at": RESET}]}
+    for name, events, reading in (
+            ("nufix_snapshot_a_later_turn_ran_past",
+             [snapshot_event("codex", 100), complete_event("turn-that-ran-on", False)], spent_reading()),
+            ("nufix_snapshot_of_another_bucket",
+             [snapshot_event("codex", 20), snapshot_event("codex_other_model", 100)], other),
+            ("nufix_reading_of_another_bucket", [snapshot_event("codex", 95)], other)):
+        s = Scenario(name).enable().backend(usage_result=reading)
+        s.home("add_thread", T1)
+        s.home("_append", T1, events + [complete_event(TURN_A, True)])
+        s.home("add_turn", T1, TURN_A, "failed", completed=DONE, error_json=NEW_TAG, progress=False)
+        s.loaded(T1).tick().adv(61).tick().at(RESET + 61).tick().adv(11).tick()
+        found.update([s.done()])
+    return found
 
 
 def quiet_scenarios() -> dict:
@@ -68,7 +105,6 @@ def long_reading() -> dict:
             "reason": "one_or_more_exposed_windows_exhausted_blocking_bucket_not_attributed", "windows": windows}
 
 
-@unittest.skipUnless(os.environ.get("CAR_NUR_FINDINGS") == "1", "seat nur's findings (REVIEW-nu.md): CAR_NUR_FINDINGS=1")
 class CorroborationReviewDiff(unittest.TestCase):
     maxDiff = None
 
@@ -113,6 +149,24 @@ class CorroborationReviewDiff(unittest.TestCase):
         self.assertTrue(records(theirs), "v0.6.26 registers the usage limit Codex named on the other conversation")
         self.assertGreaterEqual(len(records(ours)), len(records(theirs)),
                                 "the other conversation's usage limit is not registered")
+
+    def test_a_contradicted_or_foreign_window_is_passed_over_as_in_v0626(self):
+        """Seat nufix (NUR-5, NUR-N4): what is registered, sent and logged equals v0.6.26 (the reading of another
+        bucket's window still costs the one reading NU6 asks at 95 % - entry NU6-reading-not-spent's kind)."""
+        scenarios = foreign_scenarios()
+        expected, actual = diffs_engine.traces(scenarios)
+        for name in scenarios:
+            theirs, ours = expected[name], actual[name]
+            self.assertNotIsInstance(theirs, dict, theirs)
+            self.assertNotIsInstance(ours, dict, ours)
+            RECORD.append("%s: usage reads v0.6.26 %d, rust %d; records v0.6.26 %s, rust %s; logged %s" % (
+                name, count(theirs, "usage"), count(ours, "usage"), records(theirs), records(ours), logged(ours)))
+            with self.subTest(case=name):
+                self.assertEqual(
+                    (records(ours), count(ours, "send"), logged(ours)),
+                    (records(theirs), count(theirs, "send"), logged(theirs)))
+                if name != "nufix_reading_of_another_bucket":
+                    self.assertEqual(count(ours, "usage"), count(theirs, "usage"))
 
 
 if __name__ == "__main__":
