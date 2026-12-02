@@ -279,9 +279,10 @@ pub fn sweep_soon<M: Machine + Send + 'static>(
         .spawn(move || {
             for delay in SWEEP_AFTER {
                 wait(delay);
+                // A sweep that raises (seat portfixc's RecursionError, Integration 16's merge) ends the sweep, as the
+                // reference's `except Exception: return` does; so does a look that leaves nothing set aside.
                 let looked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    sweep(&paths, None, &machine);
-                    candidates(&paths.home).is_empty()
+                    sweep(&paths, None, &machine).is_err() || candidates(&paths.home).is_empty()
                 }));
                 match looked {
                     Ok(false) => {}
