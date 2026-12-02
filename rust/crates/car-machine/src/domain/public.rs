@@ -326,6 +326,27 @@ pub fn self_check_note(
     layout: &Value,
     updated_from: &Value,
 ) -> Py<Value> {
+    self_check_note_with_label(
+        started_at,
+        word,
+        unknown,
+        layout,
+        updated_from,
+        &Value::Null,
+    )
+}
+
+/// v0.6.27 beta.2 (NU5): `self_check_note` and, where `label` is not null, the newest label of Codex's this version does
+/// not know - `{kind, word, count, engine, pointer}` - as the note's last key. With none, the note is v0.6.26's, byte
+/// for byte.
+pub fn self_check_note_with_label(
+    started_at: &Value,
+    word: &Value,
+    unknown: &Value,
+    layout: &Value,
+    updated_from: &Value,
+    label: &Value,
+) -> Py<Value> {
     let mut note = Map::new();
     note.insert(Str::from("format"), Value::from(SELF_CHECK_FORMAT));
     note.insert(Str::from("started_at"), Value::Float(to_float(started_at)?));
@@ -340,5 +361,45 @@ pub fn self_check_note(
     note.insert(Str::from("unknown_error"), unknown.clone());
     note.insert(Str::from("layout_untested"), layout.clone());
     note.insert(Str::from("updated_from"), updated_from.clone());
+    if !matches!(label, Value::Null) {
+        note.insert(Str::from("unknown_label"), label.clone());
+    }
     Ok(Value::Object(note))
+}
+
+#[cfg(test)]
+mod nu5_tests {
+    use super::*;
+
+    #[test]
+    fn the_note_has_the_label_as_its_last_key_only_where_there_is_one() {
+        let none = Value::Null;
+        let started = Value::Float(5.0);
+        let plain = self_check_note(&started, &none, &none, &none, &none).unwrap();
+        let again =
+            self_check_note_with_label(&started, &none, &none, &none, &none, &none).unwrap();
+        assert_eq!(plain, again);
+        let Value::Object(map) = &plain else { panic!() };
+        let names: Vec<&str> = map.keys().filter_map(|key| key.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "format",
+                "started_at",
+                "blocked",
+                "unknown_error",
+                "layout_untested",
+                "updated_from"
+            ]
+        );
+        let label = Value::from("x");
+        let with =
+            self_check_note_with_label(&started, &none, &none, &none, &none, &label).unwrap();
+        let Value::Object(map) = &with else { panic!() };
+        assert_eq!(
+            map.keys().last().and_then(|key| key.as_str()),
+            Some("unknown_label")
+        );
+        assert_eq!(map.get("unknown_label"), Some(&label));
+    }
 }

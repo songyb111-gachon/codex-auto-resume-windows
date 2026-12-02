@@ -1,7 +1,7 @@
 //! `domain/public.py`'s `self_check`: the self-check a reader may show, from what the watcher's file held. It reads
 //! `failures.TAG_SHAPE`, so it is car-policy's (cut C1); car-machine keeps the writer (`self_check_note`).
 
-use car_machine::json::Value;
+use car_machine::json::{Map, Value};
 use car_machine::pytext;
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::domain_public::{SELF_CHECK_FORMAT, WORDS};
@@ -19,6 +19,55 @@ fn version_shape(candidate: &str) -> bool {
         .is_some_and(|first| first.is_ascii_alphanumeric())
         && candidate.chars().count() <= VERSION_MAX
         && chars.all(|each| each.is_ascii_alphanumeric() || each == '.' || each == '-')
+}
+
+/// v0.6.27 beta.2 (NU5): `unknown_label` of a note - `{kind, word, count, engine, pointer}` of the newest label of
+/// Codex's this version does not know - as a reader may show it, or null: a kind of `thread_source` or `originator`, a
+/// plain word (what `domain/skips.py` `kind` prints: one to 32 letters, digits, `_`, `.`, `-`), a count of 1 to 999 999,
+/// the Codex version it was seen on (a version word, or null) and whether the edition has a way to take such a
+/// conversation up (a boolean, false where it says nothing else). Anything else is null.
+pub fn unknown_label_view(note: &Map) -> Value {
+    let Some(Value::Object(found)) = note.get("unknown_label") else {
+        return Value::Null;
+    };
+    let kind = match get(found, "kind") {
+        Value::Str(text) => text
+            .as_str()
+            .filter(|kind| matches!(*kind, "thread_source" | "originator")),
+        _ => None,
+    };
+    let word = match get(found, "word") {
+        Value::Str(text) => text.as_str().filter(|word| {
+            (1..=32).contains(&word.chars().count())
+                && word
+                    .chars()
+                    .all(|each| each.is_ascii_alphanumeric() || matches!(each, '_' | '.' | '-'))
+        }),
+        _ => None,
+    };
+    let count = match get(found, "count") {
+        Value::Int(count) => count
+            .as_i64()
+            .filter(|count| 0 < *count && *count < 1_000_000),
+        _ => None,
+    };
+    let (Some(kind), Some(word), Some(count)) = (kind, word, count) else {
+        return Value::Null;
+    };
+    let engine = match get(found, "engine") {
+        Value::Str(text) if text.as_str().is_some_and(version_shape) => {
+            get(found, "engine").clone()
+        }
+        _ => Value::Null,
+    };
+    let pointer = matches!(get(found, "pointer"), Value::Bool(true));
+    object([
+        ("kind", Value::from(kind)),
+        ("word", Value::from(word)),
+        ("count", Value::from(count)),
+        ("engine", engine),
+        ("pointer", Value::Bool(pointer)),
+    ])
 }
 
 /// `self_check(value, started_at)`: `{blocked, unknown_error, layout_untested, updated_from}` of the watcher that runs
@@ -69,16 +118,22 @@ pub fn self_check(value: &Value, started_at: &Value) -> Py<Value> {
     };
     let layout = version(get(map, "layout_untested"));
     let updated = version(get(map, "updated_from"));
-    if [&word, &unknown, &layout, &updated]
+    let label = unknown_label_view(map);
+    if [&word, &unknown, &layout, &updated, &label]
         .iter()
         .all(|each| matches!(each, Value::Null))
     {
         return Ok(Value::Null);
     }
-    Ok(object([
+    let mut shown = object([
         ("blocked", word),
         ("unknown_error", unknown),
         ("layout_untested", layout),
         ("updated_from", updated),
-    ]))
+    ]);
+    // v0.6.27 beta.2 (NU5): a fifth cell only where the note has the label; with none, the reader answers v0.6.26's.
+    if let (Value::Object(cells), false) = (&mut shown, matches!(label, Value::Null)) {
+        cells.insert("unknown_label".into(), label);
+    }
+    Ok(shown)
 }
