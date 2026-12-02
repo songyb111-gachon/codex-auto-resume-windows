@@ -17,6 +17,7 @@ rate-limit snapshot and the turn's own task_complete with its error - built with
 from __future__ import annotations
 
 import json
+import re
 import time
 import unittest
 
@@ -82,10 +83,15 @@ def intended_scenarios() -> dict:
     return found
 
 
+WORD = re.compile(r"[a-z][a-z0-9_]*(:[a-z0-9_:]+)?\Z")
+
+
 def records(trace) -> list:
+    """Each record's words (its category, state, reason and limit type: every text cell that is a plain word) and the
+    reset it waits for (an int cell equal to RESET) - the store's rows carry types, not column names."""
     rows = (trace[-1]["state"]["tables"] or {}).get("interruptions", [])
-    keep = ("category", "state", "limit_type", "reset_at")
-    return [{cell[0]: cell[1] for cell in row if cell[0] in keep} for row in rows]
+    return [[cell[1] for cell in row if (cell[0] == "str" and WORD.match(cell[1]))
+             or (cell[0] == "int" and cell[1] == int(RESET))] for row in rows]
 
 
 def count(trace, name) -> int:
