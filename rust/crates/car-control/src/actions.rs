@@ -609,7 +609,10 @@ impl Control {
             ])
         };
         if blank {
-            if !held.remove(&key) {
+            if !held
+                .remove(&key)
+                .map_err(|class| Failure::Other(class.to_owned()))?
+            {
                 return refuse("the state is busy", "state_busy");
             }
             return Ok(reply(false));
@@ -638,6 +641,7 @@ impl Control {
         match held.put(&key, text, None, still_waiting) {
             Ok(_) => Ok(reply(true)),
             Err(Put::Guard(failure)) => Err(failure),
+            Err(Put::Raised(class)) => Err(Failure::Other(class.to_owned())),
             Err(Put::Words(error)) => match error.code.as_str() {
                 "too_many_messages" => refuse(error.message, "too_many_messages"),
                 "state_busy" => refuse("the state is busy", "state_busy"),

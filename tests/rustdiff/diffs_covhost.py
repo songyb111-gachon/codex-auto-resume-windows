@@ -43,6 +43,7 @@ def dumped(value) -> str:
 
 def run_reference(script: str, spec: dict, profile: Path):
     folder = Path(tempfile.mkdtemp(prefix="car-v0627-covhost-spec-"))
+    profile.mkdir(parents=True, exist_ok=True)
     try:
         (folder / "spec.json").write_text(json.dumps(spec, ensure_ascii=False), encoding="utf-8")
         done = reference.run(script, folder / "spec.json", profile=profile)
@@ -54,7 +55,7 @@ def run_reference(script: str, spec: dict, profile: Path):
 
 
 class Base(acting.ActingBase):
-    def scratch(self, name: str) -> Path:
+    def fresh(self, name: str) -> Path:
         folder = Path(tempfile.mkdtemp(prefix="car-v0627-covhost-%s-" % name))
         self.addCleanup(shutil.rmtree, folder, True)
         return folder
@@ -173,7 +174,7 @@ class OnceWordsDiff(Base):
     def both(self, label: str, content, ops: list):
         answers = []
         for side in ("reference", "rust"):
-            folder = self.scratch("once")
+            folder = self.fresh("once")
             path = self.lay(folder, content)
             if side == "reference":
                 answers.append(run_reference(ONCE_SCRIPT, {"path": str(path), "ops": ops}, folder / "profile"))
@@ -203,7 +204,8 @@ import json, sys
 from pathlib import Path
 spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
 from codex_auto_resume import homefind
-sys.stdout.write(json.dumps([homefind.app_homes(base) for base in spec["bases"]], ensure_ascii=False))
+# ASCII: half of a surrogate pair cannot be written to a UTF-8 stream as it is.
+sys.stdout.write(json.dumps([homefind.app_homes(base) for base in spec["bases"]]))
 '''
 
 DIRECT = ("OpenAI", "Codex", "chrome-native-hosts-v2.json")
@@ -260,7 +262,7 @@ def app_cases() -> list:
 
 class AppHomesDiff(Base):
     def test_the_apps_list_of_every_kind(self):
-        root = self.scratch("apps")
+        root = self.fresh("apps")
         bases = ["", str(root / "no-such-folder")]
         for index, (label, places) in enumerate(app_cases()):
             base = root / ("b%02d" % index)
@@ -278,7 +280,7 @@ class AppHomesDiff(Base):
         labels = ["empty", "no such folder"] + [label for label, _ in app_cases()]
         self.assertEqual(len(actual), len(expected))
         for label, want, got in zip(labels, expected, actual):
-            self.assertEqual(dumped(got), dumped(want), label)
+            self.assertEqual(json.dumps(got), json.dumps(want), label)
         RECORD.append("app_homes: %d LOCALAPPDATA folders equal" % len(bases))
 
 
@@ -345,7 +347,7 @@ def tool_cases() -> list:
 class PluggedToolsDiff(Base):
     def test_declarations_of_every_shape(self):
         cases = tool_cases()
-        expected = run_reference(TOOLS_SCRIPT, {"cases": cases}, self.scratch("tools") / "profile")
+        expected = run_reference(TOOLS_SCRIPT, {"cases": cases}, self.fresh("tools") / "profile")
         actual = self.rust("covhost.plugged_tools", cases=cases)
         self.assertEqual(len(actual), len(expected))
         for index, (want, got) in enumerate(zip(expected, actual)):
@@ -450,3 +452,20 @@ class SurfacePlugDiff(Base):
                 self.run_both("acts", requests=build, world={"surface_plug": {"diagnostics": added}},
                               label="bundle with a plug's fields: " + label)
         RECORD.append("surface plug: %d diagnostics bundles with a plug's fields equal" % len(fields))
+
+
+class OnceWordsBridgeDiff(Base):
+    """`once-words` through the bridge over a file whose time is a whole number too large for a float: the tag's
+    `entries` raises OverflowError under the lock, and set_once_words lets it through (a request that could not be
+    completed, not a busy state) - for words taken away and for words set."""
+
+    def test_a_time_too_large_for_a_float(self):
+        huge = ('{"%s": {"text": "huge", "written_at": 1%s}}' % (acting.RESET, "0" * 400)).encode("utf-8")
+        requests = [acting.request("once-words", {"interruption_id": acting.RESET, "thread_id": acting.T1,
+                                                  "text": None}, ident=1),
+                    acting.request("once-words", {"interruption_id": acting.RESET, "thread_id": acting.T1,
+                                                  "text": "Then run the tests, please."}, ident=2),
+                    acting.request("once-words", {"interruption_id": acting.RESET}, ident=3)]
+        self.run_both("acts", requests=requests, tune=acting.write_file("home/config/once-words.json", huge),
+                      label="once-words over a time too large for a float")
+        RECORD.append("oncewords: the bridge's once-words over a time too large for a float equal")
