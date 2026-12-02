@@ -26,6 +26,7 @@ pub mod headless;
 pub mod hookclaims;
 pub mod keepgoing;
 pub mod localproof;
+pub mod narrowed;
 pub mod markerfree;
 pub mod oncemore;
 pub mod opentarget;

@@ -92,6 +92,11 @@ pub fn maker(
         "goal_continuation" => {
             engine::goal::make_with(paths, worlds::goal_world(paths, Arc::clone(&world.edges)))
         }
+        // v0.6.27 beta.2 (seat nt-b): reset_credit reads the narrowing (NARROW-TRY-DESIGN 2.1).
+        "reset_credit" => engine::credits::make_with(
+            paths,
+            engine::narrowed::Narrowing::product(paths, Arc::clone(&world.edges)),
+        ),
         "open_to_send" => engine::opentarget::make_with(paths, worlds::open_world(paths)),
         "steer_send" => engine::steer::make_with(paths, worlds::steer_world(paths)),
         "codex_chat" => engine::chat::make_with(paths, worlds::capability_open(paths)),
