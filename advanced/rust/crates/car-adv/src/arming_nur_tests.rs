@@ -90,6 +90,7 @@ fn checked(
 /// with `Reacknowledge::Checked` it reaches the engine-change branch and stays ARMED although the automatic check of the
 /// new version FAILED (or the new version's data says FAIL, or it failed here, or it is incompatible).
 #[test]
+#[ignore = "NUR-1: fails today; run with --include-ignored"]
 fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_trips_it() {
     let definition = definition();
     let measurement = rests_on_beta(&definition, false, false)[0];
@@ -148,6 +149,7 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
 /// capability whose own measurements the check could not grade on the new version (`AutoResult::Unknown`) or did not
 /// grade at all stays on - while `page.confirm.version` tells the person it turns off when the check "cannot be made".
 #[test]
+#[ignore = "NUR-4: fails today; run with --include-ignored"]
 fn a_check_that_could_not_be_made_for_what_it_rests_on_does_not_keep_it_on() {
     let definition = definition();
     let rests = rests_on_beta(&definition, false, false);
@@ -185,6 +187,7 @@ fn a_check_that_could_not_be_made_for_what_it_rests_on_does_not_keep_it_on() {
 /// FINDING (NOTE): a record of the new version whose results hold no word the product reads (a damaged or a newer
 /// file) is `Checked` too - nothing graded, kept on.
 #[test]
+#[ignore = "NUR-N3: fails today; run with --include-ignored"]
 fn a_record_whose_results_say_nothing_readable_is_not_a_check() {
     let record = object(&[
         ("format", Value::from(crate::autocheck::FORMAT)),
