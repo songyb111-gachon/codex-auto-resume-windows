@@ -126,8 +126,12 @@ pub fn run(op: &str, args: &[Value]) -> Out {
             let definition = defs::from_json(arg(args, 0)?)?;
             let row = row_of(arg(args, 1)?)?;
             let reack = match arg(args, 6)? {
-                Value::Str(word) if word.as_str() == Some("pending") => arming::Reacknowledge::Pending,
-                Value::Str(word) if word.as_str() == Some("checked") => arming::Reacknowledge::Checked,
+                Value::Str(word) if word.as_str() == Some("pending") => {
+                    arming::Reacknowledge::Pending
+                }
+                Value::Str(word) if word.as_str() == Some("checked") => {
+                    arming::Reacknowledge::Checked
+                }
                 Value::Str(word) if word.as_str() == Some("off") => arming::Reacknowledge::Off,
                 _ => return Err(bad()),
             };

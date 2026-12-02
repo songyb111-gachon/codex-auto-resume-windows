@@ -244,7 +244,8 @@ pub fn reacknowledgement(record: Option<&Value>, engine: Option<&str>, now: f64)
     }
     match record.get("engine") {
         Some(Value::Str(version)) if version.as_bytes() == engine.as_bytes() => {
-            if matches!(record.get("results"), Some(Value::Object(results)) if !results.is_empty()) {
+            if matches!(record.get("results"), Some(Value::Object(results)) if !results.is_empty())
+            {
                 Reacknowledge::Checked
             } else {
                 Reacknowledge::Off
@@ -977,9 +978,7 @@ impl<'a> Arming<'a> {
         let mut why: Vec<(String, String)> = Vec::new();
         for definition in self.registry.iter() {
             let row = row_of(&rows, &definition.id);
-            let found = standing_beta(
-                definition, row, policy, view, &measured, &checked, reack,
-            );
+            let found = standing_beta(definition, row, policy, view, &measured, &checked, reack);
             if let Some(change) = found.change {
                 self.off(&definition.id, change);
             } else if let Some(notice) = found.notice

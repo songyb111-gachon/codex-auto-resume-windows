@@ -29,9 +29,7 @@ fn object(pairs: &[(&str, Value)]) -> Value {
 fn definition() -> CapabilityDef {
     crate::registry::definitions()
         .into_iter()
-        .find(|each| {
-            each.compat.is_some() && !rests_on_beta(each, false, false).is_empty()
-        })
+        .find(|each| each.compat.is_some() && !rests_on_beta(each, false, false).is_empty())
         .expect("a capability with a compat id and measurements")
 }
 
@@ -110,28 +108,53 @@ fn the_automatic_checks_record_says_pending_checked_or_off() {
     let at = |seconds: f64| NOW - seconds;
     let cases: Vec<(&str, Option<Value>, Option<&str>, Reacknowledge)> = vec![
         ("no record yet", None, Some(NEW), Reacknowledge::Pending),
-        ("not an object", Some(Value::from("x")), Some(NEW), Reacknowledge::Pending),
+        (
+            "not an object",
+            Some(Value::from("x")),
+            Some(NEW),
+            Reacknowledge::Pending,
+        ),
         (
             "another revision",
-            Some(record(Value::from(NEW), &[("m1", "pass")], at(9.0), rev + 1)),
+            Some(record(
+                Value::from(NEW),
+                &[("m1", "pass")],
+                at(9.0),
+                rev + 1,
+            )),
             Some(NEW),
             Reacknowledge::Pending,
         ),
         (
             "the last check was of the old version",
-            Some(record(Value::from(OLD), &[("m1", "pass")], at(9_999.0), rev)),
+            Some(record(
+                Value::from(OLD),
+                &[("m1", "pass")],
+                at(9_999.0),
+                rev,
+            )),
             Some(NEW),
             Reacknowledge::Pending,
         ),
         (
             "checked on this version",
-            Some(record(Value::from(NEW), &[("m1", "pass")], at(9_999.0), rev)),
+            Some(record(
+                Value::from(NEW),
+                &[("m1", "pass")],
+                at(9_999.0),
+                rev,
+            )),
             Some(NEW),
             Reacknowledge::Checked,
         ),
         (
             "checked on this version, a fail recorded (warnings decide)",
-            Some(record(Value::from(NEW), &[("m1", "fail")], at(9_999.0), rev)),
+            Some(record(
+                Value::from(NEW),
+                &[("m1", "fail")],
+                at(9_999.0),
+                rev,
+            )),
             Some(NEW),
             Reacknowledge::Checked,
         ),
@@ -149,7 +172,12 @@ fn the_automatic_checks_record_says_pending_checked_or_off() {
         ),
         (
             "an attempt at the edge",
-            Some(record(Value::Null, &[], at(crate::autocheck::AT_MOST_EVERY), rev)),
+            Some(record(
+                Value::Null,
+                &[],
+                at(crate::autocheck::AT_MOST_EVERY),
+                rev,
+            )),
             Some(NEW),
             Reacknowledge::Off,
         ),
@@ -225,7 +253,13 @@ fn shadow_policy() -> Policy {
     }
 }
 
-fn stand(reack: Reacknowledge, row: &ArmRow, view: &Value, table: &Table, checked: &Results) -> Standing {
+fn stand(
+    reack: Reacknowledge,
+    row: &ArmRow,
+    view: &Value,
+    table: &Table,
+    checked: &Results,
+) -> Standing {
     standing_beta(
         &definition(),
         Some(row),
@@ -347,7 +381,14 @@ fn a_tripping_warning_still_turns_it_off_whatever_the_check_says() {
     // Unknown compatibility of an armed one still holds it back, as v0.6.26.
     let unknown = view(Some(NEW), "UNKNOWN", &definition);
     assert_eq!(
-        stand(Reacknowledge::Checked, &row, &unknown, &table, &Results::new()).held,
+        stand(
+            Reacknowledge::Checked,
+            &row,
+            &unknown,
+            &table,
+            &Results::new()
+        )
+        .held,
         Some(ArmingWarning::CompatUnknown)
     );
 }

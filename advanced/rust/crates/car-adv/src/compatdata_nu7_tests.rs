@@ -97,7 +97,14 @@ fn an_expired_newer_download_is_kept_as_old_only_where_the_caller_keeps_old() {
     // The beta's product: adopted as an old document, its FAIL kept for the engine in force, its PASS lapsed.
     let state = folder("beta");
     std::fs::write(state.join(DOWNLOAD), &raw).unwrap();
-    let found = table_for_beta(Some(&state), Some(ENGINE), &Table::new(), NOW, PRODUCT, true);
+    let found = table_for_beta(
+        Some(&state),
+        Some(ENGINE),
+        &Table::new(),
+        NOW,
+        PRODUCT,
+        true,
+    );
     assert!(!state.join(DOWNLOAD).exists());
     assert_eq!(sequence_of(&state.join(ADOPTED)), Some(5));
     assert_eq!(verdict(&found, "mimg"), Some(Verdict::Fail));
@@ -115,9 +122,19 @@ fn a_fresh_adopted_document_is_never_replaced_by_an_expired_one() {
     std::fs::write(state.join(ADOPTED), fresh_one(4, &[("mopen", "pass")])).unwrap();
     std::fs::write(state.join(DOWNLOAD), expired(5, &[("mopen", "fail")])).unwrap();
     adopt_beta(&state, None, NOW, PRODUCT, true);
-    assert!(!state.join(DOWNLOAD).exists(), "what is not adopted is removed");
+    assert!(
+        !state.join(DOWNLOAD).exists(),
+        "what is not adopted is removed"
+    );
     assert_eq!(sequence_of(&state.join(ADOPTED)), Some(4));
-    let found = table_for_beta(Some(&state), Some(ENGINE), &Table::new(), NOW, PRODUCT, true);
+    let found = table_for_beta(
+        Some(&state),
+        Some(ENGINE),
+        &Table::new(),
+        NOW,
+        PRODUCT,
+        true,
+    );
     assert_eq!(verdict(&found, "mopen"), Some(Verdict::Pass));
     let _ = std::fs::remove_dir_all(&state);
 }
@@ -127,7 +144,14 @@ fn an_expired_newer_download_replaces_an_older_expired_one() {
     let state = folder("old-over-old");
     std::fs::write(state.join(ADOPTED), expired(4, &[("mopen", "pass")])).unwrap();
     std::fs::write(state.join(DOWNLOAD), expired(5, &[("mopen", "fail")])).unwrap();
-    let found = table_for_beta(Some(&state), Some(ENGINE), &Table::new(), NOW, PRODUCT, true);
+    let found = table_for_beta(
+        Some(&state),
+        Some(ENGINE),
+        &Table::new(),
+        NOW,
+        PRODUCT,
+        true,
+    );
     assert_eq!(sequence_of(&state.join(ADOPTED)), Some(5));
     assert_eq!(verdict(&found, "mopen"), Some(Verdict::Fail));
     let _ = std::fs::remove_dir_all(&state);
@@ -210,7 +234,14 @@ fn local_evidence_carries_the_engine_in_force_past_a_lapsed_pass_never_past_a_ke
         expired(5, &[("mk", "pass"), ("mr", "fail")]),
     )
     .unwrap();
-    let table = table_for_beta(Some(&state), Some(ENGINE), &Table::new(), NOW, PRODUCT, true);
+    let table = table_for_beta(
+        Some(&state),
+        Some(ENGINE),
+        &Table::new(),
+        NOW,
+        PRODUCT,
+        true,
+    );
     let record = |route: Route, streak: i64| Record {
         route,
         engine: ENGINE.to_owned(),

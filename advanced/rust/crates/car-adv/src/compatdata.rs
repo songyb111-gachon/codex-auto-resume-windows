@@ -500,7 +500,9 @@ pub fn lapsed(
     }
     let mut best: Option<Document> = None;
     for document in candidates.into_iter().flatten() {
-        if !expired(&document, now) || in_force.is_some_and(|held| held.sequence >= document.sequence) {
+        if !expired(&document, now)
+            || in_force.is_some_and(|held| held.sequence >= document.sequence)
+        {
             continue;
         }
         if best

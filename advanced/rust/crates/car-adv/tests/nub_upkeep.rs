@@ -257,7 +257,11 @@ fn world(engine: &str, reack: Option<Reacknowledge>) -> Arc<World> {
     })
 }
 
-fn runtime_with(base: &Path, world: &Arc<World>, edges: Box<dyn Edges + Send + Sync>) -> Arc<Shared> {
+fn runtime_with(
+    base: &Path,
+    world: &Arc<World>,
+    edges: Box<dyn Edges + Send + Sync>,
+) -> Arc<Shared> {
     let registry = Arc::new(Registry::new(car_adv::registry::definitions()).expect("registry"));
     let table = measured();
     let options = Options {
@@ -356,7 +360,11 @@ fn stood(item: &Value) -> (String, String, Value, Value) {
 }
 
 /// Armed on OLD, then Codex is NEW: what the listing says after a read, in a world whose check says `reack`.
-fn after_update(case: &str, reack: Option<Reacknowledge>, tag: bool) -> (Arc<World>, Arc<Shared>, PathBuf) {
+fn after_update(
+    case: &str,
+    reack: Option<Reacknowledge>,
+    tag: bool,
+) -> (Arc<World>, Arc<Shared>, PathBuf) {
     let base = home(case);
     let world = world(OLD, reack);
     let before = runtime(&base, &world);
@@ -379,7 +387,10 @@ fn null() -> Value {
 
 #[test]
 fn v0626s_world_turns_it_off_on_a_new_version() {
-    for (case, reack, tag) in [("tag", None, true), ("off", Some(Reacknowledge::Off), false)] {
+    for (case, reack, tag) in [
+        ("tag", None, true),
+        ("off", Some(Reacknowledge::Off), false),
+    ] {
         let (_, shared, base) = after_update(case, reack, tag);
         assert_eq!(
             stood(&listed(&shared, GOAL)),
@@ -523,7 +534,11 @@ fn diagnostics_carry_the_old_data_only_where_it_is_kept() {
     let shown = shared.enter(car_adv::surfaces::diagnostics);
     assert_eq!(shown.get("compat_data"), Some(&label));
     drop(shared);
-    let tag = runtime_with(&base, &world, Box::new(TagEdges(TestEdges(Arc::clone(&world)))));
+    let tag = runtime_with(
+        &base,
+        &world,
+        Box::new(TagEdges(TestEdges(Arc::clone(&world)))),
+    );
     assert_eq!(
         tag.enter(car_adv::surfaces::diagnostics).get("compat_data"),
         None,
@@ -545,7 +560,11 @@ fn system(base: &Path) -> (car_config::Paths, car_adv::product::edges::SystemEdg
 
 fn record(engine: Option<&str>, results: &str, tried_at: f64) -> String {
     let engine = engine.map_or("null".to_owned(), |version| format!("\"{version}\""));
-    let checked = if engine == "null" { "null".to_owned() } else { format!("{tried_at}") };
+    let checked = if engine == "null" {
+        "null".to_owned()
+    } else {
+        format!("{tried_at}")
+    };
     format!(
         "{{\"format\": \"{}\", \"revision\": {}, \"key\": [\"d\", 1, 2], \"tries\": 1, \"tried_at\": {tried_at}, \
          \"engine\": {engine}, \"checked_at\": {checked}, \"results\": {results}, \"gone\": {{}}}}",
@@ -559,12 +578,22 @@ fn the_product_reads_the_automatic_checks_record() {
     let base = home("system-check");
     let (paths, edges) = system(&base);
     let now = car_adv::product::now();
-    assert_eq!(edges.engine_checked(Some(NEW)), Reacknowledge::Pending, "no record yet");
+    assert_eq!(
+        edges.engine_checked(Some(NEW)),
+        Reacknowledge::Pending,
+        "no record yet"
+    );
     std::fs::create_dir_all(&paths.advanced_dir).expect("advanced folder");
     let file = car_adv::autocheck::record_path(Path::new(&paths.advanced_dir));
     for (written, wanted) in [
-        (record(Some(OLD), "{\"m1\": \"pass\"}", now - 9_000.0), Reacknowledge::Pending),
-        (record(Some(NEW), "{\"m1\": \"pass\"}", now - 9_000.0), Reacknowledge::Checked),
+        (
+            record(Some(OLD), "{\"m1\": \"pass\"}", now - 9_000.0),
+            Reacknowledge::Pending,
+        ),
+        (
+            record(Some(NEW), "{\"m1\": \"pass\"}", now - 9_000.0),
+            Reacknowledge::Checked,
+        ),
         (record(Some(NEW), "{}", now - 9_000.0), Reacknowledge::Off),
         (record(None, "{}", now - 5.0), Reacknowledge::Pending),
         (record(None, "{}", now - 9_000.0), Reacknowledge::Off),
@@ -641,7 +670,10 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         .expect("the English line")
         .clone();
     assert!(said.contains("automatic check"), "{said}");
-    assert!(!said.contains("A new version of Codex turns it off"), "{said}");
+    assert!(
+        !said.contains("A new version of Codex turns it off"),
+        "{said}"
+    );
     let page = std::fs::read_to_string(
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../gui/AdvancedPage.cs"),
     )
@@ -669,7 +701,10 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         assert_eq!(line.matches("{version}").count(), 1, "{path:?}");
         assert_eq!(line.matches('{').count(), 1, "{path:?}: one placeholder");
         assert!(line.contains("Codex"), "{path:?}");
-        let name = path.file_stem().and_then(|stem| stem.to_str()).unwrap_or("");
+        let name = path
+            .file_stem()
+            .and_then(|stem| stem.to_str())
+            .unwrap_or("");
         if name != "en" {
             assert_ne!(line, &said, "{name} is in its own words");
         }
