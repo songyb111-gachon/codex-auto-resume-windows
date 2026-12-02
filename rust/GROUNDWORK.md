@@ -14988,6 +14988,30 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
   M8 the card marks a FAIL elsewhere failed, M9 results shown over a FAIL here, M10 a waiting message counted, M11
   unreadable evidence read as empty on the card, M12 a clean file does not verify - 12 of 12 caught.
 
+### Diffs and gates (at `b6397a873`, guards set: CAR_NO_REAL_* with REGISTRY/TOAST on private paths)
+
+* `rediff_ntc.py --reference v0.6.26` (detached, 9,269 s): 218 tests, 1,197,330 cases EQUAL, 415 INTENDED, 1 DIFFER -
+  `diffs_advtime_analytics_ntc`' token_files key, a digest of the scratch path, fixed by `scrubbed()`; rerun with the
+  intended rails: 0 DIFFER, 0 STALE - and 1 skip (the long self-check every full run skips).
+* advanced/rust: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 232 passed, 1 ignored,
+  3 FAIL under the PC's load (other seats' builds, 16+ rustc): car-adv smtp `a_quit_that_never_ends_is_cut_at_the_time_
+  in_all` (4 of 4 OK alone) and car-adv-bin hook_launcher's two 5 s bounds (6.0-6.4 s; 3 of 3 runs OK alone,
+  `--test-threads=1`) - code this seat does not touch, the same tests GROUNDWORK names under load before.
+* rust/: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 327 passed, 4 ignored, 2 FAIL -
+  car-platform `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset (nu2's
+  two above); not rerun without the guards.
+* `check_groundwork.py` OK (17 standard crates, 3 advanced); `check_rebuild.sh` rc=0 (4,049 s: every binary the same,
+  profile-path scan none).
+* GUI set (32 modules reading advanced/gui, one at a time through gui_lock.sh): 27 OK. Alone again: pages_ready_ahead
+  9 OK, pressed_before_ready OK, mirrored_window's MirrorSourceTests + MirrorKeyTests OK (the audit renders the standard
+  window and timed out past 2,700 s, as for the seats above). test_gui_first_frame stays red alone (the standard
+  window's first frame 2.7-5.5 s against 2,500 ms, once the first font 1.2 s against 250 ms): this seat changes nothing
+  of the standard window (no `gui/` file). test_no_console_windows is red at the base (`make_gui.ps1` names
+  codex-auto-resume-mcp.exe; fixed in Integration 16). test_tag_amendments alone: 1 FAIL, test_hook_launcher.py and
+  test_no_console_windows.py edited after the list froze them - base commits `63ba75119` / `5e2d0a08f`, files this seat
+  never touches; this seat's own amendment (test_advanced_registry) holds.
+* privacy_scan.py clean on the five added files.
+
 ### For the beta.2 changelog
 
 * Goal continuation (advanced): a failed M2b measurement made on another version of Codex no longer stops it trying
