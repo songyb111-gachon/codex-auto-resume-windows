@@ -225,7 +225,11 @@ fn the_command_line_s_outside_answers_as_v0_6_26_does() {
     std::fs::write(home.join("CodexAutoResumeSettings.exe"), b"MZ").unwrap();
     assert_eq!(activate(&open).0, 0);
     assert_eq!(activate(&chat).0, 0);
-    let exe = home
+    // The home as v0.6.26 resolves it (`Path.resolve()`: the long spelling, never TEMP's 8.3 one such as a runner's
+    // RUNNER~1), which is what the program starts - car-rust-integrate's lesson on the 8.3 TEMP.
+    let long = std::fs::canonicalize(&home).unwrap();
+    let long = long.to_string_lossy();
+    let exe = Path::new(long.strip_prefix(r"\\?\").unwrap_or(&long))
         .join("CodexAutoResumeSettings.exe")
         .to_string_lossy()
         .into_owned();
