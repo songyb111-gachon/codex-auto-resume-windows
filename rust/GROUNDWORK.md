@@ -15018,6 +15018,38 @@ note that it is not measured there and, after Restart, says so if Codex did not 
   `advturns/world.rs` a `parallel_dispatch` arm, `narrowing()` and `has()`; `advusage/main.rs` `local_narrowing()`.
   intended.json: four `NTB-*` entries (merge by id).
 
+### Review fixes (seat ntr, REVIEW-nt.md)
+
+Merged `car-v0627-ntr` at `bd3e05424` first (--no-ff `7c933084c`; it brings seat nt-a in, plus `tests/ntr_review.rs`
+and `tests/ntr_account.rs`). One commit each, the ntr test passing after it:
+* **NTR-1 (blocker), `fc2387f10`**: one evidence store per process. `narrowed::shared(paths)` is keyed by
+  `paths.advanced_dir` and nt-a's `product::worlds::local_proof(paths)` now answers that same instance (it delegates),
+  so keep_going's, subagent_parent's and reset_credit's records go to one `LocalProof` and one writer.
+* **NTR-2, `908040633`**: `Credits::proven_here` answers nothing while the store's `pending` holds a
+  `ResetCreditAutoSpend` attempt: no second automatic spend while one begun as evidence has no known outcome.
+* **NTR-4, `1f0389674`**: after Restart the account read is judged only when `present` is true; a failed or empty read
+  is unknown and keeps `restarted` (never `not_followed`).
+* **NTR-3 (blocker) + NTR-5, `66abe9cee`**: `statement.reset_credit.does`, `statement.parallel_dispatch.does` and
+  `statement.account_switch.does` say in all 22 advanced locales what the code does on an unmeasured Codex (the
+  design's sentences; the earlier revisions kept, Q-D); bases marked with `build/l10n.py --advanced mark`, and
+  `--advanced check` answers every catalog complete and current. The bullet "Statement words not changed" above is
+  superseded by this.
+* Tests after the fixes: ntr_review 6/6, ntr_account 7/7, narrowtry_credit 13, narrowtry_parallel 4, narrowtry_account
+  6, nt-a's narrowtry_a 16, localproof_statement 4; Python test_l10n 47 OK, the advanced lane above 180 OK +
+  test_advanced_statement_programs/_stopped_route 8 OK.
+* Re-diffs (bundled 3.14.10, against v0.6.26): `rediff_ntb.py` (with --build) Ran 39, OK; tests 32 EQUAL, 7 INTENDED,
+  0 DIFFER; cases 247 EQUAL, 45 INTENDED, 0 DIFFER, 0 STALE; narrowed/credit/parallel/account pass. `rediff_nta.py
+  --no-build` Ran 8, OK; tests 5 EQUAL, 3 INTENDED, 0 DIFFER; cases 278 EQUAL, 53 INTENDED, 0 DIFFER, 0 STALE;
+  narrowlook and narrowtry_a pass. No intended entry was widened.
+* **Docs still say the old narrowing** (car-docs / the main session's, not this seat's): docs/EDITIONS.md line 909
+  (reset credit "until measurement MR has passed ... never spends on its own") and line 1015 (parallel "until MQ
+  passes ... never more than 2"), and docs/CHANGELOG.md near line 4549; the Korean twins with them.
+* Gates after the fixes (behind wait_quiet): advanced/rust fmt --check, clippy --locked --all-targets -D warnings and deny rc=0; test --locked --no-fail-fast
+  rc=101 for five timing tests outside the seat's files (car-adv `courier::channels::smtp::tests::a_quit_that_never_
+  ends_is_cut_at_the_time_in_all`, car-adv-bin `hook_launcher::tests` x4) under the PC's load; rerun alone through
+  wait_quiet: smtp 4 passed, hook 11 passed, 0 failed (no file of either changed since bd3e05424). rust fmt, clippy,
+  test, deny rc=0. check_groundwork rc=0, check_rebuild rc=0 (every program the same, no profile path).
+
 ### Gates
 
 Every run with CODEX_AUTO_RESUME_CODEX_EXE at a missing path and CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/
