@@ -158,7 +158,16 @@ impl Route {
         let power = car_surface::notifier::POWER_STATUS
             .iter()
             .any(|(name, _)| *name == event);
-        if !power && !car_policy::settings::notification_enabled(&values, event).map_err(fail)? {
+        // v0.6.27 beta.2 (NU5): the notice of a label this version does not know is told under the needs-you switch,
+        // as a conversation that needs a person is: it is one that nothing here will recover.
+        let governing = if event == "unknown_label" {
+            "needs_you"
+        } else {
+            event
+        };
+        if !power
+            && !car_policy::settings::notification_enabled(&values, governing).map_err(fail)?
+        {
             return Ok(false);
         }
         let environ = |name: &str| std::env::var(name).ok();

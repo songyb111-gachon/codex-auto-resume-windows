@@ -1980,6 +1980,11 @@ namespace CodexAutoResume
             {
                 { "blocked", longest },
                 { "unknown_error", new Dictionary<string, object> { { "code", "responseStreamConnectionFailedOnRetry" }, { "count", 999999.0 } } },
+                // v0.6.27 beta.2 (NU5): the label's line at its fullest - the bridge says it in the language, so the audit
+                // stands a sentence of the longest sort in for it: the word at its longest, the count a million less one,
+                // and a pointer's worth of words after it.
+                { "unknown_label", new Dictionary<string, object> { { "text",
+                    "Codex marks some of your conversations in a way this version does not know: thread_source aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa (999999 in the last day). They are not recovered. To take them up, turn on the setting that names every conversation but the ones Codex makes for itself, which has a long name in some languages." } } },
                 { "layout_untested", "0.167.0-alpha.123456789.98765432" },
                 { "updated_from", "0.6.26-beta.12345678901234567890" },
             };
