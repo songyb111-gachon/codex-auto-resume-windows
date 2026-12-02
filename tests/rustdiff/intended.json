@@ -12646,5 +12646,1892 @@
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
+ },
+ {
+  "id": "NTC-m2b-fail-elsewhere-tried",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advturns_goaltry",
+  "test": "GoalTryDiff.test_route",
+  "cases": {
+   "route_fail_on_another_codex_tries #2 ask": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "object": "channel"
+     }
+    }
+   },
+   "route_fail_on_another_codex_tries #3 send": {
+    "reference": {
+     "ok": "BACKEND"
+    },
+    "rust": {
+     "ok": {
+      "outcome": "accepted",
+      "queue_id": "0a1b2c3d-0003-4000-8000-000000000001"
+     }
+    }
+   },
+   "route_fail_on_another_codex_tries #4 tries": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "engines": [],
+      "format": "car-goal-tries/1",
+      "pending": [
+       {
+        "at": 1800000000.0,
+        "engine": "0.155.0",
+        "goal": "cd0aa9856147b6c5",
+        "key": "8cc0f318e5903c70dc735ab231803621",
+        "phase": "sent",
+        "why": null
+       }
+      ]
+     }
+    }
+   },
+   "route_fail_on_another_codex_tries calls": {
+    "reference": [],
+    "rust": [
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"open\",\"goal_continuation\"]",
+     "[\"session\",\"enter\"]",
+     "[\"session\",\"thread/goal/set\",{\"status\":\"active\",\"threadId\":\"T41\"}]",
+     "[\"goals\",\"read\",\"T41\"]",
+     "[\"session\",\"thread/queue/add\",{\"clientUserMessageId\":\"0a1b2c3d-0002-4000-8000-000000000001\",\"input\":[{\"text\":\"Carry on.\",\"type\":\"text\"}],\"threadId\":\"T41\"}]",
+     "[\"session\",\"exit\"]"
+    ]
+   },
+   "route_fail_on_another_codex_tries journal": {
+    "reference": [
+     "armed goal_continuation None None None @0.0"
+    ],
+    "rust": [
+     "armed goal_continuation None None None @0.0",
+     "acted goal_continuation sender sender None @0.0"
+    ]
+   }
+  },
+  "summary": "Where M2b failed only on another version of Codex and the app holds the conversation, the Goal channel is tried on the version in force (the goal set active, the continuation queued, an entry kept); v0.6.26 and the first beta sent the ordinary continuation. A FAIL made on the version in force still defers."
+ },
+ {
+  "id": "NTC-m2b-fail-elsewhere-listing",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_the_listing",
+  "cases": {
+   "listing failed elsewhere": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": "measured",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "measurement_failed"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   }
+  },
+  "summary": "The Advanced features page lists the same tried line for goal_continuation where M2b failed only on another version of Codex."
+ },
+ {
+  "id": "NTC-m2b-fail-elsewhere-statement",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_the_statement",
+  "cases": {
+   "statement failed elsewhere": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [],
+     "check": {
+      "grade": "measured",
+      "version": null
+     }
+    },
+    "rust": {
+     "tried": {
+      "engine": "codex-cli 0.168.0-alpha.2",
+      "worked": 2,
+      "did_not": 1,
+      "unknown": 0,
+      "last": "did_not",
+      "last_at": 1799999909.5,
+      "window_seconds": 150
+     },
+     "warnings": [
+      "measurement_failed"
+     ],
+     "check": {
+      "grade": "failed",
+      "version": null
+     }
+    }
+   }
+  },
+  "summary": "goal_continuation's statement on a version M2b failed only elsewhere shows what the Goal tries came to there (the tried block), as on an unmeasured version; its measurement_failed warning stays."
+ },
+ {
+  "id": "NTC-ua-fail-elsewhere-reads",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advtime_analytics_ntc",
+  "test": "AnalyticsLocalDiff.test_the_pass",
+  "cases": {
+   "fail_on_another_codex_reads_the_rollouts": {
+    "reference": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": []
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [],
+      "token_files": [],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     }
+    },
+    "rust": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "0f8f07dabacc8075",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     }
+    }
+   }
+  },
+  "summary": "With local evidence kept (the advanced product), usage_analytics reads the rollouts per day where MTOK failed only on another version of Codex, and keeps what its check of the counts found; v0.6.26 read no rollout there (lifetime totals only)."
+ },
+ {
+  "id": "NTC-ua-check-kept",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advtime_analytics_ntc",
+  "test": "AnalyticsLocalDiff.test_the_pass",
+  "cases": {
+   "unmeasured_clean_pass_is_kept": {
+    "reference": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "c05b9ce4027e0724",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     }
+    },
+    "rust": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "c05b9ce4027e0724",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     }
+    }
+   },
+   "two_failed_passes_in_a_row": {
+    "reference": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        2,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.capped",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        3,
+        1800000601.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        2
+       ],
+       [
+        "usage_analytics",
+        "capped",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        25,
+        25,
+        25,
+        25,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "24e72175ec2515c3",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        603,
+        603,
+        1799999990000000000,
+        1800000000.0
+       ],
+       [
+        "5d38b57293bde401",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        645,
+        645,
+        1799999989000000000,
+        1800000601.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     }
+    },
+    "rust": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        2,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.capped",
+        null,
+        null,
+        null,
+        null
+       ],
+       [
+        3,
+        1800000601.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        2
+       ],
+       [
+        "usage_analytics",
+        "capped",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        25,
+        25,
+        25,
+        25,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "24e72175ec2515c3",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        603,
+        603,
+        1799999990000000000,
+        1800000000.0
+       ],
+       [
+        "5d38b57293bde401",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        645,
+        645,
+        1799999989000000000,
+        1800000601.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a312c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a22636f6e747261646963746564222c226c6173745f6174223a313830303030303630312e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a302c22756e6b6e6f776e223a312c227665726966696564223a307d5d7d"
+     }
+    }
+   },
+   "an_unchanged_pass_keeps_nothing_more": {
+    "reference": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "c41f7476c62eecaa",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     }
+    },
+    "rust": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null,
+        null,
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000601
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "c41f7476c62eecaa",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     }
+    }
+   },
+   "one_clean_file_is_enough": {
+    "reference": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        9,
+        9,
+        9,
+        9,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "01ed773e55719b24",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ],
+       [
+        "0b6d26bdfa78b21a",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        595,
+        595,
+        1799999989000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": null
+     }
+    },
+    "rust": {
+     "result": {
+      "ok": {
+       "answers": [
+        {
+         "object": "errand"
+        },
+        null
+       ],
+       "log": [
+        [
+         "clock"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000001"
+        ],
+        [
+         "clock"
+        ],
+        [
+         "source",
+         "codex"
+        ],
+        [
+         "project_key",
+         "0a1b2c3d-0001-7000-8000-000000000002"
+        ]
+       ]
+      }
+     },
+     "dump": {
+      "account_seen": [],
+      "admissions": [],
+      "arming": [],
+      "chat_messages": [],
+      "continuations": [],
+      "credit_spends": [],
+      "feed": [],
+      "headless_runs": [],
+      "hook_claims": [],
+      "journal": [
+       [
+        1,
+        1800000000.0,
+        "usage_analytics",
+        "analytic.ingested",
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "keep_going": [],
+      "meta": [
+       [
+        1,
+        0,
+        24
+       ]
+      ],
+      "meter": [],
+      "opens": [],
+      "options": [
+       [
+        "usage_wrap_up",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_wrap_up",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_five_hour",
+        1
+       ],
+       [
+        "usage_pause",
+        "window_weekly",
+        1
+       ],
+       [
+        "usage_analytics",
+        "last_ingest",
+        1800000000
+       ]
+      ],
+      "outbox": [],
+      "overrides": [],
+      "prompts": [],
+      "readings": [
+       [
+        1,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+       ]
+      ],
+      "records": [],
+      "remote": [],
+      "reset_rules": [],
+      "restarts": [],
+      "rules": [],
+      "sampler": [
+       [
+        "usage_analytics",
+        "ingested",
+        20833,
+        1
+       ]
+      ],
+      "samples": [],
+      "spend": [],
+      "steers": [],
+      "token_days": [
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        "8fc12f02f7be3102",
+        40,
+        40,
+        40,
+        40,
+        0
+       ],
+       [
+        "2026-11-20",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        "8fc12f02f7be3102",
+        9,
+        9,
+        9,
+        9,
+        0
+       ]
+      ],
+      "token_files": [
+       [
+        "01ed773e55719b24",
+        "0a1b2c3d-0001-7000-8000-000000000001",
+        892,
+        892,
+        1799999990000000000,
+        1800000000.0
+       ],
+       [
+        "0b6d26bdfa78b21a",
+        "0a1b2c3d-0001-7000-8000-000000000002",
+        595,
+        595,
+        1799999989000000000,
+        1800000000.0
+       ]
+      ],
+      "usage_samples": [],
+      "windows": [],
+      "wordings": []
+     },
+     "left": {
+      "config/advanced/localproof.json": "7b22666f726d6174223a226361722d6c6f63616c2d70726f6f662f31222c2270656e64696e67223a5b5d2c227265636f726473223a5b7b22636f6e747261646963746564223a302c22656e67696e65223a22636f6465782d636c6920302e3137312e30222c226c617374223a227665726966696564222c226c6173745f6174223a313830303030303030302e302c22726f757465223a2275736167655f616e616c79746963732e7065725f646179222c2273747265616b223a312c22756e6b6e6f776e223a302c227665726966696564223a317d5d7d"
+     }
+    }
+   }
+  },
+  "summary": "Each pass of usage_analytics on a version MTOK has not settled keeps what its check of the counts found in localproof.json (verified, unknown, contradicted after two failed passes in a row); v0.6.26 keeps no such file. Nothing it reads or shows otherwise changes."
+ },
+ {
+  "id": "NTC-pq-local-results",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advsurface_afterturn_ntc",
+  "test": "AfterTurnDiff.test_the_card",
+  "cases": {
+   "card unmeasured": {
+    "reference": {
+     "after_turn_unproven": true,
+     "after_turn_failed": false,
+     "after_turn_local": "<absent>"
+    },
+    "rust": {
+     "after_turn_unproven": true,
+     "after_turn_failed": false,
+     "after_turn_local": {
+      "engine": "codex-cli 0.171.0",
+      "worked": 3,
+      "unknown": 1
+     }
+    }
+   },
+   "card passed elsewhere": {
+    "reference": {
+     "after_turn_unproven": true,
+     "after_turn_failed": false,
+     "after_turn_local": "<absent>"
+    },
+    "rust": {
+     "after_turn_unproven": true,
+     "after_turn_failed": false,
+     "after_turn_local": {
+      "engine": "codex-cli 0.171.0",
+      "worked": 3,
+      "unknown": 1
+     }
+    }
+   }
+  },
+  "summary": "Where After this turn was not measured on the version in force, prompt_queue's card carries this PC's own results there (after_turn_local: worked and unknown), which the editor shows in place of the unproven line; v0.6.26 had only the mark."
+ },
+ {
+  "id": "NTC-pq-fail-elsewhere",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The seven narrowed capabilities (owner, 2026-12-02 ~05:00, question tool; plans/v0627-rust/NARROW-TRY-DESIGN.md)"
+  },
+  "family": "diffs_advsurface_afterturn_ntc",
+  "test": "AfterTurnDiff.test_the_card",
+  "cases": {
+   "card failed elsewhere": {
+    "reference": {
+     "after_turn_unproven": true,
+     "after_turn_failed": true,
+     "after_turn_local": "<absent>"
+    },
+    "rust": {
+     "after_turn_unproven": true,
+     "after_turn_failed": false,
+     "after_turn_local": {
+      "engine": "codex-cli 0.171.0",
+      "worked": 3,
+      "unknown": 1
+     }
+    }
+   }
+  },
+  "summary": "A FAIL of MT made only on another version of Codex no longer marks After this turn as failed on the version in force: the card says unproven with this PC's results; a FAIL made on the version in force still says it may not work."
  }
 ]

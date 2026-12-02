@@ -36,10 +36,11 @@
       "class": "W-i",
       "decision": "beta-features",
       "commits": [
-        "6bf1ebe28"
+        "6bf1ebe28",
+        "0b1f98172"
       ],
-      "sha256": "a5b0620a5c0cbd33fe93b86e60dda08b8e2ae6e02d0aeaf38b5d02f2cf0b28bc",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "f03d1a99d960f81d263a9daf0270c38b01f0f6faf02f9edd8b80c7ef2416cf28",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and beta.2's page.queue.local (seat nt-c, DECISIONS.md 'The seven narrowed capabilities') (BETA_PAGE_KEYS), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
