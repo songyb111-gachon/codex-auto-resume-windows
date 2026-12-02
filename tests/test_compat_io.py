@@ -37,7 +37,7 @@ BASE = compatio.load_bundled()[0]["sequence"]
 
 
 def registry_document(sequence=None, *, engines=(), advisories=(), published="2026-09-18T00:00:00Z",
-                      expires="2027-06-01T00:00:00Z", min_product="0.6.4", **extra):
+                      expires="2099-01-01T00:00:00Z", min_product="0.6.4", **extra):
     sequence = BASE + 4 if sequence is None else sequence
     value = {"format": compat.FORMAT, "sequence": sequence, "published_at": published,
              "expires_at": expires, "min_product": min_product, "requires_signature": False,
@@ -87,7 +87,7 @@ class ImportTests(Scratch):
             (registry_document(BASE + 7, min_product="9.0.0"), "from_newer_product"),
             (registry_document(BASE + 7, advisories=[dict(advisory(), state="VERIFIED")]), "range_cannot_grant"),
             (registry_document(BASE + 7, requires_signature=True), "signature_required"),
-            (registry_document(BASE + 7, published="2031-01-01T00:00:00Z", expires="2032-01-01T00:00:00Z"),
+            (registry_document(BASE + 7, published="2098-01-01T00:00:00Z", expires="2099-01-01T00:00:00Z"),
              "from_the_future"),
             ({"format": "codex-auto-resume-compat/2"}, "unknown_format"),
         ]
