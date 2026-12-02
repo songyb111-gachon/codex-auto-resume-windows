@@ -81,13 +81,16 @@ pub fn maker(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
         ),
-        "keep_going" => engine::keepgoing::make_with(
+        // v0.6.27 beta.2 (seat nt-a): both take their narrowed route's seams (NARROW-TRY-DESIGN 2.4, 2.5).
+        "keep_going" => engine::keepgoing::make_narrowed(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
+            worlds::narrowing(paths, Arc::clone(&world.edges)),
         ),
-        "subagent_parent" => engine::subagent::make_with(
+        "subagent_parent" => engine::subagent::make_narrowed(
             paths,
             worlds::look_world(paths, Arc::clone(&world.catalogs)),
+            worlds::narrowing(paths, Arc::clone(&world.edges)),
         ),
         "goal_continuation" => {
             engine::goal::make_with(paths, worlds::goal_world(paths, Arc::clone(&world.edges)))

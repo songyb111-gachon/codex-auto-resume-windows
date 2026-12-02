@@ -61,6 +61,8 @@ struct Inner {
     real: Arc<Follower>,
     catalogs: Arc<Catalogs>,
     measured: Value,
+    /// Seat nt-a: the scenario home's `localproof.json`, one per process (as the product's `worlds::local_proof`).
+    proof: Mutex<Option<Arc<car_adv::engine::localproof::LocalProof>>>,
 }
 
 impl Inner {
@@ -394,7 +396,75 @@ impl World {
             real: Follower::new(Arc::new(|| 0.0), 0.5),
             catalogs: Arc::new(Catalogs::new(catalogs, Box::new(|| "en".to_owned()))),
             measured,
+            proof: Mutex::new(None),
         }))
+    }
+
+    /// The scenario's measurements as a table (each `{name: [verdict, engine]}` a known measurement and verdict).
+    fn measured_table(&self) -> car_adv::measured::Table {
+        let mut table = car_adv::measured::Table::new();
+        if let Value::Object(map) = &self.0.measured {
+            for (name, entry) in map.iter() {
+                let (Some(measurement), Value::Array(pair)) = (
+                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    entry,
+                ) else {
+                    continue;
+                };
+                let verdict = pair
+                    .first()
+                    .and_then(|found| found.as_text())
+                    .and_then(car_adv::vocabulary::Verdict::parse);
+                let on = pair
+                    .get(1)
+                    .and_then(|found| found.as_text())
+                    .unwrap_or_default()
+                    .to_owned();
+                if let Some(verdict) = verdict {
+                    table.insert(measurement, (verdict, on));
+                }
+            }
+        }
+        table
+    }
+
+    /// keep_going's and subagent_parent's narrowed routes (seat nt-a, v0.6.27 beta.2): None - the plain world of
+    /// v0.6.26, so every call is the reference's - unless the scenario's seams hold `local` (an object): then the
+    /// measured table is the scenario's, `local.engine` the Codex in force (default the view's "0.155.0"; null: cannot
+    /// be told; read at each call, so ["seam", "local", {...}] moves it; `local.table` false: the table cannot be read)
+    /// and the evidence the installation's own file in the scenario's home. None of it is a call the reference makes,
+    /// so none is noted.
+    pub fn narrowing_in(&self, paths: &Paths) -> Option<car_adv::engine::narrowlook::Narrowing> {
+        if !matches!(self.0.seam("local"), Value::Object(_)) {
+            return None;
+        }
+        let table = self.measured_table();
+        let (engine, readable) = (self.0.clone(), self.0.clone());
+        let proof = Arc::clone(
+            self.0
+                .proof
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .get_or_insert_with(|| {
+                    Arc::new(car_adv::engine::localproof::LocalProof::real(paths))
+                }),
+        );
+        Some(car_adv::engine::narrowlook::Narrowing {
+            proof,
+            engine: Arc::new(move || match engine.seam("local") {
+                Value::Object(map) => match map.get("engine") {
+                    None => Some("0.155.0".to_owned()),
+                    Some(found) => found.as_text().map(str::to_owned),
+                },
+                _ => None,
+            }),
+            table: Arc::new(move |_engine: Option<&str>| {
+                match get(&readable.seam("local"), "table") {
+                    Value::Bool(false) => None,
+                    _ => Some(table.clone()),
+                }
+            }),
+        })
     }
 
     fn opener(&self) -> Opener {
@@ -705,8 +775,18 @@ impl World {
         match definition.id.as_str() {
             "headless_run" => engine::headless::make_with(paths, self.run_world()),
             "empty_response" => engine::emptyreply::make_with(paths, self.look_world()),
-            "keep_going" => engine::keepgoing::make_with(paths, self.look_world()),
-            "subagent_parent" => engine::subagent::make_with(paths, self.look_world()),
+            "keep_going" => match self.narrowing_in(paths) {
+                Some(narrowing) => {
+                    engine::keepgoing::make_narrowed(paths, self.look_world(), narrowing)
+                }
+                None => engine::keepgoing::make_with(paths, self.look_world()),
+            },
+            "subagent_parent" => match self.narrowing_in(paths) {
+                Some(narrowing) => {
+                    engine::subagent::make_narrowed(paths, self.look_world(), narrowing)
+                }
+                None => engine::subagent::make_with(paths, self.look_world()),
+            },
             "goal_continuation" => engine::goal::make_with(paths, self.goal_world_in(Some(paths))),
             "queue_for_open" => engine::foropen::make_with(paths, self.goal_world().goal),
             "open_to_send" => engine::opentarget::make_with(paths, self.open_world()),
