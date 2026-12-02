@@ -160,7 +160,8 @@ def front_page() -> set:
     """What `class Engine`'s own body defines, read from the engine package's source. Amended for the Rust core
     (tests/tag_amendments.json): `vars(Engine)` was read, and under CODEX_AR_CORE=rust `Engine` is the proxy over
     car-engine, whose namespace is the harness's; the class written in engine/__init__.py is the one this test holds."""
-    tree = ast.parse(Path(package.__file__).read_text(encoding="utf-8"))
+    import srcscan                      # the package read through srcscan, as test_srcscan asks of every test
+    tree = ast.parse(srcscan.read(srcscan.modules()["codex_auto_resume.engine"]))
     (body,) = [node.body for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine"]
     names = set()
     for node in body:
