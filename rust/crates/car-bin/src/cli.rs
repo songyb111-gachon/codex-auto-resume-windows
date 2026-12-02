@@ -746,11 +746,15 @@ fn cmd_cancel(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
     let thread = canonical_thread_id(args.get("thread_id").text().unwrap_or_default())?;
     let now = app.host().now();
     let opened = app.open_state()?;
+    // `_told_off(app, thread_id)` right after the cancel, inside the store's `with` (v0.6.26 commands/records.py
+    // cmd_cancel), as `disable` tells it: the edition's plug ends what it keeps for the conversation.
+    let told_off = || machine.plugs.get(&app.paths).conversation_off(&thread);
     let rows = match &opened {
         Opened::Store(store) => {
             store
                 .cancel_thread(&thread, now, "cli")
                 .map_err(store_error)?;
+            told_off();
             store
                 .all_records()
                 .map_err(store_error)?
@@ -760,6 +764,7 @@ fn cmd_cancel(machine: &Machine, global: &Global, args: &Namespace, io: &mut Io)
         }
         Opened::Legacy(store) => {
             store.cancel_thread(&thread, now).map_err(store_error)?;
+            told_off();
             Vec::new()
         }
     };
