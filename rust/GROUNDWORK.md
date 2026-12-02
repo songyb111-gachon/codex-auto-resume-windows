@@ -13623,3 +13623,66 @@ library only; the toolchain's own llvm-tools-preview (llvm-profdata, llvm-cov) c
 `AttributeError: 'Engine' object has no attribute '_session'` in engineproxy.py before any Rust call (the frozen modules, same
 proxy, pass) - check on int15b's normal build; diffs_advsurface's `measure {"measurement": "MZ"}`: Rust `invalid_request`, the
 reference raises KeyError; diffs_legacy's LegacyShapesDiff (FileExistsError on its scratch `ws`).
+
+## Seat covcases: the riskiest unreached code reached and compared (branch `car-v0627-covcases`, from int15b `38c5aae7d`, 2026-12-02)
+
+COVERAGE.md's T1 (the watcher's recovery path) and T2 #1 (P11's ledger) reached through **v0.6.26's own scenarios**, compared
+with the tag: `tests/rustdiff/diffs_covcases_engine.py` (`CovCasesEngineDiff`, one test per group) runs each named test module or
+class of the tag twice through `tests/rustdiff/twintests.py` - the tag's `src` on the reference Python (bundled 3.14.10), and
+car-engine through the scenario proxy (CODEX_AR_CORE=rust, the checkout's `src`, which the diff checks is the tag's) - and after
+every `Harness.tick`/`watch` of every harness compares both stores and the simulated Codex home table by table, the logs,
+notifications, sends, queue deletions, the plug's questions (`asked`) and moves, whether the step raised, and each test's own
+outcome. Ids, sha256 digests and continuation markers are read by order of first appearance (they are random on each side,
+and the reference differs from itself run to run on the last two). `engines` must say `proxy` for every Rust-side harness.
+
+| Group | The tag's tests | Reaches (COVERAGE.md) | Compared |
+|---|---|---|---|
+| routes | test_route_unheld, test_plug_points.UnloadedTests | T1 #1 routes.rs resume_unloaded, after_resume, silent, silent_proven, unheld_now | 30 tests, 188 steps |
+| records | test_plug_record_pause_keeps, _purposes, test_plug_records Waiting/InFlight | T1 #2 recordchannel.rs take_back | 35 tests, 120 steps |
+| errands | test_plug_points ErrandTests, TickTests, test_paused_residents | T1 #5 lib.rs errand, T2 #4 errand_guard | 19 tests, 49 steps |
+| sender | test_plug_points SenderTests, DeliveryTests | T1 #5 plugrecords.rs guarded_send | 18 tests, 88 steps |
+| caps | test_dispatch_lock.EngineCountsInTheClaimTests | T1 #4 announce.rs cap_delay (both reasons) | 3 tests, 11 steps |
+| usage | test_retry_now_usage_review, test_usage_read_rule | T1 #3 freshness.rs not_served | 9 tests, 14 steps |
+| ledger | test_plug_points.LedgerTests | T2 #1 car-store ledger.rs authorizer, attach checks | 11 tests, 57 steps |
+
+`EXCLUDED` (ten tests, run but not compared, each with its reason in the file): they set or patch a Python internal car-engine
+never reads (`presend_problem`, `quiet_until`, `policy_values`, `Engine.allowed`, `_record_problem` called from inside its own
+replacement) or assert Python object identity of views. LEDGER's rule: none is a behavioural difference.
+
+T1 #8 `car-policy edition::load` has no product caller yet and no reference answer a diff could ask (Python imports a package,
+Rust is handed a factory): `rust/crates/car-policy/tests/edition_load.rs` writes edition.py's arms down.
+
+**Port gap found (fixed, its own commit):** car-engine's `Engine::errand` handed every guard call to `store.errand_guard`; the
+reference's `plughands.Errand.run` lets one errand ask for at most ERRAND_GUARDS (8) a tick and answers the ninth with
+`nullcontext(False)` (no transaction). Now counted in `errand`.
+
+**Harness gaps found (engineproxy.py, fixed):** a route without `takes_words` was asked `getattr(found, "takes_words")` (an
+AttributeError, so every such route was DEFER - test_plug_points.UnloadedTests failed on the Rust core for that alone); `has`
+named a `resume`/`run`/`send`/`pools`/`start` that is not callable (the reference takes none); the errand guard a Python
+errand enters now has plughands._Once's shape (entered once; car-engine counts the calls); the view's `last_usage` is a pair.
+
+**Mutation checks** (one at a time, each against its group): after_resume's poll +1 s (routes: FAIL), unheld_now without
+`ours` (routes: FAIL), take_back's two reasons swapped (records: FAIL), cap_delay's spacing +1 s (caps: FAIL), the errand cap
+at nine (errands: FAIL), edition::load's API_MISMATCH as FACTORY_FAILED (edition_load: FAIL). Two stayed green, both on lines
+these scenarios do not reach (measured): cap_delay's day margin (announce.rs 263-269: the tag's day test meets no claim a day
+old) and not_served's `busy` (freshness.rs 155).
+
+**Measured** (`covmeasure.py build|test|rustdiff --only std`, then each covered line of this run taken off the cov seat's
+unreached lines; COVERAGE.md "After covcases"): car-engine 76.9 % -> 85.3 % of lines, car-policy 93.9 -> 94.6 %, the standard
+crates 86.0 -> 86.9 %. routes.rs 82 -> 276 / 333 lines, recordchannel.rs 60 -> 99 / 104, freshness.rs 216 -> 274 / 311.
+**Not reached by the ledger group:** car-store's `ledger.rs` authorizer and `plugclaims.rs errand_guard` - the scenario proxy
+keeps the test's Python Store, so P11's ledger and the errand guards ran there; car-engine's side of them is what was compared.
+Reaching car-store's needs a diffs_store case with a scripted ledger (store.script through car-harness).
+
+**Rerun:** `python -X utf8 tests/rustdiff/rediff_covcases.py --reference v0.6.26 [--no-build]` (the scope's files changed since
+the tag, the diff family, the edition_load test). One group alone: `CODEX_AR_COVCASES_ONLY=routes,caps`.
+
+**For later seats:**
+
+* Not reached here: T1 #6 car-codex `send_within` has no caller (car-engine sends through `send_shared`; a candidate to delete),
+  T1 #7 `LocalSource::elsewhere` (the bridge's labels of another Codex home's records: a bridge diff with `codex_homes` and a
+  record whose `home_key` names it - `diffs_bridge_commands`' world has no such record yet) and `pairing::row` (a helper for
+  tests), T1 #9 the scheduler's few arms.
+* twintests.py takes any test of the tag that builds test_engine's Harness: another group is one line in `GROUPS`.
+* covmeasure.py (seat cov's) gained `--only std|adv`, `--cargo-test "<args>"` and `--with-profdata FILE` (a later seat counts its
+  own runs on top of the cov seat's whole measurement).
