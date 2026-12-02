@@ -1188,3 +1188,40 @@ fn unknown_errors(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value 
     map.insert("count".into(), Value::from(count as i64));
     Value::Object(map)
 }
+
+#[cfg(test)]
+mod nu5_tests {
+    use super::*;
+
+    fn counted() -> Value {
+        let mut cell = Map::new();
+        cell.insert("kind".into(), Value::from("thread_source"));
+        cell.insert("word".into(), Value::from("brand_new"));
+        cell.insert("count".into(), Value::from(3_i64));
+        Value::Object(cell)
+    }
+
+    #[test]
+    fn nu5_a_counted_label_carries_its_engine_and_the_editions_pointer() {
+        let said = labelled(&counted(), &Value::from("26.1.2"), true);
+        let Value::Object(cell) = said else {
+            panic!("a counted label is an object");
+        };
+        assert_eq!(cell.get("kind"), Some(&Value::from("thread_source")));
+        assert_eq!(cell.get("word"), Some(&Value::from("brand_new")));
+        assert_eq!(cell.get("count"), Some(&Value::from(3_i64)));
+        assert_eq!(cell.get("engine"), Some(&Value::from("26.1.2")));
+        assert_eq!(cell.get("pointer"), Some(&Value::Bool(true)));
+        let plain = labelled(&counted(), &Value::Null, false);
+        let Value::Object(cell) = plain else {
+            panic!("a counted label is an object");
+        };
+        assert_eq!(cell.get("engine"), Some(&Value::Null));
+        assert_eq!(cell.get("pointer"), Some(&Value::Bool(false)));
+    }
+
+    #[test]
+    fn nu5_nothing_counted_is_no_label() {
+        assert_eq!(labelled(&Value::Null, &Value::from("26.1.2"), true), Value::Null);
+    }
+}
