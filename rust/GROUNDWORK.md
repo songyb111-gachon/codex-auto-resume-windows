@@ -14708,3 +14708,108 @@ The advanced edition's "Start the 5-hour window early" starts the window again a
 conversation (it stopped with "could not start the window now (state)" until the watcher restarted), and the reset message
 carried by a forced stop's own turn is sent after one too (reported by [@godadom](https://github.com/godadom),
 [#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+
+## Seat beta1: a rehearsal of the first beta's integration (branch `car-v0627-beta1`, from `car-v0627-int15b` `38c5aae7d`, 2026-12-02)
+
+A BETA seat: the first beta as the owner scoped it (DECISIONS.md "#72 and the first beta's scope": #70's Goal try, #72, and
+what #71's data needs), merged on a branch of its own beside Integration 16 - never into dev or main, never pushed. The
+beta's contents, its changelog draft, every intended entry for the owner and the steps after the alpha are in
+`outputs/plans/v0627-rust/BETA1-PLAN.md`. Re-diff: each merged seat's own (`rediff_gf2.py`, `rediff_gf3.py`,
+`rediff_goal.py`, `rediff_gf5.py`, `rediff_fix72.py`, all `--reference v0.6.26`), then the families of "The end run" below.
+
+### The merges (each `--no-ff`, both sides kept; after each, a build of both workspaces and the seat's re-diff)
+
+| commit | seat (tip) | what the merge needed | re-diff |
+|---|---|---|---|
+| b1cc699ea | gf2 (d3ac16ffb) - with gf1, gfr, GFR-1 core-wide, seat O3, audit0's rails and O1-O5, fixb's F-fixes, and GF5 (de2ae71d8 is its ancestor) | steer.rs: fixb's F20 refusal (no Codex home -> state_unavailable) kept where no test asker answers, proxy5f3's asker still asked first with None; goal.rs: `GoalHands::send(.., attempt)` and `send_in(.., guard, attempt)`, the try's entry written before the guard is entered (a JSON file, never advanced.sqlite - fix72's site 10); car-bin table.rs both tests; advproxy runtime.py the tree's `errands` | rediff_gf2: 34 OK, 32,762 EQUAL / 192 INTENDED / 0 DIFFER / 0 STALE, car-adv try pass; rediff_gf5: 38 OK, 0 DIFFER |
+| b74950597 | gf3 (9d90ca5e8) | the groundwork only | rediff_gf3: diffs_advsurface failed (below, fixed in 0ac6d9913); GoalTried INTENDED, car-adv surfaces pass |
+| 0ac6d9913 | - | diffs_advsurface on the merged tree: audit0's O4 left power_after_tasks nothing to arm in part 6 (CAR_NO_POWER_ACTION offers no action), so the Rust lane drops that variable (nothing acts there: no watcher runs, car-control never acts); and proxy5d2's measuring asked `sys.modules` for the reference's measure module, which this scenario never imported (KeyError where v0.6.26 refuses "MZ") - `proxy4b2_measure._module` imports it as the reference does on that call | -k diffs_advsurface: 8 OK |
+| b96e0487d | gf4 (83414aac5) | GF4's forwarder of goal_continuation's own `gate` dropped: proxy5h's (ops_proxy5h `code_call`, RustCode SAID) already carries it; the ledger keeps proxy5h's / proxy5a2's GREEN lines and this tree's RUN_WAITS; intended.json HEAD's 21 entries + GF4's 16 | rediff_goal: GoalTryDiff's F10 STALE (below) |
+| 6f448e448 | - | GF4's F10 corpus predates GFR-3n (a damaged file read as empty and replaced): all three scenarios now answer as v0.6.26 but P23 - renamed `..._is_refused_...`, the entry keeps the one case `f10_damaged_file_is_refused_and_kept #7 ask` (reference ValueError, Rust DEFER) | -k goaltry -k ntended -k AdvTurnsContDiff: 9 OK, 191 EQUAL, 137 INTENDED, 0 DIFFER, 0 STALE; goaltry_claim 3, goaltry_world 20 pass |
+| 1af99131e | fix72 (c3c80f1e3) | intended.json + fix72-anchor-after-claim; groundwork | rediff_fix72: 7 OK, 1 INTENDED, store errand guard / anchor / reset message after a claim pass |
+| (none) | gf5 (de2ae71d8) | already up to date (in gf2) | with gf2's |
+
+### The first beta's open items (each a commit with a test that failed before)
+
+* **(a) bc5fcbeed** Diagnostics says a refused tries file. `goaltry::load(file)` is the one rule (no file: empty tries;
+  there but unreadable, too large, a folder, not JSON or out of shape: None) - GoalTries' read and the surfaces both use it;
+  `seam::Edges::goal_tries_refused` (default false: every stand-in world and reference diff unchanged); SystemEdges answers
+  it read only; `Arming::goal_tries_view` adds `"unreadable": true` (no engines) even where no try was ever made. Test
+  `goaltry_surfaces::diagnostics_say_when_the_tries_file_is_there_but_refused` (None before). Not an intended entry: no
+  reference diff's world has the file; named in BETA1-PLAN for the owner.
+* **(b) 50f9f59a0** `reason.channel_not_taken` in 22 languages: car-words `beta.rs` `OWN` (each language in the words its
+  catalog uses for `event.withdraw` and the continuation), `text()` answers the person's language, `UNTRANSLATED` empty; the
+  catalogs in `locales/` stay the tag's. Unit test fails before (English everywhere). **Not shown anywhere yet**: the timeline
+  dialog (gui/DashboardActions.cs) shows each event's code and its new state, never the stored reason - a GUI change for the
+  main session to decide (BETA1-PLAN "Left").
+* **(c) 6bf1ebe28 + b2ca93451** test_advanced_registry's ShippedCatalogTests (2 tests) count `BETA_PAGE_KEYS` (GF3's five
+  `page.tried.*`), every assertion kept; tests/tag_amendments.json names the file, class W-i, new decision `beta-features`
+  (the owner's 2026-12-01 scope + the 2026-11-29 Q1 list). auditleft's `warning.measurement_failed.expired` is not in this
+  tree; if it comes, add it to BETA_PAGE_KEYS's sibling set and re-freeze the digest.
+* **4b28a580c** (found by the ledger run) ledger.py `RUN_INTENDED`: test_advanced_measure's
+  `M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only` fails on the proxy lane on its
+  `goal_active_after` alone (checked on the lane) - fixb's F21 (the test's session has no goals database); `--run` counts a
+  named test as intended only where the reference's lane passes and the proxy's fails, and prints the entry.
+
+### The end run
+
+```
+run.py --build --reference v0.6.26 --reference-python bundled -k diffs_advturns -k diffs_advplug -k diffs_advpolicy
+  -k diffs_advstore -k diffs_advmake -k diffs_advsurface -k diffs_advmeasure -k diffs_advcodex -k diffs_advtime
+  -k diffs_advcourier_state -k diffs_advfixb -k RegistryDiff -k diffs_engine -k diffs_store -k watcher -k diffs_audit0
+  -k ntended                     194 tests in 2,735 s; cases through the rails 1,191,570 EQUAL, 443 INTENDED, 0 DIFFER;
+                                 O4Diff ERROR and O5Diff STALE came from this seat's own environment (CAR_NO_REAL_REGISTRY
+                                 and _TOAST set to "1": corefix's stub refuses unless they name a folder / a file) - rerun
+                                 with them naming scratch paths: -k diffs_audit0 -k ntended OK (4 INTENDED, 0 STALE).
+                                 EnginePanicDiff (6) and EnginePoolDiff (3) ERROR in the Python harness (engineproxy's
+                                 `_usage_cache` setter asks `_session` inside OptionsMixin.__init__) - none of those files
+                                 changed since int15b 38c5aae7d; GF2 saw the panics' six at its base too: NOT this seat's
+advproxy/ledger.py --run (bundled 3.14.10) the goal, measure and registry files: 17 of 17 GREEN after 4b28a580c
+                                 (test_advanced_goal 45, goal_set_race 3, goal_verified_resets 5, p16_where 4, registry 65,
+                                 measure 87 with F21 intended, measure_m4/m4b/mal/mauto/mb/mgave/mqo/stage4/v019/v020, measured)
+GUI set (gui_lock.sh, one module at a time; the 28 modules that read AdvancedPage.cs, test_advanced_shots left out):
+                                 10 standard + 18 advanced, all OK (a reboot at 20:17 stopped the run after layout_4; the
+                                 last six were rerun, OK); gui_lock ran each without the lock (screen ledger)
+Python: test_advanced_registry (advanced lane) 65 OK; tests/ modules that read the ledger, intended.json or advsurface
+                                 (test_rust_lanes, test_rustdiff_advproxy_lane/_retired, _private_temp, _refguard,
+                                 _script_command): 51, 1 FAIL - test_rustdiff_script_command names ledger.py's RUN_WAITS
+                                 string "[sys.executable, ..." which int15b 38c5aae7d has too: not this seat's.
+                                 test_tag_amendments: ShapeTests OK; BranchTests names tests/test_hook_launcher.py and
+                                 tests/test_no_console_windows.py (digests changed after the list froze them; so on int15b too)
+```
+
+### Mutations (each alone, restored; `git status` clean after)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | Diagnostics ignores a refused file (`refused` false) | goaltry_surfaces diagnostics_say_... |
+| 2 | `load` reads a file that is there but unreadable as empty | goaltry unit the_real_file_..., world f10_..., diagnostics_say_... |
+| 3 | SystemEdges never says refused | diagnostics_say_... |
+| 4 | `beta::text` ignores OWN (English everywhere) | car-words a_beta_key_is_in_no_catalog_and_has_its_own_words... |
+| 5 | GF4-f10's remaining entry removed | GoalTryDiff: DIFFER `f10_damaged_file_is_refused_and_kept #7 ask` |
+| 6 | BETA_PAGE_KEYS left out of the compared sets | test_advanced_registry: the two ShippedCatalogTests FAIL |
+| 7 | advsurface's Rust lane keeps CAR_NO_POWER_ACTION (before 0ac6d9913) | diffs_advsurface: part 6 FileNotFoundError |
+| 8 | proxy4b2_measure._module back to `sys.modules[...]` (before 0ac6d9913) | diffs_advsurface: `1.measure` RAISED KeyError |
+
+### Gates
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked
+                   --no-fail-fast: 2 FAIL under this seat's environment only - car-platform registry_override and toast_guard
+                   set CAR_NO_REAL_REGISTRY / _TOAST themselves and assume a process started without them; with those two
+                   unset: 1 + 1 passed. Every other test passed.
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced
+                      built twice the same; profile-path scan: none
+privacy_scan.py on every file this seat added or wrote   clean
+```
+
+### For the integration and the main session
+
+* Merge Integration 16's tip here when it reports (`--no-ff`, both sides); expect conflicts in GROUNDWORK.md, intended.json
+  (merge by id: `ours` + `theirs`' new ids, a shared id must be equal) and the advproxy ledger; then the end run's families.
+* A run's environment: CAR_NO_REAL_REGISTRY must name an absolute folder and CAR_NO_REAL_TOAST a file (corefix's stub
+  refuses "1"), and car-platform's registry_override / toast_guard tests want both unset.
+* Not done here: the timeline showing `reason.channel_not_taken` (GUI); the pictures of the Advanced page's tried line
+  (main session); car-measure's `m2b-try` id and #71's data (GF5's list); the three pre-existing reds named above.
