@@ -21,6 +21,9 @@ pub const WAITING: &str = "waiting";
 pub const ASK: &str = "ask";
 pub const NOT_NOW: &str = "not_now";
 pub const RESTARTING: &str = "restarting";
+/// v0.6.27 beta.2 (seat nt-b, AS): a restart that ended with Codex signed in, but not as the account the sign-in read -
+/// Codex did not take up the new account. Not restartable: no second restart is offered on its own.
+pub const NOT_FOLLOWED: &str = "not_followed";
 /// The states Restart may be pressed in.
 pub const RESTARTABLE: [&str; 5] = [
     ASK,
@@ -90,9 +93,31 @@ fn armed(runtime: &Runtime) -> bool {
     runtime.states(true, &[]).state_of(CAPABILITY) == ArmingState::Armed
 }
 
-/// `offered(runtime)`: the capability on and MALR passed on the Codex in force.
+/// `offered(runtime)`: the capability on and MALR passed on the Codex in force - or, in the v0.6.27 beta.2 (seat nt-b,
+/// NARROW-TRY-DESIGN 2.7 AS, DECISIONS.md "The seven narrowed capabilities"), MALR not failed there ([`unmeasured`]).
 pub fn offered(runtime: &Runtime) -> bool {
-    armed(runtime) && verdict(runtime, Measurement::Malr) == Some("pass")
+    armed(runtime) && (verdict(runtime, Measurement::Malr) == Some("pass") || unmeasured(runtime))
+}
+
+/// Seat nt-b (AS): whether the button is offered although MALR did not pass on the Codex in force - in a world that
+/// keeps local evidence (the product's), on a known engine where MALR neither passed nor failed (a FAIL made on another
+/// Codex no longer narrows, Q-B). The person starts it every time and its outcome is read back (the sign-in's read, the
+/// restart's [`NOT_FOLLOWED`]). False in v0.6.26's world and on an engine that cannot be told (AF6).
+pub fn unmeasured(runtime: &Runtime) -> bool {
+    use crate::engine::localproof::{Standing, standing};
+    let arming = runtime.arming();
+    if !arming.keeps_local_proof() {
+        return false;
+    }
+    let view = arming.view();
+    let Some(engine) = crate::arming::engine_version(&view) else {
+        return false;
+    };
+    let table = arming.measured(Some(&view));
+    matches!(
+        standing(Measurement::Malr, Some(&engine), &table),
+        Standing::Unsettled | Standing::FailElsewhere
+    )
 }
 
 /// `failed(runtime)`: MALR failed.
@@ -160,7 +185,9 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     } else {
         shown_of(&(world.account_read)(&runtime.paths))
     };
-    let button = offered(runtime);
+    let measured = verdict(runtime, Measurement::Malr) == Some("pass");
+    let tried = !measured && armed(runtime) && unmeasured(runtime);
+    let button = armed(runtime) && (measured || tried);
     let mut found = Map::new();
     found.insert(Str::new("done"), Value::Bool(true));
     found.insert(Str::new("refusal"), Value::Null);
@@ -168,6 +195,10 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
         found.extend(shown);
     }
     found.insert(Str::new("button"), Value::Bool(button));
+    if tried {
+        // Seat nt-b (AS): the card says the button is not measured on this Codex (only where it is offered so).
+        found.insert(Str::new("unmeasured"), Value::Bool(true));
+    }
     found.insert(Str::new("measurement_failed"), Value::Bool(failed(runtime)));
     found.insert(Str::new("switch"), word(state.as_deref()));
     found.insert(
@@ -306,6 +337,7 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
     let paths = runtime.paths.clone();
     let job_home = home.clone();
     let job_world = world.clone();
+    let tried = verdict(runtime, Measurement::Malr) != Some("pass") && unmeasured(runtime);
     let job = Box::new(move || {
         let (outcome, how) = (job_world.restart_run)(&paths);
         let outcome = if restarts::OUTCOMES.contains(&outcome) {
@@ -313,7 +345,17 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         } else {
             restarts::FAILED
         };
-        held().restarts.insert(job_home, outcome.into());
+        // Seat nt-b (AS): where the button was offered unmeasured, the restart is read back - signed in, but not as
+        // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself).
+        let shown = if tried && outcome == restarts::RESTARTED {
+            let before = held().shown.get(&job_home).cloned();
+            let after = shown_of(&(job_world.account_read)(&paths));
+            before.filter(car_machine::pyval::truthy).map(|before| before != after)
+        } else {
+            None
+        };
+        let ended = if shown == Some(true) { NOT_FOLLOWED } else { outcome };
+        held().restarts.insert(job_home, ended.into());
         if let Some(code) = ended_counted(how) {
             count(&me, code);
         }
