@@ -79,10 +79,7 @@ struct Home {
 }
 
 fn scratch_paths(name: &str) -> Paths {
-    let folder = std::env::temp_dir().join(format!(
-        "car-v0627-ntr-{name}-{}",
-        std::process::id()
-    ));
+    let folder = std::env::temp_dir().join(format!("car-v0627-ntr-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("a scratch home");
     let text = folder.to_string_lossy().into_owned();
@@ -286,7 +283,12 @@ fn ntr1_a_contradiction_lost_to_the_other_store_reopens_spending_after_a_restart
     ));
     assert!(!rc_wide(&credits), "closed in the process that saw it");
     // ... and keep_going's next plan reading writes its own copy, which never saw the contradiction.
-    assert!(looks.record_outcome(Route::KeepGoingFullCount, ENGINE, Outcome::Verified, NOW + 120.0));
+    assert!(looks.record_outcome(
+        Route::KeepGoingFullCount,
+        ENGINE,
+        Outcome::Verified,
+        NOW + 120.0
+    ));
     // The watcher restarts: the file is all a new process has.
     let after_restart = Arc::new(LocalProof::real(&home.paths));
     let reopened = rc_wide(&after_restart);
@@ -317,7 +319,12 @@ fn ntr1_an_attempt_erased_by_the_other_store_is_not_unknown_after_a_restart() {
     let credits = narrowed::shared(&paths);
     assert!(credits.begin("spend-key", Route::ResetCreditAutoSpend, ENGINE, NOW + 10.0));
     // keep_going's next reading, while the consume is out.
-    assert!(looks.record_outcome(Route::KeepGoingFullCount, ENGINE, Outcome::Verified, NOW + 20.0));
+    assert!(looks.record_outcome(
+        Route::KeepGoingFullCount,
+        ENGINE,
+        Outcome::Verified,
+        NOW + 20.0
+    ));
     // The PC restarts before the answer is read.
     let after_restart = LocalProof::real(&paths);
     let record = after_restart
@@ -433,5 +440,8 @@ fn ntr3_parallel_and_account_statements_match_the_narrowed_routes() {
     if account.contains("instead of offering the button") {
         wrong.push("account_switch: instead of offering the button");
     }
-    assert!(wrong.is_empty(), "statements still promise v0.6.26's narrowing: {wrong:?}");
+    assert!(
+        wrong.is_empty(),
+        "statements still promise v0.6.26's narrowing: {wrong:?}"
+    );
 }
