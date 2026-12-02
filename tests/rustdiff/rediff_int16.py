@@ -35,7 +35,7 @@ CARGO = [("rust", ["-p", "car-bin", "--test", "twin_cancel_told_off"]),
          ("rust", ["-p", "car-bin", "--test", "mcp_launcher_image"])]
 PYTHON = ["test_rust_version_resources", "test_rust_launcher_twins", "test_rustdiff_refguard",
           "test_rust_deep_threads", "test_rustdiff_script_command", "test_rustdiff_engineproxy_seams",
-          "test_tag_amendments"]
+          "test_tag_amendments", "test_rustdiff_advproxy_measure_module"]
 
 
 def main(argv=None) -> int:
@@ -75,10 +75,11 @@ def main(argv=None) -> int:
         if code:
             failed.append("test_advanced_rust_placement (advanced)")
         code = subprocess.run([sys.executable, "-X", "utf8", str(HERE / "run.py"), "--reference", tag,
-                               "--reference-python", "bundled", "-k", "EnginePoolDiff", "-k", "diffs_engine_panics"],
+                               "--reference-python", "bundled", "-k", "EnginePoolDiff", "-k", "diffs_engine_panics",
+                               "-k", "AdvSurfaceDiff", "-k", "LegacyShapesDiff"],
                               cwd=ROOT, env=dict(base), stdin=subprocess.DEVNULL, creationflags=NO_WINDOW).returncode
         if code:
-            failed.append("run.py -k EnginePoolDiff -k diffs_engine_panics")
+            failed.append("run.py -k EnginePoolDiff -k diffs_engine_panics -k AdvSurfaceDiff -k LegacyShapesDiff")
     print("rediff against %s: %s" % (tag, "OK" if not failed else "FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 
