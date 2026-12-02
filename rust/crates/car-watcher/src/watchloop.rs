@@ -120,6 +120,10 @@ pub trait World: crate::homes::HomesApp {
     fn state_dir(&self) -> String;
     /// The edition's badge, for a plug that is not NULL (None for the standard edition, which writes no line).
     fn edition_badge(&self) -> Option<String>;
+    /// O4: CAR_NO_POWER_ACTION is set for this watcher (car-platform `powerdown::turned_off`); a stand-in world says no.
+    fn power_turned_off(&self) -> bool {
+        false
+    }
 
     // ---------------------------------------------------------------- what App builds
     /// `Store(state_dir, migrate=True, check=True)`, and the schema it was upgraded from.
@@ -732,6 +736,9 @@ fn other_homes(world: &mut dyn World, state: &mut Loop, store: &Rc<Store>) -> Re
     }
 }
 
+/// O4: the one line a watcher logs at its start while CAR_NO_POWER_ACTION is set (English, as every log line).
+pub const POWER_TURNED_OFF_LINE: &str = "power action turned off: CAR_NO_POWER_ACTION is set for this watcher, so it never puts this PC to sleep, hibernates it or shuts it down";
+
 /// `_loop(mutex, stop, wake, once=, poll=)`.
 fn run_loop(
     world: &mut dyn World,
@@ -746,6 +753,9 @@ fn run_loop(
     world.info(&format!("watcher started (pid {pid}, state {state_dir})"));
     if let Some(badge) = world.edition_badge() {
         world.info(&format!("edition {badge}"));
+    }
+    if world.power_turned_off() {
+        world.info(POWER_TURNED_OFF_LINE);
     }
     if abandoned {
         world.info(

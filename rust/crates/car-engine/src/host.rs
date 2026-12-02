@@ -108,6 +108,12 @@ impl Host for Engine {
     fn for_open_rests(&mut self, row: &Row) -> Py<bool> {
         Engine::for_open_rests(self, row)
     }
+    /// v0.6.27 beta (P23): `plug.verify(row)` - NOT_CONFIRMED is `channel_not_taken`; NULL is never asked.
+    fn channel_reason(&self, row: &Row, now: f64) -> Py<Option<String>> {
+        Ok(car_scheduler::watch::channel_reason_of(
+            &self.plug, row, now,
+        ))
+    }
 }
 
 impl Engine {

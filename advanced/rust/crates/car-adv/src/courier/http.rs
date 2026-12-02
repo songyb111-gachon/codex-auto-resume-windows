@@ -54,7 +54,7 @@ pub enum Fault {
 /// What an opener answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Answer {
-    /// `reply.status`, None where it has none that is a number (read as 200).
+    /// `reply.status`, None where it has none that is a number (a failed request: the audit's F17).
     pub status: Option<i64>,
     /// `reply.read(most)`: the bytes, or how the read failed.
     pub body: Result<Vec<u8>, Fault>,
@@ -269,7 +269,12 @@ pub fn request(
     most: usize,
 ) -> Result<Vec<u8>, Failure> {
     let answer = opened(url, body, headers, method, timeout, opener, most)?;
-    let status = answer.status.unwrap_or(200);
+    // The audit's F17 (seat fixb): a reply whose status is no number is no answer, never a 200 - the reference read it
+    // as 200, so a broken reply counted as delivered and the row left the outbox. It fails as http.client's own
+    // unreadable status line does (BadStatusLine, an HTTPException: "timeout"), so the row is kept and counted failed.
+    let Some(status) = answer.status else {
+        return Err(Failure::failed("timeout", None));
+    };
     if class_of(status) != "2xx" {
         return Err(Failure::failed(class_of(status), Some(status)));
     }

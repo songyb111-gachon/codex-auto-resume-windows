@@ -12,7 +12,10 @@ use super::{
 use crate::engine::foropen::CAPABILITY as QUEUE_FOR_OPEN;
 use crate::engine::sessions::CAPABILITY as OTHER_SESSIONS;
 use crate::engine::silent::CAPABILITY as SILENT;
-use crate::vocabulary::{JournalCode, OffReason, OverrideKind};
+use crate::vocabulary::{ArmingState, JournalCode, OffReason, OverrideKind};
+
+/// core's shown reason for a P23 take-back (car-machine's beta vocabulary, seat GF1).
+const CHANNEL_NOT_TAKEN: &str = car_machine::vocab_beta::CHANNEL_NOT_TAKEN;
 
 /// `RECORD_MOVES`.
 const RECORD_MOVES: &[&str] = car_policy::plug::vocab_gen::domain_plug::RECORD_MOVES;
@@ -50,7 +53,53 @@ impl Runtime {
         if self.arming.moved(record, state) {
             self.states(true, &[]);
         }
+        self.verify_moved(record, state);
         Ok(())
+    }
+
+    /// P14 handed on to the codes that answer at P23 (v0.6.27 beta, seat GF2; no reference): the Goal try learns what
+    /// core did with the item it queued (GOAL-FALLBACK-DESIGN 2.3 E5-E8). A code already made is told; one not yet made
+    /// is made only where its capability last stood on or watched, or for a row a P23 take-back moved (after a restart
+    /// no P23 is asked of a row already taken back, and its entry in `goaltries.json` waits for this move). Nothing new
+    /// is read to decide, so every v0.6.26 row moves as it did. What it answers is not read and never trips it.
+    fn verify_moved(&self, record: &Value, state: &str) {
+        for definition in self.registry.at(Point::Verify) {
+            let made = self.code.borrow().contains_key(&definition.id);
+            if !made
+                && self.standing(&definition.id) == ArmingState::Off
+                && !Self::channel_taken_back(record)
+            {
+                continue;
+            }
+            let _ = self.call_own(definition, |code| code.moved(record, state));
+        }
+    }
+
+    /// A row core took back because the Goal try's P23 said Codex did not take it in time (`last_error`
+    /// `channel_not_taken`, seat GF1): stored as `not_delivered_on_open` like a queue_for_open or other_sessions
+    /// take-back, but neither of theirs (v0.6.26 never writes that reason). A row read from the store says so itself.
+    fn channel_taken_back(record: &Value) -> bool {
+        field(record, "last_error").as_str_value() == Some(CHANNEL_NOT_TAKEN)
+    }
+
+    /// [`Self::channel_taken_back`], or - for the record core tells P14 at the take-back itself, which is the row as
+    /// it was plus the stored `withdraw_reason` and no shown reason (v0.6.15-beta's shape, kept) - a code that answers
+    /// at P23 saying the take-back is its own (the Goal try's entry is TAKING_BACK). Only a code already made is asked:
+    /// the one that answered P23 in this process is.
+    fn taken_back_by_a_try(&self, record: &Value) -> bool {
+        if Self::channel_taken_back(record) {
+            return true;
+        }
+        self.registry
+            .at(Point::Verify)
+            .into_iter()
+            .any(|definition| {
+                self.code.borrow().contains_key(&definition.id)
+                    && matches!(
+                        self.call_own(definition, |code| code.taking_back(record).map(Ok)),
+                        Ok(Some(Ok(true)))
+                    )
+            })
     }
 
     /// `_words_sent(record)` (v0.6.18): a claim that carried a capability's words committed - it is told so.
@@ -96,6 +145,7 @@ impl Runtime {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
+            || self.taken_back_by_a_try(record)
         {
             return Ok(false);
         }
@@ -126,6 +176,7 @@ impl Runtime {
         if state != WITHDRAWN_UNCONFIRMED
             || object(record).is_none()
             || field(record, "withdraw_reason").as_str_value() != Some(NOT_DELIVERED_ON_OPEN)
+            || self.taken_back_by_a_try(record)
         {
             return false;
         }

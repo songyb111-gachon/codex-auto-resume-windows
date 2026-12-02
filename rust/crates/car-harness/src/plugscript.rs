@@ -11,7 +11,8 @@
 //! `Guarded` holds it); a list is a set of kinds; `raise` is a hook that failed, `panic` a hook that panicked
 //! (D15: `Guarded` catches both, and counts them in `failures`). What this plug does not script: P2 (records), P5's
 //! channel, P8 and P22's errands, P9-P13, P16's route, P21 - they need the advanced plug (S7.2) and answer DEFER; P5,
-//! P2 and P8 are asked and DEFER, which is what NULL does and what the traces then hold equal.
+//! P2 and P8 are asked and DEFER, which is what NULL does and what the traces then hold equal. P23 (`verify`, v0.6.27
+//! beta) is scripted as the decision points are, and asked only of a script that wants it.
 
 use car_machine::json::{Str, Value};
 use car_machine::pyval::Py;
@@ -160,6 +161,12 @@ impl Plug for Scripted {
     fn notice(&self, facts: &Value) -> Hook<()> {
         self.call("notice", vec![facts.clone()])?;
         Ok(Answer::Defer)
+    }
+
+    /// P23 (v0.6.27 beta; the reference has none): asked only where the script wants `verify`, which no tag scenario
+    /// does, so the traces of `diffs_engine_plug` stay the tag's; a beta scenario scripts `not_confirmed`.
+    fn verify(&self, record: &Value) -> Hook<Alternative> {
+        self.word("verify", vec![record.clone()])
     }
 
     fn wants(&self, point: Point) -> Result<bool, HookFailed> {

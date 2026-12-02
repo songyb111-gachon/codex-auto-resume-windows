@@ -739,7 +739,7 @@ impl Host for SystemHost {
     }
 
     fn power_available(&self, action: &str) -> Result<(bool, Option<String>), Raised> {
-        let (available, reason) = car_platform::powerdown::available(action);
+        let (available, reason) = car_platform::powerdown::available_here(action);
         Ok((available, reason.map(str::to_owned)))
     }
 

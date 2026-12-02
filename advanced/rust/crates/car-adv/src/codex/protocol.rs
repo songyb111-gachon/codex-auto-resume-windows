@@ -176,6 +176,18 @@ pub const MEASUREMENT_METHODS: &[(Measurement, &[&str])] = &[
         &["account/read", "account/rateLimits/read"],
     ),
     (Measurement::Mauto, &[]),
+    // m2b-try (v0.6.27 beta, seat GF5): M2b's calls and core's take-back, `thread/queue/delete` (already core's: no
+    // capability's allowed calls widen).
+    (
+        Measurement::M2bTry,
+        &[
+            "thread/goal/get",
+            "thread/goal/set",
+            "thread/queue/add",
+            "thread/queue/list",
+            "thread/queue/delete",
+        ],
+    ),
 ];
 
 /// `CAPABILITY_METHODS`: the methods a capability's own route may call beyond `initialize`.

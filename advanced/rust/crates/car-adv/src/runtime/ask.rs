@@ -70,6 +70,8 @@ pub(crate) fn hook(code: &mut dyn Code, point: Point, args: &[&Value]) -> Spoke 
         Point::Supervision => code.supervise(arg(0)),
         Point::Notice => code.notice(arg(0)),
         Point::Power => code.power(arg(0)),
+        // P23 (v0.6.27 beta): a take-back, never a send - `sending(Verify)` is None, so no ceiling and no claim.
+        Point::Verify => code.verify(arg(0)),
         _ => Err(Raised::missing()),
     }
 }

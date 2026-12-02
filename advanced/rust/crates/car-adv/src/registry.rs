@@ -40,6 +40,12 @@ pub fn capability_points() -> BTreeSet<Point> {
         .collect()
 }
 
+/// The points a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 3, seat GF2): its code is asked there
+/// ([`CapabilityDef::answers_at`], so [`Registry::at`] and the plug's `wants`), but the definition's `points` - what
+/// the listing, the statement and `CAPABILITY_POINTS` show and the registry diffs compare with v0.6.26 - stay the tag's.
+/// P23 (`verify`) is goal_continuation's alone: the Goal channel's try on an engine M2b was not made on.
+pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)];
+
 fn fullmatch(
     text: &str,
     first: impl Fn(char) -> bool,
@@ -151,8 +157,13 @@ impl CapabilityDef {
         self.points.iter().copied().collect()
     }
 
+    /// Whether its code is asked at `point`: one of its `points`, or a point a v0.6.27 beta added for it
+    /// ([`BETA_POINTS`]).
     pub fn answers_at(&self, point: Point) -> bool {
         self.points.contains(&point)
+            || BETA_POINTS
+                .iter()
+                .any(|(id, beta)| *beta == point && *id == self.id)
     }
 
     /// `option(key)`: the choice of `key` this capability offers, or `None`.
@@ -286,8 +297,33 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
         add("a resident answers at P8 and P22 alone: it sends nothing to Codex");
     }
     let requires: BTreeSet<&String> = definition.requires.iter().collect();
-    if requires.len() != definition.requires.len() || definition.requires.contains(&definition.id) {
+    // The audit's F8 (seat fixb): each required id has an id's shape too (the reference checked only that it was text).
+    if requires.len() != definition.requires.len()
+        || definition.requires.contains(&definition.id)
+        || !definition.requires.iter().all(|other| id_shape(other))
+    {
         add("requires");
+    }
+    // F8: a wording key named twice (the reference did not check `wordings`; a key the state keeps nothing for cannot be
+    // named here: `WordingKey` is closed).
+    if definition
+        .wordings
+        .iter()
+        .enumerate()
+        .any(|(at, key)| definition.wordings[..at].contains(key))
+    {
+        add("wordings");
+    }
+    // F8: `sends` that disagrees with the points - "sends nothing" where a point other than P3 leads to a send, or an
+    // action (which sends nothing to Codex) said to send. `steer_send` (P8 alone, sends) and `usage_pause` (P3 and P8,
+    // sends nothing) agree.
+    let a_point_sends = points
+        .iter()
+        .any(|point| *point != Point::Gates && crate::runtime::sending(*point).is_some());
+    if (definition.sends == Some(false) && a_point_sends)
+        || (definition.sends == Some(true) && action)
+    {
+        add("sends");
     }
     found
 }

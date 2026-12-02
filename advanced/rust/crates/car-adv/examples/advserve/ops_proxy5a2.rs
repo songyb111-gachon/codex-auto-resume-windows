@@ -229,7 +229,7 @@ fn goal_call(name: &str, line: &Value) -> Result<Value, Fault> {
                 Value::Str(client) => Some(client.as_str().unwrap_or_default().to_owned()),
                 _ => Some(String::new()),
             };
-            Ok(hands.send_in(&thread, prompt, client.as_deref(), guard))
+            Ok(hands.send_in(&thread, prompt, client.as_deref(), guard, None))
         }
         "m2b_passed" => Ok(m2b(line)),
         _ => Err(Fault::new(

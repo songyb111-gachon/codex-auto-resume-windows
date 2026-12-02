@@ -496,8 +496,12 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
                 kit::small(minutes).is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
                 let threshold = engine::usage::percent(option_of(capability), capability, minutes);
-                let reached = engine::usage::reached(row, threshold.as_ref(), now)
-                    .map_err(|raised| Error::python(kit::class_of(&raised.class), ""))?;
+                // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
+                // out, as an unreadable state does; the reference asked `usage.reached` outside its try and the
+                // status's and the tray's surface raised.
+                let Ok(reached) = engine::usage::reached(row, threshold.as_ref(), now) else {
+                    return Ok(Map::new());
+                };
                 if reached {
                     band = word;
                     break;
