@@ -5,8 +5,8 @@
 
 use car_machine::json::{Map, Value, from_str};
 use car_policy::classify::failures::{
-    self, CORROBORATED, CORROBORATION_SECONDS, PRIMARY_HINT, corroborable, corroborated_hint,
-    is_corroborated, reading_spent, snapshot_high, snapshot_spent,
+    self, CORROBORATED, PRIMARY_HINT, corroborable, corroborated_hint, is_corroborated,
+    reading_spent, snapshot_high, snapshot_spent,
 };
 
 fn json(text: &str) -> Value {
@@ -200,7 +200,6 @@ fn a_live_reading_shows_a_window_spent_at_one_hundred_percent_with_its_reset() {
         reading_spent(&reading(&format!("[{}]", many.join(","))), done),
         Some(Value::from(1_788_639_999))
     );
-    assert!(CORROBORATION_SECONDS > 0.0);
 }
 
 #[test]
