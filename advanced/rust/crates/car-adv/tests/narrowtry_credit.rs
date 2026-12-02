@@ -500,6 +500,13 @@ fn rf4_an_unknown_outcome_closes_the_route_when_it_is_settled() {
             .unwrap()
             .contains("submission_unknown")
     );
+    // Settled in this very process (a new one would end a left attempt unknown on its own, nu2's orphan rule).
+    assert_eq!(narrowed.proof.in_flight(NOW + 1_503.0), 0);
+    let seen = narrowed
+        .proof
+        .record(Route::ResetCreditAutoSpend, ENGINE, NOW + 1_503.0)
+        .map(|found| (found.verified, found.unknown, found.streak));
+    assert_eq!(seen, Some((1, 1, 0)));
     assert_eq!(record(&home), Some((1, 0, 1, 0)));
 }
 
