@@ -23,7 +23,7 @@ import time
 
 from rustdiff import actworld as aw
 from rustdiff import cliworld as cw
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge_acting import now
 from rustdiff.diffs_cli import CliBase
@@ -161,14 +161,16 @@ class LegacyShapesDiff(CliBase):
                     if program == "python.exe":
                         self.assertEqual(done.stdout.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
                                          "%s: the answer differs from the reference's" % label)
-                    self.assertEqual(done.returncode, code, "%s: the code differs from the reference's (%r)" % (
-                        label, err[-400:]))
+                    # Through the intended rails (beta.2 integration): O2's `watcher-running` 1 where v0.6.26 said 2
+                    # reaches these published lines too; every other code is held equal as before.
+                    intended.held(self, "%s code" % label, code, done.returncode,
+                                  "the code differs from the reference's (%r)" % err[-400:])
                 if handed[0] == "downgrade-state":
                     lines = done.stdout.decode("utf-8").splitlines()
                     self.assertEqual(len(lines), 1, label)
                     self.assertRegex(lines[0], r"^downgrade: (converted( \d+){5}|nothing|watcher-running|failed)$")
                 if handed[0] == "watcher-running":
-                    self.assertIn(done.returncode, (0, 2), label)
+                    self.assertIn(done.returncode, (0, 1, 2), label)  # 1: O2, no watcher (intended.json)
                 if handed[0] == "setup":
                     self.assertIn(done.returncode, (0, 1, 2, 4, 5), label)
                 seen[program] += 1

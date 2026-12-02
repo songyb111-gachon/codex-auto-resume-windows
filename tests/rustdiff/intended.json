@@ -616,6 +616,26 @@
   "summary": "watcher-running ends with 1 when no watcher holds the mutex; v0.6.26 ended with 2."
  },
  {
+  "id": "O2-watcher-running-not-running-legacy",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 736d67a34: O2 - plugin_setup watcher-running ends with 1 where the watcher's mutex was free"
+  },
+  "family": "diffs_legacy",
+  "test": "LegacyShapesDiff.test_every_published_line",
+  "cases": {
+   "python.exe -X disable-remote-debug {home}\\app\\scripts\\plugin_setup.py watcher-running code": {
+    "reference": 2,
+    "rust": 1
+   },
+   "python.exe {home}\\app\\scripts\\plugin_setup.py watcher-running code": {
+    "reference": 2,
+    "rust": 1
+   }
+  },
+  "summary": "a published python.exe line of watcher-running, handed on by car-legacy, ends with 1 when no watcher holds the mutex; v0.6.26 ended with 2."
+ },
+ {
   "id": "O5-cli-utf8-pipe",
   "source": {
    "file": "AUDIT-v0628.md",
