@@ -14922,3 +14922,59 @@ write keeps the evidence trusted - 12 of 12 caught.
   write). Not rerun without the guards, for the same reason.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
+
+
+## Seat nu-a: an unknown Codex error tag corroborated as a usage limit (branch `car-v0627-nu-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
+
+A BETA.2 seat (NO-UPKEEP-PLAN NU6 and NU5; DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, ...)" Q6
+and the main session's Q5). Step 0 merged `car-v0627-nu2` `c5861d59c` (`b60d1c885`; seam.rs and arming.rs keep both GF3's
+`tried` and nu2's `local`, both Edges methods). NU6 is done in STANDARD crates (both editions); NU5 is NOT built (see "Left").
+
+### NU6 as built
+
+* **The rule** (car-policy `classify/failures.rs`, pure): a failed turn whose error is a Codex tag outside CODES
+  (`corroborable` = v0.6.26's `unknown_code`: form tagged, a tag-shaped word; a decision-named tag is included - Q6 names no
+  exception) is registered as a usage limit when the usage at the failure's time shows a window spent:
+  1. the rate-limit snapshot Codex wrote before the turn's own task_complete (with an error object) shows a window at
+     100 % or more whose reset is not before the failure (`snapshot_spent`: `payload::choose_reset`'s blocked window); or
+  2. that snapshot shows the codex window at 90 % or more (`snapshot_high`: choose_reset's `codex:primary_hint`, v0.6.26's own
+     "high enough to plausibly be the block") AND the failure is at most `CORROBORATION_SECONDS` (900 s) old AND the live
+     usage reading (`Engine::usage()`, the 30 s reading) shows a window at 100 % or more whose reset is unknown or not before
+     the failure (`reading_spent`).
+  Why the live reading needs the 90 % snapshot: "the usage read AT THAT TIME" - a reading made later than the failure says
+  nothing of it without evidence from the failure's own time, and the real usage-limit sample (choose_reset's comment) shows
+  98 % before the failure, so the snapshot alone would miss the commonest case. It also keeps every trace of v0.6.26's corpus
+  equal: no unknown failure there has a snapshot, so no usage is read for one.
+* **The record**: `limit_type` = `corroborated:<the snapshot's bucket:window | the reading's window kinds>` (failures
+  `CORROBORATED`, `corroborated_hint`), `uncertain` true (so "blocking limit bucket uncertain; live usage will be verified
+  before resume" is logged), the reset from the snapshot or the reading (None: the conservative poll). From there it is an
+  ordinary usage limit: the usage-limit switch, the schedule, the usage gate before the send, the budgets.
+* **car-codex**: `rollout::failure_scan` (reset_scan for any error object on the turn's task_complete; `reset_scan` unchanged,
+  both through one `scan`), `LocalSource::failure_snapshot` (reset_hint's read for a turn classified `unknown`; `reset_hint`
+  unchanged, both through one `hint`).
+* **car-engine**: `Source::failure_snapshot` (default: the unknown hint - the harness proxy's and every stand-in source, so
+  nothing is corroborated there; LocalSource's and Caught's override). `collect` asks `latest_failures` for `unknown` too
+  (beside the needs-you kinds) with shapes always (removed before anything else sees the row); `corroborated(raw, shape)`
+  before the plug's admission path (a corroborated failure is a usage limit, never put to P17); `collect_one` takes the
+  corroborated hint instead of `reset_hint`. Each unknown failure is looked at once per process (`uncorroborated`, cleared
+  past 512); a switched-off conversation and one already recorded are not read at all. `valid_interruption` keeps a
+  corroborated record (`failures::is_corroborated`) whose turn Codex's history still calls unknown.
+* **car-watcher**: the self-check's unknown-error count ("Codex reported an error this version does not know ... It is not
+  recovered") leaves out failures recorded as corroborated usage limits (`join/engine.rs` `Driven::corroborated`).
+* No word, locale, wire field, golden or C# line changes: the person sees the usage-limit lines v0.6.26 has.
+
+### Tests, diffs, mutations
+
+* Rust: car-policy `tests/nu6_corroboration.rs` (4: which failures may be corroborated - every CODES tag never; snapshot
+  edges; reading edges at 99.99/100/104.5, reset one second before/at/after, null, mixed, damaged, wrong types, 5001
+  windows; the hint and the mark), car-codex `tests/nu6_failure_snapshot.rs` (3: spent / 90 % / old reset / 80 % / no
+  snapshot / no error / text error over a scratch home; a known tag keeps its own hint and is never read as unknown;
+  damaged rollouts and ends).
+* `diffs_engine_nu6` (v0.6.26 on bundled 3.14.10 vs car-engine): 7 scenarios EQUAL trace for trace (no snapshot, 80 %,
+  100 % reset before the failure, no error on task_complete, usageLimitExceeded and serverOverloaded with the same
+  snapshot, a switched-off conversation), 3 INTENDED (`NU6-snapshot-spent`, `NU6-reading-spent`, `NU6-reading-not-spent`
+  in intended.json, source DECISIONS.md "The no-upkeep plan's questions ..."): v0.6.26 records nothing and reads no usage;
+  Rust records `corroborated:codex:primary` / `corroborated:300m`, waits for the reset and sends once (1 and 2 usage reads), or
+  reads usage once and records nothing.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_nua.py --reference v0.6.26` (followed files, then `-k diffs_engine -k
+  diffs_classify -k diffs_codex -k diffs_watcher_loop -k ntended`, then both Rust test files).
