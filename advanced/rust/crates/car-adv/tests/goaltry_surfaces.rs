@@ -706,14 +706,22 @@ fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
     let english = catalogs.own("en").expect("utf-8").expect("en");
     for locale in car_words::l10n::LOCALES {
         let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
-        let core = car_words::beta::text("reason.channel_not_taken", locale, &[]).expect("core has the reason's words");
-        assert_eq!(own.get(PAGE), Some(&core), "{locale}: the page's word is core's sentence");
+        let core = car_words::beta::text("reason.channel_not_taken", locale, &[])
+            .expect("core has the reason's words");
+        assert_eq!(
+            own.get(PAGE),
+            Some(&core),
+            "{locale}: the page's word is core's sentence"
+        );
         assert_eq!(
             catalogs.words(Some(locale)).expect("utf-8").get(PAGE),
             Some(&core),
             "{locale}: advanced-words hands it to the window"
         );
-        assert!(car_words::l10n::placeholders(&core).is_empty(), "{locale}: no field to fill");
+        assert!(
+            car_words::l10n::placeholders(&core).is_empty(),
+            "{locale}: no field to fill"
+        );
         if *locale != "en" {
             assert_ne!(&core, &english[PAGE], "{locale} is English");
         }
