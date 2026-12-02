@@ -102,6 +102,14 @@ def corpus() -> list:
     ]
 
 
+def scrubbed(dump: dict) -> dict:
+    """A home's rows with each token_files key (the digest of the rollout's resolved path, a scratch folder of its own on
+    every run) said as `<file key>`: every other column is compared as it stands."""
+    if dump.get("token_files"):
+        dump = dict(dump, token_files=[["<file key>"] + row[1:] for row in dump["token_files"]])
+    return dump
+
+
 WHY = {
     "fail_on_another_codex_reads_the_rollouts": "NTC-ua-fail-elsewhere-reads",
     "unmeasured_clean_pass_is_kept": "NTC-ua-check-kept",
@@ -127,7 +135,7 @@ class AnalyticsLocalDiff(unittest.TestCase):
             for made in cases:
                 advtime.seed(Path(made["home"]), made.get("files"))
             answered = runner(cases, root)
-            sides.append([{"result": result, "dump": advtime.dump(Path(made["home"])),
+            sides.append([{"result": result, "dump": scrubbed(advtime.dump(Path(made["home"]))),
                            "left": advtime.left(Path(made["home"]), made["left"])}
                           for made, result in zip(cases, answered)])
         self.assertEqual(len(sides[0]), len(sides[1]))
