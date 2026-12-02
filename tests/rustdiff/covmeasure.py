@@ -22,6 +22,10 @@ llvm-cov, found beside the pinned rustc) does the counting.
   (per crate and file: lines and regions, test modules and test files apart) and `<report>/unreached.json` (every
   product function no run entered, file and line range), plus llvm-cov's HTML in `<report>/html`.
 
+A seat measuring its own files (seat covinst) builds only the crates it touched (`--package std:car-bin --package
+adv:car-adv-bin ...`, test binaries of those alone), runs a "before" and an "after" set into profile folders of their
+own (`--prof before` / `--prof after`) and reports each set apart (`report --stages before` and `--stages before,after`).
+
 Every run has the guards: CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE, CAR_NO_POWER_ACTION,
 CAR_NO_REAL_REGISTRY (private hives under the work folder), CAR_NO_REAL_TOAST (a file there), CAR_NO_REAL_IPC, and the
 names LAUNCH, PROCESSES, SECRETS and NETWORK as well (no code reads those today). Each process writes its own profile:
@@ -48,6 +52,11 @@ FLAGS = "-C instrument-coverage -C llvm-args=-runtime-counter-relocation"
 GUARDS = ("ENGINE", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "IPC")
 # The folder under <work> the builds go to (--target): a second build beside a run that still uses the first.
 TARGET = ["target"]
+# Seat covinst: the packages a build and a test stage are limited to (--package std:NAME / adv:NAME; none: every member),
+# and the profile folder a test or rustdiff stage writes to (--prof; default: the stage's own name), so one instrumented
+# build of the crates a seat touched can measure a "before" and an "after" set of runs apart (--stages for the report).
+PACKAGES: dict = {"std": [], "adv": []}
+PROF: list = []
 # std::process::exit is ExitProcess on Windows, which skips the C runtime's atexit list - where the profile runtime writes
 # its file - and every product binary ends that way (car-bin, car-harness serve, the stub, car-legacy, car-adv-bin). This
 # object, linked into every coverage build (never a product build), defines the import slot `__imp_ExitProcess` (an object
@@ -113,7 +122,7 @@ def environment(work: Path, stage: str | None) -> dict:
     env["CODEX_AR_ADVSTORE_EXE"] = str(target / "adv" / "release" / "examples" / "advstore.exe")
     env["CODEX_AR_ADVSERVE_EXE"] = str(target / "adv" / "release" / "examples" / "advserve.exe")
     if stage:
-        folder = work / "prof" / stage
+        folder = work / "prof" / (PROF[0] if PROF and stage != "build" else stage)
         folder.mkdir(parents=True, exist_ok=True)
         # no %c: continuous mode works on Windows but made an instrumented loop over 100 times slower (1 s -> past 100 s)
         env["LLVM_PROFILE_FILE"] = str(folder / "%p-%m.profraw")
@@ -146,17 +155,30 @@ def cargo(work: Path, workspace: Path, target: str, args: list, stage: str, obje
     return process.wait()
 
 
+def chosen(target: str) -> list | None:
+    """cargo's package arguments for one workspace: `-p NAME` for each named, None for a workspace none of the names are
+    in when some are named, the whole workspace when none are."""
+    if not any(PACKAGES.values()):
+        return ["--workspace"]
+    if not PACKAGES[target]:
+        return None
+    return [each for name in PACKAGES[target] for each in ("-p", name)]
+
+
 def build(work: Path, release_only: bool = False) -> int:
     exit_shim(work)
     objects: list = []
     rc = 0
     for workspace, target in ((STD, "std"), (ADV, "adv")):
+        packages = chosen(target)
+        if packages is None:
+            continue
         # "build": the build scripts and proc macros are instrumented too (RUSTFLAGS reaches host crates), and without
         # a profile path they would write default_*.profraw into the source folders they run in
-        rc |= cargo(work, workspace, target, ["build", "--release", "--workspace", "--lib", "--bins", "--examples"],
+        rc |= cargo(work, workspace, target, ["build", "--release", *packages, "--lib", "--bins", "--examples"],
                     "build", objects)
         if not release_only:
-            rc |= cargo(work, workspace, target, ["test", "--no-run", "--workspace"], "build", objects)
+            rc |= cargo(work, workspace, target, ["test", "--no-run", *packages], "build", objects)
     (work / ("objects.txt" if TARGET[0] == "target" else "objects-%s.txt" % TARGET[0])).write_text("\n".join(sorted(set(objects))) + "\n", encoding="utf-8")
     print("objects: %d" % len(set(objects)), flush=True)
     return rc
@@ -165,7 +187,9 @@ def build(work: Path, release_only: bool = False) -> int:
 def test(work: Path) -> int:
     rc = 0
     for workspace, target in ((STD, "std"), (ADV, "adv")):
-        rc |= cargo(work, workspace, target, ["test", "--workspace", "--no-fail-fast"], "test") << 1
+        packages = chosen(target)
+        if packages is not None:
+            rc |= cargo(work, workspace, target, ["test", *packages, "--no-fail-fast"], "test") << 1
     return rc
 
 
@@ -281,11 +305,11 @@ def fn_name(lines: list, start: int) -> str:
     return "?"
 
 
-def report(work: Path, out: Path) -> int:
+def report(work: Path, out: Path, stages: list | None = None) -> int:
     bin_dir = tools()
     out.mkdir(parents=True, exist_ok=True)
-    raws = sorted(str(path) for stage in ("test", "rustdiff", "frozen", "proxy") for path in (work / "prof" / stage).glob("*.profraw")
-                  if path.stat().st_size > 0)
+    raws = sorted(str(path) for stage in (stages or ("test", "rustdiff", "frozen", "proxy"))
+                  for path in (work / "prof" / stage).glob("*.profraw") if path.stat().st_size > 0)
     listing = out / "profraws.txt"
     listing.write_text("\n".join(raws) + "\n", encoding="utf-8")
     data = out / "merged.profdata"
@@ -397,8 +421,20 @@ def main(argv=None) -> int:
     parser.add_argument("--target", default="target", help="the build folder under <work> (default: target)")
     parser.add_argument("--release-only", action="store_true", help="build: the release artifacts only, no test binaries")
     parser.add_argument("-k", dest="patterns", action="append", help="rustdiff: only these test names (run.py's -k)")
+    parser.add_argument("--package", dest="packages", action="append", metavar="std:NAME|adv:NAME",
+                        help="build, test: only this package of that workspace (repeatable; none: every member)")
+    parser.add_argument("--prof", help="test, rustdiff: the profile folder under <work>/prof (default: the stage's name)")
+    parser.add_argument("--stages", help="report: the profile folders merged, comma-separated (default: "
+                                         "test,rustdiff,frozen,proxy)")
     parser.add_argument("files", nargs="*", help="proxy: the GREEN files to run (none: every GREEN and ready file)")
     args = parser.parse_args(argv)
+    for each in args.packages or []:
+        where, _, name = each.partition(":")
+        if where not in PACKAGES or not name:
+            parser.error("--package wants std:NAME or adv:NAME, not %r" % each)
+        PACKAGES[where].append(name)
+    if args.prof:
+        PROF.append(args.prof)
     work = Path(args.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     TARGET[0] = args.target
@@ -415,7 +451,7 @@ def main(argv=None) -> int:
     if args.stage == "proxy":
         rc |= proxy(work, args.files) << 5
     if args.stage in ("report", "all"):
-        rc |= report(work, out) << 4
+        rc |= report(work, out, args.stages.split(",") if args.stages else None) << 4
     return rc
 
 
