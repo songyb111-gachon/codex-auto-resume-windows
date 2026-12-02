@@ -179,8 +179,9 @@ pub fn is_sandbox_group(name: &str, domain: &str, kind: i32, computer: &str) -> 
         && domain.to_lowercase() == computer.to_lowercase()
 }
 
-/// (name, domain, kind) Windows gives for an identifier on this machine, or None.
-fn account(sid_text: &str) -> Option<Account> {
+/// (name, domain, kind) Windows gives for an identifier on this machine, or None (`_account`; public for the
+/// platform probe's diff of it, seat covinst).
+pub fn account(sid_text: &str) -> Option<Account> {
     let text = crate::paths::wide(sid_text);
     let mut sid = PSID::default();
     // SAFETY: `text` is NUL-terminated; the SID is freed below.
