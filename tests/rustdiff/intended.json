@@ -12597,5 +12597,54 @@
    }
   },
   "summary": "Watched (not on): where the beta would try, the journal says it would have and the goal is read; nothing is sent or written. v0.6.26 answers DEFER and journals nothing."
+ },
+ {
+  "id": "fix72-anchor-after-claim",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, fix72 b7e282850: #72 - after a claim the anchor starts the window instead of skip_state (a defect no user relies on; reported by @godadom)"
+  },
+  "family": "diffs_advtime_anchor_claim",
+  "test": "AnchorClaimDiff.test_the_start_after_a_claim",
+  "cases": {
+   "the anchor's start after a claim": {
+    "reference": {
+     "began": 0,
+     "claim": [
+      false,
+      "submission_safe",
+      "held"
+     ],
+     "guards": [
+      [
+       "guard",
+       true
+      ]
+     ],
+     "journal": [],
+     "ran": false
+    },
+    "rust": {
+     "began": 1,
+     "claim": [
+      false,
+      "submission_safe",
+      "held"
+     ],
+     "guards": [
+      [
+       "guard",
+       true
+      ]
+     ],
+     "journal": [
+      "anchor.started",
+      "anchor.fixed"
+     ],
+     "ran": true
+    }
+   }
+  },
+  "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
  }
 ]

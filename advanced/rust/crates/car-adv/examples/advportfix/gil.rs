@@ -105,6 +105,11 @@ impl Ledger for CoreLedger<'_> {
 
 /// The plug over `home` as the tag's `AdvancedPlug(paths, registry=REGISTRY, clock=..., policy=NONE, view=...)`.
 pub fn plug(home: &Path) -> AdvancedPlug {
+    plug_with(home, Arc::new(|| NOW))
+}
+
+/// The same plug on the caller's clock (seat fix72: advtime's anchor case moves its clock).
+pub fn plug_with(home: &Path, clock: car_adv::runtime::ClockSource) -> AdvancedPlug {
     let text = home.to_string_lossy().into_owned();
     let paths = car_config::Paths::new(
         Some(&text),
@@ -115,7 +120,7 @@ pub fn plug(home: &Path) -> AdvancedPlug {
     .expect("the home's paths");
     let options = move || Options {
         registry: Arc::new(registry::shipped(false).expect("the shipped registry")),
-        clock: Arc::new(|| NOW),
+        clock: Arc::clone(&clock),
         policy: Arc::new(|| Ok(car_adv::policy::none())),
         view: Some(Arc::new(|| Ok(Value::Object(Map::new())))),
         measured: Some(Arc::new(|| Ok(Table::new()))),
