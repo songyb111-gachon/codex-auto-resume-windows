@@ -10,7 +10,8 @@ use car_policy::plug::edition::ADVANCED_PACKAGE;
 
 #[test]
 fn the_edition_name_is_the_advanced_packages_presence_beside_src() {
-    let base = std::env::temp_dir().join(format!("car-control-edition-name-{}", std::process::id()));
+    let base =
+        std::env::temp_dir().join(format!("car-control-edition-name-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let app = base.join("app");
     let package = app.join("src").join(ADVANCED_PACKAGE);

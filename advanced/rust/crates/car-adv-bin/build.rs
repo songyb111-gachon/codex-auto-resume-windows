@@ -21,8 +21,14 @@ fn main() {
             "codex-auto-resume-setup",
             "Codex Auto Resume setup (advanced edition)",
         ),
-        ("codex-auto-resume-hook", "Codex Auto Resume Stop hook launcher"),
-        ("codex-auto-resume-measure", "Codex Auto Resume measuring helper"),
+        (
+            "codex-auto-resume-hook",
+            "Codex Auto Resume Stop hook launcher",
+        ),
+        (
+            "codex-auto-resume-measure",
+            "Codex Auto Resume measuring helper",
+        ),
     ] {
         link_version(&fields, Program::Bin(program), description);
     }

@@ -12,7 +12,10 @@ fn main() {
     let fields = manifest_fields(&here.join("../../../.codex-plugin/plugin.json"));
     for (program, description) in [
         ("python", "Codex Auto Resume compatibility entry"),
-        ("pythonw", "Codex Auto Resume compatibility entry (windowless)"),
+        (
+            "pythonw",
+            "Codex Auto Resume compatibility entry (windowless)",
+        ),
     ] {
         link_version(&fields, Program::Bin(program), description);
     }
