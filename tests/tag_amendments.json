@@ -258,10 +258,11 @@
       "class": "W-i",
       "decision": "PATCH/LEDGER",
       "commits": [
-        "958b53a6d"
+        "958b53a6d",
+        "9c204c425"
       ],
-      "sha256": "cf72b648214f45ec0610f6f9a20bc5ad8c74d598f7d5b264e867c9cba786c432",
-      "keeps": "every assertion is the tag's; the class's own names are read from class Engine's body in the engine package's source (ast: functions, classes, assigned names), where vars(Engine) was read - under CODEX_AR_CORE=rust Engine is the proxy; on the Python lane both give the same set"
+      "sha256": "b1c8055dd4231ff20a9944d854cf8b442981618e927075cf4f91a21381a498e2",
+      "keeps": "every assertion is the tag's; the class's own names are read from class Engine's body in the engine package's source (ast: functions, classes, assigned names), where vars(Engine) was read - under CODEX_AR_CORE=rust Engine is the proxy; on the Python lane both give the same set; the source read through srcscan (Integration 16, test_srcscan)"
     },
     "tests/test_gui_advanced_reconnect.py": {
       "class": "W-i",
