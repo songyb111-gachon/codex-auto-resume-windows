@@ -126,8 +126,10 @@ SCENARIOS = (
     ("passed elsewhere", ENGINE, {Measurement.M2: (Verdict.PASS, ENGINE), Measurement.M2B: (Verdict.PASS, OTHER)}),
     # A PASS on this very Codex: v0.6.26's channel, nothing to try.
     ("passed here", ENGINE, {Measurement.M2: (Verdict.PASS, ENGINE), Measurement.M2B: (Verdict.PASS, ENGINE)}),
-    # A FAIL anywhere narrows, as v0.6.26.
-    ("failed", ENGINE, {Measurement.M2: (Verdict.PASS, ENGINE), Measurement.M2B: (Verdict.FAIL, OTHER)}),
+    # A FAIL made on the engine in force narrows, as v0.6.26.
+    ("failed here", ENGINE, {Measurement.M2: (Verdict.PASS, ENGINE), Measurement.M2B: (Verdict.FAIL, ENGINE)}),
+    # beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows: tried, its block shown.
+    ("failed elsewhere", ENGINE, {Measurement.M2: (Verdict.PASS, ENGINE), Measurement.M2B: (Verdict.FAIL, OTHER)}),
     # Codex cannot be told.
     ("engine unknown", None, {Measurement.M2: (Verdict.PASS, ENGINE)}),
 )
@@ -190,7 +192,7 @@ class GoalTriedDiff(unittest.TestCase):
         self.assertEqual(python_rc, 0, python_error)
         self.assertEqual(rust_rc, 0, rust_error)
         self.assertEqual([line[:2] for line in python], [line[:2] for line in rust], "the same steps on both lanes")
-        self.assertGreaterEqual(len(python), 6 * 8, "every scenario ran to its end")
+        self.assertGreaterEqual(len(python), 7 * 8, "every scenario ran to its end")
         return list(zip(python, rust))
 
     def held(self, part: str):

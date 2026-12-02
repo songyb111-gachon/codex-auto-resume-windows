@@ -15,8 +15,8 @@
 //! continuation queued exactly as v0.6.26 does it, an entry in `goaltries.json` written first ([`super::goaltry`]) -
 //! and P23 (`verify`) has core take it back where Codex did not take it within 150 s, or the goal or the engine changed;
 //! core then releases it and sends the ordinary continuation (P5 and P3 defer for that interruption). P14 (`moved`)
-//! records what each try came to. A PASS on this very Codex is v0.6.26's channel, a FAIL (or the automatic check's
-//! GONE) v0.6.26's DEFER; nothing a try records ever changes what the next interruption is asked (the owner's Q1). The
+//! records what each try came to. A PASS on this very Codex is v0.6.26's channel, a FAIL made on it (or the automatic
+//! check's GONE) v0.6.26's DEFER - and from beta.2 (seat nt-c, Q-B) a FAIL made only on another Codex is tried; nothing a try records ever changes what the next interruption is asked (the owner's Q1). The
 //! world's three beta seams - `held`, `engine`, `tries` - each answer "cannot tell" in a world that has none, and then
 //! nothing is tried: what every v0.6.26 diff's world gives.
 
@@ -66,9 +66,10 @@ pub type GoalLook = Arc<dyn Fn(&Value) -> Option<GoalSeen> + Send + Sync>;
 pub enum M2bWord {
     /// A PASS made on this very Codex: v0.6.26's channel.
     Pass,
-    /// A FAIL on any Codex, or the automatic check's GONE for M2b's calls: DEFER, as v0.6.26.
+    /// A FAIL made on the Codex in force, or the automatic check's GONE for M2b's calls: DEFER, as v0.6.26.
     Fail,
-    /// No verdict, or a PASS on another Codex (the automatic check never stands in): a try, where 2.2 holds.
+    /// No verdict, a PASS on another Codex (the automatic check never stands in), or - v0.6.27 beta.2, Q-B - a FAIL made
+    /// only on another Codex: a try, where 2.2 holds.
     Unsettled,
     /// The Codex in force, the view or the table cannot be told: DEFER.
     Unknown,
@@ -87,17 +88,30 @@ impl M2bWord {
 
 /// `settled(M2B, version, table, checked)` as P5's word: the version unknown is Unknown; HERE a pass; FAILED and GONE a
 /// fail; STANDS_IN and UNSETTLED unsettled - a try is never made a PASS by the automatic check.
+///
+/// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities", Q-B "and M2b"): a FAIL made on ANOTHER
+/// Codex no longer narrows the try on the one in force - it reads as unsettled (`localproof::standing`'s
+/// `FailElsewhere`), unless the automatic check found M2b's calls GONE on the one in force. A FAIL made on the Codex in
+/// force stays a fail, as v0.6.26 and GF2 had it.
 pub fn m2b_word(
     version: Option<&str>,
     table: &crate::measured::Table,
     checked: &crate::autocheck::Results,
 ) -> M2bWord {
     use crate::autocheck::Settled;
+    use crate::vocabulary::{AutoResult, Measurement};
     if version.is_none() {
         return M2bWord::Unknown;
     }
-    match crate::autocheck::settled(crate::vocabulary::Measurement::M2b, version, table, checked) {
+    match crate::autocheck::settled(Measurement::M2b, version, table, checked) {
         Settled::Here => M2bWord::Pass,
+        Settled::Failed
+            if super::localproof::standing(Measurement::M2b, version, table)
+                == super::localproof::Standing::FailElsewhere
+                && checked.get(&Measurement::M2b) != Some(&AutoResult::Fail) =>
+        {
+            M2bWord::Unsettled
+        }
         Settled::Failed | Settled::Gone => M2bWord::Fail,
         Settled::StandsIn | Settled::Unsettled => M2bWord::Unsettled,
     }
@@ -756,12 +770,10 @@ mod tests {
             m2b_word(Some(HERE), &Table::new(), &none),
             M2bWord::Unsettled
         );
-        for on in [HERE, "codex-cli 0.1.0"] {
-            assert_eq!(
-                m2b_word(Some(HERE), &table(Verdict::Fail, on), &none),
-                M2bWord::Fail
-            );
-        }
+        assert_eq!(
+            m2b_word(Some(HERE), &table(Verdict::Fail, HERE), &none),
+            M2bWord::Fail
+        );
         assert_eq!(
             m2b_word(Some(HERE), &Table::new(), &checked(AutoResult::Fail)),
             M2bWord::Fail
@@ -780,6 +792,55 @@ mod tests {
         );
         assert_eq!(M2bWord::of_pass(true), M2bWord::Pass);
         assert_eq!(M2bWord::of_pass(false), M2bWord::Unknown);
+    }
+
+    /// Q-B "and M2b" (v0.6.27 beta.2, seat nt-c): a FAIL made on another Codex is unsettled - the try decides - while a
+    /// FAIL made on the Codex in force, or one with the automatic check's GONE here, stays v0.6.26's DEFER. Before nt-c
+    /// every FAIL was `Fail` (GF2's 2.1: "FAIL on any Codex -> DEFER").
+    #[test]
+    fn a_fail_on_another_codex_no_longer_narrows_the_try() {
+        let none = Results::new();
+        for elsewhere in ["codex-cli 0.1.0", "codex-cli 0.167.0-alpha.3.2", ""] {
+            assert_eq!(
+                m2b_word(Some(HERE), &table(Verdict::Fail, elsewhere), &none),
+                M2bWord::Unsettled,
+                "a FAIL made on {elsewhere:?}"
+            );
+            assert_eq!(
+                m2b_word(
+                    Some(HERE),
+                    &table(Verdict::Fail, elsewhere),
+                    &checked(AutoResult::Fail)
+                ),
+                M2bWord::Fail,
+                "a FAIL made on {elsewhere:?} with M2b's calls gone here"
+            );
+            assert_eq!(
+                m2b_word(
+                    Some(HERE),
+                    &table(Verdict::Fail, elsewhere),
+                    &checked(AutoResult::Pass)
+                ),
+                M2bWord::Unsettled,
+                "the automatic check's PASS changes nothing"
+            );
+        }
+        assert_eq!(
+            m2b_word(Some(HERE), &table(Verdict::Fail, HERE), &none),
+            M2bWord::Fail
+        );
+        assert_eq!(
+            m2b_word(
+                Some(HERE),
+                &table(Verdict::Fail, HERE),
+                &checked(AutoResult::Pass)
+            ),
+            M2bWord::Fail
+        );
+        assert_eq!(
+            m2b_word(None, &table(Verdict::Fail, "codex-cli 0.1.0"), &none),
+            M2bWord::Unknown
+        );
     }
 
     /// P23 is goal_continuation's alone, a point the plug does not keep for itself, asked through `answers_at` while the
