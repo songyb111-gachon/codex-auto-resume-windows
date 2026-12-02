@@ -9,6 +9,10 @@
 From the repository root, on any PYTHONPATH (it sets its own). Exit 0 when every diff is identical, 1 when one
 differs or fails, 2 when the binaries are missing. The reference tag must be in the checkout (CI: fetch the
 tags; a missing tag on CI fails, as tests/released.py has it). CARGO_BUILD_JOBS defaults to 4.
+
+CAR_INTENDED_COLLECT (seat fixa's authoring aid in intended.py: an unnamed difference is written to the file it names
+and its case passes) makes this refuse to run (exit 2) unless --authoring is given, and on CI always (seat guardfix,
+REVIEW-gate2 NOTE 4); an authoring run that collected a difference ends with 1, never as a pass.
 """
 from __future__ import annotations
 
@@ -20,6 +24,44 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+# intended.py's authoring aid: set, a difference no entry names is collected instead of failing its test.
+COLLECT = "CAR_INTENDED_COLLECT"
+
+
+def authoring_refusal(authoring: bool, environ=None) -> str | None:
+    """Why this run may not start with CAR_INTENDED_COLLECT set: on CI never, elsewhere only with --authoring."""
+    environ = os.environ if environ is None else environ
+    if not environ.get(COLLECT):
+        return None
+    if environ.get("GITHUB_ACTIONS") == "true" or environ.get("CI"):
+        return ("%s is set on CI: a difference no intended entry names would pass instead of failing - never on CI"
+                % COLLECT)
+    if not authoring:
+        return ("%s is set: a difference no intended entry names would pass instead of failing; give --authoring to "
+                "collect differences for new entries (the run then ends with 1 when it collected one)" % COLLECT)
+    return None
+
+
+def collected(environ=None) -> int:
+    """How many differences the authoring aid's file holds now (0 where it is not set or not there)."""
+    environ = os.environ if environ is None else environ
+    named = environ.get(COLLECT)
+    if not named:
+        return 0
+    try:
+        return len(Path(named).read_text(encoding="utf-8").splitlines())
+    except OSError:
+        return 0
+
+
+def authored(code: int, before: int, environ=None) -> int:
+    """The run's exit code, never 0 where it collected a difference: an authoring run is not a pass."""
+    fresh = collected(environ) - before
+    if fresh > 0:
+        print("%d difference(s) no intended entry names were collected into %s: this authoring run is not a pass"
+              % (fresh, (os.environ if environ is None else environ).get(COLLECT)), file=sys.stderr)
+        return max(code, 1)
+    return code
 
 
 def main(argv=None) -> int:
@@ -32,7 +74,15 @@ def main(argv=None) -> int:
                              "this interpreter, or a python.exe / folder / embeddable .zip (refpython.py)")
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("-k", dest="pattern", action="append", help="only tests whose name matches (unittest's -k)")
+    parser.add_argument("--authoring", action="store_true",
+                        help="allow %s (intended.py's authoring aid); never on CI, and a run that collects ends with 1"
+                             % COLLECT)
     args = parser.parse_args(argv)
+    refusal = authoring_refusal(args.authoring)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    before = collected()
     if args.reference:
         os.environ["CODEX_AR_REFERENCE"] = args.reference
     # The script's own folder first on the path would make its modules top-level names; the harness is a
@@ -79,7 +129,7 @@ def main(argv=None) -> int:
             if line not in shown:  # the seats' modules may share one list
                 shown.add(line)
                 print(line)
-    return 0 if result.wasSuccessful() else 1
+    return authored(0 if result.wasSuccessful() else 1, before)
 
 
 if __name__ == "__main__":

@@ -170,8 +170,9 @@ fn guard_entered(guards: Option<&mut Guards<'_>>) -> Py<()> {
             };
             let what = arguments.first().and_then(word).unwrap_or_default();
             if what == "guard_exit" {
-                // answered once core's guard is left (seat proxy5h): leaving it may ask the Python side (the store's
-                // `guard_exit`), which it answers while it waits for this callback's answer
+                // answered once core's guard is left (seat proxy5h; seat coreharness made the same change): leaving
+                // it may ask the Python side (the store's `guard_exit`), which it answers while it waits for this
+                // callback's answer, as the reference's `with` leaves the transaction before the errand's next line runs
                 exited = true;
                 return Value::Null;
             }

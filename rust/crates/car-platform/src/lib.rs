@@ -15,6 +15,7 @@
 //! | `ipc_pipe` | the advanced edition's `codex/ipc.py` pipe calls (a pipe of the caller's name; the Desktop's refused in tests) |
 //! | `presence` | `notice_presence.py`'s probes (the pure `card_allowed` is car-surface's) |
 //! | `realengine` | (none: the guard that keeps every test away from this PC's installed Codex, `CAR_NO_REAL_ENGINE`) |
+//! | `realworld` | (none: the guards that keep a Rust-lane test from a power action, a program of ours, this PC's Credential Manager or the network, `CAR_NO_REAL_POWER`, `CAR_NO_REAL_LAUNCH`, `CAR_NO_REAL_SECRETS`, `CAR_NO_REAL_NETWORK`) |
 //! | `measurehands` | the advanced edition's measurement hands (`measure.py`'s power look, wake timer, Windows build; MW's kernel calls) |
 //! | `wake` | the advanced edition's `win/waketimer.py` and `win/stopflag.py` calls, behind traits a test fills |
 //! | `dpapi`, `credman`, `random` | the advanced edition's `win/dpapi.py`, `credentials.py`'s Credential Manager, `secrets` (S7.2a) |
@@ -55,6 +56,7 @@ mod printable_gen;
 pub mod pwsh;
 pub mod random;
 pub mod realengine;
+pub mod realworld;
 pub mod registry;
 pub mod registry_reads;
 pub mod restart;

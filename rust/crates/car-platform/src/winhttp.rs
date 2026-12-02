@@ -190,6 +190,18 @@ pub fn send(asked: &Asked<'_>) -> Result<Reply, Error> {
     let Some(target) = target(asked.url) else {
         return Err(Error::Refused);
     };
+    // The Rust lane's network guard (`realworld::NO_REAL_NETWORK`, seat guardfix): no address but a test's own
+    // loopback server, before anything else is asked; recorded by its scheme and host only.
+    if target.host != "127.0.0.1"
+        && crate::realworld::network_refused(&format!(
+            "{} {}://{}",
+            asked.method,
+            if target.secure { "https" } else { "http" },
+            target.host
+        ))
+    {
+        return Err(Error::Refused);
+    }
     if target.secure != asked.secure || (!target.secure && target.host != "127.0.0.1") {
         return Err(Error::Refused);
     }

@@ -79,6 +79,20 @@ pub struct ProcessIdentity {
 
 /// `process_identity`: the process must be alive (not signalled).
 pub fn process_identity(pid: u32) -> Result<ProcessIdentity, AdapterError> {
+    // The Rust lane's process guard (`realworld::NO_REAL_PROCESSES`): the stand-in list alone, this PC's never read.
+    if let Some(list) = crate::realworld::stand_in_processes() {
+        return list
+            .into_iter()
+            .find(|each| each.pid == pid)
+            .and_then(|each| {
+                Some(ProcessIdentity {
+                    pid,
+                    path: each.path?.to_lowercase(),
+                    created: each.created?,
+                })
+            })
+            .ok_or(AdapterError("process_identity_unavailable"));
+    }
     // SAFETY: plain query call.
     let handle = unsafe { OpenProcess(PROCESS_ACCESS_RIGHTS(0x101000), false, pid) }
         .map_err(|_| AdapterError("process_identity_unavailable"))?;
@@ -409,6 +423,9 @@ fn open_limited(pid: u32) -> Option<HANDLE> {
 
 /// The full path of the program file process `pid` runs, or None where it cannot be opened for limited query.
 pub fn process_image(pid: u32) -> Option<String> {
+    if let Some(list) = crate::realworld::stand_in_processes() {
+        return list.into_iter().find(|each| each.pid == pid)?.path;
+    }
     let handle = open_limited(pid)?;
     let image = image_of(handle);
     close(handle);
@@ -418,6 +435,13 @@ pub fn process_image(pid: u32) -> Option<String> {
 /// The program file of every process this account may look at, each a full path in lower case - or None where the
 /// list cannot be made.
 pub fn running_images() -> Option<Vec<String>> {
+    if let Some(list) = crate::realworld::stand_in_processes() {
+        return Some(
+            list.into_iter()
+                .filter_map(|each| each.path.map(|path| path.to_lowercase()))
+                .collect(),
+        );
+    }
     let processes = toolhelp();
     if processes.is_empty() {
         return None;
@@ -479,6 +503,28 @@ pub fn processes_named(
         .iter()
         .map(|family| family.to_lowercase())
         .collect();
+    // The Rust lane's process guard (`realworld::NO_REAL_PROCESSES`): the stand-in list alone, by the same rule.
+    if let Some(list) = crate::realworld::stand_in_processes() {
+        return Ok(list
+            .into_iter()
+            .filter(|each| {
+                each.pid != 0
+                    && (wanted.contains(&each.name.to_lowercase())
+                        || (each.path.is_some()
+                            && each
+                                .family
+                                .as_ref()
+                                .is_some_and(|f| kinds.contains(&f.to_lowercase()))))
+            })
+            .map(|each| NamedProcess {
+                pid: each.pid,
+                parent: each.parent,
+                path: each.path,
+                created: each.created,
+                family: each.family,
+            })
+            .collect());
+    }
     let entries = toolhelp();
     if entries.is_empty() {
         return Err(AdapterError("process_inventory_unavailable"));

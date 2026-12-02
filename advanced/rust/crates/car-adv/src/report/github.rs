@@ -223,6 +223,23 @@ pub struct ProcessRunner {
     pub jobs: Arc<dyn Jobs>,
 }
 
+/// What the network guard records of a run: `run <program's file name> <first word>` - never a path, a later word or the
+/// input, which can name a repository or carry a token.
+fn runner_words(argv: &[String]) -> String {
+    let program = argv
+        .first()
+        .map(|first| {
+            std::path::Path::new(first)
+                .file_name()
+                .map_or_else(|| first.clone(), |name| name.to_string_lossy().into_owned())
+        })
+        .unwrap_or_default();
+    match argv.get(1) {
+        Some(word) => format!("run {program} {word}"),
+        None => format!("run {program}"),
+    }
+}
+
 /// A pipe of gh's, read to its end by a thread of its own (`communicate`'s reader threads).
 fn drained(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
     std::thread::spawn(move || {
@@ -242,6 +259,12 @@ impl Runner for ProcessRunner {
         use car_platform::spawn::{Spawn, Stream, SystemStarter};
         use std::io::Write;
         use std::time::{Duration, Instant};
+        // The Rust lane's network guard (car-platform `realworld::NO_REAL_NETWORK`, seat guardfix): gh (the owner's
+        // signed-in GitHub) and Codex's own sign-in and sign-out are not started; recorded by the program's file name
+        // and first word, and answered as a gh that could not be started.
+        if car_platform::realworld::network_refused(&runner_words(&call.argv)) {
+            return Err(RunError::Failed("OSError"));
+        }
         let spawn = Spawn::new(call.argv.clone())
             .with_env(
                 call.env

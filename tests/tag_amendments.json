@@ -11,7 +11,9 @@
     "rust-lane": "the Rust lane's mechanism (CODEX_AR_CORE=rust installs the rustdiff shim) and the seats' safety defaults",
     "repository-shape": "the test checks the repository's shape, and the tag's expectation is false for a repository that holds the port (gui/host.sources, gui/host.manifest)",
     "additive": "an addition only: every tag assertion stays and the file is stricter",
-    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)"
+    "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)",
+    "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
+    "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -84,14 +86,36 @@
       "sha256": "f1fc4601de0a8638ed34ffa5fcd2c8128296a7545e447b5e6e76c2ab74630476",
       "keeps": "the tag's set-up; adds the CAR_NO_POWER_ACTION/CAR_NO_REAL_ENGINE defaults no Python source reads, and installs the rustdiff shim only under CODEX_AR_CORE=rust"
     },
-    "tests/test_bridge_set_aside_sweep.py": {
-      "class": "W-i",
-      "decision": "S6.2a",
+    "tests/test_add_remove.py": {
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
-        "9975cbd2a"
+        "e1a65dbd1"
       ],
-      "sha256": "e3e566edbab04dc47af089a951ff1a090dbc5ce649c69db8cc87ded52b72c7e6",
-      "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's `bridge serve` start, not the -c controlcli line"
+      "sha256": "93809d8b3f66f5a854828380edae2d181b338604767609f126ed5193c8fcb23f",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core WiringTests' two read-backs of the Apps entry from the test's FakeWinreg after the engine's uninstall (its exit code still checked) are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_add_remove.rs: car-bin's uninstall --keep-state in process over a private registry, the entry written by car-platform's register: it is removed and said; with CODEX_AUTO_RESUME_KEEP_ENTRY it is left for the installer and not said, and asked nothing it is removed"
+    },
+    "tests/test_bridge_encoding.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "854de22d7"
+      ],
+      "sha256": "f7c3b1e4427694bbaf36ea8a7691fb919694a4f45d6777489150dfc23bee08db",
+      "keeps": "every check is the tag's on the Python lane, and the wire-encoding tests run on both; on the Rust core the check of both mains' reconfigure calls is skipped",
+      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs: the MCP server and the bridge, fed bytes, write UTF-8 lines ending LF alone whatever the code page; the MCP server reads a CRLF line as its line, the bridge reads UTF-8 input"
+    },
+    "tests/test_bridge_set_aside_sweep.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "9975cbd2a",
+        "bdf2e56cf"
+      ],
+      "sha256": "94c8058d5650b251acb004630c8da12b09a2c00e647462281b926739d3d78891",
+      "keeps": "the sweep's assertions are the tag's; the Dashboard.cs anchor is the core's bridge serve start (S6.2a, 9975cbd2a); on the Rust core ServeTests' check that patches controlcli.sweep_soon and serve is skipped (W-d)",
+      "twin": "rust/crates/car-bin/tests/bridge_set_aside.rs (seat guardfix's: bridge serve sweeps what an update set aside, a one-shot command does not)"
     },
     "tests/test_chosen_runtime.py": {
       "class": "W-d",
@@ -103,6 +127,25 @@
       "keeps": "the Python ReaderTests are the tag's; gui/RuntimeChoice.cs's absence is asserted",
       "twin": "none: the C# runtime reader (CSharpReaderTests, four WhoAsksTests) is gone by D8 - the Rust window starts no interpreter it could choose"
     },
+    "tests/test_cli.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "ca63cfbe0"
+      ],
+      "sha256": "c3475ee1d6f43a0779334e6eaf810dc3dbabd68d97121be7684540ffbb9c6d5e",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type and the watcher loop's patched source_checks recorder are skipped; the edition plug's conversation_off row and the advanced edition's edition-left note stay unedited (port gaps), as does DiscoveryTests",
+      "twin": "rust/crates/car-bin/tests/twin_cli.rs (car-bin's command line in process on tests/twin_machine's host and outside over a private registry): install --startup registers the Run value once and pins the effective home; an uninstall over an unknown or running watcher (a knob, and a thread holding the real mutex) aborts and removes no registration; the notification identity and Start Menu entry go only when the identity is this home's; the command line's log rolls over at 1,000,000 bytes into five backups; run --once's evaluator reads the Codex home it is given; a power stop's refused URIs change nothing and raise nothing, the batch's writes stop_at, raises one toast whose title is toast_power_stopped and cancels nothing"
+    },
+    "tests/test_compat_surfaces.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "57d56ab20"
+      ],
+      "sha256": "857fe20baf786a2ea4f5a85ac47e0a2af440d3c47f06b19981b7c67d83c6292e",
+      "keeps": "every assertion is the tag's and the Python lane is unchanged; on the Rust lane (CODEX_AR_CORE=rust) the fixture's engine is also a program answering its FakeCodex's script (the harness's car-fake-codex at the fixture's codex.exe with that script), and what it was asked is held to --version and queue --help as FakeCodex holds it, where only the patched subprocess.run answered; the two rows that patch reported.BUNDLED are unchanged (for coreharness)"
+    },
     "tests/test_consumer_fields.py": {
       "class": "S",
       "decision": "repository-shape",
@@ -112,6 +155,28 @@
       ],
       "sha256": "2aff9623bd862abaddee896c861ffbc4eeba0de50edc91f2b8b6287283e91991",
       "keeps": "every member a window source reads is a bridge/MCP field or a listed local; the host's surfaces (gui/host.sources [surface]) read the core's events and are skipped by name"
+    },
+    "tests/test_continuation.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "df252d054"
+      ],
+      "sha256": "1ce0052585adc8e89140e430e9d3cd9365a0cfebcc75c9c2c323a202f817b80c",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the two checks that patch continuation.for_settings and build to raise are skipped",
+      "twin": "rust/crates/car-engine/tests/twin_continuation.rs: car-engine decides the text before the claim, logs continuation_text_fallback and sends the category's standard text in the default language and style where building it fails, and leaves before the claim where that fails too (dispatch.rs read; car-policy's builder run)"
+    },
+    "tests/test_control.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "c4491df8c",
+        "14687a4ca",
+        "6222efb0e"
+      ],
+      "sha256": "2498a406b5aa95f9a59cbf372e5c18de3522e7f33a44bf5c81a9fba8cfa69d13",
+      "keeps": "every assertion is the tag's; two injections move (PATCH/LEDGER, c4491df8c): the internal failure is a stored record the store refuses whose bad value is the home's path, and a watcher still holding on is a test thread holding its mutex and stop event; on the Rust core the dashboard-part check (Store.history patched) and StartWatcherTests' bridge check (subprocess.Popen patched, the start refused by the launch guard) are skipped (W-d)",
+      "twin": "rust/crates/car-control/tests/twin_control_dashboard.rs (a refused finished record fails history and week; the Overview still answers with status and pending, history_error generic, no path) and rust/crates/car-control/tests/twin_bridge_start_watcher.rs (the bridge's start-watcher answers ok, started true, one start of the installation's own watcher recorded by a host that makes none)"
     },
     "tests/test_convergence.py": {
       "class": "W-i",
@@ -124,13 +189,46 @@
       "keeps": "every convergence check is the tag's; the home-override order (PLUGIN_HOME before HOME) is read from car-bin's launcher.rs"
     },
     "tests/test_desktop_shortcut.py": {
-      "class": "W-i",
-      "decision": "S6.2a",
+      "class": "W-d",
+      "decision": "rust twins",
       "commits": [
-        "23aacba3b"
+        "23aacba3b",
+        "1e99f97f8"
       ],
-      "sha256": "689cda17f57383a8bc5e2107510add1b211a3482706cd7bafcc8dc3e0a03e5b1",
-      "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\\bin and the words it is given are `desktop-shortcut make|remove`"
+      "sha256": "6dab488976cca6b961d2850dcfdae5f997ae68a1c44593a7de5bbc22647201de",
+      "keeps": "the box's behaviour is the tag's; the stand-in is the core at app\bin and the words it is given are `desktop-shortcut make|remove` (S6.2a, 23aacba3b); on the Rust core EngineTests' check of an uninstall past a shortcut it cannot read (pwsh.run patched to answer 1) is skipped (W-d), the check before it running on both",
+      "twin": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs: car-bin's uninstall --keep-state in process, the Desktop removal car-platform's own with a PowerShell that ends with 1: another installation's shortcut is left as it is, and one that cannot be read is a warning the uninstall goes on past (exit 0)"
+    },
+    "tests/test_doctor_engine_elsewhere.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "2653daeaf",
+        "e88063b19"
+      ],
+      "sha256": "42285f9bc77d268ae8bc95eee639dc8e72e569527100e3a6d0c3def10fbee460",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core AnotherOfficialEngineTests and StillAProblemTests (round 2), and SetupsLastWordTests' test_an_unofficial_one_still_warns (round 5: no port gap - its unsigned engine, process list and pairing identities are Python patches, so the Rust core reads the app closed and its last word is Repaired.), which stand in for Windows' signature answer, the process list and the pairing identities, are skipped; the OK-line row runs on both",
+      "twin": "rust/crates/car-codex/tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not; and tests/rustdiff/diffs_coreport2.py PairingDiff on real processes (seat coreport2, 5009a5014): the app serving an unsigned engine of its package is unmatched on both sides, the doctor exits 1 with the problem as its last line (what the setup's last word warns of), the app serving the engine found pairs and exits 0"
+    },
+    "tests/test_downgrade.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "592df7e21"
+      ],
+      "sha256": "feaf9b645ab55dd65fac8e68cf06da3354c61e8a983a82ef7f7cf7aa2e850457",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core ConvertedStateUnderTheInstallLockTests' two checks that hold an install lock of the test's own name (homelock.INSTALL_LOCK patched) - the notification's cancel and the commands under the lock (its notice caught at notifier.deliver), and the installer's own setup switching through the older store - are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_downgrade.rs (car-bin's command line in process, the install-lock question answered as held): over a schema-3 state made by downgrade-state --to 3, a notification's cancel and a pause work (exit 0) through the older store, a status is refused, exactly one notice - the cancel's, keyed by its conversation - is announced, nothing is upgraded; enable under the lock upgrades nothing, openers that do not ask for the hold and the watcher's own open upgrade it once, and the switch made through the older store holds"
+    },
+    "tests/test_edition.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "1ac72804a"
+      ],
+      "sha256": "ae80a8e20f9465dfda388237bbd56f87cc1732e7e9aa1081e6f681321a98af28",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why"
     },
     "tests/test_edition_build.py": {
       "class": "W-i",
@@ -155,6 +253,15 @@
       "sha256": "a931d117ee90cf78c38aa5cf70504539dcdc629bda4cc8c8c68123f36bbaa4d1",
       "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
+    },
+    "tests/test_engine_shape.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "958b53a6d"
+      ],
+      "sha256": "cf72b648214f45ec0610f6f9a20bc5ad8c74d598f7d5b264e867c9cba786c432",
+      "keeps": "every assertion is the tag's; the class's own names are read from class Engine's body in the engine package's source (ast: functions, classes, assigned names), where vars(Engine) was read - under CODEX_AR_CORE=rust Engine is the proxy; on the Python lane both give the same set"
     },
     "tests/test_gui_advanced_reconnect.py": {
       "class": "W-i",
@@ -256,6 +363,16 @@
       "sha256": "b0f3cf8a33a64b07c65bf65eafab15b2ab1337738b2b9f37d69e0de0804e1c79",
       "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4)"
     },
+    "tests/test_json_writers.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "fd493942a"
+      ],
+      "sha256": "6deac5c5118737fa4f6d1491de96c700314ae95b9561551c4e45a2234791ff7d",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the one-shot form's refusal of a reply holding a Python object is skipped (the reply cannot exist there)",
+      "twin": "rust/crates/car-control/tests/twin_json_writers.rs: the one-shot form (bridge::emit) given a reply holding a non-finite number writes the generic refusal alone and exits 1; one it can write goes out as it is"
+    },
     "tests/test_no_console_windows.py": {
       "class": "W-i",
       "decision": "S6.2a",
@@ -265,6 +382,44 @@
       ],
       "sha256": "49adcc16c2a5912976a3320d393243b1d0f31de8893e6f7a3820b649e476a5ea",
       "keeps": "every start in the window's sources still carries CREATE_NO_WINDOW; the four core starts replace the McpLauncher.cs/Dashboard.cs python starts and the launcher's build line is Rust's SystemStarter.start"
+    },
+    "tests/test_plug_points.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "f9c8483b8",
+        "640238e0c"
+      ],
+      "sha256": "b71945e562326ed89b433a1e697a84406329d12a688e419dff23462dade70af5",
+      "keeps": "every assertion is the tag's; the pre-send, errand and consent rows inject through the test's Codex home, store and the engine's home lock (PATCH/LEDGER, f9c8483b8); MovedTests test_null_is_never_told (Guarded.moved patched) is skipped on the Rust core alone (W-d)",
+      "twin": "rust/crates/car-engine/tests/twin_null_never_told.rs: car-engine tells core's moves from Engine::moved alone, only where the plug is not NULL and the state changed (the plug's own P2 records, which NULL never hands, from record_told), and Guarded::null() is NULL"
+    },
+    "tests/test_plug_points_2.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "d5af70ca8"
+      ],
+      "sha256": "cdcc390a5fd8e196804a94301b3118d020776bcc46c3a603a3819440b781e86c",
+      "keeps": "every assertion is the tag's; quiet hours are the engine's settings (now, or reached by the clock as the first claim returns, for the resend's pre-send look), and the Pause after the resend's pre-send look commits in that look's last question (the engine's home lock) after a claim - where quiet_until and presend_problem were replaced on the instance; the _early_at and _sighted reads are unchanged (for coreharness)"
+    },
+    "tests/test_plug_records.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "338b834ad"
+      ],
+      "sha256": "33e7892a8fc4355095d8a9643af195799e69342206ba90d42b4bdfcef345b29c",
+      "keeps": "every assertion is the tag's; the gate cases quiet hours and offline are the engine's settings (quiet hours now; wait for a network with the engine's asked-back connectivity saying none), the conversation switched off at the launch happens in the last look's last question (the engine's home lock) after the claim, and the look that raises raises in its own read of Codex's state (the test source's marker_presence) after the claim - where quiet_until, offline and _record_problem were replaced on the instance"
+    },
+    "tests/test_postpone_and_tiers.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "83139fb98"
+      ],
+      "sha256": "7df2910669e0ac0d2bd7f52371f3270838bad9e2cfacd02a70daa2ec955eb023",
+      "keeps": "QuietHoursEngineTests' two race cases keep every assertion (schedule WAIT quiet_hours with nothing claimed; the claim given back released_before_send, attempt 1, never submitted, no queue start): the quiet hours are the engine's settings, reached as the clock moves while a tick runs - at the test backend's usage answer (after the gates) or as the test store's claim returns (before the last look) - where the engine's quiet_until was replaced on the instance"
     },
     "tests/test_privacy_bare_hosts.py": {
       "class": "S",
@@ -318,6 +473,37 @@
       "keeps": "the window's version resource, stamp and two-builds checks are the tag's (and the host's added); the launcher is no longer make_gui.ps1's",
       "twin": "rust/crates/car-bin/build.rs writes car-bin's codex-auto-resume-mcp.exe a version resource from the manifest (the tag's fields and 'Codex Auto Resume MCP launcher'), read from the built exe by rust/crates/car-bin/tests/mcp_launcher_image.rs and through FileVersionInfo by tests/test_rust_launcher_twins.py; its stamp (a stale launcher refused) is seat gate2ci's"
     },
+    "tests/test_schema_v4.py": {
+      "class": "W-i",
+      "decision": "PATCH/LEDGER",
+      "commits": [
+        "26061fb04"
+      ],
+      "sha256": "ec95acf425a8a76cbcda5d2b7eac7382d511f884c1ff7be4ce130d21144e652f",
+      "keeps": "DispatchNeverSelectsFromNoticesTests' whole send reads interruptions and never notices: the test store's authorizer watches the whole tick, the send inside it, where the engine's attempt was replaced on the instance - stricter, nothing dropped"
+    },
+    "tests/test_single_rules.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "16f6e49d9",
+        "4299ecc0a"
+      ],
+      "sha256": "1793af961d85f3b74bcc6e26fd42a9f68f5334448ef858722385555842128210",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core Utf8Tests' MCP reconfigure check (round 2) and InstalledHomeTests, which reads the home the patched Control was made with, are skipped",
+      "twin": "rust/crates/car-control/tests/twin_utf8_streams.rs (UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line) and rust/crates/car-bin/tests/twin_installed_home.rs (installed_home is the folder above app, nothing for a checkout; the bridge and MCP roles both take it where no --home is given)"
+    },
+    "tests/test_start_with_codex.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "45d19cce1",
+        "792dea204"
+      ],
+      "sha256": "2314f42da7313cacb3af4e2f9f993762d339f5b9d2babca02a1504605906f27b",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the MCP server thread's confirm_seconds and daemon checks (round 2) and SurfaceTests' start-only-for-an-installation check (Control.start_for_codex and config.PROJECT_ROOT patched) are skipped",
+      "twin": "rust/crates/car-bin/tests/twin_start_with_codex.rs (only for a home, on its own thread, start_for_codex(CONFIRM_SECONDS = 8), waited at most STARTER_GRACE_SECONDS) and rust/crates/car-bin/tests/twin_installed_home.rs (the home is the installation's, nothing for a checkout)"
+    },
     "tests/test_structural_invariants.py": {
       "class": "W-d",
       "decision": "S6.2a",
@@ -340,6 +526,16 @@
       "sha256": "991f3ce84997b108487be459fb92c90a73790c1f72aa24486d1cd0b6ebc948fa",
       "keeps": "the tooling checks are the tag's; a missing launcher is refused and the host is stamped -Kind 'host'",
       "twin": "the stale-launcher refusal by provenance is seat gate2ci's (DECISIONS: gate check 2 Q1)"
+    },
+    "tests/test_usage_surfaces.py": {
+      "class": "W-d",
+      "decision": "rust twins",
+      "commits": [
+        "e6d72d2ae"
+      ],
+      "sha256": "d91b7a3710d752601a52ae45aa3a2ee4c5ac6aa93645b8e73e870e7250b2c991",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core the two assertIs of the watcher's own reading are assertEqual (across the pipe a reading has no identity)",
+      "twin": "rust/crates/car-surface/tests/twin_usage_surfaces.rs: newest_reading hands the watcher's own reading back whole, a field core's shape lacks included, where it is newer or there is no meter, and the meter's where that is newer"
     },
     "tests/test_workflow_privilege.py": {
       "class": "S",

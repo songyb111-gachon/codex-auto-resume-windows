@@ -156,12 +156,20 @@ pub fn bridge(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn R
             return 1;
         }
     };
-    let control = machine.control(paths);
     let command = args.get("command").text().unwrap_or_default().to_owned();
     if command == "serve" {
-        // The set-aside sweep of the long-lived bridge (`sweep_soon`) is the watcher's (setaside.py, P6).
+        // `sweep_soon(control)` (v0.6.24): the long-lived bridge sweeps what an update set aside - an update over a
+        // stopped watcher starts none, so the Dashboard's bridge is the only one to take the renamed window (seat
+        // guardfix; car-watcher setaside's own sweep, every gate it has). The one-shot form starts none.
+        let _ = car_watcher::setaside::sweep_soon(
+            paths.clone(),
+            car_watcher::setaside::ThisMachine,
+            |seconds| std::thread::sleep(std::time::Duration::from_secs_f64(seconds)),
+        );
+        let control = machine.control(paths);
         return car_control::bridge::serve(&control, stdin, io.out);
     }
+    let control = machine.control(paths);
     let mut words = vec![command];
     if let Some(json) = args.get("json").text().filter(|each| !each.is_empty()) {
         words.push(json.to_owned());

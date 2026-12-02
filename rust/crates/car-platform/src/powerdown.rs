@@ -251,6 +251,10 @@ fn privilege(handle: HANDLE, luid: LUID, enabled: bool) -> bool {
 /// once, before any program has answered - so a refused one looks taken. Refused (false) wherever a test could be
 /// running, and for an action that is not one of the three.
 pub fn act(action: &str) -> bool {
+    // The Rust lane's guard (seat coreport2): refused and recorded where `CAR_NO_REAL_POWER` is set.
+    if crate::realworld::power_refused(action) {
+        return false;
+    }
     if refused() || ![SLEEP, HIBERNATE, SHUT_DOWN].contains(&action) {
         return false;
     }

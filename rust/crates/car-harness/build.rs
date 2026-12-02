@@ -81,6 +81,14 @@ fn main() {
         1,
         "handover.rs",
     );
+    // Seat coreport2's launch guard (car-platform realworld): car-platform's own, as in the product.
+    let text = replaced(
+        &text,
+        "crate::realworld::hand_over_refused(",
+        "car_platform::realworld::hand_over_refused(",
+        1,
+        "handover.rs",
+    );
     let text = replaced(
         &text,
         "crate::kernel::process_image(",

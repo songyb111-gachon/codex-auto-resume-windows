@@ -185,6 +185,10 @@ class RunningProgramTests(unittest.TestCase):
 
 class ServeTests(unittest.TestCase):
     def test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): controlcli.sweep_soon and serve are patched, which the Rust bridge never calls;
+        # the Rust twin is rust/crates/car-bin/tests/bridge_set_aside.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/bridge_set_aside.rs")
         with tempfile.TemporaryDirectory() as folder:
             home = str(Path(folder) / "home")
             with patch.object(controlcli, "sweep_soon") as soon, \

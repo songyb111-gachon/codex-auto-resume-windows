@@ -348,8 +348,9 @@ impl Shared {
     }
 }
 
-/// car-control's `Control` as a card's buttons call it, with the toast's actor.
-struct CardButtons<'a>(&'a Control);
+/// car-control's `Control` as a card's buttons call it, with the toast's actor (and as the command line's `activate`
+/// hands it to `notifier.activate` for a power-stop URI: `control=Control(app.paths)`).
+pub struct CardButtons<'a>(pub &'a Control);
 
 impl car_surface::seam::CardControl for CardButtons<'_> {
     fn cancel_interruption(&self, interruption_id: &str, actor: &str) -> Result<Value, Raised> {

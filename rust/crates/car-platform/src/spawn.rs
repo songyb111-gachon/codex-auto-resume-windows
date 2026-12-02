@@ -205,6 +205,20 @@ pub trait Starter {
 pub struct SystemStarter;
 
 impl SystemStarter {
+    /// [`SystemStarter::start_listed`] for a program a person sees that the caller does not wait for (car-surface's
+    /// `SystemLaunch`: a card's link handed to explorer.exe): after the real-engine guard, refused and recorded where
+    /// `CAR_NO_REAL_LAUNCH` is set (`realworld`), as a test's `subprocess.Popen` stand-in would have kept it from
+    /// starting. `start_listed` itself is not under the launch guard: the MCP and hook launchers' relays, the setup's
+    /// installer, car-legacy's start and the test double start through it and must start in a Rust-lane test.
+    pub fn launch(&self, spawn: &Spawn) -> Result<Child, SpawnError> {
+        let on = cfg!(test) || crate::realengine::switched();
+        if crate::realengine::start_refused(on, &spawn.argv) {
+            return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
+        }
+        launch_guard(&spawn.argv)?;
+        self.start_listed(spawn)
+    }
+
     /// `subprocess.Popen(argv, cwd=..., close_fds=True, creationflags=...)` with no standard stream given, as the
     /// reference starts the Dashboard (`ui/tray/dashboard.py`): `CreateProcessW` with no application name, the whole
     /// list as `list2cmdline` writes it for its command line, **no handle inherited** (`bInheritHandles` FALSE, where
@@ -233,6 +247,11 @@ impl SystemStarter {
         let on = test || cfg!(test) || crate::realengine::switched();
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
+        }
+        // The Rust lane's guard (seat coreport2): nothing is started where `CAR_NO_REAL_LAUNCH` is set; recorded, and
+        // answered as a started program (pid 0), as a test's `subprocess.Popen` stand-in answers.
+        if crate::realworld::launch_refused(&spawn.argv) {
+            return Ok(0);
         }
         let mut line: Vec<u16> = list2cmdline(&spawn.argv).encode_utf16().collect();
         line.push(0);
@@ -316,6 +335,11 @@ impl SystemStarter {
         if crate::realengine::start_refused(on, &spawn.argv) {
             return Err(SpawnError::Os(std::io::Error::from_raw_os_error(2)));
         }
+        // The Rust lane's launch guard (seat guardfix, REVIEW-gate2 FIX 1): every start that outlives its caller is a
+        // program of ours - the watcher (car-control's `SystemHost::launch`: `start-watcher`, the Dashboard's Start,
+        // setup's watcher start), the Dashboard after setup, the launcher's child and relaunch, the link handler's
+        // core, MW's helper - none started where `CAR_NO_REAL_LAUNCH` is set; refused and recorded.
+        launch_guard(&spawn.argv)?;
         let mut line: Vec<u16> = list2cmdline(&spawn.argv).encode_utf16().collect();
         line.push(0);
         let folder: Option<Vec<u16>> = spawn.cwd.as_ref().map(|cwd| {
@@ -403,6 +427,19 @@ impl SystemStarter {
             pid: started.dwProcessId,
         })
     }
+}
+
+/// The launch guard (`realworld::launch_refused`) for a start that answers a process: where `CAR_NO_REAL_LAUNCH` is set,
+/// nothing is started, one `start` line is recorded and the start is refused as an `OSError` saying why (no process can
+/// be answered in its place).
+fn launch_guard(argv: &[String]) -> Result<(), SpawnError> {
+    if crate::realworld::launch_refused(argv) {
+        return Err(SpawnError::Os(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            crate::realworld::LAUNCH_REFUSED,
+        )));
+    }
+    Ok(())
 }
 
 /// What Windows refused, as an `OSError` carries it: a Win32 error's own code, else the text.
