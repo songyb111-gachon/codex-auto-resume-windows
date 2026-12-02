@@ -36,10 +36,11 @@
       "class": "W-i",
       "decision": "beta-features",
       "commits": [
-        "6bf1ebe28"
+        "6bf1ebe28",
+        "ca9e97687"
       ],
-      "sha256": "a5b0620a5c0cbd33fe93b86e60dda08b8e2ae6e02d0aeaf38b5d02f2cf0b28bc",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "9f804736f1c837d967198570e3949cb30e94bd27758e31fa18fdeff74ab2bed1",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus the beta's page keys (BETA_PAGE_KEYS: #70's five page.tried keys and the Timeline's page.timeline.channel_not_taken), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -160,10 +161,11 @@
       "commits": [
         "604c87c20",
         "cec10a859",
-        "91ae9dd0d"
+        "91ae9dd0d",
+        "cf5972eec"
       ],
-      "sha256": "a931d117ee90cf78c38aa5cf70504539dcdc629bda4cc8c8c68123f36bbaa4d1",
-      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
+      "sha256": "69b8ba4dc44c72b0b9ef9d2c868dea9cf936452f115932822609556ce6cef33d",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call), every other assertion unchanged",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
     },
     "tests/test_gui_advanced_reconnect.py": {
