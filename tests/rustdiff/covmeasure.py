@@ -175,8 +175,10 @@ def build(work: Path, release_only: bool = False) -> int:
             continue
         # "build": the build scripts and proc macros are instrumented too (RUSTFLAGS reaches host crates), and without
         # a profile path they would write default_*.profraw into the source folders they run in
-        rc |= cargo(work, workspace, target, ["build", "--release", *packages, "--lib", "--bins", "--examples"],
-                    "build", objects)
+        # `--lib` only for the whole workspace: a named package with no library (car-adv-bin) fails the build with it,
+        # and a named package's library is built anyway as its programs' and tests' dependency
+        kinds = ["--lib", "--bins", "--examples"] if packages == ["--workspace"] else ["--bins", "--examples"]
+        rc |= cargo(work, workspace, target, ["build", "--release", *packages, *kinds], "build", objects)
         if not release_only:
             rc |= cargo(work, workspace, target, ["test", "--no-run", *packages], "build", objects)
     (work / ("objects.txt" if TARGET[0] == "target" else "objects-%s.txt" % TARGET[0])).write_text("\n".join(sorted(set(objects))) + "\n", encoding="utf-8")
