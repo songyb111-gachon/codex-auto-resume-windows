@@ -61,8 +61,8 @@ fn scanned(name: &str, lines: &[String], failed: &str) -> Map {
 /// FINDING (FIX): a 100 % snapshot written before an EARLIER turn that then completed without any error is no evidence
 /// that the window was spent when the later turn failed - the turn after it ran - yet it corroborates the unknown tag
 /// as a usage limit, and the conversation waits for that window's reset (here five days) before a continuation is sent.
+// Seat nufix: fixed (`read_scan` forgets the snapshots a turn completed without error ran past); runs by default.
 #[test]
-#[ignore = "NUR-5: fails today; run with --include-ignored"]
 fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
     let lines = vec![
         snapshot("codex", 100, LATER),
@@ -74,6 +74,29 @@ fn a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window() {
         !failures::snapshot_spent(&found),
         "an earlier turn's 100 % snapshot, contradicted by a turn that ran after it, corroborates: {found:?}"
     );
+    // The failed turn's own snapshot (after the turn that ran) still speaks; and one before a turn that ended in an
+    // error too (it did not run) still speaks; v0.6.26's usage-limit reset hint is untouched by any of it.
+    let own = vec![
+        snapshot("codex", 100, LATER),
+        complete("turn-that-ran-on", false),
+        snapshot("codex", 100, LATER),
+        complete("turn-that-failed", true),
+    ];
+    assert!(failures::snapshot_spent(&scanned(
+        "own",
+        &own,
+        "turn-that-failed"
+    )));
+    let errored = vec![
+        snapshot("codex", 100, LATER),
+        complete("turn-that-failed-before", true),
+        complete("turn-that-failed", true),
+    ];
+    assert!(failures::snapshot_spent(&scanned(
+        "errored",
+        &errored,
+        "turn-that-failed"
+    )));
 }
 
 /// FINDING (NOTE): the spent window may be any bucket's - another model's (`limit_id`) - not the one the failed turn

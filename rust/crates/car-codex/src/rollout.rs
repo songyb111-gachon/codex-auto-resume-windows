@@ -610,6 +610,15 @@ fn read_scan(
             };
             break;
         }
+        // Seat nufix (REVIEW-nu NUR-5): for NU6 the snapshot is the evidence, so it must be the failed turn's own: a turn
+        // that completed after it without an error ran, so the window it showed was not blocking - forget it.
+        if matches!(ended, Ended::AnyError)
+            && kind.is_some_and(|word| pyval::is(word, "task_complete"))
+            && !matches!(payload.get("error"), Some(Value::Object(_)))
+        {
+            buckets.clear();
+            continue;
+        }
         if kind.is_some_and(|word| pyval::is(word, "token_count"))
             && let Some(Value::Object(limits)) = payload.get("rate_limits")
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
