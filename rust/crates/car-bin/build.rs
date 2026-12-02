@@ -4,9 +4,9 @@
 //! Every program of this crate that ships carries a version resource made from the manifest, as v0.6.26's C# programs
 //! did (build/make_gui.ps1's Get-VersionInfoSource; the tag's tests/test_reproducible.py VersionResourceTests): the
 //! core, the setup program, the MCP launcher (seat gate2twin's, first) and the link program (Integration 16, seat
-//! relsmoke's alpha blocker). The writer is version_resource.rs, shared with car-host, car-legacy and car-adv-bin; read
-//! back from the built programs by tests/mcp_launcher_image.rs, tests/version_resources.rs and, through Windows' own
-//! reader, tests/test_rust_launcher_twins.py and build/rust_smoke_archive.py.
+//! relsmoke's alpha blocker). The writer is version_resource.rs, shared with car-host, car-legacy and the other
+//! edition's crates; read back from the built programs by tests/mcp_launcher_image.rs and, through Windows' own reader,
+//! tests/test_rust_version_resources.py, tests/test_rust_launcher_twins.py and build/rust_smoke_archive.py.
 use std::path::PathBuf;
 
 include!("version_resource.rs");

@@ -1,8 +1,9 @@
 //! car_core.dll, the standard edition's core library the watcher host loads, carries a version resource made from the
 //! manifest (Integration 16, seat relsmoke's alpha blocker): car-bin's version_resource.rs, as every shipped program of
 //! ours. Only with the `exports` feature - the standard edition's own DLL: cargo hands a dependency's
-//! `rustc-link-arg-cdylib` on to the cdylib that links it, so car-adv-host (which takes car-host without `exports` and
-//! gives the advanced DLL its own resource) would otherwise link two version resources and fail (CVT1100).
+//! `rustc-link-arg-cdylib` on to the cdylib that links it, so the other edition's host crate (which takes car-host
+//! without `exports` and gives its own DLL its own resource) would otherwise link two version resources and fail
+//! (CVT1100).
 use std::path::PathBuf;
 
 include!("../car-bin/version_resource.rs");

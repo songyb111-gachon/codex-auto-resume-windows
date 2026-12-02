@@ -6,8 +6,8 @@
 // layouts) that the linker embeds. Without one, Explorer's Properties, SmartScreen and Smart App Control show 0.0.0.0
 // with no product or publisher. The text is a pure function of the manifest, so every build stays reproducible.
 //
-// Not a module: each build script that links one `include!`s this file (car-bin, car-host, car-legacy, car-adv-bin)
-// and calls [`link_version`] once per program. Seat gate2twin wrote it for the MCP launcher in car-bin's build.rs.
+// Not a module: each build script that links one `include!`s this file (car-bin, car-host, car-legacy and the other
+// edition's) and calls [`link_version`] once per program. Seat gate2twin wrote it for the MCP launcher in car-bin's build.rs.
 
 /// The manifest's fields, read once per build script; `manifest` is .codex-plugin/plugin.json.
 fn manifest_fields(manifest: &std::path::Path) -> Fields {
