@@ -49,7 +49,9 @@ pub const STANDARD: &[Role] = &[
 ];
 
 /// `engine-trusted <path>` (S8.2's install.ps1, the Store engine's signature): 0 only where `codex.pairing`'s
-/// `official_engine(path)` is `(True, "openai_signature")`, 1 otherwise, 2 for a command line without one path.
+/// `official_engine(path)` trusts it by its signature - `(True, "openai_signature")`, or (v0.6.27 beta.2, seat nufix,
+/// REVIEW-nu NUR-7) `(True, "package_signer")`, the watcher's NU8 trust through the same function - 1 otherwise, 2 for a
+/// command line without one path.
 pub fn engine_trusted(
     machine: &Machine,
     argv: &[String],
@@ -60,9 +62,39 @@ pub fn engine_trusted(
         io.warn("usage: codex-auto-resume engine-trusted PATH");
         return 2;
     };
-    match machine.outside.official_engine(Path::new(path)) {
-        Some((true, reason)) if reason == "openai_signature" => 0,
+    trusted_answer(machine.outside.official_engine(Path::new(path)))
+}
+
+/// The answers `official_engine` gives by a file's signature: the exact OpenAI name (#58) and, since v0.6.27 beta.2,
+/// the signer of the installed Codex app's own Store package (NU8; car-codex `pairing::PACKAGE_SIGNER`).
+pub const SIGNATURE_TRUSTS: [&str; 2] = ["openai_signature", "package_signer"];
+
+/// `engine-trusted`'s exit code for `official_engine`'s answer: 0 for an engine trusted by its signature, 1 for
+/// anything else - the official folder's answer included (the Store engine install.ps1 asks of is never there).
+pub fn trusted_answer(answer: Option<(bool, String)>) -> i32 {
+    match answer {
+        Some((true, reason)) if SIGNATURE_TRUSTS.contains(&reason.as_str()) => 0,
         _ => 1,
+    }
+}
+
+#[cfg(test)]
+mod nufix_tests {
+    use super::*;
+
+    /// Seat nufix (REVIEW-nu NUR-7): setup accepts the watcher's package_signer trust; nothing else changes.
+    #[test]
+    fn engine_trusted_accepts_both_signature_trusts_and_nothing_else() {
+        let said =
+            |official: bool, reason: &str| trusted_answer(Some((official, reason.to_owned())));
+        assert_eq!(said(true, "openai_signature"), 0);
+        assert_eq!(said(true, "package_signer"), 0);
+        assert_eq!(said(true, "official_location"), 1);
+        assert_eq!(said(true, "Package_Signer"), 1);
+        assert_eq!(said(false, "package_signer"), 1);
+        assert_eq!(said(false, "wrong_signer"), 1);
+        assert_eq!(said(false, "openai_signature"), 1);
+        assert_eq!(trusted_answer(None), 1);
     }
 }
 
