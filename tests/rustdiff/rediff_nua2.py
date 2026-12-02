@@ -10,7 +10,7 @@ are told known, the history's passed-over reasons, the dashboard window's line),
 run.py, the watch loop's scenarios (`diffs_watcher_loop`: every v0.6.26 scenario equal; `diffs_watcher_nu5`: three equal,
 two INTENDED), the watcher's other families, the bridge (the status reply's self-check) and the notifier's and notify's
 diffs, the classifier's and the readers' diffs, the words and the intended-difference rails, then the seat's Rust tests
-(car-codex `unknown`, car-policy `nu5_label_note`, car-surface `nu5_notice`, car-control `nu5_status_text`, car-harness
+(car-codex `unknown`, car-watcher `nu5`, car-policy `nu5_label_note`, car-surface `nu5_notice`, car-control `nu5_status_text`, car-harness
 `nu5_label_loop`, car-words `beta`, car-adv `nu5_pointer_words`). Exit 0 only when all pass; a changed file is printed, not
 failed on.
 """
@@ -75,6 +75,8 @@ def main(argv=None) -> int:
         if name in ("car-codex unknown", "car-words beta"):
             command.append("unknown" if "codex" in name else "beta")
         results[name] = run(command, cwd=ROOT / "rust", env=environment)
+    results["car-watcher nu5"] = run(["cargo", "test", "--locked", "-p", "car-watcher", "--lib", "nu5"], cwd=ROOT / "rust",
+                                     env=environment)
     results["car-adv nu5_pointer_words"] = run(
         ["cargo", "test", "--locked", "-p", "car-adv", "--test", "nu5_pointer_words"], cwd=ROOT / "advanced" / "rust",
         env=environment)
