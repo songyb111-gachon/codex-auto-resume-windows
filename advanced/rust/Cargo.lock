@@ -39,6 +39,7 @@ dependencies = [
  "car-machine",
  "car-platform",
  "car-policy",
+ "serde_json",
 ]
 
 [[package]]
@@ -49,6 +50,7 @@ dependencies = [
  "car-host",
  "car-platform",
  "car-policy",
+ "serde_json",
 ]
 
 [[package]]
@@ -125,6 +127,7 @@ dependencies = [
  "car-machine",
  "car-policy",
  "car-watcher",
+ "serde_json",
 ]
 
 [[package]]

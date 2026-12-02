@@ -39,6 +39,10 @@ car-platform = { path = "../../../../rust/crates/car-platform" }
 
 # Seat coreharness: the advanced lane's car-core-stub (examples/car-core-stub.rs), whose body is the standard stub's own
 # source and names these of the standard workspace's crates.
+[build-dependencies]
+# The version resource is made from .codex-plugin/plugin.json (car-bin version_resource.rs, Integration 16).
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
 [dev-dependencies]
 car-config = { path = "../../../../rust/crates/car-config" }
 car-control = { path = "../../../../rust/crates/car-control" }

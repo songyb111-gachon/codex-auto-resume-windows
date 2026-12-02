@@ -21,3 +21,7 @@ car-platform = { path = "../../../../rust/crates/car-platform" }
 # P6 step 0: without car-host's own (standard) exports; this crate makes the six over the advanced plug
 # (`car_host_lib::export_core!(...)`, S6.2b/S7.3d).
 car_host_lib = { package = "car-host", path = "../../../../rust/crates/car-host", default-features = false }
+
+[build-dependencies]
+# The version resource is made from .codex-plugin/plugin.json (car-bin version_resource.rs, Integration 16).
+serde_json = { version = "1", default-features = false, features = ["std"] }

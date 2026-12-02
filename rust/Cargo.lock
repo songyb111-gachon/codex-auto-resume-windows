@@ -104,6 +104,7 @@ dependencies = [
  "car-platform",
  "car-policy",
  "car-watcher",
+ "serde_json",
 ]
 
 [[package]]
@@ -111,6 +112,7 @@ name = "car-legacy"
 version = "0.0.0"
 dependencies = [
  "car-platform",
+ "serde_json",
 ]
 
 [[package]]
