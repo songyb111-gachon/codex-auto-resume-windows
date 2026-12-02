@@ -164,12 +164,7 @@ pub fn answer(call: &str, request: &Map) -> Value {
                         _ => None,
                     };
                     let found = car_control::homefind::app_homes(&host, base.as_deref());
-                    out.push(Value::Array(
-                        found
-                            .iter()
-                            .map(|each| Value::from(each.as_str()))
-                            .collect(),
-                    ));
+                    out.push(Value::Array(found.into_iter().map(Value::Str).collect()));
                 }
             }
             object([("ok", Value::Bool(true)), ("value", Value::Array(out))])

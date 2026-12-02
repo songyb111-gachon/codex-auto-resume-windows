@@ -280,7 +280,8 @@ class AppHomesDiff(Base):
         labels = ["empty", "no such folder"] + [label for label, _ in app_cases()]
         self.assertEqual(len(actual), len(expected))
         for label, want, got in zip(labels, expected, actual):
-            self.assertEqual(json.dumps(got), json.dumps(want), label)
+            with self.subTest(label):
+                self.assertEqual(json.dumps(got), json.dumps(want), label)
         RECORD.append("app_homes: %d LOCALAPPDATA folders equal" % len(bases))
 
 

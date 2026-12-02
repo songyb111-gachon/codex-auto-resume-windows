@@ -248,7 +248,7 @@ impl Host for Knobs {
     fn account_codex_home(&self) -> Option<String> {
         self.inner.account_codex_home()
     }
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<car_machine::json::Str> {
         self.inner.app_homes()
     }
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock> {
