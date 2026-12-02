@@ -92,6 +92,15 @@ impl Edges for SystemEdges {
         self.views()?.default_view()
     }
 
+    fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
+        // Read only: the watcher's `LocalProof` is the one writer; a reader never ends an attempt nor rewrites the file.
+        Some(crate::engine::localproof::peek(
+            &crate::engine::localproof::RealFile {
+                paths: self.paths.clone(),
+            },
+        ))
+    }
+
     fn default_live_view(&self) -> Result<Value, Unavailable> {
         self.views()?.default_live_view()
     }
