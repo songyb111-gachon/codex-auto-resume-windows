@@ -19,7 +19,8 @@ use windows::Win32::Security::{
 };
 use windows::Win32::Storage::Packaging::Appx::{
     GetCurrentPackageFamilyName, GetCurrentPackageFullName, GetPackageFamilyName,
-    GetPackagePathByFullName, GetPackagesByPackageFamily,
+    GetPackagePathByFullName, GetPackagesByPackageFamily, GetStagedPackageOrigin, PackageOrigin,
+    PackageOrigin_Store,
 };
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
@@ -241,6 +242,46 @@ fn wide_value(buffer: &[u16]) -> String {
 /// has no package, or the list changed between the calls. Never an error on Windows (the reference raises
 /// AdapterError only off Windows; a Windows without the two calls, before 8, is not one this product runs on).
 pub fn package_roots(family: &str) -> Vec<String> {
+    family_packages(family, false)
+        .into_iter()
+        .map(|each| each.root)
+        .collect()
+}
+
+/// `GetStagedPackageOrigin`'s answer for a package the Store installed (`PackageOrigin_Store`): not a developer-mode
+/// registration (`DeveloperSigned`/`DeveloperUnsigned`), not a sideloaded one (`LineOfBusiness`), not unsigned.
+pub const ORIGIN_STORE: i32 = PackageOrigin_Store.0;
+
+/// Seat nufix (REVIEW-nu NUR-N1): one package of a family as Windows' package manager knows it - its full name
+/// (`Name_Version_Arch_ResourceId_PublisherId`), its folder, and how it came to be installed (`GetStagedPackageOrigin`;
+/// -1 where Windows did not say).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageRecord {
+    pub full_name: String,
+    pub root: String,
+    pub origin: i32,
+}
+
+impl PackageRecord {
+    /// The package identity's name: the full name up to its first `_`.
+    pub fn name(&self) -> &str {
+        self.full_name.split('_').next().unwrap_or("")
+    }
+
+    /// Installed from the Store: `PackageOrigin_Store` - the installer's `SignatureKind -eq 'Store' -and -not
+    /// IsDevelopmentMode` (build/rust_install/install.ps1).
+    pub fn from_store(&self) -> bool {
+        self.origin == ORIGIN_STORE
+    }
+}
+
+/// Seat nufix (NUR-N1): [`package_roots`] with each package's full name and origin - the same two calls, and
+/// `GetStagedPackageOrigin` for each full name. Nothing is opened, read or started.
+pub fn package_records(family: &str) -> Vec<PackageRecord> {
+    family_packages(family, true)
+}
+
+fn family_packages(family: &str, origins: bool) -> Vec<PackageRecord> {
     let name: Vec<u16> = family.encode_utf16().chain(std::iter::once(0)).collect();
     let mut count: u32 = 0;
     let mut length: u32 = 0;
@@ -289,7 +330,21 @@ pub fn package_roots(family: &str) -> Vec<String> {
         };
         let value = wide_value(&path);
         if answered.0 == 0 && !value.is_empty() {
-            found.push(value);
+            let mut origin = PackageOrigin(-1);
+            if origins {
+                // SAFETY: `each` is the NUL-terminated full name above; `origin` is this frame's.
+                let said = unsafe { GetStagedPackageOrigin(PCWSTR(each.0), &raw mut origin) };
+                if said.0 != 0 {
+                    origin = PackageOrigin(-1);
+                }
+            }
+            // SAFETY: `each` points into `buffer`, a NUL-terminated full name the second call wrote.
+            let full_name = unsafe { PCWSTR(each.0).to_string() }.unwrap_or_default();
+            found.push(PackageRecord {
+                full_name,
+                root: value,
+                origin: origin.0,
+            });
         }
     }
     found
@@ -725,4 +780,37 @@ pub fn refuse_if_squatted(handle: HANDLE, existed: bool) -> Result<(), AdapterEr
 /// A static check for a name given as `PCWSTR`, kept so callers need not build one themselves.
 pub fn pcwstr(buffer: &[u16]) -> PCWSTR {
     PCWSTR(buffer.as_ptr())
+}
+
+#[cfg(test)]
+mod nufix_package_record_tests {
+    use super::*;
+
+    /// Seat nufix (REVIEW-nu NUR-N1): a package record's identity name and origin, over synthetic records only (no
+    /// package of this PC is asked).
+    #[test]
+    fn a_record_names_its_identity_and_says_whether_the_store_installed_it() {
+        let record = |full_name: &str, origin: i32| PackageRecord {
+            full_name: full_name.to_owned(),
+            root: "X:\\WindowsApps\\folder".to_owned(),
+            origin,
+        };
+        let app = record("OpenAI.Codex_26.1200.1.0_x64__2p2nqsd0c76g0", ORIGIN_STORE);
+        assert_eq!(app.name(), "OpenAI.Codex");
+        assert!(app.from_store());
+        assert_eq!(ORIGIN_STORE, 3);
+        // Developer mode (signed or unsigned), sideloaded, unsigned, inbox, unknown, or Windows not saying: never.
+        for origin in [-1, 0, 1, 2, 4, 5, 6, 7] {
+            assert!(
+                !record("OpenAI.Codex_1_x64__2p2nqsd0c76g0", origin).from_store(),
+                "{origin}"
+            );
+        }
+        assert_eq!(record("", ORIGIN_STORE).name(), "");
+        assert_eq!(record("NoUnderscore", ORIGIN_STORE).name(), "NoUnderscore");
+        assert_eq!(
+            record("Other.App_1_x64__x", ORIGIN_STORE).name(),
+            "Other.App"
+        );
+    }
 }

@@ -3,8 +3,9 @@
 //!
 //! The stand-in is seat nu-c's own (`tests/nu8_package_signer.rs`, copied): every file a scratch file of this test, every
 //! signer, package folder and environment value the stand-in's - nothing of this PC's packages or signatures is read.
-//! The first test holds what must not change (v0.6.26's exact name first); the others FAIL where NU8 trusts more than
-//! "the same publisher as the Codex app this person installed from the Store".
+//! The first test holds what must not change (v0.6.26's exact name first); the others failed where NU8 trusted more
+//! than "the same publisher as the Codex app this person installed from the Store" - fixed by seat nufix (NUR-N1, N2),
+//! they run by default.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ use std::sync::Mutex;
 
 use car_codex::errors::{Error, Result};
 use car_codex::pairing::{self, OPENAI_SIGNER};
-use car_codex::system::System;
+use car_codex::system::{PackageRecord, System};
 use car_machine::json::Value;
 
 const PUBLISHER: &str = "2p2nqsd0c76g0";
@@ -27,6 +28,10 @@ struct World {
     clock: f64,
     asked: Vec<String>,
     roots_asked: usize,
+    /// Seat nufix: the package manager's records, where the world names them (else its roots, read as the harness does).
+    records: Option<Vec<PackageRecord>>,
+    /// Seat nufix: whole signer identities by file (else the signer name's alone).
+    identities: HashMap<String, String>,
 }
 
 struct Stand(Mutex<World>);
@@ -86,6 +91,35 @@ impl System for Stand {
         world.roots_asked += 1;
         world.roots.clone().map_err(Error::Adapter)
     }
+    fn package_records(&self, family: &str) -> Result<Vec<PackageRecord>> {
+        if let Some(records) = self.world().records.clone() {
+            return Ok(records);
+        }
+        let roots = self.package_roots(family)?;
+        Ok(roots
+            .into_iter()
+            .map(|root| {
+                let main = format!("{}\\app\\ChatGPT.exe", root.trim_end_matches('\\'));
+                let name = Path::new(&root)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.split('_').next())
+                    .unwrap_or("")
+                    .to_owned();
+                PackageRecord {
+                    name,
+                    from_store: pairing::package_app(self, &main),
+                    root,
+                }
+            })
+            .collect())
+    }
+    fn signer_identity(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
+        if let Some(identity) = self.world().identities.get(&path.to_lowercase()).cloned() {
+            return Ok(identity);
+        }
+        self.signer(path).map(|name| format!("subject:{name}"))
+    }
 }
 
 struct Scratch {
@@ -127,6 +161,8 @@ fn world(name: &str) -> (Scratch, Stand, String, String, String) {
         clock: 1000.0,
         asked: Vec::new(),
         roots_asked: 0,
+        records: None,
+        identities: HashMap::new(),
     }));
     pairing::reset();
     (Scratch { root }, stand, text(&package), main, engine)
@@ -174,19 +210,14 @@ fn the_exact_openai_rule_is_first_and_unchanged() {
     }
 }
 
-/// FINDING (NOTE): the trust NU8 adds rests on two things this process does not verify: that `WindowsApps` is the one
-/// `ProgramW6432` names (an environment variable; `pairing::windows_apps`) and that every package `package_roots`
-/// lists is a Store-installed one (car-platform `kernel::package_roots` asks `GetPackagesByPackageFamily`, which also
-/// lists a developer-mode or sideloaded registration of the family). The installer already asks both
-/// (build/rust_install/install.ps1:995-996: `SignatureKind -eq 'Store' -and -not $_.IsDevelopmentMode`). Here a
-/// "package" in a folder outside the real Program Files, named by the environment, makes a codex.exe signed by anyone
-/// with a trusted certificate official.
+/// NUR-N1 (fixed by seat nufix; DECISIONS.md "REVIEW-nu's findings"): the trust rests on the package manager's own
+/// record - the app's identity name, installed from the Store (not a developer-mode registration, not sideloaded:
+/// install.ps1's filter), its folder as the package manager names it - never on a WindowsApps folder an environment
+/// variable names.
 #[test]
-#[ignore = "NUR-N1: fails today; run with --include-ignored"]
 fn a_package_folder_named_only_by_the_environment_does_not_make_any_signer_official() {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
-    let (_scratch, stand, _package, main, engine) = world("environment");
-    // The stand-in's ProgramW6432 is a scratch folder (a per-user, writable one in the product's terms).
+    let (scratch, stand, package, main, engine) = world("environment");
     sign(&stand, &main, Ok("Any Code Signing Customer Ltd"));
     sign(&stand, &engine, Ok("Any Code Signing Customer Ltd"));
     let program_files = stand.world().program_files.clone();
@@ -195,19 +226,64 @@ fn a_package_folder_named_only_by_the_environment_does_not_make_any_signer_offic
             .to_lowercase()
             .starts_with(r"c:\program files")
     );
+    let record = |name: &str, root: &str, from_store: bool| PackageRecord {
+        name: name.to_owned(),
+        root: root.to_owned(),
+        from_store,
+    };
+    // The folder the environment's WindowsApps names, registered in developer mode or sideloaded: never.
+    stand.world().records = Some(vec![record("OpenAI.Codex", &package, false)]);
     assert_eq!(
         official(&stand, &engine),
         (false, "wrong_signer".to_owned()),
         "trusted through a WindowsApps folder that only the environment names ({program_files})"
     );
+    // Another app's Store package of the family's listing: never.
+    pairing::reset();
+    stand.world().records = Some(vec![record("Some.OtherApp", &package, true)]);
+    assert_eq!(
+        official(&stand, &engine),
+        (false, "wrong_signer".to_owned())
+    );
+    // The Store's package whose main resolves outside its folder (a link): never.
+    pairing::reset();
+    let elsewhere = file(
+        &scratch.root.join("elsewhere-main").join("ChatGPT.exe"),
+        b"other",
+    );
+    sign(&stand, &elsewhere, Ok("Any Code Signing Customer Ltd"));
+    stand.world().records = Some(vec![record("OpenAI.Codex", &package, true)]);
+    stand
+        .world()
+        .resolved
+        .insert(main.to_lowercase(), elsewhere.clone());
+    assert_eq!(
+        official(&stand, &engine),
+        (false, "wrong_signer".to_owned())
+    );
+    // The Store's own package of the app, its main inside it: trusted wherever the environment points - the package
+    // manager names the folder (a Store app moved to another drive included).
+    pairing::reset();
+    stand.world().resolved.clear();
+    stand.world().program_files = text(&scratch.root.join("somewhere-else"));
+    assert_eq!(
+        official(&stand, &engine),
+        (true, pairing::PACKAGE_SIGNER.to_owned())
+    );
+    // The package manager unable to answer: never.
+    pairing::reset();
+    stand.world().records = None;
+    stand.world().roots = Err("package_query_failed");
+    assert_eq!(
+        official(&stand, &engine),
+        (false, "wrong_signer".to_owned())
+    );
 }
 
-/// FINDING (NOTE): the comparison is the certificate's subject common name only (car-platform `authenticode::signer`),
-/// so whoever signs the app package's `app\ChatGPT.exe` becomes a trusted engine signer. Where that main carries a
-/// platform signer (the measurement session's live look, seat nu-c's "For later seats", has not been made), every file
-/// that signer ever signed and that is renamed codex.exe is official.
+/// NUR-N2 (fixed by seat nufix): the signer is compared as a whole - the certificate's entire subject and its chain to
+/// a trusted root (car-platform `authenticode::signer_identity`) - so a certificate that only carries the main's common
+/// name ("Microsoft Corporation" here) is not the main's signer.
 #[test]
-#[ignore = "NUR-N2: fails today; run with --include-ignored"]
 fn a_main_signed_by_a_platform_signer_does_not_make_that_signers_files_official() {
     let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|p| p.into_inner());
     let (scratch, _stand, package, main, _engine) = world("platform");
@@ -223,12 +299,47 @@ fn a_main_signed_by_a_platform_signer_does_not_make_that_signers_files_official(
         clock: 1000.0,
         asked: Vec::new(),
         roots_asked: 0,
+        records: None,
+        identities: HashMap::new(),
     }));
     sign(&stand, &main, Ok("Microsoft Corporation"));
     sign(&stand, &renamed, Ok("Microsoft Corporation"));
-    assert_eq!(
-        official(&stand, &renamed),
-        (false, "wrong_signer".to_owned()),
-        "a renamed file of the main's signer is an official Codex engine"
-    );
+    let mut cases = vec![
+        // another organisation's certificate with the same common name, the same chain
+        (
+            "O=Elsewhere, CN=Microsoft Corporation/CN=Some CA/CN=Some Root",
+            false,
+        ),
+        // the same subject through another chain (another issuer, another root)
+        (
+            "O=Microsoft Corporation, CN=Microsoft Corporation/CN=Other CA/CN=Other Root",
+            false,
+        ),
+        // the same subject, a chain one link short
+        (
+            "O=Microsoft Corporation, CN=Microsoft Corporation/CN=Some Root",
+            false,
+        ),
+    ];
+    // Only the very same subject through the very same chain is the main's signer (by design: then it is).
+    cases.push((
+        "O=Microsoft Corporation, CN=Microsoft Corporation/CN=Some CA/CN=Some Root",
+        true,
+    ));
+    for (identity, official_now) in cases {
+        pairing::reset();
+        stand.world().identities.insert(
+            main.to_lowercase(),
+            "O=Microsoft Corporation, CN=Microsoft Corporation/CN=Some CA/CN=Some Root".to_owned(),
+        );
+        stand
+            .world()
+            .identities
+            .insert(renamed.to_lowercase(), identity.to_owned());
+        assert_eq!(
+            official(&stand, &renamed).0,
+            official_now,
+            "a file of the main's common name, signed as {identity}"
+        );
+    }
 }

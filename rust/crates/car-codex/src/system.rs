@@ -43,6 +43,30 @@ pub trait System: Send + Sync {
     /// for this account; an `AdapterError` or `OSError` where the package manager cannot answer. A stand-in names the
     /// folders of its own world, never this PC's (`tests/no_real_codex.py` `_guard_packages`).
     fn package_roots(&self, family: &str) -> Result<Vec<String>>;
+    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N1): [`System::package_roots`] with each package's identity name and
+    /// whether the Store installed it (not a developer-mode registration, not sideloaded) - what NU8's trust in the
+    /// app's signer rests on. The default knows none, so a stand-in that does not answer trusts nothing (fail closed).
+    fn package_records(&self, _family: &str) -> Result<Vec<PackageRecord>> {
+        Ok(Vec::new())
+    }
+    /// v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-N2): who signed the file at `path` as a whole - the signing
+    /// certificate's entire subject and the subjects of its chain to a root this PC trusts (car-platform
+    /// `authenticode::signer_identity`) - with [`System::signer`]'s refusals. The default can read none (fail closed).
+    fn signer_identity(&self, _path: &str) -> std::result::Result<String, Option<&'static str>> {
+        Err(None)
+    }
+}
+
+/// v0.6.27 beta.2 (seat nufix, NUR-N1): one package of a family as the package manager knows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackageRecord {
+    /// The package identity's name (`OpenAI.Codex` for the app).
+    pub name: String,
+    /// Its folder, as the package manager names it (never one an environment variable names).
+    pub root: String,
+    /// Installed from the Store: `PackageOrigin_Store` (install.ps1's `SignatureKind -eq 'Store' -and -not
+    /// IsDevelopmentMode`).
+    pub from_store: bool,
 }
 
 /// A dict of the given pairs, in order.
@@ -201,6 +225,22 @@ impl System for Platform {
 
     fn package_roots(&self, family: &str) -> Result<Vec<String>> {
         Ok(car_platform::kernel::package_roots(family))
+    }
+
+    fn package_records(&self, family: &str) -> Result<Vec<PackageRecord>> {
+        Ok(car_platform::kernel::package_records(family)
+            .into_iter()
+            .map(|each| PackageRecord {
+                name: each.name().to_owned(),
+                from_store: each.from_store(),
+                root: each.root,
+            })
+            .collect())
+    }
+
+    fn signer_identity(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
+        car_platform::authenticode::signer_identity(std::path::Path::new(path))
+            .map_err(|refused| Some(refused.0))
     }
 }
 
