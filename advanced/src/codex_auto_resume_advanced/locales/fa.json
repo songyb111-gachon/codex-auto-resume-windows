@@ -233,6 +233,7 @@
   "page.tried.last.worked": "آخرین تلاش، {when}: جواب داد.",
   "page.tried.last.did_not": "آخرین تلاش، {when}: جواب نداد.",
   "page.tried.last.unknown": "آخرین تلاش، {when}: نتیجه‌اش تأیید نشد.",
+  "page.timeline.channel_not_taken": "پس گرفته شد: Codex پیام ادامه را به‌موقع برنداشت. وقتی معلوم شد چیزی اجرا نشده، از راه معمول فرستاده می‌شود.",
   "page.choose": "قابلیتی را انتخاب کنید تا توضیح آن را بخوانید.",
   "page.col_feature": "قابلیت",
   "page.col_state": "وضعیت",

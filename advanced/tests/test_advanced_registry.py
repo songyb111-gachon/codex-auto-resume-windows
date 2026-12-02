@@ -935,10 +935,11 @@ class StatementTests(unittest.TestCase):
 
 
 # The page keys an owner-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
-# (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3). They join the sets the two tests below compare
-# (tests/tag_amendments.json, decision "beta-features"); every other assertion is the tag's.
+# (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3), and (beta.2, seat tl) the Timeline's Detail cell for
+# a Goal try taken back. They join the sets the two tests below compare (tests/tag_amendments.json, decision
+# "beta-features"); every other assertion is the tag's.
 BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worked", "page.tried.last.did_not",
-                  "page.tried.last.unknown"}
+                  "page.tried.last.unknown", "page.timeline.channel_not_taken"}
 
 
 class ShippedCatalogTests(unittest.TestCase):

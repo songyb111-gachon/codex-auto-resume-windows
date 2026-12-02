@@ -206,6 +206,7 @@
   "page.tried.last.worked": "Último intento, {when}: funcionó.",
   "page.tried.last.did_not": "Último intento, {when}: no funcionó.",
   "page.tried.last.unknown": "Último intento, {when}: no se pudo confirmar qué resultó.",
+  "page.timeline.channel_not_taken": "Retirada: Codex no tomó la continuación a tiempo. Se envía por la vía habitual cuando consta que no se ejecutó nada.",
   "page.col_feature": "Función",
   "page.col_state": "Estado",
   "page.confirm.account_restart": "Codex se cerrará y se iniciará de nuevo para que use la cuenta nueva. Lo que no esté guardado en la ventana de Codex puede perderse.",

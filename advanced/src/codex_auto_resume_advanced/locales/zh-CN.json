@@ -206,6 +206,7 @@
   "page.tried.last.worked": "最近一次尝试（{when}）：成功。",
   "page.tried.last.did_not": "最近一次尝试（{when}）：未成功。",
   "page.tried.last.unknown": "最近一次尝试（{when}）：结果无法确认。",
+  "page.timeline.channel_not_taken": "已撤回：Codex 未能及时接收续接消息。确认没有任何内容运行后，将按常规方式发送。",
   "page.col_feature": "功能",
   "page.col_state": "状态",
   "page.confirm.account_restart": "Codex 将被关闭并重新启动，以使用新账户。Codex 窗口中未保存的内容可能会丢失。",

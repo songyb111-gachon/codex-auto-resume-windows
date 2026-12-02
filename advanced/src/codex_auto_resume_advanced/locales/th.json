@@ -206,6 +206,7 @@
   "page.tried.last.worked": "การลองครั้งล่าสุด {when}: สำเร็จ",
   "page.tried.last.did_not": "การลองครั้งล่าสุด {when}: ไม่สำเร็จ",
   "page.tried.last.unknown": "การลองครั้งล่าสุด {when}: ยืนยันผลไม่ได้",
+  "page.timeline.channel_not_taken": "ดึงกลับแล้ว: Codex ไม่ได้รับข้อความให้ทำต่อทันเวลา จะส่งด้วยวิธีปกติเมื่อแน่ใจว่าไม่มีอะไรทำงาน",
   "page.col_feature": "ฟีเจอร์",
   "page.col_state": "สถานะ",
   "page.confirm.account_restart": "Codex จะถูกปิดและเริ่มอีกครั้งเพื่อให้ใช้บัญชีใหม่ สิ่งที่ยังไม่ได้บันทึกในหน้าต่างของ Codex อาจสูญหาย",

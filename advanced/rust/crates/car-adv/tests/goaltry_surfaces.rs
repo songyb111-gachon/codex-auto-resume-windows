@@ -696,6 +696,30 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
     }
 }
 
+/// Seat tl (v0.6.27-beta.2): the Timeline dialog's Detail cell for a Goal try taken back is core's own sentence for the
+/// reason (car-words `beta.rs`, `reason.channel_not_taken`), carried to the advanced window as a page word - the same
+/// sentence in every one of the 22 languages, English included, never a second wording of it.
+#[test]
+fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
+    const PAGE: &str = "page.timeline.channel_not_taken";
+    let catalogs = Catalogs::new(locales(), Box::new(|| "en".to_owned()));
+    let english = catalogs.own("en").expect("utf-8").expect("en");
+    for locale in car_words::l10n::LOCALES {
+        let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
+        let core = car_words::beta::text("reason.channel_not_taken", locale, &[]).expect("core has the reason's words");
+        assert_eq!(own.get(PAGE), Some(&core), "{locale}: the page's word is core's sentence");
+        assert_eq!(
+            catalogs.words(Some(locale)).expect("utf-8").get(PAGE),
+            Some(&core),
+            "{locale}: advanced-words hands it to the window"
+        );
+        assert!(car_words::l10n::placeholders(&core).is_empty(), "{locale}: no field to fill");
+        if *locale != "en" {
+            assert_ne!(&core, &english[PAGE], "{locale} is English");
+        }
+    }
+}
+
 /// Seat beta1 (the first beta's open item (a)): since GF-R's GFR-3n a tries file that is there but cannot be read, or is
 /// damaged, is REFUSED by the watcher - no try is made while it stands, and it is never overwritten. Diagnostics says
 /// so (`goal_tries.unreadable`), so a person who wonders why goal continuation never tries on an unmeasured Codex can

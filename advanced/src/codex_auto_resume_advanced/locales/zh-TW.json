@@ -206,6 +206,7 @@
   "page.tried.last.worked": "最近一次嘗試（{when}）：成功。",
   "page.tried.last.did_not": "最近一次嘗試（{when}）：未成功。",
   "page.tried.last.unknown": "最近一次嘗試（{when}）：結果無法確認。",
+  "page.timeline.channel_not_taken": "已收回：Codex 未及時接收接續訊息。確認沒有任何內容執行後，會以一般方式送出。",
   "page.col_feature": "功能",
   "page.col_state": "狀態",
   "page.confirm.account_restart": "Codex 將被關閉並重新啟動，以使用新帳戶。Codex 視窗中未儲存的內容可能會遺失。",

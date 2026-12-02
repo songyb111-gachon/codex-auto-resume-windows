@@ -206,6 +206,7 @@
   "page.tried.last.worked": "Letzter Versuch, {when}: hat geklappt.",
   "page.tried.last.did_not": "Letzter Versuch, {when}: hat nicht geklappt.",
   "page.tried.last.unknown": "Letzter Versuch, {when}: Das Ergebnis ließ sich nicht bestätigen.",
+  "page.timeline.channel_not_taken": "Zurückgezogen: Codex hat die Fortsetzung nicht rechtzeitig übernommen. Sie wird auf dem üblichen Weg gesendet, sobald feststeht, dass nichts lief.",
   "page.col_feature": "Funktion",
   "page.col_state": "Status",
   "page.confirm.account_restart": "Codex wird geschlossen und neu gestartet, damit es das neue Konto verwendet. Nicht Gespeichertes im Fenster von Codex kann verloren gehen.",

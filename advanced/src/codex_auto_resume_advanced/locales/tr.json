@@ -206,6 +206,7 @@
   "page.tried.last.worked": "Son deneme, {when}: işe yaradı.",
   "page.tried.last.did_not": "Son deneme, {when}: işe yaramadı.",
   "page.tried.last.unknown": "Son deneme, {when}: sonucu doğrulanamadı.",
+  "page.timeline.channel_not_taken": "Geri alındı: Codex devam mesajını zamanında almadı. Hiçbir şeyin çalışmadığı kesinleşince olağan yoldan gönderilir.",
   "page.col_feature": "Özellik",
   "page.col_state": "Durum",
   "page.confirm.account_restart": "Codex, yeni hesabı kullanması için kapatılıp yeniden başlatılacak. Codex penceresinde kaydedilmemiş her şey kaybolabilir.",

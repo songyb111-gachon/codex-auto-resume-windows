@@ -206,6 +206,7 @@
   "page.tried.last.worked": "آخر محاولة، {when}: نجحت.",
   "page.tried.last.did_not": "آخر محاولة، {when}: لم تنجح.",
   "page.tried.last.unknown": "آخر محاولة، {when}: تعذر تأكيد نتيجتها.",
+  "page.timeline.channel_not_taken": "سُحبت: لم يأخذ Codex المتابعة في الوقت المناسب. تُرسل بالطريقة المعتادة بعد التأكد من أن شيئًا لم يُنفَّذ.",
   "page.col_feature": "الميزة",
   "page.col_state": "الحالة",
   "page.confirm.account_restart": "سيُغلق Codex ثم يُشغَّل من جديد ليستخدم الحساب الجديد. وقد يضيع كل ما لم يُحفظ في نافذة Codex.",
