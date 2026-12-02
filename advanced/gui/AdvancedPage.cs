@@ -2273,7 +2273,7 @@ namespace CodexAutoResume
             }
             string version = Str(statement, "engine_version");
             if (state == StateArmed && version != null)
-                text.Append(gap).Append(Word("page.confirm.version", "You are turning it on for Codex {version}. A new version of Codex turns it off until you turn it on again.", "version", version));
+                text.Append(gap).Append(Word("page.confirm.version", "You are turning it on for Codex {version}. When Codex is updated, it stays on and this page tells you, unless an automatic check of the new version finds a problem or cannot be made; then it turns off until you turn it on again.", "version", version));
             foreach (object entry in Items(statement, "fields") ?? new List<object>())
             {
                 var field = entry as Dictionary<string, object>;

@@ -715,6 +715,10 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
     if let Some(tries) = runtime.arming().goal_tries_view() {
         shown.insert(Str::new("goal_tries"), tries);
     }
+    // v0.6.27 beta.2 (seat nu-b, NU7): the advanced compatibility data kept as old, only where such a document is kept.
+    if let Some(old) = runtime.arming().compat_data_view() {
+        shown.insert(Str::new("compat_data"), old);
+    }
     shown
 }
 

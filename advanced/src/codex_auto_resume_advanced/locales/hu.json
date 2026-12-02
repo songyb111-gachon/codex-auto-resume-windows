@@ -234,7 +234,7 @@
   "page.confirm.run_stop": "Leállítja ezt a kört? A Codex a figyelő következő ellenőrzésekor megszakítja, ahogy a Codexben a Stop tenné, és a helyreállítás akkor ér véget, amikor az a kör.",
   "page.confirm.send_again": "Bizonytalan esetben újraküldés is? Ha egy folytatás megérkezése, amelyet ez küldött: {name}, nem bizonyítható, ugyanazzal a jelölővel még egyszer elküldi, 15 perc és 6 óra közötti idő múlva, csak ha sem a Codex előzményei, sem a várólistája nem tartalmazza, és azóta semmi sem történt a beszélgetésben. Ha az első mégis megérkezik, a beszélgetés kétszer kapja meg ugyanazt a folytatást. Ha a jelölő ezután kétszer található meg, az újraküldés magától kikapcsol. Ez eltér ezektől: 0.2, A6, E2 és H2, és csak ott működik, ahol a rendszergazda házirendje a Még egyszer, ha bizonytalan funkciót is engedi.",
   "page.confirm.send_now": "Elküldi most ennek a helyreállításnak a folytatását? Előtte minden ellenőrzés lefut; nem vár az ütemezésére, egy halasztásra vagy a legutóbbi folytatás óta eltelő 15 percre.",
-  "page.confirm.version": "Ezt a Codex-verzióhoz kapcsolja be: {version}. A Codex új verziója kikapcsolja, amíg újra be nem kapcsolja.",
+  "page.confirm.version": "Ezt a Codex-verzióhoz kapcsolja be: {version}. Ha a Codex frissül, bekapcsolva marad, és ez az oldal jelzi, kivéve, ha az új verzió automatikus ellenőrzése hibát talál, vagy nem végezhető el; ekkor kikapcsol, amíg újra be nem kapcsolja.",
   "page.confirm.watch": "Előbb megfigyeli ezt: {name}? Mindenhol megkérdezi, ahol cselekedne, és feljegyzi, mit tett volna, de semmit sem tesz.",
   "page.courier.channel.email": "E-mail",
   "page.courier.channel.ntfy": "ntfy",
