@@ -9,6 +9,7 @@ edition's plug puts nothing there, so its tooltip, its popup line and its notice
 """
 from __future__ import annotations
 
+import os
 import unittest
 
 from codex_auto_resume import l10n, notifier
@@ -59,8 +60,12 @@ class PopupTests(unittest.TestCase):
 
     def test_the_watchers_own_reading_stays_where_it_is_newer_or_there_is_no_meter(self):
         newer = dict(self.WATCHER, read_at=NOW)
-        self.assertIs(model.newest_reading({"watcher": {"usage": newer}, EXTRA: {"meter": METER}}), newer)
-        self.assertIs(model.newest_reading({"watcher": {"usage": self.WATCHER}}), self.WATCHER)
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): across the Rust core's pipe a reading has no
+        # identity, so there only its equality is held here; that it comes back as it is, never rebuilt, is the twin's,
+        # rust/crates/car-surface/tests/twin_usage_surfaces.rs.
+        same = self.assertEqual if os.environ.get("CODEX_AR_CORE") == "rust" else self.assertIs
+        same(model.newest_reading({"watcher": {"usage": newer}, EXTRA: {"meter": METER}}), newer)
+        same(model.newest_reading({"watcher": {"usage": self.WATCHER}}), self.WATCHER)
         self.assertIsNone(model.newest_reading(None))
 
 

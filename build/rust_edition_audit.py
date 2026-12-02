@@ -88,6 +88,9 @@ REQUIRED_ADVANCED = ("payload/app/src/%s/__init__.py" % make_release.ADVANCED_PA
 # (a) and (f): what only the advanced archive carries (rust_release.ADVANCED_BINARIES: MW's helper program). A standard
 # archive holding it - at its place, under another name, or its bytes anywhere - is refused; the advanced one must have it.
 ADVANCED_ONLY = tuple(rust_release.ADVANCED_BINARIES.values())
+# (f): the two programs that link car-adv in the advanced build (D2, S7.3d: the core and the DLL the host loads). The
+# advanced archive's copy of either being the standard one's bytes is an advanced archive without the advanced edition.
+ADVANCED_CORES = (CORE, DLL)
 
 
 # One plain lowercase word (`capacity`, `returned`): every Rust binary carries such words in the standard library's own
@@ -452,6 +455,9 @@ def check_superset(standard: dict, advanced: dict) -> list:
     for name in REQUIRED_ADVANCED:
         if name not in advanced:
             found.append("(f) the advanced archive has no %s" % name)
+    for name in ADVANCED_CORES:
+        if name in standard and advanced.get(name) == standard[name]:
+            found.append("(f) the advanced archive's %s is the standard edition's: it carries no car-adv" % name)
     return found
 
 

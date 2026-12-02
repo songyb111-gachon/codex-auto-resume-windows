@@ -44,7 +44,7 @@ v0.6.26's handover's; the one-file Setup exe is what a person downloads, as for 
 
 `--check-budget` builds nothing: it holds the two archives already in --output to tests/data/rust_release_budget.json
 (the app and the binaries, each as the archives carry them) and ends with 1 when either is over - the
-release run's size check, which does not wait for the test suite (a private pre-release run has none).
+release run's size check, which does not wait for the test suite (a private copy's release run has none).
 
 `--build` builds the edition's workspace first, the way every checked build is made (tools/rustflags.sh release,
 --locked); otherwise the binaries are taken from each workspace's target/release. The same inputs give the same bytes:

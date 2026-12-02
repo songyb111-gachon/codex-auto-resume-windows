@@ -14,6 +14,7 @@ Nothing here writes the registry, raises a toast or starts the product.
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 from pathlib import Path
 import subprocess
@@ -82,6 +83,18 @@ class EnvironmentTests(unittest.TestCase):
         self.assertTrue(made["CODEX_HOME"].startswith(folder))
         self.assertTrue(made["APPDATA"].startswith(folder))
 
+    def test_the_process_lookups_answer_from_a_stand_in_list_nothing_writes(self):
+        """Seat guardfix (after coreharness round 3): the stub never reads this PC's processes - CAR_NO_REAL_PROCESSES
+        names the machine folder's processes.txt (no such file: nothing runs) unless the test named a list itself."""
+        folder = shim._machine_folder()
+        for given in ({}, {"CAR_NO_REAL_PROCESSES": ""}, {"CAR_NO_REAL_PROCESSES": "1"}):
+            with self.subTest(given=given):
+                made = shim.stub_environment(["status"], dict(self.REAL, **given))
+                self.assertEqual(made["CAR_NO_REAL_PROCESSES"], str(folder / "processes.txt"))
+        self.assertFalse((folder / "processes.txt").exists())
+        own = shim.stub_environment(["status"], dict(self.REAL, CAR_NO_REAL_PROCESSES="D:\\scratch\\processes.txt"))
+        self.assertEqual(own["CAR_NO_REAL_PROCESSES"], "D:\\scratch\\processes.txt")
+
 
 class RefusedToastTests(unittest.TestCase):
     def test_each_refused_toast_is_an_attempt_no_real_toast_fails_the_test_for(self):
@@ -103,6 +116,36 @@ class RefusedToastTests(unittest.TestCase):
         finally:
             record.unlink(missing_ok=True)
             shim._MACHINE["toasts"] = start
+
+    def test_each_refused_power_action_launch_secret_and_network_reach_fails_the_test_as_a_toast_does(self):
+        """Seat guardfix (REVIEW-gate2 NOTE 3): the stub's other refusals (car-platform realworld.rs, the files of
+        shim.REAL_WORLD) go to the same failing route as its refused toasts, each once, each said on stderr."""
+        guard = types.SimpleNamespace(_hits=[])
+        folder = shim._machine_folder()
+        files = sorted(shim.REAL_WORLD.values())
+        self.assertEqual(files, ["launches.txt", "network.txt", "power.txt", "secrets.txt"])
+        start = dict(shim._MACHINE["records"])
+        said = io.StringIO()
+        try:
+            with mock.patch.dict(sys.modules, {"no_real_toast": guard}), mock.patch.object(sys, "stderr", said):
+                for name in files:
+                    with open(folder / name, "a", encoding="utf-8") as handle:
+                        handle.write("%s\tone\n" % name)
+                shim._refused_toasts()
+                self.assertEqual(guard._hits, [{"where": None, "claimed": False}] * 4)
+                shim._refused_toasts()
+                self.assertEqual(len(guard._hits), 4, "a refusal is handed on once")
+                with open(folder / "launches.txt", "a", encoding="utf-8") as handle:
+                    handle.write("start\tC:\\scratch\\home\\app\\bin\\CodexAutoResume.exe run\n")
+                shim._refused_toasts()
+                self.assertEqual(len(guard._hits), 5)
+            for name in files:
+                self.assertIn("%s\\tone" % name, said.getvalue())
+            self.assertIn("CodexAutoResume.exe run", said.getvalue())
+        finally:
+            for name in files:
+                (folder / name).unlink(missing_ok=True)
+            shim._MACHINE["records"] = start
 
     def test_a_stub_run_hands_its_refusals_on_and_starts_no_thread(self):
         calls, given = [], []

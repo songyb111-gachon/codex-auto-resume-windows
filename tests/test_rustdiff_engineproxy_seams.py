@@ -14,7 +14,12 @@ def _engine():
     from rustdiff import shim
     proxy = shim.engine_proxy()
     engine = object.__new__(proxy.Engine)
-    for name, value in (("options", {}), ("retiring", False), ("once_words", None), ("home_key", "")):
+    # What `_sync` reads, as the engine's `_open` sets it (proxy5a3's `managed`, proxy5h2's `open_store`, coreharness's
+    # `policy_values` and `_loaded_cache` were added to the sync after this helper was written).
+    from codex_auto_resume import managed as admin, settings as policy
+    for name, value in (("options", {}), ("retiring", False), ("once_words", None), ("home_key", ""),
+                        ("managed", admin.NONE), ("open_store", None), ("policy_values", policy.defaults()),
+                        ("_loaded_cache", {})):
         object.__setattr__(engine, name, value)
     return proxy, engine
 

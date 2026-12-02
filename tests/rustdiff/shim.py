@@ -49,6 +49,16 @@ from pathlib import Path
 import sys
 
 VARIABLE, VALUE = "CODEX_AR_CORE", "rust"
+# Seat coreharness, for seat coreport2's guards: car-platform realworld.rs refuses a power action (CAR_NO_REAL_POWER) and a
+# launch of a window of ours (CAR_NO_REAL_LAUNCH) wherever either is set, and appends what it refused to the file either
+# names - for the stub, these files of its machine folder, beside the toasts' (the proxies' servers and the lane's
+# workers are given "1": refused, nothing kept). Seat guardfix (REVIEW-gate2 FIX 3): the same for this PC's Credential
+# Manager (CAR_NO_REAL_SECRETS) and the network beyond 127.0.0.1, gh among it (CAR_NO_REAL_NETWORK), which the advanced
+# lane's stub reaches through car-adv's plug.
+REAL_WORLD = {"CAR_NO_REAL_POWER": "power.txt", "CAR_NO_REAL_LAUNCH": "launches.txt",
+              "CAR_NO_REAL_SECRETS": "secrets.txt", "CAR_NO_REAL_NETWORK": "network.txt"}
+# The stand-in process list's variable (car-platform realworld.rs NO_REAL_PROCESSES): an input of the stub, not a record.
+PROCESSES = "CAR_NO_REAL_PROCESSES"
 # Module -> the stub's entry point. mcpserver re-exports mcp.server's main; both are replaced.
 ENTRY_POINTS = {"codex_auto_resume.controlcli": "bridge", "codex_auto_resume.mcpserver": "mcp",
                 "codex_auto_resume.mcp.server": "mcp", "codex_auto_resume.cli": "cli"}
@@ -86,7 +96,7 @@ def lane_popen():
 # The roaming AppData this process began with (this PC's own on a local run): where a test has not moved it, the stub
 # is given a scratch one, so a Start-menu shortcut it makes lands there.
 _APPDATA = os.environ.get("APPDATA", "")
-_MACHINE = {"folder": None, "toasts": 0}
+_MACHINE = {"folder": None, "toasts": 0, "records": {}}
 CRATE = Path(__file__).resolve().parents[2] / "rust" / "crates" / "car-harness"
 
 
@@ -95,10 +105,15 @@ def wanted() -> bool:
 
 
 def executable() -> Path:
-    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build."""
+    """The binary the entry points become: CODEX_AR_CORE_EXE, else the harness crate's release build - or, in the
+    advanced lane (CODEX_AR_EDITION=advanced, test_parts' ADVANCED), the advanced workspace's stub of the same body with
+    the advanced edition's plug (seat coreharness: advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs), as the
+    advanced edition's codex-auto-resume.exe hands car-bin car-adv's factory where the standard one hands NULL."""
     named = os.environ.get("CODEX_AR_CORE_EXE")
     if named:
         return Path(named)
+    if os.environ.get("CODEX_AR_EDITION") == "advanced":
+        return CRATE.parents[2] / "advanced" / "rust" / "target" / "release" / "examples" / "car-core-stub.exe"
     target = Path(os.environ["CARGO_TARGET_DIR"]) if os.environ.get("CARGO_TARGET_DIR") else CRATE.parents[1] / "target"
     return target / "release" / "car-core-stub.exe"
 
@@ -145,8 +160,29 @@ def stub_environment(arguments, environ=None) -> dict:
     folder = _machine_folder()
     environment["CAR_NO_REAL_REGISTRY"] = str(folder / "registry")
     environment["CAR_NO_REAL_TOAST"] = str(folder / "toasts.txt")
+    # Seat coreport2's guards (car-platform realworld.rs): no power action of this PC, and no window or program of ours
+    # started where the core reaches them - the test's patches of powerdown, the Dashboard's opener and subprocess are
+    # Python's, which the stub cannot see. CAR_NO_REAL_LAUNCH refuses (seat guardfix) the Dashboard's hand-over, its and
+    # the chat's opener (start_inheriting_nothing), every start that outlives its caller (start_detached: the watcher of
+    # `start-watcher`, the Dashboard's Start and setup, the launcher's child, the link handler's core, MW's helper) and a
+    # card's link (launch); NOT the helpers the core waits for or reads (start_listed/start_listed_guarded/run:
+    # Codex's engine, PowerShell - whose toast CAR_NO_REAL_TOAST refuses -, the MCP and hook launchers' relay, the
+    # installer, the test double). A file the test named itself is kept; anything else (unset, empty - which would be no guard - or the
+    # lane's own "1", which keeps no record) becomes the machine folder's file.
+    for name, record in REAL_WORLD.items():
+        if not os.path.isabs(environment.get(name) or ""):
+            environment[name] = str(folder / record)
+    # Seat guardfix (after seat coreharness round 3): the process lookups of discovery, the pairing and the doctor answer
+    # from a stand-in list, never this PC's processes (the doctor read the owner's open ChatGPT app): the machine
+    # folder's processes.txt, which nothing writes - nothing runs - unless the test named a list of its own.
+    if not os.path.isabs(environment.get(PROCESSES) or ""):
+        environment[PROCESSES] = str(folder / "processes.txt")
     environment["CAR_NO_REAL_IPC"] = "1"
     environment["CAR_NO_REAL_ENGINE"] = "1"
+    # The installation the stub answers for is this repository (car-harness corestub.rs `project_root`), named here:
+    # where target/ is a junction (a seat's build on D:), the program's own folder is not under the repository.
+    if not environment.get("CODEX_AR_PROJECT_ROOT"):
+        environment["CODEX_AR_PROJECT_ROOT"] = str(CRATE.parents[2])
     if not environment.get("CODEX_HOME"):
         environment["CODEX_HOME"] = str(folder / "codex")
     named = any(argument == "--home" or argument.startswith("--home=") for argument in arguments)
@@ -161,20 +197,97 @@ def stub_environment(arguments, environ=None) -> dict:
 
 def _refused_toasts() -> None:
     """Each toast the stub was refused since the last look, handed to tests/no_real_toast.py as an attempt of the
-    running test's (which then fails it, as a real toast reached from Python does)."""
-    record = _machine_folder() / "toasts.txt"
-    try:
-        count = len(record.read_text(encoding="utf-8").splitlines())
-    except OSError:
-        return
-    fresh, _MACHINE["toasts"] = count - _MACHINE["toasts"], count
+    running test's (which then fails it, as a real toast reached from Python does). Seat guardfix (REVIEW-gate2 NOTE 3):
+    so is each power action, start of a program of ours, secret and network reach the stub was refused (REAL_WORLD's
+    records) - a test that reached one went through to this PC but for the guard, as a toast it did not patch away
+    does; each is also said on stderr, by its recorded line, since no_real_toast's failure names only the toast."""
     guard = sys.modules.get("no_real_toast")
     hits = getattr(guard, "_hits", None)
-    for _ in range(max(fresh, 0)):
-        if isinstance(hits, list):
-            hits.append({"where": None, "claimed": False})
+    for key, name in (("toasts", "toasts.txt"), *((record, record) for record in sorted(REAL_WORLD.values()))):
+        try:
+            lines = (_machine_folder() / name).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        seen = _MACHINE.get(key, 0) if key == "toasts" else _MACHINE["records"].get(key, 0)
+        if key == "toasts":
+            _MACHINE["toasts"] = len(lines)
         else:
-            sys.stderr.write("car-core-stub was refused a real toast, and no_real_toast is not loaded to fail the test\n")
+            _MACHINE["records"][key] = len(lines)
+        for line in lines[seen:]:
+            if key != "toasts":
+                sys.stderr.write("car-core-stub was refused %r (tests/rustdiff/shim.py REAL_WORLD): the test reached "
+                                 "this PC through the Rust core, and fails as for a real toast\n" % (line,))
+            if isinstance(hits, list):
+                hits.append({"where": None, "claimed": False})
+            else:
+                sys.stderr.write("car-core-stub was refused a real %s, and no_real_toast is not loaded to fail the "
+                                 "test\n" % ("toast" if key == "toasts" else "action"))
+
+
+# Seat coreharness (round 3): the package's bundled data a test may point elsewhere by patching the module constant that
+# names it, and where the Rust core reads that file below its installation (car-control host.rs `compat_view`:
+# `<project root>/src/codex_auto_resume/data/<name>`). Module -> (constant, the file's name in data/).
+BUNDLED_DATA = {"codex_auto_resume.compat.reported": ("BUNDLED", "reported.json")}
+
+
+def _data_patched() -> dict:
+    """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
+    from the package's own file (a module not loaded is not patched)."""
+    found = {}
+    data = CRATE.parents[2] / "src" / "codex_auto_resume" / "data"
+    for module, (constant, name) in BUNDLED_DATA.items():
+        named = getattr(sys.modules.get(module), constant, None)
+        if named is not None and Path(named) != data / name:
+            found[name] = Path(named)
+    return found
+
+
+def _junction(target: Path, link: Path) -> None:
+    import _winapi
+    _winapi.CreateJunction(str(target), str(link))
+
+
+def _place(source: Path, at: Path) -> None:
+    """`source` at `at`, read through at use time: a junction for a folder, a hard link for a file (a copy where the
+    two are on different volumes); nothing where `source` is not there (the Rust core then finds no file, as Python
+    would)."""
+    import shutil
+    if source.is_dir():
+        _junction(source, at)
+    elif source.is_file():
+        try:
+            os.link(source, at)
+        except OSError:
+            shutil.copy2(source, at)
+
+
+def overlay_root(patched: dict) -> Path:
+    """An installation for the stub that is this repository but for the data files a test patched (seat coreharness,
+    round 3): every top-level entry, every entry of `src/` and of the package, and every data file a junction or a link
+    to the repository's own, and each patched data file the test's own file instead. The test's patch names the file the
+    product reads; this is the same file where the Rust core reads it. A fresh folder of the machine folder each run."""
+    import tempfile
+    repository = CRATE.parents[2]
+    root = Path(tempfile.mkdtemp(prefix="root-", dir=str(_machine_folder())))
+    for entry in repository.iterdir():
+        if entry.name != "src":
+            _place(entry, root / entry.name)
+    (root / "src").mkdir()
+    for entry in (repository / "src").iterdir():
+        if entry.name != "codex_auto_resume":
+            _place(entry, root / "src" / entry.name)
+    package = root / "src" / "codex_auto_resume"
+    package.mkdir()
+    for entry in (repository / "src" / "codex_auto_resume").iterdir():
+        if entry.name != "data":
+            _place(entry, package / entry.name)
+    (package / "data").mkdir()
+    for entry in (repository / "src" / "codex_auto_resume" / "data").iterdir():
+        if entry.name not in patched:
+            _place(entry, package / "data" / entry.name)
+    for name, source in patched.items():
+        _place(source, package / "data" / name)
+    return root
 
 
 def run_stub(argv, stdin: bytes = b""):
@@ -186,9 +299,17 @@ def run_stub(argv, stdin: bytes = b""):
     import tempfile
     command = [str(executable()), *argv]
     folder = _machine_folder()
+    environment = stub_environment([str(each) for each in argv[1:]])
+    patched, overlay = _data_patched(), None
+    if patched:
+        # Seat coreharness (round 3): a test pointed a bundled data file elsewhere; the stub answers for an installation
+        # whose file it is (overlay_root), the rest the repository's. Removed after the run (shutil.rmtree takes a
+        # junction away without following it).
+        overlay = overlay_root(patched)
+        environment["CODEX_AR_PROJECT_ROOT"] = str(overlay)
     with tempfile.TemporaryFile(dir=str(folder)) as out, tempfile.TemporaryFile(dir=str(folder)) as err:
         process = lane_popen()(command, stdin=subprocess.PIPE, stdout=out, stderr=err,
-                             env=stub_environment([str(each) for each in argv[1:]]), creationflags=NO_WINDOW)
+                             env=environment, creationflags=NO_WINDOW)
         try:
             if stdin:
                 process.stdin.write(stdin)
@@ -200,6 +321,9 @@ def run_stub(argv, stdin: bytes = b""):
             except OSError:
                 pass
         code = process.wait()
+        if overlay is not None:
+            import shutil
+            shutil.rmtree(str(overlay), ignore_errors=True)
         out.seek(0)
         err.seek(0)
         done = subprocess.CompletedProcess(command, code, out.read(), err.read())

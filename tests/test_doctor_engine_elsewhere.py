@@ -16,6 +16,7 @@ import io
 import logging
 from pathlib import Path
 import subprocess
+import os
 import sys
 import unittest
 from unittest.mock import patch
@@ -68,6 +69,15 @@ class DoctorCase(SignedEngineCase):
 
 
 class AnotherOfficialEngineTests(DoctorCase):
+    # Amended for the Rust core (tests/tag_amendments.json, class W-d): Windows' signature answer, the process list
+    # and the pairing identities are Python stand-ins no program of the Rust core can reach; the Rust twin is
+    # rust/crates/car-codex/tests/twin_doctor_signer.rs.
+    def setUp(self):
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("the engine's stand-ins are Python patches; twin: "
+                          "rust/crates/car-codex/tests/twin_doctor_signer.rs")
+        super().setUp()
+
     def test_the_app_serving_from_its_signed_package_is_no_problem(self):
         """The reverse-applied doctor says "could not be matched" here and exits 1."""
         self.serve(self.package)
@@ -111,6 +121,13 @@ class AnotherOfficialEngineTests(DoctorCase):
 
 
 class StillAProblemTests(DoctorCase):
+    # Amended for the Rust core (tests/tag_amendments.json, class W-d): as AnotherOfficialEngineTests.
+    def setUp(self):
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("the engine's stand-ins are Python patches; twin: "
+                          "rust/crates/car-codex/tests/twin_doctor_signer.rs")
+        super().setUp()
+
     def test_a_server_not_signed_by_openai_is_still_reported(self):
         for refusal in ("unsigned", "signature_invalid", "signature_unreadable", "engine_unreadable"):
             self.refused[key(self.package)] = refusal
@@ -168,6 +185,12 @@ class SetupsLastWordTests(DoctorCase):
                                       "Recommended settings are already on. Nothing else to do."], said)
 
     def test_an_unofficial_one_still_warns(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the unsigned engine, the process list and the
+        # pairing identities are Python patches the Rust core cannot see (it reads the app closed and says "Repaired.");
+        # the Rust twins are tests/rustdiff/diffs_coreport2.py PairingDiff (real processes) and
+        # rust/crates/car-codex/tests/twin_doctor_signer.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twins: diffs_coreport2 PairingDiff, twin_doctor_signer.rs")
         self.refused[key(self.package)] = "unsigned"
         self.signed.clear()
         self.serve(self.package)

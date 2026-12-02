@@ -14813,3 +14813,1383 @@ privacy_scan.py on every file this seat added or wrote   clean
   refuses "1"), and car-platform's registry_override / toast_guard tests want both unset.
 * Not done here: the timeline showing `reason.channel_not_taken` (GUI); the pictures of the Advanced page's tried line
   (main session); car-measure's `m2b-try` id and #71's data (GF5's list); the three pre-existing reds named above.
+## Seat coreharness: gate check 2's standard suite on the Rust core, the harness rows (branch `car-v0627-coreharness`, from coreport's step-0 merge `2e5407650`, 2026-12-01)
+
+The four harness rows seat corefix's final run left ("What the final run leaves"), each until its file passes UNEDITED on the
+Rust core or what is left of it is a PATCH/LEDGER row; the product is changed in one place only, where car-engine was
+looser than the reference (row b's errand guards). Files run with `tests/rustdiff/rust_lanes.py --lane standard --files`,
+the GUI files through plans/proof/gui_lock.sh, CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE=1; corefix's
+guard checked first (test_rust_stub_machine: 12 OK). Iteration used a debug car-harness through CODEX_AR_HARNESS_EXE (the
+proxies honour it); the final runs are on the release builds.
+
+| row | file | before | after | the forward |
+|---|---|---|---|---|
+| a | test_launch_pool | 4 F | 9 OK | P12's pool over the proxy (`5995692f4`) |
+| b | test_plug_points | 32 left | 10 left, all PATCH/LEDGER | errands, routes, the view, tuples (`ce255b216`) |
+| b | test_paused_residents, test_plug_record_pause_keeps | 1 + 1 PATCH | OK | `engine.managed` handed on (`ce255b216`) |
+| c | test_checkup, test_neutral_plug_4 | load-dependent | the proxy's share out of the budget | the server starts at install (`72ea6fe0e`) |
+| d | test_host_row_menu (GUI) | 4 E | 26 OK | the core's model made as itself (`eddd5e1d2`) |
+
+### a. P12's pool over the proxy
+
+car-engine's pool (S7.2a2, engine/launches.rs) runs each pooled send on a thread of its own; the proxy carried no opener and
+its backend no worker send, so the pool never opened. Now: AskBackend hands `worker_send` (the reference pools any backend:
+`sender is self.backend`), the proxy's opener asks `worker.open` (the test's own `open_store`, which a test may replace or
+set to None: `open_store` is synced each call), and AskWorkerStore's guard and close are the store that worker opened. The
+pipe: a question asked from any thread but the one `serve` runs on goes out tagged `"worker": n`; one reader at a time takes
+lines from stdin and hands each to the thread it is for (`next_for`: the tick thread while it waits for its answer, or a
+worker while the tick thread waits for the pool); stdout is locked per line (main.rs no longer holds it for the whole run).
+engineproxy.py answers each worker on a thread of its own named "launch" (the worker's store is opened and used on that
+thread, as the reference's), joined before the engine call returns (`_workers_done`: no thread outlives a tick). A
+worker's callback is routed the same way. Not carried: a worker's question while the Python side is inside another
+engine's nested call goes to that engine's `_worker_ask` (no test does this).
+
+### b. A test's plug over the proxy
+
+* **Errands (P8/P22)**: AskStore had no `errand_guard`, so every guard raised and the errand failed before its write. It
+  enters the test store's `errand_guard(held=...)`, its `held` car-engine's `errand_held` asked back. A guard's exit is
+  answered only after the store's guard is left (proxyplug.rs `guard_entered`): answered first, the Python side's next
+  `with` met the store's exit question mid-callback and raised. engineproxy's `_HarnessGuard` refuses a second entry
+  (`_Once`), and **car-engine's `errand` now refuses guards past ERRAND_GUARDS** (plughands.Errand's `nullcontext(False)`:
+  the Rust core gave unlimited guards - AUDIT-v0628, a looser port fixed in the product).
+* **Routes (P16)**: a route's `takes_words` was called, and a route without one raised, so P16 deferred: it is read as the
+  reference reads it (`getattr(..., False) is True`); `still_unloaded` is handed only where core gives one; a plug object's
+  `run`/`send`/`resume`/`start`/`told`/`pools` count only as callables, a lookup that raises as absent (domain/plug.py).
+* **The view**: P8 and P2 of one tick are handed one `_HarnessView` (the reference's one StoreView); `now` is read when it
+  is made; after the engine call returns a kept view reads through the reference's StoreView over the same store, moment,
+  last usage and home (car-engine's view lives only for the hook); `last_usage` arrives as `(when, windows)`.
+* **Tuples**: P17's `chain.categories` arrives as a tuple; `chain_categories(row)` is forwarded (proxy.rs).
+* **The adopted policy**: what a test assigns of `engine.policy_values` and `engine.managed` (an attribute, any object with
+  Managed's fields) is synced to car-engine each call. This moved two corefix PATCH rows out of the amendment list:
+  test_paused_residents and test_plug_record_pause_keeps (`engine.managed` set on the instance) now pass honestly.
+
+test_plug_points' 10 left (8 F, 2 E), none edited, each the owner's amendment decision: PATCH - `engine.presend_problem` on
+the instance (SenderTests x3, MovedTests "refused at the launch guard"), `Engine.presend_problem` on the class
+(UnloadedTests pause), `Engine.allowed` patched (TickTests standard edition), `Guarded.moved` patched (MovedTests null),
+`engine.quiet_until` on the instance (ErrandTests quiet_hours subtest); LEDGER - `engine._owner` (ChainTests x2).
+
+### c. checkup's 10-second budget
+
+Measured with cProfile around `checkup.run` (the test's 250-conversation home): the budget governs only the reference's own
+`LocalSource.passed_over` (~96% of the window: `_owner`, `_chain`, rollout reads, 23 ms a file open under load); the proxy's
+engine calls (`not_taken_up`, ~0.85 s for 141) come after it. The proxy's share inside the window was `car-harness serve`'s
+start at the first engine: 0.09 s warm, 1.76 s at a freshly built exe's first start, 7.25 s under load. It now starts in
+`install()`, as the engine package loads (one that cannot start there starts at the first engine). What is left is the
+reference's reading: under this PC's load **the Python lane fails the same test** (173 of 200 in 13.9 s, then 8.2 s and
+passing; the Rust lane 13.2 s and 10.4 s, passing). No budget lengthened, nothing skipped. tests/test_rust_proxy_harness.py
+holds the start on the Python lane.
+
+### d. hostpopup's `model.now`
+
+On the Rust core `PopupModel` is surfaceproxy's, whose `__new__` hands a caller not in PROXIED_FOR Python's original model:
+`CoreModel(strings)` was neither CoreModel nor the core's, so `model.now` was missing. CoreModel is made as itself
+(`object.__new__`) and records `now` past the proxy's refusal of other names. test_host_row_menu 26 OK, test_host_popup_access
+20 OK on the Rust core (gui_lock).
+
+### Mutation checks (each alone, restored byte for byte; scratchpad `car-v0627-coreharness-mutate.py`)
+
+Python: a worker answered on the pipe's own thread (test_launch_pool two at once); `open_store` never said (4 F); a worker
+store never closed (7); a guard entered twice; takes_words called; a view per hook; a view gone after its call; managed not
+handed on (2 files); policy_values not handed on (+1 subtest); a plug object's non-callable counted; chain categories as a
+list; last_usage as a list; the server started at the first engine (test_rust_proxy_harness); CoreModel through the proxy's
+`__new__` (test_host_row_menu 4 E). Rust: a guard's exit answered early; car-engine's ERRAND_GUARDS limit dropped; AskStore's
+errand guard refused; the backend's worker send None (test_launch_pool); managed not synced - **19 of 19 caught**.
+
+### Final runs, gates, re-run command
+
+Release builds of both workspaces at `eddd5e1d2`'s sources, run here file by file (the rediff commands' own runs):
+
+* `rediff_coreharness.py --reference v0.6.26`: Python lane 7 OK; Rust core 159 tests, 2 F - test_checkup's
+  BoundTests newest-200 (80 of 200 in the budget) and test_neutral_plug_4, which fails only through it - while this seat's
+  advanced release build ran beside it; test_plug_points 120 tests, only the ten amendment-list ids failing.
+* test_checkup's budget, paired runs of that one test (alternating lanes, nothing of this seat's beside them): loaded -
+  Python lane 1 of 3 failing (120 of 200), Rust core 3 of 3 (185, 115, 196); quieter, timed without a profiler - every run
+  200 of 200, Python 9.18 / 9.16 / 7.05 / 5.47 s against Rust 9.53 / 7.33 / 5.54 / 6.05 s. Under cProfile both lanes
+  check 129-200 in the same 10 s. The test is load-dependent on both lanes; the proxy no longer adds to its window.
+* `rediff_corefix.py --reference v0.6.26`: Python lane 12 OK (test_rust_stub_machine); Rust core 357 tests, 1 F -
+  test_neutral_plug_3 (test_outcomes T23CancelContentionTests, whose write lock is held for seconds, differed between
+  the NULL and the deferring run under load); alone afterwards: OK (384 s). None of corefix's 22 files regressed.
+* GUI (gui_lock, debug car-harness through CODEX_AR_HARNESS_EXE): test_host_row_menu 26 OK, test_host_popup_access 20 OK.
+* Also on this branch (debug car-harness, before the release build): test_plug_points_2, test_plug_records,
+  test_postpone_and_tiers, test_schema_v4, test_power, test_single_rules fail as corefix listed them (the same ids), and
+  test_engine, test_recovery, test_outcomes, test_eligibility, test_queue_for_open, test_record_channel,
+  test_conversation_message, test_rescan_usage, test_compaction_core pass.
+
+Gates: rust and advanced/rust - fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny
+--locked check: rc=0; check_groundwork OK (17 standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:):
+every program the same with and without the advanced tree, profile-path scan clean, rc=0. privacy_scan clean on every added file.
+
+`python -X utf8 tests/rustdiff/rediff_coreharness.py --reference v0.6.26`: the reference files the forwards stand in for,
+changed since the tag; test_rust_proxy_harness on the Python lane; the windowless files this seat made pass on the Rust
+core; test_plug_points with only the ten amendment-list ids allowed to fail; the GUI file's gui_lock command printed.
+
+### For the next seats
+
+* The amendment list (gate2twin's tests/tag_amendments, the owner's) loses test_paused_residents and
+  test_plug_record_pause_keeps; test_plug_points' PATCH/LEDGER rows are the ten above (corefix's "32" was counted before the
+  harness rows). Its test_plug_points_2 7, test_plug_records 4, test_postpone_and_tiers 2, test_schema_v4 1, test_power 1 and
+  test_single_rules 5 are unchanged here (rerun on this branch: the same ids).
+* A Rust seam a worker thread reaches asks on the pipe through `ask`/`ask_with` and is tagged by itself; a new callback kind
+  needs nothing more. Never hold stdout's lock across an engine call in car-harness serve.
+* test_checkup / test_neutral_plug_4 stay load-dependent on both lanes (the reference's reading): a CI red there is the
+  test's budget, not the core's - compare with the Python lane's same part before calling it Rust's.
+
+### Follow-ups (the coordinator's three, 2026-12-01)
+
+**1. Seat coreport2's power and launch guards** (`f42586ecd`). car-platform realworld.rs (coreport2 `96eb503ef`, not merged
+here) refuses a power action where CAR_NO_REAL_POWER is set and a window or program of ours (the Dashboard's hand-over, a
+start of the chat window) where CAR_NO_REAL_LAUNCH is. Both are set to "1" wherever the lane starts a Rust process:
+shim.py's `stub_environment` (beside CAR_NO_REAL_IPC, whatever the test set), the engine proxy's and the surface proxy's
+`car-harness serve` (each now started with an environment of its own), and rust_lanes.py's ENVIRONMENT, which every worker
+and its children inherit (test_rust_lanes holds the table). Inert until Integration 16 merges both branches; nothing of
+coreport2's code is copied. planproxy's PlanProbe is C#, not the Rust core, and is left. Then (`b2b661b3d`, coreport2 `88c10ed11`
+"For coreharness") the stub's two name files of its machine folder beside CAR_NO_REAL_TOAST - `power.txt`,
+`launches.txt`, where realworld.rs appends each refusal - a file the test named itself kept, unset, empty (no guard) or
+the lane's own "1" (no record) replaced. Not made: failing the test that reached one, as no_real_toast does for a toast
+(coreport2's "if wanted"); the records are there for it. car-platform tests/inherit.rs starts real programs on purpose:
+no lane test runs that cargo test, and the gates' `cargo test` is not given either variable. Held by
+test_rust_proxy_harness RealWorldTests (four places); mutants - the stub's update dropped, the engine proxy's environment
+without them, the lane's "1" kept as the stub's value - caught.
+
+**2. The advanced lane's stub carries the advanced plug** (`6c0548795`). car-core-stub's body is now
+`rust/crates/car-harness/src/corestub.rs` (`main_with(plugs, depth)`), not a module of the car-harness library: the
+standard stub (`src/bin/car-core-stub.rs`) includes it with `Plugs::null`, and a new example of the advanced workspace,
+`advanced/rust/crates/car-adv-bin/examples/car-core-stub.rs`, includes the same file with the factory the advanced
+codex-auto-resume.exe hands car-bin - car-adv's `product::plug_in` over `advanced/` (an installation holds both packages
+in `app\src`; the repository keeps the advanced one in `advanced/src`, as the Python lane's PYTHONPATH does) - and
+installs Windows' UI languages as that main does. The shim starts the example where CODEX_AR_EDITION is advanced
+(test_parts' ADVANCED lane) and names the repository to either stub (`CODEX_AR_PROJECT_ROOT`, unless the test set it):
+with target/ a junction to D:, `current_exe()` is the D: path, so the stubs' own "four folders up" was not the
+repository. The stub's host is unchanged (car-control's plain SystemHost in both; the products' WatcherHost is
+coreport's note, not taken here). Built by rust.yml's rust-build job (one more line, its exe kept for the lanes) and by
+core.py's `build_rest`; car-adv-bin takes car-config, car-control, car-machine and car-policy as dev-dependencies
+(advanced Cargo.lock: 4 lines, no new crate). check_rebuild: every standard program the same with and without the
+advanced tree (the example is the advanced workspace's). Held by test_rust_proxy_harness EditionStubTests: the lane's
+choice of stub, the repository named, and - where both are built - `bridge status` of a scratch home says "standard"
+from the standard stub and "advanced" from the example. Mutants - the shim ignoring the edition (Python), the example
+handing `Plugs::null` (release rebuild) - caught.
+
+**3. test_compat_surfaces and test_doctor_engine_elsewhere: not planted - PATCH rows for the owner's amendment list.**
+Both fixtures' engine is `b"MZ-..."` at the official location, and what it answers is the test's Python stand-in:
+test_compat_characterization's Fixture patches `subprocess.run` with `FakeCodex.run` (`--version` and `queue --help`
+answered from the script, any other command an AssertionError), and test_doctor_engine_elsewhere's SignedEngineCase
+patches as well `authenticode.signer` (Windows' signature answer), the process list and the identities the pairing
+confirms. A program planted where the fixture writes codex.exe (car-fake-codex with a fake.json) would answer the Rust
+core from a script the harness copied out of the test's FakeCodex, not from the test's own stand-in (its calls never
+reach `FakeCodex.calls`, its AssertionError for an unexpected command never fires), and replacing the fixture's file
+changes the size and mtime the product keys an engine on (pairing's `_OFFICIAL`, test_engine_moved's builds); the
+doctor's signature, process list and pairing stand-ins cannot be reached by any program at all. Either would pass for
+a reason other than the behaviour checked, so neither is done. Both stay on the amendment list as PATCH (their checks
+hold on the Python lane; the Rust twins of discovery and the doctor's live view are coreport's and coreport2's).
+On this branch (coreport's discovery port not merged) both also fail for the seam: test_compat_surfaces 8 F and
+test_doctor_engine_elsewhere 9 F + 2 E on the Rust core, the doctor's and status' engine lines `engine_discovery_not_ported`
+/ "unavailable"; once coreport's port is in, what is left of them is the PATCH above.
+
+**Runs, mutations and gates of the follow-ups.** Python lane: test_rust_proxy_harness (14), test_rust_stub_machine,
+test_rust_lanes, test_workflow_privilege, test_release_rust_payload, test_private_release: OK, nothing skipped where both
+stubs are built. Rust core: test_rust_proxy_harness, test_rust_stub_machine, test_rust_lanes OK in both lanes; test_cli
+13 failing in the standard lane and the same 13 ids in the advanced lane (corefix's PATCH/ENV/PORT rows, nothing new
+from the advanced plug); test_compat_surfaces and test_doctor_engine_elsewhere as item 3 says. rediff_coreharness:
+Python lane OK, test_plug_points only the amendment list; test_checkup and test_neutral_plug_4 failed again under load
+(row c). Mutations, each reverted: the stub's guards not set; the engine proxy's server without them; the lane's "1" kept
+as the stub's value; the shim ignoring the edition; the advanced example handing `Plugs::null` (release rebuild; test
+caught it, restored and rebuilt, OK) - 5 of 5 caught; item 3 adds no code to mutate. Gates: rust and advanced/rust fmt,
+clippy -D warnings, test, deny: rc=0; check_groundwork OK after the stub's comments stopped naming the advanced tree
+(`6cb4ee1c2`); check_rebuild (D:) rc=0, every standard program the same with and without the advanced
+tree, profile-path scan clean. privacy_scan clean on every added file.
+
+## Seat amend: gate check 2's PATCH/LEDGER rows on the owner's amendment list (branch `car-v0627-amend`, from coreharness `6935457f5`, 2026-12-01)
+
+The owner's decision (DECISIONS.md "Gate check 2's PATCH/LEDGER rows go on the amendment list", 2026-12-01): a tag test that
+patches or reads a reference internal the Rust core cannot see is AMENDED so its injection goes through a seam the Rust
+core sees, every behavioural assertion kept, each file named in tests/tag_amendments.json (decision `PATCH/LEDGER`, class
+W-i) and frozen by test_tag_amendments. No product code, no harness file (shim, engineproxy, planproxy, rust_lanes, proxy.rs)
+and no GUI file was changed. corefix's guard was checked first (test_rust_stub_machine 12 OK); every run kept
+CODEX_AUTO_RESUME_CODEX_EXE at a missing path with CAR_NO_REAL_ENGINE/POWER/LAUNCH=1.
+
+### The list at this base (Rust core, release builds of `6935457f5`, `rust_lanes.py --lane standard --files`, 17 windowless files)
+
+721 tests, 73 not passing: test_cli 14, test_plug_points 13, test_plug_points_2 10, test_compat_surfaces 8, test_plug_records 6,
+test_edition 4, test_single_rules 4, test_control 3, test_start_with_codex 3, test_continuation 2, test_downgrade 2,
+test_engine_shape 1, test_json_writers 1, test_power 1, test_usage_surfaces 1 (test_postpone_and_tiers 2 and test_schema_v4 1
+already ran amended there and passed). test_compat_surfaces 8 and test_cli's `run --once` / power-stop rows are PORT at this
+base (coreport's seams are not merged here); test_cli's DiscoveryTests is ENV.
+
+### Amended (one commit each, with its entry; Python lane OK and Rust core as said)
+
+| file | before (Rust) | after (Rust) | the injection now goes through | stays asserted |
+|---|---|---|---|---|
+| test_postpone_and_tiers (`83139fb98`) | 2 F | OK | quiet hours as settings, reached by the clock while a tick runs: at the test backend's `usage` answer (after the gates) or as the test store's `reserve_detailed` returns (before the last look) | WAIT quiet_hours, nothing claimed; released_before_send, attempt 1, never submitted, no queue start |
+| test_schema_v4 (`26061fb04`) | 1 F | OK | the store's authorizer around the whole tick (the send in it), not `engine.attempt` | interruptions read, notices never (stricter) |
+| test_control (`c4491df8c`) | 3 F | 1 F (dashboard, below) | status fails on a stored record whose thread id is the home's path (both stores refuse it); a watcher still holding on is a test thread holding its mutex and its stop event | code 1, no path, no traceback; still-finishing, the bridge's result equal to the control layer's |
+| test_plug_records (`338b834ad`) | 6 | OK | quiet hours and wait-for-network as settings with the engine's asked-back `connectivity` saying none; the switch-off at the launch in the last look's home-lock question after the claim; the raising look raises in the source's `marker_presence` after the claim | every gate's (gate, reason), no send, the moves and phases, plug_record_released |
+| test_plug_points_2 (`d5af70ca8`) | 10 | 2 (LEDGER, below) | quiet hours as settings (now, or reached as the first claim returns); a Pause in the pre-send look's home-lock question after a claim | every Early/SendNow/Resend assertion |
+| test_plug_points (`f9c8483b8`) | 13 | 3 (below) | someone else's message queued in Codex as the claim returns; a Pause in the pre-send look's home-lock question after a claim; quiet hours as settings; consent reads counted at the test store's `thread_enabled` | every Sender/Moved/Unloaded/Errand/Tick assertion |
+| test_compat_surfaces (`57d56ab20`, after the merges below) | 6 | 2 (reported.BUNDLED, below) | under CODEX_AR_CORE=rust the fixture's engine is also a program: car-fake-codex at its codex.exe with its FakeCodex's script, what it was asked held to `--version` and `queue --help` (the Python lane keeps the patched subprocess.run alone) | every status/doctor/compat line |
+| test_engine_shape (`958b53a6d`) | 1 | OK | class Engine's own names read from engine/__init__.py with ast (the same set as `vars(Engine)` on the Python lane, checked) | every method named, none extra |
+
+Python lane: the seven files 377 tests OK (then test_control 114 OK after its stop-event change). Rust core: 302 tests of the
+five later files, only the rows below failing; test_control alone 114, only the dashboard row.
+
+### Mutation checks (scratchpad `car-v0627-amend-mutate.py`, restored byte for byte, tree clean after)
+
+Each file's amended injection put back to the reference's patch, on the Rust core (rust_lanes, the seven files): every one
+fails again - test_postpone_and_tiers (quiet_until lambda), test_schema_v4 (engine.attempt), test_plug_records (offline),
+test_plug_points (presend_problem lambda), test_plug_points_2 (look_then_pause), test_engine_shape (vars(Engine)), and
+test_control (Control.get_status patched, the damaged record taken out: run alone), and after the merges
+test_compat_surfaces with the program not planted (6 F again) - **8 of 8 caught**. Hollow checks on the
+Python lane (the injection removed, the rest kept): the clock jump at the backend's usage answer (test_postpone_and_tiers
+1 F) and the Pause in the home-lock question (test_plug_points 4 F) - the amended tests would not pass without them. A
+planted edit in tests/test_engine_shape.py: test_tag_amendments "edited after the list froze it" - caught, reverted.
+Under the mutation run's load test_control's WatcherConfirmationTests (a 0.05 s window, pure Python, unedited) failed
+twice; alone on the Rust core 3 of 3 OK.
+
+test_tag_amendments' BranchTests also report, at this base and untouched here, the list's own housekeeping gate2twin left for
+the integration: gate2ci's six restored files are the tag's again (their `restored` entries must go), test_convergence is
+its `pending` text, test_reproducible changed under `recompute` (ui4). rediff_amend prints those and fails only on this
+seat's files.
+
+### The coordinator's addition: test_compat_surfaces and test_doctor_engine_elsewhere
+
+`af5b34ed7` merges car-v0627-coreport2 `88c10ed11` (coreport `0b66ec28b` in it: the command line's engine discovery) and
+`05938a0bd` car-v0627-coreharness `59b881b2f` (its follow-ups), each --no-ff, the one conflict rust/GROUNDWORK.md (every
+section kept; coreharness's "Follow-ups" stay in its section). Release build of rust/ after them. test_compat_surfaces on
+the Rust core: 6 failing before the amendment (its FakeCodex), 2 after (the two rows that patch `reported.BUNDLED`, the
+bundled counts file: a forward naming it to the stub). test_doctor_engine_elsewhere (GUI) was not run on the Rust core:
+seat review10's safety note (2026-12-01) - CAR_NO_REAL_LAUNCH does not yet stop every start the core makes, and its
+SetupsLastWordTests runs a real setup's last word; it goes back to the owner as coreharness's follow-up 3 says (Windows'
+signature answer, the process list and the pairing identities have no program that could stand in), its
+SetupsLastWordTests being coreport2's. Also by that note: test_control (its bridge `start-watcher` row) runs on the Rust
+core only after guardfix (rediff_amend `--after-guardfix`); its Rust-core runs here were before the note, and no process of
+this seat's was left running (checked).
+
+### For coreharness (a harness forward that does not exist; rows left as the tag's)
+
+* test_compat_surfaces 2: `reported.BUNDLED` patched to a counts file of the test's (the stub reads the bundled one).
+
+* test_plug_points ChainTests x2: `engine._owner(thread, turn)` - forward car-engine's owner read as a proxy call.
+* test_plug_points MovedTests `test_null_is_never_told`: Guarded.moved patched to see NULL told - car-policy's Guarded would
+  have to hand the proxy a count of moves told to NULL.
+* test_plug_points_2 EarlyTests (`_early_at`, `_early_look`) and ResendTests forgotten (`_sighted`, `_seen_queued_cleared_at`):
+  mirror/forward those engine fields.
+* test_power `_usage_cache` / `_loaded_cache` set and read (`usage_cached` is mirrored read-only).
+* test_edition EditionFromTests 4: a test's Plug object handed to the stub's `install --edition-from` (the stub's plugs are
+  `Plugs::null()`).
+* test_cli 11 PATCH rows: the private hive read back by the test (startup Run key, AUMID, protocol handler), notify /
+  unregister_aumid, the edition's plug, App.watcher_running, logging handlers, compat_probes.source_checks.
+* test_downgrade 2: the stub's refused toast handed back with its kind and key (not as a failure), and an install-lock name of
+  the test's that the stub honours (a product read of the name: also the owner's).
+* test_single_rules InstalledHomeTests and test_start_with_codex SurfaceTests: the stub's machine gives a scratch home where
+  none is named; a forward needs config.PROJECT_ROOT as CODEX_AR_PROJECT_ROOT and the home the stub chose reported back.
+* GUI files not run here: test_add_remove (hive read-back), test_desktop_shortcut (pwsh.run's exit code), test_bridge_set_aside_sweep
+  (controlcli.sweep_soon).
+
+### Back to the owner (the only honest amendment would drop or weaken an assertion; not amended)
+
+* test_control `test_a_dashboard_part_that_fails_costs_only_that_part`: no input fails the history part alone - a damaged record
+  fails history AND week (statistics reads every record) on both cores; amending means "week" present -> "week_error".
+* test_continuation 2 (`for_settings` / `build` raising): no setting or record makes either continuation builder fail on either
+  core (Python's is total over every odd value tried); only a patch reaches the fallback.
+* test_json_writers `test_the_one_shot_form_refuses_what_it_cannot_write`: a reply that is not JSON cannot be built in Rust (as
+  the 2026-11-30 "closed Rust types" decision: counts as passing, if the owner says so).
+* test_usage_surfaces: `assertIs` of a value that crossed the pipe; `assertEqual` would be weaker.
+* test_single_rules Utf8Tests (mcp), test_bridge_encoding (GUI): `reconfigure` calls on the test's Python stream objects.
+* test_doctor_engine_elsewhere (GUI): `authenticode.signer`, the process list and the pairing identities (SetupsLastWordTests:
+  coreport2's).
+* test_start_with_codex PlugReasonTests `test_the_mcp_server_asks_for_the_look` (threading.Thread's kwargs) and
+  StarterThreadTests (a Python daemon thread object): no Rust object to read.
+
+Counts: 8 files amended (tests now passing on the Rust core: 2 + 1 + 2 + 6 + 8 + 10 + 1 + 4 = 34); left: 5 LEDGER tests of
+amended files and 20 PATCH/LEDGER tests of 6 other windowless files for coreharness (test_cli 11, test_edition 4,
+test_downgrade 2, test_power 1, test_single_rules 1, test_start_with_codex 1); 8 windowless tests of 6 files back to the
+owner (test_control 1, test_continuation 2, test_json_writers 1, test_usage_surfaces 1, test_single_rules 1,
+test_start_with_codex 2) and test_doctor_engine_elsewhere; test_compat_surfaces 2 for coreharness; test_cli's PORT/ENV 3; the GUI rows.
+
+### The commits field
+
+`commits` must name a commit that edited the file, and a commit cannot name itself: each file's commit carries its
+entry with a placeholder, the next commit names it, and the last (this section's) names the last file's
+(`57d56ab20`, test_compat_surfaces). test_tag_amendments passes at the last commit only.
+
+### Re-run command, gates
+
+`python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26`: the reference files the injections stand in for, changed
+since the tag; test_tag_amendments' Shape/Judge tests and its judge over this seat's files, test_rust_stub_machine and the
+eight amended files on the Python lane; on the Rust core the same but test_control (after guardfix only, `--after-guardfix`),
+where only LEFT may fail: the five LEDGER tests, test_compat_surfaces' two BUNDLED rows and test_control's dashboard row.
+
+Final runs (release builds of `7cea08b22`'s sources): rediff_amend - Python lane 445 tests OK (test_tag_amendments' Shape and
+Judge tests, test_rust_stub_machine, the eight files), the judge clean for this seat's files (the eight lines it prints are
+the integration's housekeeping above); Rust core 303 tests of the seven files (test_control held for guardfix), 3 F + 4 E,
+exactly LEFT. Gates: rust - fmt --check, clippy --locked --all-targets -D warnings, deny --locked check rc=0; test --locked
+--no-fail-fast rc=101 only through car-platform tests/inherit.rs (2 tests), which start their own `cmd /c pause` and are
+refused by coreport2's CAR_NO_REAL_LAUNCH guard this seat's runs set; run without the two guard variables: 2 of 2 OK.
+advanced/rust - fmt, clippy, test, deny rc=0. check_groundwork OK (17 standard crates, 3 advanced). check_rebuild
+(CAR_REBUILD_DIR on D:): every standard program the same with and without the advanced tree, the advanced workspace built
+twice the same, profile-path scan none, rc=0 (a first attempt failed at its scratch folder's clean-up, `with/advanced/rust`
+busy, before any build; a fresh folder passed). privacy_scan clean on every file this seat added or edited. Nothing pushed.
+
+
+### Round 2: the owner's Rust twins for the rows that went back (DECISIONS.md "Two owner answers", 2026-12-01)
+
+The owner answered the "Back to the owner" list: each of those rows is amended dropping ONLY the check that cannot cross to
+the Rust core, listed in tests/tag_amendments.json as class W-d (decision `rust twins`) with its Rust twin, as seat
+gate2twin's W-d entries are. Here a dropped check is skipped under CODEX_AR_CORE=rust alone (`self.skipTest(...)` naming the
+twin; test_usage_surfaces' `assertIs` becomes `assertEqual` there): the Python lane keeps every check of the tag. One commit
+per file, each with its entry and its twin (the next commit names the previous one's hash; the last is named below).
+
+| file (commit) | dropped on the Rust core | Rust twin |
+|---|---|---|
+| test_json_writers (`fd493942a`) | the one-shot refusal of a reply holding a Python object | car-control tests/twin_json_writers.rs: `bridge::emit` with a NaN/inf reply writes the generic refusal alone and exits 1 |
+| test_usage_surfaces (`e6d72d2ae`) | `assertIs` of the watcher's reading (now `assertEqual`) | car-surface tests/twin_usage_surfaces.rs: `newest_reading` hands the reading back whole, a field core's shape lacks included |
+| test_control (`14687a4ca`; W-i rows of `c4491df8c` kept) | the dashboard-part check (Store.history patched) | car-control tests/twin_control_dashboard.rs (tests/twin_common: a scratch host that starts nothing): a refused finished record fails history (and week); the Overview still answers ok with status and pending, `history_error` generic, no path |
+| test_single_rules (`16f6e49d9`) | Utf8Tests' MCP reconfigure check | car-control tests/twin_utf8_streams.rs: the MCP server and the bridge write UTF-8 lines ending LF alone; a CRLF input line is the MCP server's line; the bridge reads UTF-8 input |
+| test_bridge_encoding (`854de22d7`, GUI) | the two mains' reconfigure check | the same twin; the hostile-code-page wire tests run on both lanes |
+| test_start_with_codex (`45d19cce1`) | the MCP server thread's `confirm_seconds` kwarg and daemon flag | car-bin tests/twin_start_with_codex.rs: the MCP role, only for a home, starts on its own thread, asks `start_for_codex(CONFIRM_SECONDS = 8)`, waits at most STARTER_GRACE_SECONDS (3) - read from roles.rs |
+| test_continuation (`df252d054`) | the two checks that patch the builders to raise | car-engine tests/twin_continuation.rs: dispatch.rs decides the text before `reserve_ledgered`, its failure logs `continuation_text_fallback` and builds the standard text (default language and style), a second failure leaves by `?`; the builder's fallback is the catalog's standard text |
+| test_doctor_engine_elsewhere (`2653daeaf`, GUI) | AnotherOfficialEngineTests and StillAProblemTests (signer, process list, pairing stand-ins) | car-codex tests/twin_doctor_signer.rs: through a System of its own, a codex.exe outside the official folder is official by OpenAI's signature alone; another signer, an untrusted or unreadable signature is not |
+
+Two twins (start_with_codex, the continuation's place before the claim) read the product's source: neither behaviour has an
+input on the Rust side (the start's thread is internal; no input makes the Rust builder fail), so their twin fails when the
+source stops doing it. The others run the behaviour.
+
+Runs: Python lane - the six windowless files 231 OK; test_bridge_encoding 6 OK and test_doctor_engine_elsewhere 9 OK through
+gui_lock.sh. Rust core (standard lane) - test_json_writers, test_usage_surfaces, test_single_rules, test_continuation: 78
+tests, 4 skipped (the dropped checks), failing only test_single_rules' InstalledHomeTests (for coreharness);
+test_bridge_encoding through gui_lock 6, 1 skipped. test_control, test_start_with_codex and test_doctor_engine_elsewhere run
+on the Rust core only after guardfix (seat review10's note). The seven twins: cargo test, every one OK.
+
+Mutations (scratchpad `twin_mutate.py`, each alone, source restored byte for byte): emit answers 0 for a refusal; a failed
+dashboard part takes the Overview down; the bridge ends its lines CRLF; the popup always shows the watcher's own reading;
+the fallback text in another language; the MCP role asks for no look; any signer makes an engine official - **7 of 7
+caught** (each its twin failing).
+
+Counts after round 2: 16 files on the amendment list by this seat (8 W-i, 8 W-d with twins); left on the Rust core only the
+coreharness rows above (now seat coreharness round 3's) and the three files waiting for guardfix's runs.
+
+### Round 3: after seat coreharness's round 3 (2026-12-01/02)
+
+`a4993a83f` merges car-v0627-coreharness `c4c7b0256` (--no-ff, no conflict): its forwards make test_plug_points ChainTests,
+test_plug_points_2's `_early_at`/`_sighted` tests, test_power and test_compat_surfaces' reported.BUNDLED row pass on the Rust
+core unedited. The rows it left with no Rust seam, done here as W-d with a twin (one commit per file):
+
+| file (commit) | dropped on the Rust core | Rust twin |
+|---|---|---|
+| test_plug_points (`640238e0c`) | MovedTests `test_null_is_never_told` (Guarded.moved patched) | car-engine tests/twin_null_never_told.rs: core's moves are told from `Engine::moved` alone, only where the plug is not NULL and the state changed (the plug's own P2 records, which NULL never hands, from `record_told`); `Guarded::null()` is NULL |
+| test_single_rules (`4299ecc0a`) | InstalledHomeTests (the home the patched `Control` was made with) | car-bin tests/twin_installed_home.rs: `installed_home` answers the folder above `app` and nothing for a checkout; the bridge and MCP roles both take it where no `--home` is given |
+
+Not amended, by the coordinator's list (each named in its own words):
+* **test_bridge_set_aside_sweep** `test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not`: NOT a PATCH row.
+  The Rust `bridge serve` starts no set-aside sweep at all (car-bin roles.rs: "the set-aside sweep of the long-lived bridge
+  (`sweep_soon`) is the watcher's (setaside.py, P6)"; REVIEW-bridge note 8; GROUNDWORK S5.2 "What P6's host and the
+  integration must hand in": "the set-aside sweep of `bridge serve`"). v0.6.24's reason for it (the module docstring: an
+  in-app update over a STOPPED watcher starts no watcher, so only the Dashboard's bridge sweeps the `.old-<stamp>` exe)
+  is not met by the watcher's sweep. A port gap for the integration or the owner, never an amendment: a W-d here would hide
+  it.
+* **test_desktop_shortcut**: its `pwsh.run` row (`test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read`) runs
+  `uninstall` on the Rust core - waits for guardfix with the install/uninstall rows.
+* **Waiting for guardfix** (the launch guard everywhere and a real-process-list guard): test_edition x4, test_cli x11,
+  test_downgrade x2, test_add_remove, test_desktop_shortcut, test_start_with_codex (its Rust-core run), test_control's and
+  test_doctor_engine_elsewhere's Rust-core runs, and test_compat_surfaces `test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it`
+  (the Rust doctor reads this PC's real ChatGPT app process). rediff_amend holds all of them behind `--after-guardfix`.
+
+Runs (round 3): release build of the merged sources; Python lane test_plug_points and test_single_rules 146 OK; Rust core
+(standard lane) test_plug_points, test_single_rules, test_plug_points_2, test_power: 226 tests, 223 pass, 3 skipped (the W-d
+checks), none failing. The two twins pass; mutations (scratchpad `twin_mutate3.py`, each restored): NULL told a move
+(announce.rs's guard dropped), the MCP role ignoring the installed home - **2 of 2 caught**. rediff_amend's LEFT is now the
+one doctor-and-compat row, run only with `--after-guardfix`.
+
+### Round 4: after seat guardfix (2026-12-02)
+
+`64bd5a823` merges car-v0627-guardfix `0b7687da9` (the one conflict, rust/GROUNDWORK.md, whose sections the two branches
+ordered differently: this branch's text kept whole, guardfix's section added whole after it, every line of theirs
+present - checked) and `859bba086` its tip `2c84ebdcf` (bridge serve starts v0.6.26's set-aside sweep again: the port gap
+of round 3, fixed in the product). Release builds of both workspaces and advserve; corefix's guard checked (12 OK); every
+run with CAR_NO_REAL_ENGINE/POWER/LAUNCH/SECRETS/NETWORK/PROCESSES and the codex.exe at a missing path.
+
+Rust core, standard lane, the six windowless files waiting for guardfix (test_edition, test_cli, test_downgrade,
+test_start_with_codex, test_compat_surfaces, test_control): 330 tests, 21 failing. **test_compat_surfaces passes whole**
+(the doctor no longer reads this PC's processes), so it leaves `AFTER_GUARDFIX` and LEFT. New: test_control StartWatcherTests
+`test_the_bridge_exposes_it` fails since guardfix (its patched Popen never reaches car-control's own start, which the
+launch guard refuses, and a refusal now fails the test).
+
+Done this round (one commit per file; the dropped checks skipped under CODEX_AR_CORE=rust alone, the Python lane keeps
+every check):
+
+| file (commit) | dropped on the Rust core | Rust twin | mutation |
+|---|---|---|---|
+| test_edition (`1ac72804a`) | EditionFromTests x4 (a Python Plug through `edition.plug`) | car-bin tests/twin_edition_from.rs: `install` in process with plugs of its own through the edition factory, guards and a private registry first (the bridge_set_aside.rs pattern): NULL notes the change, the new edition's plug is told the edition it replaced once, a damaged package refuses, a failing plug fails the install without its reason | the plug not told: caught |
+| test_control (`6222efb0e`) | StartWatcherTests `test_the_bridge_exposes_it` (W-d beside round 2's dashboard row) | car-control tests/twin_bridge_start_watcher.rs: the bridge's `start-watcher` over a scratch host that records starts (tests/twin_common now records them): ok, started true, one start of the installation's own watcher | start-watcher starting nothing: caught |
+
+Also done: test_start_with_codex (`792dea204`, SurfaceTests: twins twin_start_with_codex.rs and twin_installed_home.rs;
+mutation "the start for a checkout too" caught) and test_bridge_set_aside_sweep (`bdf2e56cf`, its patched-serve row: twin
+guardfix's car-bin tests/bridge_set_aside.rs; Python lane 12 OK through gui_lock, Rust core 11 pass + that one skipped).
+
+GUI files on the Rust core (gui_lock, standard lane): test_desktop_shortcut 53 tests, 1 failing
+(`test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read`: `pwsh.run` patched to fail, over `uninstall`);
+test_add_remove 73, 2 failing (WiringTests `test_the_engines_uninstall_removes_the_entry_and_says_so`,
+`test_asked_to_keep_the_entry_the_engines_uninstall_leaves_it_for_the_installer`: the Apps entry under startup._winreg);
+test_doctor_engine_elsewhere 9: round 2's W-d skips 7, 1 pass, 1 failing - SetupsLastWordTests
+`test_an_unofficial_one_still_warns` (the setup's last word says "Repaired." where v0.6.26 warns "[!] The health check
+reported a problem" for an unofficial engine): **coreport2's row, and it looks like a port gap**, not a patch - for the
+coordinator.
+
+Left for the next round (each with its plan):
+* **test_cli** (13): StartupTests x2 and UninstallSafetyTests x5 (FakeWinreg, `aumid_registration`, `unregister_aumid`,
+  `shortcut.uninstall`, `App.watcher_running` patched) - twins in car-bin in process on a private registry, as
+  twin_edition_from.rs does: install --startup registers the Run value once and pins the home; uninstall aborts on an
+  unknown or running watcher (the watcher's mutex held by the test) and removes no registration; the notification
+  identity and Start-menu entry are removed only when ours. `test_switching_a_conversation_off_tells_the_editions_plug...`:
+  a twin as twin_edition_from.rs with a recording plug. `test_logs_command_and_rotation_setup`,
+  `test_the_watcher_loop_reads_only_this_tests_codex_home`, `test_a_power_stop_from_a_toast...`: to classify first (any that
+  is a port difference goes to the coordinator as a gap). DiscoveryTests is ENV.
+* **test_downgrade** x2: the cancel's notice (`notifier.deliver` patched; the refused toast now fails the test) and the
+  installer's lock renamed by the test - W-d with twins in car-bin (the cancel announcing one `cancelled` notice of the
+  thread; the command line under a held install lock upgrading nothing).
+* **test_desktop_shortcut** 1 and **test_add_remove** 2 above: twins in car-bin's uninstall in process on a private registry
+  (a shortcut it cannot read: a warning, and the uninstall goes on; the Apps entry removed, or kept when asked).
+
+### Round 5: seat amend2 finishes the list (2026-12-02)
+
+Seat amend's context ran out after round 4; seat amend2 continued on the same branch from `c31c0e1a1`, no product
+code, no harness file and no GUI file changed. corefix's guard checked first (test_rust_stub_machine 14 OK); every
+run with CAR_NO_REAL_ENGINE/POWER/LAUNCH/SECRETS/NETWORK/PROCESSES and the codex.exe at a missing path. Release builds
+of round 4 (`859bba086`'s product sources; nothing under rust/crates/*/src changed since).
+
+The Rust core at the start (rust_lanes, test_cli + test_downgrade): 80 tests, 14 F + 1 E - test_cli 13 (StartupTests
+2, UninstallSafetyTests 5 rows (one of them its [advanced] subtest), the plug row, logs, watcher loop, power stop,
+DiscoveryTests), test_downgrade 2.
+
+**The shared machine** (`rust/crates/car-bin/tests/twin_machine/mod.rs`): every car-bin twin of this round runs the
+command line in process. `guards(name)` sets the process's guards once (a private registry through
+`private_for_this_process`, scratch LOCALAPPDATA/APPDATA/USERPROFILE/HOME/Desktop/CODEX_HOME, every refusal recorded
+into the scratch folder, earlier runs' folders removed); `Knobs` is SystemHost delegated method by method with three
+knobs - `watcher_running` (`App.watcher_running` patched), `install_in_progress` (the test's own install-lock name
+held) and the edition name - and it records starts instead of making them; `Recording` is SystemOutside with every
+call written down and a Desktop removal whose PowerShell can be made to end with a code (car-platform's own
+`uninstall_desktop` over a `Starter` that starts nothing). `nothing_else_reached` asserts no power action, window,
+secret or network was reached (only the refused toasts, counted where a twin wants one).
+
+| file (commit) | dropped on the Rust core (CODEX_AR_CORE=rust alone) | Rust twin | mutation (caught) |
+|---|---|---|---|
+| test_cli (`ca63cfbe0`, `1e99f97f8`) | StartupTests' two FakeWinreg read-backs (after install's own answers); UninstallSafetyTests unknown/running, aborted-removes-nothing, identity not ours, identity ours (whole tests); the power stop (whole test: the core's toast is refused and counted); the logging handler's type (after `logs`); the loop's patched `source_checks` recorder (after `run --once`'s exit code) | car-bin tests/twin_cli.rs: install --startup twice ("registered", then the autostart line's "already registered (unchanged)", one Run value ending in run) and CODEX_AUTO_RESUME_HOME pinned with no --home; uninstall over an unknown or running watcher (knob, and a thread holding the real mutex) aborts, removes no registration (Run value, protocol, AUMID) and calls no remover; the AUMID and Start Menu entry removed only when the identity's icon is this home's; the CLI's log rolls at 1,000,000 bytes into five backups; `run --once`'s evaluator reads the planted CODEX_HOME (sessions_directory PASS, the profile's .codex absent); a power stop: the two refused URIs change nothing and raise nothing, the batch's writes stop_at, one toast refused by the guard, cancels nothing, logs both lines without the nonce, and notifier::activate hands the announcer one notice titled toast_power_stopped | an unknown watcher not aborting; another's identity removed; startup::install always writing (first missed: the protocol line's "already registered (unchanged)" satisfied a loose check - the twin now asks for the autostart line; then caught); six backups; the evaluator reading another home; the power stop raising no toast |
+| test_downgrade (`592df7e21`) | ConvertedStateUnderTheInstallLockTests: the cancel and the commands under the lock; the installer's own setup (whole tests: the lock's name is the test's, the notice caught at notifier.deliver) | car-bin tests/twin_downgrade.rs: the install lock answered held over a schema-3 state made by `downgrade-state --to 3`: the cancel and a pause exit 0, a status is refused, exactly one announce_cancelled of the conversation (one toast refused; build_cancelled's kind "cancelled", key the thread), schema 3 and no backup; enable under the lock upgrades nothing; open_state without the hold (legacy always and never, on copies) and the watcher's own open (migrate, check) upgrade, one backup, the switch held | the CLI's opener not holding while installing; the cancel announcing nothing |
+| test_desktop_shortcut (`1e99f97f8`; the W-i S6.2a edit `23aacba3b` kept, class now W-d) | EngineTests' uninstall past a shortcut it cannot read (`pwsh.run` -> 1), after the check before it | car-bin tests/twin_desktop_uninstall.rs: another installation's shortcut stays (no "desktop shortcut"); with the PowerShell ending 1 the uninstall warns, goes on to its last line, exits 0, the link unchanged | an unreadable shortcut taken for ours |
+| test_add_remove (`e1a65dbd1`) | WiringTests' two read-backs of the Apps entry from the FakeWinreg (after the uninstall's exit code) | car-bin tests/twin_add_remove.rs: over the private registry, the entry car-platform's register wrote is removed and said; with CODEX_AUTO_RESUME_KEEP_ENTRY left and not said; asked nothing, removed | the keep-entry ask read backwards |
+
+**Port gaps found (not amended; for the main session - each row stays the tag's and fails on the Rust core):**
+
+* test_cli `test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not`: car-bin's
+  `cancel` never tells the edition's plug the conversation is off. v0.6.26 `src/codex_auto_resume/commands/records.py:114`
+  (`_told_off(app, thread_id)` in `cmd_cancel`); Rust `rust/crates/car-bin/src/cli.rs:735` `cmd_cancel` has no
+  `machine.plugs.get(&app.paths).conversation_off(&thread)` (`cmd_disable` at :561 has it). Measured in process with a
+  recording plug: told once (the disable), not twice.
+* test_cli `test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away` [advanced]: `uninstall --keep-state`
+  writes `b"standard\r\n"` whatever edition runs - `rust/crates/car-bin/src/cli.rs:1764` (`note_edition_left`), where
+  v0.6.26 `src/codex_auto_resume/commands/install.py:137` writes `edition.name().value + "\n"`; the advanced Rust exe
+  (car-adv-bin `main_for` over car-bin's cli) notes "standard", so the installer reads an advanced reinstall as an entry
+  and starts every capability off (K2). Seen by reading on the same root, not tested here: SystemHost's `edition_name`
+  is a constant "standard" (`rust/crates/car-control/src/host.rs:642`) and car-watcher's WatcherHost delegates to it, so
+  the advanced exe's `setup` would register the Apps entry under the standard edition's key
+  (`rust/crates/car-bin/src/setup.rs:347`; v0.6.26 `scripts/plugin_setup.py` `addremove.register(home,
+  edition.name().value, ...)`) and status's plugin copy would say installed "standard".
+
+**ENV, not amended:** test_cli DiscoveryTests `test_a_refusal_names_the_checks_that_failed_and_no_version` reads
+CODEX_AUTO_RESUME_CODEX_EXE (its first test pops it inside its own patch; the second does not), which every Rust seat's
+run keeps at a missing path: "Configured codex.exe does not exist". On the Python lane it fails the same way with the
+variable set and passes (2 OK) without it; rust_lanes on CI does not set it. rediff_amend runs DiscoveryTests once more
+without the variable on the Python lane (its checks are the test's lambdas: nothing starts).
+
+**test_doctor_engine_elsewhere, at the coordinator's word** (`ff6038e8e` merges car-v0627-coreport2 `5009a5014`
+--no-ff, the one conflict rust/GROUNDWORK.md, both sides kept whole; `e88063b19`): seat coreport2's follow-up found no
+port gap in SetupsLastWordTests `test_an_unofficial_one_still_warns` (round 4 above had it as "looks like a port gap"):
+the scenario is Python patches only, so the Rust core reads the app closed. The row is skipped on the Rust core; its
+twins are diffs_coreport2 PairingDiff on real processes (the unsigned engine of the app's package: unmatched on both
+sides, exit 1, the problem line; the engine found: paired, exit 0 - run here: `run.py --reference v0.6.26
+--reference-python bundled -k PairingDiff` 8 of 8 OK) and round 2's car-codex twin_doctor_signer.rs; its mutation (the
+doctor not failing on an unmatched app) is coreport2's, caught. The OK-line row still runs on both (on the Rust core it
+passes with the app read closed).
+
+**Runs:** Python lane - test_cli 47 OK + the DiscoveryTests ENV row (2 OK without the variable), test_downgrade 32 OK;
+through gui_lock.sh test_desktop_shortcut 53 OK, test_add_remove 73 OK, test_doctor_engine_elsewhere 9 OK. Rust core
+(standard lane, release stub, every guard) - rediff_amend `--after-guardfix` over the 16 windowless files: only LEFT
+fails (the two port-gap rows and the ENV row; 26 W-d skips); the three GUI files through gui_lock.sh: 135 tests, 124
+pass, 11 skipped (the W-d checks), none failing. The four twins: cargo test, every one OK; 10 mutations, all caught
+(table). `python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26 --after-guardfix`: Python lane 698 tests,
+only the ENV row not passing (allowed), DiscoveryTests 2 OK without the variable, the 15 twins OK, the Rust core OK
+(only LEFT); it failed overall only on the judge, which met test_doctor_engine_elsewhere's edit made while it ran
+(listed since by `e88063b19`). The judge's other lines are the integration's housekeeping (gate2ci's restored files,
+test_convergence's pending text, test_reproducible's recompute), not this seat's.
+
+rediff_amend now: AMENDED + test_cli, test_downgrade; GUI + test_desktop_shortcut, test_add_remove; TWINS + the four
+car-bin twins; LEFT = the two port-gap rows and the ENV row; PY_LEFT = the ENV row on the Python lane, which runs again
+without CODEX_AUTO_RESUME_CODEX_EXE; every CAR_NO_REAL_* guard (SECRETS, NETWORK, PROCESSES added); STOOD_FOR + the
+v0.6.26 files the twins stand in for.
+
+**Gates** (both workspaces, CAR_NO_REAL_ENGINE and CAR_NO_REAL_POWER set, the codex.exe at a missing path): rust - fmt
+--check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny --locked check: rc 0 each;
+advanced/rust - the same, rc 0 each. car-platform powerdown's unit tests asked `act` for sleep, hibernate, shut_down and
+nonsense, refused and recorded by CAR_NO_REAL_POWER as designed (nothing reached Windows). check_groundwork OK (17
+standard crates, 3 advanced); check_rebuild (CAR_REBUILD_DIR on D:) rc 0: every program the same with and without the
+advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every file
+this seat added or edited. Nothing pushed.
+
+Re-run: `python -X utf8 tests/rustdiff/rediff_amend.py --reference v0.6.26 --after-guardfix` (and the GUI lines it
+prints, through gui_lock.sh, one module at a time).
+
+Counts after round 5: 21 files on the amendment list by seats amend and amend2 (6 W-i, 15 W-d with twins); left on the
+Rust core in them only the two port gaps above (for the main session) and DiscoveryTests' ENV row.
+
+## Seat coreport: gate check 2's port seams that corefix's final run left (branch `car-v0627-coreport`, from int15 `a2843371a`, 2026-12-01)
+
+### Step 0: corefix merged (`2e5407650`)
+
+`git merge --no-ff car-v0627-corefix` beside Integration 15 part 1. Conflicts: build/rust_release.py (RUST_BUILT keeps
+part 1's LINK, GUI_EXECUTABLES comes from corefix), tests/data/rust_release_budget.json (part 1's values and `about`:
+standard binaries 8.5, advanced extra 6.4), tests/test_release_rust_payload.py (part 1's archive-list test and corefix's
+reproducibility test; part 1's `$first.Count -ne 3` test is gone, as corefix's step no longer has it), this file (both
+sections). One fix the merge needed: car-platform registry.rs uses HKEY_CURRENT_USER/HKEY_LOCAL_MACHINE in corefix's
+`private_for_this_process`, whose import part 1 had turned into full paths. Checked before the commit: the standard
+workspace's release build of the merge, tests/test_rust_stub_machine.py on the Python lane (12 OK: the guard is on,
+CAR_NO_REAL_REGISTRY set, the private hives made). rediff_corefix (22 files on the Rust core, test_rust_release among
+them: about an hour) was not run on the merge alone; step 2's run covers the same build.
+
+### Step 1: the port seams (`9865787d0`, `621b2f5fb`)
+
+| seam | v0.6.26 | Rust before | Rust now |
+|---|---|---|---|
+| `status` / `doctor`: `app.backend()` | discovery (`ask_app=False`, `ask_app_if_none=True` for a fresh App), the engine's checks on the build kept, `compatio.engine_word`, two log lines ("the ChatGPT app was asked ..." once asked and found; "engine X <words>. Delivery is still proven ...") | SystemOutside: AdapterError `engine_discovery_not_ported` | car-watcher `cliengine::backend` (car-config discovery, car-codex Backend, `compat::cache::engine_word`), the found backend kept for the process; `Outside::backend_logged` hands the lines to car-bin's App, which logs them (file, and stderr unless `--quiet`) |
+| `engine_word` (the engine line's words) | `compatio.engine_word(app.paths, version)` | None (the checks-only words) | `cliengine::engine_word` |
+| doctor's live check | `compatio.live_view(..., backend=backend, discovery={}, source=app.source())` | NotImplementedError: "compatibility : unavailable (NotImplementedError)" | `cliengine::doctor_live_view` over the kept backend (its checks, no second `codex --version`) |
+| `compat --live` | `compatio.live_view(app.paths, app.codex_home, explicit=...)` | car-control SystemHost refused (NotImplementedError: "... is not wired into this host") | SystemHost::compat_live_view over car-codex `compat::views::live_view` (WatcherHost already forwarded to it) |
+| `run [--once] [--poll]` | `App(paths, codex_exe=, codex_home=).run(once=, poll=)` | exit 1, nothing run, nothing logged | `cliengine::run`: car-watcher App over `join::Joined` (the host's engine join), the home's plug, `watchloop::run`; car-watcher `App::with_codex_exe` keeps the command line's `--codex-exe` before the setting at every settings read (`self._codex_exe_arg or ...`) |
+| `activate` cancel's notice | `notifier.deliver(with_open_codex(build_cancelled(thread, notice_kinds.chosen(settings)), open_codex), inbox=None, setting=False)` | the trait's no-op | car-surface `build_cancelled` + `with_open_codex` in the Interface language (car-words `l10n::current`), car-watcher `notices::deliver` (toast route) |
+| PlanProbe's `render` of `card_life` with a hold until clicked | Python's json reads `Infinity` | FormatException: SurfaceJson writes `Infinity` and its reader refuses it | PlanProbe reads the render answer as Python does (tests/rustdiff/PlanProbe.cs `ParseNonFinite`); the host never reads such a document (CardWindow takes "stays" as a flag), so no product C# changed |
+
+Outside's engine methods take car-bin's `App` now (`backend(&App)`, `engine_word(&App, version)`,
+`doctor_live_view(&App, &Backend)`, `run_watcher(&App, once, poll)`, `announce_cancelled(&App, thread, open_codex)`):
+the project root (bundled data, `config.version()`), the state folder, the override, the Codex home, the settings
+and the plug are the App's. car-harness WorldOutside records the same arguments as before (diffs_cli unchanged).
+
+Diffs (tests/rustdiff/diffs_coreport.py, v0.6.26 on the bundled 3.14.10, car-fake-codex planted in the profile's
+official bin and named with `--codex-exe`; refguard on, no reference discovery): StatusDiff (a passing engine; an engine
+whose `--version` fails, answers odd text, answers unicode, whose `queue --help` lost `--thread`, whose help fails; no
+engine; a named path with nothing there), DoctorDiff (the lines to the Codex home; a failing engine), CompatLiveDiff
+(JSON with the clock read out, and text; a failing engine; no engine), RunOnceDiff (no engine: exit 1, both log lines,
+errors.log, no toast), CancelDiff (one toast, the record cancelled; a second press: nothing). **8 of 8 equal.**
+
+Mutation checks (scratchpad `car-v0627-coreport-mutate.py`, each alone in a debug car-core-stub of its own target,
+restored byte for byte): the engine log line's words; engine_word None; the doctor's kept backend not found; `compat
+--live`'s explicit engine dropped; the cancel announcing nothing; `run` over NotJoined - **6 of 6 caught**; and PlanProbe
+reading with SurfaceJson's own reader: test_notice_stay's FormatException returns (7 of 7).
+
+Rust-core tests: test_notice_stay 18 OK through gui_lock.sh (CardTests' FormatException gone);
+test_cli `test_run_once_without_engine_fails_closed` OK.
+
+`compat --import` (`0bf07b69d`): found in step 2's run - car-control SystemHost refused `compatio.import_document`
+(NotImplementedError: `compat --import` exit 1, the bridge's `compat-import` an error). It now validates and writes the
+cache after `Paths(home).ensure()` over car-codex `compat::cache::import_document`. ImportDiff (a verified document, an
+advisory, `{}`, not JSON, a unicode field, a missing file; the answer, the exit code, the cache without its clock and the
+next status's engine line): equal; mutant "ensure() always fails": caught. Diffs now 9 of 9; mutants 8 of 8 with PlanProbe.
+
+### Step 2: corefix's 26 failing standard files again, on the Rust core
+
+`rust_lanes.py --lane standard --files <the 26>` (each file its own worker; release builds of `9865787d0`'s sources;
+CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE=1): 801 tests, 102 F, 13 E, 1 skip, 2,832 s. Then
+test_compat_surfaces again after `0bf07b69d`, and the two GUI files of these seams through gui_lock.sh one at a time.
+
+| file | F+E now (corefix) | class | what |
+|---|---|---|---|
+| test_checkup | 0 (1) | - | passes (corefix: load-dependent 10-second budget; quiet enough here) |
+| test_python315_ready | 0 (1) | - | passes (advproxy's `__package__` gone since Integration 15) |
+| test_compat_surfaces | 6 (8) | PATCH | discovery runs now and finds the fixture's codex.exe, which is `MZ-first-build` bytes: the Rust core cannot run it (`codex_binary_unavailable`); the test's FakeCodex answers `--version` by patching `subprocess.run`. The two import tests pass |
+| test_doctor_engine_elsewhere (GUI) | 11 (12) | PATCH, PORT | the same planted non-programs, `authenticode.signer` and the process list patched; and SystemOutside's `app_paired` is still the trait's "unmatched" (below) |
+| test_notice_stay (GUI) | 0 (1) | - | passes |
+| test_cli | 13 (13) | PATCH 11, ENV 1, PORT 1 | `run --once` passes now; `test_a_power_stop_from_a_toast_...` is PORT (SystemOutside `power_stop` is still the trait's "refused"; corefix counted it with the PATCH rows); the rest as corefix's table (`_winreg` FakeWinreg, notify/aumid mocks, the edition's plug, logging handlers, `compat_probes.source_checks` patched; DiscoveryTests ENV) |
+| test_downgrade | 2 (2) | PATCH | `notifier.deliver` patched (the Rust core's cancel now raises its toast, refused by CAR_NO_REAL_TOAST and counted, so it fails through no_real_toast as a real toast would on the Python lane); `homelock.INSTALL_LOCK` |
+| test_plug_points | 38 (32) | HARNESS, PATCH, LEDGER | coreharness's (a test's plug over the proxy); run alone here, corefix's 32 was with test_eligibility's file |
+| test_plug_points_2 | 11 (11) | HARNESS, PATCH, LEDGER | as corefix |
+| test_plug_records | 6 (4) | PATCH, LEDGER | `quiet_until`/`offline` instance patches, `engine._record_problem`; two more than corefix's final run, by subtests |
+| test_plug_record_pause_keeps | 2 (1) | PATCH | `engine.managed` on the instance (two subtests) |
+| test_paused_residents | 1 (1) | PATCH | as corefix |
+| test_launch_pool | 4 (4) | HARNESS | P12's pool over the proxy (coreharness) |
+| test_neutral_plug_4 | 1 (1) | HARNESS | through checkup's budget over the proxy's engines (coreharness) |
+| test_start_with_codex | 3 (3) | PATCH | as corefix |
+| test_single_rules | 4 (5) | PATCH | as corefix |
+| test_continuation 2, test_control 3, test_edition 4, test_json_writers 1, test_postpone_and_tiers 2, test_schema_v4 1 | as corefix | PATCH | as corefix |
+| test_power 1, test_engine_shape 1, test_usage_surfaces 1 | as corefix | LEDGER | as corefix |
+| test_codex_layouts | 13 (13) | ENV | as corefix |
+| test_motion_fidelity | 7 (7) | PICTURES | the main session's |
+| test_rustdiff_soak | 1 (1) | not Rust's | SelfCheckTests' design |
+
+24 of the 26 still fail; none for a seam of this seat's list. What is left of the port itself is below.
+
+### Seams left (PORT, not in this seat's list; each makes the real product differ)
+
+car-bin `SystemOutside` still answers these with the trait's defaults, in codex-auto-resume.exe as in the stub:
+* `app_paired` ("unmatched", no identity): **every real `doctor` fails** "ChatGPT app : running, but its Codex server could
+  not be matched" and exits 1, so install.ps1's last word says "[!] The health check reported a problem" on every install
+  and repair (test_doctor_engine_elsewhere SetupsLastWordTests is the reference's guard); `status` says the same words.
+  v0.6.26: `backend.app_identity()` of the kept backend, then `app.engine_moved()` and a second `app.backend()`.
+* `app_running_now` (None): a doctor with no engine says "codex.exe : FAIL" where v0.6.26 says the engine waits for the
+  closed app (car-codex `pairing::app_running_now`).
+* `resource_users` ("restart_manager_not_ported") and `history` (NotImplementedError): two more FAIL lines in every
+  doctor whose Codex home has the lock file / any doctor (car-platform `inventory::resource_users`, car-codex
+  `LocalSource::latest_failures`).
+* `power_stop` ("refused"), `open_dashboard`/`open_chat` (false), `official_engine` (None: `engine-trusted` exits 1,
+  so install.ps1 never trusts the Store engine by its signature).
+Diffs for the first four need a reference whose process lookups are stood in for (refguard refuses them), so their
+reference side is a script that hands its own `processes_named` (refguard's documented way), not discovery mode.
+Also: `run` without `--quiet` writes the watcher's lines to the log only (v0.6.26 mirrors them on stderr): car-watcher's
+SharedLog has no console.
+
+### For coreharness
+
+* car-core-stub builds its Machine over car-control's plain SystemHost, codex-auto-resume.exe over car-watcher's
+  WatcherHost (Diagnostics' check, Rescan's judge, the plug per home); and its plugs are `Plugs::null()` in both lanes,
+  where the advanced edition's product hands car-adv's factory: the advanced lane's `run --once` on the stub runs
+  with the NULL plug.
+* test_compat_surfaces' and test_doctor_engine_elsewhere's engines are bytes the Rust core cannot start; only a stand-in
+  program (car-fake-codex) planted where the fixture writes its codex.exe would let these tests reach Rust unedited.
+
+### Gates (at `0bf07b69d`, then `fa646f246` for car-control tests/acting.rs)
+
+rust: fmt --check, clippy --locked --all-targets -D warnings, deny --locked check: rc=0; test --locked --no-fail-fast: 87
+binaries ok and one failure, car-control tests/acting.rs `the_stand_ins_refuse`, which pinned compat_import and
+compat_live_view as refusals: it now holds that a missing file's import is refused in its answer and writes nothing
+(the live view is not asked there: it would discover and start an engine), and passes (6 of 6). advanced/rust: fmt
+--check, clippy, deny, test --locked --no-fail-fast: rc=0. check_groundwork: OK (17 standard crates, 3 advanced).
+check_rebuild (CAR_REBUILD_DIR on D:, at `0bf07b69d`): every standard program the same with and without the advanced tree,
+profile-path scan clean, rc=0. privacy_scan: clean on every added file.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_coreport.py --reference v0.6.26`: the reference files these seams stand in for,
+changed since the tag; diffs_coreport (9) through run.py on the bundled reference; on the Rust core test_cli's
+`run --once` and test_notice_stay (through gui_lock.sh).
+
+## Seat coreport2: the SystemOutside seams the real product still answered with the trait's defaults (branch `car-v0627-coreport2`, from coreport `0b66ec28b`, 2026-12-01)
+
+car-bin's `SystemOutside` is codex-auto-resume.exe's outside world as well as car-core-stub's: each seam below made the
+real Rust product differ from v0.6.26 for every user. Each is now the reference's behaviour (`git show v0.6.26:...`),
+one commit per seam with a Rust test that fails before it, a diff (tests/rustdiff/diffs_coreport2.py) and a mutation.
+
+### First: two more guards (`96eb503ef`, `4f1adce36`)
+
+Before wiring a power stop and the Dashboard's openers, car-platform `realworld` (seat corefix's pattern):
+`CAR_NO_REAL_POWER` - `powerdown::act` refuses before anything else and appends `power\t<action>`; `CAR_NO_REAL_LAUNCH`
+- `handover::hand_over` answers false and appends `hand_over\t<exe>\t<page>\t<row>`, `SystemStarter::start_inheriting_
+nothing` (the Dashboard's and the chat's start, its only product caller) starts nothing, appends `start\t<command line>`
+and answers pid 0 (as a test's `Popen` stand-in). A variable that names no absolute file refuses without recording.
+`CAR_NO_POWER_ACTION` still refuses on its own. Twin: car-platform tests/realworld_guard.rs (the power half also sets
+CAR_NO_POWER_ACTION and `refuse_power_actions()`, so a broken guard still cannot act; the launch half uses a cmd.exe
+that would leave a file). car-harness build.rs: the opener harness's copy of handover.rs calls car-platform's guard.
+
+### The seams
+
+| seam | v0.6.26 | Rust before | Rust now (commit) |
+|---|---|---|---|
+| a `app_paired` (`status`, `doctor`) | `_app_paired`: `backend.app_identity()` of the kept backend; where none and `app.engine_moved()`, `app.backend()` again (`ask_app=bool(self._elsewhere_seen)`) and its `app_identity()`; ConfigError/AdapterError -> (None, first backend) | "unmatched": every real doctor failed "ChatGPT app : running, but its Codex server could not be matched", exit 1, install.ps1's last word "[!] The health check reported a problem" | car-watcher `cliengine::app_paired` over `pairing_of` (`f228526ae`): the backend kept with its file stamp; `engine_moved` as a fresh App's (file stamp changed, or the backend's - else the plug's - `served_elsewhere`, official and stamped, none where an engine is named); the lines it and the second `backend()` log go to the App's log (and stderr unless --quiet). `App.backend()` now also tells the plug the Codex found (`plug.codex`), as the reference does |
+| b `app_running_now` | `pairing.app_running_now()` | None: no engine -> "codex.exe : FAIL" | car-codex `pairing::app_running_now` (`cb8ce3f51`) |
+| c `resource_users` | `windows.resource_users(probe)`, `str(AdapterError)` | "restart_manager_not_ported" | car-platform `inventory::resource_users` (`cd8620802`) |
+| d `history` | `app.source().latest_failures(now - 60)`: `LocalSource(codex_home, chains=chain_memory(split_chains_file))`; HistoryNotYet; else `type(exc).__name__` | NotImplementedError | car-watcher `cliengine::history` (`1df1496f2`); the trait's `history` takes the App |
+| e `official_engine` (`engine-trusted`) | install.ps1's probe `official_engine(p) == (True, 'openai_signature')` | None: always exit 1, the Store engine never trusted by signature (#58) | car-codex `pairing::official_engine` (`f3107f5f6`): the signature read, nothing started |
+| f `power_stop`, `open_dashboard`, `open_chat` | `notifier.activate(uri, control=Control(paths), announce=deliver(inbox=None, setting=False), log=app.logger.info, stay=chosen(settings))`; `tray.open_dashboard(home, page)` / `open_chat`, an exception ending the command | "refused" / false | car-surface `notifier::activate` over car-control's Control (car-watcher `surface::CardButtons`, now public) with the toast delivered as Windows' and the lines logged; car-watcher `dashboard::open_dashboard` / `open_chat`, a raise -> exit 1 with nothing logged (`e3d099436`). The trait's `power_stop` takes the App and a log, the openers answer `Result` |
+| g `run` without `--quiet` | `setup_logging(console=True)`: every line on stderr too | the log file only | car-config `Logbook::with_console` (a sink per formatted line), car-watcher `App::for_command_line(start, codex_exe, console)` with a stderr sink (CR LF), `cliengine::run(..., console)` (`7dfea15f0`) |
+
+Rust tests: car-watcher cliengine's `pairing_of` over a script (4: paired at once; unmatched/closed/never looked, and an
+empty identity, with the engine where it was; moved and paired with the engine found now; discovery failing again);
+car-bin tests/outside_seams.rs (one in-process test: the real-engine guard, a private registry, the toast/launch/power
+guards, scratch homes; b, c, d, e, f: each assertion fails on the trait's default); car-config logbook's console mirror;
+car-platform tests/realworld_guard.rs.
+
+### Diffs (tests/rustdiff/diffs_coreport2.py, v0.6.26 on the bundled 3.14.10): 9 of 9 equal
+
+The reference hands its own lookups (refguard's documented way, never discovery mode): `pairing.processes_named` is
+the tag's own (`__car_refguard_original__`) with every row outside the case's scratch profile left out - as the stub's
+CAR_NO_REAL_ENGINE leaves this PC's Codex out of its list - `package_roots` none, `process_identity` and
+`resource_users` the tag's own, refused outside the profile; `startup.current_value`/`protocol_value` "not registered"
+(the stub's private registry is empty; the real HKCU is never read for the comparison). The "running app" is a copy of
+car-fake-codex started as `<profile>\WindowsApps\OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0\app\ChatGPT.exe`
+(ProgramW6432 the profile on both sides), ended with the case. Whole outputs, codes and logs are compared:
+PairingDiff (status and doctor, the app closed; the app's main running with no server of the engine: both say
+"running, but its Codex server could not be matched", exit 1, and the same last line), AppRunningNowDiff (no engine,
+the app closed and running), RestartManagerDiff (the lock file missing, free, held open), HistoryDiff (no database,
+codexsim's three, no history yet, a damaged history), EngineTrustedDiff (the product's codex-auto-resume.exe against
+install.ps1's probe: missing, a folder, the official location, unsigned, another publisher, a unicode path; no path: 2),
+ActivateDiff (power stop: armed, pressed again, another batch, nothing armed, damaged - code, log, toasts, the file;
+open pending/settings and chat with and without the Dashboard - code, log, what was started), RunConsoleDiff (run
+--once with and without --quiet: stderr's lines equal the log's / none). Not diffed: a paired ("matched") app and an
+app serving from another engine - the planted main cannot start a server child; `pairing_of`'s tests hold that flow,
+and car-codex's pairing is diffed by S3.3's diffs. An OpenAI-signed engine (exit 0) is not diffed: it would read the
+owner's real Codex engine.
+
+### Mutation checks (scratchpad `car-v0627-coreport2-mutate.py`, each alone in a target of its own on D:, restored)
+
+Through a diff (a debug car-core-stub of the mutant): the pairing never looked (an unmatched look answered whatever
+the app) - PairingDiff; `app_running_now` None - AppRunningNowDiff; the Restart Manager inverted - RestartManagerDiff;
+HistoryNotYet read as readable - HistoryDiff; the power stop announcing nothing - ActivateDiff power stop; the
+Dashboard opened on no page - ActivateDiff openers; `run` mirroring nothing - RunConsoleDiff. Through a Rust test:
+`pairing_of` never asking again - cliengine's tests; the engine's signature unread - outside_seams.rs; the launch
+guard dropped (the cmd.exe ran and left its file) - realworld_guard.rs. **10 of 10 caught**; neither guard recorded
+anything during the runs (no power action or window was reached).
+
+### Rust-core tests (h)
+
+CODEX_AR_CORE=rust, release builds of these sources, CODEX_AUTO_RESUME_CODEX_EXE at a missing path, CAR_NO_REAL_ENGINE,
+CAR_NO_POWER_ACTION, CAR_NO_REAL_POWER and CAR_NO_REAL_LAUNCH set (corefix's tests/test_rust_stub_machine first: 12 OK
+on the Python lane, the guard on):
+
+* test_cli (wait_quiet.sh): 48 tests, 12 F + 1 E, as coreport's 13. The PORT row
+  `test_a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast` now does the stop: both refused URIs
+  exit 1 with nothing written, the batch's URI exits 0 and writes `stop_at` (every assertion up to the toast passes); it
+  fails only where it patched `notify.show` (Python), which the Rust core cannot see - its toast is refused by
+  CAR_NO_REAL_TOAST and counted by no_real_toast. It is a PATCH row now. The rest as coreport's table.
+* test_doctor_engine_elsewhere (gui_lock.sh): 9 tests, 9 F + 2 E (coreport: 11). SetupsLastWordTests
+  `test_the_app_s_own_official_engine_ends_on_the_ok_line` passes, `test_an_unofficial_one_still_warns` fails: the
+  module plants engines that are not programs and stands in for the process list and `authenticode.signer` in Python,
+  so on the Rust core no engine is found and the app reads closed (the guard leaves this PC's app out) - the doctor
+  says "codex.exe : not found while the ChatGPT app is closed" and exits 0. The pass is for that reason, not a pairing;
+  both rows stay PATCH (the owner's amendment list). Not edited.
+
+### install.ps1's last word now
+
+Not run: a scratch install runs install.ps1 and the product's setup against the registry, which this seat's rules
+keep away from. What decides it changed: the last word is "[!] The health check reported a problem" exactly when
+`doctor` exits 1. Before this seat every Rust doctor that found an engine exited 1 ("could not be matched"); now it
+exits 1 only where the reference's does - PairingDiff holds the unmatched case equal (both "[!]") and the closed app
+equal (both OK), and SetupsLastWordTests' OK-line case passes on the Rust core. A real install with the app serving
+the engine found now ends on the OK line (the matched pairing is car-codex's `desktop_pair`, S3.3's diffs).
+
+### For coreharness
+
+* tests/rustdiff/shim.py `stub_environment`: add `environment.setdefault("CAR_NO_REAL_POWER", str(folder / "power.txt"))`
+  and `environment.setdefault("CAR_NO_REAL_LAUNCH", str(folder / "launches.txt"))` beside CAR_NO_REAL_TOAST (and, if
+  wanted, fail the test that reached either as no_real_toast does). Every run this seat started set both itself.
+* rediff_coreport's `-k coreport` now also selects diffs_coreport2's classes (the names contain it).
+
+### Seams left
+
+* `pairing_of` treats an `app_identity` error the reference would not catch (a Python class other than AdapterError,
+  OSError, KeyError, TypeError) as no identity: the reference's command ends in a traceback there.
+* `history`'s class for an OSError is car-codex's "OSError" where the reference names the subclass (none reachable from
+  LocalSource's reads, which turn OS errors into SourceError).
+* car-watcher's `Joined::served_elsewhere` (the watcher's own engine_moved) reads the backend's list only; the
+  reference falls back to the plug's `served_elsewhere` (v0.6.26 final S5). The command line's (this seat) does.
+
+### Gates
+
+At `9b8256b4e`'s sources (this section only after): rust: fmt --check, clippy --locked --all-targets -D warnings,
+deny --locked check: rc=0; test --locked --no-fail-fast: 89 binaries ok, car-platform tests/inherit.rs 2 FAIL only
+because the gate's environment set CAR_NO_REAL_LAUNCH (its two tests start real programs on purpose); rerun without the
+variable, as CI runs it: 2 of 2 ok. advanced/rust: fmt --check, clippy, test --locked --no-fail-fast, deny: rc=0.
+check_groundwork: OK. check_rebuild (CAR_REBUILD_DIR on D:): every standard program the same with and without the
+advanced tree, profile-path scan clean, rc=0. privacy_scan: clean on every added file.
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_coreport2.py --reference v0.6.26`: the reference files these seams stand in for,
+changed since the tag; diffs_coreport2 (9) through run.py on the bundled reference, with CAR_NO_REAL_POWER and
+CAR_NO_REAL_LAUNCH set. `rediff_coreport.py --reference v0.6.26` (its `-k coreport` takes both files): diffs_coreport's
+DoctorDiff failing-engine case first differed - its reference refused the process lookups, so "cannot tell" met the
+Rust core's truthful "closed" - and its reference now hands the profile-filtered list as this seat's does
+(`diffs_coreport.py`); then diffs_coreport 9 of 9, diffs_coreport2 9 of 9, its Rust-core part (test_cli `run --once`,
+test_notice_stay through gui_lock.sh) 19 OK.
+
+### Round 3: seat amend's "For coreharness" rows (2026-12-01)
+
+car-v0627-amend `f3e663f0e` merged first (`3765e6a9e`, --no-ff: the eight amended tag files, coreport's and coreport2's
+seams with them). Run on the Rust core in the STANDARD edition only (seat guardfix's safety note), every run with
+CAR_NO_REAL_ENGINE/POWER/LAUNCH=1 and CODEX_AUTO_RESUME_CODEX_EXE at a missing path; nothing that drives start-watcher,
+an install, the Dashboard, a chat window or credentials was run on the Rust core. Iteration on a debug car-harness
+(CODEX_AR_HARNESS_EXE), the stub runs on the release build of `ecfed5660`'s sources.
+
+| row | before | after | the forward (commit) | mutation |
+|---|---|---|---|---|
+| test_plug_points ChainTests x2 (`engine._owner`) | 2 E | OK | car-engine's `owner` public (unchanged), the proxy's `_owner` calls it (`843829b82`) | car-engine's owner answering None: caught |
+| test_plug_points_2 EarlyTests, ResendTests (`_early_at`, `_early_look`, `_sighted`, `_seen_queued_cleared_at`) | 2 F | 41 OK | car-engine's `early_window()` and `seen_queued_cleared_at()` (read-only), mirrored after every call (-inf as null); `_sighted` forwarded (`a867b0001`) | `_sighted` not forwarded; car-engine's early window wrong: caught |
+| test_power (`_usage_cache`, `_loaded_cache`) | 1 E | OK | car-engine's `set_usage_cache`, `loaded_cached`, `set_loaded_cache` (accessors); `_usage_cache` is the reading `(at, reading)`, a tuple assigned reaches car-engine; `_loaded_cache` synced before and refilled after every call (`ecfed5660`) | the loaded cache not refilled; car-engine's wake keeping it: caught. The tuple's setter not forwarded SURVIVES: the test assigns it and asserts only that a wake empties it |
+| test_compat_surfaces (`reported.BUNDLED`) | 2 F | 1 F (another patch) | shim.py `overlay_root`: where a test patched a bundled data file, the stub's installation is the repository (junctions and links) but for that file, the test's own (`529a52f6b`) | `_data_patched` seeing nothing: the reported-line test fails again; BundledDataTests too |
+
+Engine-proxy forwards and their checks: test_power, test_core_audit_minors, test_engine, test_postpone_and_tiers,
+test_usage_probe_broken 211 OK on the Rust core (the `_usage_cache` getter changed from True/None to the reading);
+test_plug_points ChainTests 5 OK; test_plug_points_2 41 OK; test_rust_proxy_harness BundledDataTests (the overlay holds
+the test's file, the rest the repository's, and taking it away leaves the repository's and the test's files - shutil.rmtree
+does not follow a junction, checked first in a scratch folder).
+
+**Left, each with why (none edited; the owner's amendment list, or after guardfix):**
+
+* test_plug_points `test_null_is_never_told` (Guarded.moved patched to see NULL told): car-engine's NULL Guarded never asks
+  the Python side, so a forward could only route the plugged engine's `moved` through the Python Guarded - and then a
+  Rust core that told NULL would pass unseen. Holding it needs car-policy to count the moves it told NULL (product
+  instrumentation): left.
+* test_compat_surfaces `test_doctor_and_compat_say_what_others_report_and_decide_nothing_by_it`: every reported line now
+  holds; it fails on the doctor's ChatGPT app line, which `windows.Backend.app_identity` (patched) decides on the Python
+  lane and this PC's own app on the Rust core - two doctor runs said "running, but its Codex server could not be
+  matched" and "not running" in one run, the same line in the next (where it then passes). PATCH, and
+  load- and PC-dependent on the Rust core. **For guardfix**: the Rust doctor reads this PC's real ChatGPT app process
+  (CAR_NO_REAL_ENGINE does not hide it from that look; nothing is started or signalled).
+* test_edition EditionFromTests 4: the test's Python Plug object for `install --edition-from` cannot reach car-core-stub,
+  which has no pipe to the test (a plug over a pipe, as the engine proxy's AskPlug, would be a new stub role); and
+  `install` registers autostart and more on the Rust core: after guardfix.
+* test_cli 11: the private hive's read-back into the test's FakeWinreg (Run key, AUMID, protocol handler) is designed -
+  RegLoadAppKey of the stub's hive under the machine folder, the product's keys copied into the patched `startup._winreg`
+  after each run and seeded from it before - but not built: these rows run install, uninstall and startup on the Rust core,
+  held until guardfix. notify / unregister_aumid mocks, App.watcher_running, logging handlers and
+  `compat_probes.source_checks` are Python patches of product internals with no Rust seam: the owner's.
+* test_downgrade 2: the stub's refused toast is recorded as the one word `toast` (car-platform pwsh.rs, beside guardfix's
+  area), so its kind and key cannot be handed to the test's patched `notifier.deliver`; recording them is a guard change
+  for guardfix. `homelock.INSTALL_LOCK` renamed by the test is a product read of the name: the owner's.
+* test_single_rules InstalledHomeTests: config.PROJECT_ROOT could go to the stub as CODEX_AR_PROJECT_ROOT, but the test reads
+  the argument the bridge's `Control` mock was called with - the home the Rust bridge chose, which no output of the
+  product says; a stub that printed it would be a report the product does not make. Left. test_start_with_codex
+  SurfaceTests: the same, and it drives start-watcher: after guardfix.
+* GUI, not run (no forward to add): test_add_remove (the hive read-back above, over install/uninstall: after guardfix),
+  test_desktop_shortcut (`pwsh.run`'s exit code patched: the Rust shortcut's PowerShell is car-platform's own call),
+  test_bridge_set_aside_sweep (`controlcli.sweep_soon` patched: a Python internal).
+
+**For the integration** (seat guardfix changes shim.py's `stub_environment` and car-adv-bin's example; neither touched
+here): shim.py functions this round touched - `run_stub` (an overlay installation where a test patched bundled data) -
+and added - `BUNDLED_DATA`, `_data_patched`, `_junction`, `_place`, `overlay_root`. engineproxy.py: `_open`'s mirrored
+fields, `_sync` (`loaded_cache`), `_mirror`, `_usage_cache`, `_owner`, `_sighted`. proxy.rs: `sync`, `state`, `call`
+(`owner`, `sighted`, `set_usage_cache`). car-engine: `owner` public; `early_window`, `seen_queued_cleared_at`,
+`set_usage_cache`, `loaded_cached`, `set_loaded_cache` added (accessors only).
+
+Re-run: `rediff_coreharness.py --reference v0.6.26` now runs the standard edition with every guard, adds
+test_plug_points_2 and test_power to the files that must pass, and allows only LEFT's ids to fail in test_plug_points and
+test_compat_surfaces.
+
+**Runs, mutations, gates (round 3).** Python lane: test_rust_proxy_harness (15), test_rust_stub_machine, test_rust_lanes
+OK; test_tag_amendments 1 F - BranchTests on the eight tag files gate2twin's housekeeping left for the integration (seat
+amend reports the same; none is this seat's). `rediff_coreharness.py --reference v0.6.26` (release builds of `529a52f6b`'s
+Rust sources, standard edition): Python lane OK; test_plug_points 120 tests, only `test_null_is_never_told`;
+test_compat_surfaces 40 OK (the app line held this time); the must-pass files 239 tests, 1 F - test_checkup's budget
+under load (row c). Mutations, each reverted: car-engine's owner None; `_sighted` not forwarded; the early window wrong;
+the loaded cache not refilled; the wake keeping the loaded cache; `_data_patched` seeing nothing - **6 of 7 caught**; the
+usage tuple's setter not forwarded SURVIVES (the test asserts only the wake's clearing). Gates: rust and advanced/rust
+fmt, clippy -D warnings, test, deny rc=0; check_groundwork OK; check_rebuild (D:) rc=0: every standard program the same with and without the advanced tree, the advanced workspace built twice the same, profile-path scan none. privacy_scan clean on every
+added file.
+
+## Seat guardfix: REVIEW-gate2's FIX and NOTE findings, and the parity gaps review10 and coreport2 named (branch `car-v0627-guardfix`, from coreport2 `88c10ed11`, 2026-12-01)
+
+### Step 0
+
+`83d5fead6` merges car-v0627-coreharness `59b881b2f` (--no-ff; the only conflict was this file, both sections kept) and
+`028845945` merges car-v0627-review10 `e3b12c0ee` (its two reproductions, review10_launch_guard.rs and
+review10_marker_check.rs, both failing by design at the merge).
+
+### 1. FIX 1: CAR_NO_REAL_LAUNCH covers every start of a program of ours (`b0dfb5032`)
+
+Before: car-platform's launch guard sat in `start_inheriting_nothing` and `handover::hand_over` only; review10's stub run
+of `bridge start-watcher` over a planted host started it. After, in car-platform `spawn.rs` (D3: the one place):
+
+| starter | guarded | callers | why |
+|---|---|---|---|
+| `start_detached` | yes (after the real-engine guard): nothing started, `start\t<command line>` recorded, an `OSError` "refused: CAR_NO_REAL_LAUNCH is set, ..." answered | car-control `SystemHost::launch` / `launch_without` (`start-watcher`, the Dashboard's Start, setup's watcher start), car-bin `open_dashboard` (after setup) and `link_main` (the link handler's core), car-watcher's launcher `start_child` / `relaunch`, car-adv MW's helper, cliengine's `run` handed to the host (item 6) | every start that outlives its caller is a program of ours; no process can be answered in its place, so the start is refused as an OSError and each caller takes its own OSError path (`start-watcher` answers `start_failed`) |
+| `launch` (new) | yes, as above | car-surface `SystemLaunch` (a card's link through explorer.exe) | a program a person sees |
+| `start_inheriting_nothing` | yes (coreport2's: answers pid 0) | the Dashboard's and the chat's openers | unchanged |
+| `handover::hand_over` | yes (coreport2's) | the Dashboard's hand-over | unchanged |
+| `start`, `start_guarded`, `Starter::run` | **no** | Codex's engine and app server, PowerShell (the toast has CAR_NO_REAL_TOAST), car-bin's MCP launcher relay and setup's installer, car-legacy, the install test's double, car-adv's hook launcher relay, courier start, gh runner (FIX 3 guards it), autocheck and update-check helpers | the helpers the core waits for or reads; the tag test test_no_console_windows (W-i) pins `SystemStarter.start(` in the MCP and hook relays, and test_hook_launcher runs the hook launcher on the Rust lane with CAR_NO_REAL_LAUNCH=1 |
+
+review10_launch_guard.rs: its third half asks `launch` where it asked `start` (start stays unguarded, above), and a new
+last half holds that a helper's `start` still runs and records nothing; it passes. End to end as review10 did it (debug
+car-core-stub, car-fake-codex planted as `<home>\app\bin\CodexAutoResume.exe`, every stub guard set): `bridge
+start-watcher` answers `{"ok": false, "error": "could not start the watcher: refused: ...", "error_code":
+"start_failed"}`, fake.log.jsonl is not written, launches.txt holds `start\t...CodexAutoResume.exe --home ... run`.
+tests/rustdiff/shim.py's comment says what the guard covers. Tests that start built programs on purpose keep doing so:
+car-platform's own (inherit.rs, detached.rs: run without the variable, as the gates do), test_rust_instfix (drops
+`CAR_*`), test_rust_install (the double starts its watchers from Python; setup's Dashboard after install is now refused
+on the Rust lane, which no test reads), test_rust_updown (the host is not supervised there).
+
+### 2. FIX 2: realworld_guard.rs's marker can be left (`5193bb4b3`)
+
+The marker command is plain words (`cmd.exe /c type nul > <marker>`) and the file is looked for before any other
+assertion, so a dropped guard fails "the program ran under the guard" first, in both halves. review10_marker_check.rs now
+holds realworld_guard.rs's construction (plain words leave the file unguarded; the quoted form is kept as the
+counter-example) and passes.
+
+### 3. FIX 3: the advanced lane's stub reaches nothing live (`7b6636c13`)
+
+Both ways, layered: car-platform realworld gains **CAR_NO_REAL_SECRETS** (`credman::Windows` read/write/delete refused
+before even the prefix's look, `secret\t<op>\t<target>` recorded, never the secret) and **CAR_NO_REAL_NETWORK**
+(`winhttp::send` reaches nothing but 127.0.0.1; car-adv `report::github::ProcessRunner` - the report's gh and Codex's own
+sign-in/sign-out - starts nothing; recorded by scheme and host, or program file name and first word). The advanced
+`car-core-stub` example sets both itself where unset ("1") before anything runs, and installs its cards' world before
+car-adv's plug installs the product's: the product's world with `start`, `run`, `account_read`, `account_switch`,
+`restart_run`, `accounts_add`, `accounts_read_one`, `accounts_put_in`, `measuring` taken from `World::bare()`. The shim
+names `secrets.txt` / `network.txt` beside the toasts'; both proxies' servers and every lane worker get "1"
+(rust_lanes.ENVIRONMENT). End to end on the debug example (`bridge serve`: advanced-courier, -api, -accounts, -account,
+-courier-test, -remote-pair-state on a scratch home): ten Credential Manager reads, all refused and recorded; nothing
+written, no network, no launch. Never run against the real Credential Manager: the Rust tests ask only a target outside
+the prefix and a plain-HTTP address beyond 127.0.0.1, so a broken guard still touches nothing.
+
+### 4. NOTE 3: a recorded refusal fails the test that reached it (`120c20921`)
+
+shim `_refused_toasts` hands every fresh line of power.txt, launches.txt, secrets.txt and network.txt to
+tests/no_real_toast.py's `_hits` (claimed by the running test, which fails; unclaimed ends the worker with 1), once each,
+and says the refused line on stderr (no_real_toast is a tag file, so its failure text, which names the toast, is not
+edited). Honest tests do not fail for it: only the stub's runs record (proxies and workers have "1"), and a record means
+the Rust core would have reached this PC where the Python test stood in with a patch the stub cannot see - the same
+reason the toast route fails a test. No tests/ file names the secret-reading advanced commands (review10's grep), so the
+advanced lane does not turn red from secrets.txt.
+
+### 5. NOTE 4: CAR_INTENDED_COLLECT needs --authoring, never on CI (`076272bed`)
+
+tests/rustdiff/run.py ends with 2 before importing or building anything where the variable is set without
+`--authoring`, and on CI (GITHUB_ACTIONS or CI) whatever is given; with `--authoring` a run whose collect file gained a
+line ends with 1. intended.py is fixa's (not in this branch); the guard keys on the variable alone, so it holds once fixa
+is merged. run.py's last line conflicts textually with fixa's (`return authored(0 if result.wasSuccessful() else 1,
+before)` against fixa's `... and holds else 1`): keep both, `return authored(0 if result.wasSuccessful() and holds else 1,
+before)`.
+
+### 6. NOTE 1: `run` without --once draws the icon (`7e11ed395`)
+
+v0.6.26 `runtime/loop.py` `icon = None if once else self._start_tray(stop)`: the CLI's own process drew the tray (where
+`show_tray`), and GUIDE documents `run` as "Run the watcher in the foreground". In Rust only the C# host draws it (the
+`surfaces` event of car-watcher's Events; the console core has no consumer, so it waited 5 s and ran without). Now
+car-bin `SystemOutside::run_watcher` hands such a run (not --once, show_tray on, no --poll, no --codex-exe of its own,
+the home's `app\bin\CodexAutoResume.exe` there; car-watcher `cliengine::hands_to_host`) to `cliengine::run_through_host`:
+the host started as setup starts it (`host_argv`, CODEX_HOME = the command's Codex home) through `start_detached`
+(launch-guarded), each line it logs mirrored on stderr unless --quiet (CR LF, as the in-process mirror), Ctrl+C/Break or
+the console closing signalling its stop event (car-platform `console::interrupts_stop`, v0.6.26's KeyboardInterrupt),
+its exit code the run's. Where it cannot be started, the run goes on in-process without the icon (v0.6.26: "A tray that
+cannot start costs the icon only"). E2E (debug stub, car-fake-codex as host): exit 2 relayed, host args `--home <home>
+run`, CODEX_HOME given; under CAR_NO_REAL_LAUNCH refused, recorded, and the in-process watcher runs.
+What still differs: the host's launcher writes launcher.log lines the Python CLI did not; a run with `--poll` or
+`--codex-exe` stays in-process without the icon (the host's start carries neither).
+
+### 7. coreport2's seams left (`02f965529` and below)
+
+* `Joined::served_elsewhere`: falls back to the plug's list where core's pairing saw none (`served_or_plugs`), as
+  cliengine and v0.6.26 final S5. Fixed.
+* `history`'s OSError class: unreachable - LocalSource turns every OS error into SourceError/skip (car-codex
+  source.rs :403/:503), and `LocalSource::new`'s `Error::Os` (paths.rs :129) would need car-codex's `Error::Os` to carry
+  the kind. Not changed.
+* `pairing_of`/`app_identity` raising a class v0.6.26 does not catch (car-codex transport.rs :564 lets out what Python's
+  `except (AdapterError, OSError, KeyError, TypeError)` lets out: Sqlite, Python("ValueError"), Source...) reads as no
+  identity; v0.6.26's status/doctor end in a traceback (cli.py catches CliError/ConfigError/StoreError/StartupError only).
+  And `activate`'s openers end with exit 1 and nothing on stderr where the tag's uncaught OSError prints a traceback.
+  Both would mean printing a Python traceback naming .py files that no longer exist: **for the owner** below.
+
+### Tests and mutations
+
+Rust: car-platform realworld_guard, review10_launch_guard, review10_marker_check, secrets_network_guard; car-adv
+network_guard; car-watcher run_host_guard, cliengine `only_a_run_that_draws_the_icon_goes_to_the_host`,
+`the_hosts_log_is_mirrored_line_by_line`, maker `served_tests`. Python lane: test_rust_stub_machine (NOTE 3),
+test_rust_proxy_harness (guard tables, the advanced example's source, and - where the release example is built - its
+refused secret reads), test_rust_lanes, test_rustdiff_run_authoring: OK.
+Mutations, each alone and restored (scratchpad `car-v0627-guardfix-rmut.py`, `car-v0627-guardfix-pymut.py`): detached
+start unguarded; `launch` unguarded; `start` guarded too (the helper half); start_inheriting_nothing unguarded (fails on
+the marker); a bare "1" not refusing (marker); credman read / write / delete unguarded; winhttp unguarded; gh runner
+unguarded; served_elsewhere without the plug's fallback; `run` to the host ignoring show_tray; the host started outside
+the guarded detached start; the mirror without rollover; the example without its secrets guard; its world installed
+after the plug; its restart hand live; the shim without secrets.txt; the lanes without the network guard; NOTE 3's route
+taking toasts only; a refusal counted twice; run.py without its refusal; CI allowed; an authoring run passing -
+**24 of 24 caught**.
+
+### Gates
+
+At `7e11ed395`'s sources (`afcedcb6f` only reworded two comments): rust: fmt --check, clippy --locked --all-targets
+-D warnings, deny --locked check: rc=0; test --locked --no-fail-fast: car-platform without CAR_NO_REAL_LAUNCH rc=0; the
+rest of the workspace with CAR_NO_REAL_POWER=1 CAR_NO_REAL_LAUNCH=1: every binary ok but two that start their test
+programs on purpose through `start_detached` and are now refused by the guard - car-control tests/launch_detached.rs
+(2) and car-watcher api `a_refused_start_says_what_pythons_oserror_says` - both rc=0 rerun without the variable (rust.yml's
+cargo test sets none of the CAR_NO_REAL_* variables). advanced/rust: fmt, clippy, test (with both guards set), deny:
+rc=0. check_groundwork: OK (after `afcedcb6f`). check_rebuild (CAR_REBUILD_DIR=/d/car-target/car-v0627-guardfix/rebuild; two earlier runs in D:/car-target folders of no seat were emptied mid-build, as seat instfix found): rc=0, every standard program the same with and without the advanced tree, the advanced built twice the same, profile-path scan none. Release builds (run.py --build) of both
+workspaces; Rust core, rust_lanes.py --files test_rust_stub_machine test_rust_proxy_harness: standard 29 OK, advanced
+29 OK, nothing skipped (the built-stub tests ran). rediff_coreport2 --reference v0.6.26: diffs_coreport2 9 of 9 OK.
+rediff_coreharness --reference v0.6.26: Python lane OK, test_plug_points only the amendment list; test_checkup BoundTests
+169 of 200 under load (checkup's 10-second budget, coreharness row c), then 18 OK alone with test_neutral_plug_4.
+rediff_guardfix: OK. privacy_scan: clean on every added file. Not run here: test_host_row_menu (GUI, coreharness's,
+untouched by this seat).
+
+### Re-run command
+
+`python -X utf8 tests/rustdiff/rediff_guardfix.py --reference v0.6.26`: the reference files this seat stands for,
+changed since the tag; the cargo tests above (car-platform's without CAR_NO_REAL_LAUNCH, the rest with the guards
+naming scratch files) and the four Python-lane modules.
+
+### For the integration
+
+* Integration 16 takes this branch (coreharness and review10 already in) beside seat amend; r2 restructures car-platform
+  and will meet `spawn.rs` (`launch`, `launch_guard` in `start_detached`), `realworld.rs` (two variables, two functions),
+  `credman.rs` (`Windows::guarded`), `winhttp.rs` (the guard after `target`) and `console.rs` (`interrupts_stop`).
+* fixa's run.py: see item 5 for the one conflicting line.
+* `cargo test` with CAR_NO_REAL_LAUNCH set: car-platform's inherit.rs and detached.rs, car-control's launch_detached.rs and
+  car-watcher api's `a_refused_start_says_what_pythons_oserror_says` start their programs on purpose and fail under it;
+  run them without it (CI sets none).
+* The advanced example must be rebuilt (release) for the lanes: rust.yml's rust-build job builds it.
+
+### For the owner
+
+Two proposed intended entries (the port cannot print the tag's traceback, whose frames name .py files):
+* `status`/`doctor` where `app_identity` raises a class `_app_paired` does not catch: v0.6.26 ends in a Python traceback
+  (exit 1); Rust reads it as no identity and prints the rest ("not running / not paired" or the unmatched line).
+* `activate`'s Dashboard/chat openers raising: v0.6.26 prints a traceback (exit 1); Rust exits 1 with nothing on stderr.
+
+### 8. The process guard (after seat coreharness round 3; `5e406cb33`)
+
+On the Rust core the doctor read this PC's real ChatGPT app: `kernel::processes_named` lists a process named as asked
+whose facts it cannot open with no path or family, so the real-engine filter (by path or family) let it through, and
+`process_identity` read any pid. car-platform realworld **CAR_NO_REAL_PROCESSES**: where set, `processes_named`,
+`running_images`, `process_identity` and `process_image` answer from the stand-in list the variable names (one process
+a line, `pid\tparent\tname\tpath\tcreated\tfamily`), empty where it names no file; without it the real lookups are
+unchanged. shim `stub_environment` names the machine folder's `processes.txt` (nothing writes it: nothing runs) unless
+the test named its own. Not covered: `host_table` (this process's own ancestors) and the Restart Manager's
+`resource_users` (holders of the test's own scratch files). Tests: car-platform tests/process_standin.rs (svchost.exe,
+this test's own program and this process's identity are not found; only the stand-in rows come back),
+test_rust_stub_machine `test_the_process_lookups_answer_from_a_stand_in_list_nothing_writes`. Mutations: processes_named
+reading the real list (caught: real rows with no path appear), process_identity reading the real process (caught) - 2 of
+2. Rust core (release stub), test_compat_surfaces twice: the same 6 failures both times, the PATCH rows coreport2 names
+(the fixture's engine bytes cannot run); test_rust_stub_machine OK. car-platform clippy -D warnings, fmt, check_groundwork:
+OK.
+
+### 9. The long-lived bridge's set-aside sweep (seat amend's finding; `898847c62`)
+
+v0.6.26 `controlcli.main`: `serve` starts `sweep_soon(control)` first - `setaside.sweep(control.paths)` on a daemon thread
+after each of `SWEEP_AFTER = (3, 10, 30, 120, 600)` seconds, stopping once a look leaves no `.old-<stamp>` candidate (or on
+any exception); the one-shot form starts none. It is the only sweep after an in-app update over a stopped watcher. Rust
+before: car-bin roles.rs left it "to the watcher (P6)". Now car-watcher `setaside::sweep_soon(paths, machine, wait)`
+(the watcher's own `sweep`, every gate: journal, install lock, owned home, confined, links, a running program's folder)
+with `SWEEP_AFTER`, started by `roles::bridge` for `serve` with `ThisMachine` and real sleeps; one-shot commands start
+none. Under the Rust lane, `running_images` answers from the stand-in list (item 8). Tests: car-watcher setaside
+`the_bridges_sweep_takes_what_an_update_left_and_looks_again_while_a_gate_is_closed` (a closed gate: all five waits,
+nothing removed; open: one wait, removed); car-bin tests/bridge_set_aside.rs (in process, every guard set: `status` leaves
+the copy, `serve` removes it after its first wait) - it failed before. Mutations: serve without the sweep, the sweep
+never stopping - 2 of 2 caught. diffs_watcher_pieces SweepDiff (v0.6.26, bundled): OK. test_bridge_set_aside_sweep
+UNEDITED on the Rust core (standard lane, release stub, through gui_lock.sh, every CAR_NO_REAL_* guard): 11 of 12 pass;
+`test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not` fails only because it patches the Python
+`controlcli.sweep_soon` and `serve`, which the stub cannot see (PATCH, as corefix's table has it; the behaviour it holds is
+car-bin's bridge_set_aside.rs). car-watcher and car-bin clippy -D warnings, fmt: OK.
+
+### Follow-up (2026-12-02): seat amend's "Repaired." for `test_an_unofficial_one_still_warns`
+
+Seat amend saw SetupsLastWordTests `test_an_unofficial_one_still_warns` fail on the Rust core: setup's last word
+"Repaired." where v0.6.26 warns "[!] The health check reported a problem". **Not a port gap; a PATCH row.** Why:
+
+* The last word is install.ps1's closing block with `Invoke-Setup` stubbed to answer the doctor's exit code
+  (`last_words`): it warns exactly when `doctor` exits 1.
+* The module's scenario - the app serving an engine of its own package that OpenAI did not sign, beside the build found
+  in bin - is made entirely of Python stand-ins (test_engine_moved TwoBuildsCase: `pairing.inventory`,
+  `transport.inventory`, `pairing.process_identity` patched; test_signed_engine: `authenticode.signer` patched; the
+  engines `MZ-...` bytes answered by a patched `subprocess.run`). car-core-stub sees none of it: no app process, and an
+  engine that is not a program. So the Rust doctor reads "codex.exe : not found while the ChatGPT app is closed (not a
+  problem ...)" and exits 0 - which is what v0.6.26 itself says for that machine without the patches (no app running
+  -> `app_running_now()` False -> CLOSED_ENGINE). The OK-line test passes on the Rust core for the same reason.
+* On real processes the Rust core warns as v0.6.26 does. diffs_coreport2 PairingDiff now has the module's scenario
+  built from real processes: a copy of cmd.exe at `<profile>\WindowsApps\OpenAI.Codex_1.0.0.0_x64__2p2nqsd0c76g0\app\
+  ChatGPT.exe` (the Store main's place) starting `app\resources\codex.exe` (car-fake-codex: unsigned, outside the
+  official folder) as its child - `test_the_app_serving_an_unsigned_engine_of_its_package`: both sides "running, but its
+  Codex server could not be matched", exit 1, the problem as the last line (what install.ps1 warns of). And its
+  opposite, `test_the_app_serving_the_engine_found` (the main's child is the engine found): both paired ("main pid N,
+  codex app-server pid M"), exit 0. The engine is named in both (refguard keeps CODEX_AUTO_RESUME_CODEX_EXE set on every
+  reference run, which v0.6.26 counts as a named engine), so the `official_engine` filter of `_served_elsewhere` is not
+  reached here; `pairing_of`'s tests and car-codex's official_engine diffs hold it.
+* The first runs of the matched case found two faults of this seat's own reference stand-ins, not of Rust: the
+  reference's `pairing.resource_users` was still refguard's refusal (desktop_pair's `_database_holders` failed closed),
+  and the stand-in took one path where the tag's takes `(path, *more)`. Both fixed in diffs_coreport2.py.
+* The process list both sides read: the planted processes' facts, read once by the tag's own lookup and written in
+  seat guardfix's CAR_NO_REAL_PROCESSES format to `<profile>\processes.txt`; the reference reads that file, and the stub
+  is handed it as CAR_NO_REAL_PROCESSES (a no-op on this branch, its list after guardfix's merge: the same facts).
+  CAR_NO_REAL_SECRETS / CAR_NO_REAL_NETWORK are set too.
+
+No Rust change, so no Rust test that fails before. Diffs: diffs_coreport2 11 of 11 equal. Mutations (each alone, the
+diff run on the mutant's debug stub): the doctor not failing on an unmatched app (cli.rs) - caught by
+`test_the_app_serving_an_unsigned_engine_of_its_package`; car-codex `desktop_pair` never pairing its one server
+(`servers.len() != 2`) - caught by `test_the_app_serving_the_engine_found`. **2 of 2**; the guards recorded nothing.
+
+Rust core, test_doctor_engine_elsewhere through gui_lock.sh (every guard set): 9 tests, 9 F + 2 E, as before: only SetupsLastWordTests
+`test_the_app_s_own_official_engine_ends_on_the_ok_line` passes, every other row (`test_an_unofficial_one_still_warns`
+among them) reads "codex.exe : not found while the ChatGPT app is closed" because its stand-ins are Python patches -
+PATCH rows for the owner's amendment list. The module is not edited.
+
+Correction to "Mutation checks" above: the gate run's own car-platform tests (powerdown's unit tests asking `act` for
+sleep/hibernate/shut_down/nonsense, inherit.rs's two starts) ran with this seat's guard variables set and were refused
+and recorded in the guard files, as designed - nothing reached Windows; the diff and mutation runs recorded nothing.
+
+## Seat relsmoke: release verification and smoke for the Rust archives (branch `car-v0627-devmerge`, 2026-12-02)
+
+Seat devmerge's "Open" 1, 3 and 5 (ALPHA-RELEASE-PLAN section 4: 1, 4, 5). Nothing was pushed, tagged or published.
+
+### In the repository (commits on car-v0627-devmerge)
+
+* `build/smoke_archive.py` tells a Rust-shaped archive by what it holds (the core `payload/app/bin/codex-auto-resume.exe`
+  and `setup-handover.json`, no `payload/app/src/auto_resume.py`) and hands it to **`build/rust_smoke_archive.py`**; a
+  Python archive runs exactly as before. So the one command a verification runs, `python build/smoke_archive.py <zip>
+  <version>` in the tag's tree, smokes either kind.
+* `rust_smoke_archive.py` keeps v0.6.26's checks' meaning, the Rust way, in a workspace under %TEMP% (profile, APPDATA,
+  LOCALAPPDATA without engines, CODEX_HOME, TEMP, the Desktop and the home inside it; every CODEX_AUTO_RESUME_* and CAR_*
+  of the caller dropped; CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/TOAST/IPC set, CAR_NO_REAL_REGISTRY a
+  workspace folder, CODEX_AUTO_RESUME_CODEX_EXE a missing file; a child with any other environment is refused; every
+  child CREATE_NO_WINDOW; only its own processes are ever stopped). It checks: the shape; the manifest's and the
+  handover marker's version; Install.cmd, Uninstall.cmd, README.txt at the root; every program of ours present (the
+  measuring helper in the advanced archive alone), its PE subsystem (core, MCP launcher, car-legacy python.exe console;
+  window, host, setup, link, pythonw.exe, helper windowless) and **its version resource with this version and the
+  publisher**; the README's links (only to what the archive carries, or to the repository at a branch or at this tag,
+  whose path the tree has) and the CHANGELOG (this release's entry alone); the core's `-h`, `status`, `pending`,
+  `compat --live --json` (bundled data accepted, nothing VERIFIED: v0.6.26's check) and `doctor` in a scratch home (the
+  payload copied as an install puts it, `runtime.json` as setup's install_launcher writes it, quiet settings: no icon,
+  card or toast); `bridge status` (this version and edition, watcher not running); the MCP launcher's handshake
+  (initialize + tools/list through the core, ends with its input); the link program running `status` windowless; the
+  watcher host starting the scratch home's watcher (`--home H run`, seen running through the bridge), no visible window
+  of its own and no console window on the screen while it runs, and ending 0 on `codex-auto-resume.exe stop`; and no
+  answer that says "not ported" / "not wired". Then smoke_archive's tripwire (Run value, notification identity, link
+  handler, Start Menu entry, Desktop shortcut) plus the two Apps entries, read before and after.
+* It runs no `install`, `uninstall`, `setup` or `activate`: in a Rust archive they write the real HKEY_CURRENT_USER
+  through car-platform, a Rust program cannot be remapped from outside (smoke_archive remapped inside the archive's own
+  interpreter), and no product entry point calls corefix's CAR_NO_REAL_REGISTRY hive (only the stub does). Those writers
+  stay test_rust_install's (stand-in registry) and the live acceptance's.
+* `build/rust_edition_audit.py` (f): the advanced archive's core and car_core.dll must not be the standard bytes (an
+  advanced archive without car-adv); test_rust_release has the planted case.
+* `tests/test_rust_smoke_archive.py`: the shape rule (both files agree), the hand-over both ways, the environment and
+  its refusals, each check's rule on planted inputs, a planted archive refused with the tripwire's verdict and nothing
+  left behind, and that the run never names a registration-writing command.
+* Workflows, `build/release_notes.py`, `build/rust_release.py`: the stale "a private repository builds the pre-releases"
+  comments say the public repository (DECISIONS 12-01); the guards stay (test_private_release). On int15b test.yml
+  already has no such comment, so the real merge can drop that hunk.
+
+### Outside the repository (car-release's tooling; each old copy kept as `<name>.pre-relsmoke` beside it)
+
+* `verify_release.sh`: step 2b tells the shape of both ZIPs (rust / python / neither; mixed or neither is refused and
+  the audit and smoke skipped); step 7 runs `build/edition_audit.py` for a Python archive as before and
+  `build/rust_edition_audit.py --dist DIR --version V --rebuild --setups` (the release run's own command) for a Rust one;
+  step 8 runs the tag's `build/smoke_archive.py` (which hands a Rust archive over) and refuses a Rust archive when the
+  tag has no `build/rust_smoke_archive.py`; `--local REV` checks a locally built candidate (the 8 files in --out; no
+  GitHub steps; the worktree is REV) and ends LOCAL CHECKS PASSED/FAILED, never VERIFIED. The embedded-Python cache is
+  copied from every cache (the old loop stopped at the main worktree's, which holds only 3.13's).
+* `plans/proof/three_views.sh`: the module list is `git grep` over the checked commit's own `tests/test_*.py`, not the
+  dev worktree's files; an unknown commit or an empty list is refused (exit 2).
+
+### What the smoke finds on this branch's own build (int15 `a2843371a` + dev)
+
+Both editions built as rust.yml's package job builds them (`cargo build --release --locked` in both workspaces,
+make_gui.ps1 both editions, `rust_release.py --setup` with py -3.14), once at `--version 0.6.27-alpha` and once at the
+tree's own 0.6.26 (the window and the host stamp plugin.json's version, so only a tree-version build can match its
+resources before the bump). The smoke of the standard tree-version archive, under gui_lock.sh: every check passes - the
+shape, the marker, the root files, every program present with the right subsystem, the README and CHANGELOG links,
+help, status, pending, doctor, the bridge's status, the MCP handshake, the link program, the host started (watcher
+seen running), stopped with 0 and no window or console - and the tripwire is unchanged, but for two findings that
+are the product's, not the harness's, and that the alpha needs settled (and one note):
+
+1. **Six Rust programs carry no version resource** (codex-auto-resume.exe, -setup.exe, -link.exe, car_core.dll,
+   car-legacy's python.exe and pythonw.exe; and the advanced measure.exe): Explorer, SmartScreen and Smart App Control
+   show them with no version, product or publisher - what car-bin's build.rs says it gave the MCP launcher a resource
+   to avoid. Only the window, the host and the MCP launcher have one. The fix is the launcher's build.rs resource
+   (`resource()`, a pure function of plugin.json) linked into every [[bin]] of car-bin, car-host's cdylib, car-legacy
+   and car-adv-bin - a product change for a Rust seat, not this one.
+2. **The core's engine discovery and live compatibility are not wired on int15** (`status`: "codex engine :
+   unavailable (engine_discovery_not_ported)", `doctor`: "codex.exe : FAIL (engine_discovery_not_ported)", `compat
+   --live --json`: "error: compatio.live_view is not wired into this host", exit 1): car-bin seam.rs's default
+   `backend()` and car-control's `compat_live_view`. coreport2 (`car-v0627-coreport2`, for Integration 16) replaces
+   `backend` with the real one; whether it also wires `compat_live_view` must be checked on the integrated tip. The
+   smoke fails while any answer says "not ported" / "not wired".
+3. (A note, not a finding.) The README the archive carries links to `blob/main/...` for the guide and other pages (absolute in the repository's
+   README already, so make_release.absolute_links leaves them); the smoke accepts a branch and checks only that a
+   tag link names this release's tag.
+
+The advanced tree-version archive gives the same result (the measuring helper present, the bridge says "advanced").
+Through verify_release.sh `--local <sha> --no-audit --smoke`: steps 2-6 pass, step 8 hands both ZIPs to this tree's
+harness and fails on exactly findings 1 and 2; the tripwire stays unchanged in both runs.
+
+### Checks run (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE set; through wait_quiet / gui_lock)
+
+* test_compat_surfaces test_private_release test_reexports test_release_size test_repo_hygiene test_tooling_round2
+  test_build_tooling_audit test_listing_scan test_privacy_claims test_split_runs test_release_rust_payload
+  test_rust_smoke_archive test_smoke_archive: Ran 296, OK (2 skipped). test_private_release test_workflow_privilege
+  test_release_rust_payload test_split_runs test_listing_scan test_repo_hygiene after the wording commit: Ran 163, OK.
+  test_rust_release (with the new (f) case): Ran 38, OK.
+* Mutations, one at a time, each failing test_rust_smoke_archive: the shape without the marker, CAR_NO_REAL_ENGINE
+  unset, an existing codex.exe accepted, the publisher not read, a link at another tag accepted, a console window not
+  seen, "not wired" not seen, Run.program not refusing a bad environment, smoke_archive without the hand-over, a
+  CHANGELOG with other entries accepted (10/10). The (f) case fails without its rule and without the DLL in it
+  (its first form built its expectation from ADVANCED_CORES and stayed green with the rule emptied: fixed).
+* verify_release.sh on the published v0.6.26 (read only, a new download folder, without --smoke - the smoke runs the
+  archives' own code and is the main session's): VERIFIED, the edition audit's (a)-(h) found nothing; the shape step
+  says python for both. Planted candidates through `--local`: mixed shapes, an archive of neither shape, a wrong
+  .sha256, a missing file and a tree without rust_smoke_archive.py are each refused (LOCAL CHECKS FAILED, exit 1); the
+  good tree-version candidate passes steps 2-6 (LOCAL CHECKS PASSED without audit and smoke), and with step 7 -
+  `rust_edition_audit.py --rebuild --setups` in a worktree of `3b6e4f448`, the standard workspace compiled again from
+  `git archive` without advanced/ - (a)-(h) found nothing: the rebuilt standard archive and Setup exe are the same
+  bytes as the candidate's (LOCAL CHECKS PASSED, about 70 minutes on this loaded PC).
+* three_views' module list (a self-test cutting the script before its views): the dev worktree's HEAD gives the same
+  78 modules as before; this branch's commit asked from the dev worktree gives its own tree's 80
+  (test_private_release and test_vocab_export were missing the old way); an unknown commit and a commit with no
+  doc-reading module are refused with exit 2.
+* No Rust file changed: the cargo gates were not run again.
+
+### For the alpha (ALPHA-RELEASE-PLAN G.1, car-release step 8)
+
+* Before the tag, on the candidate built from the dev commit (`rust_release.py --edition standard|advanced --version
+  0.6.27-alpha --setup --output <scratch>/cand` after the two cargo builds and make_gui, as rust.yml's package job):
+  `bash ~/.claude/skills/car-release/scripts/verify_release.sh v0.6.27-alpha --out <scratch>/cand --local <dev sha>
+  --smoke` (detached; the Rust audit's rebuild compiles the standard workspace in %TEMP%).
+* After publishing: `verify_release.sh v0.6.27-alpha --out <scratchpad>/verify-v0.6.27-alpha --smoke` (detached), as
+  car-release step 8 always ran; the tag's own build/smoke_archive.py hands both ZIPs to its rust_smoke_archive.py.
+* This branch's commits that the real merge needs: the smoke pair and its test, the (f) rule, and the wording commit
+  (drop its test.yml hunk if the tip's test.yml no longer has that comment). Findings 1 and 2 must be fixed on the Rust
+  tip (or the owner decides the alpha ships with them and the step-8 smoke is read with them) before step 8 can say
+  VERIFIED.
+
+## Integration 16: gate check 2's seats and the alpha's named fixes (branch `car-v0627-int16`, from Integration 15 part 2 `38c5aae7d`, 2026-12-02)
+
+One commit per step, nothing pushed, dev and main untouched. Every run kept CODEX_AUTO_RESUME_CODEX_EXE at a missing path
+with CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/IPC/REGISTRY/TOAST set (car-platform's and the twins' own
+cargo tests without LAUNCH, as CI); corefix's guard checked first (test_rust_stub_machine 14 OK). A PC reboot at 12:56
+killed one rebuild; the uncommitted step (version resources) was finished and every run it cut was run again.
+
+| Commit | Step | What |
+|---|---|---|
+| `298ac7bea` | 1: car-v0627-amend `74834fd42` | coreport, coreport2, coreharness (rows a-d, round 3), review10, guardfix, amend rounds 1-5 (below) |
+| `7a4986d8d`, `a0e4b0fd3`, `8fcf39a5c`, `0cd0812ea`, `d061a8c15` | 2: relsmoke (car-v0627-devmerge 025160561, 3b6e4f448, 6148682e1, bcee49264, 2c28d8b82) | the Rust archive's smoke and its test, the edition audit's (f), the relsmoke section, the public-repository wording (test.yml's hunk dropped: no such comment here) |
+| `8eb98aea9` | 3a | `cancel` tells the edition's plug (twin_cancel_told_off.rs: told once before, twice after) |
+| `025b97558` | 3b | SystemHost::edition_name = car-policy `edition::name` over its root's src (tests/edition_name.rs) |
+| `179c0cc2c` | 3c | a version resource in every Rust program (version_resource.rs; test_rust_version_resources 11 FAIL before) |
+| `7a5ffd98a` | 3e | the engine proxy's constructor where install() has not run (EnginePoolDiff 3 + diffs_engine_panics 6 OK) |
+| `89b4cddda` | 3f | refguard DISCOVERY_SUBJECTS + diffs_coreport.py, diffs_coreport2.py |
+| `8d7e2a331`, `998dea1ef` | 3g | test_no_console_windows' amended make_gui line; tag_amendments: 63ba75119 (hook launcher; 5e2d0a08f did not touch it), 5e2d0a08f + 8d7e2a331 (no_console_windows), both digests |
+| `3f0be1fde`, `531a7a08a` | merge fixes | guardfix's sweep_soon over portfixc's Result-answering sweep (an Err ends it, as `except Exception: return`); the sweep thread deep |
+| `8503a2b61`, `531a7a08a`, `580d07fb3`, `545c2bacf`, `9b43b37b5` | CI reds | see "CI reds at 38c5aae7d" |
+| `9c204c425`, `657a55b16` | end-check red | test_engine_shape's amended source read goes through srcscan (test_srcscan NoOneFileScanTests), its entry and digest |
+| `6c48d557b` | end-check red | rust_release_budget.json: standard binaries 9.3 MiB by the file's rule (measured 9.262) |
+| `3f8b4d643`, `f35572bbb`, `c3228d613`, `a99d4cd59` | gate fixes | mcp_launcher_image reads the core's own resource; rustfmt; standard-workspace comments name no advanced crate |
+| `e79dc1913` | end-check red | the Rust archive smoke checks the link under the launch guard and with it alone lifted |
+| `371fbe27b` | re-diff | rediff_int16.py |
+
+### Step 1: what the merge needed
+
+* car-platform spawn.rs: spawnfix2's listed start stays the helpers' start (amend's side still had `start`/`start_guarded`
+  over std's Command); guardfix's guarded `launch` is kept, over `start_listed`; its launch guard in start_detached and
+  coreport2's in start_inheriting_nothing as merged; review10_launch_guard's helper half asks `start_listed`.
+* credman.rs: proxy5b4's Calls/Through kept; CAR_NO_REAL_SECRETS sits in `Windows`' read/write/delete before the prefix's
+  look (Through, a harness's advapi32 stand-in, unguarded). car-surface SystemLaunch starts through `launch`.
+* **P12's workers were written twice**: proxy5h2's (workers.rs: one stdin reader, engineworkers.py's Worker threads) and
+  coreharness row a's (a tagged pipe, `_worker_ask`). proxy5h2's is kept - the advanced ledger's test_advanced_parallel
+  stands on it - and coreharness's join becomes engineworkers.finish (no worker thread outlives the call:
+  test_launch_pool's "no worker outlives the tick"). coreharness's duplicate errand_guard, open_store and managed syncs are
+  dropped (proxy5h's, proxy5h2's, proxy5a3's kept); its policy_values, loaded_cache, view let-go, owner, sighted, usage
+  cache and early window are kept; `_managed_fields` reads every Managed field, a missing one at its default
+  (test_rust_proxy_harness ManagedTests).
+* car-adv tests/network_guard.rs: the job seam takes car-platform's Child (spawnfix2).
+* GROUNDWORK: every section of both kept (gate2ci's first-sitting "Left" list, superseded by its finished section, not
+  repeated); tag_amendments.json: both sides' decisions.
+* Checks after the merge: release builds both workspaces + advserve + car-harness + both stubs; rediff_guardfix OK (after
+  the two fixes above); rediff_coreharness: Python lane and Rust core OK (test_launch_pool among PASSING);
+  rediff_amend --after-guardfix: Python lane 698 but the ENV row, twins OK, Rust core only LEFT (then: the two port-gap
+  rows and the ENV row); rediff_coreport2 11 OK.
+
+### Step 3: the named fixes
+
+* **a** v0.6.26 `cmd_cancel` calls `_told_off` right after `cancel_thread`, inside the `with`, before the records are
+  read; car-bin now does the same (store and legacy store).
+* **b** SystemHost answered a constant "standard": setup's `addremove_register(home, edition_name, ...)` (the advanced
+  exe's Apps entry under the standard key), status's plugin copy and WatcherHost read it. edfix's `edition_running` was
+  already right after the merge (cli.rs uninstall's note). test_cli's [advanced] uninstall row still fails on the Rust core
+  only because it patches `edition.name` in Python (a PATCH row now; twins: edfix's cli.rs unit tests
+  `the_edition_running_is_the_advanced_packages_presence_beside_src`, `the_note_is_the_running_editions_word...`, and
+  car-control tests/edition_name.rs).
+* **c** version_resource.rs (gate2twin's writer, moved): the manifest's version, product, publisher and copyright, the
+  program's own description, VFT_DLL for the DLL; included by car-bin (core, setup, MCP launcher, link), car-host (DLL,
+  `exports` only: a dependency's rustc-link-arg-cdylib reaches the cdylib linking it - car-adv-host failed CVT1100 with
+  two), car-legacy (python, pythonw), car-adv-host (DLL), car-adv-bin (core, setup, hook, measure). serde_json (locked)
+  a build-dependency of four crates.
+* **d** on the merged tip `compat --live` and status/doctor go through coreport's SystemHost::compat_live_view and
+  SystemOutside::backend; the trait defaults that answer "not wired"/"engine_discovery_not_ported" remain only for
+  harness hosts. The smoke below is the end-to-end proof.
+* **e** see the commit: the reference's own OptionsMixin.__init__ ran on the proxy where install() had not run.
+* **f**, **g** as the table says; test_tag_amendments Ran 20 OK.
+
+### CI reds at 38c5aae7d (test.yml 46789333219, rust.yml 46789359203)
+
+test.yml (7 Python lanes) - each fixed, its test unchanged and failing before:
+* test_rustdiff_script_command NoMoreSystemExecutable: proxy5e2's note in advproxy/ledger.py quoted the test's call as
+  `[sys.executable, "-c", ...]` - said in words now (`8503a2b61`).
+* test_advanced_rust_placement (advanced lanes): proxy5h's `capabilities::replaced` test seam on no item -> PLACED on
+  ENGINE beside `capabilities` (its edge from engine::anchor is then inside one item) (`545c2bacf`).
+* test_rust_deep_threads: spawnfix2's `Child::wait_with_output` stderr reader (bytes) named in ORDINARY; guardfix's
+  set-aside sweep made deep (`try_spawn_deep`); the stale smtp.rs entry (no timer thread since 07a7f5a55) removed
+  (`531a7a08a`).
+* test_rustdiff_engineproxy_seams RecordProblemSeamTests x3: the helper sets the fields `_sync` reads now (`managed`,
+  `open_store`, `policy_values`, `_loaded_cache`) - not the `_session` bug, which is step 3e.
+* test_tag_amendments BranchTests and test_no_console_windows WindowStartTests: step 3g (Ran 20 OK; the GUI module
+  through gui_lock.sh in the full checks).
+* pictures (test_screenshots, test_install_motion, test_motion_fidelity): expected.
+
+rust.yml's rust-core lanes (16/16, 118 distinct tests, all before the merge): `failures.sh 46789359203` lists 38 files.
+Most are seat amend's/coreharness's/coreport's/guardfix's rows (test_plug_points 20, test_cli 12, test_doctor_engine_
+elsewhere 8, test_compat_surfaces 8, test_plug_points_2 6, test_edition 4, test_start_with_codex 3, test_control 3, ...):
+rediff_amend --after-guardfix on the merged tree leaves only its LEFT. A sample of the rest run here on the Rust core
+(rust_lanes.py, all guards; window modules through gui_lock.sh one at a time):
+* fixed by the merge: test_plug_points_2, test_power, test_postpone_and_tiers, test_schema_v4, test_plug_records,
+  test_engine_shape, test_json_writers, test_launcher_provenance, test_rustdiff_engineproxy_seams (after its fix) - both
+  lanes OK; test_host_row_menu 31 OK, test_bridge_set_aside_sweep 12 OK, test_notice_stay 18 OK, test_host_shell 10 OK
+  (its CI reds were the runner's TimeoutExpired on the host's start: 2 lanes; not reproduced here).
+* fixed here: test_notice_card 48 ERROR -> 120 OK (appproxy's `_notifier` named the reference class: `9b43b37b5`).
+* LEFT (both lanes, PATCH rows of the harness, for the next harness/amendment seat):
+  - test_managed ManagedEngineTests `test_with_no_key_the_engine_adopts_exactly_what_it_did` (`engine._more_quiet`, a
+    car-engine field the proxy does not mirror, as coreharness mirrored `_early_at`); ManagedWatcherTests x2
+    (`control_policy.managed_policy` patched in Python while car-watcher's refresh asks its own: the held keys are not
+    seen, so the pause/observe-only is not written).
+  - test_app_server_surfaces CommandLineTests x2 (`App.backend` and the pairing's look patched in Python; the stub's
+    status/doctor read the app closed).
+  - test_watcher_health LoopTests `test_warn_goes_on_and_a_stop_asked_for_is_a_clean_end` (1 tick where 2: the test's
+    patched `runtime.health.ownprocess` and stop sequence; 2/16 on CI too).
+  - test_rustdiff_soak SelfCheckTests (CI 2/16; the five-minute self-check, not run here).
+  - test_cli's two rows that were port gaps and are PATCH rows now (the plug told on cancel; the [advanced] uninstall
+    note), with their Rust twins (twin_cancel_told_off.rs; edfix's unit tests + tests/edition_name.rs): amending them
+    as W-d (decision `rust twins`) is the main session's word - not done here.
+
+
+### Full checks (scratchpad `car-v0627-int16/full.sh` and `full2.sh`; logs `car-v0627-int16-full*.log`)
+
+Two reboots (12:56, 20:17) cut runs; each was run again from its step. Gates and checks on the final tree's sources:
+
+```
+release builds (both, rustflags), advserve, car-harness, both stubs, proofreg     rc=0
+## rust            fmt --check, clippy --locked --all-targets -D warnings, deny: rc=0; test --locked --no-fail-fast as CI
+                   runs it (no CAR_NO_REAL_* but ENGINE/POWER): rc=0. With every lane guard set three tests fail by design
+                   (toast_guard, registry_override, credman's prefix test hold their variable unset at the start).
+## advanced/rust   fmt, clippy, deny, test: rc=0
+check_groundwork rc=0; check_rebuild rc=0; check_rebuild CAR_REBUILD_ADVANCED_ELSEWHERE=1 rc=0
+rediff_corefix     python lane OK; rust core 2 FAIL -> 9c204c425 (test_srcscan) and 6c48d557b (BudgetTests)
+rediff_edfix, rediff_reprofix, rediff_portfixc, rediff_ui_tests (469 + 267)          rc=0
+rediff_spawnfix    rc=0 as CI runs it; with every lane guard it fails by design (detached.rs and the spawn diffs start
+                   and list their own test programs, which CAR_NO_REAL_LAUNCH/PROCESSES refuse)
+rediff_guardfix, rediff_coreharness, rediff_coreport2   rc=0; rediff_amend --after-guardfix rc=0, only LEFT failing:
+                   test_cli DiscoveryTests (ENV), the cancel-told row and the [advanced] uninstall row (PATCH rows now)
+rediff_int16       OK
+ledger.py --run    GREEN 218 of 218 files run (46 window modules are rediff_page's)
+the 15 frozen modules (test_parts --worker, CODEX_AR_CORE=rust)   456 ids, 0 differ, pass 456
+standard lane      test_rust_release test_rust_install test_rust_edition_left test_tag_amendments
+                   test_rust_stub_machine test_rustdiff_advproxy_lane test_release_rust_payload test_rust_version_resources
+                   test_rust_launcher_twins test_rust_smoke_archive test_rustdiff_refguard test_rust_deep_threads
+                   test_rustdiff_script_command test_rustdiff_engineproxy_seams test_rust_proxy_harness   Ran 185 OK
+advanced lane      test_rust_release test_rust_install test_rust_edition_left OK; test_advanced_rust_placement OK
+guards (gui_lock)  test_host_shell, test_host_contract, test_guiscan, test_surface_ledger, test_no_console_windows,
+                   test_hook_launcher, test_advanced_page_standard (advanced): all OK
+make_gui both; rust_release.py --edition standard|advanced --setup (tree version 0.6.26, the resources' version) rc=0
+rust_edition_audit.py --dist <cand> --version 0.6.26 --setups     rc=0: (a)-(h) but (e) found nothing
+smoke (gui_lock)   advanced: every check ok but the link (the smoke's own guard against guardfix's) -> e79dc1913;
+                   every program carries 0.6.26.0 / 0.6.26 / the product / the publisher; no answer "not ported/wired";
+                   the tripwire unchanged. Rerun after e79dc1913: both archives PASS every check (28
+                   each), registrations unchanged, nothing left behind
+run.py --build --reference v0.6.26 --reference-python bundled -v   RUNPY_RESULT
+```
+
+
+### Left, and for the alpha
+
+* Pictures (test_screenshots, test_install_motion, test_motion_fidelity, test_advanced_shots): expected reds.
+* The Rust-core rows named under "CI reds" LEFT (test_managed x3, test_app_server_surfaces x2, test_watcher_health x1,
+  test_rustdiff_soak SelfCheckTests, test_cli's two PATCH rows): for a harness seat or the amendment list.
+* Not run here: the whole rust-core lanes (CI's), test_doctor_engine_elsewhere and the other GUI tag files on the Rust core
+  beyond the sample, the soak.
+* **For the alpha (ALPHA-RELEASE-PLAN step B):** `<RUST_TIP>` can be this branch's tip once its wip/rust-v0627 CI (rust.yml
+  and test.yml) is green but pictures and the rust-core lanes show only the LEFT rows above. Relsmoke's two blockers are
+  closed (version resources: 179c0cc2c; discovery/compat wired: the smoke's "not ported/wired" check passes on both
+  archives built here). The devmerge fixes B.3 names (grep.exe.stackdump, rust.yml on dev) are still only on
+  car-v0627-devmerge: take them into the Rust tip or the alpha branch. Version bump (C) next: the programs stamp
+  plugin.json's version, so the 0.6.27-alpha archives' resources follow the bump with no other change.
+* Re-run: `python -X utf8 tests/rustdiff/rediff_int16.py --reference v0.6.26` (plus test_notice_card on the Rust core and
+  test_no_console_windows through gui_lock.sh); the merged seats' own: rediff_amend --after-guardfix, rediff_guardfix,
+  rediff_coreharness, rediff_coreport2.
+* Never merged into dev or main; nothing pushed.

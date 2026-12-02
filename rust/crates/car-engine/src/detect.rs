@@ -227,7 +227,7 @@ impl Engine {
 
     // --------------------------------------------------------------- collect
     /// `_owner(thread_id, turn_id)`: which of our records put its continuation into this turn, if any.
-    fn owner(&mut self, thread_id: &str, turn_id: &str) -> Py<Option<String>> {
+    pub fn owner(&mut self, thread_id: &str, turn_id: &str) -> Py<Option<String>> {
         let candidates: Vec<Row> = self
             .claimed(thread_id)?
             .into_iter()

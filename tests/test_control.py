@@ -552,8 +552,15 @@ class BridgeTests(ControlTestCase):
         self.assertEqual(payload["error"], "argument must be JSON")
 
     def test_internal_failure_leaks_neither_traceback_nor_path(self):
-        with patch.object(control.Control, "get_status", side_effect=RuntimeError(str(self.home))):
-            code, payload = self.run_bridge("status")
+        # Amended for the Rust core (tests/tag_amendments.json): the failure inside is a stored record the store refuses,
+        # its bad value this home's path, where Control.get_status was replaced to raise with the path.
+        import sqlite3
+        from contextlib import closing
+        self.register()
+        with closing(sqlite3.connect(str(self.paths.state_dir / "state.sqlite"))) as db:
+            db.execute("UPDATE interruptions SET thread_id = ?", (str(self.home),))
+            db.commit()
+        code, payload = self.run_bridge("status")
         self.assertEqual(code, 1)
         self.assertNotIn(str(self.home), payload["error"])
         self.assertNotIn("Traceback", payload["error"])
@@ -665,6 +672,10 @@ class BridgeTests(ControlTestCase):
         return [json.loads(line) for line in out.getvalue().splitlines()]
 
     def test_a_dashboard_part_that_fails_costs_only_that_part(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): Store.history is patched, which the Rust core's store never sees; the Rust twin is
+        # rust/crates/car-control/tests/twin_control_dashboard.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("Store.history is patched, which the Rust core's store never sees; twin: rust/crates/car-control/tests/twin_control_dashboard.rs")
         # Not a ControlError: a store failure used to escape the per-part handler and
         # take the whole Overview down with it, status included.
         with patch.object(Store, "history", side_effect=StoreError(str(self.home))):
@@ -1062,6 +1073,10 @@ class StartWatcherTests(ControlTestCase):
         return code, json.loads(stream.getvalue())
 
     def test_the_bridge_exposes_it(self):
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the test patches subprocess.Popen for the launch the Rust core makes itself, which the launch guard refuses;
+        # the Rust twin is rust/crates/car-control/tests/rust_watcher.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-control/tests/rust_watcher.rs")
         (self.home / "watcher-launcher.py").write_text("# launcher" + chr(10), encoding="utf-8")
         with patch("subprocess.Popen"):
             code, payload = self.run_bridge("start-watcher")
@@ -1412,9 +1427,30 @@ class StopWatcherTests(ControlTestCase):
     def test_the_bridge_answers_with_ok_and_the_same_result(self):
         # The window and the command line have to mean the same thing by a stop, because
         # the instruction that sends people here does not say which one to use.
-        with patch.object(control.Control, "watcher_running", return_value=True):
-            direct = self.control.stop_watcher()
+        # Amended for the Rust core (tests/tag_amendments.json): a watcher that keeps holding its single-instance mutex
+        # is a thread of this test holding that mutex and the stop event, as a watcher does, which the bridge's own
+        # probe and stop see from its own process, where Control.watcher_running was replaced to say True and the stop
+        # event stood in for.
+        import threading
+        from codex_auto_resume.windows import StopEvent
+        held, release = threading.Event(), threading.Event()
+
+        def hold():
+            with Mutex(str(self.paths.state_dir), timeout=0.0), StopEvent(str(self.paths.state_dir)):
+                held.set()
+                release.wait(60)
+        self.running.stop()
+        holder = threading.Thread(target=hold)
+        holder.start()
+        try:
+            self.assertTrue(held.wait(10))
+            with patch.object(watcher, "StopEvent", StopEvent):
+                direct = self.control.stop_watcher()
             code, payload = self.run_bridge("stop-watcher")
+        finally:
+            release.set()
+            holder.join(10)
+            self.running.start()
         self.assertEqual(code, 0)
         self.assertIs(payload["ok"], True)
         self.assertEqual(payload["result"], direct)
