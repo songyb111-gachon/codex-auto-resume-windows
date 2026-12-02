@@ -293,6 +293,7 @@ class Engine(metaclass=_ReferenceNames):
         set_(self, "_usage_held", None)
         set_(self, "_loaded_cache", {})
         set_(self, "_early_at", None)
+        set_(self, "_more_quiet", ())
         set_(self, "_early_look", None)
         set_(self, "_seen_queued_cleared_at", float("-inf"))
         self.store, self.source, self.backend = store, source, backend
@@ -422,6 +423,9 @@ class Engine(metaclass=_ReferenceNames):
             cached = self.__dict__["_loaded_cache"]
             cached.clear()
             cached.update({thread: (pair[0], pair[1]) for thread, pair in state["loaded_cache"].items()})
+        if isinstance(state.get("more_quiet"), list):
+            # seat core5: the administrator's quiet windows, a tuple as apply_policy holds them (test_managed)
+            object.__setattr__(self, "_more_quiet", tuple(state["more_quiet"]))
         for name in ("early_at", "early_look"):
             if name in state:
                 object.__setattr__(self, "_" + name, state[name])
