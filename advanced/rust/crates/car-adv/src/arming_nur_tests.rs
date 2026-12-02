@@ -89,8 +89,8 @@ fn checked(
 /// before TRIPPING), which was harmless in v0.6.26 because every version change turned a not-kept-on capability off;
 /// with `Reacknowledge::Checked` it reaches the engine-change branch and stays ARMED although the automatic check of the
 /// new version FAILED (or the new version's data says FAIL, or it failed here, or it is incompatible).
+// Seat nufix: NUR-1 is fixed (`standing_beta` looks at the full warnings of the new version); this runs by default.
 #[test]
-#[ignore = "NUR-1: fails today; run with --include-ignored"]
 fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_trips_it() {
     let definition = definition();
     let measurement = rests_on_beta(&definition, false, false)[0];

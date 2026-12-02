@@ -355,6 +355,24 @@ pub fn standing_beta(
                 };
             }
             if !kept {
+                // v0.6.27 beta.2 (seat nufix, REVIEW-nu NUR-1; DECISIONS.md "REVIEW-nu's findings"): a warning the person
+                // confirmed was confirmed for the version they acknowledged, never for this one. Where the new version
+                // trips what it rests on (a FAIL here, incompatible data, a failed measurement or local or automatic
+                // check), it turns off exactly as it would with nothing confirmed; only v0.6.26's own answer (`Off`)
+                // keeps turning it off as the tag does.
+                if reack != Reacknowledge::Off {
+                    let found = warnings_for(definition, view, measured, false, checked);
+                    if let Some((_, reason)) =
+                        TRIPPING.iter().find(|(warning, _)| found.contains(warning))
+                    {
+                        return Standing {
+                            state: ArmingState::Off,
+                            change: Some(*reason),
+                            held: None,
+                            notice: None,
+                        };
+                    }
+                }
                 match reack {
                     Reacknowledge::Off => {
                         return Standing {
@@ -372,7 +390,7 @@ pub fn standing_beta(
                             notice: None,
                         };
                     }
-                    // Nothing tripping held above (a notice there has already turned it off): on, with the notice.
+                    // Nothing tripping holds on the new version: on, with the notice.
                     Reacknowledge::Checked => {}
                 }
             }
