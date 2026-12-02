@@ -25,7 +25,9 @@ use crate::eligibility::{self, ThreadRow};
 use crate::errors::{Error, Result};
 use crate::labels::label;
 use crate::paths::{DB_KINDS, Kind, child, name_of, newest_generation, parent_of, safe_path};
-use crate::payload::{detect, judge, later_turn, marker_row, queue_has_marker, unknown_reset};
+use crate::payload::{
+    self, detect, judge, later_turn, marker_row, queue_has_marker, unknown_reset,
+};
 use crate::rollout::{self, SPAN};
 use crate::sql::{self, Cell, Param, Row};
 use crate::values::{
@@ -1333,6 +1335,21 @@ impl LocalSource {
     /// `reset_hint(thread_id, turn_id)`: when the usage limit a turn failed on says it resets, from the file its turn
     /// was written to.
     pub fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
+        self.hint(thread_id, turn_id, false)
+    }
+
+    /// v0.6.27 beta (seat nu-a, NU6): `failure_snapshot(thread_id, turn_id)`: the rate-limit snapshot Codex wrote
+    /// before a failed turn whose error tag this version does not know, as the reset hint reads one
+    /// (`rollout::failure_scan`, `payload::choose_reset`) - what may corroborate it as a usage limit
+    /// (`failures::snapshot_spent`, `snapshot_high`). The unknown hint for anything else: a turn not failed, one
+    /// classified (a usage limit's own hint is `reset_hint`), a file not readable.
+    pub fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Result<Map> {
+        self.hint(thread_id, turn_id, true)
+    }
+
+    /// The reset hint of a usage limit (`unknown_tag` false, v0.6.26's `reset_hint`) or of an unknown failure
+    /// (`unknown_tag` true, NU6), read the same way from the file its turn was written to.
+    fn hint(&self, thread_id: &str, turn_id: &str, unknown_tag: bool) -> Result<Map> {
         if !is_uuid(thread_id) || !is_uuid(turn_id) {
             return Ok(unknown_reset());
         }
@@ -1358,7 +1375,11 @@ impl LocalSource {
             Some(row) => {
                 let mut dict = row.dict();
                 dict.insert(Str::from("thread_id"), Value::from(thread_id));
-                detect(&Value::Object(dict))?
+                if unknown_tag {
+                    payload::needing(&Value::Object(dict), &[failures::UNKNOWN])?
+                } else {
+                    detect(&Value::Object(dict))?
+                }
             }
             None => None,
         };
@@ -1378,16 +1399,23 @@ impl LocalSource {
                 .map(|(_, file)| file.clone()),
             None => None,
         };
-        let usage = eligible.as_ref().is_some_and(|found| {
-            pyval::is(
-                found.get("category").unwrap_or(&Value::Null),
-                failures::USAGE_LIMIT,
-            )
-        });
+        let wanted = if unknown_tag {
+            failures::UNKNOWN
+        } else {
+            failures::USAGE_LIMIT
+        };
+        let usage = eligible
+            .as_ref()
+            .is_some_and(|found| pyval::is(found.get("category").unwrap_or(&Value::Null), wanted));
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(unknown_reset());
         };
-        Ok(rollout::reset_scan(
+        let scan = if unknown_tag {
+            rollout::failure_scan
+        } else {
+            rollout::reset_scan
+        };
+        Ok(scan(
             &held,
             &row.value("rollout_end_byte_offset"),
             turn_id,

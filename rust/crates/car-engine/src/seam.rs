@@ -174,6 +174,12 @@ pub trait Source: car_scheduler::Source {
     ) -> Py<Vec<Map>>;
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
+    /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
+    /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
+    /// stand-ins) answers the unknown hint, so nothing is ever corroborated there and its traces stay v0.6.26's.
+    fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
+        Ok(car_codex::payload::unknown_reset())
+    }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
     fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
     fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
@@ -384,6 +390,9 @@ impl Source for Codex {
     }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
+    }
+    fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
     }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         codex(LocalSource::turn_markers(

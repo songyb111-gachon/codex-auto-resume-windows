@@ -12666,5 +12666,117 @@
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
+ },
+ {
+  "id": "NU6-snapshot-spent",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_engine_nu6",
+  "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
+  "cases": {
+   "nu6_snapshot_spent: what is registered and sent": {
+    "reference": {
+     "records": [],
+     "usage_reads": 0,
+     "sends": 0,
+     "logged": [
+      "not_taken_up"
+     ]
+    },
+    "rust": {
+     "records": [
+      [
+       "corroborated:codex:primary",
+       "turn_completed",
+       "usage_limit",
+       "completed"
+      ]
+     ],
+     "usage_reads": 1,
+     "sends": 1,
+     "logged": [
+      "usageLimitExceeded_detected",
+      "reset_expected",
+      "blocking_limit_uncertain",
+      "not_taken_up",
+      "continuation_submitted"
+     ]
+    }
+   }
+  },
+  "summary": "A failed turn whose Codex error tag this version does not know, with Codex's rate-limit snapshot before it at 100 % and its reset after the failure, is recovered as a usage limit after the reset; v0.6.26 passed it over and never recovered it."
+ },
+ {
+  "id": "NU6-reading-spent",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_engine_nu6",
+  "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
+  "cases": {
+   "nu6_snapshot_high_reading_spent: what is registered and sent": {
+    "reference": {
+     "records": [],
+     "usage_reads": 0,
+     "sends": 0,
+     "logged": [
+      "not_taken_up"
+     ]
+    },
+    "rust": {
+     "records": [
+      [
+       "corroborated:300m",
+       "turn_completed",
+       "usage_limit",
+       "completed"
+      ]
+     ],
+     "usage_reads": 2,
+     "sends": 1,
+     "logged": [
+      "usageLimitExceeded_detected",
+      "reset_expected",
+      "blocking_limit_uncertain",
+      "not_taken_up",
+      "continuation_submitted"
+     ]
+    }
+   }
+  },
+  "summary": "Such a turn whose snapshot shows the codex window at 90 % or more is recovered as a usage limit after the reset when a live usage reading right after it shows a window spent; v0.6.26 passed it over."
+ },
+ {
+  "id": "NU6-reading-not-spent",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_engine_nu6",
+  "test": "UnknownTagCorroborationDiff.test_an_unknown_tag_is_a_usage_limit_only_where_the_usage_shows_a_window_spent",
+  "cases": {
+   "nu6_snapshot_high_reading_not_spent: what is registered and sent": {
+    "reference": {
+     "records": [],
+     "usage_reads": 0,
+     "sends": 0,
+     "logged": [
+      "not_taken_up"
+     ]
+    },
+    "rust": {
+     "records": [],
+     "usage_reads": 1,
+     "sends": 0,
+     "logged": [
+      "not_taken_up"
+     ]
+    }
+   }
+  },
+  "summary": "Such a turn whose snapshot shows the codex window at 90 % or more costs one usage reading when the live reading shows no window spent, and is then passed over as in v0.6.26."
  }
 ]

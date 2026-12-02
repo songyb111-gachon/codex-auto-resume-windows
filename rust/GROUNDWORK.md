@@ -16337,3 +16337,210 @@ the tag, the diff family, the edition_load test). One group alone: `CODEX_AR_COV
 **Gates (2026-12-02, at the last commit but this one):** both workspaces `cargo fmt --check`, `clippy --locked --all-targets -D
 warnings`, `test --locked --no-fail-fast`, `deny --locked check`: rc=0; check_groundwork OK; check_rebuild rc=0 (same digests, no
 profile path). `run.py --reference v0.6.26 --reference-python bundled -k CovCasesEngineDiff`: Ran 7, OK.
+
+
+## Seat nu2: the per-engine local evidence store (branch `car-v0627-nu2`, from `car-v0627-gf2` `d3ac16ffb`, 2026-12-02)
+
+A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the owner's answers
+of 2026-12-02 (DECISIONS.md "The product's goal", "The seven narrowed capabilities" Q-A..Q-E, "The no-upkeep plan's
+questions"). Wired into NO capability: a store, the owner's rules as pure functions, a read API and the statement's
+`local` field. Re-diff: `python -X utf8 tests/rustdiff/rediff_nu2.py --reference v0.6.26`.
+
+### What is built
+
+* **`advanced/rust/crates/car-adv/src/engine/localproof.rs` (new; tests in `engine/localproof_tests.rs`)**:
+  `config/advanced/localproof.json`, format `car-local-proof/1`: `records[]` = per (route, engine) `verified`,
+  `contradicted`, `unknown`, `streak` (verified in a row since the last contradiction or unknown), `last`, `last_at`;
+  `pending[]` = attempts in flight, each `key` (sha-256("local-proof:" + the caller's token)[:32]), `route`, `engine`,
+  `at`. Content-free: no conversation id, no words, no path (a test plants a token and scans the file). Written whole by
+  car-machine's writer (`write_json_atomic`) after goaltry's folder checks; read at most 128 KiB.
+* **The closed route list `ROUTES`** (capability, the measurement that narrows it, its gate): `reset_credit.auto_spend`
+  (MR, Evidence k=1 - Q-C: the person's own first verified spend), `keep_going.full_count` (MK, Evidence k=K=3 -
+  NO-UPKEEP question 1's K, Q-A), and SelfChecked (wide at once on an unsettled engine; the records are shown, never
+  decide): `parallel_dispatch.workers` (MQ, Q-E: Workers at once, not the ramp), `prompt_queue.after_turn` (MT),
+  `subagent_parent.follow_up` (MS), `usage_analytics.per_day` (MTOK), `account_switch.button` (MALR),
+  `goal_continuation.goal_channel` (M2b, Q-B "and M2b"). A test holds: every route's capability is in
+  `registry::definitions()` and none in `waiting()` (never a hidden capability), its measurement is in its
+  `narrowed_by` (M2b: the beta's Goal try), and every registry part is a route.
+* **The C1 helper `standing(measurement, engine, table) -> Standing`** {Pass, FailHere, FailElsewhere, Unsettled}: the
+  table as `arming.verdict` reads it (`Standing::tag_verdict` is the tag's answer, a test holds it for every input), with
+  Q-B naming a FAIL made on another engine; a FAIL where the engine cannot be told is FailHere; the automatic check is
+  NOT read (the tag's narrowing never reads it - reading it would narrow usage_analytics where v0.6.26 does not).
+* **`decide(route, standing, engine, record, readable) -> Decision {wide, because}`** (pure): Pass -> wide `measured`
+  (the file not consulted); FailHere -> narrow `failed_here` (never overridden); FailElsewhere/Unsettled -> SelfChecked
+  wide `self_checked`; Evidence: no engine -> narrow `no_engine`; not readable -> narrow `unreadable`; the record of
+  THIS route on THIS engine with `streak >= k` -> wide `verified_here`, else narrow `not_yet`.
+* **`LocalProof`** (the one writer, the watcher's): read once per process; the attempts an earlier process left end
+  UNKNOWN at that first read (closing their routes) and the change is written at once; an attempt older than 24 h ends
+  UNKNOWN; `record_outcome(route, engine, outcome, now)` for what awaited nothing (a reading, a look);
+  `begin(token, route, engine, now)` BEFORE acting on an awaited attempt (false = take the narrow route: refused file,
+  a failed write, 32 in flight, the token in flight already, an engine that is no version line) and
+  `settle(token, outcome, now)`; `decide`, `record`, `proofs`, `in_flight`, `readable`. A file there but unreadable,
+  damaged or over the size is REFUSED (never overwritten, nothing held, every evidence route narrow until restart; only
+  a missing file is empty - GFR-3n); one failed write makes it unwritable until restart (the memory may be ahead of the
+  file). Caps: at most 8 engines (the one moved longest ago dropped WHOLE - which can only close routes); attempts are
+  never dropped by a cap (a 33rd `begin` is refused, GFR-3). `peek(file)` is the read-only view for readers that never
+  write (the Dashboard).
+* **The statement field**: `seam::Edges::local_proofs()` (default None: every world but the product's - nothing is read,
+  no statement changes; the examples' and tests' Edges are untouched); `SystemEdges` peeks at the real file.
+  `Arming::statement` inserts `local` after `check` only when `localproof::shows` (a route of the capability AND a
+  record of it on the engine in force, or an unreadable file) - the table is read only then. `local` =
+  `{"engine", "readable", "routes": [{"route", "measurement", "standing", "wide", "because", "needed", "verified",
+  "contradicted", "unknown", "streak", "last", "last_at"}]}`. No words or locales yet, no listing/Diagnostics row, no
+  C# page change, no wire golden change (no golden home has the file).
+
+### Tests and mutations
+
+`cargo test --locked -p car-adv --lib localproof`: 14 tests (routes, standing, decide over every input, K/close/reopen,
+round trip with no token, an earlier process's attempt closes the route, 24 h life, the in-flight cap, the engines'
+cap, 16 damaged forms refused and never overwritten, a failed write, engine text, the statement field, the real file
+in a scratch home). `cargo test --locked -p car-adv --test localproof_statement`: 4 tests over car-adv's real runtime
+and arming (every shipped capability's statement equal with no evidence, an empty file, another engine's record and no
+engine; `local` only on keep_going with the record, the rest of the statement the tag's; FAIL here narrow / FAIL
+elsewhere decided by the record; an unreadable file shown on every narrowed capability).
+Mutations (scratchpad `car-v0627-nu2-mutate.py`, each alone, both test targets): M1 `streak > k`, M2 a contradiction
+keeps the streak, M3 an unknown keeps it, M4 a FAIL elsewhere narrows (no Q-B), M5 a FAIL here overridden, M6 an
+unreadable file read as empty, M7 an earlier process's attempts not ended, M8 the in-flight cap doubled, M9 the field
+shown with no record, M10 an unreadable file does not close, M11 a self-checked route waits for evidence, M12 a failed
+write keeps the evidence trusted - 12 of 12 caught.
+
+### For the NT seats (design note)
+
+* **Where to call it**: outside every launch guard and every SQLite transaction (as `goaltries.json`, REVIEW-gf
+  GFR-N1) - after core lets the guard go, in the plug's own look or P14's `moved`. Build one `LocalProof::real(paths)`
+  per process (worlds.rs, beside `GoalTries::real`), shared by `Arc`; never in a measurement (O3: a probe keeps its
+  evidence in memory, as m2b-try does).
+* **Asking**: `let standing = localproof::standing(def.measurement, engine, &table)` with the table `Edges::table_for`
+  gives (build + data in force; O1's kept FAILs included), then `proof.decide(route, standing, engine, now).wide`
+  replaces `measured(...)`/`passed(...)` at the narrowing point. A PASS here and a FAIL here answer exactly v0.6.26's
+  without reading the file.
+* **Recording**: an outcome on the WIDE route that is awaited (a spend, a send) goes through `begin` (written before
+  acting; false -> take the narrow route) and `settle`, so a lost outcome closes the route at the next start; a reading
+  or look uses `record_outcome`. Verified = what the measurement would have seen (RC: count -1, window moved, ordinary
+  usage allowed; KG: every plan status a known word); Contradicted = it would have failed; Unknown = cannot be told;
+  Void = no result. Only `Gate::Evidence` routes are decided by the records; NT1's KG may read `plan_clean` as
+  `decide(...).wide` for the "no plan found" case and keep the per-conversation check of its own.
+* **Q-B at the other decision points**: `standing` is the one helper; M2b's `m2b_word` (goal.rs) still reads
+  `autocheck::settled` (a FAIL anywhere is Fail) - wiring Q-B into it is an NT seat's (an intended difference then).
+* **Surfaces**: words for `local` (statement texts, 22 locales), a listing/Diagnostics row and the C# line are NT0/NT4's;
+  the export may carry `peek`'s records.
+* **Intended differences**: nothing differs from v0.6.26 until a capability writes records (no home of any diff has the
+  file). The NT seat that first writes records adds the entries (statement `local`, the wider routes) under DECISIONS.md
+  "The seven narrowed capabilities".
+* **Merge note**: GF3 (`car-v0627-gf3`) also inserts a field after `check` in `Arming::statement` and adds Edges methods
+  at the end of the trait - both sides are kept at the merge.
+
+### Diffs and gates (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/REGISTRY/TOAST/IPC=1 and CAR_NO_POWER_ACTION=1)
+
+* `rediff_nu2.py --reference v0.6.26` (bundled 3.14.10, `-k diffs_adv -k ntended`): Ran 205 tests in 3627 s; rails 196
+  EQUAL, 7 INTENDED, 1 DIFFER; cases 1197124 EQUAL, 254 INTENDED, 0 DIFFER, 0 STALE. The one failure is
+  `diffs_advsurface.AdvSurfaceDiff`: its Rust run stops at scenario six's `power-tasks.json` (not written), because
+  CAR_NO_POWER_ACTION is set and O4 makes core offer no power action, so the power-tasks arm is refused - nothing of
+  this seat (no power code touched; the statement adds nothing with no evidence file). Not rerun without that guard
+  (the seat may not drop a guard); the main session's run with its own environment judges it. Both Rust targets of the
+  store pass.
+* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny: rc=0.
+* rust (nothing of it changed but this file): fmt, clippy, deny rc=0; test rc=101 for two car-platform guard tests
+  only (`registry_override`, `toast_guard`), which expect CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset at their
+  start and this seat's environment sets both to 1 (the registry test refused "1" as not an absolute folder before any
+  write). Not rerun without the guards, for the same reason.
+* check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
+  added or changed.
+
+
+## Seat nu-a: an unknown Codex error tag corroborated as a usage limit (branch `car-v0627-nu-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
+
+A BETA.2 seat (NO-UPKEEP-PLAN NU6 and NU5; DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, ...)" Q6
+and the main session's Q5). Step 0 merged `car-v0627-nu2` `c5861d59c` (`b60d1c885`; seam.rs and arming.rs keep both GF3's
+`tried` and nu2's `local`, both Edges methods). NU6 is done in STANDARD crates (both editions); NU5 is NOT built (see "Left").
+
+### NU6 as built
+
+* **The rule** (car-policy `classify/failures.rs`, pure): a failed turn whose error is a Codex tag outside CODES
+  (`corroborable` = v0.6.26's `unknown_code`: form tagged, a tag-shaped word; a decision-named tag is included - Q6 names no
+  exception) is registered as a usage limit when the usage at the failure's time shows a window spent:
+  1. the rate-limit snapshot Codex wrote before the turn's own task_complete (with an error object) shows a window at
+     100 % or more whose reset is not before the failure (`snapshot_spent`: `payload::choose_reset`'s blocked window); or
+  2. that snapshot shows the codex window at 90 % or more (`snapshot_high`: choose_reset's `codex:primary_hint`, v0.6.26's own
+     "high enough to plausibly be the block") AND the failure is at most `CORROBORATION_SECONDS` (900 s) old AND the live
+     usage reading (`Engine::usage()`, the 30 s reading) shows a window at 100 % or more whose reset is unknown or not before
+     the failure (`reading_spent`).
+  Why the live reading needs the 90 % snapshot: "the usage read AT THAT TIME" - a reading made later than the failure says
+  nothing of it without evidence from the failure's own time, and the real usage-limit sample (choose_reset's comment) shows
+  98 % before the failure, so the snapshot alone would miss the commonest case. It also keeps every trace of v0.6.26's corpus
+  equal: no unknown failure there has a snapshot, so no usage is read for one.
+* **The record**: `limit_type` = `corroborated:<the snapshot's bucket:window | the reading's window kinds>` (failures
+  `CORROBORATED`, `corroborated_hint`), `uncertain` true (so "blocking limit bucket uncertain; live usage will be verified
+  before resume" is logged), the reset from the snapshot or the reading (None: the conservative poll). From there it is an
+  ordinary usage limit: the usage-limit switch, the schedule, the usage gate before the send, the budgets.
+* **car-codex**: `rollout::failure_scan` (reset_scan for any error object on the turn's task_complete; `reset_scan` unchanged,
+  both through one `scan`), `LocalSource::failure_snapshot` (reset_hint's read for a turn classified `unknown`; `reset_hint`
+  unchanged, both through one `hint`).
+* **car-engine**: `Source::failure_snapshot` (default: the unknown hint - the harness proxy's and every stand-in source, so
+  nothing is corroborated there; LocalSource's and Caught's override). `collect` asks `latest_failures` for `unknown` too
+  (beside the needs-you kinds) with shapes always (removed before anything else sees the row); `corroborated(raw, shape)`
+  before the plug's admission path (a corroborated failure is a usage limit, never put to P17); `collect_one` takes the
+  corroborated hint instead of `reset_hint`. Each unknown failure is looked at once per process (`uncorroborated`, cleared
+  past 512); a switched-off conversation and one already recorded are not read at all. `valid_interruption` keeps a
+  corroborated record (`failures::is_corroborated`) whose turn Codex's history still calls unknown.
+* **car-watcher**: the self-check's unknown-error count ("Codex reported an error this version does not know ... It is not
+  recovered") leaves out failures recorded as corroborated usage limits (`join/engine.rs` `Driven::corroborated`).
+* No word, locale, wire field, golden or C# line changes: the person sees the usage-limit lines v0.6.26 has.
+
+### Tests, diffs, mutations
+
+* Rust: car-policy `tests/nu6_corroboration.rs` (4: which failures may be corroborated - every CODES tag never; snapshot
+  edges; reading edges at 99.99/100/104.5, reset one second before/at/after, null, mixed, damaged, wrong types, 5001
+  windows; the hint and the mark), car-codex `tests/nu6_failure_snapshot.rs` (3: spent / 90 % / old reset / 80 % / no
+  snapshot / no error / text error over a scratch home; a known tag keeps its own hint and is never read as unknown;
+  damaged rollouts and ends).
+* `diffs_engine_nu6` (v0.6.26 on bundled 3.14.10 vs car-engine): 7 scenarios EQUAL trace for trace (no snapshot, 80 %,
+  100 % reset before the failure, no error on task_complete, usageLimitExceeded and serverOverloaded with the same
+  snapshot, a switched-off conversation), 3 INTENDED (`NU6-snapshot-spent`, `NU6-reading-spent`, `NU6-reading-not-spent`
+  in intended.json, source DECISIONS.md "The no-upkeep plan's questions ..."): v0.6.26 records nothing and reads no usage;
+  Rust records `corroborated:codex:primary` / `corroborated:300m`, waits for the reset and sends once (1 and 2 usage reads), or
+  reads usage once and records nothing.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_nua.py --reference v0.6.26` (followed files, then `-k diffs_engine -k
+  diffs_classify -k diffs_codex -k diffs_watcher_loop -k ntended`, then both Rust test files).
+* Mutations (each alone, reverted; scratchpad `car-v0627-nu-a-mutate.py`, `-mutate-engine.py`), 10 of 10 caught: M1 the 90 %
+  hint counts as spent, M2 a reading spent from 99 %, M3 a reset at the failure's own second too early, M4 every unknown
+  corroborable, M5 a task_complete with no error counts, M6 the corroborated mark not needed (Rust tests); E1 the live usage
+  read for every unknown tag, E2 a corroborated record not kept by `valid_interruption`, E3 a switched-off conversation
+  corroborated (diffs_engine_nu6 + rails). E4 (E6's mark, `&&` -> `||`) was MISSED by the diff - a known-tag record is still
+  found by `detect` first and the watcher never counts it - and caught by the Rust test (M6): equivalent at the engine.
+* Re-diff run (`--no-build`, binaries of 3e7c2ddc8): 95 tests, intended differences 83 EQUAL, 3 INTENDED, 9 DIFFER; cases 6
+  INTENDED, 0 DIFFER, 0 STALE. The 9 are EnginePanicDiff (6) and EnginePoolDiff (3) ERRORS in the Python harness
+  (engineproxy's `_usage_cache` setter asks `_session` inside OptionsMixin.__init__) - pre-existing, named by GF2 and beta1
+  at their bases; no file of theirs changed here. Engine corpus, walks, plug families, classify, codex, watcher loop: equal.
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK=1, CAR_NO_POWER_ACTION=1;
+  REGISTRY/TOAST/IPC left to the shim): rust fmt, clippy (after faaa46702), test, deny rc=0; advanced/rust fmt, clippy,
+  deny rc=0, test rc=101 for one timing test only (`courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`,
+  left None, under the full run's load) - rerun alone: smtp 4 of 4 pass; car-adv unchanged by this seat but the nu2 merge.
+  check_groundwork rc=0; check_rebuild rc=0. privacy_scan clean on every file added or changed.
+
+### For the beta.2 changelog
+
+"When Codex reports an error this version does not know and its usage shows a window spent at that moment, the
+conversation is now recovered as a usage limit after the reset, instead of being left stopped; every error this version
+knows is handled exactly as before." (both editions)
+
+### Left (not done here) and what later seats need
+
+* **NU5 is not built** (context spent on NU6's diffs and mutations). The design, for the seat that takes it:
+  - the counter: a pure car-codex function mapping a passed-over skip kind (`source.rs` `row_problem` / `eligibility`:
+    "thread_source <word>", "originator <word>", `skips::kind` makes the word printable or `other`/`none`/`subagent`) to an
+    unknown label where the word is on NO list - thread_source not in OWN_THREAD_SOURCES, INTERNAL_THREAD_SOURCES,
+    `agent_created_thread`; originator not in DESKTOP/ADOPTED/EXEC_FORK/NOT_DESKTOP_ORIGINATORS, ORIGINATORS_CLI/IDE (a word with
+    a space reads `other` and is counted as `other`, never shown);
+  - where: the watcher's once-a-minute self-check look beside `unknown_errors` (`watchloop.rs`), from `passed_over` of the
+    last day - `{"kind", "word", "count"}` of the newest unknown label, kept per engine in the self-check note
+    (car-machine `domain/public.rs` self_check_note, car-policy's two `selfcheck.rs` readers);
+  - the surface: a wire field beside `UnknownError` (bridge goldens regenerate), DashboardData.cs's line with
+    `selfcheck.unknown_label` in the 22 standard locales ("Codex marks some of your conversations in a way this version does
+    not know: {kind} {word} ({n} in the last day). They are not recovered."), the advanced catalog's variant pointing to
+    "every desktop conversation" (P19), one notice per engine; the standard edition takes nothing new up (A15 unchanged).
+  The existing error-tag half of NU5 is v0.6.26's self-check line; this seat only leaves corroborated failures out of it.
+* A live check by the measurement session (NO-UPKEEP-PLAN: NU6 needs one): a real unknown tag cannot be made on demand;
+  the scenario diffs stand in until Codex ships one.
+* Merge: additive edits only in `failures.rs` (end of file), `detect.rs`, `seam.rs`/`caught.rs` (a defaulted Source method),
+  `lib.rs` (one field), `join/engine.rs`, intended.json (3 entries appended), GROUNDWORK (this section).
