@@ -811,6 +811,25 @@ impl LocalProof {
         }))
     }
 
+    /// The ONE store of this process for the installation's file (seat nt-c, for every NT seat's capability): made at the
+    /// first ask, the same `Arc` after. Two stores over one file in one process would each take the other's attempts in
+    /// flight for an earlier process's (ending them UNKNOWN at their first read) and write over each other's records.
+    pub fn shared(paths: &Paths) -> std::sync::Arc<LocalProof> {
+        use std::collections::HashMap;
+        use std::sync::{Arc, OnceLock};
+        static STORES: OnceLock<Mutex<HashMap<PathBuf, Arc<LocalProof>>>> = OnceLock::new();
+        let mut stores = STORES
+            .get_or_init(|| Mutex::new(HashMap::new()))
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let path = Path::new(&paths.advanced_dir).join(FILE);
+        Arc::clone(
+            stores
+                .entry(path)
+                .or_insert_with(|| Arc::new(LocalProof::real(paths))),
+        )
+    }
+
     /// `f(proofs)` over the evidence read (once; the earlier process's attempts and the expired ones ended), and the file
     /// written when anything changed. Returns `f`'s answer and whether the change (if any) reached the file.
     fn with<R>(&self, now: f64, f: impl FnOnce(&mut Proofs) -> (R, bool)) -> (R, bool) {

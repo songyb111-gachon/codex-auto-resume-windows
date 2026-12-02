@@ -59,6 +59,26 @@ pub const TRIPPING: [(ArmingWarning, OffReason); 5] = [
     (ArmingWarning::AutoCheckFailed, OffReason::AutoCheckFailed),
 ];
 
+/// What [`Arming::local_standing`] answers (v0.6.27 beta.2, seat nt-c).
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocalStanding {
+    pub engine: Option<String>,
+    pub standing: crate::engine::localproof::Standing,
+    /// The local evidence read; None where the file is there but cannot be read (a missing file is the empty one).
+    pub seen: Option<crate::engine::localproof::Proofs>,
+}
+
+impl LocalStanding {
+    /// The record of `route` on the Codex in force, if the evidence holds one.
+    pub fn record(
+        &self,
+        route: crate::engine::localproof::Route,
+    ) -> Option<&crate::engine::localproof::Record> {
+        let engine = self.engine.as_deref()?;
+        self.seen.as_ref()?.record(route, engine)
+    }
+}
+
 // ------------------------------------------------------------------------------------------------ the view's words
 /// `engine_version(view)`: the version of the Codex the view names, or `None`.
 pub fn engine_version(view: &Value) -> Option<String> {
@@ -729,6 +749,22 @@ impl<'a> Arming<'a> {
             (*found == Verdict::Pass && version.as_deref() == Some(measured_on.as_str()))
                 .then_some("pass"),
         )
+    }
+
+    /// v0.6.27 beta.2 (seat nt-c; DECISIONS.md "The seven narrowed capabilities" Q-B): how `measurement` stands for the
+    /// Codex in force (`localproof::standing` over the view and the table [`Arming::verdict`] reads), that Codex, and what
+    /// this PC has seen (`Edges::local_proofs`: None inside where the file is there but cannot be read). None in a world
+    /// that keeps no local evidence - every v0.6.26 world - where a caller answers `verdict`'s words, as v0.6.26.
+    pub fn local_standing(&self, measurement: Measurement) -> Option<LocalStanding> {
+        let seen = self.edges.local_proofs()?;
+        let view = self.view();
+        let table = self.table(&view);
+        let engine = engine_version(&view);
+        Some(LocalStanding {
+            standing: crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
+            engine,
+            seen,
+        })
     }
 
     /// `warnings(definition, view)`: the warnings `definition`'s statement shows now.

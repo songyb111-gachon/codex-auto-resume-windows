@@ -16,7 +16,7 @@ use crate::engine::analytics::{CAPABILITY, DAYS, DEFAULT_DAYS, MTOK, pace, route
 use crate::engine::usage::WINDOWS;
 use crate::runtime::Runtime;
 use crate::state::Error;
-use crate::vocabulary::{OptionKey, Refusal, ReportRefusal};
+use crate::vocabulary::{Measurement, OptionKey, Refusal, ReportRefusal};
 
 pub const PROJECTS_LIMIT: usize = 50;
 pub const CONVERSATIONS_LIMIT: usize = 50;
@@ -278,7 +278,16 @@ fn conversation(thread: &Value, lifetime: Value) -> Map {
 /// `aggregate(runtime, days, now=)`: the card's numbers, and the homes read.
 pub fn aggregate(runtime: &Runtime, days: i64, now: f64) -> Result<(Map, Vec<String>)> {
     let measured = verdict(runtime);
-    let way = route(&measured);
+    // beta.2 (seat nt-c, Q-B): where this PC keeps local evidence, only a FAIL made on the Codex in force, or two passes
+    // in a row whose counts did not hold up, show lifetime totals; every other world answers v0.6.26's route.
+    let way = match runtime.arming().local_standing(Measurement::Mtok) {
+        Some(here) => crate::engine::analytics::route_here(
+            here.standing,
+            here.record(crate::engine::analytics::ROUTE),
+            here.seen.is_some(),
+        ),
+        None => route(&measured),
+    };
     let homes = crate::engine::analytics::watched(&runtime.paths);
     let mut labels = Labels::new(&homes);
     let rows = if way == "per_day" {

@@ -282,6 +282,44 @@ fn ua(case: &Map) -> Value {
         Box::new(car_platform::localclock::Crt),
         std::sync::Arc::new(car_codex::system::PolicyOs),
     );
+    // v0.6.27 beta.2 (seat nt-c): `proof` = {"engine": the Codex in force or null, "measured": {"mtok": [verdict, on]}}
+    // gives the code the product's local evidence (the case home's own localproof.json) and MTOK's standing over that
+    // table; without it the code is v0.6.26's (every other case).
+    let code = match get(case, "proof") {
+        Value::Object(proof) => {
+            let engine = match proof.get("engine") {
+                Some(Value::Str(found)) => found.as_str().map(str::to_owned),
+                _ => None,
+            };
+            let mut table = car_adv::measured::Table::new();
+            if let Some(Value::Object(measured)) = proof.get("measured") {
+                for (name, pair) in measured.iter() {
+                    let pair = list(pair);
+                    let measurement = car_adv::vocabulary::Measurement::parse(&text(&Value::Str(name.clone())));
+                    let verdict = pair
+                        .first()
+                        .map(text)
+                        .and_then(|found| car_adv::vocabulary::Verdict::parse(&found));
+                    if let (Some(measurement), Some(verdict)) = (measurement, verdict) {
+                        let on = pair.get(1).map(text).unwrap_or_default();
+                        table.insert(measurement, (verdict, on));
+                    }
+                }
+            }
+            code.with_proof(car_adv::engine::analytics::ProofSeam {
+                proof: std::sync::Arc::new(car_adv::engine::localproof::LocalProof::real(&made.paths)),
+                standing: std::sync::Arc::new(move || {
+                    let standing = car_adv::engine::localproof::standing(
+                        car_adv::vocabulary::Measurement::Mtok,
+                        engine.as_deref(),
+                        &table,
+                    );
+                    (engine.clone(), standing)
+                }),
+            })
+        }
+        _ => code,
+    };
     if !matches!(get(case, "bind"), Value::Bool(false)) {
         code.bind_to(made.bound());
     }
