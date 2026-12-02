@@ -747,7 +747,21 @@ impl Edges for AskEdges {
             .map(|value| car_adv::engine::goaltry::Tries::read(&value).engines)
             .unwrap_or_default()
     }
+    // v0.6.27 beta.2 (seat nt-b): the reference keeps no local evidence, so a v0.6.26 scenario's world keeps none (the
+    // trait's default). Only a diff of the beta.2's narrowed routes (diffs_advnarrow_b) starts advserve with
+    // CAR_ADVSERVE_LOCAL_PROOFS: a localproof.json document (anything else: there but unreadable).
+    fn local_proofs(&self) -> Option<Option<car_adv::engine::localproof::Proofs>> {
+        let text = std::env::var(LOCAL_PROOFS).ok()?;
+        Some(
+            car_machine::json::from_str(&text)
+                .ok()
+                .and_then(|value| car_adv::engine::localproof::Proofs::parse(&value)),
+        )
+    }
 }
+
+/// The variable a beta.2 diff names the world's local evidence in (see `AskEdges::local_proofs`).
+pub const LOCAL_PROOFS: &str = "CAR_ADVSERVE_LOCAL_PROOFS";
 
 /// The variable a beta surfaces diff names the world's Goal tries in (see `AskEdges::goal_try`).
 pub const GOAL_TRIES: &str = "CAR_ADVSERVE_GOAL_TRIES";

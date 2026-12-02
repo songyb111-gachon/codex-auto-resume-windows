@@ -31,6 +31,11 @@ fn text(word: &str) -> Value {
     Value::Str(word.into())
 }
 
+/// Whether `value` is an object that names `name` (seat nt-b: a seam's key set to null is not a key left out).
+fn has(value: &Value, name: &str) -> bool {
+    matches!(value, Value::Object(map) if map.get(name).is_some())
+}
+
 fn get<'a>(value: &'a Value, name: &str) -> &'a Value {
     static NULL: Value = Value::Null;
     match value {
@@ -699,6 +704,44 @@ impl World {
         }
     }
 
+    /// Seat nt-b: the v0.6.27 beta.2 narrowing a scenario names with its `local` seam - `local.engine` the Codex in
+    /// force (default the view's "0.155.0"; null: cannot be told), the scenario's measurements as the table, and the
+    /// home's own `localproof.json`. None of it is a call the reference makes, so none is noted.
+    pub fn narrowing(&self, paths: &Paths) -> car_adv::engine::narrowed::Narrowing {
+        let mut table = car_adv::measured::Table::new();
+        if let Value::Object(map) = &self.0.measured {
+            for (name, entry) in map.iter() {
+                let (Some(measurement), Value::Array(pair)) = (
+                    car_adv::vocabulary::Measurement::parse(name.as_str().unwrap_or_default()),
+                    entry,
+                ) else {
+                    continue;
+                };
+                let verdict = pair
+                    .first()
+                    .and_then(|found| found.as_text())
+                    .and_then(car_adv::vocabulary::Verdict::parse);
+                let on = pair
+                    .get(1)
+                    .and_then(|found| found.as_text())
+                    .unwrap_or_default()
+                    .to_owned();
+                if let Some(verdict) = verdict {
+                    table.insert(measurement, (verdict, on));
+                }
+            }
+        }
+        let engine = self.0.clone();
+        car_adv::engine::narrowed::Narrowing {
+            engine: Arc::new(move || match get(&engine.seam("local"), "engine") {
+                Value::Null if !has(&engine.seam("local"), "engine") => Some("0.155.0".to_owned()),
+                found => found.as_text().map(str::to_owned),
+            }),
+            table: Arc::new(move |_| Some(table.clone())),
+            proof: Arc::new(car_adv::engine::localproof::LocalProof::real(paths)),
+        }
+    }
+
     /// `definition.make(paths)`: the edition's own code, with the scenario's fakes where it takes them.
     pub fn make(&self, definition: &CapabilityDef, paths: &Paths) -> Option<Box<dyn Code>> {
         use car_adv::engine;
@@ -708,6 +751,11 @@ impl World {
             "keep_going" => engine::keepgoing::make_with(paths, self.look_world()),
             "subagent_parent" => engine::subagent::make_with(paths, self.look_world()),
             "goal_continuation" => engine::goal::make_with(paths, self.goal_world_in(Some(paths))),
+            // v0.6.27 beta.2 (seat nt-b): the narrowing only where the scenario names the `local` seam (the reference
+            // has none, so every other scenario is v0.6.26's two at most).
+            "parallel_dispatch" if matches!(self.0.seam("local"), Value::Object(_)) => {
+                engine::parallel::make_with(paths, self.narrowing(paths))
+            }
             "queue_for_open" => engine::foropen::make_with(paths, self.goal_world().goal),
             "open_to_send" => engine::opentarget::make_with(paths, self.open_world()),
             "steer_send" => engine::steer::make_with(paths, self.steer_world()),
