@@ -13686,3 +13686,7 @@ the tag, the diff family, the edition_load test). One group alone: `CODEX_AR_COV
 * twintests.py takes any test of the tag that builds test_engine's Harness: another group is one line in `GROUPS`.
 * covmeasure.py (seat cov's) gained `--only std|adv`, `--cargo-test "<args>"` and `--with-profdata FILE` (a later seat counts its
   own runs on top of the cov seat's whole measurement).
+
+**Gates (2026-12-02, at the last commit but this one):** both workspaces `cargo fmt --check`, `clippy --locked --all-targets -D
+warnings`, `test --locked --no-fail-fast`, `deny --locked check`: rc=0; check_groundwork OK; check_rebuild rc=0 (same digests, no
+profile path). `run.py --reference v0.6.26 --reference-python bundled -k CovCasesEngineDiff`: Ran 7, OK.
