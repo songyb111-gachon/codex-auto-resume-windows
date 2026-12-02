@@ -405,9 +405,11 @@ def _make(Reference):
             return answer.get("result")
 
         def _notifier(self, source):
+            # The reference's own by name, not `super()`: a test calls `App._notifier(host, source)` unbound on a host of
+            # its own (test_notice_card's SimpleNamespace), which zero-argument super() refuses (Integration 16).
             if getattr(self, "_rust", None) is None:
-                return super()._notifier(source)
-            reference = super()._notifier(source)
+                return Reference._notifier(self, source)
+            reference = Reference._notifier(self, source)
 
             def announce(event, detail):
                 # A test that patched what car-watcher's announce replaces (the notice's building, its delivery, the
