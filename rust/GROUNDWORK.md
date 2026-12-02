@@ -14826,6 +14826,7 @@ killed one rebuild; the uncommitted step (version resources) was finished and ev
 | `3f8b4d643`, `f35572bbb`, `c3228d613`, `a99d4cd59` | gate fixes | mcp_launcher_image reads the core's own resource; rustfmt; standard-workspace comments name no advanced crate |
 | `e79dc1913` | end-check red | the Rust archive smoke checks the link under the launch guard and with it alone lifted |
 | `371fbe27b` | re-diff | rediff_int16.py |
+| `3a46c4b81`, `320b6fbd2` | run.py reds | the advanced proxy imports the reference's measure module when nothing loaded it (test_rustdiff_advproxy_measure_module, KeyError before); the legacy diff waits for the watcher host car-legacy does not wait for |
 
 ### Step 1: what the merge needed
 
@@ -14944,7 +14945,15 @@ smoke (gui_lock)   advanced: every check ok but the link (the smoke's own guard 
                    every program carries 0.6.26.0 / 0.6.26 / the product / the publisher; no answer "not ported/wired";
                    the tripwire unchanged. Rerun after e79dc1913: both archives PASS every check (28
                    each), registrations unchanged, nothing left behind
-run.py --build --reference v0.6.26 --reference-python bundled -v   RUNPY_RESULT
+run.py --build --reference v0.6.26 --reference-python bundled -v   Ran 574 in 20,085 s: 8 FAIL, 4 ERROR, each named:
+                   SpawnDiff (no standard handle), OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions: the run had
+                   every lane guard set; rerun as CI runs run.py (ENGINE and POWER only): OK
+                   HomeDiff test_odd_rows: the reference's TimeoutExpired under the full run's load; alone: OK
+                   AdvSurfaceDiff (line 44, bridge `measure MZ` RAISED KeyError on Rust) -> 3a46c4b81, a test that
+                   fails before (KeyError 'codex_auto_resume_advanced.measure')
+                   LegacyShapesDiff (the two pythonw `run` lines: no record yet when car-legacy returned, then the
+                   next lines' folder met the host's open image) -> 320b6fbd2; failed alone before, OK after
+                   -k AdvSurfaceDiff -k LegacyShapesDiff after both: Ran 2 OK (44 published lines)
 ```
 
 
