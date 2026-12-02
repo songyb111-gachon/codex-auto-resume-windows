@@ -44,6 +44,10 @@ fn answer(request: &serde_json::Value, line: &str) -> Value {
         (Some("store.legacy"), Some(home)) => ok("value", store::legacy(home, &whole())),
         (Some("store.downgrade"), Some(home)) => ok("value", store::downgrade(home, &whole())),
         (Some("store.open_state"), Some(home)) => ok("value", store::open(home, &whole())),
+        // Seat nu-c: car-store's claim ledger and errand guard asked by a scripted ledger (src/storeledger.rs).
+        (Some("store.ledger"), Some(home)) => {
+            ok("value", car_harness::storeledger::run(home, &whole()))
+        }
         (Some(call), None) if call.starts_with("store.") => {
             rejected("home is required", "request_failed")
         }
