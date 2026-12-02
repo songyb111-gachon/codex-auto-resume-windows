@@ -4,6 +4,8 @@
 use car_config::Paths;
 use car_machine::json::Value;
 
+use super::localproof::Route;
+use super::narrowed::Narrowing;
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::vocabulary::{Measurement, OptionKey};
 
@@ -55,6 +57,9 @@ fn py_min(a: Value, b: Value) -> Value {
 pub struct ParallelDispatch {
     pub paths: Paths,
     binding: Option<Binding>,
+    /// v0.6.27 beta.2 (seat nt-b; NARROW-TRY-DESIGN 2.2, DECISIONS.md "The seven narrowed capabilities" Q-E): the
+    /// product's narrowing. None in every other world (v0.6.26's: two at most wherever MQ did not pass).
+    pub narrowing: Option<Narrowing>,
 }
 
 impl Code for ParallelDispatch {
@@ -84,11 +89,28 @@ impl Code for ParallelDispatch {
             return Ok(Said::Defer);
         };
         let chosen = option_in(Ok(options), OptionKey::Workers, &WORKERS, DEFAULT_WORKERS);
-        Ok(Said::Value(if measured {
+        Ok(Said::Value(if measured || self.workers_at_once() {
             chosen
         } else {
             py_min(chosen, Value::from(UNMEASURED_WORKERS))
         }))
+    }
+}
+
+impl ParallelDispatch {
+    /// Seat nt-b (Q-E: "the person's Workers choice at once", not the ramp): where MQ did not pass, whether the
+    /// Workers option stands as chosen - MQ not failed on the Codex in force (a FAIL made on another Codex no longer
+    /// narrows, Q-B). Every pooled send is still proven by its own receipt and a send whose fate cannot be known turns
+    /// the capability off (K7), as at two. False (two at most) where the table cannot be read and in a world with no
+    /// narrowing.
+    fn workers_at_once(&self) -> bool {
+        let Some(narrowing) = &self.narrowing else {
+            return false;
+        };
+        // A self-checked route: the evidence is not read (`LocalProof::decide` answers without the file).
+        narrowing
+            .stand(Route::ParallelWorkers, 0.0)
+            .is_some_and(|stand| stand.decision.wide)
     }
 }
 
@@ -97,5 +119,15 @@ pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
     Some(Box::new(ParallelDispatch {
         paths: paths.clone(),
         binding: None,
+        narrowing: None,
+    }))
+}
+
+/// `make(paths)` with the product's narrowing (seat nt-b): the installed edition's maker hands it.
+pub fn make_with(paths: &Paths, narrowing: Narrowing) -> Option<Box<dyn Code>> {
+    Some(Box::new(ParallelDispatch {
+        paths: paths.clone(),
+        binding: None,
+        narrowing: Some(narrowing),
     }))
 }
