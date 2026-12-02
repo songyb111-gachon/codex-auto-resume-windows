@@ -350,8 +350,12 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
         let shown = if tried && outcome == restarts::RESTARTED {
             let before = held().shown.get(&job_home).cloned();
             let after = shown_of(&(job_world.account_read)(&paths));
+            // REVIEW-nt NTR-4: only a read that found an account is judged; one that failed or read none is unknown and
+            // the restart stays `restarted` (nothing showed the old account).
+            let found = car_machine::pyval::truthy(&field(&after, "present"));
             before
                 .filter(car_machine::pyval::truthy)
+                .filter(|_| found)
                 .map(|before| before != after)
         } else {
             None
