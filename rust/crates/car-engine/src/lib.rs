@@ -446,7 +446,15 @@ impl Engine {
         let ran = {
             let engine = &*self;
             let view = engine.view(now);
+            // `plughands.Errand.run`: one errand asks for at most ERRAND_GUARDS guards a tick, and one asked past them
+            // permits nothing and holds no transaction (`nullcontext(False)`). A guard here is asked and entered in one
+            // call, so the calls are what is counted (seat covcases: every call was a guard of the store's).
+            let asked = std::cell::Cell::new(0usize);
             let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                asked.set(asked.get() + 1);
+                if asked.get() > car_policy::plug::hands::ERRAND_GUARDS {
+                    return Ok(body(false));
+                }
                 engine
                     .store
                     .errand_guard(&mut || engine.errand_held(), body)

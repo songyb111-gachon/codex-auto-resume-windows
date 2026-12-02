@@ -16,7 +16,7 @@ lets its harness go: whether the step raised and what; the clock; every table of
 home's databases, row by row; the engine's new log lines and notifications; the backend's new sends and queue deletions; the
 new questions the test's plug was asked and the moves it was told (`asked`, `moves`, where the plug keeps them). Then each
 test's outcome (ok, fail, error, skip). Ids are random on each side (codexsim's `new_id`, the product's own): every UUID
-(and every sha256 digest) is replaced by its order of first appearance in the test's trace, and the scratch folders
+(and every sha256 digest and continuation marker) is replaced by its order of first appearance in the test's trace, and the scratch folders
 by `<root>`, so two traces equal
 exactly when both sides did the same things in the same order.
 
@@ -39,6 +39,8 @@ import unittest
 UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 # a sha256 digest in a log line (a prompt's, an id's): random wherever what it digests holds a random id
 DIGEST = re.compile(r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])")
+# a continuation's marker (ids.short_marker of its interruption id), as random as the id it is cut from
+MARKER = re.compile(r"(?<=codex-auto-resume:)[0-9a-f]{16}(?![0-9a-f])")
 PLAIN = (str, int, float, bool, type(None))
 KEPT = ("asked", "moves")           # what a test's plug keeps of what it was asked and told (test_plug_points, _records)
 
@@ -192,12 +194,18 @@ def canonical(trace, roots):
             names[found] = "<digest %d>" % (len(names) + 1)
         return names[found]
 
+    def markers(match):
+        found = "@" + match.group(0)
+        if found not in names:
+            names[found] = "<marker %d>" % (len(names) + 1)
+        return names[found]
+
     def walk(value):
         if isinstance(value, str):
             for root in roots:
                 for spelling in (root, root.replace("\\", "/"), root.replace("\\", "\\\\")):
                     value = value.replace(spelling, "<root>")
-            return DIGEST.sub(digests, UUID.sub(ids, value))
+            return MARKER.sub(markers, DIGEST.sub(digests, UUID.sub(ids, value)))
         if isinstance(value, list):
             return [walk(item) for item in value]
         if isinstance(value, dict):

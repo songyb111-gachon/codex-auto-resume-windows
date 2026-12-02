@@ -48,6 +48,8 @@ GROUPS = {
     "sender": ["test_plug_points.SenderTests", "test_plug_points.DeliveryTests"],
     "caps": ["test_dispatch_lock.EngineCountsInTheClaimTests"],
     "usage": ["test_retry_now_usage_review", "test_usage_read_rule"],
+    # T2 #1: P11's ledger asked inside core's claim, under core's authorizer (car-store ledger.rs)
+    "ledger": ["test_plug_points.LedgerTests"],
 }
 # Tests run but not compared, each because it drives a Python internal car-engine cannot see (tests/rustdiff/LEDGER's
 # rule: never a behavioural difference).
@@ -229,6 +231,9 @@ class CovCasesEngineDiff(unittest.TestCase):
 
     def test_usage(self):
         self.check("usage")
+
+    def test_ledger(self):
+        self.check("ledger")
 
 
 if __name__ == "__main__":
