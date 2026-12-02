@@ -12,6 +12,7 @@ callback crosses back into car-adv as the nested call `p4b2` `malr_read` with th
 """
 from __future__ import annotations
 
+import importlib
 import inspect
 import json
 import sys
@@ -31,7 +32,14 @@ TIMING = {"m2b_queue": "_M2B_QUEUE_SECONDS", "m2b_poll": "_M2B_POLL_SECONDS", "m
 
 
 def _module():
-    return sys.modules[MODULE]
+    """The reference's `measure` module. The reference imports it only where a measurement runs
+    (`runtime.run_measurement`'s `from . import measure`), after `surfaces.measure` has refused a bad request, so a
+    runtime of car-adv's asked first (the bridge's `measure MZ`, Integration 16) finds it not yet loaded: import it then,
+    through the shim as the reference's own import would."""
+    found = sys.modules.get(MODULE)
+    if found is None:
+        found = importlib.import_module(MODULE)
+    return found
 
 
 def _reference_run():
