@@ -208,6 +208,8 @@ def install(module) -> None:
 
 def _make(Reference):
     from codex_auto_resume import l10n, notifier, settings as policy
+    # The reference's two writes through `engine.store`, as App was made (seat core5: `_writes_through`).
+    own_writes = {name: getattr(Reference, name) for name in ("_observe_only", "_managed_pause")}
 
     class _RustInbox(notifier.Inbox):
         """`App._inbox`: car-watcher's events' card inbox. A wake handed to `attach` is called as often as car-watcher's
@@ -307,7 +309,7 @@ def _make(Reference):
         def refresh_settings(self, engine) -> bool:
             if getattr(self, "_rust", None) is None:
                 return super().refresh_settings(engine)
-            answer = self._rust_step("app.refresh", engine=engine is not None)
+            answer = self._rust_step("app.refresh", engine=engine is not None, store=self._writes_through(engine))
             applied = list(answer.get("applied", []))
             if _mutated("applied") and engine is not None and not applied:
                 applied = [[self._stored, None]]
@@ -316,6 +318,23 @@ def _make(Reference):
                     engine.apply_policy(self._stored, self.managed)
             adopted = any(event.get("kind") == "settings" for event in answer.get("events", []))
             return True if _mutated("adopt") else adopted
+
+        def _writes_through(self, engine) -> bool:
+            """Whether car-watcher's reload writes Observe only and the administrator's pause into the state (seat core5):
+            where the reference writes them, through `engine.store` - so only for an engine whose store is the state at
+            this home's own state folder, and never where the test stood in for either write itself (`_observe_only`,
+            `_managed_pause` patched on the instance or the class)."""
+            held = getattr(engine, "store", None)
+            folder = getattr(held, "state_dir", None)
+            if engine is None or folder is None:
+                return False
+            for name, own in own_writes.items():
+                if name in self.__dict__ or getattr(type(self), name) is not own:
+                    return False
+            try:
+                return Path(folder).resolve() == Path(self.paths.state_dir).resolve()
+            except (OSError, TypeError, ValueError):
+                return False
 
         def engine(self, store, *, dispatch_lock=None):
             if getattr(self, "_rust", None) is None:
