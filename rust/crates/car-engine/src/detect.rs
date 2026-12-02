@@ -327,7 +327,21 @@ impl Engine {
                 record = self.keyed(admissible_failure(&whole)?)?;
             }
             let Some(record) = record else { continue };
-            self.collect_one(&record, &shape, admissible, asking, hint)?;
+            // Seat nufix (REVIEW-nu NUR-3): a corroborated failure the store will not register is left as v0.6.26
+            // leaves it (looked at, not recovered) and never stops the read for the other conversations.
+            if let Some(hint) = hint {
+                if self
+                    .collect_one(&record, &shape, admissible, asking, Some(hint))
+                    .is_err()
+                {
+                    if self.uncorroborated.len() > 512 {
+                        self.uncorroborated.clear();
+                    }
+                    self.uncorroborated.insert(s(&record, "interruption_id"));
+                }
+                continue;
+            }
+            self.collect_one(&record, &shape, admissible, asking, None)?;
         }
         // v0.6.16-beta.3: and why every other failed turn of the read was passed over (issue #27).
         self.say_passed_over(since, asking);

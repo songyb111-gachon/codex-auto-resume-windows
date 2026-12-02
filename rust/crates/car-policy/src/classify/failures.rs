@@ -547,9 +547,14 @@ pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
     Some(latest)
 }
 
+/// The store's bound on a record's `limit_type` (car-store `validate.rs`: 160 code points, none below 32 nor 127).
+pub const LIMIT_TYPE_POINTS: usize = 160;
+
 /// `corroborated_hint(reset_at, limit_type)`: the reset hint a corroborated failure is registered with - its reset
 /// (None: the conservative poll), `limit_type` marked CORROBORATED, and uncertain always (the live usage is read
-/// again before anything is sent).
+/// again before anything is sent). Seat nufix (REVIEW-nu NUR-3): the marked limit type always fits the store's field -
+/// a control character becomes "?", and it is cut to LIMIT_TYPE_POINTS whole characters - so a long reading (many
+/// windows' minutes joined) never makes a record the store refuses.
 pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
     let mut hint = Map::new();
     let reset = match reset_at {
@@ -557,10 +562,18 @@ pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
         _ => Value::Null,
     };
     hint.insert(Str::from("reset_at"), reset);
-    hint.insert(
-        Str::from("limit_type"),
-        Value::from(format!("{CORROBORATED}{limit_type}").as_str()),
-    );
+    let marked: String = format!("{CORROBORATED}{limit_type}")
+        .chars()
+        .map(|each| {
+            if (each as u32) < 32 || each as u32 == 127 {
+                '?'
+            } else {
+                each
+            }
+        })
+        .take(LIMIT_TYPE_POINTS)
+        .collect();
+    hint.insert(Str::from("limit_type"), Value::from(marked.as_str()));
     hint.insert(Str::from("uncertain"), Value::Bool(true));
     hint
 }
