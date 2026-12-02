@@ -363,6 +363,10 @@ pub struct Recording {
     pub calls: Mutex<Vec<String>>,
     /// The Desktop removal's PowerShell ends with this code instead of running (`patch.object(pwsh, "run", ...)`).
     pub desktop_powershell: Mutex<Option<i32>>,
+    /// `patch.object(App, "backend", lambda _self: Stand())` (seat core5): the engine found, and the look its
+    /// `app_identity()` took ("unmatched", "closed", or "" for none) - no identity; the doctor's live view of it refused
+    /// (the stand-in's own checks are none). None: SystemOutside's.
+    pub backend: Mutex<Option<(Backend, String)>>,
 }
 
 impl Recording {
@@ -371,6 +375,7 @@ impl Recording {
             inner: SystemOutside,
             calls: Mutex::new(Vec::new()),
             desktop_powershell: Mutex::new(None),
+            backend: Mutex::new(None),
         })
     }
     fn note(&self, call: String) {
@@ -456,7 +461,10 @@ impl Outside for Recording {
         self.inner.addremove_remove_kept(home)
     }
     fn backend(&self, app: &App) -> Result<Backend, Raised> {
-        self.inner.backend(app)
+        match &*self.backend.lock().unwrap() {
+            Some((stand, _look)) => Ok(stand.clone()),
+            None => self.inner.backend(app),
+        }
     }
     fn backend_logged(&self) -> Vec<String> {
         self.inner.backend_logged()
@@ -465,7 +473,14 @@ impl Outside for Recording {
         self.inner.engine_word(app, version)
     }
     fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
-        self.inner.app_paired(app, backend)
+        match &*self.backend.lock().unwrap() {
+            Some((_stand, look)) => Paired {
+                identity: None,
+                looked: backend.clone(),
+                app_look: look.clone(),
+            },
+            None => self.inner.app_paired(app, backend),
+        }
     }
     fn app_running_now(&self) -> Option<bool> {
         self.inner.app_running_now()
@@ -500,6 +515,12 @@ impl Outside for Recording {
         self.inner.official_engine(path)
     }
     fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
+        if self.backend.lock().unwrap().is_some() {
+            return Err(Raised::new(
+                "AdapterError",
+                "a stand-in engine has no live checks",
+            ));
+        }
         self.inner.doctor_live_view(app, backend)
     }
 }
