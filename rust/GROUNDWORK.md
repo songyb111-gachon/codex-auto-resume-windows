@@ -10502,3 +10502,20 @@ write keeps the evidence trusted - 12 of 12 caught.
   "The seven narrowed capabilities".
 * **Merge note**: GF3 (`car-v0627-gf3`) also inserts a field after `check` in `Arming::statement` and adds Edges methods
   at the end of the trait - both sides are kept at the merge.
+
+### Diffs and gates (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/REGISTRY/TOAST/IPC=1 and CAR_NO_POWER_ACTION=1)
+
+* `rediff_nu2.py --reference v0.6.26` (bundled 3.14.10, `-k diffs_adv -k ntended`): Ran 205 tests in 3627 s; rails 196
+  EQUAL, 7 INTENDED, 1 DIFFER; cases 1197124 EQUAL, 254 INTENDED, 0 DIFFER, 0 STALE. The one failure is
+  `diffs_advsurface.AdvSurfaceDiff`: its Rust run stops at scenario six's `power-tasks.json` (not written), because
+  CAR_NO_POWER_ACTION is set and O4 makes core offer no power action, so the power-tasks arm is refused - nothing of
+  this seat (no power code touched; the statement adds nothing with no evidence file). Not rerun without that guard
+  (the seat may not drop a guard); the main session's run with its own environment judges it. Both Rust targets of the
+  store pass.
+* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, test --locked --no-fail-fast, deny: rc=0.
+* rust (nothing of it changed but this file): fmt, clippy, deny rc=0; test rc=101 for two car-platform guard tests
+  only (`registry_override`, `toast_guard`), which expect CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset at their
+  start and this seat's environment sets both to 1 (the registry test refused "1" as not an absolute folder before any
+  write). Not rerun without the guards, for the same reason.
+* check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
+  added or changed.
