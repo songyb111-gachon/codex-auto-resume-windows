@@ -296,23 +296,22 @@ def lifecycle_corpus() -> list:
 
 
 def file_corpus() -> list:
-    """F10: the file the tries are kept in. One failed write and P5 defers until the watcher restarts; a damaged file is
-    read as empty."""
-    why("f10_unwritable_file_never_sends", "GF4-f10-the-tries-file", SOURCE,
-        "The tries' file cannot be written: the send is not started (nothing asked of Codex) and the next interruption is "
-        "not tried until the watcher restarts; v0.6.26 has no file.")
-    why("f10_damaged_file_reads_as_empty", "GF4-f10-the-tries-file", SOURCE,
-        "A damaged or wrong-shaped tries file is read as empty and replaced whole by the first write.")
-    why("f10_file_of_the_wrong_shape_reads_as_empty", "GF4-f10-the-tries-file", SOURCE, "")
+    """F10: the file the tries are kept in. A file that is there but cannot be read (a folder in its place), is damaged or
+    is out of shape is REFUSED (REVIEW-gf GFR-3n, seat GF2): no try is made while it stands and it is never overwritten,
+    so P5 answers as v0.6.26 does and the ordinary continuation goes; only P23, which v0.6.26 does not have, differs.
+    (Seat beta1: GF4 wrote these before GFR-3n, when such a file was read as empty and replaced.)"""
+    why("f10_damaged_file_is_refused_and_kept", "GF4-f10-the-tries-file", SOURCE,
+        "A tries file that is there but cannot be read, or is damaged, is refused and kept as it is: no try is made, the "
+        "ordinary continuation goes as in v0.6.26; P23 (which v0.6.26 does not have) answers DEFER.")
     return [
-        scenario("f10_unwritable_file_never_sends", [GOAL],
+        scenario("f10_unwritable_file_is_refused_and_never_sends", [GOAL],
                  [arm(GOAL), ["tries_plant", "dir"], sender(41), send(41), sender(41, OTHER_KEY), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        scenario("f10_damaged_file_reads_as_empty", [GOAL],
+        scenario("f10_damaged_file_is_refused_and_kept", [GOAL],
                  [arm(GOAL), ["tries_plant", "text", "{not json"], sender(41), send(41), ["tries"], at(150),
                   verify(41, 150), ["tries"]],
                  seams={"try": tried(), "goals": plain_goal(41), **SESSION}),
-        scenario("f10_file_of_the_wrong_shape_reads_as_empty", [GOAL],
+        scenario("f10_file_of_the_wrong_shape_is_refused_and_kept", [GOAL],
                  [arm(GOAL), ["tries_plant", "text", json.dumps({"format": "car-goal-tries/1", "engines": 3,
                                                                   "pending": "x"})],
                   sender(41), send(41), ["tries"]],
