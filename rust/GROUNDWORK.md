@@ -13584,3 +13584,42 @@ guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_sur
 
 * LAST-FILES-DESIGN's seats L1-L5 and the class (B)/(C) files; P1-P3 and spawnfix's kept differences (seat spawnfix2's).
 * A capability `make` answering None (Integration 14's AUDIT line): the main session's P-seat.
+
+## Seat cov: which Rust code no test or diff reaches (branch `car-v0627-cov`, from int15b `e020f195a`, 2026-12-02)
+
+A measurement seat: no product code changed. The report is `outputs/plans/v0627-rust/COVERAGE.md` (method, what ran, a table per
+crate and per file, the unreached product code ranked by risk with the v0.6.26 function each ports and the kind of case that
+would reach it, and what is unreachable by design); the complete list of unreached functions is `COVERAGE-unreached.md` beside it.
+
+**The figure:** 81.9 % of product lines (100,066 / 122,250) and 79.1 % of regions ran at least once over both workspaces'
+`cargo test`, every tests/rustdiff family against v0.6.26 on the bundled 3.14.10 (Ran 351 standard + 203 advanced) and the 15
+frozen modules on the Rust core (Ran 456 OK). Standard crates 86.0 % of lines, car-adv 77.3 % (the advanced proxy ledger was not
+run: about 5 hours). Lowest: car-watcher 68 % (its App wiring runs only inside the C# host), car-engine 77 % (the edition's
+P15/P16/P8 routes), car-bin 77 % (the real-machine seam).
+
+**The one command:** `python -X utf8 tests/rustdiff/covmeasure.py all --work D:\car-target\<seat> --report <scratch folder>`
+(stages `build`, `test`, `rustdiff [-k ...]`, `frozen`, `proxy [files]`, `report`; `--target NAME`, `--release-only`). Standard
+library only; the toolchain's own llvm-tools-preview (llvm-profdata, llvm-cov) counts; nothing downloaded.
+
+**For whoever measures again:**
+
+* `std::process::exit` on Windows is `ExitProcess`, which skips the C runtime's `atexit` list where the profile runtime writes its
+  file - and car-bin, `car-harness serve`, car-core-stub, car-legacy and car-adv-bin all end that way (libtest too, for a
+  failing test binary). covmeasure links an object into every coverage build (`EXIT_SHIM`: it defines `__imp_ExitProcess`,
+  writes the profile, calls the real ExitProcess). Without it the engine read 3 %.
+* Continuous mode (`%c`) works on Windows but made instrumented code over 100 times slower; it is not used, so a process a
+  test kills by TerminateProcess counts nothing.
+* RUSTFLAGS reaches build scripts and proc macros (host crates): without a profile path they write `default_*.profraw` into the
+  source folders they run in. covmeasure gives the build its own profile folder.
+* Run with every CAR_NO_REAL_* guard set, three cargo tests and two diff families fail for the guard's own sake
+  (`registry_override`, `toast_guard`, `abi_exports`'s profile-folder lookup; ToastDiff, the advreport env hashes) - listed in
+  COVERAGE.md section 1, not product faults.
+* Four diffs name `rust/target` by a fixed path (diffs_advcodex_session's car-fake-codex, diffs_advroles' standard core,
+  gen_vocab, rediff_package); on a seat whose target is elsewhere they run nothing instrumented.
+* Not measured, and the next step if the watcher's own wiring is to be counted: the host lanes (tests/test_host_*.py) and a
+  short soak with the instrumented `car_core.dll`, and the advanced proxy ledger (`covmeasure.py proxy`).
+
+**Seen in this run and not judged (for the main session):** diffs_engine_panics (6) and diffs_engine_pool (3) ERROR with
+`AttributeError: 'Engine' object has no attribute '_session'` in engineproxy.py before any Rust call (the frozen modules, same
+proxy, pass) - check on int15b's normal build; diffs_advsurface's `measure {"measurement": "MZ"}`: Rust `invalid_request`, the
+reference raises KeyError; diffs_legacy's LegacyShapesDiff (FileExistsError on its scratch `ws`).
