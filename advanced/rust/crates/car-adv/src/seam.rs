@@ -281,6 +281,13 @@ pub trait Edges {
     fn local_proofs(&self) -> Option<Option<crate::engine::localproof::Proofs>> {
         None
     }
+    /// v0.6.27 beta.2 (seat nu-b, NU7): the old advanced compatibility document this installation keeps
+    /// (`compatdata::old_label`: expired, its FAILs kept for the engine in force, its PASSes lapsed), as Diagnostics'
+    /// `compat_data` shows it. `None` in every world but the product's (v0.6.26's export, which says nothing of it) and
+    /// where none is kept. Reads only.
+    fn compat_data_old(&self) -> Option<Value> {
+        None
+    }
 }
 
 /// The ids of the capabilities whose state other modules follow (`control/hookplugin.CAPABILITY`, `engine/powertasks.CAPABILITY`,

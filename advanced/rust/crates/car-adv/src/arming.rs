@@ -2273,6 +2273,13 @@ impl<'a> Arming<'a> {
         Some(record(shown))
     }
 
+    /// Diagnostics' `compat_data` (v0.6.27 beta.2, seat nu-b, NU7): the old advanced compatibility document this
+    /// installation keeps, labelled `old` ([`Edges::compat_data_old`]); `None` where none is kept and in every world but the
+    /// product's, so the export says nothing it did not before.
+    pub fn compat_data_view(&self) -> Option<Value> {
+        self.edges.compat_data_old()
+    }
+
     /// Whether `definition` has a part a v0.6.27 beta made rest on M2b (goal_continuation's Goal channel try) and this
     /// world can try it ([`Edges::goal_try`]).
     pub fn tries_goal(&self, definition: &CapabilityDef) -> bool {

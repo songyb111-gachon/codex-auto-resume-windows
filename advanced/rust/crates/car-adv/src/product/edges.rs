@@ -107,13 +107,24 @@ impl Edges for SystemEdges {
 
     fn table_for(&self, engine: Option<&str>) -> Result<Table, Unavailable> {
         let version = self.version();
-        Ok(crate::compatdata::table_for(
+        // v0.6.27 beta.2 (seat nu-b, NU7): the product keeps an expired, newer download as an old document
+        // (`compatdata::adopt_beta`); every reference world adopts as v0.6.26.
+        Ok(crate::compatdata::table_for_beta(
             Some(Path::new(&self.paths.state_dir)),
             engine,
             &crate::measured::table(),
             super::now(),
             crate::compatdata::this_product(&version),
+            true,
         ))
+    }
+
+    fn compat_data_old(&self) -> Option<Value> {
+        crate::compatdata::old_label(
+            Some(Path::new(&self.paths.state_dir)),
+            super::now(),
+            crate::compatdata::this_product(&self.version()),
+        )
     }
 
     fn checked_for(
