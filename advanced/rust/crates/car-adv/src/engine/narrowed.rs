@@ -134,9 +134,10 @@ mod tests {
     #[test]
     fn an_evidence_route_opens_on_one_verified_spend_and_closes_on_a_contradiction() {
         let narrow = narrowing(Some("0.170.0"), Some(Table::new()));
+        // Seat rcnow (Q-C revised 2026-12-04): nothing recorded is UNTRIED - wide, the spend itself is the try.
         let stand = narrow.stand(Route::ResetCreditAutoSpend, 1.0).unwrap();
-        assert!(!stand.decision.wide);
-        assert_eq!(stand.decision.because, Because::NotYet);
+        assert!(stand.decision.wide);
+        assert_eq!(stand.decision.because, Because::Untried);
         assert!(narrow.proof.record_outcome(
             Route::ResetCreditAutoSpend,
             "0.170.0",

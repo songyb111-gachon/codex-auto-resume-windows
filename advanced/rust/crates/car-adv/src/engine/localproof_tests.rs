@@ -91,11 +91,9 @@ fn the_routes_are_shipped_capabilities_never_hidden_ones_each_with_its_narrowing
     assert!(Route::of("codex_retry_settings").is_empty());
     assert!(Route::of("no_such").is_empty());
     assert_eq!(Route::parse("keep_going"), None);
-    // The gates the owner chose: Q-C (one verified spend), K elsewhere evidence decides, Q-E/Q-B self-checked.
-    assert_eq!(
-        Route::ResetCreditAutoSpend.def().gate,
-        Gate::Evidence { k: 1 }
-    );
+    // The gates the owner chose: Q-C revised 2026-12-04 (tried at once, verified), K elsewhere evidence decides, Q-E/Q-B
+    // self-checked.
+    assert_eq!(Route::ResetCreditAutoSpend.def().gate, Gate::Tried);
     assert_eq!(
         Route::KeepGoingFullCount.def().gate,
         Gate::Evidence { k: K }
@@ -471,17 +469,30 @@ fn the_engines_cap_drops_the_engine_moved_longest_ago_whole_which_only_closes_ro
     assert_eq!(engines.len(), ENGINES_LIMIT);
     assert!(!engines.contains(&"codex-cli 0.1.0"));
     assert!(engines.contains(&"codex-cli 0.0.0"));
+    // keep_going's route closes on the dropped engine; reset_credit's tried route reads it UNTRIED again (it was PROVEN:
+    // nothing it opens was not open before, and its next spend there is verified as a try).
+    assert!(
+        !proof
+            .decide(
+                Route::KeepGoingFullCount,
+                Standing::Unsettled,
+                Some("codex-cli 0.1.0"),
+                T0 + 60.0
+            )
+            .wide
+    );
+    assert_eq!(
+        proof
+            .decide(
+                Route::ResetCreditAutoSpend,
+                Standing::Unsettled,
+                Some("codex-cli 0.1.0"),
+                T0 + 60.0
+            )
+            .because,
+        Because::Untried
+    );
     for route in [Route::KeepGoingFullCount, Route::ResetCreditAutoSpend] {
-        assert!(
-            !proof
-                .decide(
-                    route,
-                    Standing::Unsettled,
-                    Some("codex-cli 0.1.0"),
-                    T0 + 60.0
-                )
-                .wide
-        );
         assert!(
             proof
                 .decide(
@@ -745,4 +756,126 @@ impl car_config::Links for NoLinks {
     fn is_symlink(&self, _path: &Path) -> bool {
         false
     }
+}
+
+#[test]
+fn a_tried_route_is_wide_untried_and_proven_and_narrow_after_a_contradiction_or_an_unknown() {
+    let route = Route::ResetCreditAutoSpend;
+    let fresh = |last: Option<Outcome>, streak: i64| Record {
+        route,
+        engine: ENGINE.into(),
+        verified: streak,
+        contradicted: i64::from(last == Some(Outcome::Contradicted)),
+        unknown: i64::from(last == Some(Outcome::Unknown)),
+        streak,
+        last,
+        last_at: last.map(|_| T0),
+    };
+    for standing in [Standing::Unsettled, Standing::FailElsewhere] {
+        // UNTRIED: nothing recorded on this engine (another engine's record says nothing of it).
+        let mut elsewhere = fresh(Some(Outcome::Contradicted), 0);
+        elsewhere.engine = OLDER.into();
+        for record in [None, Some(&elsewhere)] {
+            assert_eq!(
+                decide(route, standing, Some(ENGINE), record, true),
+                Decision {
+                    wide: true,
+                    because: Because::Untried
+                }
+            );
+        }
+        // PROVEN: one verified outcome in a row.
+        assert_eq!(
+            decide(
+                route,
+                standing,
+                Some(ENGINE),
+                Some(&fresh(Some(Outcome::Verified), 1)),
+                true
+            )
+            .because,
+            Because::Verified
+        );
+        // NARROWED: a contradiction or an unknown since.
+        for last in [Outcome::Contradicted, Outcome::Unknown] {
+            assert_eq!(
+                decide(
+                    route,
+                    standing,
+                    Some(ENGINE),
+                    Some(&fresh(Some(last), 0)),
+                    true
+                ),
+                Decision {
+                    wide: false,
+                    because: Because::NotYet
+                }
+            );
+        }
+        // Never untried with the file unreadable or no engine.
+        assert_eq!(
+            decide(route, standing, Some(ENGINE), None, false).because,
+            Because::Unreadable
+        );
+        assert_eq!(
+            decide(route, standing, None, None, true).because,
+            Because::NoEngine
+        );
+    }
+    // A FAIL here and a PASS here are v0.6.26's whatever is recorded.
+    assert!(!decide(route, Standing::FailHere, Some(ENGINE), None, true).wide);
+    assert_eq!(
+        decide(route, Standing::Pass, Some(ENGINE), None, true).because,
+        Because::Measured
+    );
+    assert_eq!(Because::Untried.as_str(), "untried");
+}
+
+#[test]
+fn the_engines_cap_keeps_an_engine_whose_tried_route_is_narrowed() {
+    let proof = memory();
+    let route = Route::ResetCreditAutoSpend;
+    // The oldest engine was NARROWED by a contradiction; eight newer engines follow.
+    proof.record_outcome(route, "codex-cli 0.0.0", Outcome::Contradicted, T0);
+    for index in 1..=ENGINES_LIMIT {
+        proof.record_outcome(
+            route,
+            &format!("codex-cli 0.{index}.0"),
+            Outcome::Verified,
+            T0 + index as f64,
+        );
+    }
+    let held = proof.proofs(T0 + 100.0);
+    assert_eq!(held.engines().len(), ENGINES_LIMIT);
+    assert!(
+        held.engines().contains(&"codex-cli 0.0.0"),
+        "the narrowed engine is kept"
+    );
+    assert!(
+        !held.engines().contains(&"codex-cli 0.1.0"),
+        "the oldest other engine went"
+    );
+    assert!(
+        !proof
+            .decide(
+                route,
+                Standing::Unsettled,
+                Some("codex-cli 0.0.0"),
+                T0 + 100.0
+            )
+            .wide
+    );
+    // Where every engine is narrowed, the oldest goes anyway (the cap holds).
+    let all = memory();
+    for index in 0..=ENGINES_LIMIT {
+        all.record_outcome(
+            route,
+            &format!("codex-cli 1.{index}.0"),
+            Outcome::Unknown,
+            T0 + index as f64,
+        );
+    }
+    let kept = all.proofs(T0 + 100.0);
+    assert_eq!(kept.engines().len(), ENGINES_LIMIT);
+    assert!(!kept.engines().contains(&"codex-cli 1.0.0"));
 }

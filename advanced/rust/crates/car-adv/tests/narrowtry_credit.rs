@@ -252,6 +252,8 @@ fn world(replies: &[String]) -> Arc<world::Shared> {
 fn code(home: &Home, shared: &Arc<world::Shared>, narrowed: Option<Narrowing>) -> ResetCredit {
     let made = shared.world_of();
     let mut code = ResetCredit::new(home.paths.clone(), made.open.clone(), made.keys.clone());
+    // Seat rcnow: the verify read's second reading waits 30 s in the product; here it does not wait.
+    code.pause_with(Arc::new(|_| {}));
     code.bind_to(home.bound());
     if let Some(narrowed) = narrowed {
         code.narrow_with(narrowed);
@@ -439,12 +441,21 @@ fn ask_me_first_still_asks_on_a_proven_engine() {
 
 #[test]
 fn rf7_another_engines_evidence_opens_nothing() {
+    // Seat rcnow (Q-C revised 2026-12-04): an engine with nothing recorded is UNTRIED and its due rule tries on its own
+    // (rcnow_credit's rt7), so here the engine in force was NARROWED by a contradicted spend; another engine's verified
+    // one does not open it.
     let home = home("rf7");
     home.proof().record_outcome(
         Route::ResetCreditAutoSpend,
         "0.169.0",
         Outcome::Verified,
         NOW - 60.0,
+    );
+    home.proof().record_outcome(
+        Route::ResetCreditAutoSpend,
+        ENGINE,
+        Outcome::Contradicted,
+        NOW - 30.0,
     );
     let narrowed = narrowing(&home, Some(ENGINE), Table::new());
     due_rule(&home, Some(narrowed), false);
@@ -458,7 +469,12 @@ fn rf7_another_engines_evidence_opens_nothing() {
         &reply(5, RESET5 + 18_000, 1, true),
     );
     assert_eq!(blind.spends().len(), 1, "the person's spend goes");
-    assert_eq!(record(&blind), None, "no engine: nothing kept");
+    // No engine: nothing kept (the record is the planted contradiction alone).
+    assert_eq!(
+        record(&blind),
+        Some((0, 1, 0, 0)),
+        "no engine: nothing kept"
+    );
 }
 
 #[test]

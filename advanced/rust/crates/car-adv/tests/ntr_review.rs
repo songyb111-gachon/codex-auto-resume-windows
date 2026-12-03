@@ -197,6 +197,8 @@ fn world(replies: &[String]) -> Arc<world::Shared> {
 fn code(home: &Home, shared: &Arc<world::Shared>, narrowed: Narrowing) -> ResetCredit {
     let made = shared.world_of();
     let mut code = ResetCredit::new(home.paths.clone(), made.open.clone(), made.keys.clone());
+    // Seat rcnow: the verify read's second reading waits 30 s in the product; here it does not wait.
+    code.pause_with(Arc::new(|_| {}));
     code.bind_to(home.bound());
     code.narrow_with(narrowed);
     code
