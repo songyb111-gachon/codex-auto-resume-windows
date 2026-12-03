@@ -116,6 +116,16 @@ namespace CodexAutoResume
 
         private static double? Maybe(object value) { return value == null ? (double?)null : (double)value; }
 
+        /// A number, or one JSON cannot carry spelled as Python's repr spells it (SurfaceRender's Number).
+        private static double Number(object value)
+        {
+            string word = value as string;
+            if (word == "nan") return double.NaN;
+            if (word == "inf") return double.PositiveInfinity;
+            if (word == "-inf") return double.NegativeInfinity;
+            return (double)value;
+        }
+
         private static List<KeyValuePair<object, int[]>> Targets(object value)
         {
             var targets = new List<KeyValuePair<object, int[]>>();
@@ -279,6 +289,15 @@ namespace CodexAutoResume
                 renderer.Lone = SurfaceMath.Truthy(look["lone"]);
                 object sweep = SurfaceRender.Field(look, "sweep_ms");
                 renderer.SweepMs = sweep == null ? (double?)null : (double)sweep;
+                // The system colours a test pinned (its system_rgb patched in the renderer's module; seat core5), as a
+                // render job's "system": SurfaceRenderer.SystemColours; none, Windows' own.
+                var system = SurfaceRender.Field(look, "system") as Dictionary<string, object>;
+                SurfaceRenderer.SystemColours = null;
+                if (system != null)
+                {
+                    SurfaceRenderer.SystemColours = new Dictionary<string, int[]>();
+                    foreach (KeyValuePair<string, object> pair in system) SurfaceRenderer.SystemColours[pair.Key] = Ints(pair.Value);
+                }
             }
             if (call.ContainsKey("letters")) renderer.Letters = F(call, "letters") as string;
             // The face the test stands in for Windows' UI font (fonts.windows_ui_face, or a message_face it patched),
@@ -574,7 +593,10 @@ namespace CodexAutoResume
                 case "corner_coverage":
                 {
                     var rows = new List<object>();
-                    foreach (byte[] row in CardCorner.Coverage(D(call, "radius"), Maybe(F(call, "smoothing"))))
+                    // A radius JSON cannot carry comes as Python's repr's word ("nan", "inf", "-inf"; seat core5), and
+                    // the C#'s own ArgumentException or OverflowException for it goes back as the proxy's ValueError or
+                    // OverflowError (CardCorner.Size).
+                    foreach (byte[] row in CardCorner.Coverage(Number(call["radius"]), Maybe(F(call, "smoothing"))))
                     {
                         var levels = new List<object>(row.Length);
                         foreach (byte level in row) levels.Add((double)level);
