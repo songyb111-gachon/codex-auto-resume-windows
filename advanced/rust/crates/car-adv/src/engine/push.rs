@@ -177,7 +177,9 @@ impl Code for PushNotices {
                 Some(Value::Str(text)) => Value::Str(text.clone()),
                 _ => Value::Null,
             };
+            // `isinstance(at, (int, float))` holds for a bool too: True is 1.0 and False 0.0, as `float(at)` reads them
             let at = match facts.get("at") {
+                Some(Value::Bool(flag)) => f64::from(u8::from(*flag)),
                 Some(at @ (Value::Int(_) | Value::Float(_))) => {
                     crate::state::py::as_f64(at).unwrap_or(f64::NAN)
                 }

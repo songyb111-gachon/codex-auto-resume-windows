@@ -714,7 +714,7 @@ def rows(label):
         if connection is None:
             say(label, [])
             return
-        say(label, [[row["channel"], row["event"], row["category"], row["alias"], row["state"], row["created_at"]]
+        say(label, [[row["channel"], row["event"], row["category"], row["alias"], row["state"], row["at"], row["tries"]]
                     for row in connection.execute("SELECT * FROM outbox ORDER BY item_id")])
 
 
