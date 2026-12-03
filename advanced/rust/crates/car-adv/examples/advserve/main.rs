@@ -14,6 +14,7 @@
 //! the test's scratch folder; nothing else is read or written, and no window, process or network is touched.
 
 mod claim;
+mod ops_covadv;
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
 mod defs;
@@ -471,6 +472,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         // seat proxy5b4: the Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
         "p5b4" => ops_proxy5b4::call(line),
         "p5c" => ops_proxy5c::call(line),
+        // seat covadv: product functions the coverage family holds to v0.6.26 (ops_covadv.rs)
+        "covadv" => ops_covadv::call(line),
         "p5d" => ops_proxy5d::call(line),
         "p5d2" => ops_proxy5d2::call(line),
         "p5e" => ops_proxy5e::call(line),
