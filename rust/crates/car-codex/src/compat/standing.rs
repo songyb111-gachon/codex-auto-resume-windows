@@ -220,7 +220,7 @@ pub fn in_range(key: Option<[i64; 6]>, advisory: &Advisory) -> bool {
     let Some(key) = key else {
         return false;
     };
-    if advisory.low.is_some_and(|low| key < low) {
+    if advisory.low.is_some_and(|low| key <= low) {
         return false;
     }
     if advisory.high.is_some_and(|high| key >= high) {
