@@ -24,7 +24,7 @@ use car_policy::classify::continuation::{
 };
 use car_policy::classify::text::is_word;
 
-use crate::appserver::{Protocol, Results};
+use crate::appserver::{AddAnswer, Helper, PendingAdd, Protocol, Results};
 use crate::errors::{Error, Result};
 use crate::layout;
 use crate::pairing;
@@ -45,6 +45,83 @@ pub const VERSION_SECONDS: f64 = 10.0;
 pub const HELP_SECONDS: f64 = 20.0;
 pub const SEND_SECONDS: f64 = 45.0;
 pub const KILLED_SECONDS: f64 = 5.0;
+
+/// NU11 (NU11-13-DESIGN 1.2): whether the second send route is built in - an engine whose `codex queue --help` runs and
+/// no longer offers the flags is accepted where its own generated schema offers `thread/queue/add` (and the delete), its
+/// continuations then one `thread/queue/add` through core's own helper. OFF in beta.3 (DECISIONS "NU11-NU13's design
+/// questions", 2026-12-04: on only after MQR passes and the owner's yes); while off the schema is never asked and every
+/// answer is v0.6.26's. Tests and the harness turn it on through [`set_second_route`] or a Backend's `second_route`.
+pub const SECOND_ROUTE: bool = false;
+/// How long a schema that could not be read or produced is believed before it is asked again (autocheck's
+/// `RETRY_AFTER`); a new engine file stamp asks at once.
+pub const SCHEMA_RETRY_AFTER: f64 = 6.0 * 3600.0;
+
+static SECOND_ROUTE_ON: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(SECOND_ROUTE);
+
+/// What a new Backend's `second_route` starts as: [`SECOND_ROUTE`] unless a test or the harness set it.
+pub fn second_route() -> bool {
+    SECOND_ROUTE_ON.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// For tests and the harness alone: every Backend made from now on starts with the second route on or off.
+pub fn set_second_route(on: bool) {
+    SECOND_ROUTE_ON.store(on, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// How continuations reach Codex on the engine in force (NU11-13-DESIGN 1.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Route {
+    /// `codex queue --thread <id> --message=<text>`, exactly v0.6.26.
+    Cli,
+    /// One `thread/queue/add` through core's own App Server helper (A2's second way).
+    AppServer,
+}
+
+impl Route {
+    /// The route's word, for the report, the log and the surfaces.
+    pub fn word(self) -> &'static str {
+        match self {
+            Route::Cli => "queue",
+            Route::AppServer => "app_server",
+        }
+    }
+}
+
+/// One schema verdict kept for an engine file: (path, its stamp, the verdict, when it was asked).
+type SchemaKept = (String, (u64, u64), &'static str, std::time::Instant);
+
+/// The schema verdicts of this process, per engine path and file stamp: a PASS or FAIL is kept for the stamp, an
+/// UNAVAILABLE for [`SCHEMA_RETRY_AFTER`] (discovery's probes, the watcher's backend and the advanced check share it, so
+/// one engine file is asked once).
+static SCHEMAS: Mutex<Vec<SchemaKept>> = Mutex::new(Vec::new());
+
+fn schemas() -> std::sync::MutexGuard<'static, Vec<SchemaKept>> {
+    SCHEMAS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn kept_schema(exe: &str, stamp: (u64, u64)) -> Option<&'static str> {
+    schemas()
+        .iter()
+        .find(|(path, at, _, _)| path == exe && *at == stamp)
+        .and_then(|(_, _, verdict, asked)| {
+            (*verdict != UNAVAILABLE || asked.elapsed().as_secs_f64() < SCHEMA_RETRY_AFTER)
+                .then_some(*verdict)
+        })
+}
+
+fn keep_schema(exe: &str, stamp: (u64, u64), verdict: &'static str) {
+    let mut held = schemas();
+    held.retain(|(path, at, _, _)| !(path == exe && *at == stamp));
+    held.push((exe.to_owned(), stamp, verdict, std::time::Instant::now()));
+}
+
+/// Forget every kept schema verdict (a fresh process's; tests and the harness).
+pub fn forget_schemas() {
+    schemas().clear();
+}
 
 /// `offers(help_text, flag)`: whether a `--help` text lists `flag` as an option of its own.
 pub fn offers(help_text: &str, flag: &str) -> bool {
@@ -91,6 +168,7 @@ pub fn reset() {
     *VERIFIED
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    forget_schemas();
 }
 
 /// What a process run to its end left: its exit code (as Windows gives it, unsigned) and its output, decoded.
@@ -310,6 +388,15 @@ pub struct Backend {
     pub layout: Option<Arc<Value>>,
     /// What the helper last met on this backend (`protocol_results`).
     pub protocol_results: Results,
+    /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
+    pub second_route: bool,
+    /// The route decided with `version_signature` (the file stamp it holds for).
+    route: Option<Route>,
+    /// The route the last `engine_checks()` accepted, or None where it accepted none.
+    last_route: Option<Route>,
+    /// The `protocol_queue_add_method` check the last `engine_checks()` made: only where `codex queue --help` ran and
+    /// no longer offers the flags and the second route is on.
+    queue_add_check: Option<&'static str>,
 }
 
 impl Backend {
@@ -349,6 +436,10 @@ impl Backend {
             app_look_why: None,
             layout: None,
             protocol_results: Vec::new(),
+            second_route: second_route(),
+            route: None,
+            last_route: None,
+            queue_add_check: None,
         }
     }
 
@@ -462,6 +553,8 @@ impl Backend {
 
     /// `engine_checks()`: the engine's three structural checks, with the version and the signature they were made on.
     pub fn engine_checks(&mut self) -> Map {
+        self.last_route = None;
+        self.queue_add_check = None;
         let mut checks = Map::new();
         for (key, value) in [
             ("official_location", Value::from(FAIL)),
@@ -488,8 +581,16 @@ impl Backend {
             ]),
         );
         if Some(signature) == self.version_signature {
+            let route = self.route.unwrap_or(Route::Cli);
             checks.insert("version_runs".into(), Value::from(PASS));
-            checks.insert("queue_flags".into(), Value::from(PASS));
+            checks.insert(
+                "queue_flags".into(),
+                Value::from(if route == Route::Cli { PASS } else { FAIL }),
+            );
+            if route == Route::AppServer {
+                self.queue_add_check = Some(PASS);
+            }
+            self.last_route = Some(route);
             checks.insert(
                 "version".into(),
                 self.engine_version
@@ -512,6 +613,19 @@ impl Backend {
         };
         if !flags {
             checks.insert("queue_flags".into(), Value::from(FAIL));
+            if self.second_route {
+                // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
+                let verdict = self.schema_verdict(signature);
+                self.queue_add_check = Some(verdict);
+                if verdict == PASS {
+                    // Capped at COMPATIBLE: the registry's evidence was made on `codex queue`, never on this route.
+                    self.engine_version = Some(version);
+                    self.engine_verified = false;
+                    self.version_signature = Some(signature);
+                    self.route = Some(Route::AppServer);
+                    self.last_route = Some(Route::AppServer);
+                }
+            }
             return self.keep(&checks);
         }
         checks.insert("queue_flags".into(), Value::from(PASS));
@@ -519,7 +633,31 @@ impl Backend {
         self.engine_verified =
             verified_versions(self.bundled.as_deref(), &self.product_version).contains(&version);
         self.version_signature = Some(signature);
+        self.route = Some(Route::Cli);
+        self.last_route = Some(Route::Cli);
         self.keep(&checks)
+    }
+
+    /// The `protocol_queue_add_method` verdict for this engine file: kept for its stamp, else asked
+    /// ([`crate::schema::ask_schema`], on an empty scratch home under the temporary folder).
+    fn schema_verdict(&self, signature: (u64, u64)) -> &'static str {
+        if let Some(kept) = kept_schema(&self.codex_exe, signature) {
+            return kept;
+        }
+        let verdict = crate::schema::ask_schema(self).verdict;
+        keep_schema(&self.codex_exe, signature, verdict);
+        verdict
+    }
+
+    /// NU11: the route the last `engine_checks()` accepted (None where it accepted none).
+    pub fn last_route(&self) -> Option<Route> {
+        self.last_route
+    }
+
+    /// NU11: the `protocol_queue_add_method` check the last `engine_checks()` made, where it made one (only on an
+    /// engine whose `codex queue --help` ran and no longer offers the flags, with the second route on).
+    pub fn queue_add_check(&self) -> Option<&'static str> {
+        self.queue_add_check
     }
 
     /// `last_checks()`: the result of the most recent `engine_checks()`, or None before the first.
@@ -537,7 +675,7 @@ impl Backend {
         if !is("version_runs", PASS) || is("queue_flags", UNAVAILABLE) {
             return Err(Error::Adapter("codex_binary_unavailable"));
         }
-        if !is("queue_flags", PASS) {
+        if !is("queue_flags", PASS) && self.queue_add_check != Some(PASS) {
             return Err(Error::Adapter("unsupported_codex_version"));
         }
         Ok(())
@@ -771,14 +909,14 @@ impl Backend {
     }
 
     /// `send(thread_id, prompt, launch_guard=)`: only a spawn failure permits a retry; every uncertainty after it is
-    /// terminal.
+    /// terminal. On the second route (NU11) the "spawn" is the add's one write to the helper opened before the guard.
     pub fn send(
         &mut self,
         thread_id: &str,
         prompt: &Value,
         launch_guard: Option<&mut dyn LaunchGuard>,
     ) -> Map {
-        let (text, remote) = match self.send_preflight(thread_id, prompt) {
+        let prepared = match self.send_preflight(thread_id, prompt) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
@@ -795,18 +933,12 @@ impl Backend {
                 };
             }
         }
-        let started = self.send_start(thread_id, &text, remote);
+        let started = self.start_prepared(thread_id, prepared);
         if let Some(guard) = guard.as_mut() {
             // A guard exit can fail after Popen; the process then already exists, and its receipt is read below.
             let _ = guard.exit();
-            if started.is_err() {
-                return not_started("queue_spawn_failed");
-            }
         }
-        let Ok(process) = started else {
-            return not_started("queue_spawn_failed");
-        };
-        receipt(thread_id, process)
+        sent(thread_id, Ok(()), Some(started))
     }
 
     /// `send(...)` with a launch guard of the other shape (Integration 6, for car-engine's `store.submission_guard`):
@@ -814,21 +946,23 @@ impl Backend {
     /// guard raised entering or leaving. The process is started inside `body`, where `with launch_guard as permitted:`
     /// starts it; every answer is `send`'s: refused before the guard is asked, `queue_consent_refused` where it did not
     /// permit, `queue_spawn_failed` where it raised before a process existed or the start failed, and a process that
-    /// exists has its receipt read even where the guard raised leaving.
+    /// exists has its receipt read even where the guard raised leaving. On the second route the add is written inside
+    /// `body` and its answer read after the guard is left.
     pub fn send_within(
         &mut self,
         thread_id: &str,
         prompt: &Value,
         scope: &mut LaunchScope<'_>,
     ) -> Map {
-        let (text, remote) = match self.send_preflight(thread_id, prompt) {
+        let prepared = match self.send_preflight(thread_id, prompt) {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let mut started: Option<std::result::Result<Child, ()>> = None;
+        let mut prepared = Some(prepared);
+        let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
-            if permitted {
-                started = Some(self.send_start(thread_id, &text, remote).map_err(|_| ()));
+            if permitted && let Some(prepared) = prepared.take() {
+                started = Some(self.start_prepared(thread_id, prepared));
             }
         });
         sent(thread_id, entered, started)
@@ -836,8 +970,9 @@ impl Backend {
 
     /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
     /// tick, as the reference's pool calls one `Backend.send` from each worker): the backend is held for its checks and
-    /// for the start alone, never while the receipt is waited for, so sends wait for their receipts beside each other
-    /// and the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
+    /// for the start alone (on the second route: the helper's opening and the add's write), never while the receipt
+    /// is waited for, so sends wait for their receipts beside each other and the tick's own calls go on, as Python's
+    /// unlocked backend does. Every answer is `send_within`'s.
     pub fn send_shared(
         backend: &std::sync::Mutex<Backend>,
         thread_id: &str,
@@ -850,28 +985,31 @@ impl Backend {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         };
         let checked = held().send_preflight(thread_id, prompt);
-        let (text, remote) = match checked {
+        let prepared = match checked {
             Ok(found) => found,
             Err(refused) => return refused,
         };
-        let mut started: Option<std::result::Result<Child, ()>> = None;
+        let mut prepared = Some(prepared);
+        let mut started: Option<Started> = None;
         let entered = scope(&mut |permitted: bool| {
-            if permitted {
-                let start = held().send_start(thread_id, &text, remote);
-                started = Some(start.map_err(|_| ()));
+            if permitted && let Some(prepared) = prepared.take() {
+                let start = held().start_prepared(thread_id, prepared);
+                started = Some(start);
             }
         });
         sent(thread_id, entered, started)
     }
 
     /// `send`'s checks before the guard: a canonical id, a prompt that fits, a compatible engine, a command line
-    /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses.
+    /// that fits; the prompt as text and whether the managed daemon is spoken to, or the answer that refuses. On the
+    /// second route (NU11) the helper is opened here, before the guard: a helper that cannot be opened is
+    /// `queue_spawn_failed` with nothing written, as a `codex queue` that never started.
     fn send_preflight(
         &mut self,
         thread_id: &str,
         prompt: &Value,
-    ) -> std::result::Result<(String, bool), Map> {
-        let preflight = (|| -> Result<(String, bool)> {
+    ) -> std::result::Result<Prepared, Map> {
+        let preflight = (|| -> Result<(String, bool, Option<Route>)> {
             canonical_uuid(thread_id)?;
             let text = match prompt {
                 Value::Str(text) => text,
@@ -886,13 +1024,39 @@ impl Backend {
                 .map(str::to_owned)
                 .unwrap_or_else(|| String::from_utf8_lossy(text.as_bytes()).into_owned());
             self.compatible()?;
+            if self.last_route == Some(Route::AppServer) {
+                return Ok((text, false, Some(Route::AppServer)));
+            }
             let remote = self.queue_daemon_remote()?;
             if command_line_units(&self.send_argv(thread_id, &text, remote)) > COMMAND_LINE_UNITS {
                 return Err(Error::Python("ValueError"));
             }
-            Ok((text, remote))
+            Ok((text, remote, Some(Route::Cli)))
         })();
-        preflight.map_err(|_| not_started("queue_preflight_failed"))
+        let (text, remote, route) = preflight.map_err(|_| not_started("queue_preflight_failed"))?;
+        if route != Some(Route::AppServer) {
+            return Ok(Prepared::Cli { text, remote });
+        }
+        match Protocol::open_helper(self) {
+            Ok(helper) => Ok(Prepared::AppServer { text, helper }),
+            Err(_) => Err(not_started("queue_spawn_failed")),
+        }
+    }
+
+    /// Inside the guard: start `codex queue`, or write the one add (the backend is not borrowed past this).
+    fn start_prepared(&self, thread_id: &str, prepared: Prepared) -> Started {
+        match prepared {
+            Prepared::Cli { text, remote } => match self.send_start(thread_id, &text, remote) {
+                Ok(process) => Started::Process(process),
+                Err(_) => Started::NotStarted,
+            },
+            Prepared::AppServer { text, helper } => {
+                match helper.queue_add(thread_id, &text, &car_platform::ipc_pipe::uuid4()) {
+                    Ok(pending) => Started::Added(pending),
+                    Err(()) => Started::AddUnconfirmed,
+                }
+            }
+        }
     }
 
     /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
@@ -960,17 +1124,105 @@ fn answer(pairs: Vec<(&str, Value)>) -> Map {
     }
 }
 
+/// A send checked and ready to start: the words, and how they go.
+enum Prepared {
+    Cli { text: String, remote: bool },
+    AppServer { text: String, helper: Helper },
+}
+
+/// What the start inside the guard left.
+enum Started {
+    /// `codex queue` runs: its receipt is read.
+    Process(Child),
+    /// The process could not be started: nothing was sent.
+    NotStarted,
+    /// The add was written to the helper: its answer is read.
+    Added(PendingAdd),
+    /// Writing the add failed part-way or the helper went away while it was written: it may have been taken.
+    AddUnconfirmed,
+}
+
 /// What a started send answers: its receipt, read within `SEND_SECONDS`, or why it is unknown.
-/// What a send answers once the guard was left: the receipt of a process that exists, else why none was started.
+/// What a send answers once the guard was left: the receipt of a process that exists (or the add's answer), else
+/// why none was started.
 fn sent(
     thread_id: &str,
     entered: std::result::Result<(), Raised>,
-    started: Option<std::result::Result<Child, ()>>,
+    started: Option<Started>,
 ) -> Map {
     match (entered, started) {
-        (_, Some(Ok(process))) => receipt(thread_id, process),
+        (_, Some(Started::Process(process))) => receipt(thread_id, process),
+        (_, Some(Started::Added(pending))) => add_receipt(pending.answer()),
+        (_, Some(Started::AddUnconfirmed)) => unknown("queue_result_unknown"),
         (Ok(()), None) => not_started("queue_consent_refused"),
         _ => not_started("queue_spawn_failed"),
+    }
+}
+
+fn unknown(code: &str) -> Map {
+    answer(vec![
+        ("outcome", Value::from("unknown")),
+        ("error_code", Value::from(code)),
+    ])
+}
+
+/// The JSON-RPC errors that refuse a request before it is acted on (NU11-13-DESIGN 1.3; M3's -32600 measured).
+pub const ADD_REFUSALS: [i64; 3] = [-32600, -32601, -32602];
+
+/// `markerfree._queue_id(result)`: the queued item's id in what thread/queue/add answered, in a shape this knows.
+pub fn added_queue_id(result: &Value) -> Option<String> {
+    let Value::Object(map) = result else {
+        return None;
+    };
+    let mut found: Vec<Value> = vec![
+        map.get("queuedSubmissionId")
+            .cloned()
+            .unwrap_or(Value::Null),
+        map.get("id").cloned().unwrap_or(Value::Null),
+    ];
+    for name in ["queuedSubmission", "item"] {
+        if let Some(Value::Object(nested)) = map.get(name) {
+            found.push(nested.get("id").cloned().unwrap_or(Value::Null));
+        }
+    }
+    found.into_iter().find(is_uuid).and_then(|id| match id {
+        Value::Str(text) => text.as_str().map(str::to_owned),
+        _ => None,
+    })
+}
+
+/// The add's receipt (NU11-13-DESIGN 1.3): a canonical queued id is `accepted`; a refusal before acting is
+/// `not_started`; everything else is `unknown` (A6: never sent again).
+pub fn add_receipt(answered: AddAnswer) -> Map {
+    match answered {
+        AddAnswer::Result(result) => {
+            let oversize = matches!(&result, Value::Object(map)
+                if map.contains_key(crate::appserver::OVERSIZE));
+            match added_queue_id(&result).filter(|_| !oversize) {
+                Some(queue_id) => answer(vec![
+                    ("outcome", Value::from("accepted")),
+                    ("queue_id", Value::from(queue_id.as_str())),
+                ]),
+                None => answer(vec![
+                    ("outcome", Value::from("unknown")),
+                    ("error_code", Value::from("queue_response_unconfirmed")),
+                    ("receipt_detail", Value::from("unrecognized_result")),
+                ]),
+            }
+        }
+        AddAnswer::Error(error) => {
+            let refused = matches!(&error, Value::Object(map)
+                if !map.contains_key(crate::appserver::OVERSIZE)
+                    && matches!(map.get("code"), Some(Value::Int(code))
+                        if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code))));
+            if refused {
+                not_started("queue_add_refused")
+            } else {
+                unknown("queue_result_unknown")
+            }
+        }
+        AddAnswer::Timeout => unknown("queue_timeout"),
+        AddAnswer::Ended => unknown("queue_result_unknown"),
     }
 }
 

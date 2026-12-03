@@ -13,6 +13,12 @@
 //! * `{"sleep": seconds}`, `{"exit": code}`.
 //!
 //! `before` lines are written at the start; `on_close` is `exit` (the default) or `hang` (it then waits to be ended).
+//!
+//! NU11: `app-server generate-json-schema [--experimental] --out <dir>` answers from the script's `schema`: `{"sleep":
+//! s, "code": n, "document": V | "text": "...", "plain": {...}}` - `plain` (where given) stands for the whole entry when
+//! `--experimental` is absent; `document` (JSON) or `text` (as it is) is written to
+//! `<dir>/codex_app_server_protocol.schemas.json` when the code is 0. No `schema` entry: exit 2, as an engine that has
+//! no such command. `thread/queue/add` is answered by the server's `answers` like any method.
 
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -116,6 +122,38 @@ fn act(action: &Value, id: &Value) -> Option<i32> {
         return Some(code as i32);
     }
     None
+}
+
+fn schema(entry: &Value, arguments: &[String]) -> i32 {
+    if entry.is_null() {
+        return 2;
+    }
+    let experimental = arguments.iter().any(|each| each == "--experimental");
+    let entry = match entry.get("plain") {
+        Some(plain) if !experimental => plain,
+        _ => entry,
+    };
+    if let Some(seconds) = entry.get("sleep").and_then(Value::as_f64) {
+        std::thread::sleep(Duration::from_secs_f64(seconds));
+    }
+    let code = entry.get("code").and_then(Value::as_i64).unwrap_or(0) as i32;
+    if code != 0 {
+        return code;
+    }
+    let Some(out) = arguments
+        .iter()
+        .position(|each| each == "--out")
+        .and_then(|at| arguments.get(at + 1))
+    else {
+        return 2;
+    };
+    let file = Path::new(out).join("codex_app_server_protocol.schemas.json");
+    if let Some(text) = entry.get("text").and_then(Value::as_str) {
+        let _ = std::fs::write(&file, text.as_bytes());
+    } else if let Some(document) = entry.get("document") {
+        let _ = std::fs::write(&file, serde_json::to_vec(document).unwrap_or_default());
+    }
+    0
 }
 
 fn server(script: &Value, folder: &Path) -> i32 {
@@ -226,6 +264,7 @@ fn run() {
         ["--version", ..] => simple(&script["version"], ""),
         ["queue", "--help", ..] => simple(&script["help"], ""),
         ["queue", ..] => simple(&script["queue"], &thread),
+        ["app-server", "generate-json-schema", ..] => schema(&script["schema"], &arguments),
         ["app-server", ..] => server(&script["server"], &folder),
         _ => 2,
     };

@@ -17,7 +17,7 @@ use super::probes::{
     api_checks, candidate_paths, engine_from_backend, engine_from_discovery, server_check,
     source_checks,
 };
-use super::standing::{FAIL, INCOMPATIBLE, UNKNOWN, accepted_word};
+use super::standing::{FAIL, INCOMPATIBLE, UNKNOWN, accepted_word_on};
 use super::views::{Registry, assemble};
 use crate::errors::{Error, Result};
 use crate::transport::Backend;
@@ -102,7 +102,12 @@ impl Evaluator {
             .engine_version
             .as_deref()
             .map_or(Value::Null, Value::from);
-        accepted_word(&version, &sources_of(self.bundled.as_ref(), &self.cache))
+        let second = backend.last_route() == Some(crate::transport::Route::AppServer);
+        accepted_word_on(
+            &version,
+            &sources_of(self.bundled.as_ref(), &self.cache),
+            second,
+        )
     }
 
     fn engine_key_of(&self, backend: Option<&Backend>, discovery: &[(String, Value)]) -> EngineKey {

@@ -91,6 +91,21 @@ pub const ACCEPTED_CHECKS: [(&str, &str); 4] = [
     ("single_candidate", PASS),
 ];
 
+/// NU11 (NU11-13-DESIGN 1.4): the beta check `protocol_queue_add_method` - the engine's own generated schema offers
+/// `thread/queue/add` (threadId, input) and `thread/queue/delete` - beside the generated vocabulary (vocab_gen's CHECKS
+/// stay the tag's), as GF1 kept its words. Made only where `codex queue --help` ran and no longer offers the flags.
+pub const QUEUE_ADD_CHECK: &str = "protocol_queue_add_method";
+/// The checks this beta adds, written to a report only where they were made ([`second_way`]).
+pub const BETA_CHECKS: [&str; 1] = [QUEUE_ADD_CHECK];
+
+/// Whether `checks` accept the engine by A2's second way: `queue_flags` FAIL and `protocol_queue_add_method` PASS.
+/// `exact_thread_recovery` is then proven by official_location + version_runs + the schema, and capped at COMPATIBLE:
+/// the registry's VERIFIED and CHECKED were made on `codex queue`, never on this route; its INCOMPATIBLE still wins.
+pub fn second_way(checks: &Map) -> bool {
+    pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL)
+        && pyval::is(checks.get(QUEUE_ADD_CHECK).unwrap_or(&Value::Null), PASS)
+}
+
 /// Worst first: `_ORDER`.
 pub fn order(state: &str) -> Option<u8> {
     Some(match state {
@@ -297,14 +312,26 @@ pub fn evidence_for<'a>(
 pub fn evaluate(checks: &Map, version: &Value, sources: &[Source<'_>]) -> Map {
     static MISSING: std::sync::LazyLock<Value> =
         std::sync::LazyLock::new(|| Value::from(UNAVAILABLE));
+    static TAKEN: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| Value::from(PASS));
+    let second = second_way(checks);
     let mut capabilities = Map::new();
     for (name, needed, tier) in CAPABILITIES {
+        let routed = second && name == "exact_thread_recovery";
         let results: Vec<&Value> = needed
             .iter()
-            .map(|check| checks.get(*check).unwrap_or(&MISSING))
+            .map(|check| {
+                if routed && *check == "queue_flags" {
+                    &TAKEN
+                } else {
+                    checks.get(*check).unwrap_or(&MISSING)
+                }
+            })
             .collect();
         let local = combine(&results);
-        let (evidence, origin, why) = evidence_for(name, version, sources);
+        let (mut evidence, mut origin, why) = evidence_for(name, version, sources);
+        if routed && matches!(evidence, Some(VERIFIED | CHECKED)) {
+            (evidence, origin) = (None, None);
+        }
         let (state, mut reason) = resolve(local, evidence);
         if needed.is_empty() && reason == "local_check_unavailable" {
             reason = "not_implemented";
@@ -371,9 +398,19 @@ pub const SEND_GATE: [&str; 2] = ["engine_present", "exact_thread_recovery"];
 
 /// `accepted_word(version, sources)`: the gate's word for an engine that passed its local checks.
 pub fn accepted_word(version: &Value, sources: &[Source<'_>]) -> &'static str {
+    accepted_word_on(version, sources, false)
+}
+
+/// [`accepted_word`] for an engine accepted by the route it takes: `second` where it was accepted by A2's second way
+/// (NU11: `queue_flags` FAIL, `protocol_queue_add_method` PASS - at most COMPATIBLE).
+pub fn accepted_word_on(version: &Value, sources: &[Source<'_>], second: bool) -> &'static str {
     let mut checks = Map::new();
     for (name, result) in ACCEPTED_CHECKS {
         checks.insert(Str::from(name), Value::from(result));
+    }
+    if second {
+        checks.insert(Str::from("queue_flags"), Value::from(FAIL));
+        checks.insert(Str::from(QUEUE_ADD_CHECK), Value::from(PASS));
     }
     let version = match version {
         Value::Str(_) => version.clone(),

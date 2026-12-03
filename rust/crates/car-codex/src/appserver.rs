@@ -30,6 +30,10 @@ pub const PROTOCOL_METHODS: [&str; 3] = [
     "account/rateLimits/read",
     "thread/queue/delete",
 ];
+/// NU11 (NU11-13-DESIGN 1.3): the one method of A2's second way. It is NOT a member of [`PROTOCOL_METHODS`] - the
+/// generic `call("thread/queue/add")` stays `protocol_method_not_allowed` - and is written only by
+/// [`Helper::queue_add`], the typed add core's send makes inside its launch guard.
+pub const ROUTE_METHODS: [&str; 1] = ["thread/queue/add"];
 pub const METHOD_UNKNOWN: &str = "protocol_method_unknown";
 pub const REFUSED: &str = "protocol_request_refused";
 /// The codes that mean Codex answered, and not in a way this version knows.
@@ -748,6 +752,20 @@ impl<'a> Protocol<'a> {
         Ok(())
     }
 
+    /// NU11: the helper opened for core's second send route (before the launch guard) and handed over whole, so the
+    /// backend is not borrowed while the add is written and its answer waited for.
+    pub fn open_helper(backend: &mut Backend) -> Result<Helper> {
+        let mut session = Protocol::open(backend)?;
+        Ok(Helper {
+            process: session.process.take(),
+            input: Arc::clone(&session.input),
+            answers: session.answers.take(),
+            reader: session.reader.take(),
+            closed: Arc::clone(&session.closed),
+            sequence: session.sequence,
+        })
+    }
+
     /// `_noted(error)`: what the helper met, as RESULTS keeps it.
     fn noted(&self, code: &'static str) -> &'static str {
         if code == "protocol_request_failed" {
@@ -850,28 +868,156 @@ impl<'a> Protocol<'a> {
     /// close its stdout: the close waits for the read in progress (a process the helper started can hold the pipe
     /// open after the helper ended), the next read fails, and the reader thread is joined - none is left running.
     pub fn close(&mut self) {
-        let Some(mut process) = self.process.take() else {
-            return;
-        };
-        drop(
-            self.input
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .take(),
+        shut(
+            &mut self.process,
+            &self.input,
+            &mut self.reader,
+            &self.closed,
+            &mut self.answers,
         );
-        if !wait(&mut process, EXIT_SECONDS) {
-            let _ = process.kill(); // only our own finite helper
-            wait(&mut process, EXIT_SECONDS);
+    }
+}
+
+/// `__exit__`'s steps on a helper's parts (a [`Protocol`]'s or a [`Helper`]'s).
+fn shut(
+    process: &mut Option<Child>,
+    input: &Input,
+    reader: &mut Option<std::thread::JoinHandle<()>>,
+    closed: &AtomicBool,
+    answers: &mut Option<Receiver<Map>>,
+) {
+    let Some(mut process) = process.take() else {
+        return;
+    };
+    drop(
+        input
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take(),
+    );
+    if !wait(&mut process, EXIT_SECONDS) {
+        let _ = process.kill(); // only our own finite helper
+        wait(&mut process, EXIT_SECONDS);
+    }
+    if let Some(reader) = reader.take() {
+        let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
+        while !reader.is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
         }
-        if let Some(reader) = self.reader.take() {
-            let until = Instant::now() + Duration::from_secs_f64(JOIN_SECONDS);
-            while !reader.is_finished() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(5));
+        closed.store(true, Ordering::SeqCst);
+        let _ = reader.join();
+    }
+    *answers = None;
+}
+
+// ------------------------------------------------------------------------------------------------ the second route
+/// NU11: core's helper, opened and initialized (codexHome and platformOs checked), held by the send alone - no
+/// backend borrowed. Dropped, it is closed as `__exit__` closes it.
+pub struct Helper {
+    process: Option<Child>,
+    input: Input,
+    answers: Option<Receiver<Map>>,
+    reader: Option<std::thread::JoinHandle<()>>,
+    closed: Arc<AtomicBool>,
+    sequence: i64,
+}
+
+/// What Codex answered the add, as read: its result, its error, nothing in [`CALL_SECONDS`], or the helper's end.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AddAnswer {
+    Result(Value),
+    Error(Value),
+    Timeout,
+    Ended,
+}
+
+/// The add written, its answer still to be read (outside the launch guard and the backend's lock).
+pub struct PendingAdd {
+    helper: Helper,
+    id: Value,
+}
+
+impl Helper {
+    /// The ONE request line of A2's second way, written inside the launch guard: `{"id": n, "method":
+    /// "thread/queue/add", "params": {"threadId": <id>, "input": [{"type": "text", "text": <words>}],
+    /// "clientUserMessageId": <client>}}`. Err where the write failed: it may have been taken (never sent again).
+    pub fn queue_add(
+        mut self,
+        thread_id: &str,
+        text: &str,
+        client_id: &str,
+    ) -> std::result::Result<PendingAdd, ()> {
+        self.sequence += 1;
+        let id = Value::from(self.sequence);
+        let input = Value::Array(vec![object(vec![
+            ("type", Value::from("text")),
+            ("text", Value::from(text)),
+        ])]);
+        let params = object(vec![
+            ("threadId", Value::from(thread_id)),
+            ("input", input),
+            ("clientUserMessageId", Value::from(client_id)),
+        ]);
+        let mut request = Map::new();
+        request.insert(Str::from("id"), id.clone());
+        request.insert(Str::from("method"), Value::from(ROUTE_METHODS[0]));
+        request.insert(Str::from("params"), params);
+        if write_line(&self.input, &Value::Object(request)).is_err() {
+            return Err(());
+        }
+        Ok(PendingAdd { helper: self, id })
+    }
+}
+
+impl PendingAdd {
+    /// The add's answer, waited for up to [`CALL_SECONDS`]; the helper closed after.
+    pub fn answer(mut self) -> AddAnswer {
+        let found = self.read();
+        self.helper.close();
+        found
+    }
+
+    fn read(&mut self) -> AddAnswer {
+        let Some(answers) = &self.helper.answers else {
+            return AddAnswer::Ended;
+        };
+        let deadline = Instant::now() + Duration::from_secs_f64(CALL_SECONDS);
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return AddAnswer::Timeout;
             }
-            self.closed.store(true, Ordering::SeqCst);
-            let _ = reader.join();
+            let response = match answers.recv_timeout(left) {
+                Ok(response) => response,
+                Err(RecvTimeoutError::Timeout) => return AddAnswer::Timeout,
+                Err(RecvTimeoutError::Disconnected) => return AddAnswer::Ended,
+            };
+            if !pyval::eq(response.get("id").unwrap_or(&Value::Null), &self.id) {
+                continue;
+            }
+            if let Some(error) = response.get("error") {
+                return AddAnswer::Error(error.clone());
+            }
+            return AddAnswer::Result(response.get("result").cloned().unwrap_or(Value::Null));
         }
-        self.answers = None;
+    }
+}
+
+impl Helper {
+    fn close(&mut self) {
+        shut(
+            &mut self.process,
+            &self.input,
+            &mut self.reader,
+            &self.closed,
+            &mut self.answers,
+        );
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 

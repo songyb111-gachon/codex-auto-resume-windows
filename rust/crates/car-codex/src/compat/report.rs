@@ -11,7 +11,25 @@ use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py};
 use car_machine::vocab_gen::compat_model as words;
 
-use super::standing::{CAPABILITIES, SEND_GATE, UNAVAILABLE, UNKNOWN, aggregate, own_reason};
+use super::standing::{
+    BETA_CHECKS, CAPABILITIES, FAIL, SEND_GATE, UNAVAILABLE, UNKNOWN, aggregate, own_reason,
+};
+
+/// NU11: the beta checks a report carries - each only where it was made (a valid result) and only beside a
+/// `queue_flags` FAIL, so a report on an engine whose `codex queue` still takes the flags is the tag's byte for byte,
+/// and a v0.6.26 reader (which iterates its own CHECKS) passes the extra key over.
+fn beta_checks(given: &Map, checks: &mut Map) {
+    if !pyval::is(checks.get("queue_flags").unwrap_or(&Value::Null), FAIL) {
+        return;
+    }
+    for name in BETA_CHECKS {
+        if let Some(result) = given.get(name)
+            && pyval::in_tuple(result, words::RESULTS)
+        {
+            checks.insert(Str::from(name), result.clone());
+        }
+    }
+}
 
 pub const REPORT_FORMAT: &str = words::REPORT_FORMAT;
 
@@ -276,6 +294,7 @@ fn validated(value: &Value, now: Option<f64>) -> Clean<Value> {
         }
         checks.insert(Str::from(*name), result);
     }
+    beta_checks(checks_in, &mut checks);
     let capabilities = clean_capabilities(get(value, "capabilities"))?;
     let engine = clean_engine(get(value, "engine"))?;
     let data = clean_data(get(value, "data"))?;
@@ -325,6 +344,7 @@ pub fn build_report(
                 .unwrap_or_else(|| Value::from(UNAVAILABLE)),
         );
     }
+    beta_checks(checks, &mut all);
     let mut report = Map::new();
     report.insert(Str::from("format"), Value::from(REPORT_FORMAT));
     report.insert(Str::from("checked_at"), Value::Float(checked_at));
