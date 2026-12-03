@@ -64,16 +64,14 @@ fn once_op(words: &OnceWords<'_>, op: &[Value]) -> Value {
     let name = text_at(op, 0);
     let args = &op[1.min(op.len())..];
     match name.as_str() {
-        "held" => words
-            .held()
-            .map_or_else(|class| raised(class), |held| held_value(&held)),
+        "held" => words.held().map_or_else(raised, |held| held_value(&held)),
         "words" => match words.words(&text_at(args, 0)) {
             Ok(found) => found.map_or(Value::Null, Value::Str),
             Err(class) => raised(class),
         },
         "count" => words
             .count()
-            .map_or_else(|class| raised(class), |count| Value::from(count as i64)),
+            .map_or_else(raised, |count| Value::from(count as i64)),
         "put" => {
             let text = args.get(1).cloned().unwrap_or(Value::Null);
             let guard_raises = matches!(args.get(3), Some(Value::Bool(true)));
@@ -95,7 +93,7 @@ fn once_op(words: &OnceWords<'_>, op: &[Value]) -> Value {
         }
         "remove" => words
             .remove(&text_at(args, 0))
-            .map_or_else(|class| raised(class), Value::Bool),
+            .map_or_else(raised, Value::Bool),
         "unchanged" => {
             let seen = match args.get(1) {
                 Some(Value::Str(text)) => Some(text.clone()),
@@ -112,7 +110,7 @@ fn once_op(words: &OnceWords<'_>, op: &[Value]) -> Value {
                 &args.get(1).cloned().unwrap_or(Value::Null),
                 number_at(args, 2),
             )
-            .map_or_else(|class| raised(class), Value::Bool),
+            .map_or_else(raised, Value::Bool),
         "prune" => {
             let keep: Vec<String> = match args.first() {
                 Some(Value::Array(items)) => items
@@ -126,7 +124,7 @@ fn once_op(words: &OnceWords<'_>, op: &[Value]) -> Value {
             };
             words
                 .prune(|key| keep.iter().any(|each| each == key))
-                .map_or_else(|class| raised(class), |count| Value::from(count as i64))
+                .map_or_else(raised, |count| Value::from(count as i64))
         }
         _ => raised("UnknownOp"),
     }
