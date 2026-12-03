@@ -15077,9 +15077,11 @@ From `outputs/plans/v0627-rust/CHANGELOG-alpha-draft.md`, re-checked against thi
 ### For the main session (ALPHA-RELEASE-PLAN section 1 D-F)
 
 Before D: read this tip's CI (rust 47100024302, tests 47100017728 on wip/rust-v0627 at `a0a1203d4`, or the tip the
-main session pushes after this section); decide on covinst `1bab2bf27` + covhost `2fa74a7fd` (car-bin's
-setup_link_programs, which rediff_covhost's second step runs) and covadv's tests/rustdiff/covadv.py, which this branch
-does not carry.
+main session pushes after this section). Its two real reds are fixed below ("The CI reds on `a0a1203d4`").
+Decided by the main session: covinst `1bab2bf27` and covhost `2fa74a7fd` each add car-bin's
+tests/setup_link_programs.rs on their own (two conflicting adds), so they stay out of the alpha and b2int reconciles
+them; covadv's tests/rustdiff/covadv.py stays with b2int too, since its cases include the boolean read_at fix
+`371b5d74e`, which the alpha does not carry. rediff_covhost's second step stays red here until then.
 
 D. The pictures (car-pictures, main session, the PC quiet), on this branch: test_screenshots x5 and test_install_motion
    x2 are the expected reds; the setup window's Welcome still from a setup program built from this tree
@@ -15089,3 +15091,19 @@ E. dev CI: push `car-v0627-alpha` as dev (first check that origin/dev is still `
 F. Promote and tag (car-release 2-7): three_views on the dev sha with the dev WORKTREE pulled to it first (the module
    list is read there), promote.py to-main (the 18 `*.ko.md` go, as emulated), tag tests in a clone, push main then
    the tag v0.6.27-alpha (public, pre-release).
+
+### The CI reds on `a0a1203d4` (rust 47100024302), both the harness's, both TEMP's 8.3 spelling
+
+Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name), with every guard set.
+* `80fb0f061`: car-bin twin_cli's `an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration`.
+  The stand-in watcher thread named its mutex from TEMP's spelling. The command line resolves `--home` to the long one,
+  as v0.6.26's Paths does (`Path(root).expanduser().resolve()`), so it asked about another mutex and the uninstall
+  went on. The holder now uses the resolved home. Result: twin_cli 6/6 under the 8.3 TEMP and the usual one. The
+  whole rust/ workspace under the 8.3 TEMP with --no-fail-fast fails only in the guards' known refusals listed above,
+  so there is no other runner-only red among the test binaries that CI's stop at twin_cli skipped.
+* `dcb20d8a6`: test_host_shell ProcessTests on the rust-core lanes (red since `96a73f898`, run 46949867897). The
+  scratch installation was under TEMP's spelling. The host and v0.6.26's watcher name the stop event and the mutex from
+  the resolved state folder, so the test's stop and holder signalled other objects: four TimeoutExpired. The host's
+  log line names its long folder: one FAIL. setUpClass now resolves the scratch folder. Result: 10/10 in the Python
+  lane and on the Rust core, standard and advanced, under the 8.3 TEMP and the usual one; all five ProcessTests ran.
+* car-bin fmt --check and clippy --all-targets -D warnings: rc=0.
