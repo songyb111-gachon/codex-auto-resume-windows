@@ -17555,3 +17555,73 @@ in tests that start programs, read Credential Manager, open the registry or rais
 own sake (car-control launch_detached 2; car-platform credman 1, detached 1, inherit 2, listed 2, registry_override 1,
 review10_marker_check 1, toast_guard 1; car-watcher api 1; car-adv-bin hook_launcher 2 - CI runs those without the launch
 guard); nothing in a file this seat changed fails. The seat's own: setup_link_programs 5/5, addremove 3/3, diffs_covinst 9/9.
+
+## Seat covhost: the bridge and host functions no case reached (branch `car-v0627-covhost`, from cov, 2026-12-03)
+
+Seat cov's T4 list (COVERAGE-unreached.md: 185 functions, 954 lines of car-control, car-bin, car-host and car-surface no test
+or diff ran) taken in order of risk to a person, against the tag: `--reference v0.6.26 --reference-python bundled`.
+
+**What reaches them now.**
+* `tests/rustdiff/diffs_covhost.py` (new), through new `car-harness covhost.*` calls and a world's `surface_plug`:
+  once-words (`put`, `remove`, `unchanged`, `restore`, `prune`, `entries`) as 31 operations over 18 files (missing, empty,
+  not JSON, not a dict, wrong shapes, 50 entries, a time too large for a float, a folder in the file's place) plus a fill to
+  fifty and one more; the Codex app's list of homes over 22 LOCALAPPDATA layouts (its own place, the package's, both, a byte
+  order mark or two, not UTF-8, past 256 entries, at and past the size limit, nesting 100,000 deep, every kind of white
+  space, half and whole surrogate pairs); `plugged_tools` over 61 declaration lists (name lengths 1-65, every schema and
+  annotation shape, duplicates, core's names); a plug's tools and calls through the MCP server (tools/list, 13 kinds of
+  answer, a raising hook, answers per tool); a plug's diagnostics fields through the bundle's redaction; and `once-words`
+  through the bridge over a 401-digit time.
+* `diffs_bridge_acting.test_power_writers`: its power file was written as `codex-auto-resume-power-action/1`, a format the
+  tag refuses, so every writer case compared two refusals; it now writes the tag's `codex-auto-resume/power-action/1` and adds
+  an Always whose first fresh nonce is the old one (`fresh_nonce`'s loop), once, stopped, armed ahead, old format, not JSON.
+* `rust/crates/car-bin/tests/setup_link_programs.rs` (new, cargo test; **no v0.6.26 entry point**: plugin_setup.py's setup
+  and link were PowerShell and a .cmd there): the setup program from a scratch archive (the installer's log, the Dashboard
+  after a good install recorded by the launch guard, none after a failure or with -Silent, the profile's home, refusals
+  2/14/1, SystemRoot or windir); the link program (no core: 1; a core refused and recorded; one start without the launch
+  guard of a scratch proof core whose double records its words and ends with 5); the proof core (3, 1, the double's code).
+* `tests/rustdiff/rediff_covhost.py`: prints what changed since v0.6.26 in the files these cases follow, then runs them.
+
+**Coverage, before (seat cov, whole measurement) and after (this seat's cases alone, union with cov's lines).** Instrumented
+std build in `D:\car-target\car-v0627-covhost\covtarget` (cov's covmeasure.py, `--only std`); profiles of the cargo tests
+above and abi_exports, and of diffs_covhost, test_power_writers, the popup and MCP diffs.
+* T4 functions reached by these cases: 30 of 185, 464 of 954 lines: declared, app_homes, run_logged, plugged_tools,
+  batch_ended, plugged_call, select_action, open_dashboard, redacted, once-words restore/prune/unchanged and put's closures,
+  plugged_name, powershell, install_home, fresh_nonce, car_bridge, car_post_action, car_next_event, keep, host word, last,
+  test_double. `setup_main`, `link_main` and `core_main` ran (the test's codes prove it) but are counted in one build only
+  (llvm-profdata: 62 functions with mismatched data between the debug and release copies).
+* Lines per file: car-bin lib.rs 89 -> 247 of 260; mcp/tools.rs 550 -> 631 of 649; mcp/server.rs 650 -> 683 of 747;
+  power.rs 253 -> 337 of 355; diagnostics.rs 462 -> 477 of 524; car-host abi.rs 353 -> 370 of 386; popup/model.rs
+  880 -> 902 of 909; oncewords.rs 157 -> 234 of 240 and homefind.rs 145 -> 189 of 198 (approximate: both files changed).
+
+**Port gaps, each fixed in Rust in its own commit with the case that failed before.**
+* `ede2e2314` once-words: reading a file whose `written_at` is an integer too large for a float raises OverflowError in the
+  tag (`_change` lets it through: the bridge answers a request that could not be completed); Rust read it as a busy state
+  (`unchanged` null, `remove` false, `put` state_busy). `Put::Raised`, and `remove`/`unchanged`/`restore`/`prune` return it.
+* `b6f42018e` homefind.app_homes: a `codexHome` holding half of a surrogate pair is a str the tag keeps; Rust dropped it.
+  `app_homes` returns `Str` (code points), `strip_str` strips Python's white space over code points.
+
+**Mutation checks (each alone, reverted, all caught):** once-words raised read as busy / prune and remove swallowing it;
+app_homes dropping half a pair / Rust's white space / the byte order mark kept; batch_ended's `since` always now;
+plugged_name allowing 64 letters after the first; declared taking any annotation value; redaction skipping lists; setup
+starting a Dashboard that is no file.
+
+**Still unreached, and why.**
+* By design (real-machine seams, COVERAGE.md section 5): host.rs `SystemHost` and its trait defaults (compat_view, system,
+  process_context, monotonic, sleep, startup_*, notification_identity_owner, protocol_value, launch, power_available,
+  text_size, ui_face, ...), car-surface seam.rs `start`/`system`/`is_file`, tools.rs `host_app`.
+* Not done here, for a later seat: records.rs `receipts` (needs a chain of two or more records through history/events),
+  layer.rs `keep_unlisted_kinds`'s closure and `language_of`, cli.rs `failure`/`backend`/`store_error`/`not_ported`,
+  argparse `int`, diagnostics `class_of`, ownreport `bound`, notice_card `delay`, py.rs `cmp_small`/`eq_text`, the
+  remaining one-line closures. abi_exports' DLL-export test fails under covmeasure's layout (no profile folder above the
+  test binary), as in cov's run.
+
+**For the integration.**
+* Cherry-pick for the alpha, each alone with its case: `ede2e2314` (once-words lets the read's error through; touches
+  car-control oncewords.rs and actions.rs, car-watcher join/engine.rs, car-harness covhost.rs) and `b6f42018e`
+  (app_homes keeps `Str`; touches car-control homefind.rs and host.rs, car-harness bridge.rs, covhost.rs, watcherapp.rs,
+  car-watcher checkhost.rs and four test files' fakes). Both need `4706ce54d` (the covhost calls and diffs_covhost) for
+  their cases; `a053b3696` (the power file's format in test_power_writers) stands alone and makes that diff mean something.
+* `Host::app_homes` now returns `Vec<car_machine::json::Str>`: a seat that implements `Host` follows.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_covhost.py` (`--no-build` to skip the release car-harness build).
+* With every CAR_NO_REAL_* guard set, car-control's `launch_detached` (2 tests) fails for the launch guard's sake; it
+  passes without CAR_NO_REAL_LAUNCH (it starts only its own test binary).
