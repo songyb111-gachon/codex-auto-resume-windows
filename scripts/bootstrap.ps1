@@ -1924,8 +1924,11 @@ function Update-AdvancedCompatibilityData {
         $CompatibilityMaxBytes, under the same deadline. Only for an installation Get-Edition finds the advanced
         edition - the one reading of the edition, as edition.py makes it - so a standard installation asks nothing
         more and prints nothing more. The body is never parsed here: it lands in a temporary folder and is moved, unread, to
-        config\compat-advanced.download.json, which the advanced edition judges whole at its next read and adopts
-        only when it is valid, unexpired and newer than what it has (compatdata.py); anything else is removed there.
+        config\compat-advanced.download.json, which the advanced edition judges whole at its next read: it adopts
+        one that is valid, unexpired and newer than what it has (compatdata.py), and - since the no-upkeep plan's NU7
+        (the Rust core's compatdata.rs) - keeps one that is valid and newer but expired as an 'old' label while what
+        it has is not fresh: its FAILs still narrow on the Codex in force and its PASSes lapse. Anything else is
+        removed there.
 
         Returns 'fetched', 'unavailable' or $null (not the advanced edition: nothing was asked), and never throws.
         Its answer changes neither the `compatibility:` line nor any exit code.
