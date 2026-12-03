@@ -100,7 +100,7 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "9878822ba"
+        "68a4da7d4"
       ],
       "sha256": "6fe03071ebc879ebc95789f39f334bcf3ba6fa8a373b5926a4d4b6eb65518811",
       "keeps": "every check is the tag's on the Python lane; on the Rust core CommandLineTests (App.backend and its look stood in for in this process, which the Rust core's command line cannot see) are skipped; the rest of the file runs on both",
@@ -142,7 +142,7 @@
       "decision": "rust twins",
       "commits": [
         "ca63cfbe0",
-        "f62edafe2"
+        "b39946787"
       ],
       "sha256": "3608f17cad4164a0e7809754aa513abc2d92136b0dbdeaea1409d1189eb03def",
       "keeps": "every check is the tag's on the Python lane; on the Rust core StartupTests' two read-backs of the FakeWinreg Run value (after install's own answers), UninstallSafetyTests' four checks that patch App.watcher_running, startup.aumid_registration, unregister_aumid, uninstall_protocol and shortcut.uninstall, the power stop's patched toast (the whole test: the Rust core's toast is refused and counted by the toast guard), the logging handler's type, the watcher loop's patched source_checks recorder, the conversation-off row whose edition plug is patched (the whole test) and the edition-left note's subTest for the edition that does not run (edition.name patched; the running edition's subTest stays) are skipped; DiscoveryTests stays unedited (it passes where CODEX_AUTO_RESUME_CODEX_EXE is unset, as the lanes run it)",
@@ -152,7 +152,7 @@
       "class": "S",
       "decision": "repository-shape",
       "commits": [
-        "41a1ab9c3"
+        "c9f928148"
       ],
       "sha256": "19face9e56f8d0a15a41d774b2f36b542598513484eb4e4f6f4a8bfaa5421519",
       "keeps": "every check is the tag's; FixedModulesTests' OWN_COPIES names tests/test_rust_proxy_harness.py (the Rust lane's shim test: it points reported.BUNDLED at counts files it writes itself), a file the tag does not have"
