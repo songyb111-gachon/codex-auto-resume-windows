@@ -15063,3 +15063,14 @@ starting a Dashboard that is no file.
   argparse `int`, diagnostics `class_of`, ownreport `bound`, notice_card `delay`, py.rs `cmp_small`/`eq_text`, the
   remaining one-line closures. abi_exports' DLL-export test fails under covmeasure's layout (no profile folder above the
   test binary), as in cov's run.
+
+**For the integration.**
+* Cherry-pick for the alpha, each alone with its case: `ede2e2314` (once-words lets the read's error through; touches
+  car-control oncewords.rs and actions.rs, car-watcher join/engine.rs, car-harness covhost.rs) and `b6f42018e`
+  (app_homes keeps `Str`; touches car-control homefind.rs and host.rs, car-harness bridge.rs, covhost.rs, watcherapp.rs,
+  car-watcher checkhost.rs and four test files' fakes). Both need `4706ce54d` (the covhost calls and diffs_covhost) for
+  their cases; `a053b3696` (the power file's format in test_power_writers) stands alone and makes that diff mean something.
+* `Host::app_homes` now returns `Vec<car_machine::json::Str>`: a seat that implements `Host` follows.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_covhost.py` (`--no-build` to skip the release car-harness build).
+* With every CAR_NO_REAL_* guard set, car-control's `launch_detached` (2 tests) fails for the launch guard's sake; it
+  passes without CAR_NO_REAL_LAUNCH (it starts only its own test binary).
