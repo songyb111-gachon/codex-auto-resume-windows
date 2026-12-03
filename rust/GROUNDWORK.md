@@ -15043,9 +15043,10 @@ fixed for parity: the account group's H cases call meters over a forwarded Profi
 Both are AUDIT lines (odd reference behaviour kept).
 
 **Mutation check:** 17 rules broken one at a time on a build of their own (`D:\car-target\car-v0627-covadv\mut`, no
-LTO): account 5, remote 3, courier 2, usage 2, push 4, and a1 (the revert of `371b5d74e`) - all 17 killed. Six survived the first round (m2 the card's
-restart word without the button, m3 a switch clearing the restart word, r1 bound and taken in one second, u1/u2 the
-previews' live-window edge and the default reset, p4 paused or untold); each now has its case (`db189c4fc`).
+LTO): account 5, remote 3, courier 2, usage 2, push 4, and a1 (the revert of `371b5d74e`) - all 17 killed. Six survived
+the first round (m2 the card's restart word without the button, m3 a switch clearing the restart word, r1 bound and
+taken in one second, u1/u2 the previews' live-window edge and the default reset, p4 paused or untold); each now has its
+case (`db189c4fc`).
 
 **Coverage, before (seat cov: cargo tests + every family) and after (this seat's runs only: diffs_covadv + the 49
 ledger files; profiles do not merge across worktrees), product lines reached:** control/account.rs 0 -> 217/223;
