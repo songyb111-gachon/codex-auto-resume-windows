@@ -14813,3 +14813,79 @@ privacy_scan.py on every file this seat added or wrote   clean
   refuses "1"), and car-platform's registry_override / toast_guard tests want both unset.
 * Not done here: the timeline showing `reason.channel_not_taken` (GUI); the pictures of the Advanced page's tried line
   (main session); car-measure's `m2b-try` id and #71's data (GF5's list); the three pre-existing reds named above.
+
+## Seat tl: the Timeline dialog says why a Goal try was taken back (branch `car-v0627-tl`, from `car-v0627-beta1` `4f29b1703`, 2026-12-03)
+
+A BETA.2 seat (main-session pick 2026-12-03; BETA1-PLAN "Left" first item and "Steps after the alpha" step 7). The Timeline dialog
+(gui/DashboardActions.cs `BuildTimeline`) listed each journal event with its code and the state it moved to and never the stored reason, so
+`reason.channel_not_taken` had its words in 22 languages (car-words `beta.rs`) and no surface showed them. A `withdraw` event whose reason is
+`channel_not_taken` now has its Detail cell say it, in the person's language, in the advanced edition; every other line and the whole standard
+window are as v0.6.26 shows them.
+
+### What is done
+
+* **No wire change.** The `timeline` command's events already carry `reason` (control/records.py, car-control `records.rs`; the
+  `TimelineEvent` shape in control/wire.py), and a take-back's journal event is `withdraw` with reason `channel_not_taken`
+  (diffs_engine_channel). Nothing in rust/ changed: car-control and car-surface are untouched, so the bridge and MCP goldens and every
+  bridge diff are as they were. DashboardData needed nothing (the dialog reads the reply's events itself).
+* **The words reach the window the way the Advanced page's words do.** The standard `strings` catalog is the tag's and stays so (a key there
+  would show in the standard edition's reply), so the sentence is a page key of the advanced catalogs, `page.timeline.channel_not_taken`
+  (advanced-words hands every `page.*` key): the same sentence as car-words' `reason.channel_not_taken` in each of the 22 languages,
+  placed after the tried line's five keys with every other key's order kept, the bases in build/l10n/advanced marked (`l10n.py --advanced
+  check`: complete and current). car-adv's `goaltry_surfaces::the_timeline_says_core_s_words_for_a_take_back_in_every_language` holds each
+  language's page word equal to `car_words::beta::text("reason.channel_not_taken", locale)` and handed by `Catalogs::words`.
+* **The point.** gui/Dashboard.cs declares `partial void TimelineLineWritten(Dictionary<string, object> item, ListViewItem line)`; `BuildTimeline`
+  calls it once per journal event line (not for a receipt). Only the advanced overlay gives it a body - advanced/gui/AdvancedTimeline.cs, listed
+  in advanced/gui/window.sources - which sets the line's Detail cell (it held the state the event moved to, `withdrawing`) to
+  `Word("page.timeline.channel_not_taken", <the English>)` when the event's code is `withdraw` and its reason `channel_not_taken`. The Detail cell
+  carries the sentence instead of the state's word: the event's own cell says it was taken back and the sentence says why and what follows.
+  In the standard window the compiler removes the declaration and the call (as for every other point), so its lines are what v0.6.26 builds.
+  A long sentence in a narrow Detail column ends in the list's ellipsis like every long cell (DrawCell, EndEllipsis); the dialog resizes.
+* **Tests.** `tests/test_gui_timeline_reason.py` (new module; GUI, through gui_lock.sh): one probe compiled with the standard sources, with
+  the advanced overlay (`/define:ADVANCED`), and with the overlay and no words (an edition that has not answered), builds the dialog
+  (never shown) for a journal of nine events in all 22 languages and reads every cell: the standard window's lines are exactly the time, the
+  event's words and the state's words of the catalog for every event, the take-back included; the advanced window differs in that one
+  Detail cell and nowhere else, and says the catalog's sentence in each language; unanswered it says the English; plus three source tests (the
+  point is asked once per event line and not for a receipt; it has a body only in the overlay; the English fallback is the catalog's).
+  tests/test_edition_window.py counts the new point in its two tables; test_advanced_registry's `BETA_PAGE_KEYS` counts the key.
+* **Intended entry: none.** Nothing a reference diff can see differs: the timeline answer is unchanged, and every family that reads the
+  advanced catalogs reads the TAG's on both sides (advref.locales), so the key is held by the two tests above instead, as GF3's five
+  `page.tried.*` words are. The owner decisions it follows: BETA1-PLAN "Left" (first item) and DECISIONS "Goal continuation on unmeasured
+  engines: try, verify, fall back".
+* **Amendments the owner should know of** (tests/tag_amendments.json, both W-i, the established decision `beta-features`): test_advanced_registry
+  (one more key in `BETA_PAGE_KEYS`) and tests/test_edition_window.py (`TimelineLineWritten` in its two point tables, class W-d D18's entry kept
+  with its twin; every other assertion is the tag's).
+
+### Mutations (each reverted; the module is test_gui_timeline_reason unless named)
+
+| # | mutation | caught by |
+|---|---|---|
+| 1 | `BuildTimeline` never asks the point (the state before this seat) | `test_the_advanced_window_says_why_in_that_one_cell_and_changes_no_other`, `test_a_window_this_edition_has_not_answered_yet_says_it_in_english`, `test_the_dialog_asks_the_point_once_for_each_event_line_and_no_receipt` |
+| 2 | the body ignores the event's code (any event with the reason) | `..._changes_no_other`, `..._not_answered_yet_...` |
+| 3 | the body ignores the reason (every `withdraw`) | `..._changes_no_other`, `..._not_answered_yet_...` |
+| 4 | the body asks another page word (English in every language) | `test_every_language_says_it_in_its_own_words`, `..._changes_no_other` |
+| 5 | the body writes the Event cell, not Detail | `..._changes_no_other`, `..._not_answered_yet_...` |
+| 6 | the English fallback differs from the catalog's | `test_the_fallback_is_the_english_catalog_s_sentence`, `..._not_answered_yet_...` |
+| 7 | the Korean page word differs from core's sentence | car-adv `goaltry_surfaces::the_timeline_says_core_s_words_for_a_take_back_in_every_language` |
+
+(Run through `gui_lock.sh`, one mutation at a time, the file restored with `git checkout --` after each - no stash.)
+
+### Gates (run on this branch, 2026-12-03)
+
+* `cargo test --locked --no-fail-fast`: advanced/rust 206 passed, 1 failed - `smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a 3 s wall-clock
+  bound that failed while the PC ran other seats' tests and passes alone (`-p car-adv --lib a_quit_that_never_ends`, 10 s); rust/ 327 passed, 2 failed -
+  the two car-platform tests that refuse to run under the `CAR_NO_REAL_*` guards, as in every guarded run.
+* `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --check`: both workspaces clean. `cargo deny check` (rust/): advisories, bans,
+  licenses, sources ok.
+* `python rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates).
+* The GUI modules were run one at a time through `gui_lock.sh` from a cwd without `rust/` (make_gui builds a cargo launcher where it sees one): see
+  the seat's return for the list and the results; a module that failed under load was rerun alone before it was believed.
+
+### For the main session
+
+* Pictures: the Timeline is drawn in no README picture; test_screenshots and the window audits that build the Timeline (`AuditTimeline`) do not
+  read the new cell. If a picture test goes stale in the beta, it is not from this seat.
+* Live check (BETA1-PLAN step 7, GF5's checklist): after a Goal try that is taken back, History -> Timeline shows the sentence on the
+  `Taken back from Codex's queue` line, in the interface language.
+* The changelog sentence for beta.2: "The timeline of a recovery says, in your language, why a Goal try's continuation was taken back
+  (Codex did not take it in time, so the ordinary continuation is sent once nothing ran); it showed only the line's code and state."
