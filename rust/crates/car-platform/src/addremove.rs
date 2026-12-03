@@ -469,6 +469,7 @@ mod tests {
     /// script, so the script and its folder stay and the answer is false; a writable one beside another file goes,
     /// its folder staying.
     #[test]
+    #[allow(clippy::permissions_set_readonly_false)] // Windows: clears FILE_ATTRIBUTE_READONLY, nothing more
     fn a_read_only_kept_uninstaller_stays() {
         let scratch =
             std::env::temp_dir().join(format!("car-platform-remove-kept-{}", std::process::id()));
