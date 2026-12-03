@@ -15012,3 +15012,69 @@ library only; the toolchain's own llvm-tools-preview (llvm-profdata, llvm-cov) c
 `AttributeError: 'Engine' object has no attribute '_session'` in engineproxy.py before any Rust call (the frozen modules, same
 proxy, pass) - check on int15b's normal build; diffs_advsurface's `measure {"measurement": "MZ"}`: Rust `invalid_request`, the
 reference raises KeyError; diffs_legacy's LegacyShapesDiff (FileExistsError on its scratch `ws`).
+
+## Seat covstd: the standard crates' T6 code no diff reached (branch `car-v0627-covstd`, from int16 `96a73f898` + cov `cea738080`, 2026-12-03)
+
+COVERAGE-unreached.md's "T6 other", standard crates only (car-watcher 89, car-codex 37, car-platform 106, car-machine 154,
+car-config 11, car-brand 9, car-store 6, car-words 4 rows; car-adv's rows are seat covadv's). covinst's covmeasure options
+(`--package`, `--prof`, `--stages`) were cherry-picked (`21782d49f`, `68a8611ad`).
+
+**Classified first (left out, by design):** car-machine `vocab_gen.rs` (134 rows: generated tables and const accessors, held by
+`gen_vocab --check`); car-watcher `api.rs`, `checkhost.rs`, `demo.rs`, `surface.rs` `activate` (the real watcher's wrapper of
+`activate_with`) and the `ControlPopup` impl (`postpone`, `set_*`, `unpostpone`, `release_hold`, `raised`, ...): the real App's
+wiring that only `car_core.dll` inside the C# host runs (COVERAGE.md section 5; the host lanes and the soak, not measured);
+car-codex `system.rs` (the real `System` seam: processes, signer, package roots, junctions); car-platform's Windows calls that
+only the real machine answers - `kernel.rs` `package_roots` (tests/rustdiff/refguard.py refuses it on the reference: it names the
+installed Codex app), `ipc_pipe.rs` `look` (MIPC's look at Codex's pipe; CAR_NO_REAL_IPC refuses the Desktop's pipe), `wake.rs`
+(a real wake timer), `power.rs`, `powerdown.rs` (a real power request / privilege), `credman.rs` (Credential Manager),
+`measurehands.rs` (the advanced measurement's job objects), `network.rs` `fqdn`, `job.rs` `mutex_exists`, `spawn.rs`
+`fill_wide`/`full_path`, `winhttp.rs`, `tls.rs` - each needs a real wake timer, power action, credential, pipe or network,
+which the brief forbids; and the `fmt` / `from` / `Display` impls of error types (no v0.6.26 entry point; Rust's own).
+
+**Reached and compared (new family `tests/rustdiff/diffs_covstd.py`, against v0.6.26 on the bundled 3.14.10):**
+* `NoticeActionDiff` (76 presses, equal): a card's button - the tag's `App._notice_action` on a copy of the golden installation
+  against car-watcher's App through car-harness `app.notice_action` on another copy: page, Codex link, chat, cancel of a waiting /
+  finished / unknown interruption, power stop, malformed URIs; openers answering True / False / 1 / raising ValueError or OSError;
+  the card hosted or not; presence allowed, locked, off for the app, quiet hours; the card off; notifications off; notices_stay;
+  en, ko, de, zh-TW. Equal: the word, every log line, what each opener was asked, every toast's script and values, the inbox's
+  notices, the interruptions' rows. Reaches car-watcher surface.rs `activate_with` and its closures, notices.rs `deliver`,
+  `local_clock`, `card_setting`.
+* `WatcherNoticeDiff` (137 notices, equal): `_show_watcher_notice` / `_watcher_notice(final=True)` / the watcher's queue through a
+  new car-harness call `app.watcher_notice` (and a `#[doc(hidden)]` App seam `harness_show_watcher_notice`, which the product
+  never calls): the memory guard's two, the power action's five, the advanced plug's, `after_sleep`, an unknown event, under the
+  defaults, notifications off, card off, card hosted, presence refusing, notices_stay; four languages. Reaches notices.rs
+  `Route::watcher_notice`, `Route::deliver`, `Route::values`, `WatcherNotices::notice` (both arms), toasts.rs `Toasts::new`.
+* car-codex standing.rs `in_range` and the closure in `evidence_for`: compatdata.py's advisory documents were refused by both
+  readers (no `state`, no `match`), so no advisory was ever in force in diffs_codex_compat_registry - a hollow case, not a
+  port gap. Two documents as the schema has them ("advisories in force": a closed range, an open top, an open bottom at
+  0.153.4, an unknown reason, an unknown capability; "an advisory below a prerelease") now run through RegistryDiff and the
+  compat_io families (Ran 14, equal, 1,539 s).
+* `IdsEdgesDiff` (54 cases, equal): an interruption's or stalled turn's identity holding a NaN or an infinity anywhere -
+  the tag's `json.dumps(allow_nan=False)` ValueError (car-machine ids.rs `json_error`).
+
+**Port gaps found:** none. Every case was equal on first run once the harness's stand-in timeout (a float) and the press's log
+(handed back in the reply, not the App's log file) were read as the diff should.
+
+**Mutation checks** (each alone, harness rebuilt, reverted; script and lists in the seat's scratchpad):
+`stay-ignored` (activate_with's notices_stay dropped) CAUGHT; `press-open-codex` (a press's notice with Open Codex) CAUGHT;
+`power-not-exempt` (the power notices under the switches) CAUGHT; `card-setting-always` (`notification_card` read as on)
+CAUGHT; `watcher-card-ignores-setting` CAUGHT; `final-may-be-card` (a final notice's card flag from the setting) MISSED -
+an equivalent mutant: a final notice is delivered with no inbox, so the flag cannot change the route on either side.
+MUTATIONS_ADVISORY_PLACEHOLDER
+
+COVERAGE_PLACEHOLDER
+
+**Re-diff:** `python -X utf8 tests/rustdiff/rediff_covstd.py --reference v0.6.26` (diffs_covstd + diffs_codex_compat_registry,
+and the families sharing their files: diffs_surface_notifier/notify/card/uris, diffs_watcher_reload/pieces,
+diffs_codex_compat_io, diffs_leaves_domain; `--only-mine` for the first two).
+
+**For the integration:** no fix commits (no port gap). Take `7c7c9839b` (harness `app.watcher_notice`, the App seam, the family)
+and `81d788622` (compatdata's advisories, IdsEdgesDiff) if the alpha should carry the cases; `b01bcf794` only undoes the WIP
+commit `5142b7394` (a mutation the restart cut off) - take both or neither.
+
+**Still unreached, and why:** everything in "Classified first" above; car-codex `compat/evaluator.rs` `run` (SystemRunner: starts
+PowerShell) and `acting_for` (no caller outside the real watcher's compat refresh), `layout.rs` `text_points` and the closures in
+`look`, `values.rs` `text_value`, `probes.rs` `source_home`, `reported.rs` `reset`, `sql.rs` `connect`; car-config, car-brand,
+car-store, car-words' one-to-ten-line rows (error classes, `is_symlink`, closures mapping a Windows error) - not attempted for
+want of time; car-brand `tray_motion.rs` `icon_motion_allowed` IS diffed by diffs_leaves_brand's TrayDiff yet reads unreached in
+seat cov's report - see the coverage note above.
