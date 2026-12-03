@@ -690,6 +690,78 @@ call("UA.a week later", runtime.arming.wordings_view, "usage_wrap_up")
 """
 
 
+# ---------------------------------------------------------------- 2. push_notices' P20: what is written to the outbox
+GROUPS["push"] = r"""
+from codex_auto_resume.domain.plug import Point
+from codex_auto_resume_advanced import plug as advanced
+from codex_auto_resume_advanced.vocabulary import OptionKey
+
+paths = config.Paths(profile / "pa")
+paths.ensure()
+world = World(SHIPPED["push_notices"])
+made = advanced.AdvancedPlug(paths, registry=Registry(world.definitions), clock=lambda: world.now,
+                             policy=lambda: policy.NONE, view=world.view, measured=lambda: world.measured,
+                             catalogs=statement.CATALOGS)
+runtime = made.runtime
+code = runtime._code_of(SHIPPED["push_notices"])
+paused, launched = [False], []
+code._paused = lambda paths: paused[0]
+code._launch = lambda paths, now: launched.append(now)
+
+
+def rows(label):
+    with runtime.state._read() as connection:
+        if connection is None:
+            say(label, [])
+            return
+        say(label, [[row["channel"], row["event"], row["category"], row["alias"], row["state"], row["created_at"]]
+                    for row in connection.execute("SELECT * FROM outbox ORDER BY item_id")])
+
+
+def tell(label, facts):
+    try:
+        wants = made.wants(Point.NOTICE)
+        found = made.notice(facts) if wants else "not wanted"
+    except Exception as error:
+        print(label + " RAISED " + type(error).__name__, flush=True)
+        return
+    say(label, [wants, found])
+
+
+def told(kind="resumed", category="usage_limit", index=3, **more):
+    return dict({"kind": kind, "category": category, "alias_index": index, "at": NOW}, **more)
+
+
+tell("PA.off", told())
+arm("PA.watch", runtime, "push_notices", state="shadow")
+tell("PA.watched no channel", told())
+for channel in ("ntfy", "telegram"):
+    call("PA.channel " + channel, runtime.state.set_option, "push_notices", str(OptionKey(channel)), 1,
+         generation=runtime.state.meta()["generation"], actor="dashboard")
+runtime.states(fresh=True)
+tell("PA.watched", told())
+arm("PA.arm", runtime, "push_notices")
+for number, facts in enumerate((
+        told(), told("interruption"), told("interruption", "network_transient"), told("failed", None),
+        told("stopped", 5), told("needs_you", index=0), told("restarted", index=10000), told("memory_stopped", index=True),
+        told("resumed", index=2.0), told("resumed", at=True), told("resumed", at=False), told("resumed", at=5),
+        told("resumed", at=NOW + 0.25), told("resumed", at="soon"), told("resumed", at=None), told("update_offered"),
+        told("starting"), told(None), told(3), {"kind": "resumed"}, {}, None, [], "resumed",
+        told("resumed", category="über", index=9999))):
+    tell("PA.%d" % number, facts)
+rows("PA.rows")
+for value in (True, None, "no"):
+    paused[0] = value
+    tell("PA.paused %r" % (value,), told())
+paused[0] = False
+call("PA.events", runtime.state.set_option, "push_notices", str(OptionKey.PUSH_EVENTS), 0,
+     generation=runtime.state.meta()["generation"], actor="dashboard")
+tell("PA.no events", told())
+rows("PA.rows after")
+say("PA.launched", launched)
+"""
+
+
 def scenario_script(group: str, rust: bool) -> str:
     return (PRELUDE_RUST if rust else PRELUDE_PYTHON) + COMMON + GROUPS[group]
 

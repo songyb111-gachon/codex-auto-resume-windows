@@ -51,6 +51,11 @@ class CovAdvDiff(unittest.TestCase):
         buckets, every option and Custom wording, the continuation language, damaged settings."""
         self.compare("usage", 40)
 
+    def test_the_push_notices_hook(self):
+        """engine/push.rs notice through the advanced plug: watched and armed, every event and its category, the task's
+        number, the time a notice carries (numbers, a boolean, words, none), paused or not told, no events picked."""
+        self.compare("push", 30)
+
 
 if __name__ == "__main__":
     unittest.main()
