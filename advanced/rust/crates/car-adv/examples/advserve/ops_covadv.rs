@@ -8,6 +8,8 @@
 //! * `previews` - `engine::usage::previews(world, state, now)` on the session's runtime (`previews_world`): the wrap-up's
 //!   previews as car-adv makes them (the proxy's wordings view asks the reference's through its `usage_previews` edge),
 //!   `[[minutes, words or None], ...]`.
+//! * `meters` - `control::autoswitch::meters` over a forwarded Profiles (`store`) with the watcher's `usage` of the
+//!   test: the saved accounts card's rows, as the reference's `meters(None, store, {}, now, usage=...)`.
 
 use car_machine::json::Value;
 
@@ -49,6 +51,28 @@ pub fn call(line: &Value) -> Result<Value, Fault> {
                     })
                     .collect(),
             ))
+        }
+        "meters" => {
+            // control::autoswitch::meters(runtime, store, Read usage's state, now, the watcher's `usage`): the card's
+            // rows over a forwarded Profiles (`store`, its session) as the reference's `meters(None, store, {}, now,
+            // usage=...)` makes them - no bridge command reaches it with a reading of the test's own
+            let shared = crate::ops_proxy5b::runtime_of(line)?;
+            let store = crate::ops_proxy5c::store_of(crate::integer(field(line, "store")))?;
+            let now = crate::float(field(line, "now"));
+            let usage = field(line, "usage").clone();
+            let reading = car_adv::control::autoswitch::Reading::default();
+            let found = shared
+                .enter(|runtime| {
+                    car_adv::control::autoswitch::meters(
+                        runtime,
+                        &store,
+                        &reading,
+                        now,
+                        Some(usage),
+                    )
+                })
+                .map_err(|error| Fault::new(error.class(), "meters"))?;
+            Ok(Value::Object(found))
         }
         other => Err(Fault::new("AttributeError", other)),
     }

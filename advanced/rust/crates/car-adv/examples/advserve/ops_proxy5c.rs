@@ -260,7 +260,7 @@ pub fn forget(session: i64) {
 }
 
 /// car-adv's `Profiles` over the test's object numbered `session`: its folder, its asked host, its clock asked.
-fn store_of(session: i64) -> Result<Profiles, Fault> {
+pub(crate) fn store_of(session: i64) -> Result<Profiles, Fault> {
     STORES
         .with(|stores| {
             stores.borrow().get(&session).map(|kept| Profiles {

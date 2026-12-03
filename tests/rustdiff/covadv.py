@@ -417,6 +417,46 @@ broken = config.Paths(profile / "h")
 broken.ensure()
 (Path(broken.state_dir) / "state.sqlite").write_bytes(b"not a database at all" * 64)
 both("G.damaged state", broken)
+
+# H. the card's rows with the watcher's own reading of the account in use (control/autoswitch.rs meters): every kind
+# of `read_at` the reading can hold - a bool among them, which v0.6.26 takes as a number (no bridge command reaches
+# meters with a reading of the test's own: advserve's covadv `meters` over the forwarded Profiles)
+from codex_auto_resume_advanced import profiles
+from codex_auto_resume_advanced.control import autoswitch as accounts_card
+
+paths, runtime, world = make(profile / "h", "account_switch")
+store = profiles.Profiles(paths.home, seal=lambda data: b"s" + bytes(data), open_=lambda blob: bytes(blob)[1:],
+                          clock=lambda: NOW)
+names = {}
+for name in ("one", "two"):
+    names[store.save(json.dumps({"fixture": name}).encode("utf-8"), name + "@example.com", "plus")] = name
+in_use = [key for key, name in names.items() if name == "one"][0]
+store.update(in_use, seen_at=int(NOW))
+WINDOWS = [{"bucket": "codex", "window": "primary", "used_percent": 92.0, "window_minutes": 300, "reset_at": NOW + 4200},
+           {"bucket": "codex", "window": "secondary", "used_percent": 48.0, "window_minutes": 10080,
+            "reset_at": NOW + 3 * 86400}]
+if RUST:
+    def meters_of(usage):
+        return pipe.PIPE.request(runtime._session, "covadv", method="meters", store=store._session, now=NOW,
+                                 usage=usage)
+else:
+    def meters_of(usage):
+        return accounts_card.meters(None, store, {}, NOW, usage=usage)
+
+
+def card_rows(usage):
+    found = dict(meters_of(usage))
+    # the ids are random (secrets.token_hex), and the rows come in their order: named and sorted here
+    found["profiles"] = sorted((dict(row, id=names.get(row["id"], row["id"])) for row in found["profiles"]),
+                               key=lambda row: str(row["id"]))
+    found["candidate_id"] = names.get(found.get("candidate_id"), found.get("candidate_id"))
+    return found
+
+
+for read_at in (True, False, NOW - 30, int(NOW) - 30, NOW - 30.75, None, "yesterday", [NOW]):
+    call("H.read_at %r" % (read_at,), card_rows, {"read_at": read_at, "windows": WINDOWS})
+call("H.no windows", card_rows, {"read_at": True})
+call("H.empty", card_rows, {})
 '''
 
 
