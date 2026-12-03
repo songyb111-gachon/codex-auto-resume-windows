@@ -14,7 +14,6 @@
 //! the test's scratch folder; nothing else is read or written, and no window, process or network is touched.
 
 mod claim;
-mod ops_covadv;
 #[path = "../advprobe/defs.rs"]
 #[allow(dead_code)]
 mod defs;
@@ -22,6 +21,7 @@ mod hooked;
 #[path = "../advprobe/ops_arming.rs"]
 #[allow(dead_code)]
 mod ops_arming;
+mod ops_covadv;
 mod ops_page;
 mod ops_proxy3;
 mod ops_proxy4a;
