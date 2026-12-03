@@ -17489,3 +17489,69 @@ window are as v0.6.26 shows them.
   `Taken back from Codex's queue` line, in the interface language.
 * The changelog sentence for beta.2: "The timeline of a recovery says, in your language, why a Goal try's continuation was taken back
   (Codex did not take it in time, so the ordinary continuation is sent once nothing ran); it showed only the line's code and state."
+
+## Seat covinst: the install / update / uninstall code no diff reached (branch `car-v0627-covinst`, from int16 `4ee36bc05` + cov `cea738080`, 2026-12-03)
+
+COVERAGE-unreached.md's T3 (101 functions) ranked by risk to a person: what writes the machine (sign-in value, link handler,
+notification identity, Start-menu and Desktop shortcuts, Apps entry, kept uninstaller), what relays a Codex hook or MCP
+server, what hands a window over, what names an account. **New family `tests/rustdiff/diffs_covinst.py`** (Ran 9, OK against
+v0.6.26 on the bundled 3.14.10, 798 s): RegistrationsDiff (the proof core - car-bin's real `main` -> `SystemOutside` with
+car-platform's `proof-registry` hive - against the tag's `cli.main` / `plugin_setup.main` over platform_registry_diffs' recorder,
+same scratch folders, 7 install + 8 uninstall + 10 plugin_setup cases: exit code, stdout, stderr without the clock, registry,
+shortcuts read back through the shell, files with databases by their rows), LaunchersDiff (the tag's McpLauncher.cs and
+HookLauncher.cs compiled here against car-bin's and car-adv-bin's launchers over a C# stand-in core: 8 + 8 cases, a megabyte
+each way, a grandchild holding the output past the join, a child past the hook's bound), KeptUninstallerDiff (remove_kept over
+9 homes; powershell()/uninstall_command over 11 SystemRoot/windir worlds), HandoverDiff (`ask` into a message-only window of
+the test's own, 14 texts x 3 answers, the bytes received compared; `hand_over` under the launch guard), AccountDiff (29
+identifiers, this machine's included, compared without being printed). Probe ops added: `remove_kept`, `kept_present`,
+`powershell_path`, `handover_ask`, `hand_over`, `acl_account` (`acl::account` is now `pub` for it). core.py builds
+`codex-auto-resume-hook` with the rest.
+
+**Re-diff:** `python -X utf8 tests/rustdiff/rediff_covinst.py --reference v0.6.26` (diffs_covinst + diffs_cli, diffs_coreport2,
+platform_diffs, platform_registry_diffs, platform_live_diffs, diffs_stdfix_launcher, diffs_legacy; `--only-mine` for the one).
+
+**Rust tests where v0.6.26 has no entry point:** `car-bin/tests/setup_link_programs.rs` (5): the setup program
+(`setup_main`, `run_logged`, `open_dashboard`, usage / edition / no installer / no PowerShell) over a stand-in install.ps1,
+and the link program (`link_main`) - v0.6.26's setup was the C# window and Install.cmd, its link handler the Python launcher.
+
+**Port gaps, each fixed in Rust in its own commit with its failing case, 3 mutations each (all caught, reverted):**
+* `082eb8278` - `addremove::powershell()` kept a SystemRoot's slashes (`C:/Windows\System32\...` in the Apps entry's
+  UninstallString); now `pathlib_text` as the tag's `Path(root)`. Mutations: no tidy; slashes only; tidy only with a slash.
+* `3b6a8ccac` - `remove_kept` deleted a read-only kept uninstaller (std's `remove_file` clears the attribute); the tag's unlink
+  refuses it and answers False. Mutations: no read-only check; the check inverted; always true.
+Other mutation checks (caught): installer_switches without `-Silent`; the Dashboard opened after a silent install; link_main
+taking a folder of the core's name for the core.
+
+**Coverage, before/after** (`covmeasure.py` gained `--package`, `--prof`, `--stages`; one instrumented build of car-bin,
+car-platform, car-harness, car-store, car-control, car-legacy, car-watcher and car-adv-bin plus the instrumented proof core in
+`D:\car-target\car-v0627-covinst\covtarget`; before = those crates' cargo tests without the seat's test file + the 7 families
+above; after = before + diffs_covinst + setup_link_programs): **T3 functions reached 17 -> 33 of 101.** Newly reached:
+launcher.rs `pump`, `relay`, `join_within` and the 3 closures in `run`; seam.rs `desktop_install`, `shortcut_failure`,
+`addremove_remove_kept`; acl.rs `account`; handover.rs `ask`; addremove.rs both closures in `powershell`; shortcut.rs the
+closure in `install`; bin/setup.rs and bin/link.rs `main`. Already reached at this base (by int16's outside_seams.rs, twin_*
+and the families): seam.rs `watcher_mutex`, `register_aumid`, `unregister_aumid`, `install_protocol`, `uninstall_protocol`,
+`shortcut_install`, `shortcut_uninstall`, `desktop_uninstall`, `addremove_unregister`, `drop`; roles.rs `engine_trusted`;
+hook_launcher.rs `run`; handover.rs `hand_over`; addremove.rs `remove_kept`; shortcut.rs `fmt`; aside `prune`'s closure; legacy
+`pragma`'s closure.
+
+**Still unreached, and why:**
+* By design here: seam.rs `run_watcher`, `open_dashboard`, `open_chat`, `power_stop`, `announce_cancelled`, `app_paired`,
+  `app_running_now`, `backend`, `engine_word`, `official_engine`, `resource_users`, `history`, `doctor_live_view` - each starts
+  or reads the real watcher, Dashboard, Codex app, engine or power action; under the guards they are refused before the seam
+  matters, and a run without them would touch the real machine. roles.rs `system_machine`, `installed_home`, `none`, `under`,
+  the closures in `bridge` / `mcp` / `system_machine_for` - the installed product's own process roles (the real home). links.rs
+  `found_tag` (a Windows error arm), startup.rs / shortcut.rs closures that map a Windows error to text, `fmt`, `path_text`,
+  homelock `take`/`held` closures (a lock already held by another process), downgrade `to_v3`/`to_v2` wrappers and legacy
+  `transaction`/`close` error arms - error arms with no input that makes Windows or SQLite fail on a scratch machine.
+* Not done (seams left): seam.rs `addremove_register` (setup's register step: the proof core's `setup` command starts the
+  watcher; a diff needs the watcher start refused on both sides), setup.rs `install_launcher` / `truthy` / `cmd_setup` closures
+  (the same command), car-control aside.rs and lifecycle.rs closures, car-watcher launcher.rs `resolve_plugin_root` closures,
+  car-adv-bin bin `hook.rs`/`setup.rs`/`measure.rs` `main` - the hook program ran under LaunchersDiff with the instrumented
+  build yet its `main` reads unreached (to look at: the adv objects list / the exit shim in the adv build).
+
+**Gates** (both workspaces, every CAR_NO_REAL_* guard set, LAUNCH included): fmt, clippy `-D warnings` (after the test's
+`set_readonly(false)` lint was allowed) and deny pass; check_groundwork and check_rebuild pass. `cargo test --locked` fails only
+in tests that start programs, read Credential Manager, open the registry or raise a toast on purpose and so fail for the guard's
+own sake (car-control launch_detached 2; car-platform credman 1, detached 1, inherit 2, listed 2, registry_override 1,
+review10_marker_check 1, toast_guard 1; car-watcher api 1; car-adv-bin hook_launcher 2 - CI runs those without the launch
+guard); nothing in a file this seat changed fails. The seat's own: setup_link_programs 5/5, addremove 3/3, diffs_covinst 9/9.
