@@ -15013,3 +15013,75 @@ library only; the toolchain's own llvm-tools-preview (llvm-profdata, llvm-cov) c
 `AttributeError: 'Engine' object has no attribute '_session'` in engineproxy.py before any Rust call (the frozen modules, same
 proxy, pass) - check on int15b's normal build; diffs_advsurface's `measure {"measurement": "MZ"}`: Rust `invalid_request`, the
 reference raises KeyError; diffs_legacy's LegacyShapesDiff (FileExistsError on its scratch `ws`).
+
+## Seat covadv: the car-adv capability code no test or diff reached, held to v0.6.26 (branch `car-v0627-covadv`, from int16 `96a73f898` with seat cov `cea738080`, 2026-12-03)
+
+A parity seat on seat cov's list (`outputs/plans/v0627-rust/COVERAGE-unreached.md`, "T5 car-adv capabilities", 829
+functions), in the brief's order: account switching, what sends or claims, remote and couriers, usage. Two ways in:
+
+* **A new family, `tests/rustdiff/diffs_covadv.py`** (scenarios in `covadv.py`, one script per group run twice through
+  `advref.run`: on the v0.6.26 tree alone, and with the shim forwarding what `advproxy/table.py` names to advserve).
+  Groups, all in one UI language (German) on both lanes: `account` (529 lines: control/account.rs view, switch, restart
+  and every helper on a real store and Codex home; engine/autoswitch.rs `live_busy_with` against the reference's
+  `restart.busy`), `remote` (144: api_view, api_token_new, pair_state), `courier` (88: view, save, the pairing),
+  `usage` (79: the wordings view, each followed by car-adv's own engine/usage.rs `previews` - the proxy's wordings view
+  asks the reference's previews through its `usage_previews` edge, so without this the group compared Python with
+  Python), `push` (40: engine/push.rs notice through the advanced plug). advserve has a `covadv` call for the two
+  functions no forwarder reaches (`live_busy`, `previews`). `SameSource` asserts src/ and advanced/src are the tag's.
+  No v0.6.26 entry point reaches `live_busy_with` or `previews` alone; both are compared through these calls.
+* **v0.6.26's own tests through the advanced proxy ledger**: 49 GREEN files of the same code (`rediff_covadv.py`'s
+  LEDGER). Seat cov did not run the ledger, which is most of why T5 read 0; run here instrumented (19 of 19 GREEN in the
+  last part; the first 30 were cut by the 12:12 restart, their finished processes' profiles kept).
+
+**Port gap found and fixed:** one. `46fc7f902` - engine/push.rs `notice` took the clock's now for a boolean `at`;
+v0.6.26's `isinstance(at, (int, float))` holds for a bool, so it writes 1.0 or 0.0 (push group PA.10/PA.11 differed
+before, equal after; mutations p1-p3 on the fix killed). Seen and not fixed (not reachable from the product, AUDIT line
+added): control/autoswitch.rs `meters` drops a boolean `read_at` in the watcher's usage, v0.6.26 shows it - only a
+test's `usage` seam can hand one (Store.watcher_status never gives a bool).
+
+**Mutation check:** 16 rules broken one at a time on a build of their own (`D:\car-target\car-v0627-covadv\mut`, no
+LTO): account 5, remote 3, courier 2, usage 2, push 4 - all 16 killed. Six survived the first round (m2 the card's
+restart word without the button, m3 a switch clearing the restart word, r1 bound and taken in one second, u1/u2 the
+previews' live-window edge and the default reset, p4 paused or untold); each now has its case (`db189c4fc`).
+
+**Coverage, before (seat cov: cargo tests + every family) and after (this seat's runs only: diffs_covadv + the 49
+ledger files; profiles do not merge across worktrees), product lines reached:** control/account.rs 0 -> 217/223;
+control/courier.rs 0 -> 224/235; control/remote.rs 137 -> 372/401; control/follow.rs 15 -> 125/249; courier/main.rs
+36 -> 160/200; courier/page.rs 0 -> 49/55; courier/resident.rs 3 -> 187/203; courier/telegram.rs 74 -> 449/489;
+engine/admitted.rs 208 -> 289/306; engine/autoswitch.rs 513 -> 566/743; engine/push.rs 46 -> 117/148;
+engine/subagent.rs 211 -> 222/259; runtime/measurement.rs 0 -> 127/148. This seat's
+runs alone reach fewer lines than seat cov's union where cov's cargo tests carried them (control/autoswitch.rs 106 vs
+199, engine/promptqueue.rs 364 vs 449, engine/updatecheck.rs 455 vs 481, engine/usage.rs 915 vs 923,
+engine/keepgoing.rs 133 vs 139). Of T5's 829 functions (6029 lines), 376 (3556 lines) ran in this seat's runs; the
+per-function list is `outputs/plans/v0627-rust/COVERAGE-covadv.txt`.
+
+**Still unreached, and why:**
+
+* by design (live seams the harness replaces, or real processes, network, IPC the guards forbid): engine/usage.rs
+  `system_backend`, `World::installed`'s default closures, SystemCodex `latest`/`between`/`source`/`source_latest`
+  (live Codex reads; advserve installs a refusing world at start); courier/launch.rs whole (spawning the courier:
+  CAR_NO_REAL_LAUNCH); engine/updatecheck.rs `start`/`communicate`/`thread_start`/`managed_policy` (the real check's
+  process, network and policy registry); engine/usagestop.rs `stop_turn`/`start_turn` (real IPC); courier/telegram.rs
+  `run`, courier/main.rs `trip`/`serve_sleep`/`rounds`, courier/resident.rs `monotonic` (the live loops); the
+  product factories `make`/`bind`/`new`/`make_wrap_up`/`make_pause` (each family's proxy world makes the code instead);
+* reachable, no case yet (for a later seat): control/autoswitch.rs `read_all` (71 lines) with `read`'s closure,
+  `whole`, `journal`, `windows_of`; control/follow.rs `by_time`, `records_of`, `read_turns`, `proofs`, `number`
+  (control.follow is not forwarded; the bridge's advanced-prompt-follow reaches `follow` only); engine/autoswitch.rs
+  `tick`, `schedule`, `why_not_now`, `tuple_less`, `run`.
+
+**For whoever measures again:** the mutation script must refuse a verdict when its build made no new executable
+(a rustc STATUS_DLL_INIT_FAILED under load left the old advserve in place and a mutation "survived"); a detached
+chain killed with `taskkill /T` keeps its Git Bash children (they are not Windows children) - stop each by command
+line; building from the worktree root with `--manifest-path` uses the stable toolchain, not advanced/rust's pinned one.
+
+**For the integration:** the alpha needs `46fc7f902` (the push notice's boolean time). `db189c4fc` and the family
+commits are tests and advserve calls only.
+
+**Re-diff:** `python -X utf8 tests/rustdiff/rediff_covadv.py --reference v0.6.26 [--only-mine] [--no-ledger]`.
+
+**Gates (every CAR_NO_REAL_* guard set):** both workspaces fmt --check, clippy --locked --all-targets -D warnings and
+deny: rc=0; advanced/rust test --locked: rc=0; rust test --locked --no-fail-fast: 338 passed, 11 failed in 8 targets
+(car-control launch_detached; car-platform lib, detached, inherit, listed, registry_override, toast_guard; car-watcher
+lib) - all of them a start, a registry, a toast or Credential Manager the guards refuse; this seat changed nothing
+under rust/crates (seat cov listed the same kind). check_groundwork rc=0; check_rebuild rc=0 (both exes the same,
+no profile path).
