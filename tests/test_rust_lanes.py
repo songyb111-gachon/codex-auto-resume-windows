@@ -131,23 +131,33 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         self.assertLess(self.jobs["rust-core"].index("Take the Rust build"), self.jobs["rust-core"].index(
             "Run the suite on the Rust core, this part"))
 
-    def test_the_proxy_job_runs_every_green_file_and_the_real_launcher_check(self):
+    def test_the_proxy_job_runs_every_green_file_in_parts_and_the_real_launcher_check_once(self):
         proxy = self.jobs["rust-proxy"]
-        run = _run(_step(proxy, "The advanced proxy's GREEN files, on the reference and on Rust"))
-        self.assertEqual(run, 'python tests/rustdiff/rust_lanes.py --proxy --reference-python bundled '
-                              '--report "$env:RUNNER_TEMP\\proxy-report.txt"')
+        self.assertRegex(proxy, r"(?m)^        part: \[1, 2, 3, 4\]\s*$")
+        parts = [int(each) for each in re.search(r"(?m)^        part: \[([\d, ]+)\]\s*$", proxy).group(1).split(",")]
+        declared = int(re.search(r'(?m)^          PARTS: "(\d+)"\s*$', proxy).group(1))
+        self.assertEqual(parts, list(range(1, declared + 1)))
+        self.assertIn("fail-fast: false", proxy)
+        self.assertNotIn("exclude:", proxy)
+        step = _step(proxy, "The advanced proxy's GREEN files, on the reference and on Rust, this part")
+        self.assertIn("PART: ${{ matrix.part }}", step)
+        self.assertEqual(_run(step), 'python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" '
+                                     '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
+                                     '--seconds "$env:RUNNER_TEMP\\seconds.json"')
         page = _step(proxy, "The advanced window test that reads the real MCP launcher")
-        self.assertIn("if: always()", page)
+        # once in the run: in the last part only
+        self.assertIn("if: always() && matrix.part == %d" % declared, page)
         run = _run(page)
         self.assertIn("--lane advanced --files advanced/tests/test_advanced_page_standard.py", run)
         self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", run)
 
     def test_what_each_run_found_is_kept_under_a_name_durations_never_merges(self):
-        for name, step in (("rust-core", "Keep this part's outcomes and seconds"), ("rust-proxy", "Keep the proxy's report")):
+        for name, step in (("rust-core", "Keep this part's outcomes and seconds"),
+                           ("rust-proxy", "Keep this part's report and seconds")):
             with self.subTest(job=name):
                 kept = _step(self.jobs[name], step)
                 self.assertIn("if: always()", kept)
-                self.assertRegex(kept, r"(?m)^          name: rust-")
+                self.assertRegex(kept, r"(?m)^          name: rust-[a-z]+(-\$\{\{ matrix\.[a-z]+ \}\})+$")
         self.assertNotRegex(_text(), r"(?m)^          name: seconds-")
 
     def test_each_run_checks_out_the_tags_and_leaves_no_token(self):
@@ -161,7 +171,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                 self.assertNotIn("secrets.", job)
 
     def test_the_lanes_are_bounded(self):
-        for name, minutes in (("rust-build", 90), ("rust-core", 150), ("rust-proxy", 120)):
+        for name, minutes in (("rust-build", 90), ("rust-core", 90), ("rust-proxy", 90)):
             with self.subTest(job=name):
                 self.assertRegex(self.jobs[name], r"(?m)^    timeout-minutes: %d\s*$" % minutes)
 
@@ -278,8 +288,14 @@ class ProxyTests(unittest.TestCase):
         dealt = [lanes.proxy_files((index, 3)) for index in (1, 2, 3)]
         self.assertEqual(sorted(name for part in dealt for name in part), everything)
 
+    def test_the_proxy_runs_in_the_parts_of_the_workflow_and_the_deal_is_the_same_every_time(self):
+        declared = int(re.search(r'(?m)^          PARTS: "(\d+)"\s*$', _jobs()["rust-proxy"]).group(1))
+        dealt = [lanes.proxy_files((index, declared)) for index in range(1, declared + 1)]
+        self.assertEqual(dealt, [lanes.proxy_files((index, declared)) for index in range(1, declared + 1)])
+        self.assertTrue(all(dealt))
+
     def test_the_proxy_takes_no_suite_option(self):
-        for extra in (["--files", "tests/test_x.py"], ["--outcomes", "x.json"], ["--seconds", "x.json"]):
+        for extra in (["--files", "tests/test_x.py"], ["--outcomes", "x.json"]):
             with self.subTest(extra=extra):
                 with self.assertRaises(SystemExit), unittest.mock.patch("sys.stderr"):
                     lanes.main(["--proxy", *extra])
