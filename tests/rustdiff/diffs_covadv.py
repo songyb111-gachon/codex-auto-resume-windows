@@ -46,6 +46,11 @@ class CovAdvDiff(unittest.TestCase):
         the refusals, a Credential Manager that refuses, the pairing's start and its time."""
         self.compare("courier", 80)
 
+    def test_the_wrap_up_s_previews(self):
+        """engine/usage.rs previews through the arming's wordings view: no reading, live and stale windows, other
+        buckets, every option and Custom wording, the continuation language, damaged settings."""
+        self.compare("usage", 40)
+
 
 if __name__ == "__main__":
     unittest.main()

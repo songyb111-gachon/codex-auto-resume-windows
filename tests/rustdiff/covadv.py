@@ -46,6 +46,8 @@ RUST = False
 COMMON = r'''
 import enum, json, os, sys, time
 from pathlib import Path
+# `system` resolves to what this variable says on both sides: car-platform reads no Windows UI language (advsurface.py)
+os.environ["CODEX_AUTO_RESUME_LANG"] = "de"
 sys.path.append(sys.argv[3])          # this checkout's tests/: codexsim, the scenario helpers (the same on both lanes)
 
 from codex_auto_resume import config
@@ -635,6 +637,56 @@ for number, (secrets, start) in enumerate(((PushSecrets(), lambda paths, word: s
     call("CB.view pairing %d" % number, card.view, runtime, secrets=secrets)
 world.now = NOW + 1000
 call("CB.view pairing over", card.view, runtime, secrets=PushSecrets(telegram_token=BOT))
+"""
+
+
+# ---------------------------------------------------------------- 4. usage: the wrap-up's previews on the wordings page
+GROUPS["usage"] = r"""
+from codex_auto_resume_advanced.vocabulary import OptionKey, WordingKey
+
+paths, runtime, world = make(profile / "ua", "usage_meter", "usage_wrap_up")
+call("UA.meter view", runtime.arming.wordings_view, "usage_meter")
+call("UA.unknown view", runtime.arming.wordings_view, "nothing_here")
+call("UA.fresh", runtime.arming.wordings_view, "usage_wrap_up")
+arm("UA.arm meter", runtime, "usage_meter")
+arm("UA.arm wrap", runtime, "usage_wrap_up")
+call("UA.armed", runtime.arming.wordings_view, "usage_wrap_up")
+READINGS = [
+    [{"bucket": "codex", "window_minutes": 300, "used_percent": 91.5, "reset_at": int(NOW) + 1800}],
+    [{"bucket": "codex", "window_minutes": 300, "used_percent": 97, "reset_at": int(NOW) - 5},
+     {"bucket": "codex", "window_minutes": 10080, "used_percent": 42.25, "reset_at": int(NOW) + 86400 * 3}],
+    [{"bucket": "codex", "window_minutes": 10080, "used_percent": 100.0, "reset_at": int(NOW)},
+     {"bucket": "other", "window_minutes": 300, "used_percent": 12.0, "reset_at": int(NOW) + 60},
+     {"bucket": "codex", "window_minutes": 60, "used_percent": 50.0, "reset_at": int(NOW) + 60}],
+    [{"bucket": "codex", "window_minutes": 300, "used_percent": 0, "reset_at": int(NOW) + 17999}],
+    [],
+]
+for number, reading in enumerate(READINGS):
+    call("UA.save %d" % number, runtime.state.save_meter, reading, at=NOW)
+    call("UA.previews %d" % number, runtime.arming.wordings_view, "usage_wrap_up")
+from codex_auto_resume_advanced.engine import wrapwords
+OPTIONS = [(OptionKey.STOP_WORDS_FIVE_HOUR, 99), (OptionKey.WRAP_FIVE_HOUR, 97), (OptionKey.WRAP_WEEKLY, 75),
+           (OptionKey.WRAP_STYLE, 1), (OptionKey.WRAP_RESET_TIME, wrapwords.OFF), (OptionKey.WRAP_STYLE, 3),
+           (OptionKey.WRAP_STYLE, wrapwords.CUSTOM_STYLE), (OptionKey.WRAP_STYLE, "nonsense")]
+for key, value in OPTIONS:
+    generation = runtime.state.meta()["generation"]
+    call("UA.set %s=%r" % (key, value), runtime.arming.set_option, "usage_wrap_up", str(key), value,
+         generation=generation, actor="dashboard")
+    call("UA.after %s=%r" % (key, value), runtime.arming.wordings_view, "usage_wrap_up")
+for key, words in ((WordingKey.WRAP_CUSTOM_FIVE_HOUR, "Wrap up: {percent}% of the {window}, stop at {stop_at}, resets {reset}."),
+                   (WordingKey.WRAP_CUSTOM_WEEKLY, "Weekly \u00fcber {used}"), (WordingKey.WRAP_CUSTOM_FIVE_HOUR, None)):
+    generation = runtime.state.meta()["generation"]
+    call("UA.wording %s" % key, runtime.arming.set_wording, "usage_wrap_up", str(key), words, generation=generation,
+         actor="dashboard")
+    call("UA.with wording %s" % key, runtime.arming.wordings_view, "usage_wrap_up")
+for language in ("de", "ko", "zz", None):
+    Path(paths.settings_file).write_text(json.dumps({"continuation_language": language, "language": language}),
+                                         encoding="utf-8")
+    call("UA.language %s" % language, runtime.arming.wordings_view, "usage_wrap_up")
+Path(paths.settings_file).write_text("{not json", encoding="utf-8")
+call("UA.damaged settings", runtime.arming.wordings_view, "usage_wrap_up")
+world.now = NOW + 7 * 86400
+call("UA.a week later", runtime.arming.wordings_view, "usage_wrap_up")
 """
 
 
