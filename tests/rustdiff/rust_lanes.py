@@ -8,10 +8,13 @@ after `cargo build --release --locked` in both workspaces.
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 2/6 ...   # tests/ with the advanced package beside core
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py
-    python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F   # every GREEN file of the advanced proxy
+    python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F --seconds F  # the advanced proxy's GREEN files
+    python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
+    python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
 
 * `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's lanes run it
-  (the same deal by tests/data/durations.json's lane table, the same workers, outcomes and annotations), with CODEX_AR_CORE=rust
+  (the same workers, outcomes and annotations; dealt by tests/data/rust_durations.json's seconds on Rust and, for a file
+  that table lacks, by the Python lane's: tests/rustdiff/rust_deal.py), with CODEX_AR_CORE=rust
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
   and the advanced package to the Rust builds. The advanced lane is test.yml's advanced lane without its second suite: the
   advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole advanced/tests run on Rust would
@@ -21,11 +24,15 @@ after `cargo build --release --locked` in both workspaces.
 * `--must-run FILE ...` - those files' tests must RUN where the part has them: a skip there fails the lane. The hook launcher's
   relay tests and the real MCP launcher check skip only without a cargo build (TEST-EDITS "W-d", "Lanes"); here there is one,
   so a skip is a broken lane, not a pass.
-* `--proxy` - tests/rustdiff/advproxy/ledger.py's `--run` over its GREEN files (both lanes on the reference's bundled Python,
-  test by test, each having to reach car-adv's advserve), with what it prints kept in `--report` for the run's artifact.
+* `--proxy [--part K/N]` - tests/rustdiff/advproxy/ledger.py's `--run` over its GREEN files, or part K of N of them dealt by
+  what each took (both lanes on the reference's bundled Python, test by test, each having to reach car-adv's advserve),
+  with what it prints kept in `--report` and what each file took in `--seconds`, for the run's artifact.
+* `--plan` - the deal a run would make, printed, with each part's expected seconds and rust.yml's expected wall (`--before`:
+  the deal as it was); `--refresh-seconds DIR` - the table refreshed from a finished run's seconds files
+  (.github/workflows/rust-durations.yml).
 
-Nothing here edits a test or the durations: test_parts' functions are called as they are, and only the lane's table of suites
-is the one named above. Not a test module (no `test_` prefix).
+Nothing here edits a test or tests/data/durations.json: test_parts' functions are called as they are, and only the lane's table
+of suites and the seconds it deals by are the ones named above. Not a test module (no `test_` prefix).
 """
 from __future__ import annotations
 
@@ -65,9 +72,13 @@ def _load(name: str, path: Path):
     return module
 
 
+deal = _load("rustdiff_rust_deal", HERE / "rust_deal.py")
+
+
 def parts_module():
-    # A copy of its own: the lane table is changed in it (run_lane), never in a test_parts another module loaded.
-    return _load("rustdiff_rust_lanes_test_parts", ROOT / "scripts" / "test_parts.py")
+    # A copy of its own: the lane table is changed in it (run_lane), never in a test_parts another module loaded; and its
+    # seconds are the Rust table's (rust_deal.py), never the Python lanes' alone.
+    return deal.parts_module()
 
 
 def suites(lane: str) -> tuple:
@@ -176,34 +187,50 @@ class _Tee:
 
 
 def proxy_files(part) -> list:
-    """The advanced proxy's GREEN files, or part K of N of them dealt by the advanced lane's durations."""
-    ledger = _load("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
-    names = sorted(ledger.GREEN)
+    """The advanced proxy's GREEN files, or part K of N of them dealt by what each took (rust_deal: the Rust table's figure,
+    else twice the advanced lane's on Python), by name. The union of the parts is the GREEN list, no file twice."""
+    names = deal.green()
     if not names:
         raise SystemExit("the advanced proxy has no GREEN file")
     if not part:
         return names
-    parts = parts_module()
-    dealt = parts.deal(["advanced/tests/" + name for name in names], part[1], parts.load_durations("advanced"))
-    return [path.split("/")[-1] for path in dealt[part[0] - 1]]
+    return deal.run_names(deal.deal("proxy", part[1])[part[0] - 1])
 
 
-def run_proxy(part, report: str | None, reference_python: str) -> int:
+def run_proxy(part, report: str | None, reference_python: str, seconds: str | None = None) -> int:
     os.environ.update({name: value for name, value in ENVIRONMENT.items() if name != "CODEX_AR_CORE"})
     ledger = _load("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
     ledger.refpython.select(reference_python)
     names = proxy_files(part)
-    if not report:
-        return ledger.run(names, False)
-    Path(report).parent.mkdir(parents=True, exist_ok=True)
-    with open(report, "w", encoding="utf-8") as copy:
-        stdout = sys.stdout
-        sys.stdout = _Tee(stdout, copy)
-        try:
-            print("rust proxy%s: %d GREEN files" % (" part %d/%d" % part if part else "", len(names)))
-            return ledger.run(names, False)
-        finally:
-            sys.stdout = stdout
+    took = {} if seconds else None
+    try:
+        if not report:
+            return ledger.run(names, False, seconds=took)
+        Path(report).parent.mkdir(parents=True, exist_ok=True)
+        with open(report, "w", encoding="utf-8") as copy:
+            stdout = sys.stdout
+            sys.stdout = _Tee(stdout, copy)
+            try:
+                print("rust proxy%s: %d GREEN files" % (" part %d/%d" % part if part else "", len(names)), flush=True)
+                return ledger.run(names, False, seconds=took)
+            finally:
+                sys.stdout = stdout
+    finally:
+        if seconds:
+            write_seconds(seconds, "proxy", part, took)
+
+
+def write_seconds(path: str, lane: str, part, took: dict) -> None:
+    """What the proxy's files took, as test_parts' --seconds file holds a lane's (its keys, the run named when CI has one),
+    for rust_deal's refresh."""
+    document = {"lane": lane, "parts": part[1] if part else 1, "python": sys.version.split()[0]}
+    if part:
+        document["part"] = "%d/%d" % part
+    if os.environ.get("GITHUB_RUN_ID"):
+        document["run"] = os.environ["GITHUB_RUN_ID"]
+    document["seconds"] = dict(sorted(took.items()))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
 
 
 def main(argv=None) -> int:
@@ -211,17 +238,42 @@ def main(argv=None) -> int:
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--lane", choices=LANES)
     which.add_argument("--proxy", action="store_true", help="the advanced proxy's GREEN files on both lanes")
+    which.add_argument("--plan", action="store_true", help="print the deal and rust.yml's expected wall; run nothing")
+    which.add_argument("--refresh-seconds", nargs="+", metavar="PATH",
+                       help="write the Rust durations table from a run's seconds files, when worth it (rust_deal.py)")
+    parser.add_argument("--parts", metavar="standard=N,advanced=N,proxy=N", default="standard=7,advanced=7,proxy=4",
+                        help="with --plan or --refresh-seconds: each lane's part count (rust.yml's)")
+    parser.add_argument("--before", action="store_true", help="with --plan: the deal as it was, by the Python durations")
     parser.add_argument("--part", metavar="K/N", help="part K of N")
     parser.add_argument("--files", nargs="+", metavar="SUITE/FILE", help="with --lane: these files alone")
     parser.add_argument("--must-run", nargs="*", default=[], metavar="SUITE/FILE",
                         help="files whose tests must run, not skip, where this run holds them")
     parser.add_argument("--outcomes", metavar="FILE", help="every test id's outcome, as test_parts writes it")
-    parser.add_argument("--seconds", metavar="FILE", help="this run's seconds per file, as test_parts writes them")
+    parser.add_argument("--seconds", metavar="FILE", help="this run's seconds per file, as test_parts writes them (--proxy: "
+                                                        "what each file took on both lanes)")
     parser.add_argument("--report", metavar="FILE", help="with --proxy: what the run printed, kept")
     parser.add_argument("--reference-python", default="bundled", metavar="bundled|system|PATH")
     parser.add_argument("--annotate", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
+    if args.plan:
+        for line in deal.plan(deal.parse_counts(args.parts), before=args.before):
+            print(line)
+        return 0
+    if args.refresh_seconds:
+        written, lines = deal.refresh_seconds(args.refresh_seconds, deal.parse_counts(args.parts))
+        for line in lines:
+            print(line)
+        if written:
+            print("written: %s" % deal.TABLE)
+        elif any(line.startswith("refused: ") for line in lines):
+            print("kept: the fresh seconds leave a lane unmeasured")
+        else:
+            print("kept: no lane's longest part shrinks by %d%% and %d minutes, and no file is dealt by a figure %g times "
+                  "and a minute from what it took" % (round(deal.parts_module().REFRESH_FRACTION * 100),
+                                                      round(deal.parts_module().REFRESH_SECONDS / 60),
+                                                      deal.parts_module().STALE_FACTOR))
+        return 0
     part = parts_module().parse_part(args.part) if args.part else None
     for path in args.must_run:
         if not (ROOT / path).is_file():
@@ -230,9 +282,9 @@ def main(argv=None) -> int:
         print("::error title=rust lane::" + line)
         return 1
     if args.proxy:
-        if args.files or args.must_run or args.outcomes or args.seconds:
-            parser.error("--proxy takes --part, --report and --reference-python only")
-        return run_proxy(part, args.report, args.reference_python)
+        if args.files or args.must_run or args.outcomes:
+            parser.error("--proxy takes --part, --report, --seconds and --reference-python only")
+        return run_proxy(part, args.report, args.reference_python, args.seconds)
     if args.files:
         if part or args.seconds:
             parser.error("--files runs the files named, not a part")

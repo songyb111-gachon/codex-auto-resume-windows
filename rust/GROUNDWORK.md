@@ -16336,3 +16336,96 @@ Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name
   log line names its long folder: one FAIL. setUpClass now resolves the scratch folder. Result: 10/10 in the Python
   lane and on the Rust core, standard and advanced, under the 8.3 TEMP and the usual one; all five ProcessTests ran.
 * car-bin fmt --check and clippy --all-targets -D warnings: rc=0.
+
+## Seat ciopt: rust.yml in about an hour, every check kept (branch `car-v0627-ciopt`, 2026-12-03/04)
+
+Measured on wip/rust-v0627 run 47100024302 (rust.yml, 2 h 03 min wall) beside test.yml 47100017728 (1 h 01 min): rust-build 15 min,
+then rust-proxy ONE job 86 min (the critical path), rust-core 16 parts of 18-58 min (advanced 8: 58, standard 7 and 8: 36, 35; standard
+5 and 6: 18), because the parts were dealt by the PYTHON lanes' seconds and the Rust core makes some files much slower. rebuild (18) and
+package (19) are cold on purpose and stay as they are.
+
+### What changed
+
+* **tests/data/rust_durations.json (new) + tests/rustdiff/rust_deal.py (new)**: a table of Rust seconds in three lanes - `standard`,
+  `advanced` (tests/<file>) and `proxy` (advanced/tests/<file>, both lanes of a file together). Never merged into the Python tables
+  (tests/data/durations.json stays test.yml's). rust_lanes.py's deal (the copy of test_parts it runs) reads the Rust figure, else the
+  Python lane's for a file the Rust table lacks (a proxy file: twice the advanced lane's and 5 s), else the median - test_parts' own
+  `deal`, so same inputs give same parts. Seed: the job logs of run 47100024302 (read-only `gh api .../jobs/<id>/logs`): each core
+  file's seconds are the time from the last log line of the file before it to the last line of its own (644 files per lane; the lane's
+  totals 12117 s standard, 14124 s advanced; a part's sum matches that job's step time, 17.5 min for standard 6). The proxy log printed
+  EVERYTHING at the end (python's block buffering through the pipe), so it has no per-file times: the proxy table starts empty and the
+  deal uses the estimate (218 files: 5189-5630 s against the 86 min measured). Its slowest file by that estimate,
+  test_advanced_matrix_stop_reset.py (980 s on Python, so 1965 s here), may be far off; the first run's seconds correct it.
+* **rust-proxy in four parts** (rust.yml): a matrix `part: [1, 2, 3, 4]`, each part `rust_lanes.py --proxy --part K/4 --reference-python
+  bundled --report .. --seconds ..`: the same ledger.run (a part fails if any of its files differs or errors), artifacts
+  `rust-proxy-<K>` (report, seconds.json, page-standard.json). The real-launcher step (21 s) runs once, in the last part. ledger.run
+  prints each line flushed now (a log carries per-file times) and fills a `seconds` dict.
+* **rust-core in seven parts per edition** (was eight): standard 7 x 28.9 min, advanced 6 x 33.3 and one of 35.8 (test_surface_windows.py
+  alone: 2148 s on Rust in the advanced lane, 1188 s in the standard one - it is the floor of the advanced lane; splitting that file as
+  test_neutral_plug was split would lower it to about 29 min, not done: it is a tag file the release runs unedited).
+* **rust-durations.yml (new)**: durations.yml's twin for rust.yml - `workflow_run` of "rust" on dev, green runs only, never its own
+  refresh (the trailer `Refreshed-by: .github/workflows/rust-durations.yml`), reads `rust-outcomes-*` and `rust-proxy-*` seconds,
+  `rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4` writes the table only on test_parts' REFRESH_FRACTION
+  and REFRESH_SECONDS gain or a stale figure and only when each lane timed 90 % of its files, then commits ONLY the Rust table to dev
+  by compare-and-swap, forward only, and dispatches rust.yml on dev (rust.yml got `workflow_dispatch:`; a push made with the workflow
+  token wakes nothing). Same permissions as durations.yml (top `{}`; read/read, write/write), same pinned actions. Like durations.yml
+  it wakes only once it is on main. The measure job runs on windows-latest (it imports the proxy ledger).
+* Timeouts: rust-core 90 and rust-proxy 90 minutes (were 150 and 120): the longest expected part is 37 minutes.
+
+### Expected times (`python -X utf8 tests/rustdiff/rust_lanes.py --plan [--before] --parts standard=7,advanced=7,proxy=4`; `--before` with 8,8,1)
+
+| | files per lane | before | after |
+|---|---|---|---|
+| rust-core standard | 645 | 8 parts, 20-38 min (as run 18-36) | 7 parts, 28.9 min each, 29.9 with start-up |
+| rust-core advanced | 645 | 8 parts, 19-60 min (as run 22-59) | 7 parts, 33.3 min, one 35.8 (36.8 with start-up) |
+| rust-proxy GREEN | 264 (46 window modules left out, 218 run) + page test once | one job 86 min | 4 parts: 20.2, 20.2, 20.6 (+25 s page) and 32.8 (one file) min |
+| rust.yml, free runners | | 15 + 87 = about 102 min (measured 2 h 03) | 15 + 37 = about 52 min |
+
+Every check still runs exactly once: the same 645 files per core lane (`TheDealTests`), the same 264 GREEN files (union of the four
+parts, none twice), the real-launcher test once. Untouched: rust (fmt/clippy/test/deny), rebuild, package, rust-build.
+
+### What the estimate does not include: the runners are shared
+
+On that run the jobs started late: test.yml's 36 jobs of the same push held the account's concurrent windows runners (the rust-core
+parts started between 12:07 and 12:31, the proxy at 12:29; each started as a test.yml job ended). The plan counts free runners.
+On dev, where both run on every push, rust.yml's parts wait for test.yml's, so its wall is about 52 min plus whatever test.yml still
+holds (it was done by 12:53 in that run). Parts are 19 jobs now (were 18), so this is no worse, but no better: rust.yml in an hour
+needs test.yml not to hold the runners first. Read the job start times beside the part times when comparing.
+
+### Not done, with the reason
+
+* A parallel rust-build (one job per workspace): the log says rust 3.5 min, advanced 5 min, advserve 4.25 min (it recompiles car-adv with
+  another feature set), car-core-stub 1.9 min; two jobs would save about 3 minutes but change the artifact layout (upload-artifact roots
+  at the paths' common ancestor, so each job's files would land elsewhere) - not worth it untested.
+* Caching the reference's bundled Python: its download is seconds (a log line, then the step starts at once). A cargo cache for
+  rust-build: its binaries are what the lanes test, and the cold builds are the point of rebuild and package; no measurement to justify it.
+* `fetch-depth: 0` (30-40 s a job) is needed for the tags the suite reads.
+
+### When a part fails and passes alone
+
+Dealing into new parts changes which files share a process: the core's worker runs a part's files in one interpreter, in the lane's
+order, so a file that leans on an earlier one (the 2026-12-03 case: test_surface_windows swapped the card's DLL loader before the
+card's one-time `_declare()` ran, and test_tray_cards then hit the real CreateWindowExW; fixed in d721fa411) can fail where it
+did not before. Tell it apart: (1) take the failing test's file from the annotation (`rust lane <edition>`), run it alone -
+`python tests/rustdiff/rust_lanes.py --lane <edition> --files tests/test_x.py -v` (one worker, one file); (2) if it passes alone,
+the part's earlier files are the cause: rerun the part's files up to it in order, `--files a.py b.py ... test_x.py` (the worker
+loads them in the order given), halving until the one that makes it fail is found; (3) that is a test-isolation fault (also present
+in the Python lane under another dealing), fixed in the test or its setup, never by moving the file. The proxy cannot have this
+fault: ledger._lane starts a fresh worker for each file and lane, so a proxy part is a list of independent runs; a proxy failure
+that passes alone is the runner's (timing, advserve's pipe), rerun it alone with `rust_lanes.py --proxy` on one file's part or
+`ledger.py --run <file>`.
+The dry run could not run the dealt parts here (no Rust build in this worktree, a release build takes 15 minutes and a part 20-35):
+the parts were checked as dealt (same files once, `test_rust_ci_deal`), not run. The three modules of the 2026-12-03 fault are in
+different parts in the new deal (test_surface_windows: part 1 of both editions, test_tray_cards: standard 3 / advanced 2,
+test_notice_card: part 5 of both).
+
+### For the main session
+
+1. Push car-v0627-ciopt's commits to wip/rust-v0627 (they merge dev d721fa411), let rust.yml run, and compare the job times with the
+   table above: the first run's `rust-outcomes-*` and `rust-proxy-*` seconds.json files are the real figures; if the proxy parts differ
+   much from the estimate, `python tests/rustdiff/rust_lanes.py --refresh-seconds <folder from gh run download> --parts
+   standard=7,advanced=7,proxy=4` (a scratch copy of the tracked table first) shows what rust-durations.yml would write, and the
+   written table is a commit of its own.
+2. Run it while test.yml is not holding the runners if the wall is what is being read.
+3. rust-durations.yml acts only from main (workflow_run); its first real firing is on the dev run after the next promotion.
+4. The seed was read from 47100024302's logs; the second run 47124819326 was still queued when read, its logs are a second sample.

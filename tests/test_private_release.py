@@ -268,7 +268,7 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
-               "rust.yml", "sync-ko.yml"]
+               "rust-durations.yml", "rust.yml", "sync-ko.yml"]
     # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
     # the tag's edited tests", Q5: the main session disables it with gh when that repository is made), so the file keeps
     # v0.6.26's shape and the tag's tests/test_split_runs.py reads it unedited.
