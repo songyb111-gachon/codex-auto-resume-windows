@@ -8386,7 +8386,7 @@
   "id": "GF2-release-clears-client-id",
   "source": {
    "file": "DECISIONS.md",
-   "text": "GF2's F2 question: the fallback after a take-back (main session's pick, 2026-12-01 ~18:40; the owner may revise)"
+   "text": "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)"
   },
   "family": "diffs_engine_channel",
   "test": "ChannelTakeBack.test_not_confirmed_is_taken_back_and_v0626_settles_it_as_the_beta_does",
