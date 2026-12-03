@@ -15060,7 +15060,9 @@ which the brief forbids; and the `fmt` / `from` / `Display` impls of error types
 `power-not-exempt` (the power notices under the switches) CAUGHT; `card-setting-always` (`notification_card` read as on)
 CAUGHT; `watcher-card-ignores-setting` CAUGHT; `final-may-be-card` (a final notice's card flag from the setting) MISSED -
 an equivalent mutant: a final notice is delivered with no inbox, so the flag cannot change the route on either side.
-MUTATIONS_ADVISORY_PLACEHOLDER
+`advisory-low-inclusive` (`in_range`'s lower bound exclusive) CAUGHT; `advisory-high-inclusive` (upper bound inclusive)
+CAUGHT; `advisory-ignored` (`evidence_for` drops advisories) CAUGHT - all three by RegistryDiff.test_evidence_and_evaluate;
+`json-error-class` (ids.rs `json_error` a TypeError) CAUGHT by IdsEdgesDiff. 9 of 10 caught, the miss equivalent.
 
 COVERAGE_PLACEHOLDER
 
