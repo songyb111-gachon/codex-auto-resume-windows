@@ -15033,14 +15033,17 @@ functions), in the brief's order: account switching, what sends or claims, remot
   LEDGER). Seat cov did not run the ledger, which is most of why T5 read 0; run here instrumented (19 of 19 GREEN in the
   last part; the first 30 were cut by the 12:12 restart, their finished processes' profiles kept).
 
-**Port gap found and fixed:** one. `46fc7f902` - engine/push.rs `notice` took the clock's now for a boolean `at`;
+**Port gaps found and fixed:** two. `46fc7f902` - engine/push.rs `notice` took the clock's now for a boolean `at`;
 v0.6.26's `isinstance(at, (int, float))` holds for a bool, so it writes 1.0 or 0.0 (push group PA.10/PA.11 differed
-before, equal after; mutations p1-p3 on the fix killed). Seen and not fixed (not reachable from the product, AUDIT line
-added): control/autoswitch.rs `meters` drops a boolean `read_at` in the watcher's usage, v0.6.26 shows it - only a
-test's `usage` seam can hand one (Store.watcher_status never gives a bool).
+before, equal after; mutations p1-p3 on the fix killed). And `371b5d74e` - control/autoswitch.rs `meters` dropped a
+boolean `read_at` in the watcher's usage and `whole()` refused a bool; v0.6.26 shows the reading's windows with
+read_at 1 or 0. Not reachable from the product (Store.watcher_status never gives a bool; only a caller's `usage` can),
+fixed for parity: the account group's H cases call meters over a forwarded Profiles through advserve's covadv
+`meters` (H.read_at True/False and H.no windows differed before, equal after; mutation a1, the revert, killed).
+Both are AUDIT lines (odd reference behaviour kept).
 
-**Mutation check:** 16 rules broken one at a time on a build of their own (`D:\car-target\car-v0627-covadv\mut`, no
-LTO): account 5, remote 3, courier 2, usage 2, push 4 - all 16 killed. Six survived the first round (m2 the card's
+**Mutation check:** 17 rules broken one at a time on a build of their own (`D:\car-target\car-v0627-covadv\mut`, no
+LTO): account 5, remote 3, courier 2, usage 2, push 4, and a1 (the revert of `371b5d74e`) - all 17 killed. Six survived the first round (m2 the card's
 restart word without the button, m3 a switch clearing the restart word, r1 bound and taken in one second, u1/u2 the
 previews' live-window edge and the default reset, p4 paused or untold); each now has its case (`db189c4fc`).
 
@@ -15074,8 +15077,9 @@ per-function list is `outputs/plans/v0627-rust/COVERAGE-covadv.txt`.
 chain killed with `taskkill /T` keeps its Git Bash children (they are not Windows children) - stop each by command
 line; building from the worktree root with `--manifest-path` uses the stable toolchain, not advanced/rust's pinned one.
 
-**For the integration:** the alpha needs `46fc7f902` (the push notice's boolean time). `db189c4fc` and the family
-commits are tests and advserve calls only.
+**For the integration:** the alpha needs `46fc7f902` (the push notice's boolean time). `371b5d74e` (the card's
+boolean `read_at`) is not needed by the alpha: the product cannot reach it. `db189c4fc` and the family commits are
+tests and advserve calls only.
 
 **Re-diff:** `python -X utf8 tests/rustdiff/rediff_covadv.py --reference v0.6.26 [--only-mine] [--no-ledger]`.
 
