@@ -162,24 +162,63 @@ class EditionStubTests(unittest.TestCase):
         self.assertEqual(shim.stub_environment(["status"], {"CODEX_AR_PROJECT_ROOT": "D:\\elsewhere"})
                          ["CODEX_AR_PROJECT_ROOT"], "D:\\elsewhere")
 
+    def test_the_stub_is_told_which_plug_the_tests_edition_plug_answers(self):
+        """Seat core5: the reference's command line asks `edition.plug`; the advanced stub is told what it answers - its
+        own (the installation's), a test's NULL, or anything else as the advanced plug - and the test's stand-in is
+        read, never called (a test may count its calls)."""
+        from codex_auto_resume import edition
+        shim = _by_path("rust_proxy_harness_shim_plug", "shim.py")
+        self.assertEqual(shim.stub_plug(), "installation")
+        with mock.patch.object(edition, "plug", return_value=edition.NULL) as found:
+            self.assertEqual(shim.stub_plug(), "null")
+        found.assert_not_called()
+        with mock.patch.object(edition, "plug", return_value=object()) as found:
+            self.assertEqual(shim.stub_plug(), "advanced")
+        found.assert_not_called()
+        with mock.patch.object(edition, "plug") as found:
+            self.assertEqual(shim.stub_plug(), "advanced")
+        found.assert_not_called()
+        with mock.patch.dict(sys.modules, {"codex_auto_resume.edition": None}):
+            self.assertEqual(shim.stub_plug(), "installation")
+
     def test_each_stub_says_its_edition(self):
         """Where both are built (the Rust lanes; the Python lanes have no cargo build): `bridge status` of a scratch home
         says the edition each stub's plug is."""
-        import json
-        import subprocess
-        import tempfile
         missing = [str(path) for path in (self.STANDARD, self.ADVANCED) if not path.is_file()]
         if missing:
             self.skipTest("not built: %s" % ", ".join(missing))
         shim = _by_path("rust_proxy_harness_shim_run", "shim.py")
+        import shutil
+        installed = shim.overlay_root({})        # the repository, and the advanced package beside the core's in src
+        try:
+            shim._place(ROOT / "advanced" / "src" / "codex_auto_resume_advanced",
+                        installed / "src" / "codex_auto_resume_advanced")
+            self._editions(shim, installed)
+        finally:
+            shutil.rmtree(str(installed), ignore_errors=True)
+
+    def _editions(self, shim, installed):
+        import json
+        import subprocess
+        import tempfile
+        # Seat core5: the advanced stub told what the test's edition.plug answers (shim.stub_plug): the installation's
+        # - NULL in the repository, the advanced plug where the package sits beside the core's -, a test's NULL, or
+        # a test's advanced plug; told nothing (outside the shim), the advanced plug.
+        runs = ((self.STANDARD, "standard", None, None), (self.ADVANCED, "advanced", None, None),
+                (self.ADVANCED, "standard", "installation", None), (self.ADVANCED, "standard", "null", None),
+                (self.ADVANCED, "advanced", "advanced", None), (self.ADVANCED, "advanced", "installation", installed))
         with tempfile.TemporaryDirectory(prefix="car-proxy-harness-") as home:
-            for stub, edition in ((self.STANDARD, "standard"), (self.ADVANCED, "advanced")):
-                with self.subTest(edition=edition):
+            for stub, edition, told, root in runs:
+                with self.subTest(stub=stub.parent.name, told=told, installed=root is not None):
                     environment = shim.stub_environment(["--home", home, "status"], {
                         name: value for name, value in __import__("os").environ.items()
-                        if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE")})
+                        if name not in ("CODEX_AR_PROJECT_ROOT", "CODEX_AR_CORE", shim.STUB_PLUG)})
                     environment.update(CAR_NO_REAL_ENGINE="1", CODEX_AUTO_RESUME_CODEX_EXE=str(
                         Path(home) / "no-codex" / "codex.exe"))
+                    if told:
+                        environment[shim.STUB_PLUG] = told
+                    if root is not None:
+                        environment["CODEX_AR_PROJECT_ROOT"] = str(root)
                     done = subprocess.run([str(stub), "bridge", "--home", home, "status"], capture_output=True,
                                           env=environment, stdin=subprocess.DEVNULL, timeout=120,
                                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.6.27-alpha — The core in Rust, doing what v0.6.26 does
+
+> **The core replaced as it is.** This alpha swaps v0.6.26's Python core for one written in Rust that does the same things the same way, in both editions, so the Rust core can be tried before anything is built on it.
+
+**Kind:** Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.26...v0.6.27-alpha)
+
+**A pre-release: the first of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is an alpha because it is meant to change nothing you can notice: the windows, the
+notifications, the settings, the recoveries and what they send are v0.6.26's. It is not yet for everyday use: install it to try the
+new core if you can go back, and otherwise stay on v0.6.26 until the betas. Like every earlier release it is not signed, and its watcher
+is now one of its own unsigned programs; signing is planned from the v0.6.27 final. Both editions change in the first group; the second
+is the advanced edition's alone.
+
+**From v0.6.26.** v0.6.26 installs it through the setup program inside its archive, which v0.6.26's updater was made to hand over to:
+the update keeps your settings, history, armed choices and waiting recoveries, and the watcher starts again on its own. Versions older
+than v0.6.26 update to it too, through the files every earlier updater expects in an archive, which this one still carries.
+
+**Going back.** Nothing that v0.6.26 reads changes shape: the watcher's state, the settings file and the advanced edition's own file keep
+the versions they had, so *Install another version...* takes you back to v0.6.26 with everything kept, except a Python chosen in the
+advanced edition (below). The way back stops the Rust watcher before v0.6.26's installer runs and starts v0.6.26's watcher after it.
+
+### Both editions
+
+- **The core is written in Rust.** Everything that watches Codex, decides on a recovery and sends it, keeps its records and answers the
+  Dashboard, the commands and Codex's tools is now Rust, made to answer exactly as v0.6.26 does: every command, every stored file and
+  every message to Codex was compared with v0.6.26's on the same inputs, and the tests of both editions were run on the Rust core. Where
+  the two could not be made to agree exactly, the difference was written down and kept as small as the port allows.
+- **The icon, its menu, the pop-up and the notification cards are drawn by the program's Windows code instead of by Python.** They look
+  and move as in v0.6.26.
+- **The watcher is now its own program, CodexAutoResume.exe,** where v0.6.26 ran it as pythonw.exe: Task Manager and Windows' list of
+  startup apps show the new name.
+- **No Python is installed any more.** The Python runtime and the Python sources are gone from the installation. Two small programs there
+  keep the names runtime\python.exe and pythonw.exe, and the archive carries a few small files under their old names: none of them is
+  Python, only what earlier versions' updaters look for.
+- **The MCP launcher Codex starts is a Rust program too**, with the same answers and log lines as v0.6.26's (one rare start error is now
+  always written in English).
+
+### Advanced edition
+
+- **The Python version card is gone.** *Run on another Python version* has nothing to choose once the core is not Python, so the card,
+  its checks and its downloads are retired. If you had chosen another Python with it, the update removes that downloaded Python (the
+  runtimes folder inside the program's folder); back on v0.6.26 the watcher runs on the Python v0.6.26 came with, and the card can
+  download yours again. Everything else in the advanced edition is as in v0.6.26.
+
 ## v0.6.26 — A watcher that says when Codex changed and recovery cannot work here, the reset message carried by the forced stop's own turn, release lists of up to twenty pages, moving pictures that move as the product does, and the last Python release
 
 > **The last Python release.** This release gives both editions what the third and fourth rounds of audits found, a watcher that survives Codex's updates and pictures that follow the product, for the Rust core of v0.6.27 to reproduce.

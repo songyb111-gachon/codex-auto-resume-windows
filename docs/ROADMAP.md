@@ -1395,7 +1395,7 @@ core with Rust as it is; the final **v0.6.27** is that core made naturally Rust-
 a pre-release because the core swapped as it is is a stage on the way to the Rust-native one, not a
 release worth having on its own.
 
-### v0.6.27-alpha — Complete Rust core replacement (a pre-release)
+### v0.6.27-alpha 🚧 — Complete Rust core replacement (a pre-release)
 
 The alpha is planned to replace the production Python core with Rust, as it is.
 
@@ -1728,7 +1728,7 @@ The third round: every audit once more over the finished code, the optical audit
 
         ↓
 
-v0.6.27-alpha → v0.6.27
+v0.6.27-alpha  🚧 In development → v0.6.27
 Complete Rust core replacement, in a pre-release
 + Rust-native restructuring and optimization, in the final
 

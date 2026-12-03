@@ -170,8 +170,9 @@ pub trait Host: Windows + Send + Sync {
     fn installed(&self) -> bool;
     /// `userenv.codex_home()`: the account's `CODEX_HOME` as Windows holds it for the programs it starts.
     fn account_codex_home(&self) -> Option<String>;
-    /// `homefind.app_homes()`: where the Codex app says it has run.
-    fn app_homes(&self) -> Vec<String>;
+    /// `homefind.app_homes()`: where the Codex app says it has run, as the list writes each (half of a surrogate pair
+    /// kept, as the reference's `str` keeps it).
+    fn app_homes(&self) -> Vec<Str>;
     /// `time.localtime` and `time.mktime`: the zone a reset time is written in (car-platform's `localclock::Crt` on
     /// this machine; a stand-in's pinned zone, `localclock::UtcClock`, in the differential harness).
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock>;
@@ -662,7 +663,7 @@ impl Host for SystemHost {
         )
     }
 
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<Str> {
         crate::homefind::app_homes(self, std::env::var("LOCALAPPDATA").ok().as_deref())
     }
 

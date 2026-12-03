@@ -17,6 +17,8 @@
 //! those homes, and which of their
 //! engines refuse (a panic in `apply_policy`, as a reference engine raises); the reply says `refused` and what each
 //! home's engine was handed (`homes_applied`). Without those fields a refresh is ui5's, unchanged: no state, no homes.
+//! Seat core5: `app.refresh {engine, store: true}` on an App made without `store` opens the state for that step alone
+//! (the App proxy's refresh, whose test's engine holds the state at this home: test_managed ManagedWatcherTests).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -119,7 +121,7 @@ impl Host for AppHost {
     fn account_codex_home(&self) -> Option<String> {
         None
     }
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<car_machine::json::Str> {
         Vec::new()
     }
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock> {
@@ -512,6 +514,16 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             .unwrap_or_else(PoisonError::into_inner) =
             crate::bridge::managed_of(request.get("managed"));
     }
+    // Seat core5: what the test assigned of App's `settings` / `_stored` since the last answer (the App proxy sends
+    // only those it changed), taken before the step as the reference's attributes are.
+    if let Some(Value::Object(assigned)) = request.get("assigned") {
+        let map = |name: &str| match assigned.get(name) {
+            Some(Value::Object(values)) => Some(values.clone()),
+            _ => None,
+        };
+        held.app
+            .harness_assign_settings(map("settings"), map("stored"));
+    }
     let mut answer = Map::new();
     match call {
         "app.refresh" => {
@@ -529,10 +541,23 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
                 for (index, (_, refuse)) in held.home_calls.iter().enumerate() {
                     refuse.set(refused.contains(&(index as i64)));
                 }
+                let wants_store = matches!(request.get("store"), Some(Value::Bool(true)));
+                // Seat core5: an App made without `store` (the App proxy's) whose test handed an engine holding the
+                // state at this home's state folder: that state opened for this one step, as the reference writes
+                // Observe only and the administrator's pause through `engine.store` - and closed after it, so a
+                // test's folder is never held past the call. One that cannot be opened writes nothing, as the
+                // reference's `_record_failure` keeps the step going.
+                let step_store = if wants_store && held.store.is_none() {
+                    let options = car_store::Options::new(Arc::new(car_watcher::app::Probe));
+                    Store::open_with(Path::new(&held.app.paths.state_dir), options).ok()
+                } else {
+                    None
+                };
                 let store = held
                     .store
                     .as_ref()
-                    .filter(|_| matches!(request.get("store"), Some(Value::Bool(true))));
+                    .or(step_store.as_ref())
+                    .filter(|_| wants_store);
                 let with_homes = matches!(request.get("homes"), Some(Value::Bool(true)));
                 let mut engine: Box<dyn TickEngine> = Box::new(Recorder::new(&held.applied));
                 let (app, homes) = (&mut held.app, &mut held.homes);

@@ -41,11 +41,13 @@ pub struct OnceWordsError {
     pub code: String,
 }
 
-/// What `put` raises: its own refusal, or what the caller's guard raised.
+/// What `put` raises: its own refusal, what the caller's guard raised, or what reading the file raised (the class:
+/// `OverflowError` for a time too large for a float, which `entries` raises and the reference lets through).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Put<E> {
     Words(OnceWordsError),
     Guard(E),
+    Raised(&'static str),
 }
 
 /// `entries(document)`: the entries of a document that may be believed, each checked again (A27). `Err` is the
@@ -218,9 +220,16 @@ impl<'a> OnceWords<'a> {
 
     /// `_change(change)`: take the lock, reread, `change` the entries (which returns the answer), and write them
     /// back if they moved. `(answer, written)`: written is false where the lock or Windows refused.
-    fn change<T>(&self, change: impl FnOnce(&mut Held) -> T) -> (Option<T>, bool) {
-        self.change_or(|held| Ok::<T, ()>(change(held)))
-            .unwrap_or((None, false))
+    /// `Err` is the class reading the file raised under the lock (as `_change` lets it through).
+    fn change<T>(
+        &self,
+        change: impl FnOnce(&mut Held) -> T,
+    ) -> Result<(Option<T>, bool), &'static str> {
+        match self.change_or(|held| Ok::<T, ()>(change(held))) {
+            Ok(done) => Ok(done),
+            Err(Put::Raised(class)) => Err(class),
+            Err(_) => Ok((None, false)),
+        }
     }
 
     /// `_change(change)` where `change` may raise: what it raises leaves the file exactly as it was, and is raised
@@ -228,7 +237,7 @@ impl<'a> OnceWords<'a> {
     fn change_or<T, E>(
         &self,
         change: impl FnOnce(&mut Held) -> Result<T, E>,
-    ) -> Result<(Option<T>, bool), E> {
+    ) -> Result<(Option<T>, bool), Put<E>> {
         if !self.path.parent().is_some_and(Path::is_dir) {
             return Ok((None, false));
         }
@@ -236,14 +245,12 @@ impl<'a> OnceWords<'a> {
             return Ok((None, false));
         };
         let outcome = (|| {
-            let Ok((why, mut held)) = read_file(self.host, &self.path) else {
-                return Ok((None, false));
-            };
+            let (why, mut held) = read_file(self.host, &self.path).map_err(Put::Raised)?;
             if why == READ_UNREADABLE {
                 return Ok((None, false));
             }
             let before = held.clone();
-            let answer = change(&mut held)?;
+            let answer = change(&mut held).map_err(Put::Guard)?;
             if held == before && why != READ_INVALID {
                 return Ok((Some(answer), true));
             }
@@ -277,21 +284,19 @@ impl<'a> OnceWords<'a> {
             })
         })?;
         let moment = now.unwrap_or_else(|| self.host.now());
-        let (answer, written) = self
-            .change_or(|held| {
-                guard()?;
-                let entry = (Str::from(text.as_str()), moment);
-                if let Some(at) = held.iter().position(|(each, _)| each == key) {
-                    held[at].1 = entry;
-                    return Ok("set");
-                }
-                if held.len() >= MAX_ENTRIES {
-                    return Ok("too_many");
-                }
-                held.push((key.to_owned(), entry));
-                Ok("set")
-            })
-            .map_err(Put::Guard)?;
+        let (answer, written) = self.change_or(|held| {
+            guard()?;
+            let entry = (Str::from(text.as_str()), moment);
+            if let Some(at) = held.iter().position(|(each, _)| each == key) {
+                held[at].1 = entry;
+                return Ok("set");
+            }
+            if held.len() >= MAX_ENTRIES {
+                return Ok("too_many");
+            }
+            held.push((key.to_owned(), entry));
+            Ok("set")
+        })?;
         let fail = |message: String, code: &str| {
             Err(Put::Words(OnceWordsError {
                 message,
@@ -310,27 +315,27 @@ impl<'a> OnceWords<'a> {
         Ok(true)
     }
 
-    /// `remove(key)`: true when it holds none afterwards.
-    pub fn remove(&self, key: &str) -> bool {
-        self.change(|held| held.retain(|(each, _)| each != key)).1
+    /// `remove(key)`: true when it holds none afterwards; `Err`, what reading the file raised.
+    pub fn remove(&self, key: &str) -> Result<bool, &'static str> {
+        Ok(self.change(|held| held.retain(|(each, _)| each != key))?.1)
     }
 
     /// `unchanged(key, seen)`: whether this interruption's words are still `seen`, read under the file's lock.
-    pub fn unchanged(&self, key: &str, seen: Option<&Str>) -> Option<bool> {
+    pub fn unchanged(&self, key: &str, seen: Option<&Str>) -> Result<Option<bool>, &'static str> {
         let (answer, written) = self.change(|held| {
             let found = held
                 .iter()
                 .find(|(each, _)| each == key)
                 .map(|(_, (text, _))| text);
             found == seen
-        });
-        if written { answer } else { None }
+        })?;
+        Ok(if written { answer } else { None })
     }
 
     /// `restore(key, text, now=None)`: words put back for `key` only if it holds none now.
-    pub fn restore(&self, key: &str, text: &Value, now: Option<f64>) -> bool {
+    pub fn restore(&self, key: &str, text: &Value, now: Option<f64>) -> Result<bool, &'static str> {
         let Ok(text) = validate_custom(text) else {
-            return false;
+            return Ok(false);
         };
         let moment = now.unwrap_or_else(|| self.host.now());
         let (answer, written) = self.change(|held| {
@@ -339,23 +344,21 @@ impl<'a> OnceWords<'a> {
             }
             held.push((key.to_owned(), (Str::from(text.as_str()), moment)));
             true
-        });
-        answer == Some(true) && written
+        })?;
+        Ok(answer == Some(true) && written)
     }
 
     /// `prune(keep)`: every entry whose interruption `keep` no longer keeps taken away; how many.
-    pub fn prune(&self, keep: impl Fn(&str) -> bool) -> usize {
-        let Ok((why, held)) = read_file(self.host, &self.path) else {
-            return 0;
-        };
+    pub fn prune(&self, keep: impl Fn(&str) -> bool) -> Result<usize, &'static str> {
+        let (why, held) = read_file(self.host, &self.path)?;
         if why == READ_MISSING || (why == READ_OK && held.iter().all(|(key, _)| keep(key))) {
-            return 0;
+            return Ok(0);
         }
         let (answer, written) = self.change(|held| {
             let before = held.len();
             held.retain(|(key, _)| keep(key));
             before - held.len()
-        });
-        if written { answer.unwrap_or(0) } else { 0 }
+        })?;
+        Ok(if written { answer.unwrap_or(0) } else { 0 })
     }
 }

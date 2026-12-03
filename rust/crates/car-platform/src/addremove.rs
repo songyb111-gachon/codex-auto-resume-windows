@@ -88,9 +88,17 @@ pub fn remove_kept(home: &Path) -> bool {
     if !kept_uninstaller_present(home) {
         return false;
     }
-    let _ = std::fs::remove_file(kept_script(home))
-        .and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));
+    let _ = unlink(&kept_script(home)).and_then(|()| std::fs::remove_dir(home.join(KEPT_FOLDER)));
     !kept_script(home).exists()
+}
+
+/// `Path.unlink()`: DeleteFileW, which refuses a read-only file - so a read-only kept uninstaller stays, and the
+/// answer is false, as the tag's (seat covinst; std's `remove_file` clears the attribute and deletes it).
+fn unlink(path: &Path) -> std::io::Result<()> {
+    if std::fs::symlink_metadata(path).is_ok_and(|meta| meta.permissions().readonly()) {
+        return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied));
+    }
+    std::fs::remove_file(path)
 }
 
 pub fn powershell() -> PathBuf {
@@ -103,7 +111,13 @@ pub fn powershell() -> PathBuf {
                 .filter(|value| !value.is_empty())
         })
         .unwrap_or_else(|| "C:\\Windows".to_string());
-    PathBuf::from(root)
+    powershell_under(&root)
+}
+
+/// `Path(root) / "System32" / ...`: the system folder as pathlib tidies it (`C:/Windows` is `C:\Windows`, repeated and
+/// trailing separators one or none), as the tag's `powershell()` builds it.
+fn powershell_under(root: &str) -> PathBuf {
+    PathBuf::from(crate::paths::pathlib_text(root))
         .join("System32")
         .join("WindowsPowerShell")
         .join("v1.0")
@@ -450,6 +464,58 @@ pub fn unregister(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Seat covinst (diffs_covinst KeptUninstallerDiff, the read-only home): the tag's unlink fails on a read-only
+    /// script, so the script and its folder stay and the answer is false; a writable one beside another file goes,
+    /// its folder staying.
+    #[test]
+    #[allow(clippy::permissions_set_readonly_false)] // Windows: clears FILE_ATTRIBUTE_READONLY, nothing more
+    fn a_read_only_kept_uninstaller_stays() {
+        let scratch =
+            std::env::temp_dir().join(format!("car-platform-remove-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&scratch);
+        let folder = scratch.join(KEPT_FOLDER);
+        std::fs::create_dir_all(&folder).unwrap();
+        let script = folder.join(KEPT_SCRIPT);
+        std::fs::write(&script, b"# kept\r\n").unwrap();
+        let mut read_only = std::fs::metadata(&script).unwrap().permissions();
+        read_only.set_readonly(true);
+        std::fs::set_permissions(&script, read_only.clone()).unwrap();
+        assert!(kept_uninstaller_present(&scratch));
+        assert!(!remove_kept(&scratch), "a read-only script is not removed");
+        assert!(script.is_file() && folder.is_dir());
+        read_only.set_readonly(false);
+        std::fs::set_permissions(&script, read_only).unwrap();
+        std::fs::write(folder.join("notes.txt"), b"left").unwrap();
+        assert!(remove_kept(&scratch), "a writable one is");
+        assert!(!script.exists() && folder.join("notes.txt").is_file());
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+
+    /// Seat covinst (diffs_covinst KeptUninstallerDiff, SystemRoot=C:/Windows): pathlib makes the root's slashes
+    /// backslashes and tidies its separators; a PathBuf join kept them as given.
+    #[test]
+    fn powershell_is_under_the_system_folder_as_pathlib_tidies_it() {
+        let want = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+        for root in [
+            r"C:\Windows",
+            "C:/Windows",
+            r"C:\Windows\",
+            "C:/Windows/",
+            r"C:\\Windows",
+            "C:/./Windows",
+        ] {
+            assert_eq!(powershell_under(root).to_string_lossy(), want, "{root}");
+        }
+        assert_eq!(
+            powershell_under("D:/Odd Root").to_string_lossy(),
+            r"D:\Odd Root\System32\WindowsPowerShell\v1.0\powershell.exe"
+        );
+        assert_eq!(
+            powershell_under("Windows").to_string_lossy(),
+            r"Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
+        );
+    }
 
     /// portfixc (AUDIT-v0628 88): a manifest nested past what `json.loads` reads raises RecursionError out of
     /// `display_name` (the reference catches OSError, ValueError, KeyError and TypeError); one below the limit is read.

@@ -235,6 +235,35 @@ fn raised(refusal: car_watcher::cliengine::Refusal) -> Raised {
     Raised::new(&refusal.class, refusal.message)
 }
 
+/// `_app_paired`'s answer as `status` and `doctor` read it: the app's `(identity["pid"], identity["server"]["pid"])`
+/// (`%d`; none unless both are integers), the backend whose look that was, and its `app_look` - "matched",
+/// "unmatched", "closed", or "None" where the look was never taken (the reference's `str(None)`; only "unmatched"
+/// changes the line, so "closed" and "None" both say "not running / not paired").
+pub(crate) fn paired_of(pairing: car_watcher::cliengine::Pairing) -> Paired {
+    let pid = |value: Option<&Value>| match value {
+        Some(Value::Int(number)) => number.as_i64(),
+        _ => None,
+    };
+    let identity = pairing.identity.as_ref().and_then(|found| {
+        let Value::Object(map) = found else {
+            return None;
+        };
+        let server = match map.get("server") {
+            Some(Value::Object(server)) => pid(server.get("pid")),
+            _ => None,
+        };
+        Some((pid(map.get("pid"))?, server?))
+    });
+    Paired {
+        identity,
+        looked: Backend {
+            codex_exe: pairing.looked.codex_exe,
+            engine_version: pairing.looked.engine_version,
+        },
+        app_look: pairing.app_look.unwrap_or("None").to_owned(),
+    }
+}
+
 fn startup_error(error: car_platform::startup::StartupError) -> Raised {
     Raised::new("StartupError", error.0)
 }
@@ -371,29 +400,7 @@ impl Outside for SystemOutside {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .extend(logged);
-        // `identity["pid"]`, `identity["server"]["pid"]` (`%d`).
-        let pid = |value: Option<&Value>| match value {
-            Some(Value::Int(number)) => number.as_i64(),
-            _ => None,
-        };
-        let identity = pairing.identity.as_ref().and_then(|found| {
-            let Value::Object(map) = found else {
-                return None;
-            };
-            let server = match map.get("server") {
-                Some(Value::Object(server)) => pid(server.get("pid")),
-                _ => None,
-            };
-            Some((pid(map.get("pid"))?, server?))
-        });
-        Paired {
-            identity,
-            looked: Backend {
-                codex_exe: pairing.looked.codex_exe,
-                engine_version: pairing.looked.engine_version,
-            },
-            app_look: pairing.app_look.unwrap_or("None").to_owned(),
-        }
+        paired_of(pairing)
     }
     fn app_running_now(&self) -> Option<bool> {
         car_watcher::cliengine::app_running_now()
@@ -548,5 +555,67 @@ impl Outside for SystemOutside {
             return;
         };
         let _ = car_watcher::notices::deliver(&notice, None, &Value::Bool(false));
+    }
+}
+
+#[cfg(test)]
+mod paired_tests {
+    //! `paired_of`: what car-bin's real outside makes of the pairing car-watcher found, before `status` and `doctor`
+    //! turn it into their "ChatGPT app" line (the twin tests/twin_app_server_lines.rs stands in for this step).
+    use super::paired_of;
+    use car_machine::json::from_str;
+    use car_watcher::cliengine::{Found, Pairing};
+
+    fn pairing(identity: Option<&str>, app_look: Option<&'static str>) -> Pairing {
+        Pairing {
+            identity: identity.map(|text| from_str(text).unwrap()),
+            looked: Found {
+                codex_exe: "C:/codex/codex.exe".to_owned(),
+                engine_version: "0.99.0".to_owned(),
+            },
+            app_look,
+        }
+    }
+
+    #[test]
+    fn a_look_never_taken_is_none_and_the_others_are_kept() {
+        for (look, said) in [
+            (None, "None"),
+            (Some("closed"), "closed"),
+            (Some("unmatched"), "unmatched"),
+            (Some("matched"), "matched"),
+        ] {
+            let paired = paired_of(pairing(None, look));
+            assert_eq!(paired.app_look, said);
+            assert_eq!(paired.identity, None);
+            assert_eq!(
+                (
+                    paired.looked.codex_exe.as_str(),
+                    paired.looked.engine_version.as_str()
+                ),
+                ("C:/codex/codex.exe", "0.99.0")
+            );
+        }
+    }
+
+    #[test]
+    fn the_identity_is_the_apps_pid_and_its_servers_both_integers() {
+        let paired = paired_of(pairing(
+            Some(r#"{"pid": 4321, "server": {"pid": 8765, "exe": "x"}}"#),
+            Some("matched"),
+        ));
+        assert_eq!(paired.identity, Some((4321, 8765)));
+        for identity in [
+            r#"{"pid": 4321}"#,
+            r#"{"pid": 4321, "server": null}"#,
+            r#"{"pid": 4321, "server": {"pid": "8765"}}"#,
+            r#"{"pid": 43.5, "server": {"pid": 8765}}"#,
+            r#"{"server": {"pid": 8765}}"#,
+            r#"[4321, 8765]"#,
+        ] {
+            let paired = paired_of(pairing(Some(identity), Some("unmatched")));
+            assert_eq!(paired.identity, None, "{identity}");
+            assert_eq!(paired.app_look, "unmatched");
+        }
     }
 }

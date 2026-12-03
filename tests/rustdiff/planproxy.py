@@ -25,6 +25,7 @@ from __future__ import annotations
 import atexit
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -1057,7 +1058,8 @@ class HostRenderer:
     the attributes the test sets, sent with every call; use, measure and lines are the C#'s fonts' (SurfaceText over
     GDI); layout is the C#'s own (Renderer.Layout) in the reference's container kinds; draw, draw_halo, draw_scene and
     canvas.pixels() are the C#'s drawing, read back as the C#'s bytes. Anything else a test reads of the Python
-    renderer (its fonts' handles, its shadow images, its kept ground) is not here and raises: never answered by Python."""
+    renderer (its fonts' handles, its shadow images, its kept ground) is not here and raises: never answered by Python.
+    The one exception is _rgb, a token's colour a test reads to make its own input: the shared tokens' (brand)."""
 
     module = None
     LOOK = ("theme", "design", "contrast", "lone", "sweep_ms")
@@ -1080,8 +1082,27 @@ class HostRenderer:
         elif os.environ.get("CAR_PLAN_MUTATE") == "hcdropall":
             contrast = False                     # (ui3) every design escaping it
         sweep = None if self.sweep_ms is None or os.environ.get("CAR_PLAN_MUTATE") == "nosweep" else float(self.sweep_ms)
-        return {"theme": self.theme, "design": self.design, "contrast": contrast, "lone": bool(self.lone),
+        look = {"theme": self.theme, "design": self.design, "contrast": contrast, "lone": bool(self.lone),
                 "sweep_ms": sweep}           # (ui3) nosweep: the mutation checks' light drawn with no sweep
+        system = self._system()
+        if system is not None:
+            look["system"] = system
+        return look
+
+    def _system(self):
+        """The system colours a test pinned by patching the renderer module's system_rgb (test_surface_parity's
+        SYSTEM, as its render jobs carry them), by name; None where it is the theme's own (Windows' colours)."""
+        from codex_auto_resume.ui.popup import theme
+        current = getattr(self.module, "system_rgb", theme.system_rgb)
+        if current is theme.system_rgb:
+            return None
+        pinned = {}
+        for name in theme.SYSTEM_COLOURS:
+            try:
+                pinned[name] = [int(level) for level in current(name)]
+            except KeyError:
+                continue                         # a name the test's stand-in does not answer: Windows' own
+        return pinned
 
     def _letters(self, locale):
         from codex_auto_resume.ui.popup import fonts
@@ -1226,6 +1247,20 @@ class HostRenderer:
             found = [found[0] + 2, found[1] - 2]          # the mutation checks (ui2): a band narrower than the one redrawn
         return None if found is None else tuple(found)
 
+    def _rgb(self, token) -> tuple:
+        """A token's colour in this look, as popup.Renderer._rgb gives it: High Contrast's system colour (the host's
+        contrast_colour), else brand's palette for the theme and design (light and Soft for anything unknown). A test
+        reads it to make its own input - test_surface_parity's faces handed to draw - so it is the shared tokens',
+        never a drawn answer."""
+        from codex_auto_resume import brand
+        from codex_auto_resume.ui.popup import theme
+        if self.contrast:     # the renderer module's names, as the reference's _rgb reads them (a test may patch them)
+            system_rgb = getattr(self.module, "system_rgb", theme.system_rgb)
+            return system_rgb(getattr(self.module, "contrast_colour", theme.contrast_colour)(token))
+        name = self.theme if self.theme in brand.THEMES else "light"
+        design = self.design if self.design in brand.DESIGNS else brand.DEFAULT_DESIGN
+        return brand.rgb(brand.palette(name, design)[token])
+
     def face_colours(self, item, state) -> tuple:
         plan, index = self._items.get(id(item), (None, None))
         if plan is None or plan["items"][index] is not item:
@@ -1293,8 +1328,18 @@ def _corners(module):
             key = ("host", radius, smoothing)
             kept = module._CORNERS.get(key)
             if kept is None:
-                kept = tuple(bytes(row) for row in ask("corner_coverage", radius=float(radius),
-                                                       smoothing=None if smoothing is None else float(smoothing)))
+                # Seat core5: a radius JSON cannot carry goes as repr's word, and the C#'s refusal of it is the
+                # reference's ValueError (NaN) or OverflowError (an infinity), as test_surface_parity's corner edges ask.
+                number = float(radius)
+                try:
+                    found = ask("corner_coverage", radius=number if math.isfinite(number) else repr(number),
+                                smoothing=None if smoothing is None else float(smoothing))
+                except HostRefused as refused:
+                    kind = {"ArgumentException": ValueError, "OverflowException": OverflowError}.get(refused.kind)
+                    if kind is None:
+                        raise
+                    raise kind(str(refused)) from None
+                kept = tuple(bytes(row) for row in found)
                 module._CORNERS[key] = kept
             return kept
         return corner_coverage

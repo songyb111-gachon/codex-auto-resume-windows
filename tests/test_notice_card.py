@@ -1590,6 +1590,10 @@ class WindowsTests(unittest.TestCase):
         # v0.6.10-alpha. On the notice_window front this patch reached nothing, and every test
         # built on this recorder recorded nothing - only the one that counts calls noticed.
         from codex_auto_resume.ui.card import win32 as card_win32
+        # Declared on the real handles first: _declare() runs once a process, and run first under the stand-in
+        # below it would set the signatures on the stand-in's functions and leave the real CreateWindowExW
+        # undeclared for every later test in the process (test_tray_cards in CI run 47145263807).
+        card_win32._declare()
         proxy, original = User32(), card_win32._dll
         patcher = patch.object(card_win32, "_dll",
                                side_effect=lambda name: proxy if name == "user32" else original(name))

@@ -229,6 +229,25 @@ def _refused_toasts() -> None:
 # `<project root>/src/codex_auto_resume/data/<name>`). Module -> (constant, the file's name in data/).
 BUNDLED_DATA = {"codex_auto_resume.compat.reported": ("BUNDLED", "reported.json")}
 
+# Seat core5: the advanced lane's stub is told which plug the test's own `edition.plug` answers (car-adv-bin's example
+# car-core-stub.rs STUB_PLUG), as the reference's command line asks it. Not patched: "installation", the reference's
+# `edition.load` over the core's src - NULL in the repository, which holds no advanced package beside the core's -; a
+# test's NULL: "null"; any other answer (a test's advanced plug, or a stand-in the stub cannot see): "advanced".
+STUB_PLUG = "CAR_STUB_PLUG"
+
+
+def stub_plug() -> str:
+    module = sys.modules.get("codex_auto_resume.edition")
+    if module is None:
+        return "installation"
+    current = getattr(module, "plug", None)
+    if getattr(current, "__module__", None) == module.__name__ and getattr(current, "__name__", None) == "plug":
+        return "installation"
+    # A Mock's answer, read without calling it: a test may count the calls (test_plug_points' `found`).
+    if getattr(current, "return_value", None) is getattr(module, "NULL", object()):
+        return "null"
+    return "advanced"
+
 
 def _data_patched() -> dict:
     """{data file name: the path a test named} for each bundled data file whose module constant a test has patched away
@@ -300,6 +319,8 @@ def run_stub(argv, stdin: bytes = b""):
     command = [str(executable()), *argv]
     folder = _machine_folder()
     environment = stub_environment([str(each) for each in argv[1:]])
+    if not environment.get(STUB_PLUG):
+        environment[STUB_PLUG] = stub_plug()
     patched, overlay = _data_patched(), None
     if patched:
         # Seat coreharness (round 3): a test pointed a bundled data file elsewhere; the stub answers for an installation

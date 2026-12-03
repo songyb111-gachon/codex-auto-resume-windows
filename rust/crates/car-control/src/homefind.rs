@@ -52,8 +52,23 @@ pub fn dismissed_with(os: &dyn Os, stored: &Value, path: &Str) -> Value {
     Value::Array(kept.into_iter().skip(skip).collect())
 }
 
+/// `text.strip()` over code points: half of a surrogate pair is never white space and is kept.
+fn strip_str(text: &Str) -> Str {
+    let points: Vec<u32> = text.code_points().collect();
+    let space = |point: &u32| char::from_u32(*point).is_some_and(car_machine::pytext::is_space);
+    let start = points
+        .iter()
+        .position(|point| !space(point))
+        .unwrap_or(points.len());
+    let end = points
+        .iter()
+        .rposition(|point| !space(point))
+        .map_or(start, |at| at + 1);
+    Str::from_code_points(points[start..end].iter().copied()).unwrap_or_default()
+}
+
 /// `app_homes(local_appdata)`: each `paths.codexHome` the Codex app's list of where it has run names, in its order.
-pub fn app_homes(host: &dyn Host, base: Option<&str>) -> Vec<String> {
+pub fn app_homes(host: &dyn Host, base: Option<&str>) -> Vec<Str> {
     let Some(base) = base.filter(|each| !each.is_empty()) else {
         return Vec::new();
     };
@@ -97,11 +112,11 @@ pub fn app_homes(host: &dyn Host, base: Option<&str>) -> Vec<String> {
                 },
                 _ => None,
             };
-            if let Some(Value::Str(text)) = home
-                && let Some(plain) = text.as_str()
-                && !car_machine::pytext::strip(plain).is_empty()
-            {
-                found.push(car_machine::pytext::strip(plain).to_owned());
+            if let Some(Value::Str(text)) = home {
+                let stripped = strip_str(text);
+                if !stripped.is_empty() {
+                    found.push(stripped);
+                }
             }
         }
         return found;
@@ -115,22 +130,25 @@ pub fn found(os: &dyn Os, host: &dyn Host) -> Vec<Str> {
     if !host.installed() {
         return Vec::new();
     }
-    let mut named: Vec<String> = Vec::new();
-    named.extend(host.account_codex_home());
+    let mut named: Vec<Str> = Vec::new();
+    named.extend(
+        host.account_codex_home()
+            .map(|home| Str::from(home.as_str())),
+    );
     named.extend(host.app_homes());
     let mut seen: Vec<Str> = Vec::new();
     let mut listed: Vec<Str> = Vec::new();
     for path in named {
-        let stripped = car_machine::pytext::strip(&path);
+        let stripped = strip_str(&path);
         if stripped.is_empty() {
             continue;
         }
-        let spelled = homes::as_written(os, &Str::from(stripped));
+        let spelled = homes::as_written(os, &stripped);
         if seen.contains(&spelled) {
             continue;
         }
         seen.push(spelled);
-        listed.push(norm(&Str::from(stripped)));
+        listed.push(norm(&stripped));
     }
     listed.truncate(FOUND_MAX);
     listed

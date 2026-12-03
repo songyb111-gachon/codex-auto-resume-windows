@@ -122,14 +122,14 @@ impl car_engine::OnceWords for Words {
         };
         Ok(self
             .held()
-            .unchanged(interruption_id, seen)
+            .unchanged(interruption_id, seen)?
             .map_or(Value::Null, Value::Bool))
     }
     fn remove(&self, interruption_id: &str) -> Py<Value> {
-        Ok(Value::Bool(self.held().remove(interruption_id)))
+        Ok(Value::Bool(self.held().remove(interruption_id)?))
     }
     fn restore(&self, interruption_id: &str, words: &Value) -> Py<()> {
-        self.held().restore(interruption_id, words, None);
+        self.held().restore(interruption_id, words, None)?;
         Ok(())
     }
     fn prune(&self, keep: &mut dyn FnMut(&str) -> Py<bool>) -> Py<()> {
@@ -138,7 +138,7 @@ impl car_engine::OnceWords for Words {
         // exception every entry is kept, and the exception is raised once the prune is done).
         let keep = std::cell::RefCell::new(keep);
         let failed: std::cell::Cell<Option<&'static str>> = std::cell::Cell::new(None);
-        self.held().prune(|key| {
+        let pruned = self.held().prune(|key| {
             if failed.get().is_some() {
                 return true;
             }
@@ -150,6 +150,7 @@ impl car_engine::OnceWords for Words {
                 }
             }
         });
-        failed.get().map_or(Ok(()), Err)
+        failed.get().map_or(Ok(()), Err)?;
+        pruned.map(|_| ())
     }
 }

@@ -17065,3 +17065,136 @@ has been seen twice half a minute apart; a measurement that failed on an older C
   under the PC's load; it passes alone in 0.16 s; nothing of car-adv-bin was touched). rust: fmt, clippy, test, deny rc=0.
 * check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
   added or changed.
+
+
+## Seat alpha: ALPHA-RELEASE-PLAN steps B and C on the alpha's own branch (branch `car-v0627-alpha`, from origin/dev `312076155`, 2026-12-03)
+
+The alpha's real branch, cut from origin/dev `312076155` (v0.6.26's dev: English and Korean documents). Nothing was pushed,
+tagged or promoted; dev, main and every other worktree untouched. The order followed is
+`outputs/plans/v0627-rust/ALPHA-RELEASE-PLAN.md` sections 1 B and C.
+
+| Commit | Step | What |
+|---|---|---|
+| `757ba8b40` | B.2 | `git merge --no-ff` car-v0627-int16 at `4ee36bc057532fb76ba6df076dba12f474ed4c60` |
+| `436cc9a07` | B.3 | cherry-pick of devmerge `360cc02b1`: grep.exe.stackdump deleted (still tracked at int16's tip), `*.stackdump` ignored |
+| `6a829a8af` | B.3 | cherry-pick of devmerge `464349fbd`: rust.yml runs on dev pushes too |
+| `4748cd99f` | B.2 again | `git merge --no-ff` car-v0627-int16's final tip `96a73f898280ad76bb46f336e0fceee667faaedb` (four commits after `4ee36bc05`: the measure-module proxy import `3a46c4b81`, the legacy diff's wait `320b6fbd2`, GROUNDWORK, rediff_int16's added tests; harness only, no conflict) |
+| `d6a3aa8c9` | C.1-C.4 | plugin.json 0.6.27-alpha, release.json prerelease ["0.6.27-alpha"], the changelog entry in both languages, ko_sync --reviewed CHANGELOG |
+| `ef9888825` | C.5 | ROADMAP + .ko.md: 🚧 on `### v0.6.27-alpha` and on its version-sequence line; ko_sync --reviewed ROADMAP |
+| `688179343`..`12da164ff` | core5 | the 13 commits of car-v0627-core5 `96a73f898..0aea89c7d`, cherry-picked in order (`b0fffe14d` `9a019a922` `ec84843fb` `2de708254` `41a1ab9c3` `017d2c5a5` `9878822ba` `f62edafe2` `51e7d23f0` `be0d728e7` `a4f97b54f` `21d00b1ce` `0aea89c7d`), each message naming its source |
+| `127d3ee2a` `3bbee8170` `375a9f978` | covinst | car-v0627-covinst `082eb8278` `3b6a8ccac` `3839d6851`: the kept uninstaller's SystemRoot and read-only cases |
+| `5d8b89831` | review | REVIEW-alpha-changelog's findings in one commit: the entry in both languages, ko_sync --reviewed CHANGELOG |
+| `8df1dddad` | fix | tests/tag_amendments.json names this branch's shas (`c9f928148`, `68a4da7d4`, `b39946787`) for core5's three amendments, whose source shas the cherry-picks replaced (test_tag_amendments BranchTests was red) |
+| `ebd7b91b8` `d7d55cc99` `5859336db` `8fbde7319` `baf494cb1` | covhost | car-v0627-covhost `4706ce54d` `ede2e2314` `b6f42018e` `c0d10eea7` `a053b3696`: diffs_covhost, once-words' OverflowError, app homes' lone surrogate, clippy, test_power_writers' own format |
+| `0785a22ab` | covadv | car-v0627-covadv `46fc7f902`, product file (push.rs) only: a boolean push time written as 1.0/0.0; tests/rustdiff/covadv.py is not on this branch and was left out |
+| `52a9cb7f7` `9961c2934` `a0a1203d4` | core5 | car-v0627-core5 `f160b7b4c` `2491bf48a` `00aebfc17`: rustfmt, car-bin's status/doctor pairing in one function, the provenance test's skip only on CI |
+
+### The merge
+
+* One conflict, `tests/data/durations.json`, resolved three-way key by key (a script in the seat's scratchpad, as the
+  rehearsal): dev's side (the newer CI run's timings) and dev's `about`; the six D8-retired
+  `advanced/tests/test_advanced_python_*` files (at the base, deleted on the Rust side) dropped from `seconds` and the
+  `advanced` and `release` tables; no file only the Rust side times; the top-level order kept, inner keys sorted,
+  `json.dumps(indent=2, ensure_ascii=False)` + newline (dev's file round-trips byte for byte that way).
+* `scripts/ko_branch.json` merged by itself (the Rust side's `tests/rustdiff/README.md` in `intentionally_english`,
+  FEATURE_MATRIX's digest); `ko_sync.stale_translations`: none.
+* rust/ and advanced/rust/ are byte-identical to int16's final tip. Relsmoke's commits came with int16 (its 7a4986d8d..d061a8c15).
+* car-disk's `seat_on_d.ps1` after the merge (target/ junctions to D:\car-target\car-v0627-alpha); the untracked
+  `.cargo/config.toml` (`jobs = 4`) at the worktree root, never committed.
+* An incident, repaired before anything ran on it: a chained command whose `cd` into the promotion emulation's scratch
+  worktree failed ran `git rm` of every `*.ko.md` and a commit in this worktree; the commit was dropped with
+  `git reset --hard 6a829a8af` (the 18 `*.ko.md` back), and the test run that had started on it was stopped and not
+  counted. Every later git command names its worktree (`git -C`), and deletions run only in a checked scratch worktree.
+
+### The changelog entry
+
+From `outputs/plans/v0627-rust/CHANGELOG-alpha-draft.md`, re-checked against this tip:
+* dropped: the bullet on start time and memory (1.0 s vs 3.7 s, 11 vs 28 MiB, 13 vs 30 MiB an hour) and the
+  "Performance" kind: measured on the stub-era host with the tray off (GROUNDWORK S6.2b "Risk 3", seat soak), not
+  measured again on the alpha.
+* added: one sentence with Integration 16's counts (run.py 574 against v0.6.26, every red explained; the advanced
+  proxy ledger 218/218 GREEN; the 15 frozen modules 456 ids, 0 differ), in both languages.
+* `release_notes.py 0.6.27-alpha`: 4,010 bytes; `--title`: "v0.6.27-alpha — The core replaced as it is".
+  edition_audit (c) on the 11 standard-shipped documents: clean.
+
+### The checks (every run with every CAR_NO_REAL_* guard set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+* The pinning and document modules at `ef9888825` (44 modules): Ran 1296, 9 failures: the pictures (test_screenshots
+  x5, test_install_motion x2, remade by the main session), test_cli DiscoveryTests (the guards' artifact) and
+  test_community_file FixedModulesTests (core5's `41a1ab9c3` fixed it). test_split_runs' one 900 s timeout was load:
+  alone under quiet.sh, Ran 48, OK.
+* The promotion emulation (in a checked scratch worktree): exactly the 18 `*.ko.md` removed, nothing else.
+* After core5 and covinst: car-platform fmt and clippy rc=0; the Python lanes, standard and advanced, and rust_lanes on
+  both lanes (Ran 333 each): only test_cli's guard row and the soak's SelfCheckTests (below), plus test_tag_amendments
+  BranchTests x3 on the standard lane until `8df1dddad`; car-bin's tests OK; test_surface_parity OK in the Python lane and
+  on the Rust core (21 each).
+* After covhost, covadv and core5's last three (tip `a0a1203d4`):
+  * rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: only the guards' known refusals:
+    car-control launch_detached x2, car-platform credman x1, detached x1, inherit x2, listed x2, registry_override x1,
+    toast_guard x1, and car-watcher's `api::tests::a_refused_start_says_what_pythons_oserror_says` (CAR_NO_REAL_LAUNCH
+    refuses the start with its own words before Windows can answer 216).
+  * advanced/rust/: fmt, clippy, deny, test: rc=0, nothing failed. check_groundwork: OK (17 standard crates, 3 advanced).
+  * The release builds of both workspaces, the probe, advserve and car-core-stub: rc=0.
+  * rediff_covhost.py --reference v0.6.26: "diffs pass" (diffs_covhost, diffs_bridge_acting with test_power_writers,
+    diffs_mcp, diffs_settings_homefind); its second step, `cargo test -p car-bin --test setup_link_programs`, FAILs
+    because that test file is not on this branch: it comes with covinst `1bab2bf27` and covhost `2fa74a7fd`, which were
+    not in the cherry-picks asked for.
+  * run.py -k diffs_bridge_commands: Ran 25, OK; -k diffs_settings_homefind: Ran 1, OK.
+  * test_tag_amendments and test_launcher_provenance: OK.
+  * test_rustdiff_soak SelfCheckTests alone under quiet.sh: FAILED, and the guards are the cause: memory flat (private
+    commit medians 14.2 then 14.5 MiB, ratio 1.017), no crash, but 3 of 7 events answered ("waiting_for_app, 0 sends"):
+    with CAR_NO_REAL_PROCESSES=1 the watcher's process list is empty, so it never sees soak.py's scratch Codex app. The
+    soak sets only CAR_NO_REAL_ENGINE itself; a run without the process guard was not made here.
+* B.4 at the tip `a0a1203d4`, doc_checks' full set in pieces (its `--plan`: 52 modules; test_rustdiff_soak left out, run
+  alone above):
+  * the non-window modules through wait_quiet: Ran 1297, 8 failures, all expected: the pictures (test_screenshots x5,
+    test_install_motion x2) and test_cli DiscoveryTests (CODEX_AUTO_RESUME_CODEX_EXE at a missing path).
+  * the window modules one at a time through gui_lock.sh: test_gui_v0623_days 59, test_installer_window 53,
+    test_desktop_shortcut 53, test_edition_build 20, test_gui_advanced_reconnect 7, test_guiscan 12: all OK.
+  * gate 5, edition_audit (c) on the 11 standard-shipped documents: clean.
+  * three_views (a copy of plans/proof/three_views.sh whose deletions run only in checked scratch worktrees; the window
+    modules left to the runs above), 74 modules: main, ko and dev each FAILED with the same 14 and nothing else: the pictures (test_screenshots x5,
+    test_install_motion x2, test_motion_fidelity x6) and test_cli DiscoveryTests (the guard).
+* C.6 at the tip: make_gui.ps1 both editions rc=0 (the in-box csc only); `rust_release.py --edition standard|advanced
+  --version 0.6.27-alpha --setup --output <scratch>` rc=0: CodexAutoResume-v0.6.27-alpha-win-x64.zip 12,177,677 bytes
+  (Setup 12,742,144) and CodexAutoResume-Advanced-v0.6.27-alpha-win-x64.zip 20,068,204 bytes (Setup 20,632,576), built
+  in the seat's scratchpad, not kept. `smoke_archive.py <zip> 0.6.27-alpha` on both, through gui_lock.sh: "all smoke checks
+  passed", this machine's registrations unchanged, nothing left behind (the smoke lifts CAR_NO_REAL_LAUNCH for the
+  archive's link program alone, by its design, every other guard set and the home a scratch folder).
+* What downloaded: nothing. The "downloading python-3.14.10-embed" lines in a run's output are
+  test_build_tooling_audit's fetch_runtime tests (urlopen mocked, the cache a TemporaryDirectory); rust_release.py never
+  calls fetch_runtime, and refpython looks only in local build/cache folders (it downloads only on CI).
+
+### For the main session (ALPHA-RELEASE-PLAN section 1 D-F)
+
+Before D: read this tip's CI (rust 47100024302, tests 47100017728 on wip/rust-v0627 at `a0a1203d4`, or the tip the
+main session pushes after this section). Its two real reds are fixed below ("The CI reds on `a0a1203d4`").
+Decided by the main session: covinst `1bab2bf27` and covhost `2fa74a7fd` each add car-bin's
+tests/setup_link_programs.rs on their own (two conflicting adds), so they stay out of the alpha and b2int reconciles
+them; covadv's tests/rustdiff/covadv.py stays with b2int too, since its cases include the boolean read_at fix
+`371b5d74e`, which the alpha does not carry. rediff_covhost's second step stays red here until then.
+
+D. The pictures (car-pictures, main session, the PC quiet), on this branch: test_screenshots x5 and test_install_motion
+   x2 are the expected reds; the setup window's Welcome still from a setup program built from this tree
+   (`rust_release.py --edition standard --setup`, as built above). One commit.
+E. dev CI: push `car-v0627-alpha` as dev (first check that origin/dev is still `312076155`), quiet wait for `tests`
+   and `rust` (rust.yml runs on dev since `6a829a8af`); the durations bot's commit follows.
+F. Promote and tag (car-release 2-7): three_views on the dev sha with the dev WORKTREE pulled to it first (the module
+   list is read there), promote.py to-main (the 18 `*.ko.md` go, as emulated), tag tests in a clone, push main then
+   the tag v0.6.27-alpha (public, pre-release).
+
+### The CI reds on `a0a1203d4` (rust 47100024302), both the harness's, both TEMP's 8.3 spelling
+
+Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name), with every guard set.
+* `80fb0f061`: car-bin twin_cli's `an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration`.
+  The stand-in watcher thread named its mutex from TEMP's spelling. The command line resolves `--home` to the long one,
+  as v0.6.26's Paths does (`Path(root).expanduser().resolve()`), so it asked about another mutex and the uninstall
+  went on. The holder now uses the resolved home. Result: twin_cli 6/6 under the 8.3 TEMP and the usual one. The
+  whole rust/ workspace under the 8.3 TEMP with --no-fail-fast fails only in the guards' known refusals listed above,
+  so there is no other runner-only red among the test binaries that CI's stop at twin_cli skipped.
+* `dcb20d8a6`: test_host_shell ProcessTests on the rust-core lanes (red since `96a73f898`, run 46949867897). The
+  scratch installation was under TEMP's spelling. The host and v0.6.26's watcher name the stop event and the mutex from
+  the resolved state folder, so the test's stop and holder signalled other objects: four TimeoutExpired. The host's
+  log line names its long folder: one FAIL. setUpClass now resolves the scratch folder. Result: 10/10 in the Python
+  lane and on the Rust core, standard and advanced, under the 8.3 TEMP and the usual one; all five ProcessTests ran.
+* car-bin fmt --check and clippy --all-targets -D warnings: rc=0.
