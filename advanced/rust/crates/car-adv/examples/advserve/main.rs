@@ -21,6 +21,7 @@ mod hooked;
 #[path = "../advprobe/ops_arming.rs"]
 #[allow(dead_code)]
 mod ops_arming;
+mod ops_covadv;
 mod ops_page;
 mod ops_proxy3;
 mod ops_proxy4a;
@@ -471,6 +472,8 @@ fn dispatch(line: &Value) -> Result<Value, Fault> {
         // seat proxy5b4: the Telegram poller, the loopback API's server and its pump (ops_proxy5b4.rs)
         "p5b4" => ops_proxy5b4::call(line),
         "p5c" => ops_proxy5c::call(line),
+        // seat covadv: product functions the coverage family holds to v0.6.26 (ops_covadv.rs)
+        "covadv" => ops_covadv::call(line),
         "p5d" => ops_proxy5d::call(line),
         "p5d2" => ops_proxy5d2::call(line),
         "p5e" => ops_proxy5e::call(line),
