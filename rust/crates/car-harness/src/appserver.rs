@@ -759,8 +759,34 @@ impl Case {
             "backend.set" => match self.backend() {
                 Ok(backend) => {
                     backend.named_engine = pyval::truthy(field(&arg(0), "named_engine"));
+                    // NU11 (seat nu11a): the second route on this backend alone, where a case names it.
+                    if let Value::Bool(on) = field(&arg(0), "second_route") {
+                        backend.second_route = *on;
+                    }
                     ok(Value::Null)
                 }
+                Err(error) => failed(&error),
+            },
+            // NU11 (seat nu11a, for nud's diffs_codex_nu11): every Backend made from now on starts with the second
+            // route on or off (`transport::set_second_route`; a fresh case starts with the build's SECOND_ROUTE).
+            "transport.second_route" => {
+                transport::set_second_route(pyval::truthy(&arg(0)));
+                ok(Value::Null)
+            }
+            // NU11: the route the last engine check accepted and the queue-add check it made (None where none).
+            "backend.route" => match self.backend() {
+                Ok(backend) => ok(object([
+                    (
+                        "route",
+                        backend
+                            .last_route()
+                            .map_or(Value::Null, |route| Value::from(route.word())),
+                    ),
+                    (
+                        "queue_add_check",
+                        backend.queue_add_check().map_or(Value::Null, Value::from),
+                    ),
+                ])),
                 Err(error) => failed(&error),
             },
             "backend.state" => match self.backend() {
@@ -953,6 +979,7 @@ pub fn reset() {
     pairing::reset();
     appserver::reset();
     transport::reset();
+    transport::set_second_route(transport::SECOND_ROUTE);
     car_codex::compat::reported::reset();
     appserver::SAID
         .lock()

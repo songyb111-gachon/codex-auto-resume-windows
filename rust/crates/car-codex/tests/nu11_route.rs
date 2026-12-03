@@ -524,6 +524,12 @@ fn t2_routes(c: &mut Checks) {
         "T2 help FAIL + schema UNAVAILABLE: unsupported_codex_version",
         compatible(&mut backend) == Err("unsupported_codex_version".into()),
     );
+    c.check(
+        "T2 an UNAVAILABLE schema never switches the route, asked again on the same backend",
+        compatible(&mut backend) == Err("unsupported_codex_version".into())
+            && backend.last_route().is_none()
+            && backend.queue_add_check() == Some("UNAVAILABLE"),
+    );
     let world = World::new("t2-off", &plan("gone", "pass", "accept"));
     let mut backend = world.backend(false);
     c.check(
