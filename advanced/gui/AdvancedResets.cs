@@ -399,7 +399,7 @@ namespace CodexAutoResume
                     ? Word("page.resets.ask.note_failed",
                         "Because using a reset credit from here failed its measurement on this Codex, each one waits for your click. None is used unless a recovery is waiting for usage.")
                     : Word("page.resets.ask.note",
-                        "Until using a reset credit from here has been measured on this Codex, each one waits for your click. None is used unless a recovery is waiting for usage.")));
+                        "Until using a reset credit from here has been measured on this Codex, the first one waits for your click; once it is seen to reset the window and take exactly one credit, later ones are used on their own unless you chose Ask me first. None is used unless a recovery is waiting for usage.")));
             }
             resetAdd = CardButton(card, credit ? Word("page.resets.credit.button", "Add rule...") : Word("page.resets.message.button", "Add message..."),
                                   delegate { AddReset(credit); });
