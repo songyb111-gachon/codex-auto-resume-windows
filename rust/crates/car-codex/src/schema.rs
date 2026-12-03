@@ -1,8 +1,8 @@
 //! NU11 (NU11-13-DESIGN 1.2): the engine's own generated protocol schema - what Codex says it offers - judged, and asked.
 //!
-//! The pure judging moved here from car-adv's automatic check (`autocheck.rs`, seat S7.2c) unchanged, byte for byte, so
-//! core's second send route and the advanced edition's automatic check read a schema with one code
-//! (`diffs_advcodex_autocheck.py` holds car-adv's answers equal to the tag's). What is new is [`queue_add_verdict`] (the
+//! The pure judging moved here from the advanced edition's automatic check (`autocheck.rs`, seat S7.2c) unchanged,
+//! byte for byte, so core's second send route and the advanced edition's automatic check read a schema with one code
+//! (`diffs_advcodex_autocheck.py` holds that check's answers equal to the tag's). What is new is [`queue_add_verdict`] (the
 //! `protocol_queue_add_method` check: `thread/queue/add` with threadId and input, and `thread/queue/delete`) and
 //! [`ask_schema`]: `codex app-server generate-json-schema --experimental --out <dir>` (once more without
 //! `--experimental` where that form is refused) on an EMPTY scratch Codex home made under the temporary folder - never the
@@ -265,7 +265,7 @@ pub enum Judged {
     Unknown,
 }
 
-/// What a row asks of a schema (car-adv's `Row` without its reach).
+/// What a row asks of a schema (the automatic check's `Row` without its reach).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Asks<'a> {
     /// Methods ClientRequest offers.
