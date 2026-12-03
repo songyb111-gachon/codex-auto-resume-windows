@@ -60,7 +60,30 @@ fn stub_world(paths: &car_config::Paths, root: &Path) -> car_adv::surfaces::Worl
     }
 }
 
+/// Which plug the test's own `edition.plug` answers, as the shim (tests/rustdiff/shim.py `stub_environment`) tells
+/// it: "installation" - not patched, so the reference loads the installation's (`edition.load` over the core's
+/// `src`: NULL in the repository, whose `src` has no advanced package, as the Python advanced lane's) -, "null" - a
+/// test's NULL -, anything else or nothing (a test's advanced plug, or a run outside the shim) the advanced package's.
+const STUB_PLUG: &str = "CAR_STUB_PLUG";
+
 fn advanced_plug(paths: &car_config::Paths) -> car_policy::plug::Guarded {
+    match std::env::var(STUB_PLUG).as_deref() {
+        Ok("null") => return car_policy::plug::Guarded::null(),
+        Ok("installation") => {
+            // The installation is the core's (the repository, or the overlay the shim made): `plug_in` takes the
+            // package only where it sits beside the core's in `src`, and is NULL elsewhere.
+            let installation = advanced_root()
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_default();
+            if !car_policy::plug::edition::beside(&installation.join("src")) {
+                return car_policy::plug::Guarded::null();
+            }
+            let _ = car_adv::surfaces::install_world(stub_world(paths, &installation));
+            return car_adv::product::plug_in(paths, &installation);
+        }
+        _ => {}
+    }
     let root = advanced_root();
     // Installed first, so the plug's own `surfaces::install` (the product's world) finds the world already given.
     let _ = car_adv::surfaces::install_world(stub_world(paths, &root));
