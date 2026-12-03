@@ -70,6 +70,37 @@ pub fn how_it_ended(
     }
 }
 
+/// v0.6.27 beta.2 (NU5): a self-check with an `unknown_label` says it in the interface language too - its `text`, the
+/// self-check's line for that label, composed here from the product's own words (`car_words::beta`) so the window needs
+/// no catalog key of its own and `strings` stays what v0.6.26 serves. Anything else is as the reader made it.
+fn worded(control: &Control, found: Value) -> Value {
+    let environ = |name: &str| control.host.environ(name);
+    let windows = || control.host.windows_languages();
+    worded_in(found, car_words::l10n::current(&environ, &windows))
+}
+
+/// `worded` in `locale`: a self-check with an `unknown_label` gets that label's `text`.
+pub fn worded_in(found: Value, locale: &str) -> Value {
+    let Value::Object(mut check) = found else {
+        return found;
+    };
+    if let Some(Value::Object(label)) = check.get_mut("unknown_label") {
+        let word = |name: &str| match label.get(name) {
+            Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
+            _ => String::new(),
+        };
+        let count = match label.get("count") {
+            Some(Value::Int(count)) => count.as_i64().unwrap_or(0),
+            _ => 0,
+        };
+        let pointer = matches!(label.get("pointer"), Some(Value::Bool(true)));
+        let said =
+            car_words::beta::label_text(locale, &word("kind"), &word("word"), count, pointer);
+        label.insert(Str::from("text"), Value::from(said));
+    }
+    Value::Object(check)
+}
+
 /// `read_self_check(paths, status)`: the running watcher's self-check, or None.
 fn read_self_check(control: &Control, status: Option<&Map>) -> Res<Value> {
     let path = PathBuf::from(&control.paths.self_check_file);
@@ -94,7 +125,7 @@ fn read_self_check(control: &Control, status: Option<&Map>) -> Res<Value> {
         .cloned()
         .unwrap_or(Value::Null);
     match selfcheck::self_check(&document, &started) {
-        Ok(found) => Ok(found),
+        Ok(found) => Ok(worded(control, found)),
         Err("TypeError" | "AttributeError" | "ValueError" | "RecursionError" | "MemoryError") => {
             Ok(Value::Null)
         }

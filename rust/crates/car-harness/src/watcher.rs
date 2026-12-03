@@ -112,6 +112,9 @@ struct ScriptEngine {
     calls: Calls,
     detection_failed: Option<bool>,
     failures: Vec<Value>,
+    /// v0.6.27 beta.2 (NU5): the failed turns the history passed over, where the scenario has `passed` - the tag knows
+    /// nothing of them, so the call is recorded only then.
+    passed: Option<Vec<Value>>,
 }
 
 impl car_watcher::waking::Sleeper for ScriptEngine {
@@ -187,6 +190,13 @@ impl TickEngine for ScriptEngine {
             vec!["latest_failures".into(), Value::Float(since)],
         );
         Ok(self.failures.clone())
+    }
+    fn passed_over(&mut self, since: f64) -> Res<Vec<Value>> {
+        let Some(rows) = &self.passed else {
+            return Ok(Vec::new());
+        };
+        call(&self.calls, vec!["passed_over".into(), Value::Float(since)]);
+        Ok(rows.clone())
     }
 }
 
@@ -451,6 +461,8 @@ impl World for ScriptWorld {
                 _ => None,
             },
             failures: list(&self.whole, "failures"),
+            passed: matches!(field(&self.whole, "passed"), Value::Array(_))
+                .then(|| list(&self.whole, "passed")),
         }))
     }
     fn compatibility_tick(&mut self) {

@@ -77,6 +77,12 @@ pub trait TickEngine: crate::waking::Sleeper + crate::afterwork::Activity {
     fn set_retiring(&mut self, retiring: bool);
     /// `engine.source.latest_failures(since, admissible=True, shapes=True)`.
     fn latest_failures(&mut self, since: f64) -> Res<Vec<Value>>;
+    /// v0.6.27 beta.2 (NU5): `engine.source.passed_over(since, since, ())["passed"]` - the failed turns since `since` the
+    /// history did not bring, each with the reason it was passed over and its kind word; none for an engine that cannot
+    /// say (every stand-in), which counts no label.
+    fn passed_over(&mut self, _since: f64) -> Res<Vec<Value>> {
+        Ok(Vec::new())
+    }
 }
 
 /// What a reload hands the new policy on to (`refresh_settings(engine)` with an engine, runtime/app.py:402-449): the
@@ -183,12 +189,16 @@ pub trait World: crate::homes::HomesApp {
 }
 
 /// What the loop keeps between ticks (`_reading_kept`, `_judge`, `_judged_at`, `_unknown_error`,
-/// `_self_check_written`, `_homes`).
+/// `_self_check_written`, `_homes`; v0.6.27 beta.2: the unknown label and the ones told).
 pub struct Loop {
     reading_kept: Option<Value>,
     judge: Option<impossible::Judge>,
     judged_at: f64,
     unknown_error: Value,
+    /// NU5: the newest label of Codex's this version does not know in the last day, `{kind, word, count}`, or null.
+    unknown_label: Value,
+    /// NU5: the labels this watcher has said one notice for, by Codex version and label (`told_label`).
+    told_labels: Vec<String>,
     pub self_check_written: Option<Value>,
     pub homes: Homes,
 }
@@ -206,6 +216,8 @@ impl Loop {
             judge: None,
             judged_at: 0.0,
             unknown_error: Value::Null,
+            unknown_label: Value::Null,
+            told_labels: Vec::new(),
             self_check_written: None,
             homes: Homes::new(),
         }
@@ -971,6 +983,7 @@ fn self_check(
                     let (runs, facts) = world.recovery_facts(store, &mut ***engine)?;
                     judge.look(now, runs == Some(true), &facts);
                     state.unknown_error = unknown_errors(&mut ***engine, now, &state.unknown_error);
+                    state.unknown_label = unknown_labels(&mut ***engine, now, &state.unknown_label);
                 }
             }
         }
@@ -980,21 +993,28 @@ fn self_check(
         world.record_failure("the self-check", &failed);
         judge.look(now, false, &BTreeMap::new());
     }
-    let (untested, updated) = match guarded(|| layout_said(world)) {
+    let (untested, updated, engine_word) = match guarded(|| layout_said(world)) {
         Ok(found) => found,
         Err(failed) => {
             world.record_failure("the self-check", &failed);
-            (Value::Null, Value::Null)
+            (Value::Null, Value::Null, Value::Null)
         }
     };
     let word = judge.word(now).map_or(Value::Null, Value::from);
     state.judge = Some(judge);
-    let Ok(written) = car_machine::domain::public::self_check_note(
+    let label = labelled(
+        &state.unknown_label,
+        &engine_word,
+        world.edition_badge().is_some(),
+    );
+    told_label(world, state, &label);
+    let Ok(written) = car_machine::domain::public::self_check_note_with_label(
         &Value::Float(started),
         &word,
         &state.unknown_error,
         &untested,
         &updated,
+        &label,
     ) else {
         return;
     };
@@ -1023,12 +1043,17 @@ fn self_check(
 }
 
 /// `_layout_said()`: (Codex's version where the app runs in a layout this version has not been tested on, the
-/// version of this product it was updated from where no look since has paired a server), each None.
-fn layout_said(world: &mut dyn World) -> Res<(Value, Value)> {
+/// version of this product it was updated from where no look since has paired a server), each None; and, v0.6.27
+/// beta.2, the Codex engine's version as the same look says it (the engine a label was seen on), or null.
+fn layout_said(world: &mut dyn World) -> Res<(Value, Value, Value)> {
     let kept = world.layout()?;
     let Value::Object(kept) = kept else {
-        return Ok((Value::Null, Value::Null));
+        return Ok((Value::Null, Value::Null, Value::Null));
     };
+    let engine = car_machine::domain::public::version_word(
+        kept.get("engine_version").unwrap_or(&Value::Null),
+    )
+    .map_or(Value::Null, Value::from);
     let found = match kept.get("layout") {
         Some(Value::Object(found)) => found.clone(),
         _ => Map::new(),
@@ -1062,7 +1087,56 @@ fn layout_said(world: &mut dyn World) -> Res<(Value, Value)> {
         Value::Str(_) => value,
         _ => Value::Null,
     };
-    Ok((text(untested), text(updated)))
+    Ok((text(untested), text(updated), engine))
+}
+
+/// NU5 (v0.6.27 beta.2): `_unknown_labels(engine, now)`: the newest label of Codex's (a `thread_source` or an
+/// originator) that no list of this version knows, among the conversations passed over for their kind in the last day,
+/// with how many conversations carry it - `{kind, word, count}` - or null. A look that fails keeps what was kept.
+fn unknown_labels(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value {
+    let Ok(rows) = guarded(|| engine.passed_over((now - 86_400.0).max(0.0))) else {
+        return kept.clone();
+    };
+    car_codex::unknown::newest(&rows)
+        .map_or(Value::Null, |counted| car_codex::unknown::cell(&counted))
+}
+
+/// NU5: the note's `unknown_label` - the count's `{kind, word, count}` with the Codex version it was seen on and whether
+/// the edition has a way to take such a conversation up - or null.
+fn labelled(counted: &Value, engine: &Value, pointer: bool) -> Value {
+    let Value::Object(cell) = counted else {
+        return Value::Null;
+    };
+    let mut label = cell.clone();
+    label.insert("engine".into(), engine.clone());
+    label.insert("pointer".into(), Value::Bool(pointer));
+    Value::Object(label)
+}
+
+/// How many labels' notices a watcher remembers (the plug's notices are held to 64 as well).
+const TOLD_LABELS: usize = 64;
+
+/// NU5: one notice per Codex version and label, in this watcher's life: told the first time the label is seen on that
+/// engine, never again while it lasts however its count moves.
+fn told_label(world: &mut dyn World, state: &mut Loop, label: &Value) {
+    let Value::Object(cell) = label else {
+        return;
+    };
+    let word = |name: &str| match cell.get(name) {
+        Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
+        _ => String::new(),
+    };
+    let key = format!("{}|{}|{}", word("engine"), word("kind"), word("word"));
+    if state.told_labels.contains(&key) {
+        return;
+    }
+    state.told_labels.push(key);
+    while state.told_labels.len() > TOLD_LABELS {
+        state.told_labels.remove(0);
+    }
+    if let Err(failed) = world.watcher_notice("unknown_label", cell.clone(), false) {
+        world.record_failure("the unknown-label notice", &failed);
+    }
 }
 
 /// `_unknown_errors(engine, now)`: the newest error code Codex reported in the last day that this version does not
@@ -1113,4 +1187,44 @@ fn unknown_errors(engine: &mut dyn TickEngine, now: f64, kept: &Value) -> Value 
     map.insert("code".into(), code);
     map.insert("count".into(), Value::from(count as i64));
     Value::Object(map)
+}
+
+#[cfg(test)]
+mod nu5_tests {
+    use super::*;
+
+    fn counted() -> Value {
+        let mut cell = Map::new();
+        cell.insert("kind".into(), Value::from("thread_source"));
+        cell.insert("word".into(), Value::from("brand_new"));
+        cell.insert("count".into(), Value::from(3_i64));
+        Value::Object(cell)
+    }
+
+    #[test]
+    fn nu5_a_counted_label_carries_its_engine_and_the_editions_pointer() {
+        let said = labelled(&counted(), &Value::from("26.1.2"), true);
+        let Value::Object(cell) = said else {
+            panic!("a counted label is an object");
+        };
+        assert_eq!(cell.get("kind"), Some(&Value::from("thread_source")));
+        assert_eq!(cell.get("word"), Some(&Value::from("brand_new")));
+        assert_eq!(cell.get("count"), Some(&Value::from(3_i64)));
+        assert_eq!(cell.get("engine"), Some(&Value::from("26.1.2")));
+        assert_eq!(cell.get("pointer"), Some(&Value::Bool(true)));
+        let plain = labelled(&counted(), &Value::Null, false);
+        let Value::Object(cell) = plain else {
+            panic!("a counted label is an object");
+        };
+        assert_eq!(cell.get("engine"), Some(&Value::Null));
+        assert_eq!(cell.get("pointer"), Some(&Value::Bool(false)));
+    }
+
+    #[test]
+    fn nu5_nothing_counted_is_no_label() {
+        assert_eq!(
+            labelled(&Value::Null, &Value::from("26.1.2"), true),
+            Value::Null
+        );
+    }
 }

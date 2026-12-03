@@ -17307,3 +17307,102 @@ no environment gate); each fix was reverted once (a mutation) and its test faile
   CAR_NO_REAL_REGISTRY/TOAST (green with those two unset). car-bin lib 11 tests and car-adv `nur_tests` 3 OK.
 * check_groundwork.py 0; test_advanced_page_standard 0; check_rebuild.sh 0 (every artefact the same twice, no profile
   path in any .exe, .dll or .pdb; scratch under D:\car-target\car-v0627-nufix\rebuild).
+
+## Seat nu-a2: unknown Codex labels counted, written and said once (branch `car-v0627-nu-a2`, from `car-v0627-nu-a` `dcc1af55e`, 2026-12-03)
+
+A BETA.2 seat: NO-UPKEEP-PLAN NU5 (the label half; DECISIONS.md "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, ...)"
+Q5). Built in STANDARD crates, both editions; the standard edition takes nothing new up. NU6's corroborated failures stay out
+of it (nu-a already leaves them out of the error-tag count; they are never a passed-over label).
+
+### As built
+
+* **The label** (car-codex `unknown.rs`, pure): a passed-over row (reason `other_kind`) whose kind is `thread_source <word>` or
+  `originator <word>` with the word on NO list (thread_source: OWN `user`/`chatgpt_handoff`, INTERNAL_THREAD_SOURCES,
+  `agent_created_thread`, `subagent`, `none`; originator: DESKTOP/ADOPTED/EXEC_FORK/NOT_DESKTOP, ORIGINATORS_CLI/IDE) is an
+  unknown label. `newest(rows)` counts DISTINCT thread ids per label (a conversation with two failed turns counts once), picks
+  the label of the newest row (a tie goes to the greater label), caps the count at 999999. The word is `skips::kind`'s: plain,
+  at most 32 characters; `other` (a word with a space, an overlong one) is counted as `other` and never shown.
+* **The note** (car-machine `domain/public.rs` `self_check_note_with_label`): `unknown_label` is the note's LAST key, written
+  only where there is one (`self_check_note` keeps its signature and bytes, so every v0.6.26 note is equal). The label holds
+  `{kind, word, count, engine, pointer}`: the engine is the version the note is for (`version_shape`, else null), `pointer` is
+  whether the edition has a way to take them up (the watcher's `world.edition_badge()`; false for the standard edition).
+  Both readers (car-policy `classify/selfcheck.rs` and `settings/selfcheck.rs` through `unknown_label_view`) validate every part
+  and show it as a fifth cell; a damaged label is left out whole, never shown in part.
+* **The watcher** (`watchloop.rs`): once a minute beside `unknown_errors`, `Loop.unknown_label` is taken from
+  `TickEngine::passed_over(now - 86400)` (a defaulted method: empty; the join's `Driven` asks `Source::passed_over`). A new
+  label is told with ONE `world.watcher_notice("unknown_label", cell, false)` per `engine|kind|word` in this watcher's life
+  (`told_labels`, held to 64), however its count moves. A restart tells it once more: a documented limit, the note itself is
+  what stays.
+* **The surfaces**: (1) wire: `status` replies carry the label in `self_check` with a `text` member composed in the reply
+  (`car-control status.rs` `worded_in`), so the bridge `strings` catalog, every catalog golden and every locale JSON are
+  untouched; (2) DashboardData.cs's CodexNote adds the line from `check.unknown_label.text` before the layout line (the C# change
+  needed by the new field; WindowAudit.cs's `WithCodexChanged` audits a long line); (3) one notice per engine: kind
+  `unknown_label`, status `attention`, title `nav.diagnostics`, body the same sentence, a button to Diagnostics, under the
+  needs-you switch (OFF until a person turns the needs-you notices on, so the notice is opt-in like them and
+  Diagnostics' line is the always-on surface; `notices::governing`; `NOTICE_STATUS`/`GOVERNED_BY` are reference-equal generated tables, so the beta
+  additions sit beside them: `BETA_STATUS`, `governing`).
+* **The words** (car-words `beta.rs`, EN + 21 translations in every language the line is shown in, so catalogs stay byte-equal
+  to the tag): "Codex marks some of your conversations in a way this version does not know: {kind} {word} ({n} in the last day).
+  They are not recovered." The advanced variant (`pointer` true) adds the pointer to "Recover every conversation but Codex's
+  own", in each language by that language's own `name.every_conversation` (`advanced/rust/crates/car-adv/tests/nu5_pointer_words.rs`
+  reads the advanced locale files and asserts it; the standard line carries no advanced name).
+
+### Tests, diffs, mutations
+
+* Rust (25 new): car-codex `unknown` 5 (lists, counts per conversation, newest, tie, cap, shape), car-machine `nu5` 1 (key order,
+  absent without a label), car-policy `tests/nu5_label_note.rs` 4 (both readers agree; damaged parts), car-words `beta` +1,
+  car-surface `tests/nu5_notice.rs` 3, car-control `tests/nu5_status_text.rs` 3, car-watcher `watchloop::nu5_tests` 2 and
+  `notices` 1, car-harness `tests/nu5_label_loop.rs` 4 (the scripted world with `passed`: counted once per conversation, written,
+  told once over three looks; known words and other skips count for nothing; no `passed` key means no call and no notice; another
+  reason is no label), car-adv `nu5_pointer_words` 1.
+* `tests/rustdiff/diffs_watcher_nu5.py` (v0.6.26 on bundled 3.14.10 through `diffs_watcher_loop`'s scripted world, with `passed`
+  rows the tag's loop never asks): 3 scenarios EQUAL (no passed rows; known words and skips that are no label; an unknown word
+  passed over for another reason), 2 INTENDED, entry `NU5-unknown-label` in intended.json (source DECISIONS.md "The no-upkeep
+  plan's questions ..."): an unknown thread_source over two conversations across three looks, and an unknown originator as the
+  newer of two unknown labels - v0.6.26 writes and says nothing; Rust writes `unknown_label` in the note and says ONE notice.
+  Rust's `passed_over` call is recorded only where a scenario has `passed`, so every other watcher trace stays equal.
+* Mutations (each alone, reverted by `git checkout`; scratchpad `car-v0627-nu-a2-mutate.py`, `-mutate-diff.py`), 14 of 14 caught:
+  M1 chatgpt_handoff unknown, M2 a count per row, M3 any reason counts, M4 the oldest label wins, M5 a count of a million passes,
+  M6 the note keeps a null key, M7 the notice at every look, M8 the day an hour, M9 the pointer lost, M10 the notice has its own
+  switch (its first catch was vacuous: the unit test failed unmutated, its default being wrong; fixed in 3fd053199, M10 rerun: the
+  unmutated crate passes 20 of 20, the mutant fails), M11 the status text ignores the pointer, M12 the notice body is the title (Rust tests); D1 the notice at every look and
+  D2 a word every list knew no longer known (the family run: DIFFER on the named case and STALE on the entry; harness rebuilt
+  clean afterwards).
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_nua2.py --reference v0.6.26 [--no-build]` (followed files, then `-k diffs_watcher
+  -k diffs_bridge -k diffs_surface_notif -k diffs_classify -k diffs_codex -k diffs_leaves_words -k ntended`, then the seat's Rust
+  tests). Run (`--no-build`, release binaries of 9fc6fdf09): 140 tests, intended differences 135 EQUAL, 1 INTENDED (NU5), 4 DIFFER;
+  cases 3 EQUAL, 2 INTENDED, 0 DIFFER, 0 STALE; every seat test passes. The 4: `test_toasts` failed only with
+  CAR_NO_REAL_TOAST=1 set by hand (the shim's own setting passes it; rerun without: pass); `test_odd_rows` and `test_schema_variants`
+  (diffs_codex_homes) died at their 300 s subprocess timeout of the REFERENCE python on a PC running a dozen builds, and
+  `test_usage_and_delete` (appserver transport) differs in one timing cell ("seconds": "end wait" vs "none"; it moved from the
+  Rust side to the reference side between two runs) - load, not this change: no file those tests read changed, and the family
+  run before them, which exercises everything that changed, is equal.
+* The standard edition and untouched capabilities: EQUAL across `diffs_watcher`, `diffs_bridge`, `diffs_surface_notif`,
+  `diffs_classify`, `diffs_codex`, `diffs_leaves_words` (the bridge `strings` reply and the goldens are unchanged on purpose).
+* C#: DashboardData.cs and WindowAudit.cs changed (a new field needs them); GUI guard modules through gui_lock.sh, one at a time:
+  `test_consumer_fields` (needed one KNOWN_DRIFT line for the new read, bc8971936; passes), `test_gui_v0617_diagnostics` and
+  `test_gui_layout` (whose `WithCodexChanged` audits the long line) pass, rc 0 each.
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): rust: fmt, clippy (--all-targets -D warnings), `cargo deny`, test rc=0 (after 3fd053199: the first full run caught the notices
+  test's wrong default and an unformatted test, both fixed); advanced/rust: fmt, clippy, deny rc=0, test rc=0 with `--no-fail-fast` (the
+  first full run's only failure was `courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a timing
+  test already named by nu-a; rerun alone 4 of 4 pass); check_groundwork OK; check_rebuild rc=0 (every exe `same`, no profile path
+  in any .exe, .dll or .pdb); no privacy hit in the added lines.
+
+### For the beta.2 changelog
+
+"When Codex marks some of your conversations with a label this version does not know (a conversation kind or a program name),
+Diagnostics now says so once, with the word and how many conversations in the last day, and one notice says it once per Codex
+version; those conversations are still not recovered. In the advanced edition the line points to 'Recover every conversation but
+Codex's own'; the standard edition takes nothing new up." (both editions)
+
+### Left (not done here) and what later seats need
+
+* A live check by the measurement session is not possible on demand (a real new label has to ship); the scenario diffs stand in.
+* The notice is told once per watcher life, not per install: a restart says it again once. A durable "already told" mark would
+  cost a state file the note's reader would have to trust; left out on purpose (the note and Diagnostics line are what stay).
+* The count is of conversations whose LATEST turn failed and was passed over for its kind (the case that matters: an
+  interruption nothing will recover), not of every conversation carrying the label.
+* Merge: additive edits only in `watchloop.rs` (a defaulted `TickEngine` method, `Loop` fields, helpers and a test module at the end),
+  `notifier.rs`/`notify.rs`/`notices.rs` (beta beside generated tables), `beta.rs` (two keys), `status.rs` (`worded_in`),
+  `selfcheck.rs` x2, `public.rs`, `lib.rs` (`pub mod unknown`), intended.json (1 entry appended), GROUNDWORK (this section);
+  DashboardData.cs and WindowAudit.cs one line each.

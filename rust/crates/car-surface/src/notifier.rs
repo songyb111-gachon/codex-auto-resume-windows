@@ -76,11 +76,16 @@ pub const BODY_PAGES: [(&str, &str); 7] = [
     ("power_stopped", "settings"),
 ];
 
+/// v0.6.27 beta.2 (NU5): the notices a beta added, beside the reference's `STATUS`: the watcher's one notice, per Codex
+/// version, of a label of Codex's this version does not know.
+pub const BETA_STATUS: [(&str, &str); 1] = [("unknown_label", "attention")];
+
 /// `STATUS[kind]`.
 pub fn status_of(kind: &str) -> Option<&'static str> {
     NOTICE_STATUS
         .iter()
         .chain(POWER_STATUS.iter())
+        .chain(BETA_STATUS.iter())
         .find(|(name, _)| *name == kind)
         .map(|(_, status)| *status)
 }
@@ -499,6 +504,19 @@ fn build_bare(
     if is("account_changed") || is("accounts_exhausted") {
         let content = account_changed_content(speech, &get("count"), event_text, &get("why"))?;
         return notice(speech, event_text, &content, Value::Null, None, None, None).map(Some);
+    }
+    if is("unknown_label") {
+        let content = notify::unknown_label_content(speech, detail)?;
+        return notice(
+            speech,
+            "unknown_label",
+            &content,
+            Value::Null,
+            None,
+            None,
+            None,
+        )
+        .map(Some);
     }
     if is("python_returned") {
         let content = match pyval::get(detail, "content")? {

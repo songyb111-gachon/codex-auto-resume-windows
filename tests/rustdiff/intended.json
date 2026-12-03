@@ -24051,5 +24051,73 @@
    }
   },
   "summary": "subagent_parent on a Codex MS was not measured on: the self-checked look reads the conversations and their subagents each minute but sends nothing where a stopped subagent was seen only once, or where the reading fails its check (kept as contradicted). v0.6.26 does not look at all (P8 answers DEFER)."
+ },
+ {
+  "id": "NU5-unknown-label",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_watcher_nu5",
+  "test": "WatcherLabelDiff.test_unknown_labels_are_counted_written_and_told_once",
+  "cases": {
+   "nu5 an unknown thread_source over two conversations, three looks": {
+    "reference": {
+     "label": null,
+     "notices": []
+    },
+    "rust": {
+     "label": {
+      "count": 2,
+      "engine": null,
+      "kind": "thread_source",
+      "pointer": false,
+      "word": "brand_new"
+     },
+     "notices": [
+      [
+       "unknown_label",
+       {
+        "count": 2,
+        "engine": null,
+        "kind": "thread_source",
+        "pointer": false,
+        "word": "brand_new"
+       },
+       false
+      ]
+     ]
+    }
+   },
+   "nu5 an unknown originator, the newer of two unknown labels": {
+    "reference": {
+     "label": null,
+     "notices": []
+    },
+    "rust": {
+     "label": {
+      "count": 2,
+      "engine": null,
+      "kind": "originator",
+      "pointer": false,
+      "word": "codex_next"
+     },
+     "notices": [
+      [
+       "unknown_label",
+       {
+        "count": 2,
+        "engine": null,
+        "kind": "originator",
+        "pointer": false,
+        "word": "codex_next"
+       },
+       false
+      ]
+     ]
+    }
+   }
+  },
+  "summary": "A label of Codex's this version does not know (a thread_source or an originator no list names, met on a conversation passed over for its kind) is now counted per conversation over the last day, written in the self-check note beside the heartbeat as the newest such label with its count, and said in one notice per engine however many looks see it; v0.6.26 counts, writes and says nothing of it. The standard edition takes nothing new up."
  }
 ]

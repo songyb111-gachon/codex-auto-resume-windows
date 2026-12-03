@@ -301,6 +301,12 @@ KNOWN_DRIFT = {
         "carried only while the watcher's judge names an unknown error code; tests/test_recovery_blocked.py pins it",
     ("gui/DashboardData.cs", "CodexNote", "check", "unknown_error.count"):
         "carried only while the watcher's judge names an unknown error code; tests/test_recovery_blocked.py pins it",
+    # v0.6.27-beta.2 (NO-UPKEEP-PLAN NU5): carried only while the watcher's self-check note names a label Codex marks
+    # conversations with that this version does not know; the status reply composes the sentence (`text`) from the note's
+    # label, the goldens' heartbeat writes no self-check, and car-control's tests/nu5_status_text.rs pins that shape.
+    ("gui/DashboardData.cs", "CodexNote", "check", "unknown_label.text"):
+        "carried only while the watcher's judge names a Codex label this version does not know; "
+        "rust/crates/car-control/tests/nu5_status_text.rs pins it",
 }
 
 # The typed contracts (control/wire.py, v0.6.10-alpha), by the receiver they type. Every name a

@@ -952,6 +952,50 @@ pub fn update_offered_content(
     )))
 }
 
+/// v0.6.27 beta.2 (NU5): the watcher's notice that Codex marks some conversations in a way this version does not know -
+/// `detail` is `{kind, word, count, pointer}` as the watcher's self-check found them. The title is the Diagnostics page's
+/// own name, the body the self-check's line in this language, and the one button opens the Dashboard at that page, where
+/// the same line stands. A detail that is no kind and plain word is a `ValueError`, as a notice never carries a
+/// conversation's text.
+pub fn unknown_label_content(speech: &Speech, detail: &Value) -> Py<Map> {
+    let text_of = |name: &str| match pyval::get(detail, name) {
+        Ok(Value::Str(found)) => found.as_str().map(str::to_owned),
+        _ => None,
+    };
+    let (Some(kind), Some(word)) = (text_of("kind"), text_of("word")) else {
+        return Err("ValueError");
+    };
+    let plain = |found: &str| {
+        (1..=32).contains(&found.chars().count())
+            && found
+                .chars()
+                .all(|each| each.is_ascii_alphanumeric() || matches!(each, '_' | '.' | '-'))
+    };
+    let count = match pyval::get(detail, "count") {
+        Ok(Value::Int(count)) => count
+            .as_i64()
+            .filter(|count| 0 < *count && *count < 1_000_000),
+        _ => None,
+    };
+    let (true, true, Some(count)) = (
+        matches!(kind.as_str(), "thread_source" | "originator"),
+        plain(&word),
+        count,
+    ) else {
+        return Err("ValueError");
+    };
+    let pointer = matches!(pyval::get(detail, "pointer"), Ok(Value::Bool(true)));
+    Ok(content(
+        speech.text("nav.diagnostics", &[])?,
+        car_words::beta::label_text(speech.locale, &kind, &word, count, pointer),
+        None,
+        None,
+        Vec::new(),
+        open_button(speech, "diagnostics")?,
+        None,
+    ))
+}
+
 /// `restart_gave_up_content()` (v0.6.19).
 pub fn restart_gave_up_content(speech: &Speech) -> Py<Map> {
     Ok(content(
