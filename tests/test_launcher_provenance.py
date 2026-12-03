@@ -230,9 +230,10 @@ class TheBuildHereTests(unittest.TestCase):
                 exe = rust_release.built(edition) / name
                 if not exe.is_file():
                     self.skipTest("%s is not built here" % exe)
-                if not exe.with_suffix(".d").is_file():
+                if not exe.with_suffix(".d").is_file() and os.environ.get("GITHUB_ACTIONS") == "true":
                     # Taken from elsewhere, not built here: CI's rust-core lanes download the rust job's executables
-                    # without cargo's records. That refusal is CargoRecordTests' (a launcher without its record).
+                    # without cargo's records. That refusal is CargoRecordTests' (a launcher without its record); on
+                    # a PC, where cargo built the launcher in this checkout, a missing record still fails here.
                     self.skipTest("%s was not built by cargo in this checkout (no %s)" % (exe, exe.with_suffix(".d").name))
                 try:
                     rust_release.check_cargo_built(exe, rust_release.WORKSPACES[edition])
