@@ -200,6 +200,20 @@ pub struct App {
     watcher_notices: std::sync::OnceLock<Arc<crate::notices::WatcherNotices>>,
     /// The icon's look at the demo event (`on_demo=self._demo`), while the surfaces are up.
     demo: Option<crate::demo::DemoLook>,
+    /// `self._codex_exe_arg`: the command line's `--codex-exe` (`run`, seat coreport); the watcher the host starts has
+    /// none.
+    codex_exe_arg: Option<String>,
+}
+
+/// `logging.StreamHandler(sys.stderr)`: a line as the text stream writes it (each newline as CR LF), flushed; nothing
+/// where stderr cannot be written (a windowless start has none).
+fn stderr_console() -> car_config::logbook::Console {
+    Arc::new(|line: &str| {
+        use std::io::Write;
+        let mut stderr = std::io::stderr().lock();
+        let _ = stderr.write_all(line.replace('\n', "\r\n").as_bytes());
+        let _ = stderr.flush();
+    })
 }
 
 fn stamp(path: &str) -> Option<(u128, u64)> {
@@ -215,6 +229,19 @@ fn stamp(path: &str) -> Option<(u128, u64)> {
 
 impl App {
     pub fn new(start: Start) -> App {
+        App::with_codex_exe(start, None)
+    }
+
+    /// `App(paths, codex_exe=...)`: the command line's `run` (seat coreport), whose `--codex-exe` comes before the
+    /// `codex_exe` setting, now and at every read of the settings after (`self._codex_exe_arg or ...`).
+    pub fn with_codex_exe(start: Start, codex_exe: Option<String>) -> App {
+        App::for_command_line(start, codex_exe, false)
+    }
+
+    /// `App(paths, codex_exe=..., console=not args.quiet)` of the command line's `run`: with `console`, every line of
+    /// the watcher's log is mirrored on this process's stderr (`setup_logging(console=True)`, seat coreport2).
+    pub fn for_command_line(start: Start, codex_exe: Option<String>, console: bool) -> App {
+        let codex_exe_arg = codex_exe.filter(|named| !named.is_empty());
         let _ = start.paths.ensure();
         // The engine's transitions are said by their state (logbook.STATE_CODES), in the one log of the watcher.
         let log = crate::join::SharedLog::new(
@@ -223,7 +250,8 @@ impl App {
                 "",
                 car_machine::vocab_gen::domain_states::STATES,
             )
-            .with_rename(car_platform::files::rename),
+            .with_rename(car_platform::files::rename)
+            .with_console(console.then(stderr_console)),
             crate::clock::LogClock::here(),
         );
         let sink = log.clone();
@@ -266,6 +294,7 @@ impl App {
             notices: crate::plugnotices::PlugNotices::new(),
             popup: start.popup,
             watcher_notices: std::sync::OnceLock::new(),
+            codex_exe_arg,
         };
         let stored = app.read_settings();
         app.settings_good = stored.is_some();
@@ -284,7 +313,10 @@ impl App {
             paths: app.paths.clone(),
             project_root: app.project_root.clone(),
             codex_home: app.codex_home.clone(),
-            codex_exe: codex_exe_setting(&app.settings),
+            codex_exe: app
+                .codex_exe_arg
+                .clone()
+                .or_else(|| codex_exe_setting(&app.settings)),
             host: Arc::clone(&app.host),
             log: app.log.clone(),
             home_lock: Rc::new(move || held.borrow().as_ref().is_some_and(|lock| lock.held())),
@@ -322,6 +354,23 @@ impl App {
     #[doc(hidden)]
     pub fn harness_settings(&self) -> (&Map, &Map) {
         (&self.settings, &self.stored)
+    }
+
+    /// What a test assigned of the reference App's `settings` and `_stored` (seat core5: test_watcher_health's loop
+    /// sets both before `run`), taken as that App's attributes are: the settings in force (and what the surfaces read
+    /// of them) and the stored ones, nothing read or written. Test-only, as [`App::harness_settings`].
+    #[doc(hidden)]
+    pub fn harness_assign_settings(&mut self, settings: Option<Map>, stored: Option<Map>) {
+        if let Some(settings) = settings {
+            self.settings = settings;
+            *self
+                .shared_settings
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = self.settings.clone();
+        }
+        if let Some(stored) = stored {
+            self.stored = stored;
+        }
     }
 
     pub(crate) fn control(&self) -> car_control::Control {
@@ -557,8 +606,11 @@ impl World for App {
             if !self.settings_good {
                 return Err(Failed::new("Unreadable", "not read yet"));
             }
-            self.maker
-                .refresh_codex_exe(codex_exe_setting(&self.settings));
+            let named = self
+                .codex_exe_arg
+                .clone()
+                .or_else(|| codex_exe_setting(&self.settings));
+            self.maker.refresh_codex_exe(named);
         }
         let (values, managed) = (self.stored.clone(), self.managed.clone());
         let engine = self

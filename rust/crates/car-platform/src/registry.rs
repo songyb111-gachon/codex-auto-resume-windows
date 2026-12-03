@@ -20,9 +20,9 @@ use windows::Win32::Foundation::{
     ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR,
 };
 use windows::Win32::System::Registry::{
-    HKEY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE, REG_QWORD, REG_SAM_FLAGS, REG_SZ,
-    REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW, RegDeleteValueW, RegOpenKeyExW,
-    RegQueryValueExW, RegSetValueExW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE,
+    REG_QWORD, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW, RegDeleteKeyW,
+    RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
 };
 use windows::core::PCWSTR;
 
@@ -410,10 +410,7 @@ impl WinRegistry {
             Self::over(hive, hive)
         }
         #[cfg(not(feature = "proof-registry"))]
-        Self::over(
-            windows::Win32::System::Registry::HKEY_CURRENT_USER,
-            windows::Win32::System::Registry::HKEY_LOCAL_MACHINE,
-        )
+        Self::over(HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE)
     }
 
     /// Over roots the caller names (a private hive for a test, `PrivateHive::registry`).

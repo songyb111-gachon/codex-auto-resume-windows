@@ -44,6 +44,9 @@ def _lane_popen():
 
 ROOT = Path(__file__).resolve().parents[2]
 _DEFAULT = object()
+# car-platform realworld.rs's guards, as tests/rustdiff/shim.py's REAL_WORLD names them (seat coreharness; this file loads
+# by path, alone): set, the server refuses a power action and a launch of ours, keeping no record.
+REAL_WORLD = {"CAR_NO_REAL_POWER": "1", "CAR_NO_REAL_LAUNCH": "1", "CAR_NO_REAL_SECRETS": "1", "CAR_NO_REAL_NETWORK": "1"}
 
 
 def harness() -> Path:
@@ -92,8 +95,11 @@ class _Pipe:
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
+            # car-platform realworld.rs's guards (seat coreharness): no power action, no window of ours started.
+            environment = dict(os.environ, **REAL_WORLD)
             self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                            stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT))
+                                            stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT),
+                                            env=environment)
         return self.process
 
     def session(self) -> int:
@@ -160,37 +166,68 @@ class Panic(Exception):
 
 class _HarnessView:
     """The view car-engine handed a plug's hook (P2, P8, P22), read from the Python side: each read is car-engine's own
-    view's, by a callback while car-harness waits (the innermost view it holds - at an errand's run, that run's)."""
+    view's, by a callback while car-harness waits (the innermost view it holds - at an errand's run, that run's).
+
+    Seat coreharness: a plug may keep the view it was shown and read it after the tick (the reference's StoreView is an
+    object whose reads are the store's, looked up when used). car-engine's view lives only as long as the hook, so once
+    the engine call that made this one has returned, `now` is the moment it was made (read of car-engine's view then)
+    and each read is the reference's StoreView over the same store, moment, engine's last usage and home: the test's
+    own store read at use time, as the reference's kept view reads it."""
 
     def __init__(self, engine):
         object.__setattr__(self, "_engine", engine)
+        object.__setattr__(self, "_after", None)
+        object.__setattr__(self, "_now", engine._callback(["view", "now", []]))
+
+    def let_go(self):
+        """The engine call returned: from here on the reads are the kept view's."""
+        from codex_auto_resume.engine.storeview import StoreView
+        engine = self._engine
+        object.__setattr__(self, "_after", StoreView(engine.store, self._now, engine.last_usage,
+                                                     home_key=engine.home_key))
 
     @property
     def now(self):
-        return self._engine._callback(["view", "now", []])
+        return self._now
 
     def __getattr__(self, name):
         from codex_auto_resume.engine.storeview import VIEW_READS
         if name not in VIEW_READS:
             raise AttributeError(name)
+        after = self.__dict__.get("_after") if "_after" in self.__dict__ else object.__getattribute__(self, "_after")
+        if after is not None:
+            return getattr(after, name)
 
         def read(*arguments, **keywords):
-            return self._engine._callback(["view", name, plain(list(arguments))])
+            found = self._engine._callback(["view", name, plain(list(arguments))])
+            if name == "last_usage" and isinstance(found, list):
+                # the engine's last_usage() as the reference's view hands it: (when, the windows) (seat coreharness)
+                return (found[0], found[1])
+            return found
         return read
 
 
 class _HarnessGuard:
     """One of core's errand guards, as an errand enters it: `permitted` read by car-engine under the store's lock, the
-    guard held while the block runs (car-harness proxyplug.rs `guard_entered`)."""
+    guard held while the block runs (car-harness proxyplug.rs `guard_entered`). One guard is one call of car-engine's
+    guards, which enters once; so a second `with` of the same guard is refused - False, nothing asked - as the
+    reference's `_Once` refuses it (domain/plughands.py; seat coreharness)."""
 
     def __init__(self, engine):
-        self._engine = engine
+        self._engine, self._used, self._held = engine, False, False
 
     def __enter__(self):
-        return self._engine._callback(["guard_enter"])
+        if self._used:
+            return False
+        self._used = True
+        permitted = self._engine._callback(["guard_enter"])
+        self._held = True
+        return permitted
 
     def __exit__(self, *unused):
-        self._engine._callback(["guard_exit"])
+        if self._held:
+            self._held = False
+            self._engine._callback(["guard_exit"])
         return False
 
 
@@ -202,7 +239,11 @@ MANAGED_FIELDS = ("disable_auto_resume", "force_observe_only", "disable_update_c
 
 
 def _managed_fields(managed):
-    return {name: plain(getattr(managed, name, None)) for name in MANAGED_FIELDS}
+    """`engine.managed` as car-harness reads it (proxy.rs `managed`): the fields of managed.Managed, read off whatever
+    the test assigned, each missing one at its default (seat coreharness; Integration 16 keeps proxy5a3's name)."""
+    from codex_auto_resume import managed as admin
+    return {name: plain(getattr(managed, name, getattr(admin.NONE, name)))
+            for name in admin.Managed.__dataclass_fields__}
 
 
 class _ReferenceNames(type):
@@ -227,7 +268,16 @@ class Engine(metaclass=_ReferenceNames):
         # (tests/neutral.py, tests/callrecord.py) patch that one function, and see this engine built as they see
         # the reference's.
         from codex_auto_resume.engine import options as reference_options
-        reference_options.OptionsMixin.__init__(self, *arguments, **keywords)
+        built = reference_options.OptionsMixin.__init__
+        if getattr(built, "__module__", None) == reference_options.__name__ and not getattr(built, "rust_core", None):
+            # Integration 16 (step 3e): install() has not run - a diff that builds the reference's Engine and this one in
+            # one process (diffs_engine_panics, diffs_engine_pool) - so the reference's own OptionsMixin.__init__ is
+            # still in place, and run on this object it would set the proxy's fields (`_usage_cache` calls car-harness)
+            # before `_open` made the session (corefix's form read `_session` there and raised). The proxy's own
+            # constructor runs instead; a harness's patch of that function (not the reference's own) still sees it.
+            self._open(*arguments, **keywords)
+            return
+        built(self, *arguments, **keywords)
 
     def _open(self, store, source, backend, *, dispatch_lock=nullcontext, clock=time.time, log=None,
               options=None, notify=None, language=None, home_lock=None, engine_state=None, plug=None,
@@ -239,6 +289,13 @@ class Engine(metaclass=_ReferenceNames):
         set_(self, "_guards", [])
         set_(self, "_raised", {})
         set_(self, "_usage_cached", False)
+        # Seat coreharness (round 3): car-engine's own fields a test reads, mirrored after every call (`_mirror`).
+        set_(self, "_usage_held", None)
+        set_(self, "_loaded_cache", {})
+        set_(self, "_early_at", None)
+        set_(self, "_more_quiet", ())
+        set_(self, "_early_look", None)
+        set_(self, "_seen_queued_cleared_at", float("-inf"))
         self.store, self.source, self.backend = store, source, backend
         self.plug = guard(plug)
         self.dispatch_lock, self.clock = dispatch_lock, clock
@@ -264,7 +321,7 @@ class Engine(metaclass=_ReferenceNames):
         handed = None if self.plug.null else {"edition": str(getattr(self.plug.edition, "value", self.plug.edition)),
                                               "badge": str(self.plug.badge)}
         reply = self._request("proxy.open", options=plain(given), home_key=home_key, language=language,
-                              once_words=once_words is not None, plug=handed)
+                              once_words=once_words is not None, plug=handed, open_store=open_store is not None)
         self._raise_if(reply)
         # car-engine's own defaults with what was given applied, as it holds them; a name it does not know is kept as
         # given (the reference's dict keeps every name).
@@ -314,8 +371,15 @@ class Engine(metaclass=_ReferenceNames):
 
     def _sync(self):
         return {"options": plain(self.options), "retiring": bool(self.retiring), "once_words": self.once_words is not None,
-                "home_key": self.home_key, "managed": _managed_fields(self.managed),
-                "record_problem": self._record_problem_replaced(), "open_store": self.open_store is not None}
+                "home_key": self.home_key, "managed": self._managed_fields(),
+                "record_problem": self._record_problem_replaced(), "open_store": self.open_store is not None,
+                # seat coreharness: the adopted policy a test assigns and `engine._loaded_cache` as it holds it
+                "policy_values": plain(self.policy_values),
+                "loaded_cache": {str(thread): plain(list(pair)) for thread, pair in self._loaded_cache.items()}}
+
+    def _managed_fields(self):
+        """`engine.managed` field by field (seat coreharness's method; test_rust_proxy_harness ManagedTests)."""
+        return _managed_fields(self.managed)
 
     # seat proxy5f2: the reference's private `_record_problem(record, app)` - car-engine's own look, called by name; a
     # test that sets its own on the engine (`engine._record_problem = broken`) has car-engine ask that one in its place
@@ -349,6 +413,25 @@ class Engine(metaclass=_ReferenceNames):
             object.__setattr__(self, "handed_waits", state["handed_waits"])
         if "usage_cached" in state:
             object.__setattr__(self, "_usage_cached", bool(state["usage_cached"]))
+        # Seat coreharness (round 3): the reading reused, `(at, reading)` as the reference holds it; each conversation's
+        # last `loaded` answer, in the same dict object the test holds; P7's early window; when the proofs seen queued
+        # were last forgotten.
+        if "usage_cache" in state:
+            held = state["usage_cache"]
+            object.__setattr__(self, "_usage_held", None if held is None else (held[0], held[1]))
+        if isinstance(state.get("loaded_cache"), dict):
+            cached = self.__dict__["_loaded_cache"]
+            cached.clear()
+            cached.update({thread: (pair[0], pair[1]) for thread, pair in state["loaded_cache"].items()})
+        if isinstance(state.get("more_quiet"), list):
+            # seat core5: the administrator's quiet windows, a tuple as apply_policy holds them (test_managed)
+            object.__setattr__(self, "_more_quiet", tuple(state["more_quiet"]))
+        for name in ("early_at", "early_look"):
+            if name in state:
+                object.__setattr__(self, "_" + name, state[name])
+        if "seen_queued_cleared_at" in state:
+            at = state["seen_queued_cleared_at"]
+            object.__setattr__(self, "_seen_queued_cleared_at", float("-inf") if at is None else at)
         counted = state.get("plug_failures")
         if isinstance(counted, int) and hasattr(self.plug, "failures"):
             # The hooks car-engine asks are counted by car-policy's Guarded; the ones the test's store asks as its
@@ -372,7 +455,15 @@ class Engine(metaclass=_ReferenceNames):
             object.__setattr__(self, "_raised", {})
             sync = self._sync()
             sync["presend_problem"] = self._presend_problem_replaced()     # seat proxy5j2
-            reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=sync)
+            try:
+                reply = self._request("proxy.call", method=method, args=plain(list(args)), sync=sync)
+            finally:
+                # seat coreharness: no P12 worker's thread outlives the call (car-engine joined its pool)
+                _workers().finish(PIPE, self)
+                view = self.__dict__.get("_view")
+                if view is not None:
+                    view.let_go()
+                    object.__setattr__(self, "_view", None)
             self._mirror(reply.get("state") if isinstance(reply, dict) else None)
             self._raise_if(reply)
             return reply.get("result")
@@ -512,7 +603,13 @@ class Engine(metaclass=_ReferenceNames):
             return self._plug_object(self._plug_objects[number], name, arguments)
         raw = self.plug.plug
         if method in ("records", "tick", "resident"):
-            args = [_HarnessView(self)]
+            # One view a tick, as the reference's tick hands P8 and P2 the same StoreView (seat coreharness): made at
+            # the first hook of an engine call that is handed one, and let go when the call returns.
+            view = self.__dict__.get("_view")
+            if view is None:
+                view = _HarnessView(self)
+                object.__setattr__(self, "_view", view)
+            args = [view]
         elif method == "sender":
             args = [args[0], BACKEND]
         elif method == "wants":
@@ -524,7 +621,12 @@ class Engine(metaclass=_ReferenceNames):
         elif method == "admission" and args and isinstance(args[0], dict) and isinstance(args[0].get("takes"), list):
             # P17's facts as the reference hands them (engine/relaxed.py): what core would take up is
             # failures.takes' frozenset of Alternatives, not the words the pipe carries (seat corefix).
-            args = [dict(args[0], takes=frozenset(Alternative(word) for word in args[0]["takes"]))] + list(args[1:])
+            facts = dict(args[0], takes=frozenset(Alternative(word) for word in args[0]["takes"]))
+            chain = facts.get("chain")
+            if isinstance(chain, dict) and isinstance(chain.get("categories"), list):
+                # `chain_categories`' sorted tuple, as the reference hands it (seat coreharness)
+                facts["chain"] = dict(chain, categories=tuple(chain["categories"]))
+            args = [facts] + list(args[1:])
         return self._plug_said(getattr(raw, method)(*args))
 
     def _plug_said(self, answer):
@@ -538,8 +640,18 @@ class Engine(metaclass=_ReferenceNames):
         number = len(self._plug_objects) + 1
         self._plug_objects[number] = answer
         return {"object": number, "has": [name for name in ("run", "send", "pools", "resume", "takes_words", "start",
-                                                        "told")
-                                          if getattr(answer, name, None) is not None]}
+                                                        "told") if self._has(answer, name)]}
+
+    @staticmethod
+    def _has(answer, name):
+        """Whether the object answers `name` as the reference looks it up (domain/plug.py; seat coreharness): a callable
+        for a method (`callable(run)`, `callable(resume)`, ...), anything there for `takes_words` (read `is True`
+        later); a lookup that raises is no such name, as the reference's DEFER."""
+        try:
+            found = getattr(answer, name, None)
+        except Exception:
+            return False
+        return found is not None if name == "takes_words" else callable(found)
 
     def _plug_object(self, found, name, arguments):
         if name == "run":
@@ -554,12 +666,14 @@ class Engine(metaclass=_ReferenceNames):
         if name == "resume":
             thread_id, still, words, client_id = arguments
             handed = {} if words is None else {"words": words, "client_id": client_id}
-            unloaded = (lambda: bool(self._callback(["still_unloaded"]))) if still else None
-            return {"value": plain(found.resume(thread_id, launch_guard=nullcontext(True), still_unloaded=unloaded,
-                                                **handed))}
+            # plughands.Route.resume: `still_unloaded` handed only where core gives one (seat coreharness).
+            if still:
+                handed["still_unloaded"] = lambda: bool(self._callback(["still_unloaded"]))
+            return {"value": plain(found.resume(thread_id, launch_guard=nullcontext(True), **handed))}
         if name == "takes_words":
-            taken = getattr(found, "takes_words")
-            return {"value": plain(taken() if callable(taken) else taken)}
+            # domain/plug.py `unloaded`: what the object says, True itself and nothing else - an attribute read, never
+            # called, False where it has none (seat coreharness).
+            return {"value": getattr(found, "takes_words", False) is True}
         if name == "start":
             return {"value": plain(found.start(arguments[0]))}
         return {"value": plain(getattr(found, name)(*arguments))}
@@ -625,12 +739,26 @@ class Engine(metaclass=_ReferenceNames):
 
     @property
     def _usage_cache(self):
-        return True if self._usage_cached else None
+        """car-engine's reused usage reading, `(at, reading)`, or None (seat coreharness round 3: the reading itself, where
+        corefix's said only whether there was one)."""
+        return self._usage_held if self._usage_cached else None
 
     @_usage_cache.setter
     def _usage_cache(self, value):
         if value is None:
             self._call("clear_usage_cache")
+        else:
+            at, reading = value
+            self._call("set_usage_cache", [at, reading])
+
+    def _owner(self, thread_id, turn_id):
+        """`_owner(thread_id, turn_id)` (engine/detect.py): which of this home's records put its continuation into the
+        turn - car-engine's own owner read (seat coreharness round 3)."""
+        return self._call("owner", thread_id, turn_id)
+
+    def _sighted(self, key):
+        """`_sighted(key)` (engine/resend.py): a record's proof seen in Codex's queue (seat coreharness round 3)."""
+        return self._call("sighted", key)
 
     # ------------------------------------------------------------------ the engine's methods
     def tick(self):
@@ -757,6 +885,12 @@ class Engine(metaclass=_ReferenceNames):
     def first_delay(self, category):
         return self._call("first_delay", category)
 
+    def chain_categories(self, row):
+        """`chain_categories(row)` (engine/relaxed.py): every kind of failure back to the chain's origin, as a sorted tuple,
+        or None (seat coreharness)."""
+        found = self._call("chain_categories", row)
+        return None if found is None else tuple(found)
+
     def caps(self, relaxed=None):
         return tuple(self._call("caps", relaxed))
 
@@ -787,3 +921,13 @@ def install(module) -> None:
     if getattr(module, "Engine", None) is not Engine:
         Engine.__wrapped__ = getattr(module, "Engine", None)
         module.Engine = Engine
+    # Seat coreharness: `car-harness serve` is started here, as the engine package loads - before any test runs - and
+    # not at the first engine. Its start is this harness's cost, not an engine's (the reference's engine is a class,
+    # built in microseconds), and it was being paid inside the first engine's caller: checkup's 10-second budget
+    # (test_checkup, test_neutral_plug_4) counted it - 0.1 s warm, 1.7 s at a freshly built exe's first start and 7 s
+    # under load on this PC, measured with cProfile around checkup.run. One that cannot start here starts at the first
+    # engine instead, which then says why.
+    try:
+        PIPE.start()
+    except OSError:
+        pass

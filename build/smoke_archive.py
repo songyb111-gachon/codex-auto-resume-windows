@@ -334,6 +334,18 @@ def isolated(argv) -> int:
 
 
 # ------------------------------------------------------------------ the smoke run
+def _rust_shaped(archive) -> bool:
+    """A Rust-shaped archive (build/rust_smoke_archive.py's rule, by what it holds); False for anything that cannot
+    be read, which this file's own run then reports as it always has."""
+    try:
+        with zipfile.ZipFile(archive) as bundle:
+            names = set(bundle.namelist())
+    except (OSError, zipfile.BadZipFile, ValueError):
+        return False
+    return ("payload/app/bin/codex-auto-resume.exe" in names and "setup-handover.json" in names
+            and "payload/app/src/auto_resume.py" not in names)
+
+
 class Refused(Exception):
     """The bootstrap would not run a command. The run stops; it never goes on unprotected."""
 
@@ -374,6 +386,11 @@ def conclude(before, failures, workspace):
 
 def main():
     archive, expected = Path(sys.argv[1]), sys.argv[2]
+    # From v0.6.27 the archive is Rust-shaped: it has no interpreter to drive, and build/rust_smoke_archive.py smokes it
+    # (the core, its programs and the tripwire, in scratch homes). Told by what it holds; anything else is smoked here.
+    if _rust_shaped(archive):
+        import rust_smoke_archive
+        return rust_smoke_archive.main([str(archive), expected])
     # Read first: when even this fails, nothing has been created or run yet.
     before = machine_state()
     workspace = Path(tempfile.mkdtemp(prefix="car-smoke-"))

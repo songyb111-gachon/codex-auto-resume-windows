@@ -44,18 +44,18 @@ name: release
 # (e)'s rebuild and (h); every published bootstrap is held to them by build/rust_legacy_bootstraps.py; both archives are
 # held to tests/data/rust_release_budget.json. The Python archive (make_release.py without --rust) is no longer built here.
 #
-# The suite runs only in the public repository (owner, 2026-11-28, DECISIONS.md "Audit draft answers and the private
-# release run"). A private repository's run - the v0.6.27 pre-releases - builds and checks only: the Rust build, both
-# archives and setup programs, the edition audit, the size budget and the digests, without the six parts of the suite,
-# which the public repository's CI runs on the same commit (a private run bills Windows minutes twice). The public
-# repository's run (the final) runs every part first, as before. The repository is told the way the attestation step
-# tells it: github.event.repository.private.
+# Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (owner, 2026-12-01,
+# DECISIONS.md "v0.6.27's pre-releases go to the PUBLIC repository"), and its run runs every part of the suite first, as
+# before. The file still runs in a private copy of the repository (owner, 2026-11-28, DECISIONS.md "Audit draft answers
+# and the private release run"), where it builds and checks only: the Rust build, both archives and setup programs, the
+# edition audit, the size budget and the digests, without the six parts of the suite. The repository is told the way the
+# attestation step tells it: github.event.repository.private, which is false here, so every guard below takes the public
+# path.
 #
-# Any repository (v0.6.27). The pre-releases of 0.6.27 are built and published by a PRIVATE repository's own run of this file, and the
-# final publishes everything in the public one, so nothing here names the repository it runs in: the release is created in
-# `github.repository` (GH_REPO below), the notes link to that release's own assets (release_notes.py --repository), and the one
-# fetch (the tag-on-main check) carries the job's own read-only token in git's environment, since the checkout leaves none on
-# disk and a private repository refuses a fetch without one. What is
+# Any repository (v0.6.27): nothing here names the repository it runs in, and every v0.6.27 release is built and published
+# in the public one. The release is created in `github.repository` (GH_REPO below), the notes link to that release's own
+# assets (release_notes.py --repository), and the one fetch (the tag-on-main check) carries the job's own read-only token in
+# git's environment, since the checkout leaves none on disk and a private copy refuses a fetch without one. What is
 # built is the same either way - make_release.py, make_setup.py and the product read no repository from the run - so the
 # archives of one commit have one digest in both. Build provenance needs a public repository (or a plan that attests private
 # ones: the repository variable ATTEST_PRIVATE = true), so a private run publishes without it and says so in the run's summary.
@@ -96,8 +96,8 @@ concurrency:
 
 jobs:
   test:
-    # Only in the public repository: a private repository's release run builds and checks, and the suite of the same
-    # commit is the public repository's CI's (the header says why).
+    # In the public repository, where every release is made: a private copy's release run builds and checks only (the
+    # header says why).
     if: ${{ github.event.repository.private != true }}
     # Windows, where the product and its suite run.
     runs-on: windows-latest

@@ -216,16 +216,33 @@ fn delete_through(calls: &dyn Calls, prefix: &str, target: &str) -> Result<bool,
     }
 }
 
+/// What a secret refused by the Rust lane's guard answers (`realworld::NO_REAL_SECRETS`).
+const REFUSED: CredError = CredError(crate::realworld::SECRETS_REFUSED);
+
+impl Windows {
+    /// The Rust lane's secrets guard, before anything else (even the prefix's look): where `CAR_NO_REAL_SECRETS` is
+    /// set, nothing of this PC's Credential Manager is read, written or deleted; recorded, and refused.
+    fn guarded(op: &str, target: &str) -> Result<(), CredError> {
+        if crate::realworld::secret_refused(op, target) {
+            return Err(REFUSED);
+        }
+        Ok(())
+    }
+}
+
 impl Backend for Windows {
     fn read(&self, target: &str) -> Result<Option<String>, CredError> {
+        Windows::guarded("read", target)?;
         read_through(&System, self.prefix, target)
     }
 
     fn write(&self, target: &str, secret: &str) -> Result<(), CredError> {
+        Windows::guarded("write", target)?;
         write_through(&System, self.prefix, target, secret)
     }
 
     fn delete(&self, target: &str) -> Result<bool, CredError> {
+        Windows::guarded("delete", target)?;
         delete_through(&System, self.prefix, target)
     }
 }

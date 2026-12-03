@@ -22,3 +22,7 @@ path = "src/bin/pythonw.rs"
 
 [dependencies]
 car-platform = { path = "../car-platform" }
+
+[build-dependencies]
+# The version resource is made from .codex-plugin/plugin.json (car-bin version_resource.rs, Integration 16).
+serde_json = { version = "1", default-features = false, features = ["std"] }

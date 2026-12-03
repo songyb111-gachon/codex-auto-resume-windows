@@ -7,6 +7,7 @@ in - which no test would otherwise notice.
 """
 from __future__ import annotations
 
+import ast
 import inspect
 from pathlib import Path
 import sys
@@ -155,6 +156,23 @@ SURFACE = {"Engine", "BACKOFF_LADDER", "TRANSIENT_BACKOFF", "NOTIFY_ON_STATE", "
            "UNSENT", "backoff_delay", "transient_delay"}
 
 
+def front_page() -> set:
+    """What `class Engine`'s own body defines, read from the engine package's source. Amended for the Rust core
+    (tests/tag_amendments.json): `vars(Engine)` was read, and under CODEX_AR_CORE=rust `Engine` is the proxy over
+    car-engine, whose namespace is the harness's; the class written in engine/__init__.py is the one this test holds."""
+    import srcscan                      # the package read through srcscan, as test_srcscan asks of every test
+    tree = ast.parse(srcscan.read(srcscan.modules()["codex_auto_resume.engine"]))
+    (body,) = [node.body for node in tree.body if isinstance(node, ast.ClassDef) and node.name == "Engine"]
+    names = set()
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            for target in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                names.update(name.id for name in ast.walk(target) if isinstance(name, ast.Name))
+    return names
+
+
 def own(mixin) -> set:
     return {name for name, value in vars(mixin).items()
             if inspect.isfunction(value) or isinstance(value, (staticmethod, classmethod))}
@@ -171,7 +189,7 @@ class ShapeTests(unittest.TestCase):
                 seen[name] = mixin.__name__
 
     def test_the_class_has_the_methods_it_had(self):
-        found = {name for name in vars(Engine) if not name.startswith("__")}
+        found = {name for name in front_page() if not name.startswith("__")}
         for mixin in MIXINS:
             found |= {name for name in own(mixin) if not name.startswith("__")}
         expected = {name for name in METHODS if not name.startswith("__")}

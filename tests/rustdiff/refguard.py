@@ -48,8 +48,12 @@ DISCOVERY = "discovery"
 LOOKUPS = ("processes_named", "process_identity", "package_roots", "resource_users")
 REFUSAL = "refused: a reference run never looks up this PC's processes or its Codex (tests/rustdiff/refguard.py)"
 # The only files whose subject is core's discovery: they alone may run a reference with `DISCOVERY` (the main session's
-# word of 2026-11-27, Integration 10). tests/test_rustdiff_refguard.py holds the list against the source.
-DISCOVERY_SUBJECTS = ("tests/rustdiff/advcodex.py",)
+# word of 2026-11-27, Integration 10). tests/test_rustdiff_refguard.py holds the list against the source. Integration 16
+# (the main session's word): seats coreport and coreport2's diffs read the tag's own process lookups through
+# `__car_refguard_original__` - the pairing, the history's holders, the identity - with every row outside the scratch
+# profile left out, so the engine found and the app serving it are the planted ones; they run no discovery of their own.
+DISCOVERY_SUBJECTS = ("tests/rustdiff/advcodex.py", "tests/rustdiff/diffs_coreport.py",
+                      "tests/rustdiff/diffs_coreport2.py")
 # Every variable a home or an installation root is read from: in `DISCOVERY` all of them lie inside the scratch tree.
 HOMES = ("LOCALAPPDATA", "APPDATA", "USERPROFILE", "HOME", "CODEX_HOME", "ProgramW6432", "ProgramFiles",
          "ProgramFiles(x86)", "ProgramData", "CommonProgramFiles", "CommonProgramW6432", "CommonProgramFiles(x86)")

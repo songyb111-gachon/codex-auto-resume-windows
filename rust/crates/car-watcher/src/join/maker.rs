@@ -109,6 +109,16 @@ impl HomeBackend for HomeTransport {
     }
 }
 
+/// `served or plug.served_elsewhere`: the engines core's own pairing saw the app main run instead, else - where it looked
+/// at none - those the edition plug's own looks found (v0.6.26 final S5; NULL none, a plug that fails none).
+pub(crate) fn served_or_plugs(served: Vec<String>, plug: &Guarded) -> Vec<String> {
+    if served.is_empty() {
+        plug.served_elsewhere()
+    } else {
+        served
+    }
+}
+
 /// The product's engine maker.
 #[derive(Default)]
 pub struct Joined {
@@ -252,7 +262,9 @@ impl Joined {
             return BTreeSet::new();
         }
         let served = match self.backend.borrow().as_ref() {
-            Some(transport) => held(transport).served_elsewhere.clone(),
+            Some(transport) => {
+                served_or_plugs(held(transport).served_elsewhere.clone(), &bound.plug)
+            }
             None => return BTreeSet::new(),
         };
         let system = self.system();
@@ -774,4 +786,34 @@ fn recovery_facts(
         older_holders: &older,
     }));
     Ok((Some(runs), facts))
+}
+
+#[cfg(test)]
+mod served_tests {
+    use super::*;
+
+    struct Elsewhere(Vec<String>);
+
+    impl car_policy::plug::Plug for Elsewhere {
+        fn served_elsewhere(&self) -> Result<Vec<String>, car_policy::plug::HookFailed> {
+            Ok(self.0.clone())
+        }
+    }
+
+    /// Seat guardfix (coreport2's seam left): the watcher's own `engine_moved` takes the plug's engines where core's
+    /// pairing saw none, as the command line's does and v0.6.26 final's `_served_elsewhere` does.
+    #[test]
+    fn the_plugs_engines_are_taken_where_cores_pairing_saw_none() {
+        let plug = Guarded::new(Box::new(Elsewhere(vec![r"C:\plug\codex.exe".to_owned()])));
+        assert_eq!(
+            served_or_plugs(Vec::new(), &plug),
+            vec![r"C:\plug\codex.exe".to_owned()]
+        );
+        assert_eq!(
+            served_or_plugs(vec![r"C:\core\codex.exe".to_owned()], &plug),
+            vec![r"C:\core\codex.exe".to_owned()],
+            "core's own look comes first"
+        );
+        assert!(served_or_plugs(Vec::new(), &Guarded::null()).is_empty());
+    }
 }

@@ -292,10 +292,22 @@ fn the_fixed_part_carries_the_same_numbers_and_the_strings_are_where_windows_loo
 
 #[test]
 fn the_reader_sees_what_it_is_written_to_see() {
-    // The core has no version resource: the reader finds none, and does not invent one.
+    // Every program of this crate carries its own resource since Integration 16 (version_resource.rs): the reader
+    // finds the core's with the core's description, not the launcher's; a program with none still reads as none.
     let core = std::fs::read(env!("CARGO_BIN_EXE_codex-auto-resume")).expect("the built core");
-    assert!(version_of(&core).is_none());
+    let found = version_of(&core).expect("the core has a version resource");
+    assert_eq!(
+        found.strings["FileDescription"],
+        "Codex Auto Resume (standard edition)"
+    );
+    assert_eq!(found.strings["OriginalFilename"], "codex-auto-resume.exe");
     assert_eq!(Pe::read(&core).subsystem(), 3);
+    let proof =
+        std::fs::read(env!("CARGO_BIN_EXE_car-core-proof")).expect("the built proof program");
+    assert!(
+        version_of(&proof).is_none(),
+        "the proof program, never shipped, has none"
+    );
     let setup = std::fs::read(env!("CARGO_BIN_EXE_codex-auto-resume-setup"))
         .expect("the built setup program");
     assert_eq!(Pe::read(&setup).subsystem(), 2, "a GUI program reads 2");

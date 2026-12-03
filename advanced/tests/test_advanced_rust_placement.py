@@ -45,6 +45,9 @@ MACHINE, PLATFORM, CODEX, COURIER, STORE, ENGINE, HOOK, CONTROL, POLICY, RETIRED
 PLACED = {
     # the capability's code, its make table and the two codes the table names (plug.py's hooks and registry's makes)
     "capabilities": ENGINE, "capabilities::report": ENGINE, "capabilities::stophook": ENGINE,
+    # seat proxy5h: the test seam a code's own method asks first (a test's patch.object of the reference's class
+    # method; the product installs none) - beside the capabilities whose codes ask it (engine::anchor's WindowAnchor)
+    "capabilities::replaced": ENGINE,
     # arming.py's own: the compatibility views it asks for and the seams it reaches the rest through
     "compat_views": POLICY, "seam": POLICY,
     # the foundations: Python's JSON and time, the seats' edges (seam_p7), the scratch-root guard

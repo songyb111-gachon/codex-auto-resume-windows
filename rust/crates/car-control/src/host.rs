@@ -170,8 +170,9 @@ pub trait Host: Windows + Send + Sync {
     fn installed(&self) -> bool;
     /// `userenv.codex_home()`: the account's `CODEX_HOME` as Windows holds it for the programs it starts.
     fn account_codex_home(&self) -> Option<String>;
-    /// `homefind.app_homes()`: where the Codex app says it has run.
-    fn app_homes(&self) -> Vec<String>;
+    /// `homefind.app_homes()`: where the Codex app says it has run, as the list writes each (half of a surrogate pair
+    /// kept, as the reference's `str` keeps it).
+    fn app_homes(&self) -> Vec<Str>;
     /// `time.localtime` and `time.mktime`: the zone a reset time is written in (car-platform's `localclock::Crt` on
     /// this machine; a stand-in's pinned zone, `localclock::UtcClock`, in the differential harness).
     fn local_clock(&self) -> Box<dyn car_policy::classify::clock::LocalClock>;
@@ -548,6 +549,84 @@ impl Host for SystemHost {
             .unwrap_or(Value::Null)
     }
 
+    fn compat_live_view(
+        &self,
+        state_dir: &Path,
+        codex_home: &str,
+        explicit: &Value,
+    ) -> Result<Value, Raised> {
+        // `compatio.live_view(app.paths, app.codex_home, explicit=explicit)` (`compat --live`, seat coreport): discovery
+        // and the engine's checks run now, over car-codex `compat::views` (its real-engine guard included); what it
+        // raised goes to the command line as the reference's exception does.
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let data = Path::new(&self.project_root)
+            .join("src")
+            .join("codex_auto_resume")
+            .join("data");
+        let registry = car_codex::compat::views::Registry {
+            system: Arc::new(car_codex::system::Platform::new()),
+            config: car_config::Os::here(false, Arc::new(Probe)),
+            bundled: text(data.join("codex_compat.json")),
+            reported: text(data.join("reported.json")),
+            cache_file: text(state_dir.join("compat-cache.json")),
+            report_file: text(state_dir.join("compatibility.json")),
+            version: self.version(),
+        };
+        let explicit = match explicit {
+            Value::Str(named) => named.as_str().filter(|named| !named.is_empty()),
+            _ => None,
+        };
+        car_codex::compat::views::live_view(&registry, codex_home, None, None, explicit, self.now())
+            .map_err(|error| Raised::new(error.class(), error.message()))
+    }
+
+    fn compat_import(
+        &self,
+        state_dir: &Path,
+        target: &Str,
+        origin: &Value,
+    ) -> Result<Value, Raised> {
+        // `compatio.import_document(paths, target, origin=...)` (`compat --import`, the bridge's `compat-import`; seat
+        // coreport): the document validated and, only if it passes, written as the cache after `paths.ensure()` of the
+        // home the state folder is in.
+        let text = |path: PathBuf| path.to_string_lossy().into_owned();
+        let data = Path::new(&self.project_root)
+            .join("src")
+            .join("codex_auto_resume")
+            .join("data");
+        let registry = car_codex::compat::views::Registry {
+            system: Arc::new(car_codex::system::Platform::new()),
+            config: car_config::Os::here(false, Arc::new(Probe)),
+            bundled: text(data.join("codex_compat.json")),
+            reported: text(data.join("reported.json")),
+            cache_file: text(state_dir.join("compat-cache.json")),
+            report_file: text(state_dir.join("compatibility.json")),
+            version: self.version(),
+        };
+        let home = state_dir
+            .parent()
+            .map(|home| home.to_string_lossy().into_owned());
+        let ensure = || {
+            let env = |name: &str| std::env::var(name).ok();
+            car_config::Paths::new(
+                home.as_deref(),
+                &self.project_root,
+                &env,
+                car_config::Os::here(false, Arc::new(Probe)),
+            )
+            .is_ok_and(|paths| paths.ensure().is_ok())
+        };
+        Ok(car_codex::compat::cache::import_document(
+            &registry.bundled,
+            &registry.cache_file,
+            &ensure,
+            target.as_str(),
+            origin,
+            &registry.product(),
+            self.now(),
+        ))
+    }
+
     fn state_access(&self, path: &Path) -> String {
         car_platform::acl::state_access(path).as_str().to_owned()
     }
@@ -561,8 +640,13 @@ impl Host for SystemHost {
         Value::Object(map)
     }
 
+    /// `edition.name().value`: the advanced package's presence beside core's `src` (car-policy `edition::name`, the
+    /// rule car-bin's `edition_running` and the installer read) - the edition this build runs as, which status's plugin
+    /// copy, setup's Apps entry and the watcher's host say (Integration 16; it answered "standard" whatever ran).
     fn edition_name(&self) -> String {
-        "standard".to_owned()
+        car_policy::plug::edition::name(&Path::new(&self.project_root).join("src"))
+            .as_str()
+            .to_owned()
     }
 
     fn superseded(&self) -> bool {
@@ -579,7 +663,7 @@ impl Host for SystemHost {
         )
     }
 
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<Str> {
         crate::homefind::app_homes(self, std::env::var("LOCALAPPDATA").ok().as_deref())
     }
 

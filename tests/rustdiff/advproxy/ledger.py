@@ -477,7 +477,7 @@ RUN_WAITS = {
                                        "car-platform's job a process the test started is needed), and "
                                        "test_a_process_still_running_when_its_starter_ends_is_ended_with_it runs the module in "
                                        "a python.exe child of its own, where no proxy is (the integrated host: proxy5e2 proved "
-                                       "it with the test's exact call on the lane - `[sys.executable, \"-c\", ...]` with the "
+                                       "it with the test's exact call on the lane - the test's own interpreter with `-c` and the "
                                        "lane's environment never loads the shim, on the bundled 3.14.10 nor on an installed "
                                        "Python, since only the worker installs it and the child's path holds src and "
                                        "advanced/src alone; its run_process is the reference's). The other one waits for the integrated host too "

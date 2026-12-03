@@ -891,6 +891,10 @@ class ConvertedStateUnderTheInstallLockTests(unittest.TestCase):
         lock they read the converted state as an older watcher's, as the control layer does. The
         cancel and a pause work through the older watcher's store; the status is refused, as it is
         under an older watcher; nothing is upgraded, and the older version opens what is left."""
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the install lock held is one of the test's own name (homelock.INSTALL_LOCK patched) and the notice is caught at notifier.deliver, neither of which the Rust core sees (its toast is refused and counted by the toast guard);
+        # the Rust twin is rust/crates/car-bin/tests/twin_downgrade.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs")
         from unittest import mock
         from codex_auto_resume import cli, notifier, notify
         self.install_lock()
@@ -918,6 +922,10 @@ class ConvertedStateUnderTheInstallLockTests(unittest.TestCase):
         and the watcher setup then starts upgrades the state under its mutex, as a watcher always has.
         An opener that did not ask for the hold would upgrade under the lock - which is why every one
         in the product asks (test_every_opener_in_the_product_holds_while_installing)."""
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the install lock held is one of the test's own name (homelock.INSTALL_LOCK patched), which the Rust core does not read;
+        # the Rust twin is rust/crates/car-bin/tests/twin_downgrade.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs")
         from codex_auto_resume import cli
         from codex_auto_resume.app import App
         from codex_auto_resume.openstate import open_state

@@ -28,10 +28,11 @@ ORDINARY = {
     "rust/crates/car-bin/src/launcher.rs": (1, "the MCP launcher's relay: bytes from one stream to another"),
     "rust/crates/car-bin/src/lib.rs": (1, "the setup's output readers: lines kept as text"),
     "rust/crates/car-codex/src/transport.rs": (1, "a child's standard output read to its end as bytes"),
+    "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
+                                               "read to its end as bytes while its output is read (seat spawnfix2)"),
     "rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),
     "advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
     "advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
-    "advanced/rust/crates/car-adv/src/courier/channels/smtp.rs": (1, "the SMTP deadline: a timer that shuts the sockets"),
     "advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
     "advanced/rust/crates/car-adv/src/engine/updatecheck.rs": (2, "a child's pipes read as bytes; a late child waited for"),
     "advanced/rust/crates/car-adv/src/report/github.rs": (1, "`drained`: gh's standard output or error read to its end as "

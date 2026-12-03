@@ -22,7 +22,9 @@ class Worker:
     def __init__(self, proxy, pipe, number, engine):
         self.proxy, self.pipe, self.number, self.engine = proxy, pipe, number, engine
         self.store, self.held, self.asks = None, [], queue.Queue()
-        threading.Thread(target=self._run, name="car-harness worker %s" % number, daemon=True).start()
+        self.thread = threading.Thread(target=self._run, name="car-harness worker %s" % number, daemon=True)
+        pipe.__dict__.setdefault("made_workers", []).append(self)
+        self.thread.start()
 
     def put(self, name, args):
         self.asks.put((name, args))
@@ -30,7 +32,10 @@ class Worker:
     def _run(self):
         engineproxy = self.proxy
         while True:
-            name, args = self.asks.get()
+            asked = self.asks.get()
+            if asked is None:          # `finish`: car-engine answered the call, so this worker asks nothing more
+                return
+            name, args = asked
             try:
                 found = {"value": engineproxy.plain(self._asked(name, args))}
             except engineproxy.Panic as exc:
@@ -78,3 +83,17 @@ def route(proxy, pipe, message):
     if found is None:
         found = pipe.workers[number] = Worker(proxy, pipe, number, pipe.engines.get(message.get("session")))
     found.put(message.get("ask"), message.get("args") or [])
+
+
+def finish(pipe, engine):
+    """Every worker of `engine` ended and joined once car-engine answered its call (seat coreharness's rule, kept at
+    Integration 16): car-engine's pool joined every worker before the tick returned, so none asks again, and no Python
+    thread of a worker outlives the tick, as none of the reference's pool does (test_launch_pool's "no worker outlives
+    the tick"). A worker that already ended (its store closed, or one that could not be opened) is only joined."""
+    made = pipe.__dict__.get("made_workers") or []
+    for worker in [each for each in made if each.engine is engine]:
+        made.remove(worker)
+        if pipe.workers.get(worker.number) is worker:
+            pipe.workers.pop(worker.number, None)
+        worker.asks.put(None)
+        worker.thread.join(10)

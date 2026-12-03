@@ -515,6 +515,19 @@ const AFTER: &str = "after the tests";
         self.assertEqual(found, ["(f) payload/app/docs/x.md differs in the advanced archive",
                                  "(f) the advanced archive adds payload/app/extra.txt outside its own places"])
 
+    def test_an_advanced_archive_with_the_standard_core_is_refused(self):
+        """Seat relsmoke: the core and the DLL link car-adv in the advanced build; the standard bytes there are an
+        advanced archive without the advanced edition."""
+        cores = ("payload/app/bin/codex-auto-resume.exe", "payload/app/bin/car_core.dll")
+        standard = {name: b"standard " + name.encode() for name in cores}
+        advanced = dict(standard, **{rust_edition_audit.REQUIRED_ADVANCED[0]: b"#"})
+        found = rust_edition_audit.check_superset(standard, advanced)
+        self.assertEqual(found, ["(f) the advanced archive's %s is the standard edition's: it carries no car-adv" % name
+                                 for name in cores])
+        advanced = {name: b"advanced" for name in standard}
+        advanced[rust_edition_audit.REQUIRED_ADVANCED[0]] = b"#"
+        self.assertEqual(rust_edition_audit.check_superset(standard, advanced), [])
+
 
 class AdvancedOnlyTests(unittest.TestCase):
     """MW's helper program (car-adv-bin's codex-auto-resume-measure.exe, Integration 14): packed in the advanced archive
@@ -628,6 +641,22 @@ class PublishedLinesTests(unittest.TestCase):
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600,
                               creationflags=NO_WINDOW, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_rust_releases_tag_is_not_a_published_python_version(self):
+        """car-legacy stands in for the published PYTHON versions' runtime programs: a v0.6.27 tag (a Rust release) is
+        not one of them. Read with it, the list only moved its "last tag" and count columns, and v0.6.27-alpha's release
+        run - the first to see that tag - failed on test_car_legacys_list_is_what_the_tags_say (run 47170753151)."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("legacy_lines_under_test", ROOT / "rust" / "tools" / "legacy_lines.py")
+        lines = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lines)
+        listed = "v0.5.1 v0.5.2 v0.6.26-beta.2 v0.6.26 v0.6.27-alpha v0.6.27-beta v0.6.27 v0.6.28 not-a-tag"
+        original = lines.git
+        lines.git = lambda *arguments: listed if arguments[:1] == ("tag",) else original(*arguments)
+        try:
+            self.assertEqual(lines.tags(), ["v0.5.2", "v0.6.26-beta.2", "v0.6.26"])
+        finally:
+            lines.git = original
 
 
 if __name__ == "__main__":

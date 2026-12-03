@@ -45,8 +45,14 @@ class CoreModel(PopupModel):
 
     now = None
 
+    def __new__(cls, strings=None):
+        # Seat coreharness: on the Rust core `PopupModel` is car-surface's (tests/rustdiff/surfaceproxy.py), whose own
+        # `__new__` hands a caller it does not list Python's model instead - neither this class nor the core's. The core's
+        # popup here is the core's, so this model is always made as itself.
+        return object.__new__(cls)
+
     def view(self, now):
-        self.now = now
+        object.__setattr__(self, "now", now)       # car-surface's model takes no other name assigned
         return super().view(now)
 
 

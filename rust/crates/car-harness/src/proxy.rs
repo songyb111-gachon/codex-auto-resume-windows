@@ -71,6 +71,7 @@ fn write_line(value: &Value) -> Py<()> {
     let text = to_string(value, &car_machine::json::Options::wire())
         .or_else(|_| to_string(value, &car_machine::json::Options::new()))
         .map_err(|_| "ValueError")?;
+    // One line under the lock: a worker of P12's pool writes beside the tick thread (seat coreharness).
     let mut out = std::io::stdout().lock();
     writeln!(out, "{text}").map_err(|_| "OSError")?;
     out.flush().map_err(|_| "OSError")
@@ -1116,7 +1117,8 @@ fn made(request: &Map) -> Engine {
         ),
         connectivity: Some(Box::new(|| ask("connectivity", Vec::new()))),
         home_key,
-        open_store: false,
+        // Seat coreharness: whether the test handed an `open_store` (P12's pool opens only then), kept in step by `sync`.
+        open_store: matches!(request.get("open_store"), Some(Value::Bool(true))),
         once_words: matches!(request.get("once_words"), Some(Value::Bool(true)))
             .then(|| Box::new(AskOnceWords) as Box<dyn OnceWords>),
         draw: Box::new(|| {
@@ -1158,6 +1160,26 @@ fn sync(engine: &mut Engine, given: &Map) {
     if let Some(value) = given.get("retiring") {
         engine.retiring = truthy(value);
     }
+    // Seat coreharness: what a test assigns of the engine's adopted policy (`engine.policy_values`; `engine.managed` is
+    // proxy5a3's, below), as the reference's attributes it reads every time.
+    if let Some(Value::Object(values)) = given.get("policy_values") {
+        engine.policy_values = values.clone();
+    }
+    // Seat coreharness (round 3): `engine._loaded_cache` as the test holds it (tests/test_power.py writes into it).
+    if let Some(Value::Object(cached)) = given.get("loaded_cache") {
+        let mut held = std::collections::HashMap::new();
+        for (thread, pair) in cached {
+            if let Value::Array(pair) = pair
+                && let [at, value] = pair.as_slice()
+            {
+                held.insert(
+                    thread.as_str().unwrap_or_default().to_owned(),
+                    (arithmetic(at).unwrap_or(0.0), value.clone()),
+                );
+            }
+        }
+        engine.set_loaded_cache(held);
+    }
     if let Some(value) = given.get("home_key").and_then(text) {
         value.clone_into(&mut engine.home_key);
     }
@@ -1196,6 +1218,33 @@ fn state(engine: &Engine) -> Value {
         ("usage_cached", Value::Bool(engine.usage_cached().is_some())),
         // Seat corefix: the hooks of the test's plug that raised, as car-policy's Guarded counts them (`plug.failures`).
         ("plug_failures", Value::from(engine.plug.failures() as i64)),
+        // Seat coreharness (round 3): what a test reads of the engine's own fields - the usage reading reused, each
+        // conversation's last `loaded` answer, P7's early window, when the proofs seen queued were last forgotten
+        // (null for never: -inf).
+        (
+            "usage_cache",
+            engine
+                .usage_cached()
+                .map_or(Value::Null, |(at, read)| Value::Array(vec![f(at), read])),
+        ),
+        ("loaded_cache", {
+            let mut cached = Map::new();
+            for (thread, (at, value)) in engine.loaded_cached() {
+                cached.insert(
+                    thread.as_str().into(),
+                    Value::Array(vec![f(*at), value.clone()]),
+                );
+            }
+            Value::Object(cached)
+        }),
+        // Seat core5: `_more_quiet`, the administrator's quiet windows apply_policy adopted (test_managed reads it).
+        ("more_quiet", Value::Array(engine.more_quiet().to_vec())),
+        ("early_at", opt_f(engine.early_window().0)),
+        ("early_look", opt_s(engine.early_window().1.as_deref())),
+        ("seen_queued_cleared_at", {
+            let at = engine.seen_queued_cleared_at();
+            if at.is_finite() { f(at) } else { Value::Null }
+        }),
     ])
 }
 
@@ -1261,6 +1310,33 @@ fn call(engine: &mut Engine, method: &str, args: &[Value]) -> Value {
             .map_or(Value::Null, |(at, windows)| {
                 Value::Array(vec![f(at), Value::Array(windows)])
             }))),
+        // Seat coreharness (round 3): `_owner(thread, turn)` (engine/detect.py) and `_sighted(key)` (engine/resend.py),
+        // which test_plug_points and test_plug_points_2 ask of the engine itself, and `_usage_cache = (at, reading)`.
+        "owner" => result(
+            engine
+                .owner(&word(args, 0), &word(args, 1))
+                .map(|found| opt_s(found.as_deref())),
+        ),
+        "sighted" => {
+            engine.sighted(&word(args, 0));
+            result(Ok(Value::Null))
+        }
+        "set_usage_cache" => {
+            let cached = match args.first() {
+                Some(Value::Array(pair)) if pair.len() == 2 => {
+                    Some((number(pair.first()), pair[1].clone()))
+                }
+                _ => None,
+            };
+            engine.set_usage_cache(cached);
+            result(Ok(Value::Null))
+        }
+        // Seat coreharness: `chain_categories(row)` (engine/relaxed.py), which test_plug_points asks of the engine itself.
+        "chain_categories" => result(
+            engine
+                .chain_categories(&row(args, 0))
+                .map(|found| found.map_or(Value::Null, |kinds| strings(&kinds))),
+        ),
         "limits" => result(Ok(Value::Object(engine.limits()))),
         "capacity_limits" => result(Ok(Value::Object(engine.capacity_limits()))),
         "recovers" => result(Ok(Value::Bool(engine.recovers(&word(args, 0))))),
