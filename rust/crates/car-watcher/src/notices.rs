@@ -346,14 +346,23 @@ mod tests {
             car_policy::settings::notification_enabled(&values, governing("unknown_label"))
                 .expect("a switch")
         };
-        assert!(told("{}"), "on until a person turns it off");
+        // The needs-you notices are off until a person turns them on, and this one follows them.
+        assert!(!told("{}"), "off until the needs-you notices are turned on");
+        assert!(told("{\"notify_needs_you\": true}"));
         assert!(!told("{\"notify_needs_you\": false}"));
         assert!(told(
             "{\"notify_needs_you\": true, \"notify_starting\": false}"
         ));
-        assert!(!told("{\"notifications\": false}"));
+        assert!(!told(
+            "{\"notify_needs_you\": true, \"notifications\": false}"
+        ));
         // No switch of its own: a setting by that name decides nothing.
-        assert!(told("{\"notify_unknown_label\": false}"));
+        assert!(told(
+            "{\"notify_needs_you\": true, \"notify_unknown_label\": false}"
+        ));
+        assert!(!told(
+            "{\"notify_needs_you\": false, \"notify_unknown_label\": true}"
+        ));
         // Every other notice is told under its own name, as before.
         for event in ["resumed", "needs_you", "near_limit", "python_returned"] {
             assert_eq!(governing(event), event);

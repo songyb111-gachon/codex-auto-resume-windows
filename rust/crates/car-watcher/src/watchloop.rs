@@ -1222,6 +1222,9 @@ mod nu5_tests {
 
     #[test]
     fn nu5_nothing_counted_is_no_label() {
-        assert_eq!(labelled(&Value::Null, &Value::from("26.1.2"), true), Value::Null);
+        assert_eq!(
+            labelled(&Value::Null, &Value::from("26.1.2"), true),
+            Value::Null
+        );
     }
 }
