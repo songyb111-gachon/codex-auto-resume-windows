@@ -170,7 +170,11 @@ fn an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registrat
         assert_eq!(after, before, "{label}: a registration went");
     }
     // A watcher really holding its mutex (no knob), on a thread of its own as a watcher process would: the same.
-    let state = text(&home.join("config"));
+    // Its state folder as a watcher spells it: the home resolved (`Path.resolve()` in v0.6.26, the long spelling the
+    // command line also names its mutex from), never TEMP's 8.3 one such as a runner's RUNNER~1.
+    let long = std::fs::canonicalize(&home).unwrap();
+    let long = long.to_string_lossy();
+    let state = text(&Path::new(long.strip_prefix(r"\\?\").unwrap_or(&long)).join("config"));
     let (entered, release) = (
         std::sync::mpsc::channel::<()>(),
         std::sync::mpsc::channel::<()>(),
