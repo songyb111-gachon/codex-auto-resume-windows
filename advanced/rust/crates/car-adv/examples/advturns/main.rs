@@ -572,6 +572,24 @@ fn main() {
                 }
                 .map(|()| Value::Null)
             }
+            // Seat nt-a (keep_going's and subagent_parent's narrowed routes): `localproof.json` as the home holds it
+            // (null: no file, or not JSON), and a file or a folder planted where it goes - both sides alike.
+            "localproof" => Ok(
+                std::fs::read_to_string(advanced_dir.join("localproof.json"))
+                    .ok()
+                    .and_then(|written| car_machine::json::from_str(&written).ok())
+                    .unwrap_or(Value::Null),
+            ),
+            "localproof_plant" => {
+                let target = advanced_dir.join("localproof.json");
+                let _ = std::fs::create_dir_all(&advanced_dir);
+                match arg(0).as_text() {
+                    Some("dir") => std::fs::create_dir(&target).map_err(|_| "OSError".to_owned()),
+                    _ => std::fs::write(&target, arg(1).as_text().unwrap_or_default())
+                        .map_err(|_| "OSError".to_owned()),
+                }
+                .map(|()| Value::Null)
+            }
             "choose" => {
                 let generation = runtime
                     .state

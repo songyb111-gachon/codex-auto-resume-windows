@@ -11,6 +11,7 @@
 //! | [`steer_world`] | `ipc.steer_turn`, `latest_status`, `latest_started`, `holders`, `held_by_app`, `inuse.home` |
 //! | [`capability_open`] | `Session(inuse.backend(paths), capability=CAPABILITY)` (codex_chat, marker_free_continuation, prompt_queue, goal_continuation) |
 //! | [`turn_running`] | `promptqueue.turn_in_progress(paths, thread)` |
+//! | [`narrowing`] | (no reference; v0.6.27 beta.2, seat nt-a) keep_going's and subagent_parent's narrowed routes: the view's engine, `compatdata.table_for`, [`local_proof`] |
 //!
 //! Every hand here reaches this PC; none is exercised by a test (the diffs hand each code its scripted world). The
 //! tests prove only what each world makes of an answer it cannot get ([`tests`]: no home, no engine).
@@ -244,6 +245,31 @@ pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
             catalogs.text(name, locale, fields).ok().flatten()
         },
     )
+}
+
+/// The installation's local evidence (`config/advanced/localproof.json`, seat nu2's `engine::localproof`), ONE per
+/// process and advanced folder (v0.6.27 beta.2, seat nt-a): a `LocalProof` reads its file once and writes it whole, so
+/// two of them over one file would each overwrite what the other kept. Every capability that keeps local evidence takes
+/// it from here.
+pub fn local_proof(paths: &Paths) -> Arc<crate::engine::localproof::LocalProof> {
+    // REVIEW-nt NTR-1: the one static is the engine's (`narrowed::shared`, keyed by the advanced folder as this was), so
+    // reset_credit and parallel_dispatch hold the very same store as keep_going and subagent_parent.
+    crate::engine::narrowed::shared(paths)
+}
+
+/// keep_going's and subagent_parent's narrowed routes (v0.6.27 beta.2, seat nt-a; NARROW-TRY-DESIGN 2.4, 2.5): the Codex
+/// the view names, this build's table with the advanced data in force laid over it (as `_m2b()` reads them; either
+/// failing: nothing is widened), and the installation's [`local_proof`].
+pub fn narrowing(
+    paths: &Paths,
+    edges: Arc<dyn Edges + Send + Sync>,
+) -> crate::engine::narrowlook::Narrowing {
+    let viewing = Arc::clone(&edges);
+    crate::engine::narrowlook::Narrowing {
+        proof: local_proof(paths),
+        engine: Arc::new(move || viewing.default_view().ok().as_ref().and_then(engine_of)),
+        table: Arc::new(move |engine: Option<&str>| edges.table_for(engine).ok()),
+    }
 }
 
 /// empty_response's, keep_going's and subagent_parent's world.

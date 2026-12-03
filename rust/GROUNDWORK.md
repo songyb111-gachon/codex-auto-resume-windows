@@ -16339,6 +16339,7 @@ warnings`, `test --locked --no-fail-fast`, `deny --locked check`: rc=0; check_gr
 profile path). `run.py --reference v0.6.26 --reference-python bundled -k CovCasesEngineDiff`: Ran 7, OK.
 
 
+
 ## Seat nu2: the per-engine local evidence store (branch `car-v0627-nu2`, from `car-v0627-gf2` `d3ac16ffb`, 2026-12-02)
 
 A BETA seat (beta.2; NO-UPKEEP-PLAN NU2 and NARROW-TRY-DESIGN section 3's `engine/localproof.rs`), on the owner's answers
@@ -16839,3 +16840,228 @@ additions (GF3's `goal_try`/`goal_tries`/`goal_tries_refused` and `tried` beside
   their start (they set their own); run with those two unset: 1 + 1 passed.
 * advanced/rust: fmt, clippy, test, deny rc=0. check_groundwork OK (17 + 3 crates). check_rebuild (CAR_REBUILD_DIR on
   D:, given as /d/...; a `D:\...` value makes tar read it as a host) rc=0, no profile path.
+## Seat nt-b: reset_credit, parallel_dispatch and account_switch on an unmeasured Codex (branch `car-v0627-nt-b`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
+
+A BETA.2 seat (NARROW-TRY-DESIGN 2.1 RC, 2.2 and 2.7 AS) on the owner's answers of 2026-12-02 (DECISIONS.md "The seven
+narrowed capabilities": Q-A evidence may open a route, Q-B a FAIL made on another Codex no longer narrows, Q-C reset
+credit learns from the person's own first spend, Q-E the Workers choice at once - no ramp). Step 0 merged seat nu2's
+store (`c5861d59c`, --no-ff `9db50524e`; the statement's `tried` and `local` fields and Edges' goal-try and
+`local_proofs` methods both kept). Re-diff: `python -X utf8 tests/rustdiff/rediff_ntb.py --reference v0.6.26`.
+
+### What is built
+
+* **`engine/narrowed.rs` (new)**: `Narrowing {engine, table, proof}` - the Codex in force (the view's engine), the table
+  in force (`Edges::table_for`: build + data, O1's kept FAILs) and the process's ONE `LocalProof` per home
+  (`narrowed::shared(paths)`, a static map: every capability of the product that records must take it from here, or two
+  writers would hold two copies of one file). `standing(m)` is nu2's C1 helper over them; `stand(route, now)` adds
+  `LocalProof::decide`. `Narrowing::product(paths, edges)` is the product's (product/world.rs maker: `reset_credit`,
+  `parallel_dispatch` through `make_with`); every other world has none and answers v0.6.26's narrow route.
+* **reset_credit (RC, `engine/credits.rs`)**: where `Scoped::passed(MR)` is false the code asks the narrowing. A due
+  rule that is not Ask me first spends on its own only where `stand(ResetCreditAutoSpend)` answers `verified_here`
+  (k=1: one verified spend in a row on that engine); its key is `begin`-ed in the store BEFORE `add_credit_spend`
+  (a refused `begin` = ask first). A person's Use now on an engine where MR is unsettled or failed elsewhere and the
+  engine is known is begun as evidence too (a refused `begin` only means no evidence). After the consume: `reset` ->
+  one `account/rateLimits/read` (detailed) right after `own_reset`, judged by `spend_seen`: count exactly one lower AND
+  ordinary usage allowed AND the rule's window under 100 % or a new reset time -> Verified; a reading that shows
+  otherwise -> Contradicted; no reading / no count / no window / allowed unread -> Unknown. `already_redeemed` ->
+  Unknown; `nothing_to_reset`, `no_credit`, method-not-found, a spend dropped unsent -> Void. An outcome left unknown
+  stays in flight: `spend_unknown` settles it Unknown when the spend ends unknown ten minutes on; a restart ends it
+  Unknown (nu2's orphan rule). Ask me first, the 2/day 7/week caps, the errand guard and the MR-only same-key retry are
+  untouched. A PASS here never reads or writes the file; a FAIL here never learns or opens.
+* **parallel_dispatch (PD, `engine/parallel.rs`)**: P12 answers the Workers choice where MQ passed (v0.6.26) OR the
+  narrowing's `ParallelWorkers` (SelfChecked) is wide: MQ unsettled or failed elsewhere. A FAIL here, an unreadable
+  table and no narrowing keep `min(Workers, 2)`. No records are written: under Q-E nothing decides on them, and P14's
+  record does not say which sends were pooled together (the design's open point 2.2: the plug cannot see a batch, so
+  a batch-level "clean" cannot be told; per-send receipts and K7 stay core's).
+* **account_switch (AS, `control/account.rs`, `arming.rs` `keeps_local_proof`)**: `offered` = armed and (MALR PASS here
+  or `unmeasured`): a world that keeps local evidence (`Edges::local_proofs()` answers - the product's only), a known
+  engine, MALR unsettled or failed elsewhere. The card adds `"unmeasured": true` only then; `measurement_failed` stays
+  the tag's (a FAIL anywhere). After Restart, where offered unmeasured and the restart answered `restarted`, the account
+  is read again: present but not the one the sign-in read (plan/kind/mask) ends `not_followed` (not restartable: the
+  switch button shows again, no second restart offered; counted `restarted`). The Dashboard writes no evidence (nu2:
+  the watcher is the file's one writer), so AS records nothing. C#: `AdvancedAccount.cs` shows `page.account.unmeasured`
+  above the button help and `page.account.restart.result.not_followed`; both keys in all 22 advanced locales.
+
+### Tests, diffs and mutations
+
+* Rust: `tests/narrowtry_credit.rs` (13: RF1, RF2 x3, unknown reading, RC, v0.6.26 without narrowing, Ask me first,
+  RF7, RF9, Q-B, RF10, RF8, RF4, RF5), `tests/narrowtry_parallel.rs` (4), `tests/narrowtry_account.rs` (6: offered
+  unsettled / unreadable / PASS elsewhere, Q-B, FAIL here / no engine / v0.6.26 hidden, PASS here no mark, off, AF1+AF4
+  with a scripted surfaces world), `engine::narrowed` units (3). All fail before (the seams do not exist without the
+  seat) and pass.
+* rustdiff `diffs_advnarrow_b.py` (family `advnarrow_b`): NarrowCreditDiff (advusage probe, `local` on the make op),
+  NarrowParallelDiff (advturns world, `local` seam, through GoalTryCase), NarrowAccountDiff (advserve with
+  CAR_ADVSERVE_LOCAL_PROOFS beside the tag). A collecting run (CAR_NTB_COLLECT) read both answers once; intended.json
+  holds four entries under DECISIONS.md "The seven narrowed capabilities": NTB-rc-use-now-learns (1 case: the one added
+  reading in the log), NTB-rc-due-rule-spends (8: log, rules, spends, state of "proven" and "proven, failed elsewhere"),
+  NTB-pd-workers-at-once (4) and NTB-as-button-offered (9: card, switch, restart of unsettled / failed elsewhere /
+  passed elsewhere). EQUAL on both sides: not proven, Ask me first, proven on another engine, FAIL here, PASS here, no
+  engine (credit); FAIL here, PASS here, watched only, one due (parallel); FAIL here, PASS here, no engine, off (card).
+  The family also holds the file Rust leaves (counts per route) and that it holds no account, credit id or key.
+  `rediff_ntb.py --reference v0.6.26 --no-build` (bundled 3.14.10; families advnarrow_b, diffs_advusage,
+  advturns_small, diffs_advsurface, diffs_advfixb, the rails): Ran 39 tests, OK; tests 32 EQUAL, 7 INTENDED, 0 DIFFER;
+  cases 247 EQUAL, 45 INTENDED, 0 DIFFER, 0 STALE; the four Rust targets pass.
+* Mutations (scratchpad `car-v0627-nt-b-mutate.py`, each alone, reverted), 12 of 12 caught: R1 the count
+  not checked, R2 ordinary usage not read, R3 the window always moved, R4 learning on a FAIL here, R5 an unknown spend
+  never settled (survived the first RF4, which read through a new process; the test now reads the watcher's own
+  `LocalProof`, 49f39555a), R6 an automatic spend on any wide answer, P1 Workers on a FAIL here, P2 never at once, A1
+  the button on a FAIL here, A2 the button with no engine, A3 the restart not read back, A4 every world keeping
+  evidence.
+
+### For the beta.2 changelog
+
+On a version of Codex the advanced compatibility data has not measured, Use a reset credit at the limit you pick now
+spends on its own once your own Use a reset credit now on that version was seen to reset the window and take exactly
+one credit (Ask me first and the two-a-day, seven-a-week limits still apply), Several conversations at once uses the
+number you chose straight away, and the Codex account card offers Sign out and sign in with another account... with a
+note that it is not measured there and, after Restart, says so if Codex did not take up the new account.
+
+### For later seats
+
+* **Statement words not changed**: `statement.reset_credit.does` ("Until measurement MR has passed on this Codex it
+  never spends on its own"), `statement.parallel_dispatch.does` ("never more than 2") and `statement.account_switch.does`
+  ("the card says how to switch in Codex instead of offering the button") still state v0.6.26's narrowing. Editing them
+  changes every world's statement (and the reference diffs); the surfaces seat (nu2's `local` block words, NT0/NT4) should
+  show the design's sentences (NARROW-TRY-DESIGN 2.1/2.2/2.7 "Statement") in the product's world beside the tag's text,
+  as GF3's `page.tried.*`. The `local` block appears for reset_credit only (the one route here that writes records).
+* **One writer**: take the evidence from `narrowed::shared(paths)` (keep_going's KG, subagent's SP, the surfaces' UA) -
+  a second `LocalProof::real` in the watcher would overwrite this one's records.
+* **Not built**: the design's second reading 30 s later when the window has not moved yet (a lagging window reads as a
+  contradiction: the safe side - the route stays or goes narrow; the next person's spend can verify again); journal
+  codes for proven/contradicted (would need BETA_CODES and timeline words in 22 languages); PD's batch records.
+* **Merge**: `product/world.rs` gains two maker arms; `arming.rs` gains `keeps_local_proof` (beside nu2's/GF3's
+  statement fields); `advserve/proxied.rs` gains `local_proofs` and `LOCAL_PROOFS` after GF3's `goal_tries`;
+  `advturns/world.rs` a `parallel_dispatch` arm, `narrowing()` and `has()`; `advusage/main.rs` `local_narrowing()`.
+  intended.json: four `NTB-*` entries (merge by id).
+
+### Review fixes (seat ntr, REVIEW-nt.md)
+
+Merged `car-v0627-ntr` at `bd3e05424` first (--no-ff `7c933084c`; it brings seat nt-a in, plus `tests/ntr_review.rs`
+and `tests/ntr_account.rs`). One commit each, the ntr test passing after it:
+* **NTR-1 (blocker), `fc2387f10`**: one evidence store per process. `narrowed::shared(paths)` is keyed by
+  `paths.advanced_dir` and nt-a's `product::worlds::local_proof(paths)` now answers that same instance (it delegates),
+  so keep_going's, subagent_parent's and reset_credit's records go to one `LocalProof` and one writer.
+* **NTR-2, `908040633`**: `Credits::proven_here` answers nothing while the store's `pending` holds a
+  `ResetCreditAutoSpend` attempt: no second automatic spend while one begun as evidence has no known outcome.
+* **NTR-4, `1f0389674`**: after Restart the account read is judged only when `present` is true; a failed or empty read
+  is unknown and keeps `restarted` (never `not_followed`).
+* **NTR-3 (blocker) + NTR-5, `66abe9cee`**: `statement.reset_credit.does`, `statement.parallel_dispatch.does` and
+  `statement.account_switch.does` say in all 22 advanced locales what the code does on an unmeasured Codex (the
+  design's sentences; the earlier revisions kept, Q-D); bases marked with `build/l10n.py --advanced mark`, and
+  `--advanced check` answers every catalog complete and current. The bullet "Statement words not changed" above is
+  superseded by this.
+* Tests after the fixes: ntr_review 6/6, ntr_account 7/7, narrowtry_credit 13, narrowtry_parallel 4, narrowtry_account
+  6, nt-a's narrowtry_a 16, localproof_statement 4; Python test_l10n 47 OK, the advanced lane above 180 OK +
+  test_advanced_statement_programs/_stopped_route 8 OK.
+* Re-diffs (bundled 3.14.10, against v0.6.26): `rediff_ntb.py` (with --build) Ran 39, OK; tests 32 EQUAL, 7 INTENDED,
+  0 DIFFER; cases 247 EQUAL, 45 INTENDED, 0 DIFFER, 0 STALE; narrowed/credit/parallel/account pass. `rediff_nta.py
+  --no-build` Ran 8, OK; tests 5 EQUAL, 3 INTENDED, 0 DIFFER; cases 278 EQUAL, 53 INTENDED, 0 DIFFER, 0 STALE;
+  narrowlook and narrowtry_a pass. No intended entry was widened.
+* **Docs still say the old narrowing** (car-docs / the main session's, not this seat's): docs/EDITIONS.md line 909
+  (reset credit "until measurement MR has passed ... never spends on its own") and line 1015 (parallel "until MQ
+  passes ... never more than 2"), and docs/CHANGELOG.md near line 4549; the Korean twins with them.
+* Gates after the fixes (behind wait_quiet): advanced/rust fmt --check, clippy --locked --all-targets -D warnings and deny rc=0; test --locked --no-fail-fast
+  rc=101 for five timing tests outside the seat's files (car-adv `courier::channels::smtp::tests::a_quit_that_never_
+  ends_is_cut_at_the_time_in_all`, car-adv-bin `hook_launcher::tests` x4) under the PC's load; rerun alone through
+  wait_quiet: smtp 4 passed, hook 11 passed, 0 failed (no file of either changed since bd3e05424). rust fmt, clippy,
+  test, deny rc=0. check_groundwork rc=0, check_rebuild rc=0 (every program the same, no profile path).
+
+### Gates
+
+Every run with CODEX_AUTO_RESUME_CODEX_EXE at a missing path and CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/
+NETWORK=1; CAR_NO_REAL_REGISTRY/TOAST/IPC left to the shim (the seat's first two cargo runs had the six under mistyped
+names, CAR_NO_POWER etc., with only CAR_NO_REAL_ENGINE right: those tests drive scripted worlds that reach none of
+them; every later run, the diffs and the gates, used the right names).
+* advanced/rust: fmt --check rc=0 (after 2e2bcbe88), clippy --locked --all-targets -D warnings rc=0, deny rc=0, test
+  --locked --no-fail-fast rc=101 for ONE test outside the seat's files - car-adv-bin's
+  `hook_launcher::tests::an_input_that_never_ends_does_not_hold_the_launcher` (a timing test, under the PC's load);
+  rerun alone: 11 passed, 0 failed. The seat's targets after fmt: 13 + 4 + 6 passed.
+* rust: fmt, clippy, test, deny rc=0 (nothing of it changed but this file).
+* check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path); privacy_scan clean on every file
+  added or changed.
+* Python, advanced lane on the tag's code (the C# and locales the edits touch): test_advanced_word_keys,
+  _words_late, _second_round_words, _failed_measurement_words, _package, _account, _account_card_findings,
+  _window_findings, _usage_word_split, _rows, _account_switch, _account_restart, _account_narrowing - OK. The Advanced
+  page's GUI modules (test_advanced_page_account*, which show the window) were NOT run here: the main session's GUI set
+  under gui_lock judges `AdvancedAccount.cs`'s two lines.
+
+## Seat nt-a: keep_going's and subagent_parent's narrowed routes on an unsettled Codex (branch `car-v0627-nt-a`, from `car-v0627-beta1` `4f29b1703`, 2026-12-02)
+
+A BETA seat (beta.2; NARROW-TRY-DESIGN 2.4 SP and 2.5 KG, seat row NT1), on the owner's answers of 2026-12-02 (DECISIONS.md
+"The seven narrowed capabilities": Q-A evidence may open a wider route, never close one; Q-B a FAIL made on another Codex
+no longer narrows where the capability checks itself; Q-D revisions kept). Step 0 merged seat nu2 (`c5861d59c`,
+`--no-ff`; arming.rs, seam.rs and this file kept both sides beside GF3's). Re-diff:
+`python -X utf8 tests/rustdiff/rediff_nta.py --reference v0.6.26`.
+
+### What is built
+
+* **`engine/narrowlook.rs` (new)**: the seam both codes read OUTSIDE their own `Scoped` (GFR-N1): `Narrowing {proof:
+  Arc<LocalProof>, engine, table}` and `unsettled(route, now) -> Option<Unsettled>` - None for a PASS or a FAIL on the
+  engine in force (v0.6.26's answer stands, the store never read) and for a table that cannot be read; `keep(...)`
+  records a look's outcomes after it lets its state go (nothing where the engine cannot be told).
+* **keep_going (KG)**: `make_narrowed` / `KeepGoing::narrowed` (the product's); `make` / `make_with` are v0.6.26's. The
+  caller's own `Scoped::passed(MK)` is asked first (a PASS is the tag's whatever the store says). On an unsettled Codex:
+  a plan whose every step status is a known word (`turns::STEP_STATUSES`, at least one step) -> the person's count and a
+  VERIFIED reading of `keep_going.full_count`; a plan with an unknown status -> three and a CONTRADICTED reading (the
+  streak back to nought); no plan -> the person's count only where `decide` says the engine's record holds K=3 verified
+  in a row (nu2's Evidence gate), else three; an empty plan list keeps nothing. Readings are taken only where the tag
+  reads the plan, so at most one per conversation turn.
+* **subagent_parent (SP)**: `make_narrowed` / `SubagentParent::narrowed`. P8's tick: MS PASS -> v0.6.26's look; no
+  Narrowing -> v0.6.26's DEFER; otherwise, once a look is due (the view and table read at most once a minute),
+  `unsettled(SubagentFollowUp)` (self-checked: always wide) gives the checked look. The checked look reads the children
+  itself (Err - a missing table or column - fails the check; so does a child status outside `values::KNOWN_STATUSES`),
+  remembers each stopped child's key with its first sighting (memory only; a look replaces the whole map, so a child not
+  seen on a look starts again; > SEEN_LIMIT clears it) and sends a child's line only when first seen >= SECOND_LOOK (30 s,
+  empty_response's) ago. One follow-up per parent turn as before. A failed check in a look -> one CONTRADICTED; a
+  follow-up added -> VERIFIED (records shown, never deciding). P4 (5a) untouched.
+* **product**: `product::worlds::local_proof(paths)` - ONE `LocalProof` per process and advanced folder (a static map):
+  two stores over one file would overwrite each other. Every NT seat that keeps evidence must take it from here.
+  `worlds::narrowing(paths, edges)` (the view's engine, `edges.table_for`) and `world.rs`'s maker hands it to both.
+* **words**: keep_going's and subagent_parent's `does` (the MK / MS sentence replaced) and `risks` (what a misread costs,
+  evidence on this computer only, never a measurement) in all 22 advanced catalogs, edited in place with every key's
+  order kept, the bases marked (`l10n.py --advanced check` clean). No new journal code, no registry change, no C# change.
+* **advturns example**: a `local` seam (`World::narrowing_in`: the scenario's measured table, `local.engine`, `local.table:
+  false`, the home's own `localproof.json`, one store per process) and the `localproof` / `localproof_plant` steps, on
+  both sides (`advturnsworld.py`). Without `local` the world is v0.6.26's plain one.
+
+### Tests, diffs and mutations
+
+* `cargo test -p car-adv --lib narrowlook`: 4; `--test narrowtry_a`: 16 over car-adv's real runtime (arming, the
+  continuations table, P8's tick and errand, P2) - KF1-KF7, SF1, SF2, SF4 (raise and unknown status), SF5, MK/MS PASS
+  here / FAIL here / FAIL elsewhere, no engine, no table, and every language's words.
+* `diffs_advturns_narrowtry_a` (KeepGoing 13 scenarios, Subagent 9, Restart 1 in three processes): every step, the calls,
+  the journal and every other table through `intended.held`; 12 scenarios differ only as 8 entries `NTA-*` of
+  intended.json (53 cases, source the DECISIONS heading), the other 10 EQUAL. `CAR_NTA_COLLECT=<file>` gathers the
+  differences instead of judging; `entries()` turns them into entries (scratchpad `car-v0627-nt-a-entries.py`).
+* Mutations (scratchpad `car-v0627-nt-a-mutate.py`, each alone, both Rust targets): M1 an unknown status read as known,
+  M2 no plan always full, M3 no Q-B, M4 a FAIL here widened, M5 5b on one look, M6 an unknown child status read as known,
+  M7 a failed reading not kept, M8 first sightings kept across a gap, M9 a contradicted plan reading not kept - 9 of 9
+  caught.
+
+### For the beta.2 changelog
+
+"Advanced: on a version of Codex where MK or MS has not been measured, Keep a conversation going keeps the count you chose
+when the conversation's plan reads with every step understood (or, with no plan, once three plans in a row read that
+way on that version), and Tell a parent which of its subagents stopped sends its follow-up once the same stopped subagent
+has been seen twice half a minute apart; a measurement that failed on an older Codex no longer holds either back."
+
+### For later seats / the integration
+
+* `local_proof(paths)` is the one store: NT2-NT4 and NU seats must not build their own `LocalProof::real` (merge by
+  name if another seat added the same function).
+* Surfaces: the statement's `local` block now has records of `keep_going.full_count` and `subagent_parent.follow_up`
+  (nu2's field); its words, a Diagnostics row and the page line are NT0/NT4's.
+* The proxy (`advproxy`) and every reference diff make both codes through `make_with` (no Narrowing), so nothing of theirs
+  changes; a run of the Python tests on the shim through the PRODUCT's maker on an unmeasured engine would see the
+  intended answers and need ledger lines (none was needed here).
+* Not done: journal codes for the readings (`reading_failed`, ...) - the evidence lives in `localproof.json` only.
+
+### Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK=1, CAR_NO_POWER_ACTION=1)
+
+* `rediff_nta.py`'s families on bundled 3.14.10 (`-k narrowtry_a -k AdvTurnsContDiff -k ntended`): 8 tests OK in 653 s;
+  tests 5 EQUAL, 3 INTENDED, 0 DIFFER; cases 278 EQUAL, 53 INTENDED, 0 DIFFER, 0 STALE.
+* advanced/rust: fmt --check, clippy --locked --all-targets -D warnings, deny rc=0; test --locked --no-fail-fast rc=101 for
+  one car-adv-bin timing test only (`hook_launcher::an_input_that_never_ends_does_not_hold_the_launcher`, a 5 s bound,
+  under the PC's load; it passes alone in 0.16 s; nothing of car-adv-bin was touched). rust: fmt, clippy, test, deny rc=0.
+* check_groundwork rc=0; check_rebuild rc=0 (every program the same, no profile path). privacy_scan clean on every file
+  added or changed.

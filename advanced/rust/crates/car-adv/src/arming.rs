@@ -791,6 +791,13 @@ impl<'a> Arming<'a> {
 
     /// `measured(view)`: what the measurements found - this build's table with the advanced compatibility data in force laid
     /// over it for the Codex the view names. A table that cannot be read is no measurement at all.
+    /// v0.6.27 beta.2 (seat nt-b): whether this world keeps local evidence (`Edges::local_proofs` answers) - the switch
+    /// of the narrowed routes a surface decides (account_switch's button). v0.6.26's world, and every reference diff's
+    /// stand-in, never does, so nothing else is read there.
+    pub fn keeps_local_proof(&self) -> bool {
+        self.edges.local_proofs().is_some()
+    }
+
     pub fn measured(&self, view: Option<&Value>) -> Table {
         let found = match &self.measured_fn {
             None => {

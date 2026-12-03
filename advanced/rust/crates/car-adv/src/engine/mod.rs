@@ -27,6 +27,8 @@ pub mod hookclaims;
 pub mod keepgoing;
 pub mod localproof;
 pub mod markerfree;
+pub mod narrowed;
+pub mod narrowlook;
 pub mod oncemore;
 pub mod opentarget;
 pub mod parallel;
