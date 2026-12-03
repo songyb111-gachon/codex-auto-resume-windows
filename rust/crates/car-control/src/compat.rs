@@ -20,7 +20,7 @@ fn raised(error: Raised) -> Failure {
 
 impl Control {
     /// `_compatibility(control, payload)`: the watcher's report, validated - or, with `live`, a fresh check made
-    /// here and returned, never written.
+    /// here and returned, never written. Either view carries `local` after `reported` (NU13, [`crate::worked`]).
     pub fn compatibility(&self, payload: &Map) -> Res<Value> {
         let settings = self.get_settings()?;
         if boolean(payload, "live")? {
@@ -31,9 +31,10 @@ impl Control {
             return self
                 .host
                 .compat_live_view(&self.state_dir(), &self.host.codex_home(), &explicit)
+                .map(|view| self.with_local(view))
                 .map_err(raised);
         }
-        Ok(self.host.compat_view(&self.state_dir(), &settings))
+        Ok(self.with_local(self.host.compat_view(&self.state_dir(), &settings)))
     }
 
     /// `_compat_import(control, payload)`: one registry document validated and, only if it passes, made the cache;
@@ -85,7 +86,7 @@ impl Control {
         live.insert(Str::from("live"), Value::Bool(true));
         let view = match self.compatibility(&live) {
             Ok(view) => view,
-            Err(_) => self.host.compat_view(&self.state_dir(), &Map::new()),
+            Err(_) => self.with_local(self.host.compat_view(&self.state_dir(), &Map::new())),
         };
         let mut map = match outcome {
             Value::Object(map) => map,

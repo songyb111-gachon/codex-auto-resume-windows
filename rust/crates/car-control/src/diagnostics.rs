@@ -466,7 +466,7 @@ impl Control {
                     "codex_exe",
                     values.get("codex_exe").cloned().unwrap_or(Value::Null),
                 );
-                self.host.compat_view(&self.state_dir(), &explicit)
+                self.with_local(self.host.compat_view(&self.state_dir(), &explicit))
             }
             Err(failure) => {
                 let mut out = Map::new();
