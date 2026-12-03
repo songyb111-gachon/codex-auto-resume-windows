@@ -34,6 +34,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -716,31 +717,38 @@ def _outcomes(report) -> dict:
     return dict(outcomes) if isinstance(outcomes, dict) else {}
 
 
-def run(files, debug: bool, pages: bool = False) -> int:
+def run(files, debug: bool, pages: bool = False, seconds: dict | None = None) -> int:
     """Each file on both lanes. A page file (page_file: a window module) runs only where `pages` says so - the files a
-    person names on the command line, one at a time under the GUI lock (rediff_page.py) - and is left out otherwise."""
+    person names on the command line, one at a time under the GUI lock (rediff_page.py) - and is left out otherwise.
+    `seconds`, a dict, is filled with what each file took on both lanes together, keyed advanced/tests/<file> (seat ciopt:
+    what rust.yml deals its proxy parts by, tests/rustdiff/rust_deal.py); every line is flushed as it is printed, so a
+    run's log carries each file's time."""
     worst, green = 0, 0
-    print("both lanes on %s" % refpython.describe())
+    print("both lanes on %s" % refpython.describe(), flush=True)
     left = [name for name in files if not pages and page_file(name)]
     if left:
-        print("left out, window modules (tests/rustdiff/rediff_page.py runs them under the GUI lock): %d" % len(left))
+        print("left out, window modules (tests/rustdiff/rediff_page.py runs them under the GUI lock): %d" % len(left),
+              flush=True)
     files = [name for name in files if name not in left]
     for name in files:
+        started = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="car-advproxy-") as scratch:
             scratch = Path(scratch)
             python, _ = _lane([name], False, scratch, debug)
             rust, calls = _lane([name], True, scratch, debug)
-            want, got = _outcomes(python), _outcomes(rust)
-            differ = sorted(key for key in set(want) | set(got) if want.get(key) != got.get(key))
-            bad = sorted(key for key, outcome in got.items() if outcome not in ("pass", "skip", "expected-failure"))
-            ok = bool(got) and not differ and not bad and (sum(calls.values()) > 0 or name in NO_CODE)
-            worst = worst or (0 if ok else 1)
-            green += ok
-            print("%-52s %s  tests %d  calls %s%s" % (name, "GREEN" if ok else "NOT GREEN", len(got),
-                                                     json.dumps(calls, sort_keys=True),
-                                                     "" if not differ else "  differ: " + ", ".join(differ[:6])) +
-                  ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])))
-    print("GREEN %d of %d files run" % (green, len(files)))
+        if seconds is not None:
+            seconds["advanced/tests/" + name] = round(time.perf_counter() - started, 1)
+        want, got = _outcomes(python), _outcomes(rust)
+        differ = sorted(key for key in set(want) | set(got) if want.get(key) != got.get(key))
+        bad = sorted(key for key, outcome in got.items() if outcome not in ("pass", "skip", "expected-failure"))
+        ok = bool(got) and not differ and not bad and (sum(calls.values()) > 0 or name in NO_CODE)
+        worst = worst or (0 if ok else 1)
+        green += ok
+        print("%-52s %s  tests %d  calls %s%s" % (name, "GREEN" if ok else "NOT GREEN", len(got),
+                                                 json.dumps(calls, sort_keys=True),
+                                                 "" if not differ else "  differ: " + ", ".join(differ[:6])) +
+              ("" if differ or not bad else "  bad: " + ", ".join(bad[:6])), flush=True)
+    print("GREEN %d of %d files run" % (green, len(files)), flush=True)
     return worst
 
 
