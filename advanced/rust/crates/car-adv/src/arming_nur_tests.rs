@@ -99,7 +99,15 @@ fn a_warning_confirmed_for_the_old_codex_does_not_keep_it_on_when_the_new_one_tr
         .into_iter()
         .collect();
     let compatible = view("COMPATIBLE", "local_checks_passed", &definition);
-    let cases: Vec<(&str, Value, Table, Results, Vec<ArmingWarning>, OffReason)> = vec![
+    type Case<'a> = (
+        &'a str,
+        Value,
+        Table,
+        Results,
+        Vec<ArmingWarning>,
+        OffReason,
+    );
+    let cases: Vec<Case> = vec![
         (
             "the automatic check of the new version found a call gone",
             compatible.clone(),
