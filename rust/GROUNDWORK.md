@@ -15051,7 +15051,8 @@ of it (nu-a already leaves them out of the error-tag count; they are never a pas
   untouched; (2) DashboardData.cs's CodexNote adds the line from `check.unknown_label.text` before the layout line (the C# change
   needed by the new field; WindowAudit.cs's `WithCodexChanged` audits a long line); (3) one notice per engine: kind
   `unknown_label`, status `attention`, title `nav.diagnostics`, body the same sentence, a button to Diagnostics, under the
-  needs-you switch (`notices::governing`; `NOTICE_STATUS`/`GOVERNED_BY` are reference-equal generated tables, so the beta
+  needs-you switch (OFF until a person turns the needs-you notices on, so the notice is opt-in like them and
+  Diagnostics' line is the always-on surface; `notices::governing`; `NOTICE_STATUS`/`GOVERNED_BY` are reference-equal generated tables, so the beta
   additions sit beside them: `BETA_STATUS`, `governing`).
 * **The words** (car-words `beta.rs`, EN + 21 translations in every language the line is shown in, so catalogs stay byte-equal
   to the tag): "Codex marks some of your conversations in a way this version does not know: {kind} {word} ({n} in the last day).
@@ -15076,7 +15077,8 @@ of it (nu-a already leaves them out of the error-tag count; they are never a pas
 * Mutations (each alone, reverted by `git checkout`; scratchpad `car-v0627-nu-a2-mutate.py`, `-mutate-diff.py`), 14 of 14 caught:
   M1 chatgpt_handoff unknown, M2 a count per row, M3 any reason counts, M4 the oldest label wins, M5 a count of a million passes,
   M6 the note keeps a null key, M7 the notice at every look, M8 the day an hour, M9 the pointer lost, M10 the notice has its own
-  switch, M11 the status text ignores the pointer, M12 the notice body is the title (Rust tests); D1 the notice at every look and
+  switch (its first catch was vacuous: the unit test failed unmutated, its default being wrong; fixed in 3fd053199, M10 rerun: the
+  unmutated crate passes 20 of 20, the mutant fails), M11 the status text ignores the pointer, M12 the notice body is the title (Rust tests); D1 the notice at every look and
   D2 a word every list knew no longer known (the family run: DIFFER on the named case and STALE on the entry; harness rebuilt
   clean afterwards).
 * Re-diff: `python -X utf8 tests/rustdiff/rediff_nua2.py --reference v0.6.26 [--no-build]` (followed files, then `-k diffs_watcher
@@ -15091,8 +15093,13 @@ of it (nu-a already leaves them out of the error-tag count; they are never a pas
 * The standard edition and untouched capabilities: EQUAL across `diffs_watcher`, `diffs_bridge`, `diffs_surface_notif`,
   `diffs_classify`, `diffs_codex`, `diffs_leaves_words` (the bridge `strings` reply and the goldens are unchanged on purpose).
 * C#: DashboardData.cs and WindowAudit.cs changed (a new field needs them); GUI guard modules through gui_lock.sh, one at a time:
-  GUIRESULT.
-* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): GATESRESULT.
+  `test_consumer_fields` (needed one KNOWN_DRIFT line for the new read, bc8971936; passes), `test_gui_v0617_diagnostics` and
+  `test_gui_layout` (whose `WithCodexChanged` audits the long line) pass, rc 0 each.
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): rust: fmt, clippy (--all-targets -D warnings), `cargo deny`, test rc=0 (after 3fd053199: the first full run caught the notices
+  test's wrong default and an unformatted test, both fixed); advanced/rust: fmt, clippy, deny rc=0, test rc=0 with `--no-fail-fast` (the
+  first full run's only failure was `courier::channels::smtp::tests::a_quit_that_never_ends_is_cut_at_the_time_in_all`, a timing
+  test already named by nu-a; rerun alone 4 of 4 pass); check_groundwork OK; check_rebuild rc=0 (every exe `same`, no profile path
+  in any .exe, .dll or .pdb); no privacy hit in the added lines.
 
 ### For the beta.2 changelog
 
