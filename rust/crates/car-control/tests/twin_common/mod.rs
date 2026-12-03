@@ -23,6 +23,8 @@ pub struct Scratch {
     registry: Mutex<FakeRegistry>,
     /// Every start asked of this host (argv, folder, flags): recorded, never made.
     pub launched: Mutex<Vec<(Vec<String>, PathBuf, u32)>>,
+    /// The compatibility view this host answers (NU13's tests give it one; Null, as before, for every other twin).
+    pub view: Mutex<Value>,
 }
 
 /// What a recorded start answers: a program that ended at once.
@@ -84,7 +86,7 @@ impl Host for Scratch {
         Boot::default()
     }
     fn compat_view(&self, _state_dir: &Path, _settings: &Map) -> Value {
-        Value::Null
+        self.view.lock().unwrap().clone()
     }
     fn state_access(&self, _path: &Path) -> String {
         "owner_only".into()
@@ -187,6 +189,7 @@ pub fn made(name: &str) -> Made {
         codex: folder.join("codex").to_string_lossy().into_owned(),
         registry: Mutex::new(FakeRegistry::new()),
         launched: Mutex::new(Vec::new()),
+        view: Mutex::new(Value::Null),
     });
     let control = Control::new(paths, host.clone(), Arc::new(Guarded::null()));
     Made {
