@@ -21,6 +21,7 @@ pub mod policy;
 pub mod proxy;
 pub mod registry;
 pub mod store;
+pub mod storeledger;
 pub mod surface;
 pub mod watcher;
 pub mod watcherapp;

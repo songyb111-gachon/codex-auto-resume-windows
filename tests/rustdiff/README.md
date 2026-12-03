@@ -647,3 +647,18 @@ ten scenarios around a Codex update and the automatic check's three words. Every
 name; the differences are the entries `NU7-*` and `NU9-*` (DECISIONS.md "The no-upkeep plan's questions"), everything
 else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff:
 `python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
+
+## The package signer and the store's claim ledger (seat nu-c, v0.6.27 beta)
+
+* `diffs_codex_nu8.py` (NO-UPKEEP-PLAN NU8; DECISIONS.md "The no-upkeep plan's questions" Q8): `official_engine` over 31
+  worlds and the backend's E1 over three `car-fake-codex` copies outside the official folder, every world the case's own
+  (a scratch WindowsApps through the world's ProgramW6432, the world's `packages` and `signers`). Where the engine's
+  signer is not "OpenAI OpCo, LLC" but is exactly the signer of the app package's `app\ChatGPT.exe`, car-codex answers
+  `package_signer` (and E1 passes, so the version and the queue flags are asked): the intended entries
+  `NU8-package-signer` and `NU8-package-signer-engine-checks`. Everything else is held EQUAL, op by op, through `held`.
+* `diffs_store_ledger.py` (COVERAGE.md T2 #1 and #4): car-harness's `store.ledger` hands car-store's `reserve_record`,
+  `record_guard` and `errand_guard` a scripted ledger that runs statements on the claim's handle (every authorizer
+  action, ATTACH under every spelling of the state file, what the handle itself refuses); the reference runner does the
+  same with the tag's `Store`. The claim's answer, what the ledger was told, each statement's rows or exception class,
+  the errand guard's permission and its `held` asked, and both state files and the ledger's own file are held EQUAL.
+* The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
