@@ -619,6 +619,24 @@
       ],
       "sha256": "36baa63811989895698e4391f3131ba9fc33c203393db9197956fbf531de8105",
       "keeps": "every assertion is the tag's; the fixture documents expire in 2099 (and the from-the-future one is published in 2098) instead of 2027-06-01 and 2031, so no real clock moves them"
+    },
+    "tests/test_notice_card.py": {
+      "class": "A",
+      "decision": "additive",
+      "commits": [
+        "d721fa411"
+      ],
+      "sha256": "f8c06690ac1a3cf235ea547db40699ec4af698b5a474c76f0e476572c0ae4a99",
+      "keeps": "every tag check; before the notice card's recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
+    },
+    "tests/test_tray_cards.py": {
+      "class": "A",
+      "decision": "additive",
+      "commits": [
+        "d721fa411"
+      ],
+      "sha256": "2430d487bec36ddbfd0b904573012a1c1d4c8b95acffe11068c92c4270f19e7d",
+      "keeps": "every tag check; before the tray cards' surface recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
     }
   },
   "restored": {},
