@@ -14665,5 +14665,441 @@
    }
   },
   "summary": "A FAIL of MT made only on another version of Codex no longer marks After this turn as failed on the version in force: the card says unproven with this PC's results; a FAIL made on the version in force still says it may not work."
+ },
+ {
+  "id": "NU7-old-data-kept",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_nub",
+  "test": "OldDataDiff.test_an_expired_newer_download_is_kept_as_old",
+  "cases": {
+   "expired newer, nothing adopted: cd.table_for": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   },
+   "expired newer, nothing adopted: cd.read": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "sequence": 5,
+      "published_at": 1781360000.0,
+      "expires_at": 1789913600.0,
+      "engines": {
+       "codex-cli 0.165.0-alpha.9": {
+        "mimg": [
+         "fail",
+         1781352780.0
+        ],
+        "mopen": [
+         "pass",
+         1781352780.0
+        ]
+       }
+      }
+     }
+    }
+   },
+   "expired newer, nothing adopted: the files left": {
+    "reference": {},
+    "rust": {
+     "nub-0|config/compat-advanced.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20352c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d696d67223a207b2276657264696374223a20226661696c222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d696d672e6a736f6e227d2c20226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    }
+   },
+   "expired newer over an older expired one: cd.table_for": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   },
+   "expired newer over an older expired one: cd.read": {
+    "reference": {
+     "ok": {
+      "sequence": 4,
+      "published_at": 1781360000.0,
+      "expires_at": 1789913600.0,
+      "engines": {
+       "codex-cli 0.165.0-alpha.9": {
+        "mopen": [
+         "pass",
+         1781352780.0
+        ]
+       }
+      }
+     }
+    },
+    "rust": {
+     "ok": {
+      "sequence": 5,
+      "published_at": 1781360000.0,
+      "expires_at": 1789913600.0,
+      "engines": {
+       "codex-cli 0.165.0-alpha.9": {
+        "mimg": [
+         "fail",
+         1781352780.0
+        ],
+        "mopen": [
+         "pass",
+         1781352780.0
+        ]
+       }
+      }
+     }
+    }
+   },
+   "expired newer over an older expired one: the files left": {
+    "reference": {
+     "nub-1|config/compat-advanced.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20342c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    },
+    "rust": {
+     "nub-1|config/compat-advanced.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20352c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d696d67223a207b2276657264696374223a20226661696c222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d696d672e6a736f6e227d2c20226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    }
+   },
+   "expired newer beside an older fresh bundled one: cd.table_for": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   },
+   "expired newer beside an older fresh bundled one: cd.read": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "sequence": 5,
+      "published_at": 1781360000.0,
+      "expires_at": 1789913600.0,
+      "engines": {
+       "codex-cli 0.165.0-alpha.9": {
+        "mimg": [
+         "fail",
+         1781352780.0
+        ],
+        "mopen": [
+         "pass",
+         1781352780.0
+        ]
+       }
+      }
+     }
+    }
+   },
+   "expired newer beside an older fresh bundled one: the files left": {
+    "reference": {
+     "nub-2|bundled.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20332c20227075626c69736865645f6174223a2022323032362d30392d32315431333a31333a32305a222c2022657870697265735f6174223a2022323032362d31322d31305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30392d32315431313a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    },
+    "rust": {
+     "nub-2|bundled.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20332c20227075626c69736865645f6174223a2022323032362d30392d32315431333a31333a32305a222c2022657870697265735f6174223a2022323032362d31322d31305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30392d32315431313a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d",
+     "nub-2|config/compat-advanced.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20352c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d696d67223a207b2276657264696374223a20226661696c222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d696d672e6a736f6e227d2c20226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    }
+   },
+   "expired older than the bundled one: cd.table_for": {
+    "reference": {
+     "ok": []
+    },
+    "rust": {
+     "ok": [
+      [
+       "mimg",
+       "fail",
+       "codex-cli 0.165.0-alpha.9"
+      ]
+     ]
+    }
+   },
+   "expired older than the bundled one: cd.read": {
+    "reference": {
+     "ok": null
+    },
+    "rust": {
+     "ok": {
+      "sequence": 5,
+      "published_at": 1781360000.0,
+      "expires_at": 1789913600.0,
+      "engines": {
+       "codex-cli 0.165.0-alpha.9": {
+        "mimg": [
+         "fail",
+         1781352780.0
+        ],
+        "mopen": [
+         "pass",
+         1781352780.0
+        ]
+       }
+      }
+     }
+    }
+   },
+   "expired older than the bundled one: the files left": {
+    "reference": {
+     "nub-5|bundled.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20362c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    },
+    "rust": {
+     "nub-5|bundled.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20362c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d",
+     "nub-5|config/compat-advanced.json": "7b22666f726d6174223a2022636f6465782d6175746f2d726573756d652d636f6d7061742d616476616e6365642f31222c202273657175656e6365223a20352c20227075626c69736865645f6174223a2022323032362d30362d31335431343a31333a32305a222c2022657870697265735f6174223a2022323032362d30392d32305431343a31333a32305a222c20226d696e5f70726f64756374223a2022302e362e3230222c2022656e67696e6573223a205b7b2276657273696f6e223a2022636f6465782d636c6920302e3136352e302d616c7068612e39222c20226d6561737572656d656e7473223a207b226d696d67223a207b2276657264696374223a20226661696c222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d696d672e6a736f6e227d2c20226d6f70656e223a207b2276657264696374223a202270617373222c20227265636f726465645f6174223a2022323032362d30362d31335431323a31335a222c202265766964656e6365223a2022646f63732f65766964656e63652f616476616e6365642f636f6465782d636c692d302e3136352e302d616c7068612e392f6d6561737572656d656e742d6d6f70656e2e6a736f6e227d7d7d5d7d"
+    }
+   }
+  },
+  "summary": "An expired advanced compatibility download newer than what the product holds, beside no fresh adopted document, is kept as an old document: its fail verdicts narrow the Codex in force, its passes lapse; v0.6.26 removed it unread."
+ },
+ {
+  "id": "NU9-reacknowledge",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The no-upkeep plan's questions (owner, 2026-12-02 ~06:00, question tool; plans/v0627-rust/NO-UPKEEP-PLAN.md)"
+  },
+  "family": "diffs_nub",
+  "test": "ReacknowledgeDiff.test_a_new_version_checked_clean_keeps_it_on",
+  "cases": {
+   "goal_continuation clean pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "goal_continuation clean checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "queue_for_open clean pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "queue_for_open clean checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "reset_credit clean pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "reset_credit clean checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going clean pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "keep_going clean checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "keep_going a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "usage_analytics clean pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "usage_analytics clean checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   }
+  },
+  "summary": "An advanced capability on and not kept on, after a Codex update with nothing tripping, is held while the automatic check of the new version is to come and stays on with the engine_changed notice once it ran, instead of turning off as in v0.6.26."
  }
 ]

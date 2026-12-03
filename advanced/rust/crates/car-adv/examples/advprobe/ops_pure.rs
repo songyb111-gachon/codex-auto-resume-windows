@@ -119,6 +119,32 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                 &results_of(arg(args, 5)?)?,
             )))
         }
+        // v0.6.27 beta.2 (seat nu-b, NU9): `standing` where a capability on and not kept on meets a new Codex version as
+        // the automatic check says (arg 6: "off" - v0.6.26's -, "pending", "checked"). The reference's script answers the
+        // tag's `standing` for every word (diffs_nub).
+        "arming.pure.standing_beta" => {
+            let definition = defs::from_json(arg(args, 0)?)?;
+            let row = row_of(arg(args, 1)?)?;
+            let reack = match arg(args, 6)? {
+                Value::Str(word) if word.as_str() == Some("pending") => {
+                    arming::Reacknowledge::Pending
+                }
+                Value::Str(word) if word.as_str() == Some("checked") => {
+                    arming::Reacknowledge::Checked
+                }
+                Value::Str(word) if word.as_str() == Some("off") => arming::Reacknowledge::Off,
+                _ => return Err(bad()),
+            };
+            Ok(standing_json(arming::standing_beta(
+                &definition,
+                row.as_ref(),
+                &policy_of(arg(args, 2)?)?,
+                arg(args, 3)?,
+                &table_of(arg(args, 4)?)?,
+                &results_of(arg(args, 5)?)?,
+                reack,
+            )))
+        }
         "arming.pure.departs" => {
             let definition = defs::from_json(arg(args, 0)?)?;
             Ok(texts(&arming::departs(

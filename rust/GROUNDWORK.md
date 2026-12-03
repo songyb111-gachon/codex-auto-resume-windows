@@ -16657,3 +16657,112 @@ statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
 * Not done here: a Diagnostics row or export of the `prompt_queue.after_turn` / `usage_analytics.per_day` records (NT0
   /NT4's), the analytics card's own words for a runtime-decided lifetime route (the C# card shows
   `page.analytics.lifetime_only` as for a FAIL), and an MTOK `tokens_used` comparison in the check.
+## Seat nu-b: NO-UPKEEP NU7 (the advanced data's expiry is a label) and NU9 (on across a Codex update the check found clean) (branch `car-v0627-nu-b`, from `car-v0627-beta1` `4f29b1703` + `car-v0627-nu2` `c5861d59c`, 2026-12-02)
+
+A BETA.2 seat, on the owner's answers of 2026-12-02 (DECISIONS.md "The no-upkeep plan's questions" Q4 and Q7; "The
+product's goal"). Step 0 merged nu2 (`697200eaf`: GF3's `tried` field and Edges methods kept beside nu2's `local` field
+and `local_proofs`, both additive). Re-diff: `python -X utf8 tests/rustdiff/rediff_nub.py --reference v0.6.26`.
+
+### NU7 - the advanced compatibility data's expiry is a label (car-adv `compatdata.rs`)
+
+* `adopt_beta` / `in_force_beta` / `table_for_beta(.., keep_old)`: with `keep_old` a valid download whose sequence is
+  higher than both the adopted and the bundled documents' and that has EXPIRED (`expired()`: published no later than a
+  day ahead, now at or past `expires_at` - O1's own test) is adopted while the adopted document is not fresh; a fresh
+  adopted document is never replaced by an expired one, a future-dated, damaged, older or wrong-product download never
+  kept, and what is not adopted is removed as before. O1 (`lapsed` + `keep_fails`) then keeps its FAILs for the engine in
+  force and its PASSes lapse. `adopt` / `in_force` / `table_for` are the beta functions with `keep_old` false - v0.6.26's
+  answers; only the product's `SystemEdges::table_for` passes true (every reference world, advcodex without the world's
+  `"keep_old": true`, adopts as the tag).
+* `old_label(state_dir, now, product)` (reads only: `held_in_force`, the document in force adopting nothing, then
+  `lapsed`): `{"label": "old", "sequence", "published_at", "expires_at", "engines"}` or none. Diagnostics' `compat_data`
+  row through `Edges::compat_data_old` (default None; SystemEdges answers `old_label`) and `Arming::compat_data_view`,
+  inserted by `surfaces::diagnostics` after `goal_tries` only where an old document is kept - content-free numbers.
+* "Local evidence carries the engine in force": a lapsed PASS reads `localproof::Standing::Unsettled`, so nu2's
+  `decide` opens an evidence route on this PC's own records (K verified in a row) and a self-checked one at once; a kept
+  FAIL is `FailHere` and never overridden. Nothing new was needed for it: `compatdata_nu7_tests`' last test holds the
+  composition so a later change to either side shows.
+* No new words: the export row has none (as `goal_tries`); the statement's "measurement failed" for a fail only expired
+  data keeps is auditleft's `warning.measurement_failed.expired` (branch `car-v0627-auditleft`, not in this tree), which
+  covers an adopted old download the same way once merged.
+
+### NU9 - on across a Codex update the automatic check found clean (car-adv `arming.rs`)
+
+* `Reacknowledge {Off, Pending, Checked}` and `standing_beta(.., reack)`; `standing` is `standing_beta(.., Off)` -
+  v0.6.26's exactly (unit test over keep/version/engine/compat/policy). Only a capability ARMED, NOT kept on, whose
+  acknowledged version differs from a known one in force is touched, and only after every earlier rule (a changed
+  statement and every tripping warning - FAILED_HERE, LOCAL_CHECK_FAILED, INCOMPATIBLE, MEASUREMENT_FAILED,
+  AUTO_CHECK_FAILED - have already turned it off; the policy and force_shadow have read it down): Off -> off with
+  ENGINE_CHANGED (the tag); Pending -> read off, held `compat_unknown` (a HELD_WORD), nothing written; Checked -> on, with
+  the notice ENGINE_CHANGED that `read` writes through `note_kept` (state not off, reason ranked), exactly a kept-on
+  row's; the acknowledged version is NOT rewritten - turning it on again confirms the new one (`page.kept.engine_changed`).
+  The CompatUnknown hold after it is the tag's.
+* `reacknowledgement(record, engine, now)` (pure) reads `autocheck.json` as `read_record` gives it: none, not an
+  object, another revision or another version's record -> Pending (the check for this version is still to come: `tend`
+  writes its attempt before the tick's `states`, so the watcher's own read sees it); this version with results ->
+  Checked, with none (the schema graded nothing) -> Off; an attempt with no version written -> Pending while younger
+  than `autocheck::AT_MOST_EVERY`, else Off (a failed attempt may be an earlier version's - never held on an attempt
+  nobody is making). `Arming::read` asks `Edges::engine_checked` (default Off; SystemEdges reads the record read-only)
+  once per read, only where such a row exists.
+* Words: `page.confirm.version` (under the turn-on question) said a new version turns it off; all 22 catalogs now say
+  it stays on and the page tells you unless an automatic check of the new version finds a problem or cannot be made
+  (each language in its own words, key order kept, `build/l10n/advanced/*.basis.json` record the new English,
+  `l10n.py --advanced check` clean); AdvancedPage.cs's fallback is the new English. AdvancedKeepOn.cs `KeptText` shows
+  `page.kept.engine_changed` (already in all 22) for a row on and not kept on too.
+* Seam and odd behaviour kept (AUDIT-v0628 line): in a process other than the watcher's, a read in the window between a
+  failed attempt's AT_MOST_EVERY and the watcher's next attempt turns such a capability off as v0.6.26 would; a world
+  whose watcher never runs holds it (stored on, read off) until the check runs.
+
+### Tests, diffs, mutations, gates
+
+* Rust: `cargo test -p car-adv --lib compatdata` (7 nu7 + 3 o1), `--lib nu9` (5: the record's every reading; Off is the
+  tag's standing for every input here; checked clean on with the notice; every tripping warning off whatever the word;
+  kept on, the same version, a watched one and an unknown engine untouched), `--test nub_upkeep` (8: the real runtime
+  over a scratch home - v0.6.26's world turns it off, checked stays on and says so once and still trips, pending holds
+  then the check decides, kept on / same version untouched, Diagnostics only where old data is kept; the product's
+  SystemEdges reading autocheck.json and adopting an expired newer download; every language's words).
+* `rediff_nub.py --reference v0.6.26` (bundled 3.14.10; diffs_nub, the rails, CompatDataDiff, diffs_audit0,
+  ArmingPureDiff, diffs_advpolicy_arming, diffs_advsurface): Ran 22 tests, OK; rails 13 EQUAL, 9 INTENDED, 0 DIFFER;
+  cases 26,738 EQUAL, 74 INTENDED, 0 DIFFER, 0 STALE - INTENDED NU7-old-data-kept (12 cases) and NU9-reacknowledge (12
+  cases), every other case of the two families (166) equal.
+* Mutations (scratchpad `car-v0627-nu-b-mutate.py` / `-mutate2.py`, each alone, restored, tree clean), 12 of 13
+  caught: M1 adopt_beta ignores keep_old, M2 an expired download replaces a fresh adopted one, M4 the Diagnostics reader
+  adopts, M5 the product adopts as v0.6.26, M13 an expired download no newer than what is held is kept (NU7); M6 Pending
+  keeps it on, M7 Checked turns it off, M8 another version's record counts as checked, M9 an unfinished attempt pending
+  for ever, M10 read never asks the check, M11 a graded-nothing record counts as checked, M12 the page shows no notice for
+  one not kept on (NU9). Not caught: M3 (a future-dated download counted as expired) - an equivalent mutant: `validate`
+  already refuses `expires_at <= published_at`, so `now >= expires_at` implies `published_at < now`; the clause is O1's
+  `lapsed` test kept for symmetry.
+* Gates: advanced/rust fmt --check rc=0 (after d438d0536), clippy --locked --all-targets -D warnings rc=0, deny rc=0,
+  test --locked --no-fail-fast rc=0 (a first run had courier smtp `a_quit_that_never_ends_is_cut_at_the_time_in_all`
+  fail on its time under the PC's load - untouched code; alone OK, the whole suite again rc=0); rust fmt, clippy, deny
+  rc=0 (nothing of rust/ changed but this file; its tests not rerun); check_groundwork OK (17 standard, 3 advanced
+  crates); check_rebuild rc=0 (every program the same, no profile path).
+* GUI set (advanced/gui changed), one module at a time through gui_lock.sh (each ran without the lock: none shows a
+  window): standard lane test_dialog_list_card, test_edition_audit (37), test_edition_build, test_l10n,
+  test_unread_keys_removed, test_rtl_values_kept OK; test_gui_late_words_reopened failed one budget under load, alone
+  under quiet.sh 8 OK; advanced lane test_advanced_word_keys, _keep_on, _keep_on_every, _registry, _korean_words,
+  _second_round_words, _words_late, _failed_measurement_words, _page_arming, _rows, _window_findings, _page_standard
+  OK. NOT RUN (the PC was too loaded for the whole set: the edition modules took 20 minutes each): the other ~26 tests/
+  modules that read advanced/gui (layout, motion, mirrored window, dialogs) and ~40 advanced page/layout modules - the
+  list is scratchpad `car-v0627-nu-b-guiset.sh`; the main session's GUI set or CI judges them.
+
+### For the beta.2 changelog
+- NU7: "Advanced: compatibility data is no longer renewed on a schedule. Once it has expired it is kept as old data: its
+  "does not work" verdicts still count for the Codex version they name, its "works" verdicts lapse and what this PC has
+  seen decides, and Diagnostics labels it old."
+- NU9: "Advanced: a feature you turned on no longer turns itself off when Codex is updated, as long as the automatic
+  check of the new version finds nothing wrong with what it relies on; the Advanced page says it stayed on, and turning
+  it on again confirms the new version."
+
+### For the integration and later seats
+* Shared files touched additively: `seam.rs` (two trait methods at the end), `product/edges.rs` (two methods, table_for
+  -> table_for_beta), `arming.rs` (`compat_data_view` beside `goal_tries_view`; `Reacknowledge`, `reacknowledgement`,
+  `standing_beta` before `standing`; `read`'s one call), `surfaces.rs` (one row after `goal_tries`), the 22 advanced
+  catalogs' one line and their bases, advprobe `ops_pure.rs` (one op), advcodex `world.rs`/`ops_compat.rs`,
+  `intended.json` (entries NU7-*, NU9-*), tests/rustdiff README (one section).
+* The skill car-advanced-compat still says the data is renewed every <90 days (`:112-114`): the publish rule is now
+  "publish only when there is a new measurement, never to move dates" (Q4) - the main session's text to change.
+* `scripts/bootstrap.ps1:1927-1928`'s comment ("adopts only when it is valid, unexpired and newer") is now the standard
+  half only; the advanced edition keeps an expired newer one as old. A comment, not changed here (bootstrap is the
+  installer seat's file).
+* test_advanced_compat_data.py:229 (`expires_at > now`) is NU1's, untouched.
