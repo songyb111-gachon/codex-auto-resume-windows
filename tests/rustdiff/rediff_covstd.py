@@ -5,8 +5,10 @@
     python -X utf8 tests/rustdiff/rediff_covstd.py --reference v0.6.26 --only-mine # diffs_covstd alone
 
 Says which of the Python files the seat's cases port changed between v0.6.26 and the tag (`git diff --stat`), then runs
-`diffs_covstd.py` and the families that share its files - the notifier, the card and the notice URIs (car-surface), the
-watcher's App steps and pieces (car-watcher) - with the tag as the reference. Exit 0 only when all of it is equal.
+`diffs_covstd.py` with the compatibility registry's family (its advisory documents are the seat's, in compatdata.py) and
+the families that share its files - the notifier, the card and the notice URIs (car-surface), the watcher's App steps
+and pieces (car-watcher), the registry's files and views (car-codex), the domain's ids (car-machine) - with the tag as
+the reference. Exit 0 only when all of it is equal.
 Never runs a real Codex, never raises a toast, never opens the Dashboard, shows no window.
 """
 from __future__ import annotations
@@ -24,10 +26,11 @@ PORTED = ["src/codex_auto_resume/runtime/app.py", "src/codex_auto_resume/runtime
           "src/codex_auto_resume/notifier.py", "src/codex_auto_resume/notify.py",
           "src/codex_auto_resume/notice_uris.py", "src/codex_auto_resume/codex_link.py",
           "src/codex_auto_resume/notice_kinds.py", "src/codex_auto_resume/notice_presence.py",
-          "src/codex_auto_resume/ui/tray/clicks.py", "src/codex_auto_resume/control"]
-MINE = ("NoticeActionDiff", "WatcherNoticeDiff")
+          "src/codex_auto_resume/ui/tray/clicks.py", "src/codex_auto_resume/control",
+          "src/codex_auto_resume/compat", "src/codex_auto_resume/domain/ids.py"]
+MINE = ("NoticeActionDiff", "WatcherNoticeDiff", "IdsEdgesDiff", "diffs_codex_compat_registry")
 SHARING = ("diffs_surface_notifier", "diffs_surface_notify", "diffs_surface_card", "diffs_surface_uris",
-           "diffs_watcher_reload", "diffs_watcher_pieces")
+           "diffs_watcher_reload", "diffs_watcher_pieces", "diffs_codex_compat_io", "diffs_leaves_domain")
 
 
 def main(argv=None) -> int:

@@ -61,6 +61,20 @@ def broken(document: dict) -> list[tuple[str, dict]]:
     out.append(("an advisory with no range", copy(advisories=[{"id": "CAR-2026-0003", "affects": {},
                                                                "capabilities": ["queue_withdraw"],
                                                                "reason": "delivery_unverified"}])))
+    # Seat covstd: the two above are refused by both readers (no "state", no "match"), so no advisory was ever in
+    # force and `_in_range` never ran; these are advisories as the schema has them: a closed range, an open top, an
+    # open bottom, a prerelease bound, an unknown reason word and a capability no one knows.
+    in_force = [{"id": "CAR-2026-0011", "state": "INCOMPATIBLE",
+                 "match": {"version_gte": "0.150.0", "version_lt": "0.160.0"},
+                 "capabilities": ["exact_thread_recovery", "usage_probe", "nonsense"], "reason": "schema_changed"},
+                {"id": "CAR-2026-0012", "state": "INCOMPATIBLE", "match": {"version_gte": "0.171.0"},
+                 "capabilities": ["engine_present"], "reason": "unknown_reason_word"},
+                {"id": "CAR-2026-0013", "state": "INCOMPATIBLE", "match": {"version_lt": "0.153.4"},
+                 "capabilities": ["queue_withdraw", "usage_probe"], "reason": "delivery_unverified"}]
+    out.append(("advisories in force", copy(advisories=in_force)))
+    out.append(("an advisory below a prerelease", copy(advisories=[
+        {"id": "CAR-2026-0014", "state": "INCOMPATIBLE", "match": {"version_lt": "0.155.0-alpha.9"},
+         "capabilities": ["goal_continuation"], "reason": "protocol_changed"}])))
     return out
 
 

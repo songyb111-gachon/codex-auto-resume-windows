@@ -17,6 +17,14 @@ Group 1, car-watcher - what a person sees and presses on a real install:
   the defaults, the notifications switch off, the card off, the card hosted, Windows refusing a card. Equal: shown or
   not (or the class raised), the toasts with their words, the inbox's notices.
 
+Group 2, car-codex: an advisory of the registry in force (standing.rs `in_range`) is reached by compatdata.py's two
+documents "advisories in force" and "an advisory below a prerelease", which diffs_codex_compat_registry and
+diffs_codex_compat_io run (the two advisory documents compatdata had are refused by both readers, so no advisory was
+ever in force there).
+
+Group 3, car-machine: `IdsEdgesDiff`, an interruption's or a stalled turn's identity holding a NaN or an infinity
+anywhere, which the tag's `json.dumps(..., allow_nan=False)` refuses with ValueError (ids.rs `json_error`).
+
 Both sides: the engine path at a missing codex.exe, CAR_NO_REAL_* as the run has them, PowerShell and the presence
 probes the test's (nothing is raised on this PC), SystemRoot a scratch folder (no explorer.exe: the Codex link is never
 opened), the Dashboard and the chat never started (the openers are the test's).
@@ -32,6 +40,7 @@ import sqlite3
 import subprocess
 
 from rustdiff import bridgeworld, core, diffs, reference
+from rustdiff.leaves import Leaves
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 THREAD = "11111111-1111-7111-8111-111111111111"
@@ -494,3 +503,32 @@ class WatcherNoticeDiff(_Both):
         self.assertTrue(any(each["runs"] for each in expected) and any(each["notices"] for each in expected))
         self.assertTrue(any(each["notices"] and each["notices"][0].get("stays") for each in expected), "none stays")
         diffs.RECORD.append("WatcherNoticeDiff: %d notices, equal" % len(cases))
+
+
+# ------------------------------------------------------------------------------------------- group 3: car-machine
+
+IDS_EDGES = r'''
+from codex_auto_resume.domain import ids
+nan, inf = float("nan"), float("inf")
+cases = []
+# json.dumps(..., allow_nan=False) refusing a NaN or an infinity anywhere in the identity: ValueError (car-machine
+# ids.rs `json_error`), whichever member holds it, with and without a home key.
+for bad in (nan, inf, -inf, [nan], {"k": inf}, [[1, [-inf]]]):
+    for home in ("", "ab" * 32):
+        cases.append(["ids.interruption_id", bad, "u", 1.5, 0, home])
+        cases.append(["ids.interruption_id", "t", bad, 1.5, 0, home])
+        cases.append(["ids.interruption_id", "t", "u", 1.5, bad, home])
+    cases.append(["ids.interruption_id", "t", "u", 1.5, 0, bad])
+    cases.append(["ids.stalled_id", bad, "u", ""])
+    cases.append(["ids.stalled_id", "t", bad, "ab" * 32])
+ops = {"ids.interruption_id": ids.interruption_id, "ids.stalled_id": ids.stalled_id}
+finish(cases, ops)
+'''
+
+
+class IdsEdgesDiff(Leaves):
+    def test_an_identity_json_refuses(self):
+        done = self.family(IDS_EDGES, label="covstd-ids", expect_ops=40)
+        errors = {each.get("error") for each in done["results"]}
+        self.assertIn("ValueError", errors, errors)
+        diffs.RECORD.append("IdsEdgesDiff: %d identities json refuses or takes, equal" % len(done["cases"]))
