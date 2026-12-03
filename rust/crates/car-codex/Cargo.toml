@@ -29,3 +29,9 @@ harness = false
 name = "fix7_engine_checks"
 path = "tests/fix7_engine_checks.rs"
 harness = false
+
+# NU11: the second send route's tests; the test binary is also the stand-in engine it starts.
+[[test]]
+name = "nu11_route"
+path = "tests/nu11_route.rs"
+harness = false
