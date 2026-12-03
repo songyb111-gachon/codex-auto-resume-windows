@@ -66,6 +66,8 @@ PLACED = {
     # back engine::localproof's store, which compatdata itself never reaches, so they sit on the tooling item (as
     # evidence_o3) rather than give codex an edge to the engine
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
+    # seat nur (merged with nufix): arming.rs's NUR reproductions, a test-only file beside arming as the NU9 tests are
+    "arming_nur_tests": POLICY,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
