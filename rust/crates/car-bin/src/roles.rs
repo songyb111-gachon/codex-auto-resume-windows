@@ -78,26 +78,6 @@ pub fn trusted_answer(answer: Option<(bool, String)>) -> i32 {
     }
 }
 
-#[cfg(test)]
-mod nufix_tests {
-    use super::*;
-
-    /// Seat nufix (REVIEW-nu NUR-7): setup accepts the watcher's package_signer trust; nothing else changes.
-    #[test]
-    fn engine_trusted_accepts_both_signature_trusts_and_nothing_else() {
-        let said =
-            |official: bool, reason: &str| trusted_answer(Some((official, reason.to_owned())));
-        assert_eq!(said(true, "openai_signature"), 0);
-        assert_eq!(said(true, "package_signer"), 0);
-        assert_eq!(said(true, "official_location"), 1);
-        assert_eq!(said(true, "Package_Signer"), 1);
-        assert_eq!(said(false, "package_signer"), 1);
-        assert_eq!(said(false, "wrong_signer"), 1);
-        assert_eq!(said(false, "openai_signature"), 1);
-        assert_eq!(trusted_answer(None), 1);
-    }
-}
-
 /// The commands `plugin_setup.py` has (its parser's choices): a first word that is one of these is `plugin_setup`'s.
 pub fn setup_commands() -> Vec<&'static str> {
     PARSERS[SETUP]
@@ -347,4 +327,24 @@ pub fn none() -> Value {
 /// Whether a path is this program's own installation's (for tests).
 pub fn under(path: &Path, home: &Path) -> bool {
     path.starts_with(home)
+}
+
+#[cfg(test)]
+mod nufix_tests {
+    use super::*;
+
+    /// Seat nufix (REVIEW-nu NUR-7): setup accepts the watcher's package_signer trust; nothing else changes.
+    #[test]
+    fn engine_trusted_accepts_both_signature_trusts_and_nothing_else() {
+        let said =
+            |official: bool, reason: &str| trusted_answer(Some((official, reason.to_owned())));
+        assert_eq!(said(true, "openai_signature"), 0);
+        assert_eq!(said(true, "package_signer"), 0);
+        assert_eq!(said(true, "official_location"), 1);
+        assert_eq!(said(true, "Package_Signer"), 1);
+        assert_eq!(said(false, "package_signer"), 1);
+        assert_eq!(said(false, "wrong_signer"), 1);
+        assert_eq!(said(false, "openai_signature"), 1);
+        assert_eq!(trusted_answer(None), 1);
+    }
 }
