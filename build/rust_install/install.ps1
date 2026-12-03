@@ -1004,9 +1004,11 @@ function Get-CodexCli {
         }
         if (-not $RuntimeCore -or -not (Test-Path -LiteralPath $RuntimeCore -PathType Leaf)) { return $null }
 
-        # The watcher's offline WinVerifyTrust check (C2), with the exact OpenAI signer: the core's `engine-trusted`
-        # answers 0 only where codex/pairing.official_engine says (True, 'openai_signature'). Do not launch a
-        # candidate unless that check succeeds. The caller still probes plugin support.
+        # The watcher's offline WinVerifyTrust check (C2): the core's `engine-trusted` answers 0 only where
+        # codex/pairing.official_engine trusts the engine by its signature - (True, 'openai_signature'), the exact
+        # OpenAI signer, or (True, 'package_signer'), the exact signer of the Store-installed Codex app package's
+        # main (NU8, the same function the watcher asks). Do not launch a candidate unless that check succeeds.
+        # The caller still probes plugin support.
         $ErrorActionPreference = 'Continue'
         $global:LASTEXITCODE = 1
         $null = & $RuntimeCore 'engine-trusted' $engine 2>$null
