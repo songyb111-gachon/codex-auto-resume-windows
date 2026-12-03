@@ -17406,3 +17406,52 @@ Codex's own'; the standard edition takes nothing new up." (both editions)
   `notifier.rs`/`notify.rs`/`notices.rs` (beta beside generated tables), `beta.rs` (two keys), `status.rs` (`worded_in`),
   `selfcheck.rs` x2, `public.rs`, `lib.rs` (`pub mod unknown`), intended.json (1 entry appended), GROUNDWORK (this section);
   DashboardData.cs and WindowAudit.cs one line each.
+
+## Seat nu13: the "worked here" grade, core part (branch `car-v0627-nu13`, from `9807c7b3a`, 2026-12-04)
+
+NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part only (words, the C# line and the pictures are nusurf's).
+
+* `car-control/src/worked.rs` (new): `Worked {state, recovered, failed, neither, last_day}`, `usable_version(view)`, and on `Control`
+  `worked_here(&view)` and `with_local(view)`. It counts the recoveries this product made on this computer with the exact Codex version a
+  view names, from what the own report already reads: `ownreport::reading::state` (read only) and the logs, then `evidence::by_route`
+  (standard route only), `evidence::place` (the log's engine lines before and after), the newest `evidence::MAX_RECORDS` (500) placed
+  records, `evidence::body` and `evidence::graded` per record (the reporter's own rule). Nothing is stored; the answer is kept in memory
+  by the stamps of the state, its write-ahead log and every log. It is not an input of any gate, state or word; it lifts nothing.
+* Where `local` is attached: in the Control layer, as the LAST key of the view (after `reported`), in `compat.rs` (`compatibility`, both
+  the live and the normal view, and `compat_refresh`'s fallback), `diagnostics.rs` (`bundle_compatibility`) and `mcp/server.rs`
+  (`status()`: under the registry's summary, beside `live`/`reported`, only there). `host.rs` is NOT changed: the Host trait's
+  `compat_view` is untouched, so the twin hosts and every other caller get the view they always did.
+* `local.state`: `counted`, `none_yet` (no record on this engine, or no state yet), `unavailable` (a view that cannot be used - status not
+  `ok` or no engine found - or a state that cannot be read). `last_day` is the UTC day of the newest recovery (the outcome's time, else
+  the finding's), `null` when there is none. No conversation id, name, path or word of a record is in it.
+* `tests/twin_common/mod.rs`: `Scratch` gained `view: Mutex<Value>` (default Null) so a test can hand `compat_view` a view; additive.
+* `tests/nu13_worked.rs` (13 tests): counts equal the own report's (read through `reading::read_all`) on a standard mix; the three-way
+  counting; another engine's and another route's records not counted; the cap of the newest 500; the day is the newest recovery's;
+  none_yet / unavailable (damaged state); an unusable view has no grade; a home with the advanced edition's files; the five keys and
+  nothing else; the view is the same view with one more key (overall unchanged, `local` last); the bridge and diagnostics carry it and
+  no deciding crate reads it; the MCP status says it under the summary and nowhere else; the grade is kept until a record or log changes;
+  reading the grade leaves the own report as it was.
+* Mutations (scratch script, 14, each reverted): M1 route not excluded, M2 every engine counted, M3 no cap, M4 `local` changes `overall`,
+  M5 cache never invalidated, M6 stale views graded, M7 failed counted as neither, M8 `local` first, M9 oldest day, M10 a conversation
+  id in `local`, M11 no placed record = counted, M12 damaged state = none yet, M13 advanced reach ignored, M14 recovered not counted:
+  all caught by the tests above.
+* The advanced-home limit: with an advanced edition's files in the home the own report cannot tell a claim's route (it reads no spend
+  ledger), so `reach` is infinite and the grade there is `none_yet`. A finer count needs the advanced spend ledger (car-adv); left.
+* Goldens: `tests/wiregolden.py` runs the PYTHON core in-process, so it can neither carry `local` nor be regenerated for the Rust port
+  (D12; the NU5 precedent): `tests/golden` is unchanged. `local` is an INTENDED Rust-only difference for nud (entry `NU13-status-local`,
+  families `diffs_bridge_acting` + `diffs_mcp`). The golden compat views are "absent", so `local` there is `unavailable`.
+* rustdiff re-run against v0.6.26: the only differences are the added `local` key (byte offsets of the compat view's end, the status's
+  summary): `compatibility`, `compat-refresh`, `registry` x4, `get_status`, `open_settings`, the 600-request run, `tools 160-200` and
+  `view 0..5` and the like; every other family is EQUAL (the `host checks`, MCP framing, panel, resources/read lines above).
+* Gates (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1): fmt, clippy (--all-targets -D warnings)
+  and deny rc=0 in rust/ and advanced/rust/; `cargo test` advanced 322 passed 0 failed; standard 431 passed, 11 failed - the 11 are
+  guard-refusal tests that need a guard unset (not unset here, none touches `local`). check_groundwork OK. The bridge-set Python modules
+  under `CODEX_AR_CORE=rust`: 752 tests OK (6 skipped).
+
+### What nusurf and nud add
+
+* nusurf: car-words keys `compat.local` ("Worked here"), `compat.local.counts` ("recovered {recovered} · failed {failed} · neither
+  {neither}"), `compat.local.none_yet` ("none yet"), `compat.local.meaning`; one sentence on `compat.meaning.COMPATIBLE`; the C# line
+  under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
+  GUI test module; the pictures (main session).
+* nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
