@@ -579,6 +579,24 @@
       ],
       "sha256": "489e212e515625ab52e9c38a2770ebffd9c043c1e1a535d4be7af8b94bfdadd7",
       "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml"
+    },
+    "tests/test_notice_card.py": {
+      "class": "A",
+      "decision": "additive",
+      "commits": [
+        "d721fa411"
+      ],
+      "sha256": "f8c06690ac1a3cf235ea547db40699ec4af698b5a474c76f0e476572c0ae4a99",
+      "keeps": "every tag check; before the notice card's recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
+    },
+    "tests/test_tray_cards.py": {
+      "class": "A",
+      "decision": "additive",
+      "commits": [
+        "d721fa411"
+      ],
+      "sha256": "2430d487bec36ddbfd0b904573012a1c1d4c8b95acffe11068c92c4270f19e7d",
+      "keeps": "every tag check; before the tray cards' surface recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
     }
   },
   "restored": {},
