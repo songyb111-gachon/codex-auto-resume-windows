@@ -36,6 +36,11 @@ class CovAdvDiff(unittest.TestCase):
         """control/account.rs (view, switch, restart and every helper), engine/autoswitch.rs live_busy_with."""
         self.compare("account", 300)
 
+    def test_the_remote_cards(self):
+        """control/remote.rs api_view, api_token_new, pair_state and every helper they read (port, the state words,
+        the recorded addresses, the saved token and chat)."""
+        self.compare("remote", 100)
+
 
 if __name__ == "__main__":
     unittest.main()

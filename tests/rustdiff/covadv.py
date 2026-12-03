@@ -410,6 +410,128 @@ both("G.damaged state", broken)
 '''
 
 
+# ---------------------------------------------------------------- 3. the remote cards: the local API's and Telegram's
+GROUPS["remote"] = r"""
+from codex_auto_resume_advanced.control import remote
+from codex_auto_resume_advanced.courier import keep, resident
+from codex_auto_resume_advanced.credentials import SecretError
+
+INK = "covadv-bearer-" + "b" * 30
+
+
+class ApiSecrets:
+    def __init__(self, token):
+        self.token = token
+
+    def read(self, capability, name):
+        if isinstance(self.token, BaseException):
+            raise self.token
+        return self.token
+
+    def write(self, capability, name, secret):
+        if isinstance(self.token, BaseException):
+            raise self.token
+        self.token = secret
+
+
+class PushSecrets:
+    def __init__(self, **kept):
+        self.kept = dict(kept)
+
+    def read(self, capability, name):
+        found = self.kept.get(name)
+        if isinstance(found, BaseException):
+            raise found
+        return found
+
+    def write(self, capability, name, secret):
+        self.kept[name] = secret
+
+    def delete(self, capability, name):
+        return self.kept.pop(name, None) is not None
+
+
+def api(label, runtime, secrets, **options):
+    for copy, host, copy_token in ((False, None, False), (True, None, False), (True, "10.0.0.7", False),
+                                   (True, "10.0.0.9", False), (True, "", False), (False, None, True),
+                                   (1, None, "yes")):
+        call("%s copy=%r host=%r token=%r" % (label, copy, host, copy_token), remote.api_view, runtime,
+             copy=copy, host=host, copy_token=copy_token, secrets=secrets, **options)
+
+
+ADDRESSES = lambda: ["192.168.1.20", "10.0.0.7"]
+
+# A. no local_api in the registry; then off with every kind of token
+paths, runtime, world = make(profile / "ra", "push_notices", "telegram_remote")
+call("RA.api unknown", remote.api_view, runtime, secrets=ApiSecrets(INK))
+paths, runtime, world = make(profile / "rb", "local_api", "local_api_actions", "local_api_lan")
+for token in (None, "", INK, 5, SecretError("locked")):
+    call("RB.off %s" % type(token).__name__, remote.api_view, runtime, secrets=ApiSecrets(token),
+         running=lambda runtime: True)
+call("RB.port off", remote.port, runtime)
+call("RB.token new off", remote.api_token_new, runtime, secrets=ApiSecrets(None))
+# B. on: every state word, the stamps the resident leaves, the port, the network, copy only while it runs
+arm("RB.arm", runtime, "local_api")
+for running, watcher in ((False, False), (False, True), (True, False)):
+    api("RB.on running=%r watcher=%r" % (running, watcher), runtime, ApiSecrets(INK),
+        running=lambda runtime, running=running: running, watcher=lambda runtime, watcher=watcher: watcher)
+say("RB.stamp taken", runtime.state.stamp("local_api", resident.TAKEN, int(NOW)))
+api("RB.taken", runtime, ApiSecrets(INK), running=lambda runtime: True, watcher=lambda runtime: True)
+world.now = NOW + 5
+say("RB.stamp bound", runtime.state.stamp("local_api", resident.BOUND, int(NOW + 5)))
+api("RB.bound", runtime, ApiSecrets(INK), running=lambda runtime: True, watcher=lambda runtime: True)
+for token in ("", 5, SecretError("locked")):
+    call("RB.bound token %s" % type(token).__name__, remote.api_view, runtime, copy=True, copy_token=True,
+         secrets=ApiSecrets(token), running=lambda runtime: True)
+generation = runtime.state.meta()["generation"]
+call("RB.set port", runtime.arming.set_option, "local_api", "api_port", 8123, generation=generation, actor="dashboard")
+call("RB.port", remote.port, runtime)
+arm("RB.arm lan", runtime, "local_api_lan")
+api("RB.lan", runtime, ApiSecrets(INK), running=lambda runtime: True, addresses=ADDRESSES)
+for key, value in zip(resident.LAN_KEYS, ("192.168.1.20", "not-an-address", "10.0.0.7", "300.1.1.1")):
+    runtime.state.stamp("local_api", key, value)
+call("RB.recorded", remote.recorded_addresses, runtime)
+api("RB.lan recorded", runtime, ApiSecrets(INK), running=lambda runtime: True)
+arm("RB.arm actions", runtime, "local_api_actions")
+call("RB.actions", remote.api_view, runtime, secrets=ApiSecrets(INK), running=lambda runtime: True)
+fresh = ApiSecrets(None)
+made = remote.api_token_new(runtime, secrets=fresh, running=lambda runtime: True)
+# the token is random on each lane: its length and where the copy address carries it, not the token itself
+say("RB.token new", [sorted(made), len(fresh.token or ""), (made.get("copy_url") or "").replace(fresh.token or "?", "<token>")])
+api("RB.after new", runtime, ApiSecrets(INK), running=lambda runtime: True)
+call("RB.token new refused", remote.api_token_new, runtime, secrets=ApiSecrets(SecretError("locked")))
+arm("RB.watch", runtime, "local_api", state="shadow")
+api("RB.watched", runtime, ApiSecrets(INK), running=lambda runtime: True)
+
+# C. Telegram's pairing as the remote card reads it
+paths, runtime, world = make(profile / "rc", "local_api")
+call("RC.pair unknown", remote.pair_state, runtime, secrets=PushSecrets())
+paths, runtime, world = make(profile / "rd", "push_notices", "telegram_remote", "telegram_continue")
+call("RD.off", remote.pair_state, runtime, secrets=PushSecrets(telegram_token="bot", telegram_chat="42"))
+arm("RD.arm push", runtime, "push_notices")
+arm("RD.arm telegram", runtime, "telegram_remote")
+KEPT = ({}, {"telegram_token": "bot"}, {"telegram_token": ""}, {"telegram_token": "bot", "telegram_chat": "42"},
+        {"telegram_token": "bot", "telegram_chat": "42", "telegram_chat_name": "Night shift"},
+        {"telegram_token": "bot", "telegram_chat": "42", "telegram_chat_name": SecretError("locked")},
+        {"telegram_token": SecretError("locked"), "telegram_chat": "42"},
+        {"telegram_chat": "42"})
+for number, kept in enumerate(KEPT):
+    for running, watcher in ((True, True), (False, True), (False, False)):
+        call("RD.%d running=%r watcher=%r" % (number, running, watcher), remote.pair_state, runtime,
+             secrets=PushSecrets(**kept), running=lambda runtime, running=running: running,
+             watcher=lambda runtime, watcher=watcher: watcher)
+keep.begin_pairing(runtime.state, "123456", NOW)
+for at in (NOW, NOW + keep.PAIR_SECONDS - 1, NOW + keep.PAIR_SECONDS, NOW + keep.PAIR_SECONDS + 1):
+    world.now = at
+    call("RD.pairing at %+d" % (at - NOW), remote.pair_state, runtime,
+         secrets=PushSecrets(telegram_token="bot", telegram_chat="42"), running=lambda runtime: True,
+         watcher=lambda runtime: True)
+arm("RD.arm continue", runtime, "telegram_continue")
+call("RD.continue", remote.pair_state, runtime, secrets=PushSecrets(telegram_token="bot"),
+     running=lambda runtime: True, watcher=lambda runtime: True)
+"""
+
+
 def scenario_script(group: str, rust: bool) -> str:
     return (PRELUDE_RUST if rust else PRELUDE_PYTHON) + COMMON + GROUPS[group]
 
