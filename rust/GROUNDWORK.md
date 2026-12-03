@@ -15283,6 +15283,12 @@ no environment gate); each fix was reverted once (a mutation) and its test faile
 * install.ps1:1007-1008's comment still names `openai_signature` alone (an installer file, not this seat's).
 * The live look nu-c asked for (that the installed app's main carries an Authenticode signature) now also covers the
   Store origin and chain identity; without it NU8 fails closed exactly as v0.6.26.
+* rediff_nua's 9 test-level DIFFERs (EnginePanicDiff 6, EnginePoolDiff 3: the harness's engineproxy raises
+  `AttributeError` on `_session` before either side answers) are nu-a's documented harness errors, unchanged by this
+  seat; its cases through the rails stay 0 DIFFER, 0 STALE. A harness seat fixes the proxy.
+* nu-b's autocheck record that "graded nothing" (results empty, or holding no word the product reads) is now
+  `Reacknowledge::CouldNotTell`, never `Checked` (NUR-N3): a later seat reading `reacknowledgement` must not treat an
+  empty record as a clean check.
 
 ### Diff-level mutations and the targeted diffs
 
@@ -15294,3 +15300,16 @@ no environment gate); each fix was reverted once (a mutation) and its test faile
   diffs_codex_nu8`: 9 tests OK; tests 4 EQUAL, 5 INTENDED, 0 DIFFER; cases 303 EQUAL, 107 INTENDED (NU6-* 3, NU7 12, NU8
   9 + 5, NU9-reacknowledge 28, NUR1-confirmed-warning-trips 50), 0 DIFFER, 0 STALE. diffs_nur_review with
   CAR_NUR_FINDINGS=1: 4 tests OK (the variable changes nothing now).
+
+### End run (every CAR_NO_REAL_* guard set; a9c57d066 plus this section)
+
+* Re-diffs, `--reference v0.6.26`: rediff_nub 22 tests OK, cases 26822 EQUAL, 140 INTENDED, 0 DIFFER, 0 STALE;
+  rediff_nu_c 59 tests OK, tests 57 EQUAL, 2 INTENDED (NU8-package-signer 9, NU8-package-signer-engine-checks 5), cases
+  2084 EQUAL, 14 INTENDED, 0 DIFFER, 0 STALE; rediff_nua cases 53 EQUAL, 20 INTENDED, 0 DIFFER, 0 STALE (tests 83 EQUAL,
+  5 INTENDED, 9 DIFFER - the engineproxy harness errors above).
+* Both workspaces: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny --locked check`
+  clean; `cargo test --locked` green in advanced/rust and in rust except car-platform `registry_override` and
+  `toast_guard`, which assert the stub registry and toast script and fail only because the run itself sets
+  CAR_NO_REAL_REGISTRY/TOAST (green with those two unset). car-bin lib 11 tests and car-adv `nur_tests` 3 OK.
+* check_groundwork.py 0; test_advanced_page_standard 0; check_rebuild.sh 0 (every artefact the same twice, no profile
+  path in any .exe, .dll or .pdb; scratch under D:\car-target\car-v0627-nufix\rebuild).
