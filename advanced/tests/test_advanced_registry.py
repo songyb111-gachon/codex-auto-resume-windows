@@ -277,7 +277,7 @@ class ShippedTests(unittest.TestCase):
         from codex_auto_resume_advanced.codex import protocol
         credit = registry.REGISTRY.get("reset_credit")
         self.assertEqual(credit.departs_from, ("A12", "B3", "B4", "B10", "C4", "C9"))
-        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 1, CapabilityKind.ROUTE))
+        self.assertEqual((credit.compat, credit.revision, credit.kind), ("usage_probe", 2, CapabilityKind.ROUTE))
         # v0.6.20: MR only decides asking first, so it narrows and never trips (test_advanced_narrowing_parts).
         self.assertEqual((credit.measurements, credit.narrowed_by), ((Measurement.MU, Measurement.MN), (Measurement.MR,)))
         self.assertEqual(credit.points, frozenset({Point.TICK, Point.SCHEDULE}))

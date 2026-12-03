@@ -54,6 +54,13 @@ pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)
 /// definition's `narrowed_by` stays the tag's, so the registry's own tables and every diff of them are v0.6.26's.
 pub const BETA_NARROWED_BY: &[(&str, Measurement)] = &[("goal_continuation", Measurement::M2b)];
 
+/// The statement revisions a v0.6.27 beta raised (seat rcnow; the owner's word of 2026-12-04, "다시 확인받기", DECISIONS.md
+/// "The narrowed-capability questions asked again" Q-D): reset_credit's statement now says that on a Codex MR was not
+/// measured on the app tries the automatic spend itself and verifies it, so a person who has it on reads it again and says
+/// yes before it spends on its own (a stored row of revision 1 is `statement_changed`). [`definitions`] answers it in place
+/// of `registry_gen`'s, which stays the tag's as `gen_advpolicy.py --check` generates it (as [`BETA_CODES`] beside `codes`).
+pub const BETA_REVISIONS: &[(&str, i64)] = &[("reset_credit", 2)];
+
 /// The journal codes a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 2.5): what a Goal channel's try
 /// came to. `CapabilityDef::code` and `owns_code` read them beside the definition's own `codes`, which stay the tag's.
 pub const BETA_CODES: &[(&str, &[&str])] = &[(
@@ -588,9 +595,16 @@ impl<'a> IntoIterator for &'a Registry {
     }
 }
 
-/// `DEFINITIONS`: what this edition ships, in the order they answer in.
+/// `DEFINITIONS`: what this edition ships, in the order they answer in - each at its statement's revision
+/// ([`BETA_REVISIONS`] over the tag's).
 pub fn definitions() -> Vec<CapabilityDef> {
-    crate::registry_gen::definitions()
+    let mut found = crate::registry_gen::definitions();
+    for definition in &mut found {
+        if let Some((_, revision)) = BETA_REVISIONS.iter().find(|(id, _)| *id == definition.id) {
+            definition.revision = *revision;
+        }
+    }
+    found
 }
 
 /// `WAITING`: the hidden capabilities, each with the measurements that must all pass first.

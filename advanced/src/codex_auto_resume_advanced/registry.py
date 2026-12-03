@@ -828,10 +828,13 @@ SIGN_IN_RETRY = CapabilityDef(
 # unmeasured, it asks first and stays on). A spend whose result cannot be known turns
 # it off, as a send it paid for gone submission_unknown does (K7). Ceilings: the early looks it causes, five a
 # conversation, 24 a day. It comes before early_reset, whose hold lets go of a look it made (not_taken).
+# Revision 2 (v0.6.27 beta.2, seat rcnow; the owner's word of 2026-12-04, "다시 확인받기"): the statement now says that on a
+# Codex MR was not measured on the app tries the automatic spend itself and verifies it, so a person who has it on is
+# asked again before it spends on its own.
 RESET_CREDIT = CapabilityDef(
     id="reset_credit",
     points=frozenset({Point.TICK, Point.SCHEDULE}),
-    revision=1,
+    revision=2,
     departs_from=("A12", "B3", "B4", "B10", "C4", "C9"),
     compat="usage_probe",
     ceilings=Ceilings(per_day=24, per_conversation=5),
