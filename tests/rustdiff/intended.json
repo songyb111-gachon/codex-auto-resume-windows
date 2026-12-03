@@ -592,6 +592,26 @@
   "summary": "With CAR_NO_POWER_ACTION set the Dashboard is offered no power action, each with the reason no_power_action."
  },
  {
+  "id": "O4-watcher-logs-power-turned-off",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, audit0 921a3da50: O4 - while CAR_NO_POWER_ACTION is set the bridge's power-action offers no action"
+  },
+  "family": "diffs_coreport2",
+  "test": "RunConsoleDiff.test_run_once_mirrors_its_log_unless_quiet",
+  "cases": {
+   "the power line in run --once's log (quiet=False)": {
+    "reference": false,
+    "rust": true
+   },
+   "the power line in run --once's log (quiet=True)": {
+    "reference": false,
+    "rust": true
+   }
+  },
+  "summary": "A watcher started while CAR_NO_POWER_ACTION is set logs once that its power action is turned off (and mirrors it on stderr unless --quiet); v0.6.26 had no such switch and logs no such line. Every other line is held equal."
+ },
+ {
   "id": "O2-watcher-running-not-running",
   "source": {
    "file": "AUDIT-v0628.md",
