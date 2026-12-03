@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   judge:
+    # Only in the public repository, where the reports come in.
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

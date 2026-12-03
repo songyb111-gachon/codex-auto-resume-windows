@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -18,7 +19,7 @@ if _HERE not in sys.path:
 
 from test_engine import T1, T2, EngineCase  # noqa: E402
 from test_plug_points import Asked, PluggedCase  # noqa: E402
-from codex_auto_resume import continuation, l10n  # noqa: E402
+from codex_auto_resume import continuation, l10n, power  # noqa: E402
 from codex_auto_resume.domain import ids, plughands  # noqa: E402
 from codex_auto_resume.domain.plug import (ALTERNATIVES, BACKEND, DEFER, Alternative, Point, RecordMove,  # noqa: E402
                                            guard)
@@ -33,6 +34,25 @@ def record(key=KEY, thread=T1, words=WORDS, state="waiting", sent_at=None, **cha
             "words": words, "sent_at": sent_at}
     made.update(changes)
     return made
+
+
+def quiet_now(moment):
+    """Quiet hours from the half hour before `moment` for three hours, as the settings say them. Amended for the Rust
+    core (tests/tag_amendments.json): the engine's settings and its asked-back connectivity are what a gate case
+    changes, where the engine's own quiet_until and offline were replaced on the instance."""
+    now = time.localtime(moment)
+    start = (now.tm_hour * 60 + now.tm_min) // 30 * 30 - 30
+    start, end = ("%02d:%02d" % divmod(minutes % (24 * 60), 60) for minutes in (start, start + 180))
+    return {"quiet_hours_start": start, "quiet_hours_end": end, "quiet_hours_days": "every_day"}
+
+
+def adopt(h, **changes):
+    h.engine.apply_policy(dict(h.engine.policy_values, **changes))
+
+
+def offline(h):
+    adopt(h, **{power.NETWORK_FIELD: True})
+    h.engine.connectivity = lambda: False
 
 
 def taken(made):
@@ -95,7 +115,7 @@ class WaitingTests(RecordCase):
         cases = {
             "paused": (lambda h: h.store.set_enabled(False, h.now), None),        # P2 is not asked then
             "thread off": (lambda h: h.store.set_thread_enabled(T1, False, at=h.now), ("consent", "thread_disabled")),
-            "quiet hours": (lambda h: setattr(h.engine, "quiet_until", lambda now: now + 60),
+            "quiet hours": (lambda h: adopt(h, **quiet_now(h.now)),
                             ("schedule", "quiet_hours")),
             "engine": (lambda h: setattr(h.engine, "engine_state", lambda: "incompatible"),
                        ("engine_compatible", "engine_incompatible")),
@@ -108,7 +128,7 @@ class WaitingTests(RecordCase):
                           ("thread_available", "app_server_unmatched")),
             "not loaded": (lambda h: h.backend.loaded_map.update({T1: "notLoaded"}), ("thread_available", "notLoaded")),
             "queued": (lambda h: h.home.enqueue(T1, "someone else's"), ("no_newer_user_work", "user_input_queued")),
-            "offline": (lambda h: setattr(h.engine, "offline", lambda: True), ("usage", "offline")),
+            "offline": (offline, ("usage", "offline")),
             "no usage": (lambda h: h.backend.usage_result.update(available=False), ("usage", "usage_unavailable")),
         }
         for how, (make, said) in cases.items():
@@ -176,23 +196,31 @@ class WaitingTests(RecordCase):
                     patch.object(h.store, "reserve_record", reserve).start()
                     self.addCleanup(patch.stopall)
                 else:
-                    real_look = h.engine._record_problem
+                    # Amended for the Rust core (tests/tag_amendments.json): switched off as the last look ends, in its
+                    # last question (the home lock, asked back), where the look itself was replaced on the instance.
+                    lock = h.engine.home_lock
 
-                    def look(record_, app):
-                        found = real_look(record_, app)
-                        h.store.set_thread_enabled(T1, False, at=h.now)
+                    def lock_then_switch_off(plug=plug, lock=lock, h=h):
+                        found = lock()
+                        if plug.phases:
+                            h.store.set_thread_enabled(T1, False, at=h.now)
                         return found
-                    h.engine._record_problem = look
+                    h.engine.home_lock = lock_then_switch_off
                 h.tick()
                 self.assertEqual(h.backend.send_calls, [])
                 self.assertEqual(plug.moves[-1][0], "released")
 
     def test_a_look_after_the_claim_that_raises_hands_the_claim_back_and_sends_nothing(self):
         plug = self.plug()
+        presence = self.h.source.marker_presence
 
-        def look(record_, app):
-            raise RuntimeError("Codex's state could not be read")
-        self.h.engine._record_problem = look
+        def look(*arguments, **keywords):
+            # Amended for the Rust core (tests/tag_amendments.json): the look after the claim raises in its own read of
+            # Codex's state (the test's source, asked back), where the look itself was replaced on the instance.
+            if plug.phases:
+                raise RuntimeError("Codex's state could not be read")
+            return presence(*arguments, **keywords)
+        self.h.source.marker_presence = look
         self.h.tick()
         self.assertEqual(self.h.backend.send_calls, [])
         self.assertEqual([phase for phase, _, _ in plug.phases], ["claim"])

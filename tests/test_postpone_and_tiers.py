@@ -309,10 +309,28 @@ class QuietHoursEngineTests(EngineCase):
         self.h.tick()
         self.assertEqual(len(self.h.backend.send_calls), 1)
 
+    def quiet_from_within_the_hour(self):
+        """Quiet hours that begin after now (at the half hour an hour or half an hour ahead, for three hours), and a
+        moment inside them: the clock reaching them while a tick runs is the quiet hours the engine did not see.
+        (Amended for the Rust core, tests/tag_amendments.json: the clock and the test's backend and store are what
+        the engine asks back, where the engine's own quiet_until was replaced on the instance.)"""
+        start = local_half_hour(self.h.now) + 60
+        self.h.engine.apply_policy(dict(settings.defaults(), **hours(clock(start), clock(start + 180))))
+        self.assertIsNone(self.h.engine.quiet_until(self.h.now))
+        inside = self.h.now + 3600
+        self.assertIsNotNone(self.h.engine.quiet_until(inside))
+        return inside
+
     def test_the_claim_refuses_quiet_hours_the_engine_did_not_see(self):
         self.ready_after_reset()
-        answers = iter([None])
-        self.h.engine.quiet_until = lambda now: next(answers, now + 600)
+        inside = self.quiet_from_within_the_hour()
+        usage = self.h.backend.usage
+
+        def usage_then_quiet(*arguments, **keywords):
+            # The gates have looked (quiet hours: none); the claim comes after this answer.
+            self.h.now = inside
+            return usage(*arguments, **keywords)
+        self.h.backend.usage = usage_then_quiet
         self.h.tick()
         self.assert_no_send()
         record = self.h.record()
@@ -321,8 +339,15 @@ class QuietHoursEngineTests(EngineCase):
 
     def test_the_last_look_gives_the_claim_back_for_quiet_hours(self):
         self.ready_after_reset()
-        answers = iter([None, None])
-        self.h.engine.quiet_until = lambda now: next(answers, now + 600)
+        inside = self.quiet_from_within_the_hour()
+        reserve = self.h.store.reserve_detailed
+
+        def claimed_then_quiet(*arguments, **keywords):
+            # The gates and the claim saw no quiet hours; the last look before the send comes after this.
+            found = reserve(*arguments, **keywords)
+            self.h.now = inside
+            return found
+        self.h.store.reserve_detailed = claimed_then_quiet
         self.h.tick()
         self.assert_no_send()
         self.assertNotIn("queue_submission_started", self.h.codes())

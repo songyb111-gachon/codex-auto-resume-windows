@@ -1,0 +1,69 @@
+[package]
+name = "car-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The Windows layer: object names, command lines, process starting, registry and shortcut writers, kernel facts."
+
+[lints]
+workspace = true
+
+[features]
+# Seat instfix (review install2 H1): the proof core's registry - `WinRegistry::current_user()` over the scratch hive
+# CAR_PROOF_REGISTRY_HIVE names, never HKCU or HKLM (registry.rs `proof`). Only the proof build turns it on, with
+# CAR_PROOF_REGISTRY_BUILD=1 and a target folder of its own (tests/test_rust_instfix.py); a shipped build never has it.
+proof-registry = []
+
+[dependencies]
+car-machine = { path = "../car-machine" }
+# D3: the typed `windows` crate, every Windows call of the core inside this crate. Features are the namespaces the
+# modules use, nothing more (a feature is compile time; the code it brings in is what the linker keeps).
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
+    "Win32_Networking_NetworkListManager",
+    "Win32_Networking_WinHttp",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Credentials",
+    "Win32_Security_Cryptography",
+    "Win32_Security_Cryptography_Catalog",
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+    "Win32_Storage_FileSystem",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Environment",
+    "Win32_System_IO",
+    "Win32_System_JobObjects",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Power",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_RemoteDesktop",
+    "Win32_System_RestartManager",
+    "Win32_System_Shutdown",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Reads the installed manifest's display name (`addremove::display_name`); the workspace already builds it for
+# car-machine and the harness.
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
+# The advanced courier's SMTP TLS (`tls`, seat S7.3b; the owner's Q4 (a)): the system's Schannel through the `schannel`
+# crate (MIT), never TLS written by hand. Only the advanced edition calls it; the standard binaries link none of it.
+schannel = "0.1.26"

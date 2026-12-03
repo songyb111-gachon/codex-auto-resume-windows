@@ -1012,6 +1012,10 @@ class WiringTests(Entry):
                 contextlib.redirect_stdout(out):
             code = cli.main(["--home", str(self.home), "uninstall", "--keep-state"])
         self.assertEqual(code, 0, out.getvalue())
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the entry is read back from this process's FakeWinreg, which the Rust core never writes;
+        # the Rust twin is rust/crates/car-bin/tests/twin_add_remove.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs")
         self.assertNotIn(addremove.key_path("standard"), self.registry.keys)
         self.assertIn("entry in Add or remove programs", out.getvalue())
 
@@ -1030,6 +1034,10 @@ class WiringTests(Entry):
         addremove.register(self.home, "standard", "1.2.3", "Codex Auto Resume")
         code, out = self.uninstall(**{addremove.KEEP_ENTRY_ENV: "1"})
         self.assertEqual(code, 0, out)
+        # Amended for the Rust core (tests/tag_amendments.json, class W-d): the entry is read back from this process's FakeWinreg, which the Rust core never writes;
+        # the Rust twin is rust/crates/car-bin/tests/twin_add_remove.rs.
+        if os.environ.get("CODEX_AR_CORE") == "rust":
+            self.skipTest("a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs")
         self.assertIn(addremove.key_path("standard"), self.registry.keys, "the engine removed it early")
         self.assertNotIn("entry in Add or remove programs", out)
         code, out = self.uninstall()

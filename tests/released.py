@@ -13,6 +13,10 @@ with no console window (tests/test_no_console_windows.py).
 Skipped where the tag is not in the checkout, except on CI, which fetches the tags: there a
 missing tag is a failure, not a quiet skip.
 
+Nothing a release does in that process reaches this PC's Codex or its processes (v0.6.27, Integration 10): the script
+runs after tests/rustdiff/refguard.py's program, which makes core's process lookups and the advanced engine discovery
+refuse, and CODEX_AUTO_RESUME_CODEX_EXE names a path where no codex.exe is.
+
 Not a test module (no `test_` prefix), so discovery does not collect it.
 """
 from __future__ import annotations
@@ -27,18 +31,57 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _refguard():
+    """tests/rustdiff/refguard.py, loaded by path (this module is imported with and without tests/ on sys.path)."""
+    import importlib.util
+    loaded = sys.modules.get("rustdiff.refguard") or sys.modules.get("rustdiff_refguard")
+    if loaded is not None:
+        return loaded
+    spec = importlib.util.spec_from_file_location("rustdiff_refguard", ROOT / "tests" / "rustdiff" / "refguard.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    sys.modules["rustdiff_refguard"] = module
+    return module
+
+
+refguard = _refguard()
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-_EXTRACTED: dict = {}
+_EXTRACTED: dict = {}   # tag -> (its src folder, every file the archive put beside it)
+# Each time a cached package was found no longer whole and taken out again: {tag, folder, at, ...}.
+REBUILT: list = []
+
+
+def _whole(folder: Path, names: tuple) -> bool:
+    """True while `folder` still holds every file the tag's archive put there (`names`, relative to it)."""
+    return all((folder / name).is_file() for name in names)
 
 
 def package(tag: str) -> Path:
     """The `src` folder holding `tag`'s `codex_auto_resume`, taken out of git once - with the plugin
-    manifest beside it, where the release reads its own version, so it knows which one it is."""
-    if tag in _EXTRACTED:
-        return _EXTRACTED[tag]
+    manifest beside it, where the release reads its own version, so it knows which one it is.
+
+    The folder is cached for the process's life, and checked whole before each answer: a cached folder that lost a
+    file since (a sweep of %TEMP%, a cleanup that reached it) is taken out of git again into a new folder, said once
+    on stderr and kept in REBUILT, so a long run never answers a path whose package is gone."""
+    cached = _EXTRACTED.get(tag)
+    if cached is not None:
+        source, names = cached
+        if _whole(source.parent, names):
+            return source
+        missing = [name for name in names if not (source.parent / name).is_file()]
+        REBUILT.append({"tag": tag, "folder": str(source.parent), "at": time.time(),
+                        "folder_exists": source.parent.is_dir(), "missing": len(missing), "files": len(names),
+                        "first_missing": missing[:3]})
+        print("released: %s's cached package %s is no longer whole (%d of %d files gone, folder %s); taken out of "
+              "git again" % (tag, source.parent, len(missing), len(names),
+                             "still there" if source.parent.is_dir() else "gone"), file=sys.stderr, flush=True)
+        del _EXTRACTED[tag]
     archive = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", tag, "src/codex_auto_resume",
                               ".codex-plugin/plugin.json"],
                              capture_output=True, creationflags=NO_WINDOW)
@@ -49,9 +92,12 @@ def package(tag: str) -> Path:
     folder = Path(tempfile.mkdtemp(prefix="released-%s-" % tag))
     atexit.register(shutil.rmtree, folder, True)
     with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+        names = tuple(member.name for member in tar.getmembers() if member.isfile())
         tar.extractall(folder, filter="data")
-    _EXTRACTED[tag] = folder / "src"
-    return _EXTRACTED[tag]
+    if not names or not _whole(folder, names):
+        raise AssertionError("%s's package did not come out of git whole into %s" % (tag, folder))
+    _EXTRACTED[tag] = (folder / "src", names)
+    return folder / "src"
 
 
 def run(tag: str, script: str, *arguments):
@@ -59,9 +105,10 @@ def run(tag: str, script: str, *arguments):
     JSON value it prints. A script that fails fails the test, with the end of what it said."""
     source = package(tag)
     with tempfile.TemporaryDirectory(prefix="released-home-") as home:
-        environment = dict(os.environ, PYTHONPATH=str(source), **{name: home for name in (
-            "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "CODEX_AUTO_RESUME_HOME")})
-        done = subprocess.run([sys.executable, "-c", script, *map(str, arguments)], capture_output=True,
+        environment = refguard.environment(dict(os.environ, PYTHONPATH=str(source), **{name: home for name in (
+            "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "CODEX_HOME", "CODEX_AUTO_RESUME_HOME")}))
+        done = subprocess.run([sys.executable, "-c", refguard.boot([source]), script, *map(str, arguments)],
+                              capture_output=True,
                               text=True, encoding="utf-8", env=environment, cwd=home,
                               creationflags=NO_WINDOW, timeout=300)
     if done.returncode != 0:

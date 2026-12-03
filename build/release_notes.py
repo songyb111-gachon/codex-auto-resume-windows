@@ -81,7 +81,24 @@ def section(text: str, version: str) -> str:
     return body
 
 
-REPO = "https://github.com/songyb111-gachon/codex-auto-resume-windows"
+# The public repository: what the PRODUCT names (its update check, its bootstrap, its documents). The release notes alone take the
+# repository the release is made in (the public one for every release since the owner's 2026-12-01 decision), through
+# `--repository`, which release.yml gives from `github.repository`; without it a page's links are the public repository's, as always.
+PUBLIC_SLUG = "songyb111-gachon/codex-auto-resume-windows"
+REPO = "https://github.com/" + PUBLIC_SLUG
+# OWNER/NAME as GitHub writes them: nothing that could end a link or open another one inside the notes.
+SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?![.]+\Z)[A-Za-z0-9._-]{1,100}\Z")
+
+
+def repository_url(repository=None) -> str:
+    """https://github.com/OWNER/NAME for `repository` ("OWNER/NAME"), or the public repository's when None; ValueError for
+    anything that is not an OWNER/NAME (a value from the environment is data, and it lands in a link)."""
+    if repository is None:
+        return REPO
+    if not isinstance(repository, str) or SLUG.match(repository) is None:
+        raise ValueError("the repository %r is not OWNER/NAME" % (repository,))
+    return "https://github.com/" + repository
+
 
 # The first paragraph of every entry: `> **Short title.** One sentence on what the release set out to do.`
 # The title is what follows the version in the release's own title on GitHub.
@@ -149,20 +166,22 @@ def kinds(text: str, version: str) -> list:
     return names
 
 
-def download_block(version: str) -> str:
+def download_block(version: str, repository=None) -> str:
     """The first lines of every release page: direct links to the tag's two setup programs, so
-    nobody has to scroll to Assets. The file names come from make_setup, which builds them."""
+    nobody has to scroll to Assets. The file names come from make_setup, which builds them. The links are to the
+    release's own repository (`repository`, "OWNER/NAME"; the public one when None)."""
     version = str(version).lstrip("v")
     tag = "v" + version
+    base = repository_url(repository)
 
     def link(label, edition):
         return "[%s edition \u2014 Setup.exe](%s/releases/download/%s/%s)" % (
-            label, REPO, tag, make_setup.setup_name(edition, version))
+            label, base, tag, make_setup.setup_name(edition, version))
 
     return ("**\u2b07 Download:** %s \u00b7 %s\n"
             "<sub>Run the one you want. The ZIP archives and their SHA-256 files are under Assets below; "
             "how to check them: [VERIFY.md](%s/blob/main/docs/VERIFY.md).</sub>\n"
-            % (link("Standard", "standard"), link("Advanced", "advanced"), REPO))
+            % (link("Standard", "standard"), link("Advanced", "advanced"), base))
 
 
 # The longest release body this project publishes (the car-release checklist's rule, held here since v0.6.26, audit4 F4):
@@ -171,12 +190,12 @@ def download_block(version: str) -> str:
 BODY_MAX = 100000
 
 
-def notes(text: str, version: str) -> str:
+def notes(text: str, version: str, repository=None) -> str:
     """The release body: the download block, a blank line, then the rebased changelog section.
 
     Refused (ValueError) over BODY_MAX characters, so the release workflow stops at its notes step, before anything is
     published, rather than at GitHub's refusal."""
-    body = download_block(version) + "\n" + rebase(section(text, version))
+    body = download_block(version, repository) + "\n" + rebase(section(text, version))
     if len(body) > BODY_MAX:
         raise ValueError("the release notes of %s are %d characters, over the %d a release body may have: shorten "
                          "the changelog entry" % (version, len(body), BODY_MAX))
@@ -274,14 +293,19 @@ def main(argv=None) -> int:
     parser.add_argument("--title", action="store_true",
                         help="print the release's title (v<version> - short title) instead of its notes")
     parser.add_argument("--output", help="write here instead of standard output")
+    parser.add_argument("--repository", metavar="OWNER/NAME",
+                        help="the repository the release is made in (release.yml: github.repository); the links of the "
+                             "download block are its own. Default: the public repository")
     args = parser.parse_args(argv)
+    if args.repository is not None and SLUG.match(args.repository) is None:
+        parser.error("--repository %r is not OWNER/NAME" % args.repository)
 
     text = Path(args.changelog).read_text(encoding="utf-8")
     if args.title:
         body = release_title(text, args.version)
     else:
         try:
-            body = notes(text, args.version)
+            body = notes(text, args.version, args.repository)
         except ValueError as refused:
             print("release_notes: %s" % refused, file=sys.stderr)
             return 1

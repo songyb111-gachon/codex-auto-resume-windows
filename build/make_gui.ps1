@@ -1,9 +1,9 @@
 <#
-    Compile the two small Windows executables the product ships.
+    Compile the settings window the product ships.
 
     .NET Framework 4.8 ships with every supported version of Windows, so the release
-    carries no extra runtime for either of them and there is nothing to install to build
-    them. csc.exe lives beside the framework itself.
+    carries no extra runtime for it and there is nothing to install to build it. csc.exe
+    lives beside the framework itself.
 
     Every compiler argument is built as a complete string before the call. In argument
     mode PowerShell does not evaluate a parenthesised expression that is glued to a
@@ -12,15 +12,25 @@
 
     -Edition advanced builds the advanced edition's settings window instead, into
     build\advanced\ beside the standard one: the same sources, then the ones
-    advanced\gui\window.sources lists. The standard build never reads that file. The MCP
-    launcher is one file, the same in both editions, so only the standard run builds it.
+    advanced\gui\window.sources lists. The standard build never reads that file.
+
+    v0.6.27: the C# MCP launcher this script also built is car-bin's Rust one now, built
+    by cargo with the core it starts (D18). This script compiles no launcher: the standard run
+    places cargo's, from the standard workspace's release build (the file the archive ships,
+    built first as build/rust_release.py --build builds it when the workspace has none yet),
+    beside the window as v0.6.26's build left its own. -RustWorkspace names the workspace;
+    by default it is the tree's rust\ folder, or, for a scratch root that holds only what the
+    window is built from (the build tests copy one), the rust\ folder of the tree the build is
+    started from. With no workspace at all no launcher is placed, and the archive builds,
+    which require one, say so.
 #>
 [CmdletBinding()]
 param(
     [string]$Root,
     [string]$Out,
     [ValidateSet('standard', 'advanced')]
-    [string]$Edition = 'standard'
+    [string]$Edition = 'standard',
+    [string]$RustWorkspace
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +65,7 @@ $normalizer = Join-Path $Root 'build\normalize_pe.py'
 # (build/gui_stamp.py), and build/make_release.py refuses to pack one whose stamp is not this tree's.
 $stamper = Join-Path $Root 'build\gui_stamp.py'
 
-# A version resource, generated from the manifest. Without one both executables said
+# A version resource, generated from the manifest. Without one the executables said
 # 0.0.0.0 with no product or publisher in Explorer's Properties and in SmartScreen and
 # Smart App Control prompts - the places a person looks to decide whether to trust a file.
 # The in-box compiler builds the Win32 version resource from these attributes, and the
@@ -110,7 +120,8 @@ function Build {
         [string[]]$References,
         [string]$Description,
         [string]$Kind,
-        [switch]$WithManifest
+        [switch]$WithManifest,
+        [string]$ManifestPath
     )
     $exe = Join-Path $Out $Name
     # A stamp from an earlier build never stands beside an executable that is being replaced: if
@@ -123,8 +134,12 @@ function Build {
                    ('/out:' + $exe))
     foreach ($reference in $References) { $arguments += ('/reference:' + $reference) }
     $arguments += ('/win32icon:' + $icon)
-    # Only the window declares per-monitor DPI awareness; the launcher draws nothing.
-    if ($WithManifest) { $arguments += ('/win32manifest:' + $manifest) }
+    # Only the window declares per-monitor DPI awareness; the host has its own manifest, which declares none.
+    if ($WithManifest) {
+        $chosen = $manifest
+        if ($ManifestPath) { $chosen = $ManifestPath }
+        $arguments += ('/win32manifest:' + $chosen)
+    }
     $arguments += $Sources
     & $csc @arguments
     if ($LASTEXITCODE -ne 0) { throw ($Name + ' failed to compile.') }
@@ -190,14 +205,60 @@ Build -Name 'CodexAutoResumeSettings.exe' -Target 'winexe' -Kind 'window' -WithM
       -Sources $WindowSources `
       -References @('System.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll')
 
-# A console-subsystem executable on purpose: it inherits Codex's standard streams and
-# hands them straight to the MCP server, which is the whole reason it exists.
-#
-# One file in both editions, byte for byte, so it names neither and only the standard run
-# builds it: the advanced archive takes it from build/ like the standard one does.
+# v0.6.27 (P6-DESIGN 1.7, Q3): the watcher host, CodexAutoResume.exe - one file for both editions (what differs is each
+# edition's car_core.dll), so only the standard run builds it. A GUI-subsystem program
+# (/target:winexe) with its own manifest, which declares no DPI awareness (gui/host.manifest); its sources are
+# gui/host.sources; System.dll and System.Drawing.dll only. Normalised and stamped like every executable here.
 if ($Edition -eq 'standard') {
-    Build -Name 'codex-auto-resume-mcp.exe' -Target 'exe' -Kind 'launcher' `
-          -Description 'Codex Auto Resume MCP launcher' `
-          -Sources @((Join-Path $Root 'gui\McpLauncher.cs'), (Join-Path $Root 'gui\RuntimeChoice.cs')) `
-          -References @('System.dll')
+    $hostManifest = Join-Path $Root 'gui\host.manifest'
+    if (-not (Test-Path -LiteralPath $hostManifest -PathType Leaf)) { throw ($hostManifest + ' is missing; the host is not built without it.') }
+    $HostSources = @(Read-SourceList 'gui\host.sources')
+    if ($HostSources.Count -lt 1) { throw 'gui/host.sources names no source' }
+    Build -Name 'CodexAutoResume.exe' -Target 'winexe' -Kind 'host' -WithManifest -ManifestPath $hostManifest `
+          -Description 'Codex Auto Resume watcher host' `
+          -Sources $HostSources `
+          -References @('System.dll', 'System.Drawing.dll')
+}
+
+# v0.6.27 (D18): the MCP launcher is car-bin's codex-auto-resume-mcp.exe, built by cargo in the standard workspace with
+# the core it starts - one file in both editions, so only the standard run places it, where v0.6.26's standard run
+# compiled its C# one (the advanced archive took it from build/ like the standard one). It is placed, never compiled
+# here: the bytes are the release build's, the ones build/rust_release.py and build/make_release.py pack.
+if ($Edition -eq 'standard') {
+    $workspace = $RustWorkspace
+    if (-not $workspace) {
+        foreach ($candidate in @((Join-Path $Root 'rust'), (Join-Path (Get-Location).Path 'rust'))) {
+            if (Test-Path -LiteralPath (Join-Path $candidate 'crates\car-bin\Cargo.toml') -PathType Leaf) {
+                $workspace = $candidate
+                break
+            }
+        }
+    }
+    if (-not $workspace) {
+        Write-Host 'no Rust workspace here or in the current folder: the MCP launcher is not placed'
+    } else {
+        $launcher = Join-Path $workspace 'target\release\codex-auto-resume-mcp.exe'
+        if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) {
+            # Built as every checked build is (build/rust_release.py build): the release flags, --locked, two jobs
+            # unless the caller chose. Git's bash, never Windows' own bash.exe (WSL's) under the Windows folder.
+            $bash = Get-Command bash -All -ErrorAction SilentlyContinue |
+                Where-Object { $_.Source -and -not $_.Source.StartsWith($env:WINDIR, [StringComparison]::OrdinalIgnoreCase) } |
+                Select-Object -First 1
+            if (-not $bash) { throw 'bash is needed to source tools/rustflags.sh for the MCP launcher''s build.' }
+            if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '2' }
+            Write-Host ('building the standard Rust workspace for the MCP launcher: ' + $workspace)
+            Push-Location -LiteralPath $workspace
+            try {
+                & $bash.Source -c '. tools/rustflags.sh release && cargo build --release --locked'
+                if ($LASTEXITCODE -ne 0) { throw 'cargo build of the standard Rust workspace failed.' }
+            } finally { Pop-Location }
+            if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw ($launcher + ' was not built.') }
+        }
+        $placed = Join-Path $Out 'codex-auto-resume-mcp.exe'
+        [IO.File]::WriteAllBytes($placed, [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $launcher)))
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $digest = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($placed))).Replace('-', '').ToLower() }
+        finally { $sha.Dispose() }
+        Write-Host ('placed ' + $placed + ' from ' + $launcher + ' (' + (Get-Item -LiteralPath $placed).Length + ' bytes, sha256 ' + $digest + ')')
+    }
 }
