@@ -7,8 +7,7 @@
 //! capabilities read it only where their own measurement did not pass (`Scoped::passed`), and answer the tag's narrow
 //! route where it is absent. Everything here is read outside every launch guard and SQLite transaction (seat nu2's note).
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::Arc;
 
 use car_config::Paths;
 
@@ -79,18 +78,11 @@ impl Narrowing {
 
 /// The process's one evidence writer for an advanced folder (seat nu2: "one `LocalProof::real(paths)` per process ...
 /// shared by `Arc`"): every capability of the product that records asks for it here - `product::worlds::local_proof`
-/// answers this same instance (REVIEW-nt NTR-1) - so two never hold two copies of one file. Keyed by the folder the
-/// file lives in (`paths.advanced_dir`), which two homes never share.
+/// answers this same instance (REVIEW-nt NTR-1) - so two never hold two copies of one file. The one static is
+/// `LocalProof::shared`'s (seat nt-c's, keyed by the file in the advanced folder, which two homes never share): the
+/// beta.2 integration found nt-b's own static here beside it, two stores over one localproof.json (b2int_one_store).
 pub fn shared(paths: &Paths) -> Arc<LocalProof> {
-    static HELD: OnceLock<Mutex<HashMap<String, Arc<LocalProof>>>> = OnceLock::new();
-    let mut held = HELD
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner);
-    Arc::clone(
-        held.entry(paths.advanced_dir.clone())
-            .or_insert_with(|| Arc::new(LocalProof::real(paths))),
-    )
+    LocalProof::shared(paths)
 }
 
 #[cfg(test)]

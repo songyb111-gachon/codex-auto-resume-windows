@@ -252,7 +252,7 @@ pub fn words(catalogs: Arc<crate::statement::Catalogs>) -> Words {
 /// two of them over one file would each overwrite what the other kept. Every capability that keeps local evidence takes
 /// it from here.
 pub fn local_proof(paths: &Paths) -> Arc<crate::engine::localproof::LocalProof> {
-    // REVIEW-nt NTR-1: the one static is the engine's (`narrowed::shared`, keyed by the advanced folder as this was), so
+    // REVIEW-nt NTR-1: the one static is `LocalProof::shared`'s (through `narrowed::shared`; beta.2 integration), so
     // reset_credit and parallel_dispatch hold the very same store as keep_going and subagent_parent.
     crate::engine::narrowed::shared(paths)
 }
