@@ -610,3 +610,26 @@ fn the_day_is_the_newest_recovery_s_not_the_newest_record_s_and_not_the_oldest_s
     assert_eq!(counts(&worked), (2, 1, 0));
     assert_eq!(worked.last_day.as_deref(), Some(&want[..10]));
 }
+
+#[test]
+fn a_home_with_the_advanced_editions_files_counts_what_the_own_report_can_tell_the_route_of() {
+    let mut home = Home::new("nu13-advanced", &[(NOW - 1000.0, THIS)]);
+    for index in 0..3 {
+        let at = NOW + f64::from(index) * 100.0;
+        home.record(at, "recovered", true, &[("last_claim_at", format!("{at}"))]);
+    }
+    let view = view_of(THIS);
+    assert_eq!(counts(&home.control().worked_here(&view)), (3, 0, 0));
+    // The advanced edition keeps a spend ledger the Dashboard's report does not read: a claim it cannot tell the route of
+    // is left out of the report and so out of the grade, whichever route carried it.
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    let worked = home.control().worked_here(&view);
+    assert_eq!(worked.state, NONE_YET);
+    assert_eq!(counts(&worked), (0, 0, 0));
+    assert_eq!(
+        own_report_counts(home.control(), &view, THIS),
+        Some((0, 0, 0))
+    );
+}
