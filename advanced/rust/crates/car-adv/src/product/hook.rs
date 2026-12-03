@@ -105,7 +105,7 @@ impl Hands for LiveHands {
         use car_control::host::Host;
         let host = self.host();
         let registry = Arc::new(
-            crate::registry::shipped(super::installed(&self.project_root)).map_err(class)?,
+            crate::registry::product(super::installed(&self.project_root)).map_err(class)?,
         );
         let managed = || Ok(host.managed());
         let clock = car_platform::localclock::Crt;

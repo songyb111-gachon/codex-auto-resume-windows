@@ -2,7 +2,9 @@
 //! questions asked again" Q-D): reset_credit's statement revision is 2 - its statement now says that on a Codex MR was not
 //! measured on the app tries the automatic spend itself and verifies it - so a person who turned it on under revision 1 is
 //! asked again: a stored row of revision 1 comes back `statement_changed` (off until the person says yes to the changed
-//! card), one of revision 2 does not. Every other capability keeps the tag's revision.
+//! card), one of revision 2 does not. Every other capability keeps the tag's revision. Only the product's registry
+//! (`registry::product`, the one `product::options` runs) holds it: `definitions` and `shipped` stay the tag's, so every
+//! world but the product's - the reference diffs' stand-ins - is v0.6.26's.
 //!
 //! Pure: no home, no state, no Codex. Run: `cargo test --locked -p car-adv --test rcnow_revision` (in advanced/rust).
 
@@ -62,31 +64,43 @@ fn row(revision: i64) -> ArmRow {
 }
 
 #[test]
-fn reset_credits_statement_is_revision_two_in_every_registry() {
+fn reset_credits_statement_is_revision_two_in_the_products_registry_only() {
     assert_eq!(BETA_REVISIONS, &[("reset_credit", 2)]);
-    let definition = registry::definitions()
+    for installed in [false, true] {
+        let product = registry::product(installed).expect("the product's registry");
+        let shipped = registry::shipped(installed).expect("the shipped registry");
+        assert_eq!(
+            product.get("reset_credit").map(|each| each.revision),
+            Some(2)
+        );
+        assert_eq!(
+            shipped.get("reset_credit").map(|each| each.revision),
+            Some(1),
+            "the tag's"
+        );
+        for definition in &shipped {
+            if definition.id != "reset_credit" {
+                assert_eq!(
+                    product.get(&definition.id).map(|each| each.revision),
+                    Some(definition.revision),
+                    "{} keeps the tag's revision",
+                    definition.id
+                );
+            }
+        }
+        assert_eq!(product.len(), shipped.len());
+    }
+    let tag = registry::definitions()
         .into_iter()
         .find(|each| each.id == "reset_credit")
         .expect("reset_credit");
-    assert_eq!(definition.revision, 2);
-    let shipped = registry::shipped(false).expect("the shipped registry");
-    assert_eq!(
-        shipped.get("reset_credit").map(|each| each.revision),
-        Some(2)
-    );
-    let installed = registry::shipped(true).expect("the installed registry");
-    assert_eq!(
-        installed.get("reset_credit").map(|each| each.revision),
-        Some(2)
-    );
+    assert_eq!(tag.revision, 1, "registry_gen stays the tag's");
 }
 
 #[test]
 fn a_stored_row_of_revision_one_comes_back_statement_changed() {
-    let definition = registry::definitions()
-        .into_iter()
-        .find(|each| each.id == "reset_credit")
-        .expect("reset_credit");
+    let product = registry::product(false).expect("the product's registry");
+    let definition = product.get("reset_credit").expect("reset_credit").clone();
     let compat = definition.compat.clone().expect("usage_probe");
     let measured: Table = Table::new();
     let checked = Results::new();
