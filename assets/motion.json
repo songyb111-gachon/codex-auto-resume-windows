@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "dc0145705dc7d5286782e8f87d564b8298974805c80b89fd36fe13509323b38f"
+    "window": "b4258a656cac90cde3ada5a82d3b6ed0853f61ca427c407155852f4cd9ad0f71"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -164,61 +164,61 @@
       "size": "776x578"
     },
     "docs/images/readme-motion-ko.png": {
-      "bytes": 9511105,
+      "bytes": 9529275,
       "frames": 1908,
       "ms": 47597,
       "scenes": {
-        "S0": 257567,
-        "S1": 268387,
+        "S0": 257810,
+        "S1": 268633,
         "S10": 142687,
         "S11": 622614,
-        "S12": 443877,
-        "S12b": 1033654,
-        "S13": 68144,
+        "S12": 444387,
+        "S12b": 1041951,
+        "S13": 68343,
         "S14": 31299,
-        "S15": 307285,
+        "S15": 307488,
         "S15b": 537754,
         "S16": 61661,
         "S1m": 672991,
-        "S2a": 396908,
-        "S2b": 879864,
-        "S2c": 1627641,
-        "S5": 217862,
-        "S6": 214388,
-        "S7": 247549,
-        "S8": 205637,
-        "S9": 1273233
+        "S2a": 397174,
+        "S2b": 882027,
+        "S2c": 1630019,
+        "S5": 218108,
+        "S6": 214644,
+        "S7": 248072,
+        "S8": 205902,
+        "S9": 1275608
       },
-      "sha256": "026372b57ea462a2408bd52efc551a30817eda0282778949b1b255de6ae08655",
+      "sha256": "50fcb321bbc921894e01b734086091cacdeb3c755a4673a4bb4ea4c4707d25fc",
       "size": "1500x927"
     },
     "docs/images/readme-motion.png": {
-      "bytes": 9684105,
+      "bytes": 9700985,
       "frames": 1913,
       "ms": 47817,
       "scenes": {
-        "S0": 272712,
-        "S1": 291473,
+        "S0": 272918,
+        "S1": 291682,
         "S10": 155383,
         "S11": 629266,
-        "S12": 482264,
-        "S12b": 993826,
-        "S13": 67390,
+        "S12": 482829,
+        "S12b": 1001364,
+        "S13": 67648,
         "S14": 32796,
-        "S15": 309325,
+        "S15": 310268,
         "S15b": 512519,
         "S16": 58688,
         "S1m": 713570,
-        "S2a": 393743,
-        "S2b": 901940,
-        "S2c": 1660646,
-        "S5": 237054,
-        "S6": 238243,
-        "S7": 284739,
-        "S8": 227198,
-        "S9": 1221227
+        "S2a": 393945,
+        "S2b": 903757,
+        "S2c": 1662869,
+        "S5": 237261,
+        "S6": 238460,
+        "S7": 285193,
+        "S8": 227402,
+        "S9": 1223064
       },
-      "sha256": "29cf9bf4c616372ba89d60b009b5bd1db19dc1eab3df73f43e2b56403d482ce0",
+      "sha256": "87444e8e705f51050161fcc06863bcb7b01361bae5df87f4856ed8a9f2c41b2f",
       "size": "1500x927"
     },
     "docs/images/tray-popup-motion-ko.png": {
@@ -259,13 +259,13 @@
     }
   },
   "inputs": {
-    "<motion:card-en>": "e4f1433b30ccfa641adb9299721e22d65f09d29c788abacb812bcfb861b0b608",
-    "<motion:card-ko>": "72a9f78a850eb4601facd126e6e23306d2c4fda14b125b780726a03fc39953ad",
+    "<motion:card-en>": "816a1dd372ee572c329f8bdad9b9ac1d8a4231640f23927717e054c0d81484ae",
+    "<motion:card-ko>": "bb47f3d217a99443a0ad83255f49f4a9a05defe3a411888b004fdc76c1da51ff",
     "<motion:logo-dark>": "5aeb49f26d268159d57646004912d7c23bb07f35262d41592979663117cb7b47",
     "<motion:logo-light>": "415252d0f16fb2bbb73d57919364cc76ba3a112be9454d7d64dac19781314a9e",
-    "<motion:popup-en>": "9e9ede521935d1f6de50973b31f8de7b33d69d3c810d97bc62e2ced69c6bc96a",
-    "<motion:popup-ko>": "7145f3cc2c4646db28d1ca6dc54d823b1c657501cd7abd02da0746a36fecd1eb",
-    "<motion:readme-en>": "153562899541c2b03ad59f5b9106e1d2794c3b5d9abfaa920a7e200836d1e629",
-    "<motion:readme-ko>": "ef9f94d64755cb0fca4a2087dfbf4b75a4ab6696abfa9a34cb4ae2f81bb1f4b4"
+    "<motion:popup-en>": "be9ab0bab103b9aae80f8dccadd48501c858c7accb9fea0b180b6b27b865fcca",
+    "<motion:popup-ko>": "046d4b64a9862ffd3d3d4ff2b46c9797712062363274fc4f275672ca5be5cf9e",
+    "<motion:readme-en>": "cfd21ccc50e9c0bf5b320cfdce2d5846da7e51c58514a053450d36014bf42fe7",
+    "<motion:readme-ko>": "a62257d11fbfa8ad951dd1fa4ac929fcf1de356b118148ab8dd7ed5827503712"
   }
 }

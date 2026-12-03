@@ -327,6 +327,10 @@ class EntranceTests(unittest.TestCase):
         # The handle cache every part of the card looks up in ui/card/win32.py, since
         # v0.6.10-alpha: on the notice_window front the patch reached nothing, and the real
         # GDI+ ran instead of the recorder.
+        # Declared on the real handles first: _declare() runs once a process, and run first under the stand-in
+        # below it would set the signatures on the stand-in's functions and leave the real CreateWindowExW
+        # undeclared for every later test in the process (test_tray_cards in CI run 47145263807).
+        card_win32._declare()
         with patch.object(card_win32, "_dll", lambda name: Recorder()):
             with notice_window._Surface(layer):
                 pass
