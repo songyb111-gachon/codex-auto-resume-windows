@@ -350,6 +350,35 @@ pub fn m2b_word_from(
     m2b_word(Some(&version), &table, &checked)
 }
 
+/// v0.6.27 beta.2 (seat nt-c): how `measurement` stands for the Codex the view names, over this build's table with the
+/// advanced data laid over it (`localproof::standing`, Q-B's one helper), and that Codex. A view that cannot be read
+/// names no Codex (a FAIL is then FailHere: narrow, as v0.6.26); a table that cannot be read is Unsettled (as
+/// v0.6.26's `failed`, which reads an unavailable verdict as not failed).
+pub fn standing_of(
+    edges: &dyn Edges,
+    measurement: crate::vocabulary::Measurement,
+) -> (Option<String>, crate::engine::localproof::Standing) {
+    let engine = edges.default_view().ok().as_ref().and_then(engine_of);
+    let standing = match edges.table_for(engine.as_deref()) {
+        Ok(table) => crate::engine::localproof::standing(measurement, engine.as_deref(), &table),
+        Err(_) => crate::engine::localproof::Standing::Unsettled,
+    };
+    (engine, standing)
+}
+
+/// usage_analytics' local evidence (beta.2, seat nt-c): the process's one store, and MTOK's standing asked each pass.
+pub fn analytics_proof(
+    paths: &Paths,
+    edges: Arc<dyn Edges + Send + Sync>,
+) -> crate::engine::analytics::ProofSeam {
+    crate::engine::analytics::ProofSeam {
+        proof: crate::engine::localproof::LocalProof::shared(paths),
+        standing: Arc::new(move || {
+            standing_of(edges.as_ref(), crate::vocabulary::Measurement::Mtok)
+        }),
+    }
+}
+
 /// goal_continuation's world: v0.6.26's, and the Goal try's three seams (seat GF2) - whether the app holds the
 /// conversation (`app_holds`, open_to_send's look), the Codex the view names, and `goaltries.json` in the advanced
 /// folder.

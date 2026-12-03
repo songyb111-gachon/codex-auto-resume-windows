@@ -134,6 +134,10 @@ pub fn maker(
         "marker_free_continuation" => {
             engine::markerfree::make_with(paths, worlds::capability_open(paths))
         }
+        "usage_analytics" => engine::analytics::make_with(
+            paths,
+            worlds::analytics_proof(paths, Arc::clone(&world.edges)),
+        ),
         "prompt_queue" => engine::promptqueue::make_with(
             paths,
             worlds::capability_open(paths),

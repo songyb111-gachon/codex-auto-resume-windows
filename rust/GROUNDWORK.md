@@ -16544,3 +16544,116 @@ knows is handled exactly as before." (both editions)
   the scenario diffs stand in until Codex ships one.
 * Merge: additive edits only in `failures.rs` (end of file), `detect.rs`, `seam.rs`/`caught.rs` (a defaulted Source method),
   `lib.rs` (one field), `join/engine.rs`, intended.json (3 entries appended), GROUNDWORK (this section).
+## Seat nt-c: After this turn's local results (PQ), usage_analytics' runtime check (UA), Q-B in M2b's word (branch `car-v0627-nt-c`, from `car-v0627-beta1` `4f29b1703` + nu2 `c5861d59c`, 2026-12-02)
+
+A BETA.2 seat (NARROW-TRY-DESIGN 2.3 "PQ", 2.6 "UA", section 1 C1; DECISIONS.md "The seven narrowed capabilities"
+Q-A/Q-B, "The product's goal"). Step 0 merged nu2's local evidence store (`--no-ff`, both sides of `arming.rs`'
+statement and `seam.rs`' Edges kept: GF3's `tried` and nu2's `local`). Re-diff:
+`python -X utf8 tests/rustdiff/rediff_ntc.py --reference v0.6.26`.
+
+### What is built
+
+* **Q-B in M2b's word** (`engine/goal.rs` `m2b_word`): a table FAIL whose engine is not the one in force
+  (`localproof::standing` FailElsewhere) reads Unsettled - the Goal try decides - unless the automatic check found
+  M2b's calls GONE on the one in force. FAIL here, GONE and an unknown engine keep v0.6.26's answer. `arming::tried`
+  follows the word, so goal_continuation's statement/listing show the `tried` block on such an engine (its
+  `measurement_failed` warning stays). Only a world that can try (`Edges::goal_try`, `GoalWorld::tries`) acts on it.
+* **UA** (`codex/tokens.rs` `Check`, `engine/analytics.rs`, `control/analytics.rs`): `tokens::read` reads beside its
+  numbers what MTOK's automatic half would see (token counts with a `total_token_usage` object, the five keys whole
+  numbers, `total_tokens` never down); nothing it keeps changes (a test holds the days equal). `UsageAnalytics::
+  with_proof` (only the product's `make_with`: `worlds::analytics_proof` = `LocalProof::shared` + `worlds::standing_of`)
+  narrows only on MTOK FailHere (or FailElsewhere with evidence that cannot be read) and after each pass on an
+  unsettled engine records `pass_outcome` under `usage_analytics.per_day`: a clean file VERIFIED, a failed pass
+  UNKNOWN the first time and CONTRADICTED from the second in a row (the record's `last` carries "in a row" across
+  restarts), nothing for a pass that read no count. The card's route is `route_here` (lifetime on FailHere or a
+  CONTRADICTED last pass; unreadable evidence: v0.6.26's) wherever `Arming::local_standing` answers. The C# card is
+  unchanged (`route` "lifetime" shows `page.analytics.lifetime_only` as before). MTOK's `tokens_used` comparison is not
+  part of the check (MTOK's own verdict does not rest on it).
+* **PQ** (`runtime/moved.rs` `after_turn_seen`, `engine/promptqueue.rs` `after_turn_outcome`, `control/prompts.rs`
+  `after_turn`, `advanced/gui/AdvancedEditor.cs`): at P14 a prompt_queue message that went by Codex's queue behind a
+  running turn (trigger `after_turn`, or `while_running` `queue`) records delivered VERIFIED / unproven UNKNOWN under
+  `prompt_queue.after_turn` (every other end nothing; a prompt's own `expired` is not a Codex outcome and is not
+  counted), only where local evidence is kept and MT is unsettled on the Codex in force; written after core's move,
+  outside the state transaction. The card: failed only on a FAIL made here, and `after_turn_local {engine, worked,
+  unknown}` once any such message ended there; v0.6.26's words in every other world and where the evidence cannot be
+  read. The editor shows `page.queue.local` in place of the unproven line.
+* **Shared pieces**: `Arming::local_standing(measurement) -> Option<LocalStanding {engine, standing, seen}>` (None in
+  every world that keeps no evidence: callers answer `verdict`'s v0.6.26 words) and `LocalStanding::record(route)`;
+  `LocalProof::shared(paths)` - THE store of a process (two stores over one file would end each other's attempts as an
+  earlier process's at their first read and overwrite each other's records): every NT seat should take its store here.
+* **Words** (22 languages, key order kept, `build/l10n/advanced/*.basis.json` recorded, `l10n.py --advanced check`
+  clean): `page.queue.local` (new; `BETA_PAGE_KEYS` in test_advanced_registry, amendment list updated), one sentence
+  more at the end of `statement.goal_continuation.does`, `statement.prompt_queue.risks` and
+  `statement.usage_analytics.does`. Revisions kept (Q-D).
+
+### Tests, diffs and mutations
+
+* Rust (car-adv): `engine::goal::tests::a_fail_on_another_codex_no_longer_narrows_the_try` (fails before: every FAIL was
+  `Fail`), `m2b_word_is_the_route_table` (the FAIL-elsewhere row moved to the new test), `tests/goaltry_surfaces.rs`
+  gains the `fail_elsewhere` case; `engine::analytics::ntc_tests` (5: the read's check - clean, a key missing, totals
+  down, a repeat, no count -, the numbers unchanged by the check, `pass_outcome`, `route_here`, two failed passes on one
+  engine and a clean one after, another engine apart); `engine::promptqueue::ntc_tests` (1: every end of a queued
+  message); `tests/ntc_surfaces.rs` (4: the prompts card in a world with no evidence = v0.6.26's, with evidence over
+  every standing, unreadable and engine-unknown cases; the analytics route; `page.queue.local` and the three statements
+  in each of the 22 languages).
+* Diffs (each through `intended.held`; entries `NTC-*` under DECISIONS.md "The seven narrowed capabilities"):
+  `diffs_advturns_goaltry` `route_fail_on_another_codex_tries` (was `..._defers`); `diffs_advsurface_goaltried`
+  scenarios `failed here` (GF3's two former `failed` cases renamed, answers unchanged) and `failed elsewhere` (new
+  entries); `diffs_advtime_analytics_ntc` (new, 9 cases: 4 EQUAL - FAIL here, FAIL with no engine, PASS here, off -
+  and 5 INTENDED); `diffs_advsurface_afterturn_ntc` (new, 7 scenarios over advserve's `CAR_ADVSERVE_LOCAL_PROOFS`: 4
+  EQUAL, 3 INTENDED). The ingest's narrowing on FailElsewhere is covered by the advtime family only (no car-adv test
+  builds a bound UsageAnalytics).
+* Mutations (scratchpad `car-v0627-nt-c-mutate.py`, each alone, five test targets, restored, `git status` clean): M1
+  Q-B dropped, M2 GONE ignored for a FAIL elsewhere, M3 a FAIL here tried, M4 the first failed pass contradicts, M5
+  totals going down unseen, M6 the card ignores a contradicted pass, M7 unreadable evidence widens a FAIL elsewhere,
+  M8 the card marks a FAIL elsewhere failed, M9 results shown over a FAIL here, M10 a waiting message counted, M11
+  unreadable evidence read as empty on the card, M12 a clean file does not verify - 12 of 12 caught.
+
+### Diffs and gates (at `b6397a873`, guards set: CAR_NO_REAL_* with REGISTRY/TOAST on private paths)
+
+* `rediff_ntc.py --reference v0.6.26` (detached, 9,269 s): 218 tests, 1,197,330 cases EQUAL, 415 INTENDED, 1 DIFFER -
+  `diffs_advtime_analytics_ntc`' token_files key, a digest of the scratch path, fixed by `scrubbed()`; rerun with the
+  intended rails: 0 DIFFER, 0 STALE - and 1 skip (the long self-check every full run skips).
+* advanced/rust: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 232 passed, 1 ignored,
+  3 FAIL under the PC's load (other seats' builds, 16+ rustc): car-adv smtp `a_quit_that_never_ends_is_cut_at_the_time_
+  in_all` (4 of 4 OK alone) and car-adv-bin hook_launcher's two 5 s bounds (6.0-6.4 s; 3 of 3 runs OK alone,
+  `--test-threads=1`) - code this seat does not touch, the same tests GROUNDWORK names under load before.
+* rust/: fmt, clippy `-D warnings`, deny rc=0. `cargo test --locked --no-fail-fast`: 327 passed, 4 ignored, 2 FAIL -
+  car-platform `registry_override` and `toast_guard`, which want CAR_NO_REAL_REGISTRY / CAR_NO_REAL_TOAST unset (nu2's
+  two above); not rerun without the guards.
+* `check_groundwork.py` OK (17 standard crates, 3 advanced); `check_rebuild.sh` rc=0 (4,049 s: every binary the same,
+  profile-path scan none).
+* GUI set (32 modules reading advanced/gui, one at a time through gui_lock.sh): 27 OK. Alone again: pages_ready_ahead
+  9 OK, pressed_before_ready OK, mirrored_window's MirrorSourceTests + MirrorKeyTests OK (the audit renders the standard
+  window and timed out past 2,700 s, as for the seats above). test_gui_first_frame stays red alone (the standard
+  window's first frame 2.7-5.5 s against 2,500 ms, once the first font 1.2 s against 250 ms): this seat changes nothing
+  of the standard window (no `gui/` file). test_no_console_windows is red at the base (`make_gui.ps1` names
+  codex-auto-resume-mcp.exe; fixed in Integration 16). test_tag_amendments alone: 1 FAIL, test_hook_launcher.py and
+  test_no_console_windows.py edited after the list froze them - base commits `63ba75119` / `5e2d0a08f`, files this seat
+  never touches; this seat's own amendment (test_advanced_registry) holds.
+* privacy_scan.py clean on the five added files.
+
+### For the beta.2 changelog
+
+* Goal continuation (advanced): a failed M2b measurement made on another version of Codex no longer stops it trying
+  the Goal channel on yours; a failure measured on your version still does.
+* Usage and token analytics (advanced): where the counts were not measured on your version of Codex, or failed only on
+  another version, each pass now checks what it reads and keeps the result on this PC; after two passes in a row whose
+  counts do not hold up it shows lifetime totals until a pass reads them cleanly again.
+* Queue messages for later (advanced): where After this turn was not measured on your version of Codex, the editor
+  shows how many such messages were delivered on this PC and how many could not be confirmed, in place of "unproven";
+  a failed measurement on another version no longer marks it as failing.
+
+### For the integration and the NT seats
+
+* Take the one store from `LocalProof::shared(paths)` (never a second `LocalProof::real` in one process), and the
+  standing from `Arming::local_standing` (control side) or `worlds::standing_of` (engine side): both are Q-B's one
+  reading; both answer nothing in a v0.6.26 world, which keeps every existing diff EQUAL.
+* Shared files touched additively: `arming.rs` (`LocalStanding`, `local_standing`), `localproof.rs` (`shared`),
+  `product/worlds.rs` (`standing_of`, `analytics_proof`), `product/world.rs` (the usage_analytics maker arm),
+  `runtime/moved.rs` (`after_turn_seen`), advserve `proxied.rs` (`local_proofs`), `intended.json` (seven entries;
+  GF3's two `failed` cases renamed `failed here`), the 22 advanced catalogs and their bases (appended sentences, one
+  new key placed after `page.queue.unproven_failed`), `test_advanced_registry.py` + `tag_amendments.json`.
+* Not done here: a Diagnostics row or export of the `prompt_queue.after_turn` / `usage_analytics.per_day` records (NT0
+  /NT4's), the analytics card's own words for a runtime-decided lifetime route (the C# card shows
+  `page.analytics.lifetime_only` as for a FAIL), and an MTOK `tokens_used` comparison in the check.

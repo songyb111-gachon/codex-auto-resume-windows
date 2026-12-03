@@ -747,7 +747,24 @@ impl Edges for AskEdges {
             .map(|value| car_adv::engine::goaltry::Tries::read(&value).engines)
             .unwrap_or_default()
     }
+    // CAR_ADVSERVE_LOCAL_PROOFS (v0.6.27 beta.2, seat nt-c): a localproof.json document - the world then keeps local
+    // evidence and this is what it holds ("unreadable": a file there that cannot be read). Unset: a world that keeps
+    // none, every other diff's (v0.6.26's answers).
+    fn local_proofs(&self) -> Option<Option<car_adv::engine::localproof::Proofs>> {
+        let text = std::env::var(LOCAL_PROOFS).ok()?;
+        if text == "unreadable" {
+            return Some(None);
+        }
+        Some(
+            car_machine::json::from_str(&text)
+                .ok()
+                .and_then(|value| car_adv::engine::localproof::Proofs::parse(&value)),
+        )
+    }
 }
+
+/// The local evidence a surface diff's world keeps (seat nt-c); see [`AskEdges::local_proofs`].
+pub const LOCAL_PROOFS: &str = "CAR_ADVSERVE_LOCAL_PROOFS";
 
 /// The variable a beta surfaces diff names the world's Goal tries in (see `AskEdges::goal_try`).
 pub const GOAL_TRIES: &str = "CAR_ADVSERVE_GOAL_TRIES";

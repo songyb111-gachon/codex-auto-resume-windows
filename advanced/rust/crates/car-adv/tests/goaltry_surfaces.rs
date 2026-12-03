@@ -367,7 +367,7 @@ fn the_counts_are_the_engine_in_force_s_alone() {
 
 #[test]
 fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
-    let cases: [(&str, Option<&str>, Table, Vec<&str>); 4] = [
+    let cases: [(&str, Option<&str>, Table, Vec<&str>); 5] = [
         // A PASS made on this very Codex: v0.6.26's channel, no try, nothing to warn of.
         (
             "pass",
@@ -378,9 +378,20 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
             ]),
             vec![],
         ),
-        // A FAIL on any Codex narrows, as v0.6.26: warned of as the part's failure.
+        // A FAIL made on this very Codex narrows, as v0.6.26: warned of as the part's failure.
         (
             "fail",
+            Some(ENGINE),
+            table(&[
+                (Measurement::M2, Verdict::Pass, ENGINE),
+                (Measurement::M2b, Verdict::Fail, ENGINE),
+            ]),
+            vec!["measurement_failed"],
+        ),
+        // v0.6.27 beta.2 (seat nt-c, Q-B "and M2b"): a FAIL made only on another Codex no longer narrows - that one is
+        // tried, and the part's failure is still warned of (the warning and its confirmation unchanged).
+        (
+            "fail_elsewhere",
             Some(ENGINE),
             table(&[
                 (Measurement::M2, Verdict::Pass, ENGINE),
@@ -410,7 +421,7 @@ fn a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell() {
         let base = home(name);
         let shared = runtime(&base, &world(engine, true), measured);
         let said = statement(&shared, GOAL);
-        let want = if name == "elsewhere" {
+        let want = if name == "elsewhere" || name == "fail_elsewhere" {
             tried(ENGINE, [0, 0, 0], None)
         } else {
             Value::Null

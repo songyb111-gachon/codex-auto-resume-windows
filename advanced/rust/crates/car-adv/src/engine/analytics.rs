@@ -7,6 +7,16 @@
 //! (Codex's project id, else the folder) cut to 16 hex digits, else the digest of the folder the rollout's first line
 //! names, else none. Where MTOK failed on the Codex in force no rollout is read (the narrower route: lifetime totals,
 //! read when the Dashboard asks). The pace is the meter's samples' (`pace`). Nothing about recovery changes (E11).
+//!
+//! v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.6 "UA", DECISIONS.md "The seven narrowed capabilities" Q-A/Q-B): in a
+//! world that keeps local evidence ([`ProofSeam`]: the product's, never a v0.6.26 diff's), MTOK narrows only where it
+//! FAILED on the Codex in force (`localproof::standing`'s FailHere); a FAIL made on another Codex reads as unsettled and
+//! the rollouts are read. Each pass then checks what it read as MTOK's automatic half would ([`tokens::Check`]) and
+//! keeps the outcome in `localproof.json` for `usage_analytics.per_day` on that engine: a pass with a clean file
+//! VERIFIED; a pass whose files held token counts and none held up UNKNOWN the first time and CONTRADICTED from the
+//! second in a row ([`pass_outcome`]) - the card shows lifetime totals while the last outcome is CONTRADICTED (the
+//! narrower route, decided at runtime) and per day again after a clean pass. A pass that read no token count keeps
+//! nothing. Written after the pass, outside every state transaction.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -16,6 +26,7 @@ use car_machine::json::{Map, Value};
 use car_machine::localclock::LocalClock;
 use car_policy::plug::{Errand, Guards, HookFailed, View};
 
+use super::localproof::{LocalProof, Outcome, Record, Route, Standing};
 use super::supervise::{Bound, field, lock, number, raised, word};
 use crate::capabilities::{Binding, Code, Raised, Said, Spoke};
 use crate::codex::tokens;
@@ -226,10 +237,62 @@ struct Inner {
     /// The bytes one pass reads in all where a harness hands them (test seam, seat proxy5g: a test's patch of the
     /// module's PASS_BYTES); `tokens::PASS_BYTES` otherwise.
     pass_bytes: Option<PassBytes>,
+    /// The local evidence (beta.2, seat nt-c); None: v0.6.26's narrowing and nothing kept.
+    proof: Option<ProofSeam>,
 }
 
 /// `tokens.PASS_BYTES` as a harness has it now (test seam, seat proxy5g).
 pub type PassBytes = Box<dyn Fn() -> i64 + Send + Sync>;
+
+/// How MTOK stands for the Codex in force, and that Codex (`localproof::standing` over the view and the table in
+/// force); asked once a pass.
+pub type StandingNow = Arc<dyn Fn() -> (Option<String>, Standing) + Send + Sync>;
+
+/// v0.6.27 beta.2 (seat nt-c): the local evidence a pass reads its narrowing from and writes its check to - the
+/// product's world only ([`make_with`]); without it every answer is v0.6.26's.
+#[derive(Clone)]
+pub struct ProofSeam {
+    pub proof: Arc<LocalProof>,
+    pub standing: StandingNow,
+}
+
+/// What a pass's checks came to, given the files that held token counts (`checks`) and the engine's record so far:
+/// VOID where no file held one; VERIFIED where any held up; else UNKNOWN the first time and CONTRADICTED where the last
+/// pass on that engine failed too (its outcome UNKNOWN or CONTRADICTED) - "two such passes in a row".
+pub fn pass_outcome(checks: &[tokens::Check], record: Option<&Record>) -> Outcome {
+    let counted: Vec<&tokens::Check> = checks.iter().filter(|each| each.events > 0).collect();
+    if counted.is_empty() {
+        return Outcome::Void;
+    }
+    if counted.iter().any(|each| each.clean()) {
+        return Outcome::Verified;
+    }
+    match record.and_then(|record| record.last) {
+        Some(Outcome::Unknown | Outcome::Contradicted) => Outcome::Contradicted,
+        _ => Outcome::Unknown,
+    }
+}
+
+/// The card's route in a world that keeps local evidence: lifetime where MTOK failed on the Codex in force, or where
+/// the last pass on it was CONTRADICTED (two failed in a row); per day otherwise. Evidence that cannot be read
+/// (`readable` false) answers v0.6.26's route: a FAIL made anywhere narrows.
+pub fn route_here(standing: Standing, record: Option<&Record>, readable: bool) -> &'static str {
+    match standing {
+        Standing::FailHere => "lifetime",
+        Standing::Pass => "per_day",
+        Standing::FailElsewhere if !readable => "lifetime",
+        Standing::FailElsewhere | Standing::Unsettled => {
+            if record.and_then(|record| record.last) == Some(Outcome::Contradicted) {
+                "lifetime"
+            } else {
+                "per_day"
+            }
+        }
+    }
+}
+
+/// The route [`route_here`] keeps its records under.
+pub const ROUTE: Route = Route::AnalyticsPerDay;
 
 /// `UsageAnalytics(paths, homes=..., source=..., clock=..., local=...)`: its P8 errand, a pass over the rollouts.
 #[derive(Clone)]
@@ -249,8 +312,17 @@ impl UsageAnalytics {
                 os,
                 looked: Mutex::new(None),
                 pass_bytes: None,
+                proof: None,
             }),
         }
+    }
+
+    /// The code with the local evidence it narrows by and keeps its checks in (beta.2, seat nt-c): the product's.
+    pub fn with_proof(mut self, proof: ProofSeam) -> UsageAnalytics {
+        if let Some(inner) = Arc::get_mut(&mut self.inner) {
+            inner.proof = Some(proof);
+        }
+        self
     }
 
     /// The code with a pass's bytes asked of a harness (test seam, seat proxy5g); the product never hands any.
@@ -330,9 +402,27 @@ impl UsageAnalytics {
         }
         let now = bound.now()?;
         *lock(&self.inner.looked) = Some(now);
-        let failed = bound
-            .with(|scoped| scoped.failed(&word(MTOK)))
-            .unwrap_or(false);
+        // beta.2 (seat nt-c, Q-B): where the world keeps local evidence, only a FAIL made on the Codex in force narrows.
+        let here = self
+            .inner
+            .proof
+            .as_ref()
+            .map(|seam| (Arc::clone(&seam.proof), (seam.standing)()));
+        let failed = match &here {
+            // Evidence that cannot be read or kept: v0.6.26's narrowing (a FAIL made anywhere narrows).
+            Some((proof, (engine, standing))) => {
+                *standing == Standing::FailHere
+                    || (*standing == Standing::FailElsewhere && {
+                        let _ = engine
+                            .as_deref()
+                            .map(|engine| proof.record(ROUTE, engine, now));
+                        !proof.readable()
+                    })
+            }
+            None => bound
+                .with(|scoped| scoped.failed(&word(MTOK)))
+                .unwrap_or(false),
+        };
         let stamp_last = |bound: &Bound| {
             let whole = super::anchor::whole(now).map_err(Raised::new)?;
             bound
@@ -357,6 +447,7 @@ impl UsageAnalytics {
         let known = bound.read(|scoped| scoped.handle().analytics_files())?;
         let mut projects: HashMap<String, Option<String>> = HashMap::new();
         let (mut capped, mut unreadable, mut ingested) = (false, false, false);
+        let mut checks: Vec<tokens::Check> = Vec::new();
         let homes = (self.inner.homes)()?;
         let found = tokens::rollouts(self.inner.os.as_ref(), &homes, now, tokens::KEEP_DAYS)
             .map_err(Raised::new)?;
@@ -375,6 +466,7 @@ impl UsageAnalytics {
             let read = tokens::read(&rollout, row.as_ref(), budget, self.inner.local.as_ref())
                 .map_err(Raised::new)?;
             budget -= read.consumed;
+            checks.push(read.check);
             let Some(thread) = read
                 .thread_id
                 .clone()
@@ -428,6 +520,14 @@ impl UsageAnalytics {
                 let _ = bound.with(|scoped| scoped.count(&word(code)));
             }
         }
+        if let Some((proof, (Some(engine), standing))) = here
+            && matches!(standing, Standing::FailElsewhere | Standing::Unsettled)
+        {
+            // The pass's check, kept outside every state transaction (the store holds only its own lock).
+            let record = proof.record(ROUTE, &engine, now);
+            let outcome = pass_outcome(&checks, record.as_ref());
+            proof.record_outcome(ROUTE, &engine, outcome, now);
+        }
         Ok(())
     }
 }
@@ -461,12 +561,26 @@ pub fn class_of(error: &crate::state::Error) -> Raised {
 
 /// `make(paths)`.
 pub fn make(paths: &Paths) -> Option<Box<dyn Code>> {
+    Some(Box::new(made(paths)))
+}
+
+fn made(paths: &Paths) -> UsageAnalytics {
     let homes = paths.clone();
-    Some(Box::new(UsageAnalytics::new(
+    UsageAnalytics::new(
         Box::new(move || Ok(watched(&homes))),
         Box::new(local_source),
         Box::new(monotonic),
         Box::new(car_platform::localclock::Crt),
         Arc::new(car_codex::system::PolicyOs),
-    )))
+    )
 }
+
+/// The installed edition's `make(paths)` (beta.2, seat nt-c): v0.6.26's code with the local evidence it narrows by
+/// and keeps its checks in.
+pub fn make_with(paths: &Paths, proof: ProofSeam) -> Option<Box<dyn Code>> {
+    Some(Box::new(made(paths).with_proof(proof)))
+}
+
+#[cfg(test)]
+#[path = "analytics_ntc_tests.rs"]
+mod ntc_tests;

@@ -83,6 +83,60 @@ pub struct Rollout {
     pub changed_ns: i128,
 }
 
+/// The five keys MTOK's automatic half finds in each token count's `total_token_usage` (`measure_history::TOKEN_KEYS`).
+pub const CHECK_KEYS: [&str; 5] = [
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens",
+    "reasoning_output_tokens",
+    "total_tokens",
+];
+
+/// v0.6.27 beta.2 (seat nt-c; NARROW-TRY-DESIGN 2.6 "UA"): what MTOK's automatic half would have seen of the bytes one
+/// pass read of one file - its token count events with a `total_token_usage` object, whether every one of them holds
+/// [`CHECK_KEYS`] as whole numbers, and whether `total_tokens` never went down from one to the next. Read beside the
+/// numbers, never instead of them: nothing the reader keeps or answers changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Check {
+    pub events: i64,
+    pub keyed: bool,
+    pub monotone: bool,
+}
+
+impl Check {
+    /// Nothing read.
+    pub const NONE: Check = Check {
+        events: 0,
+        keyed: true,
+        monotone: true,
+    };
+
+    /// Whether the bytes read hold up as MTOK's PASS asks: at least one count, every one keyed, totals never down.
+    pub fn clean(&self) -> bool {
+        self.events > 0 && self.keyed && self.monotone
+    }
+
+    /// One token count event's `info` seen.
+    fn see(&mut self, info: &Map, last: &mut Option<i64>) {
+        let Some(Value::Object(totals)) = info.get("total_token_usage") else {
+            return;
+        };
+        self.events += 1;
+        self.keyed = self.keyed
+            && CHECK_KEYS
+                .iter()
+                .all(|name| matches!(totals.get(*name), Some(Value::Int(_))));
+        if let Some(Value::Int(total)) = totals.get("total_tokens")
+            && let Some(total) = total.as_i64()
+        {
+            if last.is_some_and(|before| total < before) {
+                self.monotone = false;
+            }
+            *last = Some(total);
+        }
+    }
+}
+
 /// What one pass read of one file: the numbers by local day - `(day, [input, cached, output, reasoning, turns])` in
 /// the order the days were first met - and where the next pass begins.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +150,8 @@ pub struct Read {
     pub project_key: Option<String>,
     pub outcome: &'static str,
     pub consumed: i64,
+    /// What MTOK's automatic half would have seen of the bytes read (beta.2, seat nt-c): [`Check::NONE`] where none were.
+    pub check: Check,
 }
 
 /// `file_key(path)`: the first 16 hex digits of the SHA-256 of its resolved, case-folded path.
@@ -414,6 +470,7 @@ pub fn read(
         project_key: project,
         outcome,
         consumed,
+        check: Check::NONE,
     };
     let known_offset = || -> Result<i64, &'static str> {
         match known_get(known, "offset") {
@@ -469,6 +526,7 @@ pub fn read(
     };
     let started_at_zero = offset == 0;
     let mut days: Vec<(String, [i64; 5])> = Vec::new();
+    let (mut check, mut last_total) = (Check::NONE, None);
     for line in chunk[..end].split(|byte| *byte == b'\n') {
         if line.len() > LINE_BYTES || (!contains(line, TOKEN_BYTES) && !contains(line, TURN_BYTES))
         {
@@ -485,6 +543,7 @@ pub fn read(
         let Some(info) = info_of(&payload) else {
             continue;
         };
+        check.see(info, &mut last_total);
         let total = counts(info.get("total_token_usage"));
         let last = counts(info.get("last_token_usage"));
         if total.is_some() && total == previous {
@@ -529,5 +588,6 @@ pub fn read(
         project_key: project,
         outcome,
         consumed,
+        check,
     })
 }

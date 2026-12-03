@@ -154,10 +154,7 @@ pub fn view(runtime: &Runtime) -> Value {
         }
         shown_rows.push(Value::Object(item));
     }
-    let (unproven, after_turn_failed) = match runtime.arming().verdict(Measurement::Mt.as_str()) {
-        Ok(found) => (found != Some("pass"), found == Some("fail")),
-        Err(_) => (true, false),
-    };
+    let (unproven, after_turn_failed, local) = after_turn(runtime);
     let steers = super::steer::rows(runtime);
     let limit = words_limit(runtime);
     let unavailable = images_failed(runtime);
@@ -167,13 +164,19 @@ pub fn view(runtime: &Runtime) -> Value {
         .map(|row| key(&get(row, "prompt_id")))
         .collect();
     let (count, size) = images::kept(folder(runtime), &pending_ids);
-    object(vec![
+    let mut pairs = vec![
         ("done", Value::Bool(true)),
         ("refusal", Value::Null),
         ("generation", generation),
         ("prompts", Value::Array(shown_rows)),
         ("after_turn_unproven", Value::Bool(unproven)),
         ("after_turn_failed", Value::Bool(after_turn_failed)),
+    ];
+    // beta.2 (seat nt-c): what this PC has seen of After this turn on the Codex in force, only where it has seen any.
+    if let Some(local) = local {
+        pairs.push(("after_turn_local", local));
+    }
+    pairs.extend([
         ("steers", Value::Array(steers)),
         (
             "limits",
@@ -192,7 +195,39 @@ pub fn view(runtime: &Runtime) -> Value {
             "images_kept",
             object(vec![("count", int(count)), ("bytes", int(size as i64))]),
         ),
-    ])
+    ]);
+    object(pairs)
+}
+
+/// The card's After this turn mark: (unproven, failed, what this PC has seen). v0.6.26's words from `verdict(MT)` - a
+/// FAIL made on any Codex is "failed" - in every world that keeps no local evidence and where the evidence cannot be
+/// read. Where it is kept (v0.6.27 beta.2, seat nt-c; NARROW-TRY-DESIGN 2.3 "PQ", Q-B): only a FAIL made on the Codex
+/// in force is "failed", and on a Codex MT has not settled, `{"engine", "worked", "unknown"}` of the messages that went
+/// by Codex's queue there, once any has ended either way.
+fn after_turn(runtime: &Runtime) -> (bool, bool, Option<Value>) {
+    use crate::engine::localproof::{Route, Standing};
+    if let Some(here) = runtime.arming().local_standing(Measurement::Mt)
+        && here.seen.is_some()
+    {
+        let failed = here.standing == Standing::FailHere;
+        let unproven = here.standing != Standing::Pass;
+        let local = here
+            .record(Route::PromptQueueAfterTurn)
+            .filter(|_| unproven && !failed)
+            .filter(|record| record.verified + record.unknown > 0)
+            .map(|record| {
+                object(vec![
+                    ("engine", text(&record.engine)),
+                    ("worked", int(record.verified)),
+                    ("unknown", int(record.unknown)),
+                ])
+            });
+        return (unproven, failed, local);
+    }
+    match runtime.arming().verdict(Measurement::Mt.as_str()) {
+        Ok(found) => (found != Some("pass"), found == Some("fail"), None),
+        Err(_) => (true, false, None),
+    }
 }
 
 /// `_images_failed(runtime)`: MIMG failed on the Codex in force.
