@@ -17406,3 +17406,145 @@ Codex's own'; the standard edition takes nothing new up." (both editions)
   `notifier.rs`/`notify.rs`/`notices.rs` (beta beside generated tables), `beta.rs` (two keys), `status.rs` (`worded_in`),
   `selfcheck.rs` x2, `public.rs`, `lib.rs` (`pub mod unknown`), intended.json (1 entry appended), GROUNDWORK (this section);
   DashboardData.cs and WindowAudit.cs one line each.
+
+
+## Seat nu11a: NU11's second send route, the core (branch `car-v0627-nu11a`, from the beta.2 rehearsal's `9807c7b3a`, 2026-12-04)
+
+A BETA.3 seat, wave A of NU11-13-DESIGN section 4: the route core, compiled in and OFF (DECISIONS.md "NU11-NU13's design
+questions", 2026-12-04: `SECOND_ROUTE` on only after MQR passes and the owner's yes; the STANDARDS amendment of 1.9 is applied by
+nu11e then, never here). While it is off nothing new runs and every answer is v0.6.26's.
+
+### As built
+
+* **car-codex `schema.rs` (new)**: the pure schema judging MOVED here from car-adv `autocheck.rs` unchanged (`items`,
+  `definition`, `reference`, `properties`, `variants`, `offered`, `split_lines`, `feature_words`; `judge_row`'s body as
+  `judge_asks` over an `Asks` - car-adv's `Row` without its reach; `whole` = judge's sanity check; `schema_of`, `mkdtemp`).
+  New: `queue_add_verdict(document)` (PASS: ClientRequest offers `thread/queue/add` with `threadId` and `input`, and
+  `thread/queue/delete`; FAIL: Codex's whole schema without one; UNAVAILABLE: not the whole schema, a shape unread) and
+  `ask_schema(backend)`: `argv() + app-server generate-json-schema --experimental --out <dir>`, once more without
+  `--experimental` where that form exits non-zero, on an EMPTY `codex-home` inside a `mkdtemp("car-schema-")` folder under
+  TMPDIR/TEMP/TMP (never the backend's home), `environment()` with CODEX_HOME replaced (C10: OTEL_SDK_DISABLED, the `-c`
+  overrides), car-platform's guarded start (CREATE_NO_WINDOW), all three streams null, 60 s then killed, the file read up to
+  16 MiB, the folder removed after.
+* **car-adv `autocheck.rs`**: the call site only - `judge_row` wraps `car_codex::schema::judge_asks`, `judge` asks `whole`,
+  `schema_of`/`mkdtemp`/`feature_words` and the schema constants are car-codex's. No behaviour change.
+* **car-codex `transport.rs`**: `SECOND_ROUTE` (const, false), `set_second_route`/`second_route()` (the default a new Backend
+  takes; tests and the harness only), `Backend.second_route` (pub field), `Route {Cli, AppServer}` (`word()`: `queue` /
+  `app_server`), `last_route()`, `queue_add_check()`. `engine_checks`: on a help that RAN and lacks the flags (exit != 0 or
+  flags gone) and the route on, the schema verdict is asked - kept per (engine path, file stamp) process-wide (`SCHEMAS`): PASS
+  and FAIL for the stamp, UNAVAILABLE for 6 h (`SCHEMA_RETRY_AFTER`); a PASS sets `version_signature` with `route = AppServer`,
+  `engine_version` (and `engine_verified = false`: capped). The returned map keeps the tag's five keys (queue_flags FAIL on
+  the route). `compatible()`: Ok also where `queue_add_check == PASS`. `reset()` forgets the schema verdicts
+  (`forget_schemas`).
+  The send: `send_preflight` returns `Prepared::{Cli, AppServer}`; on AppServer it skips the daemon look and the command-line
+  length (no command line carries the words) and OPENS the helper before the guard (`Protocol::open_helper`; a failure is
+  `not_started queue_spawn_failed`, nothing written). Inside the guard `start_prepared` writes the ONE add
+  (`Helper::queue_add`, a fresh `ipc_pipe::uuid4()` client id, never stored); after the guard (and, in `send_shared`, outside
+  the backend's lock) `add_receipt(PendingAdd::answer())`: a canonical uuid in `queuedSubmissionId` / `id` /
+  `queuedSubmission.id` / `item.id` (`added_queue_id`, markerfree's shapes) -> `accepted` + `queue_id`; a result without one
+  or `_oversize` -> `unknown queue_response_unconfirmed` (`receipt_detail: unrecognized_result`); an error whose code is
+  -32600/-32601/-32602 (not oversize) -> `not_started queue_add_refused`; any other error or the helper's end ->
+  `unknown queue_result_unknown`; nothing in 25 s -> `unknown queue_timeout`; a write that failed -> `unknown
+  queue_result_unknown`. The engine treats `queue_add_refused` as any not-started code (`delivery.rs` `after_send`:
+  waiting_retry `queue_process_not_started`); the code itself is not recorded, so no word is new.
+* **car-codex `appserver.rs`**: `ROUTE_METHODS = ["thread/queue/add"]` (NOT in `PROTOCOL_METHODS`; `call` still refuses it),
+  `Protocol::open_helper` (open, initialize, codexHome/platformOs checked, then the parts handed over), `Helper`,
+  `PendingAdd`, `AddAnswer {Result, Error, Timeout, Ended}`; `close` is now `shut(...)` over a Protocol's or a Helper's parts
+  (the same steps).
+* **car-codex `compat/`**: `standing.rs` `QUEUE_ADD_CHECK = "protocol_queue_add_method"`, `BETA_CHECKS`, `second_way(checks)`
+  (queue_flags FAIL + the check PASS); `evaluate` proves `exact_thread_recovery` there with the check standing for
+  queue_flags and drops VERIFIED/CHECKED evidence (INCOMPATIBLE still wins); `accepted_word_on(version, sources, second)`
+  (`accepted_word` = `_on(.., false)`). `probes.rs` `engine_from_backend` adds the check only beside queue_flags FAIL.
+  `evaluator.rs` `acting_for` passes the route. `report.rs` `beta_checks`: `build_report` and `validate_report` keep the
+  beta checks only where given with a RESULTS word AND queue_flags is FAIL - a report on a PASS engine is the tag's, byte for
+  byte; vocab_gen's CHECKS are untouched.
+* **car-engine `transport.rs`**: nothing - `shared_send` already calls `send_shared`, which routes.
+* **car-harness**: `car-fake-codex` answers `app-server generate-json-schema [--experimental] --out <dir>` from the script's
+  `schema` entry (`code`, `sleep`, `document` | `text`, `plain` for the form without `--experimental`; none: exit 2), and the
+  add through the server's `answers` like any method. `appserver.rs` ops: `transport.second_route <bool>`, `backend.set
+  {"second_route": bool}`, `backend.route` (`{route, queue_add_check}`); `reset()` puts the switch back to `SECOND_ROUTE`.
+
+### Tests (`rust/crates/car-codex/tests/nu11_route.rs`, harness = false, the test binary is the stand-in engine)
+
+58 checks, `cargo test --locked -p car-codex --test nu11_route` (about 3 min: one 25 s add timeout, one 25 s failed open, one
+20 s help timeout), plus `schema.rs`'s unit test `the_queue_add_check_judges_a_schema`:
+
+* T1 the schema check: listed -> PASS (`--experimental` form); add, delete or `input` missing -> FAIL; no command, garbage ->
+  UNAVAILABLE; a refused `--experimental` form asked again without it (two children); the scratch home is under the
+  temporary folder, not the backend's home, named `codex-home`, removed after; the child's environment and options are C10's.
+* T2 the route table: help PASS -> Cli, no schema child; help FAIL (flags gone, or exit 1) + PASS -> AppServer (the map keeps
+  its five keys, queue_flags FAIL); FAIL + FAIL / UNAVAILABLE -> `unsupported_codex_version`, and an UNAVAILABLE asked again on
+  the same backend still no route; a FAIL kept per stamp (one child for ten Backends); a new stamp asks again; a help that
+  timed out -> `codex_binary_unavailable`, no schema child; `SECOND_ROUTE` false, a new Backend off, off = v0.6.26.
+* T3 every 1.3 row (accept, nested id, no id, oversize, -32600/-32601/-32602, -32000, helper dies, 25 s silence), each with
+  exactly one add; a guard that refuses writes nothing; a guard raising after the write still reads the answer; a helper that
+  cannot open is `queue_spawn_failed` with no add.
+* T4 the add's bytes (keys exactly threadId/input/clientUserMessageId, the words with the marker verbatim, a uuid4 client id,
+  an integer id, nothing else); `PROTOCOL_METHODS` unchanged and `ROUTE_METHODS` the add alone; `call("thread/queue/add")` is
+  `protocol_method_not_allowed`.
+* T5 (backend level) one add and no `codex queue --message` process on the route. T6 `delete_queue` true on the route, false
+  where Codex refuses; `usage()` reads. T7 (backend level, `send_shared`) an add whose helper ends after the write is unknown
+  and never written again. T9 (part) the helper the advanced channels open passes `compatible()` on the route.
+* T8 no new key on a PASS engine's report (14 checks), the key + COMPATIBLE + `structurally_compatible` on the route, FAIL +
+  FAIL INCOMPATIBLE as v0.6.26; the bundled data VERIFIED does not lift the route (and still verifies a PASS engine), the
+  same data made INCOMPATIBLE still blocks; `accepted_word_on` at most `structurally_compatible`; `engine_from_backend` adds
+  the check only beside queue_flags FAIL.
+* T10 (source scan of car-codex/src) only transport.rs builds `--thread`; only appserver.rs and schema.rs name
+  `thread/queue/add`; only schema.rs names `generate-json-schema`; no `std::process::Command` (every child through
+  car-platform's guarded start, CREATE_NO_WINDOW).
+
+Mutations (`scratchpad/car-v0627-nu11a-mutate.py`, each applied, the test run, the file checked out again), 11 of 11 killed:
+route chosen on UNAVAILABLE (killed by the second-check row added for it: it first SURVIVED), schema check always PASS, the
+add written whatever the guard says, every error answer `not_started`, timeout `not_started`, the report key written on PASS
+engines, the add allowed through `call()`, the marker dropped from the words, data INCOMPATIBLE ignored on the route, the
+COMPATIBLE cap removed, the stamp cache never invalidated. "The client id stored in recovery_client_id" has nothing to
+mutate: core never stores it (`start_prepared` makes it and hands it to the write alone).
+
+"Failing with the change reverted": the file does not build without this seat's API (`Route`, `queue_add_check`,
+`ROUTE_METHODS`, `schema::`), and the mutations above are the per-row proof.
+
+### Gates (tip `1104dd0d1`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. test --no-fail-fast: 419 passed, 4 ignored, and only the guards'
+  known 11 refusals (the list after covhost/covadv/core5 above: car-control launch_detached x2, car-platform credman x1,
+  detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1, car-watcher `api::tests` x1); `nu11_route`: every
+  check holds.
+* advanced/rust/: fmt, clippy, deny, test: rc=0 (322 passed, 1 ignored). check_groundwork: OK (17 standard crates, 3
+  advanced) after `1104dd0d1` (schema.rs first named the advanced crate in three comments).
+* rustdiff `-k codex` against v0.6.26 on the bundled Python 3.14.10: Ran 88 tests, OK; tests 85 EQUAL, 3 INTENDED (GF5 and
+  NU8's, none of this seat's), 0 DIFFER; cases 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE - diffs_advcodex_autocheck
+  (judge over 603 schemas, CHECKS row by row) and diffs_codex_transport (52 sends, 16 engines) included. The route is off, so
+  nothing differs; the route-on differences are nud's (below).
+* check_rebuild: started after the rustdiff (log `outputs/car-v0627-nu11a-rebuild.txt`); its result is in the seat's return.
+
+### For the later seats
+
+* **nud** (`tests/rustdiff/diffs_codex_nu11.py` + intended entries): what DIFFERS, only with the route on
+  (`transport.second_route true` or `backend.set {"second_route": true}`) and a fake whose `help` lacks the flags and whose
+  `schema` lists the add and the delete: `backend.compatible` (Ok vs `unsupported_codex_version`); a discovery whose only
+  candidate is that engine (`probes::discover` / car-config's `discover_codex_exe` through `Backend::compatible`: the engine vs
+  none); `backend.send` / `backend.send_scoped` (`accepted` + queue id, and each 1.3 row: the fake's `answers` for
+  `thread/queue/add`); `backend.usage`, `backend.delete_queue` (read, true vs `usage_probe_unavailable`, false);
+  `backend.state` after the check (`engine_version` set on the route engine vs null); the compat report
+  (`protocol_queue_add_method` PASS, exact_thread_recovery COMPATIBLE, overall `structurally_compatible`, acting
+  `structurally_compatible` or less); `fake.log.jsonl` (one `generate-json-schema` child with CODEX_HOME a scratch
+  `codex-home`; after acceptance `--version`/`queue --help` are not re-run for the same stamp, as a PASS engine's are not); the
+  advanced automatic check on that engine (runs). EQUAL and to assert: flags PASS (no schema child, report bytes equal), help
+  UNAVAILABLE, FAIL + FAIL/UNAVAILABLE (`engine_checks` maps equal; with the route on Rust runs one schema child the reference
+  does not: count it, do not compare fake logs blindly), data INCOMPATIBLE, and the route off (fake logs equal). Still open for
+  nud: T5 end to end in the engine's scenario world (claim -> one add -> queued -> marker -> recovered), T6's five refused
+  deletes -> `submission_unknown` and GFR-1, T7's restart with a `submitting` row, and T8's downgrade (a v0.6.26 reader of a
+  beta report) - each needs the engine/scenario harness, not car-codex alone.
+* **nusurf**: the words of 1.8 in car-words' 22 locales - keys `compat.route` ("Send route"), `compat.route.queue` ("codex
+  queue"), `compat.route.app_server` ("Codex's app server (codex queue changed)"), `compat.route.meaning` (the sentence in
+  1.8); the engine log/status sentences (both forms of 1.8) in car-watcher `join/maker.rs` (:26-46 and the `engine_verified`
+  word at :436 - false on the route), `cliengine.rs` (:26-34) and car-bin `cli.rs` (:1020-1032), chosen by
+  `Backend::last_route() == Some(Route::AppServer)` (or the report's `checks.protocol_queue_add_method == "PASS"` beside
+  `queue_flags == "FAIL"`); the new sentence in car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`; gui/DashboardCompat.cs
+  one "Send route" line derived from the view's `checks` (`protocol_queue_add_method` present and PASS with `queue_flags` FAIL
+  -> app server, else codex queue; the key is absent on every PASS engine). `queue_add_refused` needs no word: the engine
+  records any not-started send (but consent) as `queue_process_not_started`.
+* **nu11p** (MQR): the probe drives `Backend::send_within` on a backend with `second_route = true` (the route a probe forces is
+  the field, not the switch) and `delete_queue`; `transport::added_queue_id`, `add_receipt` and `ADD_REFUSALS` are public.
+* **nu11e**: switching on is `SECOND_ROUTE = true` in transport.rs (one line) and the STANDARDS text of 1.9; the T2 row
+  "SECOND_ROUTE is off in this build" then flips (it names the const).
