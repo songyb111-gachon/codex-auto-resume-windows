@@ -660,7 +660,7 @@ fn t3_t4_t5_t7_answers(c: &mut Checks) {
     );
     let world = World::new(
         "t3-open",
-        &format!("{{\"help\": \"gone\", \"schema\": \"pass\", \"open\": \"fail\"}}"),
+        "{\"help\": \"gone\", \"schema\": \"pass\", \"open\": \"fail\"}",
     );
     let mut backend = world.backend(true);
     let answer = send(&mut backend, true, false);

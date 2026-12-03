@@ -1048,12 +1048,12 @@ impl Backend {
         match prepared {
             Prepared::Cli { text, remote } => match self.send_start(thread_id, &text, remote) {
                 Ok(process) => Started::Process(process),
-                Err(_) => Started::NotStarted,
+                Err(_) => Started::SpawnFailed,
             },
             Prepared::AppServer { text, helper } => {
                 match helper.queue_add(thread_id, &text, &car_platform::ipc_pipe::uuid4()) {
                     Ok(pending) => Started::Added(pending),
-                    Err(()) => Started::AddUnconfirmed,
+                    Err(crate::appserver::Unwritten) => Started::AddUnconfirmed,
                 }
             }
         }
@@ -1135,7 +1135,7 @@ enum Started {
     /// `codex queue` runs: its receipt is read.
     Process(Child),
     /// The process could not be started: nothing was sent.
-    NotStarted,
+    SpawnFailed,
     /// The add was written to the helper: its answer is read.
     Added(PendingAdd),
     /// Writing the add failed part-way or the helper went away while it was written: it may have been taken.

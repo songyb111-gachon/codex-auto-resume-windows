@@ -931,6 +931,10 @@ pub enum AddAnswer {
     Ended,
 }
 
+/// A write of the add that failed: it may have reached Codex in part or whole, so it counts as unknown, never as unsent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Unwritten;
+
 /// The add written, its answer still to be read (outside the launch guard and the backend's lock).
 pub struct PendingAdd {
     helper: Helper,
@@ -946,7 +950,7 @@ impl Helper {
         thread_id: &str,
         text: &str,
         client_id: &str,
-    ) -> std::result::Result<PendingAdd, ()> {
+    ) -> std::result::Result<PendingAdd, Unwritten> {
         self.sequence += 1;
         let id = Value::from(self.sequence);
         let input = Value::Array(vec![object(vec![
@@ -963,7 +967,7 @@ impl Helper {
         request.insert(Str::from("method"), Value::from(ROUTE_METHODS[0]));
         request.insert(Str::from("params"), params);
         if write_line(&self.input, &Value::Object(request)).is_err() {
-            return Err(());
+            return Err(Unwritten);
         }
         Ok(PendingAdd { helper: self, id })
     }
