@@ -261,7 +261,8 @@ def write_table(measured: dict, how: str, path: Path | None = None) -> None:
         "lanes": {lane: {key: lanes[lane][key] for key in sorted(lanes[lane]) if key in kept[lane]} for lane in LANES},
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    # LF on every platform: the table is committed as it is written (rust-durations.yml runs on Windows).
+    path.write_bytes((json.dumps(document, indent=2) + "\n").encode("utf-8"))
 
 
 def gains(medians: dict, counts: dict, path: Path | None = None) -> dict:
@@ -303,7 +304,8 @@ def incomplete(medians: dict, path: Path | None = None) -> list:
     for lane in LANES:
         if lane not in medians:
             continue
-        wanted = {name for name in lane_files(lane) if durations(lane, path).get(name) != 0.0 or lane != "proxy"}
+        figures = durations(lane, path)
+        wanted = {name for name in lane_files(lane) if figures.get(name) != 0.0 or lane != "proxy"}
         timed = len(wanted & set(medians[lane]))
         if wanted and timed < COMPLETE * len(wanted):
             found.append("incomplete: lane %s timed %d of its %d files" % (lane, timed, len(wanted)))
