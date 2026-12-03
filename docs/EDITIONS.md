@@ -905,9 +905,12 @@ your reset credits, so the recovery can go on. While a rule waits it reads usage
 most once in five minutes, and counts each window's fills and resets itself, from the first reading
 after you added the rule: a limit reached when you add it is not the next one. Before it spends a
 credit it reads usage again: the window must still be full, a recovery must still be waiting for
-usage, and how many credits you have and when the soonest expires must both be readable. Until
-measurement MR has passed on your version of Codex it never spends on its own: the rule waits for
-you to press *Use a reset credit now...*, which the page also offers whenever a limit is reached. The
+usage, and how many credits you have and when the soonest expires must both be readable. Where
+measurement MR has not passed on your version of Codex, the first credit there is spent only when you
+press *Use a reset credit now...*, which the page also offers whenever a limit is reached; once that
+spend is seen to reset the window and take exactly one credit, later ones there go on their own,
+within the same limits, unless you chose to be asked first - and none while a spend there has no
+known result. Where MR failed on your version, each one waits for your press. The
 page shows how many credits you have, when the soonest expires and when one was last used; Pending
 lists each rule still waiting as a row of its own, with Cancel.
 
@@ -1012,7 +1015,8 @@ is at most 2,000 characters), and from nothing else: on its own it does nothing.
 Codex's answer before it looks at the next. With this on, two to eight continuations wait for Codex's
 answer at once, each in a conversation of its own - one conversation still never has two on their way -
 while every check, every claim and the last look before each send still run one at a time. You choose
-how many (2 by default); until MQ passes on your version of Codex, never more than 2.
+how many (2 by default), and that many are used at once; only where MQ failed on your version of
+Codex, never more than 2.
 
 **When it helps.** When several conversations hit the same usage limit and should all go on as soon as it
 resets.
