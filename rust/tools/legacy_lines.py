@@ -39,6 +39,10 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "rust" / "crates" / "car-legacy" / "tests" / "data" / "published.txt"
 TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-(alpha|beta)(?:\.([0-9]+))?)?")
 FIRST = (0, 5, 2)
+# v0.6.26 is the last Python release: from v0.6.27 on a tag is a Rust release, whose installation car-legacy is part of,
+# not one it stands in for. Its tag would only move the "last tag" and count columns (v0.6.27-alpha's release run,
+# 47170753151, the first run to see that tag).
+LAST_PYTHON = "v0.6.26"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 SETUP = r"{home}\app\scripts\plugin_setup.py"
@@ -83,7 +87,7 @@ def order(tag: str) -> tuple:
 
 def tags() -> list[str]:
     listed = [tag for tag in (git("tag", "--list", "v*") or "").split() if TAG.fullmatch(tag)]
-    return sorted((tag for tag in listed if order(tag)[:3] >= FIRST), key=order)
+    return sorted((tag for tag in listed if order(tag)[:3] >= FIRST and order(tag) <= order(LAST_PYTHON)), key=order)
 
 
 def bootstrap_lines(text: str) -> tuple[list[list[str]], list[list[str]]]:

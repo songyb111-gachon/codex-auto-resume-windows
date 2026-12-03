@@ -1081,6 +1081,10 @@ class WindowJob:
                 ("ar", {"theme": "light", "design": "classic", "contrast": True, "reduced": False, "text": 1.0}, 144),
                 ("en", {"theme": "dark", "design": "soft", "contrast": False, "reduced": True, "text": 1.5}, 96)]
         renderer_module.system_rgb = light_module.system_rgb = lambda name: tuple(self.SYSTEM[name])
+        # Declared on the real handles first: _declare() runs once a process, and run first under the stand-in
+        # below it would set the signatures on the stand-in's functions and leave the real CreateWindowExW
+        # undeclared for every later test in the process (test_tray_cards in CI run 47145263807).
+        card_win32._declare()
         card_win32._dll = lambda name: User32(real(name)) if name == "user32" else real(name)
         try:
             with make_screenshots.pinned_face():
