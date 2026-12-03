@@ -294,6 +294,9 @@ for number, (busy, answer) in enumerate((
              reader=reader_of(ONE))
         drain(label + " switched")
         call(label + ".view asked", card.view, runtime, reader=reader_of(TWO))
+        world.measured[Measurement.MALR] = (Verdict.FAIL, ENGINE)
+        call(label + ".view asked, no button", card.view, runtime, reader=reader_of(TWO))
+        world.measured[Measurement.MALR] = (Verdict.PASS, ENGINE)
         call(label + ".not now", card.restart, runtime, {"now": False}, start=jobs.append,
              run=restart_of(answer))
         call(label + ".view not now", card.view, runtime, reader=reader_of(TWO))
@@ -307,6 +310,11 @@ for number, (busy, answer) in enumerate((
         call(label + ".now after", card.restart, runtime, {"now": True}, start=jobs.append, run=restart_of(answer))
         drain(label + " after")
         call(label + ".view after", card.view, runtime, reader=reader_of(TWO))
+        call(label + ".switch again", card.switch, runtime, start=jobs.append, run=run_of(account.FAILED),
+             reader=reader_of(ONE))
+        call(label + ".view switching again", card.view, runtime, reader=reader_of(TWO))
+        drain(label + " switched again")
+        call(label + ".view switched again", card.view, runtime, reader=reader_of(TWO))
         journal(label + ".journal", runtime)
     finally:
         restarts.busy = original_busy
@@ -482,6 +490,11 @@ api("RB.taken", runtime, ApiSecrets(INK), running=lambda runtime: True, watcher=
 world.now = NOW + 5
 say("RB.stamp bound", runtime.state.stamp("local_api", resident.BOUND, int(NOW + 5)))
 api("RB.bound", runtime, ApiSecrets(INK), running=lambda runtime: True, watcher=lambda runtime: True)
+# bound and taken in the same second: running; taken after: the port is taken; bound again after that: running
+for stamp, at in ((resident.TAKEN, NOW + 5), (resident.TAKEN, NOW + 6), (resident.BOUND, NOW + 7)):
+    say("RB.stamp %s %d" % (stamp, at - NOW), runtime.state.stamp("local_api", stamp, int(at)))
+    api("RB.%s %d" % (stamp, at - NOW), runtime, ApiSecrets(INK), running=lambda runtime: True,
+        watcher=lambda runtime: True)
 for token in ("", 5, SecretError("locked")):
     call("RB.bound token %s" % type(token).__name__, remote.api_view, runtime, copy=True, copy_token=True,
          secrets=ApiSecrets(token), running=lambda runtime: True)
@@ -661,9 +674,39 @@ READINGS = [
     [{"bucket": "codex", "window_minutes": 300, "used_percent": 0, "reset_at": int(NOW) + 17999}],
     [],
 ]
+# the proxy's wordings view asks the reference's previews through its `usage_previews` edge, so each view is followed
+# by car-adv's own engine::usage::previews over the same state and clock (advserve's covadv `previews`)
+if RUST:
+    import rustdiff_advproxy.pipe as pipe
+
+    def own_previews(now):
+        return pipe.PIPE.request(runtime._session, "covadv", method="previews", now=now,
+                                 catalogs=str(statement.DIRECTORY))
+else:
+    from codex_auto_resume_advanced.engine import usage as usage_engine
+
+    def own_previews(now):
+        return [[window, words] for window, words in usage_engine.previews(runtime.state, now).items()]
+
+
+def view(label):
+    call(label, runtime.arming.wordings_view, "usage_wrap_up")
+    call(label + " own", own_previews, world.now)
+
+
 for number, reading in enumerate(READINGS):
     call("UA.save %d" % number, runtime.state.save_meter, reading, at=NOW)
-    call("UA.previews %d" % number, runtime.arming.wordings_view, "usage_wrap_up")
+    view("UA.previews %d" % number)
+# a reset in the clock's own second is over (`reset_at > now`); a second before, the window is live
+call("UA.save edge", runtime.state.save_meter, [
+    {"bucket": "codex", "window_minutes": 300, "used_percent": 88.0, "reset_at": int(NOW) + 60},
+    {"bucket": "codex", "window_minutes": 10080, "used_percent": 66.0, "reset_at": int(NOW) + 3600}], at=NOW)
+for later in (59, 60, 3599, 3600, 3601):
+    world.now = NOW + later
+    view("UA.edge +%d" % later)
+world.now = NOW + 0.5
+view("UA.edge +0.5")
+world.now = NOW
 from codex_auto_resume_advanced.engine import wrapwords
 OPTIONS = [(OptionKey.STOP_WORDS_FIVE_HOUR, 99), (OptionKey.WRAP_FIVE_HOUR, 97), (OptionKey.WRAP_WEEKLY, 75),
            (OptionKey.WRAP_STYLE, 1), (OptionKey.WRAP_RESET_TIME, wrapwords.OFF), (OptionKey.WRAP_STYLE, 3),
@@ -672,21 +715,21 @@ for key, value in OPTIONS:
     generation = runtime.state.meta()["generation"]
     call("UA.set %s=%r" % (key, value), runtime.arming.set_option, "usage_wrap_up", str(key), value,
          generation=generation, actor="dashboard")
-    call("UA.after %s=%r" % (key, value), runtime.arming.wordings_view, "usage_wrap_up")
+    view("UA.after %s=%r" % (key, value))
 for key, words in ((WordingKey.WRAP_CUSTOM_FIVE_HOUR, "Wrap up: {percent}% of the {window}, stop at {stop_at}, resets {reset}."),
                    (WordingKey.WRAP_CUSTOM_WEEKLY, "Weekly \u00fcber {used}"), (WordingKey.WRAP_CUSTOM_FIVE_HOUR, None)):
     generation = runtime.state.meta()["generation"]
     call("UA.wording %s" % key, runtime.arming.set_wording, "usage_wrap_up", str(key), words, generation=generation,
          actor="dashboard")
-    call("UA.with wording %s" % key, runtime.arming.wordings_view, "usage_wrap_up")
+    view("UA.with wording %s" % key)
 for language in ("de", "ko", "zz", None):
     Path(paths.settings_file).write_text(json.dumps({"continuation_language": language, "language": language}),
                                          encoding="utf-8")
-    call("UA.language %s" % language, runtime.arming.wordings_view, "usage_wrap_up")
+    view("UA.language %s" % language)
 Path(paths.settings_file).write_text("{not json", encoding="utf-8")
-call("UA.damaged settings", runtime.arming.wordings_view, "usage_wrap_up")
+view("UA.damaged settings")
 world.now = NOW + 7 * 86400
-call("UA.a week later", runtime.arming.wordings_view, "usage_wrap_up")
+view("UA.a week later")
 """
 
 
@@ -741,6 +784,11 @@ for channel in ("ntfy", "telegram"):
 runtime.states(fresh=True)
 tell("PA.watched", told())
 arm("PA.arm", runtime, "push_notices")
+# paused, or not told (anything but False): nothing is written
+for value in (True, None, "no"):
+    paused[0] = value
+    tell("PA.paused %r" % (value,), told())
+paused[0] = False
 for number, facts in enumerate((
         told(), told("interruption"), told("interruption", "network_transient"), told("failed", None),
         told("stopped", 5), told("needs_you", index=0), told("restarted", index=10000), told("memory_stopped", index=True),
@@ -750,10 +798,6 @@ for number, facts in enumerate((
         told("resumed", category="über", index=9999))):
     tell("PA.%d" % number, facts)
 rows("PA.rows")
-for value in (True, None, "no"):
-    paused[0] = value
-    tell("PA.paused %r" % (value,), told())
-paused[0] = False
 call("PA.events", runtime.state.set_option, "push_notices", str(OptionKey.PUSH_EVENTS), 0,
      generation=runtime.state.meta()["generation"], actor="dashboard")
 tell("PA.no events", told())
