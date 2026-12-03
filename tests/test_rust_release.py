@@ -642,6 +642,22 @@ class PublishedLinesTests(unittest.TestCase):
                               creationflags=NO_WINDOW, env=dict(os.environ, PYTHONIOENCODING="utf-8"))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
+    def test_a_rust_releases_tag_is_not_a_published_python_version(self):
+        """car-legacy stands in for the published PYTHON versions' runtime programs: a v0.6.27 tag (a Rust release) is
+        not one of them. Read with it, the list only moved its "last tag" and count columns, and v0.6.27-alpha's release
+        run - the first to see that tag - failed on test_car_legacys_list_is_what_the_tags_say (run 47170753151)."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("legacy_lines_under_test", ROOT / "rust" / "tools" / "legacy_lines.py")
+        lines = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(lines)
+        listed = "v0.5.1 v0.5.2 v0.6.26-beta.2 v0.6.26 v0.6.27-alpha v0.6.27-beta v0.6.27 v0.6.28 not-a-tag"
+        original = lines.git
+        lines.git = lambda *arguments: listed if arguments[:1] == ("tag",) else original(*arguments)
+        try:
+            self.assertEqual(lines.tags(), ["v0.5.2", "v0.6.26-beta.2", "v0.6.26"])
+        finally:
+            lines.git = original
+
 
 if __name__ == "__main__":
     unittest.main()
