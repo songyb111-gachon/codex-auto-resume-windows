@@ -14878,8 +14878,15 @@ window are as v0.6.26 shows them.
 * `cargo clippy --locked --all-targets -- -D warnings` and `cargo fmt --check`: both workspaces clean. `cargo deny check` (rust/): advisories, bans,
   licenses, sources ok.
 * `python rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced crates).
-* The GUI modules were run one at a time through `gui_lock.sh` from a cwd without `rust/` (make_gui builds a cargo launcher where it sees one): see
-  the seat's return for the list and the results; a module that failed under load was rerun alone before it was believed.
+* `bash advanced/rust/tools/check_rebuild.sh` (scratch on D:): rc 0, both editions' binaries identical with and without the advanced tree, the
+  advanced ones identical on a second build from nothing, no profile path in any .exe, .dll or .pdb.
+* GUI and test modules, one at a time through `gui_lock.sh` from a cwd without `rust/` (make_gui builds a cargo launcher where it sees one), standard
+  edition: test_gui_timeline_reason (7), test_timeline_order, test_reasons, test_wire_types, test_guiscan, test_structural_invariants,
+  test_gui_v0626_window_fixes, test_control, test_gui_layout (71, 1770 s), test_edition_audit, test_edition_build, test_dialog_list_card,
+  test_gui_v0624_dialog_card, test_gui_v0624_dialog_corner: all OK. Advanced edition: test_advanced_registry (65), test_advanced_page_runs,
+  test_advanced_window_findings, test_advanced_package: OK. Reds that are not this seat's: test_no_console_windows' make_gui launcher assertion and
+  test_edition_window's launcher-file assertion (no release launcher is built in this worktree); test_gui_layout's 31 reds in a first run under
+  load (its probe could not write its temporary DLL) were green when rerun alone.
 
 ### For the main session
 
