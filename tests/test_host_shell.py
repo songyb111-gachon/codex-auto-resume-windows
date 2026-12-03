@@ -255,7 +255,10 @@ ABANDONED = "previous watcher exited without releasing the mutex; reconciling be
 class ProcessTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.work = Path(tempfile.mkdtemp(prefix="car-host-shell-"))
+        # Resolved, as v0.6.26 and the host spell an installation (`Path.resolve()`: the long spelling, never TEMP's 8.3
+        # one such as a runner's RUNNER~1): the stop event and the mutex are named from the state folder so spelled, and
+        # the host's lines name its folder so.
+        cls.work = Path(tempfile.mkdtemp(prefix="car-host-shell-")).resolve()
         built = cls.work / "built"
         built.mkdir()
         cls.exe = build_host(built)
