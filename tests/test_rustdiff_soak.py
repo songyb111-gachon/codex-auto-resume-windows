@@ -517,10 +517,12 @@ class StandInTests(unittest.TestCase):
 class SelfCheckTests(unittest.TestCase):
     def test_the_five_minute_self_check_passes_on_the_rust_watcher(self):
         """soak.py --engine rust --hours 0.08: the Rust watcher beside the scratch Codex for five minutes, the compact day,
-        every event answered, the verdict passed. About 5.5 minutes: run it detached."""
+        every event answered, the verdict passed. About 5.5 minutes: run it detached. Sampled every 10 s: the memory rule
+        needs three samples in each window, and the 88-second windows of a 288-second run hold one each at the default 60."""
         with tempfile.TemporaryDirectory(prefix="car-soak-selfcheck-") as folder:
             done = subprocess.run([sys.executable, "-X", "utf8", str(RUSTDIFF / "soak.py"), "--engine", "rust", "--hours",
-                                   "0.08", "--drain", "60", "--report-dir", folder, "--work", folder],
+                                   "0.08", "--sample-seconds", "10", "--drain", "60", "--report-dir", folder,
+                                   "--work", folder],
                                   capture_output=True, timeout=900, creationflags=NO_WINDOW, cwd=str(ROOT))
             output = done.stdout.decode("utf-8", "replace") + done.stderr.decode("utf-8", "replace")
             reports = sorted(Path(folder).glob("soak-rust-*.json"))
