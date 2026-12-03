@@ -1395,7 +1395,7 @@ core with Rust as it is; the final **v0.6.27** is that core made naturally Rust-
 a pre-release because the core swapped as it is is a stage on the way to the Rust-native one, not a
 release worth having on its own.
 
-### v0.6.27-alpha 🚧 — Complete Rust core replacement (a pre-release)
+### v0.6.27-alpha ✅ — Complete Rust core replacement (a pre-release)
 
 The alpha is planned to replace the production Python core with Rust, as it is.
 
@@ -1447,6 +1447,10 @@ Rust
 
 PowerShell may remain as a thin layer for bootstrap, installation, updating, or similar Windows
 deployment work.
+
+### v0.6.27-beta 🚧 — What is finished, on the Rust core (a pre-release)
+
+The first beta of v0.6.27, released soon after the alpha with only what is finished. In both editions: a continuation taken back from Codex's queue and put back there anyway is never sent again, `watcher-running` tells "no watcher runs" from "cannot tell", the command line writes UTF-8 into a pipe or a file, and no power action is offered while it is turned off. In the advanced edition goal continuation tries the Goal channel on a Codex version measurement M2b was not made on and falls back to the ordinary continuation when Codex does not take it ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)), *Start the 5-hour window early* works again after a recovery ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)), and the audit's fixes to the measurements and the cards are in.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1728,8 +1732,13 @@ The third round: every audit once more over the finished code, the optical audit
 
         ↓
 
-v0.6.27-alpha  🚧 In development → v0.6.27
+v0.6.27-alpha  ✅ Released
 Complete Rust core replacement, in a pre-release
+
+        ↓
+
+v0.6.27-beta  🚧 In development → v0.6.27
+The first beta: what is finished, on the Rust core
 + Rust-native restructuring and optimization, in the final
 
         ↓
