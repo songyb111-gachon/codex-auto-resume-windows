@@ -15064,7 +15064,19 @@ an equivalent mutant: a final notice is delivered with no inbox, so the flag can
 CAUGHT; `advisory-ignored` (`evidence_for` drops advisories) CAUGHT - all three by RegistryDiff.test_evidence_and_evaluate;
 `json-error-class` (ids.rs `json_error` a TypeError) CAUGHT by IdsEdgesDiff. 9 of 10 caught, the miss equivalent.
 
-COVERAGE_PLACEHOLDER
+**Coverage, before / after** (before: seat cov's COVERAGE-unreached.md, every row below at 0; after: covmeasure on an instrumented
+release car-harness only, `--work D:\car-target\car-v0627-covstd --target covtarget --release-only --package std:car-harness`,
+`rustdiff --prof after -k NoticeActionDiff -k WatcherNoticeDiff -k IdsEdgesDiff -k test_evidence_and_evaluate -k TrayDiff`,
+Ran 6 OK, `report --stages after`; 10 functions with mismatched data):
+* reached now: car-watcher surface.rs `activate_with` (65 lines; three error-path closures still 0: settings unreadable, the
+  announce's refused delivery, activate's failure class); notices.rs `Route::watcher_notice` (38), `Route::deliver` (26),
+  `WatcherNotices::notice` (15), `Route::values` (8), `show` (7), `stand_in` (3), `local_clock` (5; its closure, the real CRT
+  clock, stays 0 - the diff hands a clock in), `card_setting`; toasts.rs `Toasts::new` (3); car-codex standing.rs `in_range`
+  (12) and the closure in `evidence_for` (1); car-machine ids.rs `json_error` (6).
+* still 0: notices.rs free `deliver` (5) and `Route::deliver`'s two closures (the plug's store look: no plug wants a notice in
+  the harness's App), `complete` (3, PowerShell's history copy).
+* car-brand tray_motion.rs `icon_motion_allowed` (10) reads reached in this build: seat cov's 0 was its mismatched-function
+  artifact (a debug and a release object of one crate), not a missing diff - TrayDiff reaches it.
 
 **Re-diff:** `python -X utf8 tests/rustdiff/rediff_covstd.py --reference v0.6.26` (diffs_covstd + diffs_codex_compat_registry,
 and the families sharing their files: diffs_surface_notifier/notify/card/uris, diffs_watcher_reload/pieces,
