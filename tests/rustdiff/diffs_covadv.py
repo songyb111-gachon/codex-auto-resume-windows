@@ -41,6 +41,11 @@ class CovAdvDiff(unittest.TestCase):
         the recorded addresses, the saved token and chat)."""
         self.compare("remote", 100)
 
+    def test_the_courier_card(self):
+        """control/courier.rs view, save and the pairing: every channel's address and secret checked, what is kept,
+        the refusals, a Credential Manager that refuses, the pairing's start and its time."""
+        self.compare("courier", 80)
+
 
 if __name__ == "__main__":
     unittest.main()

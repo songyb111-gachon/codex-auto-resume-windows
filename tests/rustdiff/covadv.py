@@ -532,6 +532,112 @@ call("RD.continue", remote.pair_state, runtime, secrets=PushSecrets(telegram_tok
 """
 
 
+# ---------------------------------------------------------------- 3b. the courier card: what it shows, what it keeps
+GROUPS["courier"] = r"""
+from codex_auto_resume_advanced.control import courier as card
+from codex_auto_resume_advanced.credentials import SecretError
+
+BOT = "123456789:" + "A" * 35
+
+
+class PushSecrets:
+    def __init__(self, fail=None, **kept):
+        self.kept, self.fail, self.calls = dict(kept), fail, []
+
+    def read(self, capability, name):
+        self.calls.append(["read", capability, name])
+        if self.fail == "read":
+            raise SecretError("locked")
+        return self.kept.get(name)
+
+    def write(self, capability, name, secret):
+        self.calls.append(["write", capability, name])
+        if self.fail == "write":
+            raise SecretError("locked")
+        self.kept[name] = secret
+
+    def delete(self, capability, name):
+        self.calls.append(["delete", capability, name])
+        if self.fail == "delete":
+            raise SecretError("locked")
+        return self.kept.pop(name, None) is not None
+
+
+def kept(label, secrets):
+    say(label + " kept", {name: (value if name != "smtp" else json.loads(value)) for name, value in
+                          sorted(secrets.kept.items())})
+
+
+paths, runtime, world = make(profile / "ca", "local_api")
+call("CA.view unknown", card.view, runtime, secrets=PushSecrets())
+call("CA.save unknown", card.save, runtime, {"channel": "ntfy", "url": "https://ntfy.sh/x"}, secrets=PushSecrets())
+paths, runtime, world = make(profile / "cb", "push_notices", "telegram_remote", "status_feed")
+for secrets in (PushSecrets(), PushSecrets(ntfy_url="https://ntfy.sh/x", telegram_token=BOT),
+                PushSecrets(telegram_token=BOT, telegram_chat="42", smtp="{}", webhook_url="https://h.example/"),
+                PushSecrets(fail="read", telegram_token=BOT)):
+    call("CB.view off", card.view, runtime, secrets=secrets)
+call("CB.save off", card.save, runtime, {"channel": "ntfy", "url": "https://ntfy.sh/x"}, secrets=PushSecrets())
+arm("CB.arm", runtime, "push_notices")
+SAVES = [
+    {}, {"channel": None}, {"channel": 5}, {"channel": "pigeon"}, {"channel": "NTFY", "url": "https://ntfy.sh/x"},
+    {"channel": "ntfy", "url": "https://ntfy.sh/covadv-topic"}, {"channel": "ntfy", "url": "http://ntfy.sh/x"},
+    {"channel": "ntfy", "url": ""}, {"channel": "ntfy", "url": None}, {"channel": "ntfy", "url": "javascript:alert(1)"},
+    {"channel": "ntfy", "url": "https://ntfy.sh/\u00fcber"}, {"channel": "ntfy", "url": "https://ntfy.sh/a b"},
+    {"channel": "ntfy", "url": "https://" + "a" * 3000 + ".example/"}, {"channel": "ntfy", "url": "https://127.0.0.1/x"},
+    {"channel": "ntfy", "url": "https://ntfy.sh:99999/x"}, {"channel": "ntfy", "url": "https://user:pw@ntfy.sh/x"},
+    {"channel": "webhook", "url": "https://hooks.example/in"}, {"channel": "webhook", "url": "https://hooks.example/in",
+                                                                "token": "s3cr3t-token"},
+    {"channel": "webhook", "url": "https://hooks.example/in", "token": ""},
+    {"channel": "webhook", "url": "https://hooks.example/in", "token": "has space"},
+    {"channel": "webhook", "url": "https://hooks.example/in", "token": 5},
+    {"channel": "webhook", "url": "bad", "token": "fine"},
+    {"channel": "telegram", "token": BOT}, {"channel": "telegram", "token": "123:short"},
+    {"channel": "telegram", "token": None}, {"channel": "telegram", "pair": "yes", "token": BOT},
+    {"channel": "email", "host": "smtp.example.com", "port": 587, "user": "me", "password": "pw",
+     "from": "me@example.com", "to": "you@example.com"},
+    {"channel": "email", "host": "smtp.example.com", "port": 25, "user": "me", "password": "pw",
+     "from": "me@example.com", "to": "you@example.com"},
+    {"channel": "email", "host": "smtp.example.com", "port": "587", "user": "me", "password": "pw",
+     "from": "me@example.com", "to": "you@example.com"},
+    {"channel": "email", "host": "localhost", "port": 465, "user": "me", "password": "pw",
+     "from": "me@example.com", "to": "you@example.com"},
+    {"channel": "email", "host": "smtp.example.com", "port": 465, "user": "me", "password": "p w",
+     "from": "me", "to": "you@example.com"},
+    {"channel": "email", "host": "smtp.example.com", "port": 465, "user": "me", "password": "pw",
+     "from": "me@example.com"},
+]
+for number, argument in enumerate(SAVES):
+    secrets = PushSecrets(telegram_chat="42", telegram_chat_name="Night shift", webhook_token="old")
+    call("CB.save %d" % number, card.save, runtime, argument, secrets=secrets)
+    kept("CB.save %d" % number, secrets)
+for fail in ("write", "delete"):
+    for argument in ({"channel": "ntfy", "url": "https://ntfy.sh/x"},
+                     {"channel": "webhook", "url": "https://hooks.example/in"}, {"channel": "telegram", "token": BOT}):
+        call("CB.save fails %s %s" % (fail, argument["channel"]), card.save, runtime, argument,
+             secrets=PushSecrets(fail=fail))
+generation = runtime.state.meta()["generation"]
+for option in ("ntfy", "telegram"):
+    generation = runtime.state.meta()["generation"]
+    call("CB.option " + option, runtime.arming.set_option, "push_notices", option, 1, generation=generation,
+         actor="dashboard")
+call("CB.view on", card.view, runtime, secrets=PushSecrets(ntfy_url="https://ntfy.sh/x", telegram_token=BOT,
+                                                           telegram_chat="42"))
+starts = []
+for number, (secrets, start) in enumerate(((PushSecrets(), lambda paths, word: starts.append(word) or True),
+                                           (PushSecrets(telegram_token=BOT), lambda paths, word: starts.append(word) or False),
+                                           (PushSecrets(telegram_token=BOT), lambda paths, word: starts.append(word) or True))):
+    found = card.save(runtime, {"channel": "telegram", "pair": True}, secrets=secrets, start=start)
+    shown = dict(found)
+    if isinstance(shown.get("code"), str):
+        shown["code"] = "digits" if len(shown["code"]) == 6 and shown["code"].isdigit() else shown["code"]
+    say("CB.pair %d" % number, [shown, list(starts)])
+    starts.clear()
+    call("CB.view pairing %d" % number, card.view, runtime, secrets=secrets)
+world.now = NOW + 1000
+call("CB.view pairing over", card.view, runtime, secrets=PushSecrets(telegram_token=BOT))
+"""
+
+
 def scenario_script(group: str, rust: bool) -> str:
     return (PRELUDE_RUST if rust else PRELUDE_PYTHON) + COMMON + GROUPS[group]
 
