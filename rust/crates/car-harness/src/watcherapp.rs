@@ -521,7 +521,8 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             Some(Value::Object(values)) => Some(values.clone()),
             _ => None,
         };
-        held.app.harness_assign_settings(map("settings"), map("stored"));
+        held.app
+            .harness_assign_settings(map("settings"), map("stored"));
     }
     let mut answer = Map::new();
     match call {
