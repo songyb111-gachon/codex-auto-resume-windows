@@ -208,6 +208,7 @@
   "page.tried.last.worked": "Dernier essai, {when} : il a réussi.",
   "page.tried.last.did_not": "Dernier essai, {when} : il a échoué.",
   "page.tried.last.unknown": "Dernier essai, {when} : son résultat n'a pas pu être confirmé.",
+  "page.timeline.channel_not_taken": "Retirée : Codex n'a pas pris la relance à temps. Elle est envoyée de la manière habituelle une fois établi que rien n'a été exécuté.",
   "page.col_feature": "Fonction",
   "page.col_state": "État",
   "page.confirm.account_restart": "Codex sera fermé puis relancé pour qu'il utilise le nouveau compte. Ce qui n'est pas enregistré dans la fenêtre de Codex peut être perdu.",

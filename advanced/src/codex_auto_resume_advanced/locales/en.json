@@ -38,6 +38,7 @@
   "page.tried.last.worked": "Last try, {when}: it worked.",
   "page.tried.last.did_not": "Last try, {when}: it did not work.",
   "page.tried.last.unknown": "Last try, {when}: what came of it could not be confirmed.",
+  "page.timeline.channel_not_taken": "Taken back: Codex did not take the continuation in time. It is sent the ordinary way once nothing ran.",
   "page.col_feature": "Feature",
   "page.col_state": "State",
   "page.confirm.changed": "Something changed since this was shown. This is how it stands now.",

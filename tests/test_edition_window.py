@@ -160,7 +160,9 @@ class PointTests(unittest.TestCase):
                                  # v0.6.23 (perffix): the steps that page is built ahead in.
                                  "EditionPageSteps": "gui/Dashboard.cs",
                                  # v0.6.24 final (J9): the tabs whose room the row keeps until it is known whether they show.
-                                 "TabsHeld": "gui/Dashboard.cs"})
+                                 "TabsHeld": "gui/Dashboard.cs",
+                                 # v0.6.27-beta.2 (seat tl): the Timeline's line written from one event of the journal.
+                                 "TimelineLineWritten": "gui/Dashboard.cs"})
         # No other shape of partial method: one with a body in a standard source would be
         # compiled into the standard window, which is the whole thing this rules out.
         whole = guiscan.whole()
@@ -187,7 +189,9 @@ class PointTests(unittest.TestCase):
                                  # v0.6.23: the edition's page made ready ahead (NextToPrepare, PreparedPage).
                                  "EditionPageNamed": 1, "EditionPageFor": 1, "EditionPageSteps": 1,
                                  # v0.6.24 final (J9): the Chat tab's room, held in the tab row's width (TabRowAt).
-                                 "TabsHeld": 1})
+                                 "TabsHeld": 1,
+                                 # v0.6.27-beta.2 (seat tl): the Timeline's line written from one event (BuildTimeline).
+                                 "TimelineLineWritten": 1})
 
 
 def copy_window(target: Path) -> Path:
@@ -277,7 +281,9 @@ class WindowTests(unittest.TestCase):
         # and (perffix) EditionPageSteps, the steps it is built ahead in.
         # v0.6.24 final (J9): TabsHeld - the tabs whose room the row keeps until it is known whether they show - declared and
         # called once.
-        self.assertEqual(self.cut_lines, 22 + 24, "twenty-two declarations and twenty-four calls")
+        # v0.6.27-beta.2 (seat tl): TimelineLineWritten - the Timeline's line written from one event of the journal - the
+        # twenty-third, declared once and called once.
+        self.assertEqual(self.cut_lines, 23 + 25, "twenty-three declarations and twenty-five calls")
         self.assertEqual(self.standard, (self.work / "without" / WINDOW).read_bytes())
 
     def test_the_advanced_window_carries_the_overlay_and_the_standard_one_does_not(self):

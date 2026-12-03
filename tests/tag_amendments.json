@@ -41,10 +41,11 @@
       "commits": [
         "6bf1ebe28",
         "0b1f98172",
-        "6c15a9141"
+        "6c15a9141",
+        "ca9e97687"
       ],
-      "sha256": "9bf64ca1aa4d104420f6777cb5f4f396158ae09b58dab21d9bff4d810c11e0eb",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities' (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "082582785d63f0ae6f3b747d38e093a5b8a7904f6fdb7f1bdffa30134ebd920e",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', and the Timeline's page.timeline.channel_not_taken (seat tl) (BETA_PAGE_KEYS), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -282,10 +283,12 @@
       "commits": [
         "604c87c20",
         "cec10a859",
-        "91ae9dd0d"
+        "91ae9dd0d",
+        "cf5972eec",
+        "b90739265"
       ],
-      "sha256": "a931d117ee90cf78c38aa5cf70504539dcdc629bda4cc8c8c68123f36bbaa4d1",
-      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in",
+      "sha256": "5451f1072488452c5998c4b3a47454cba8015cd84d7907087921e6e65195994b",
+      "keeps": "the window's overlay, normalisation, version resource and its [2, 2] subsystems are the tag's; the audit reads a launcher stand-in; the two tables of the window's partial points also list the beta's TimelineLineWritten (one declaration, one call) and the cut-out count is 23 + 25, every other assertion unchanged",
       "twin": "rust/crates/car-bin/tests/mcp_launcher_image.rs (subsystem 3) and advanced/rust/tools/check_rebuild.sh (the launcher's bytes the same with and without the advanced tree, codex-auto-resume-mcp.exe required)"
     },
     "tests/test_engine_shape.py": {

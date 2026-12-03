@@ -208,6 +208,7 @@
   "page.tried.last.worked": "Poslední pokus, {when}: vyšel.",
   "page.tried.last.did_not": "Poslední pokus, {when}: nevyšel.",
   "page.tried.last.unknown": "Poslední pokus, {when}: výsledek se nepodařilo potvrdit.",
+  "page.timeline.channel_not_taken": "Staženo zpět: Codex pokračování nepřevzal včas. Odešle se běžnou cestou, jakmile je jisté, že nic neproběhlo.",
   "page.col_feature": "Funkce",
   "page.col_state": "Stav",
   "page.confirm.account_restart": "Codex se zavře a znovu spustí, aby používal nový účet. Cokoli neuloženého v okně Codexu se může ztratit.",

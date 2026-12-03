@@ -208,6 +208,7 @@
   "page.tried.last.worked": "Utolsó próbálkozás, {when}: sikerült.",
   "page.tried.last.did_not": "Utolsó próbálkozás, {when}: nem sikerült.",
   "page.tried.last.unknown": "Utolsó próbálkozás, {when}: az eredményét nem sikerült megerősíteni.",
+  "page.timeline.channel_not_taken": "Visszavonva: a Codex nem vette át időben a folytatást. A szokásos módon megy el, amint biztos, hogy semmi sem futott le.",
   "page.col_feature": "Funkció",
   "page.col_state": "Állapot",
   "page.confirm.account_restart": "A Codex bezárul és újraindul, hogy az új fiókot használja. A Codex ablakában bármi nem mentett elveszhet.",

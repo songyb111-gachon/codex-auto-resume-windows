@@ -896,6 +896,7 @@
   "page.steer.state.refused": "83c874d33e8bff73",
   "page.steer.state.unconfirmed": "9b324cca457998c1",
   "page.steer.state.waiting": "721a0138f763440d",
+  "page.timeline.channel_not_taken": "e7e61f6dc465b02b",
   "page.tried.counts": "ed988839472d2d2a",
   "page.tried.last.did_not": "ad6bc0bf39d08733",
   "page.tried.last.unknown": "aa5c1371902f72a2",

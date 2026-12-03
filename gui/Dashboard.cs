@@ -1431,6 +1431,10 @@ namespace CodexAutoResume
         // read (Hero), just before they are written: the advanced edition, while a message of its chat is waiting to be
         // delivered or on its way, changes them to the working light and the words that say so.
         partial void HeroTold(ref string light, ref string head);
+        // v0.6.27-beta.2: one line of the Timeline dialog has been written from one event of the journal (BuildTimeline), before
+        // it is listed: the advanced edition words, in the line's Detail cell, a reason only a route of its own writes (the Goal
+        // try's take-back); every other line, and the standard window, are as they were.
+        partial void TimelineLineWritten(Dictionary<string, object> item, ListViewItem line);
 
         // ----------------------------------------------------------------- chrome
         private void BuildDashboard()

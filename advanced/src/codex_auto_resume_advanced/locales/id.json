@@ -208,6 +208,7 @@
   "page.tried.last.worked": "Percobaan terakhir, {when}: berhasil.",
   "page.tried.last.did_not": "Percobaan terakhir, {when}: tidak berhasil.",
   "page.tried.last.unknown": "Percobaan terakhir, {when}: hasilnya tidak bisa dipastikan.",
+  "page.timeline.channel_not_taken": "Ditarik kembali: Codex tidak mengambil pesan lanjutan tepat waktu. Pesan dikirim dengan cara biasa setelah dipastikan tidak ada yang berjalan.",
   "page.col_feature": "Fitur",
   "page.col_state": "Status",
   "page.confirm.account_restart": "Codex akan ditutup dan dimulai lagi agar memakai akun baru. Apa pun yang belum disimpan di jendela Codex bisa hilang.",

@@ -208,6 +208,7 @@
   "page.tried.last.worked": "Ostatnia próba, {when}: udana.",
   "page.tried.last.did_not": "Ostatnia próba, {when}: nieudana.",
   "page.tried.last.unknown": "Ostatnia próba, {when}: nie udało się potwierdzić wyniku.",
+  "page.timeline.channel_not_taken": "Wycofano: Codex nie przyjął kontynuacji na czas. Zostanie wysłana zwykłą drogą, gdy będzie pewne, że nic nie zostało uruchomione.",
   "page.col_feature": "Funkcja",
   "page.col_state": "Stan",
   "page.confirm.account_restart": "Codex zostanie zamknięty i uruchomiony ponownie, aby używał nowego konta. Wszystko, co niezapisane w oknie Codex, może zostać utracone.",

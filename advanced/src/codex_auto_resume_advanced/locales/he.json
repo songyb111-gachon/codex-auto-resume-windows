@@ -208,6 +208,7 @@
   "page.tried.last.worked": "הניסיון האחרון, {when}: הצליח.",
   "page.tried.last.did_not": "הניסיון האחרון, {when}: לא הצליח.",
   "page.tried.last.unknown": "הניסיון האחרון, {when}: לא ניתן היה לאשר מה יצא ממנו.",
+  "page.timeline.channel_not_taken": "נלקח בחזרה: Codex לא קיבל את הודעת ההמשך בזמן. היא נשלחת בדרך הרגילה ברגע שברור ששום דבר לא רץ.",
   "page.col_feature": "תכונה",
   "page.col_state": "מצב",
   "page.confirm.account_restart": "Codex ייסגר ויופעל שוב כדי שישתמש בחשבון החדש. כל מה שלא נשמר בחלון של Codex עלול ללכת לאיבוד.",

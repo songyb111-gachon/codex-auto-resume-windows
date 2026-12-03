@@ -1428,6 +1428,7 @@ namespace CodexAutoResume
                         // and a translated label for each would say no more than the state does.
                         string to = Str(item, "to_code");
                         line.SubItems.Add(to == null ? "" : S("code." + to, to.Replace('_', ' ')));
+                        TimelineLineWritten(item, line);
                         lines.Add(line);
                         times.Add(Number(item, "at"));
                     }

@@ -208,6 +208,7 @@
   "page.tried.last.worked": "最後の試行（{when}）: 成功しました。",
   "page.tried.last.did_not": "最後の試行（{when}）: 失敗しました。",
   "page.tried.last.unknown": "最後の試行（{when}）: 結果を確認できませんでした。",
+  "page.timeline.channel_not_taken": "取り下げ: Codex が時間内に継続メッセージを受け取りませんでした。何も実行されていないことを確かめてから、通常の方法で送信します。",
   "page.col_feature": "機能",
   "page.col_state": "状態",
   "page.confirm.account_restart": "新しいアカウントを使うように、Codex を閉じてもう一度起動します。Codex のウィンドウで保存していないものは失われることがあります。",
