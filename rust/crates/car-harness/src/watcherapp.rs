@@ -1,5 +1,5 @@
 //! Seat ui5: car-watcher's own `App` over a test's scratch home (`app.new`, `app.refresh`, `app.engine`, `app.announce`,
-//! `app.inbox`, `app.close`; seat ui6: `app.start_tray`, `app.notice_action`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
+//! `app.inbox`, `app.close`; seat ui6: `app.start_tray`, `app.notice_action`; seat covstd: `app.watcher_notice`), for tests/rustdiff/appproxy.py: the reference's `codex_auto_resume.app.App` under
 //! `CODEX_AR_CORE=rust` asks these instead of deciding itself.
 //!
 //! What is the watcher's here is car-watcher's, unchanged: `App::new` (the first read, the clamp, the stamp), the World
@@ -277,6 +277,12 @@ impl ToastShell {
         Value::Array(std::mem::take(
             &mut *self.runs.lock().unwrap_or_else(PoisonError::into_inner),
         ))
+    }
+    fn count(&self) -> usize {
+        self.runs
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
     }
 }
 
@@ -678,6 +684,52 @@ fn step(call: &str, held: &mut Held, request: &Map) -> Value {
             match result {
                 Ok(word) => {
                     answer.insert("result".into(), Value::from(word.as_str()));
+                }
+                Err(_) => return raised("panic"),
+            }
+        }
+        "app.watcher_notice" => {
+            // Seat covstd: a notice about the watcher itself. `via` "show" is `_show_watcher_notice(event, detail,
+            // final)` (what the queue runs for each; its bool), "final" is `_watcher_notice(..., final=True)` (raised
+            // at once), "queue" is `_watcher_notice(...)` on the watcher's own queue, waited for up to `wait` seconds
+            // until a toast ran. The presence, toast and clock are the test's, as at app.announce.
+            let event = text(request, "event").unwrap_or_default();
+            let detail = match request.get("detail") {
+                Some(Value::Object(map)) => map.clone(),
+                _ => Map::new(),
+            };
+            let last = matches!(request.get("final"), Some(Value::Bool(true)));
+            let via = text(request, "via").unwrap_or_default();
+            let wait = match request.get("wait") {
+                Some(Value::Int(seconds)) => seconds.as_i64().unwrap_or(0),
+                _ => 0,
+            };
+            let toasts = stand_in(request);
+            let result = catch_unwind(AssertUnwindSafe(|| match via.as_str() {
+                "final" => World::watcher_notice(&held.app, &event, detail.clone(), true)
+                    .map(|()| Value::Null),
+                "queue" => {
+                    let queued = World::watcher_notice(&held.app, &event, detail.clone(), false);
+                    let until = std::time::Instant::now()
+                        + Duration::from_secs(u64::try_from(wait).unwrap_or(0));
+                    while toasts.count() == 0 && std::time::Instant::now() < until {
+                        std::thread::sleep(Duration::from_millis(20));
+                    }
+                    queued.map(|()| Value::Null)
+                }
+                _ => held
+                    .app
+                    .harness_show_watcher_notice(&event, &detail, last)
+                    .map(Value::Bool),
+            }));
+            car_watcher::notices::stand_in(None);
+            answer.insert("runs".into(), toasts.runs());
+            match result {
+                Ok(Ok(shown)) => {
+                    answer.insert("shown".into(), shown);
+                }
+                Ok(Err(failure)) => {
+                    answer.insert("failed".into(), Value::from(failure.class.as_str()));
                 }
                 Err(_) => return raised("panic"),
             }

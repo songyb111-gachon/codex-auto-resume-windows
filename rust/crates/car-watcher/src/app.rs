@@ -356,6 +356,14 @@ impl App {
         (&self.settings, &self.stored)
     }
 
+    /// `_show_watcher_notice(event, detail, final)` - what the watcher's own notices' queue runs for each one - for the
+    /// differential harness (car-harness `app.watcher_notice`, seat covstd); the product reaches it through
+    /// `World::watcher_notice` and its queue only.
+    #[doc(hidden)]
+    pub fn harness_show_watcher_notice(&self, event: &str, detail: &Map, last: bool) -> Res<bool> {
+        self.route().watcher_notice(event, detail, last)
+    }
+
     pub(crate) fn control(&self) -> car_control::Control {
         car_control::Control::new(
             self.paths.clone(),
