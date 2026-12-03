@@ -443,6 +443,44 @@ fn checked_clean_it_stays_on_with_the_notice_and_says_so_once() {
     let _ = std::fs::remove_dir_all(&base);
 }
 
+/// Seat nufix (REVIEW-nu NUR-1, DECISIONS.md "REVIEW-nu's findings"): a warning the person confirmed when turning it on
+/// for the old Codex never keeps it on where the new one trips it - off with the tripping reason, as with nothing
+/// confirmed, whatever the automatic check's word (v0.6.26's world: off as a changed version).
+#[test]
+fn a_warning_confirmed_on_the_old_version_still_turns_it_off_on_the_new_one() {
+    for reack in [
+        Reacknowledge::Pending,
+        Reacknowledge::Checked,
+        Reacknowledge::CouldNotTell,
+    ] {
+        let base = home(&format!("confirmed-{reack:?}"));
+        let world = world(OLD, Some(reack));
+        *lock(&world.compat) = "INCOMPATIBLE";
+        let shared = runtime(&base, &world);
+        arm(&shared, OLD, false);
+        read_states(&shared);
+        assert_eq!(
+            stood(&listed(&shared, GOAL)).1,
+            "armed",
+            "confirmed on the old version: on"
+        );
+        *lock(&world.engine) = NEW.to_owned();
+        read_states(&shared);
+        assert_eq!(
+            stood(&listed(&shared, GOAL)),
+            (
+                "off".to_owned(),
+                "off".to_owned(),
+                Value::from("incompatible"),
+                null()
+            ),
+            "{reack:?}"
+        );
+        drop(shared);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
 #[test]
 fn pending_it_is_held_with_nothing_written_then_the_check_decides() {
     let (world, shared, base) = after_update("pending", Some(Reacknowledge::Pending), false);
@@ -462,7 +500,7 @@ fn pending_it_is_held_with_nothing_written_then_the_check_decides() {
             Value::from("engine_changed")
         )
     );
-    // Another update the check cannot tell of: off, as v0.6.26.
+    // Another update the check could not be made for: off, as v0.6.26.
     *lock(&world.engine) = NEWER.to_owned();
     *lock(&world.reack) = Some(Reacknowledge::Off);
     read_states(&shared);
@@ -485,6 +523,7 @@ fn kept_on_and_the_same_version_are_untouched() {
         Reacknowledge::Off,
         Reacknowledge::Pending,
         Reacknowledge::Checked,
+        Reacknowledge::CouldNotTell,
     ] {
         let base = home(&format!("kept-{reack:?}"));
         let kept = world(OLD, Some(reack));
@@ -594,7 +633,11 @@ fn the_product_reads_the_automatic_checks_record() {
             record(Some(NEW), "{\"m1\": \"pass\"}", now - 9_000.0),
             Reacknowledge::Checked,
         ),
-        (record(Some(NEW), "{}", now - 9_000.0), Reacknowledge::Off),
+        // Seat nufix (REVIEW-nu NUR-N3): graded nothing could not tell (it was Off).
+        (
+            record(Some(NEW), "{}", now - 9_000.0),
+            Reacknowledge::CouldNotTell,
+        ),
         (record(None, "{}", now - 5.0), Reacknowledge::Pending),
         (record(None, "{}", now - 9_000.0), Reacknowledge::Off),
         ("{".to_owned(), Reacknowledge::Pending),
@@ -670,6 +713,11 @@ fn every_language_says_an_update_keeps_it_on_unless_the_check_finds_a_problem() 
         .expect("the English line")
         .clone();
     assert!(said.contains("automatic check"), "{said}");
+    // Seat nufix (REVIEW-nu NUR-4): a check that runs but cannot tell keeps it on, and the line says so.
+    assert!(
+        said.contains("cannot tell, it stays on") && said.contains("not been measured"),
+        "{said}"
+    );
     assert!(
         !said.contains("A new version of Codex turns it off"),
         "{said}"

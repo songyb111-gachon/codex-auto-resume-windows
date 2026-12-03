@@ -469,14 +469,19 @@ pub fn corroborable(entry: &Value) -> Option<Str> {
 
 /// `snapshot_spent(hint)`: whether the rollout's rate-limit snapshot before the failure (the reset hint
 /// `payload::choose_reset` makes of it) shows a window spent: one at 100 % or more whose reset is not before the
-/// failure. The 90 % hint and an unknown hint are no window spent.
+/// failure. The 90 % hint and an unknown hint are no window spent. Seat nufix (REVIEW-nu NUR-N4): only a window of the
+/// codex bucket (`codex:primary`, `codex:secondary`) - never another model's.
 pub fn snapshot_spent(hint: &Map) -> bool {
     let limit = get(hint, "limit_type");
     matches!(get(hint, "reset_at"), Value::Int(_) | Value::Float(_))
-        && matches!(limit, Value::Str(_))
+        && matches!(limit, Value::Str(word)
+            if word.as_str().is_some_and(|word| word.starts_with(CODEX_WINDOW)))
         && !pyval::is(limit, UNKNOWN)
         && !pyval::is(limit, PRIMARY_HINT)
 }
+
+/// The limit type of a codex-bucket window `payload::choose_reset` names (`codex:<window>`): the one bucket NU6 reads.
+pub const CODEX_WINDOW: &str = "codex:";
 
 /// `snapshot_high(hint)`: whether the snapshot shows the codex window high enough (90 % or more, its reset not before
 /// the failure) to ask the live usage whether it is spent.
@@ -486,7 +491,8 @@ pub fn snapshot_high(hint: &Map) -> bool {
 
 /// `reading_spent(reading, completed_at)`: whether a live usage reading (`usage::parse_usage`'s, its `windows`) shows
 /// a window spent - 100 % or more - whose reset is unknown or not before the failure; with the reset then: the latest
-/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent.
+/// of theirs where every one is known, else None (the conservative poll). The outer None: no window spent. Seat nufix
+/// (REVIEW-nu NUR-N4): only a window of the codex bucket (`"bucket": "codex"`) counts - never another model's.
 pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
     let Value::Object(reading) = reading else {
         return None;
@@ -501,6 +507,9 @@ pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
         let Value::Object(window) = window else {
             continue;
         };
+        if !pyval::is(get(window, "bucket"), "codex") {
+            continue;
+        }
         let used = get(window, "used_percent");
         let spent = matches!(used, Value::Int(_) | Value::Float(_))
             && pyval::is_finite(used).unwrap_or(false)
@@ -538,9 +547,14 @@ pub fn reading_spent(reading: &Value, completed_at: f64) -> Option<Value> {
     Some(latest)
 }
 
+/// The store's bound on a record's `limit_type` (car-store `validate.rs`: 160 code points, none below 32 nor 127).
+pub const LIMIT_TYPE_POINTS: usize = 160;
+
 /// `corroborated_hint(reset_at, limit_type)`: the reset hint a corroborated failure is registered with - its reset
 /// (None: the conservative poll), `limit_type` marked CORROBORATED, and uncertain always (the live usage is read
-/// again before anything is sent).
+/// again before anything is sent). Seat nufix (REVIEW-nu NUR-3): the marked limit type always fits the store's field -
+/// a control character becomes "?", and it is cut to LIMIT_TYPE_POINTS whole characters - so a long reading (many
+/// windows' minutes joined) never makes a record the store refuses.
 pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
     let mut hint = Map::new();
     let reset = match reset_at {
@@ -548,10 +562,18 @@ pub fn corroborated_hint(reset_at: &Value, limit_type: &str) -> Map {
         _ => Value::Null,
     };
     hint.insert(Str::from("reset_at"), reset);
-    hint.insert(
-        Str::from("limit_type"),
-        Value::from(format!("{CORROBORATED}{limit_type}").as_str()),
-    );
+    let marked: String = format!("{CORROBORATED}{limit_type}")
+        .chars()
+        .map(|each| {
+            if (each as u32) < 32 || each as u32 == 127 {
+                '?'
+            } else {
+                each
+            }
+        })
+        .take(LIMIT_TYPE_POINTS)
+        .collect();
+    hint.insert(Str::from("limit_type"), Value::from(marked.as_str()));
     hint.insert(Str::from("uncertain"), Value::Bool(true));
     hint
 }

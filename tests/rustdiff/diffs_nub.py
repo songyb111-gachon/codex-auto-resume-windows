@@ -8,10 +8,13 @@ rails (`intended.held`, every case named), and every neighbouring case held equa
   keeps old data as the product does (`"keep_old": true`; the reference ignores the key). Only an expired download with a
   higher sequence, beside no fresh adopted document, differs: Rust adopts it (its FAILs kept for the engine in force, its
   PASSes lapsed), v0.6.26 removed it.
-* `ReacknowledgeDiff` (NU9, Q7): `arming.standing` against car-adv's `standing_beta` for the automatic check's three
+* `ReacknowledgeDiff` (NU9, Q7): `arming.standing` against car-adv's `standing_beta` for the automatic check's four
   words, over capabilities and rows around a Codex update. The reference answers the tag's `standing` for every word;
   only a capability on, not kept on, acknowledged for the old version, with nothing tripping, differs - held
-  (`compat_unknown`, nothing written) while the check is to come, on with the `engine_changed` notice once it ran.
+  (`compat_unknown`, nothing written) while the check is to come, on with the `engine_changed` notice once it ran or
+  could not tell (seat nufix). Where the new version trips a warning the person confirmed for the OLD one (seat nufix,
+  REVIEW-nu NUR-1), it is off as in v0.6.26, with the tripping reason in place of `engine_changed` once the check's word
+  is not v0.6.26's own (entry NUR1-confirmed-warning-trips).
 
 Alone: `cd tests && PYTHONPATH="../src;." python -X utf8 -m unittest rustdiff.diffs_nub`. `CAR_NUB_DUMP=<file>` writes
 every case's two answers there (to read an entry's values from).
@@ -172,23 +175,36 @@ for d in DEFS:
                 "send_again": False}
         made.update(changes)
         return made
+    gone = [[str(m), "fail"] for m in d.measurements[:1]]
+    failed = [[str(m), "fail", NEW] for m in d.measurements[:1]]
     scenarios = (
-        ("clean", row(), CLEAR, view(NEW, "COMPATIBLE", d), []),
-        ("incompatible", row(), CLEAR, view(NEW, "INCOMPATIBLE", d), []),
-        ("failed here", row(), CLEAR, view(NEW, "FAILED_HERE", d), []),
-        ("statement changed", row(statement_revision=d.revision + 1), CLEAR, view(NEW, "COMPATIBLE", d), []),
-        ("a call gone", row(), CLEAR, view(NEW, "COMPATIBLE", d),
-         [[str(m), "fail"] for m in d.measurements[:1]]),
-        ("kept on", row(keep_on=True), CLEAR, view(NEW, "COMPATIBLE", d), []),
-        ("same version", row(engine_version=NEW), CLEAR, view(NEW, "COMPATIBLE", d), []),
-        ("watched", row(state="shadow"), CLEAR, view(NEW, "COMPATIBLE", d), []),
-        ("forced to watch", row(), SHADOW, view(NEW, "COMPATIBLE", d), []),
-        ("engine unknown", row(), CLEAR, view(None, "COMPATIBLE", d), []),
+        ("clean", row(), CLEAR, view(NEW, "COMPATIBLE", d), [], []),
+        ("incompatible", row(), CLEAR, view(NEW, "INCOMPATIBLE", d), [], []),
+        ("failed here", row(), CLEAR, view(NEW, "FAILED_HERE", d), [], []),
+        ("statement changed", row(statement_revision=d.revision + 1), CLEAR, view(NEW, "COMPATIBLE", d), [], []),
+        ("a call gone", row(), CLEAR, view(NEW, "COMPATIBLE", d), [], gone),
+        ("kept on", row(keep_on=True), CLEAR, view(NEW, "COMPATIBLE", d), [], []),
+        ("same version", row(engine_version=NEW), CLEAR, view(NEW, "COMPATIBLE", d), [], []),
+        ("watched", row(state="shadow"), CLEAR, view(NEW, "COMPATIBLE", d), [], []),
+        ("forced to watch", row(), SHADOW, view(NEW, "COMPATIBLE", d), [], []),
+        ("engine unknown", row(), CLEAR, view(None, "COMPATIBLE", d), [], []),
+        # Seat nufix (REVIEW-nu NUR-1): the same warning confirmed when it was turned on for the OLD version.
+        ("confirmed incompatible", row(warnings=["unmeasured", "incompatible"]), CLEAR,
+         view(NEW, "INCOMPATIBLE", d), [], []),
+        ("confirmed failed here", row(warnings=["unmeasured", "failed_here"]), CLEAR,
+         view(NEW, "FAILED_HERE", d), [], []),
+        ("confirmed a call gone", row(warnings=["unmeasured", "auto_check_failed"]), CLEAR,
+         view(NEW, "COMPATIBLE", d), [], gone),
+        ("confirmed measurement failed", row(warnings=["unmeasured", "measurement_failed"]), CLEAR,
+         view(NEW, "COMPATIBLE", d), failed, []),
+        ("confirmed, kept on", row(warnings=["unmeasured", "failed_here"], keep_on=True), CLEAR,
+         view(NEW, "FAILED_HERE", d), [], []),
     )
-    for scenario, made, shape, shown, checked in scenarios:
-        for reack in ("off", "pending", "checked"):
+    # "could_not_tell" (seat nufix, REVIEW-nu NUR-N3): a record of the new version with no readable word.
+    for scenario, made, shape, shown, table, checked in scenarios:
+        for reack in ("off", "pending", "checked", "could_not_tell"):
             names.append("%s %s %s" % (d.id, scenario, reack))
-            cases.append(["arming.pure.standing_beta", dumped, made, shape, shown, [], checked, reack])
+            cases.append(["arming.pure.standing_beta", dumped, made, shape, shown, table, checked, reack])
 
 def standing_beta(d, row, shape, shown, table, checked, reack):
     # The reference has no automatic check's word to read: v0.6.26's standing for every one.
@@ -209,7 +225,7 @@ class ReacknowledgeDiff(advdiff.AdvDiff):
         self.assertEqual(made.returncode, 0, made.stderr[-3000:].decode("utf-8", "replace"))
         done = json.loads(made.stdout.decode("utf-8"))
         names, cases, expected = done["names"], done["cases"], done["results"]
-        self.assertGreaterEqual(len(cases), 5 * 10 * 3 - 30, "every capability's scenarios")
+        self.assertGreaterEqual(len(cases), 5 * 15 * 4 - 60, "every capability's scenarios")
         actual = advref.ask({"cases": cases})["results"]
         self.assertEqual(len(actual), len(expected))
         for name, want, got in zip(names, expected, actual):

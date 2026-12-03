@@ -16908,7 +16908,7 @@ store (`c5861d59c`, --no-ff `9db50524e`; the statement's `tried` and `local` fie
   the button on a FAIL here, A2 the button with no engine, A3 the restart not read back, A4 every world keeping
   evidence.
 
-### For the beta.2 changelog
+### NU8 (car-codex `pairing.rs`, car-platform, seat nu-c)
 
 On a version of Codex the advanced compatibility data has not measured, Use a reset credit at the limit you pick now
 spends on its own once your own Use a reset credit now on that version was seen to reset the window and take exactly
@@ -17198,3 +17198,112 @@ Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name
   log line names its long folder: one FAIL. setUpClass now resolves the scratch folder. Result: 10/10 in the Python
   lane and on the Rust core, standard and advanced, under the 8.3 TEMP and the usual one; all five ProcessTests ran.
 * car-bin fmt --check and clippy --all-targets -D warnings: rc=0.
+
+## Seat nufix: REVIEW-nu's findings fixed (branch `car-v0627-nufix`, from `car-v0627-nur` `e95e0e6f3`, corefix 9baeaf413 in, 2026-12-03)
+
+The main session's picks: DECISIONS.md "REVIEW-nu's findings (main session, 2026-12-03 ~05:20; routine picks under the
+owner's Q7 and the port rule)". One commit per finding; each of seat nur's reproductions runs by default now (no ignore,
+no environment gate); each fix was reverted once (a mutation) and its test failed, then restored.
+
+### NU9 (car-adv `arming.rs`, seat nu-b)
+
+* **NUR-1** (BLOCKER, 1c5a34d49): in `standing_beta`, a capability on, not kept on, acknowledged for the OLD Codex,
+  turns off on the new one wherever the full warning set (`warnings_for`) holds a tripping reason (failed here, the local
+  check failed, incompatible, measurement failed, the automatic check failed) - the old confirmation no longer masks it.
+  Off with that first tripping reason as its change (v0.6.26 says `engine_changed`; entry NUR1-confirmed-warning-trips).
+  Tests: `arming_nur_tests.rs` NUR-1 (un-ignored, every reacknowledgement), `tests/nub_upkeep.rs`
+  `a_warning_confirmed_on_the_old_version_still_turns_it_off_on_the_new_one`. Mutation: the check removed - both fail.
+* **NUR-4 + NUR-N3** (85628097b): the rule stays; `Reacknowledge::CouldNotTell` (new): a record of the new version with no
+  readable word (no measurement name and result word both known) - garbled, empty or newer - is "could not tell", never
+  `Checked`; it keeps the capability on with the `engine_changed` notice and its UNMEASURED warning, its tripping look made
+  with an empty result set. The words: `page.confirm.version` in all 22 advanced catalogs gains one sentence (English:
+  "Where the check runs but cannot tell, it stays on and shows that it has not been measured with that version."), the
+  basis digests renewed, AdvancedPage.cs's fallback English the same; `l10n.py --advanced check` clean. Note: nu-b's
+  "graded nothing" (empty results) was Off and is CouldNotTell now. Tests: the NUR-4 and N3 tests of
+  `arming_nur_tests.rs` (renamed to what is now true), `arming_nu9_tests.rs` (four reacknowledgements), `nub_upkeep.rs`
+  (words). Mutation: "readable" made "non-empty" - N3 fails.
+* Diff: `diffs_nub.py` ReacknowledgeDiff gains five "confirmed ..." scenarios and the `could_not_tell` word;
+  intended NU9-reacknowledge gains the could-not-tell cases (summary amended), new entry NUR1-confirmed-warning-trips (72b93c3fc; 28 NU9 cases, 50 NUR1 cases).
+
+### NU6 (car-engine `detect.rs`, car-policy `failures.rs`, car-codex `rollout.rs`, seat nu-a)
+
+* **NUR-5** (bbd50935a): `read_scan` under `Ended::AnyError` forgets the snapshots seen so far at another turn's
+  `task_complete` without an error object (that turn ran, so the window it showed was not blocking); the failed turn's own
+  snapshot and one before an errored turn still speak; the usage-limit reset hint is untouched. Test: `nur_nu6_review.rs`
+  `a_snapshot_a_later_successful_turn_contradicts_is_not_a_spent_window` (un-ignored, two cases added). Mutation: the
+  clear skipped - fails.
+* **NUR-N4** (7791f16b0): only the codex bucket corroborates - the scan keeps no other `limit_id` for NU6,
+  `snapshot_spent` wants a `codex:` limit type, `reading_spent` skips windows whose bucket is not `codex`. Tests:
+  `nur_nu6_review.rs` `a_spent_window_of_another_bucket_is_not_this_turns_usage` (un-ignored; plus: another bucket's
+  spent window never hides the codex window at 95 %), `nu6_corroboration.rs` (windows named `codex`, other-bucket
+  negatives). Mutations: scan filter, snapshot prefix, reading bucket - each fails.
+* **NUR-3** (c7c637505): `corroborated_hint` maps control characters to "?" and cuts to `LIMIT_TYPE_POINTS` (160) whole
+  characters; `collect` treats a corroborated record the store refuses as looked at (`uncorroborated`, cleared past 512)
+  and goes on with the other conversations. Tests: `car-policy/tests/nufix_limit_type.rs` (new), diffs_nur_review
+  `test_a_long_reading_does_not_stop_every_other_detection`. Mutations: no cut, no control map - fail.
+* **NUR-2** (562e32d31): `quiet` = Observe only, or the usage-limit category off, or the administrator's disable: no
+  live usage reading (the snapshot alone may still speak; it starts nothing). Test: diffs_nur_review
+  `test_no_usage_is_read_where_nothing_would_be_sent` (0 readings, as v0.6.26).
+* **NUR-6** (2f1fbbc49): a failure `corroborated` registers is kept in `passed_known` for its turn, so `say_passed_over`
+  never logs it `not_taken_up` in the same tick. Test: diffs_nur_review
+  `test_a_recovered_failure_is_not_also_logged_as_passed_over`; intended NU6-snapshot-spent and NU6-reading-spent amended
+  (their Rust `logged` lose `not_taken_up` - the text the fix changes).
+* diffs_nur_review runs by default (the CAR_NUR_FINDINGS gate removed); new
+  `test_a_contradicted_or_foreign_window_is_passed_over_as_in_v0626` (NUR-5, N4: records, sends and log words EQUAL to
+  v0.6.26; the reading of another bucket's window still costs NU6's one reading at 95 %).
+
+### NU8 (car-codex `pairing.rs`, car-platform, seat nu-c)
+
+* **NUR-N1 + NUR-N2** (0380e7485): `app_signed_by` asks `System::package_records` (car-platform `kernel::package_records`:
+  `GetPackagesByPackageFamily` + `GetPackagePathByFullName` + `GetStagedPackageOrigin`) and takes only a record whose
+  identity name is `OpenAI.Codex` and whose origin is the Store (`PackageOrigin_Store`; developer mode signed or not,
+  sideloaded, inbox, unknown - never), its root from the package API (never ProgramW6432), its main resolved still inside
+  the resolved root. The signer is compared on its whole identity (`System::signer_identity`, car-platform
+  `authenticode::signer_identity`: the hex of every chain certificate's Subject blob, joined) - the engine's and the
+  main's; the exact "OpenAI OpCo, LLC" rule is still first and unchanged; an empty signer is no signer. Both seams fail
+  closed by default (no records; `Err(None)`). Rust tests use synthetic records and identities only (`nur_nu8_review.rs`,
+  `nu8_package_signer.rs`, car-platform `nufix_package_record_tests`). The engine's signature is now read twice on the
+  first ask (name, then identity), never again while its file stays. Mutations: the Store filter, the name filter, the
+  inside check, a common-name identity, the origin test - each fails. Diff: `diffs_codex_nu8.py` 4 new EQUAL worlds
+  (developer mode, another app's name, another chain, another subject).
+* **NUR-7** (337d7b455): car-bin `engine_trusted` answers through `trusted_answer`: 0 for `openai_signature` and
+  `package_signer` (`SIGNATURE_TRUSTS`), 1 otherwise. Test: `roles::nufix_tests`. Mutation: package_signer dropped - fails.
+
+### For later seats and the main session
+
+* car-bin `SystemOutside` still has no `official_engine` (the trait's default None), so the product's `engine-trusted`
+  answers 1 for every path - known since S8.2 ("refused (1) until the integration hands `Outside::official_engine` in");
+  car-bin does not depend on car-codex. NUR-7 holds for the function; wiring it is the integration's.
+* install.ps1:1007-1008's comment still names `openai_signature` alone (an installer file, not this seat's).
+* The live look nu-c asked for (that the installed app's main carries an Authenticode signature) now also covers the
+  Store origin and chain identity; without it NU8 fails closed exactly as v0.6.26.
+* rediff_nua's 9 test-level DIFFERs (EnginePanicDiff 6, EnginePoolDiff 3: the harness's engineproxy raises
+  `AttributeError` on `_session` before either side answers) are nu-a's documented harness errors, unchanged by this
+  seat; its cases through the rails stay 0 DIFFER, 0 STALE. A harness seat fixes the proxy.
+* nu-b's autocheck record that "graded nothing" (results empty, or holding no word the product reads) is now
+  `Reacknowledge::CouldNotTell`, never `Checked` (NUR-N3): a later seat reading `reacknowledgement` must not treat an
+  empty record as a clean check.
+
+### Diff-level mutations and the targeted diffs
+
+* Harness rebuilt each time, restored after: NUR-2 (`quiet` false) fails `test_no_usage_is_read_where_nothing_would_be_sent`;
+  NUR-6 (no `passed_known` keep) fails `test_a_recovered_failure_is_not_also_logged_as_passed_over`; NUR-3 (no cut and
+  the refused record stopping `collect` again) fails `test_a_long_reading_does_not_stop_every_other_detection`. (The
+  detect.rs half of NUR-3 alone is unreachable once the hint is bounded: kept as defence.)
+* `run.py --build --reference v0.6.26 --reference-python bundled -k diffs_nur_review -k diffs_nub -k diffs_engine_nu6 -k
+  diffs_codex_nu8`: 9 tests OK; tests 4 EQUAL, 5 INTENDED, 0 DIFFER; cases 303 EQUAL, 107 INTENDED (NU6-* 3, NU7 12, NU8
+  9 + 5, NU9-reacknowledge 28, NUR1-confirmed-warning-trips 50), 0 DIFFER, 0 STALE. diffs_nur_review with
+  CAR_NUR_FINDINGS=1: 4 tests OK (the variable changes nothing now).
+
+### End run (every CAR_NO_REAL_* guard set; a9c57d066 plus this section)
+
+* Re-diffs, `--reference v0.6.26`: rediff_nub 22 tests OK, cases 26822 EQUAL, 140 INTENDED, 0 DIFFER, 0 STALE;
+  rediff_nu_c 59 tests OK, tests 57 EQUAL, 2 INTENDED (NU8-package-signer 9, NU8-package-signer-engine-checks 5), cases
+  2084 EQUAL, 14 INTENDED, 0 DIFFER, 0 STALE; rediff_nua cases 53 EQUAL, 20 INTENDED, 0 DIFFER, 0 STALE (tests 83 EQUAL,
+  5 INTENDED, 9 DIFFER - the engineproxy harness errors above).
+* Both workspaces: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny --locked check`
+  clean; `cargo test --locked` green in advanced/rust and in rust except car-platform `registry_override` and
+  `toast_guard`, which assert the stub registry and toast script and fail only because the run itself sets
+  CAR_NO_REAL_REGISTRY/TOAST (green with those two unset). car-bin lib 11 tests and car-adv `nur_tests` 3 OK.
+* check_groundwork.py 0; test_advanced_page_standard 0; check_rebuild.sh 0 (every artefact the same twice, no profile
+  path in any .exe, .dll or .pdb; scratch under D:\car-target\car-v0627-nufix\rebuild).

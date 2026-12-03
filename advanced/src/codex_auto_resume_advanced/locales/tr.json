@@ -236,7 +236,7 @@
   "page.confirm.run_stop": "Bu tur durdurulsun mu? Codex, Codex'teki Durdur gibi, izleyicinin bir sonraki bakışında onu keser ve kurtarma o tur nasıl biterse öyle biter.",
   "page.confirm.send_again": "Emin değilse yeniden de gönderilsin mi? \"{name}\" tarafından gönderilen bir devam mesajının ulaştığı kanıtlanamadığında, 15 dakika ile 6 saat sonrası arasında aynı işaretle bir kez daha gönderilir; ancak ne Codex'in geçmişinde ne de kuyruğunda bulunuyorsa ve o zamandan beri sohbette hiçbir şey olmadıysa. İlki sonunda ulaşırsa sohbet aynı devam mesajını iki kez alır. İşaret ardından iki kez bulunursa yeniden gönderme kendiliğinden kapanır. Bu, 0.2, A6, E2 ve H2'den ayrılır ve yalnızca yöneticinizin ilkesi Emin değilse bir kez daha'ya da izin verdiğinde çalışır.",
   "page.confirm.send_now": "Bu kurtarmanın devam mesajı şimdi gönderilsin mi? Tüm denetimler yine önce yapılır; planını, bir ertelemeyi ya da son devam mesajından bu yana 15 dakikayı beklemez.",
-  "page.confirm.version": "Bunu Codex {version} için açıyorsunuz. Codex güncellendiğinde açık kalır ve bu sayfa bunu size söyler; ancak yeni sürümün otomatik denetimi bir sorun bulursa ya da yapılamazsa, siz yeniden açana kadar kapanır.",
+  "page.confirm.version": "Bunu Codex {version} için açıyorsunuz. Codex güncellendiğinde açık kalır ve bu sayfa bunu size söyler; ancak yeni sürümün otomatik denetimi bir sorun bulursa ya da yapılamazsa, siz yeniden açana kadar kapanır. Denetim yapılır ama bir sonuca varamazsa açık kalır ve o sürümle ölçülmediğini gösterir.",
   "page.confirm.watch": "\"{name}\" önce izlensin mi? Harekete geçeceği her noktada ona sorulur ve ne yapacağını not eder, ama hiçbir şey yapmaz.",
   "page.courier.channel.email": "E-posta",
   "page.courier.channel.ntfy": "ntfy",

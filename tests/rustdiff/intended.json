@@ -12720,7 +12720,6 @@
       "usageLimitExceeded_detected",
       "reset_expected",
       "blocking_limit_uncertain",
-      "not_taken_up",
       "continuation_submitted"
      ]
     }
@@ -12761,7 +12760,6 @@
       "usageLimitExceeded_detected",
       "reset_expected",
       "blocking_limit_uncertain",
-      "not_taken_up",
       "continuation_submitted"
      ]
     }
@@ -15118,9 +15116,1209 @@
       "engine_changed"
      ]
     }
+   },
+   "goal_continuation clean could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "goal_continuation confirmed a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "queue_for_open clean could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "queue_for_open confirmed a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "reset_credit clean could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "reset_credit confirmed a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going clean could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going confirmed a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "keep_going confirmed a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going confirmed a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going confirmed measurement failed pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      null,
+      "compat_unknown",
+      null
+     ]
+    }
+   },
+   "keep_going confirmed measurement failed checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "keep_going confirmed measurement failed could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "usage_analytics clean could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
+   },
+   "usage_analytics confirmed a call gone could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "armed",
+      null,
+      null,
+      "engine_changed"
+     ]
+    }
    }
   },
-  "summary": "An advanced capability on and not kept on, after a Codex update with nothing tripping, is held while the automatic check of the new version is to come and stays on with the engine_changed notice once it ran, instead of turning off as in v0.6.26."
+  "summary": "An advanced capability on and not kept on, after a Codex update with nothing tripping, is held while the automatic check of the new version is to come and stays on with the engine_changed notice once it ran or could not tell (a record of the new version with no readable word), instead of turning off as in v0.6.26."
+ },
+ {
+  "id": "NUR1-confirmed-warning-trips",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "REVIEW-nu's findings (main session, 2026-12-03 ~05:20; routine picks under the owner's Q7 and the port rule)"
+  },
+  "family": "diffs_nub",
+  "test": "ReacknowledgeDiff.test_a_new_version_checked_clean_keeps_it_on",
+  "cases": {
+   "goal_continuation confirmed a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed failed here checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed failed here could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed failed here pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed incompatible checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed incompatible could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed incompatible pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed measurement failed checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed measurement failed could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "goal_continuation confirmed measurement failed pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed failed here checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed failed here could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed failed here pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed incompatible checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed incompatible could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "keep_going confirmed incompatible pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed failed here checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed failed here could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed failed here pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed incompatible checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed incompatible could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed incompatible pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed measurement failed checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed measurement failed could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "queue_for_open confirmed measurement failed pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed failed here checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed failed here could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed failed here pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed incompatible checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed incompatible could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed incompatible pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed measurement failed checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed measurement failed could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "reset_credit confirmed measurement failed pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed a call gone checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed a call gone pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "auto_check_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed failed here checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed failed here could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed failed here pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "failed_here",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed incompatible checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed incompatible could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed incompatible pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "incompatible",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed measurement failed checked": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed measurement failed could_not_tell": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   },
+   "usage_analytics confirmed measurement failed pending": {
+    "reference": {
+     "ok": [
+      "off",
+      "engine_changed",
+      null,
+      null
+     ]
+    },
+    "rust": {
+     "ok": [
+      "off",
+      "measurement_failed",
+      null,
+      null
+     ]
+    }
+   }
+  },
+  "summary": "An advanced capability turned on with a warning the person confirmed for the old Codex turns off after an update where the new Codex trips a warning, as in v0.6.26, but names that warning (failed here, incompatible, measurement failed, the automatic check failed) as the reason instead of engine_changed."
  },
  {
   "id": "NU8-package-signer",

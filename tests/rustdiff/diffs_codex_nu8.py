@@ -198,6 +198,24 @@ class PackageSignerDiff(AppBase):
         bin_engine = each.write(each.local / "OpenAI" / "Codex" / "bin" / "abcd" / "codex.exe", b"engine")
         add("renamed engine in the official folder", each.world({bin_engine: RENAMED, each.main: "Someone Else"}),
             [op("official_engine", str(bin_engine))])
+        # Seat nufix (REVIEW-nu NUR-N1, NUR-N2): only the app's own Store package, and only the whole same signer - each
+        # refused here exactly as v0.6.26 refuses every renamed signer (the reference reads neither key).
+        for label, record in (("registered in developer mode or sideloaded", {"name": "OpenAI.Codex", "from_store": False}),
+                              ("another app's name", {"name": "OpenAI.CodexHelper", "from_store": True})):
+            each = self.place()
+            world = each.world({each.engine: RENAMED, each.main: RENAMED})
+            world["package_records"] = [dict(record, root=str(each.package))]
+            add("renamed, main the same, the package %s" % label, world, asks(each))
+        each = self.place()
+        world = each.world({each.engine: RENAMED, each.main: RENAMED})
+        world["identities"] = {str(each.engine).lower(): "subject:%s/chain:Another CA/Another Root" % RENAMED,
+                               str(each.main).lower(): "subject:%s/chain:The CA/The Root" % RENAMED}
+        add("renamed, main the same name through another chain", world, asks(each))
+        each = self.place()
+        world = each.world({each.engine: RENAMED, each.main: RENAMED})
+        world["identities"] = {str(each.engine).lower(): "O=Elsewhere, CN=%s/chain" % RENAMED,
+                               str(each.main).lower(): "O=OpenAI, CN=%s/chain" % RENAMED}
+        add("renamed, main the same common name, another subject", world, asks(each))
         # Two packages (an update leaves the old one a while): the newer main signed the same.
         each = self.place()
         old = each.folder("26.1100.1.0", "arm64")

@@ -197,13 +197,19 @@ pub fn official_engine(system: &dyn System, path: &str) -> Answer {
         .map(|(_, kept)| kept.clone());
     if let Some(kept) = known.filter(|kept| fresh(system, kept.until)) {
         return match kept.signer {
-            Some(name) => judged(system, &name),
+            Some(identity) => judged(system, &identity),
             None => kept.answer,
         };
     }
     let (answer, signer): (Answer, Option<String>) = match system.signer(path) {
         Ok(name) if name == OPENAI_SIGNER => ((true, "openai_signature".into()), None),
-        Ok(name) => (judged(system, &name), Some(name)),
+        // An empty signer is no signer, whatever its chain reads.
+        Ok(name) if name.is_empty() => ((false, "wrong_signer".into()), None),
+        // Seat nufix (REVIEW-nu NUR-N2): compared on the signer's whole identity, never its common name alone.
+        Ok(_) => match system.signer_identity(path) {
+            Ok(identity) => (judged(system, &identity), Some(identity)),
+            Err(_) => ((false, "wrong_signer".into()), None),
+        },
         Err(Some(code)) => ((false, code.into()), None),
         Err(None) => ((false, "signature_unreadable".into()), None),
     };
@@ -227,41 +233,58 @@ pub fn official_engine(system: &dyn System, path: &str) -> Answer {
     answer
 }
 
-/// An engine signed by `name`, which is not [`OPENAI_SIGNER`]: [`PACKAGE_SIGNER`] where the installed Codex app
-/// package's main is signed by the same, `wrong_signer` (the reference's answer) otherwise.
-fn judged(system: &dyn System, name: &str) -> Answer {
-    if app_signed_by(system, name) {
+/// An engine whose signer is not [`OPENAI_SIGNER`], signed as `identity` says (`System::signer_identity`):
+/// [`PACKAGE_SIGNER`] where the installed Codex app package's main is signed by the same, `wrong_signer` (the
+/// reference's answer) otherwise.
+fn judged(system: &dyn System, identity: &str) -> Answer {
+    if app_signed_by(system, identity) {
         (true, PACKAGE_SIGNER.into())
     } else {
         (false, "wrong_signer".into())
     }
 }
 
-/// Seat nu-c (NU8): whether a package of the Codex app's family installed for this account (`package_roots`) has its
-/// main - `<package folder>\app\ChatGPT.exe`, a [`package_app`] path as written and as resolved, a file - carrying a
-/// valid, trusted Authenticode signature whose signer is exactly `name` (never an empty one). Windows checked the
-/// package's signature when it installed it into WindowsApps, which only it writes, and the family's publisher id is
-/// fixed; so a file signed by the signer of that main is the same publisher's, whatever the certificate's subject
-/// reads. Only signatures are read (`System::signer`, through car-platform's WinVerifyTrust: offline, no dialog);
-/// nothing is started or opened for writing. Anything that cannot be read is no.
-pub fn app_signed_by(system: &dyn System, name: &str) -> bool {
-    if name.is_empty() {
+/// Seat nu-c (NU8), narrowed by seat nufix (REVIEW-nu NUR-N1, NUR-N2; DECISIONS.md "REVIEW-nu's findings"): whether
+/// the Codex app's own package - a package of the app's family whose identity name is the app's ([`CODEX_APP_NAME`])
+/// and that the Store installed (not a developer-mode registration, not sideloaded: `System::package_records`, the
+/// installer's own filter) - has its main, `<package folder>\app\ChatGPT.exe` (the folder as the package manager names
+/// it, never an environment variable; the main as resolved still inside it, a file), carrying a valid, trusted
+/// Authenticode signature whose signer is exactly `identity` - the whole subject and chain (`System::signer_identity`),
+/// never an empty one. Only signatures are read (car-platform's WinVerifyTrust: offline, no dialog); nothing is
+/// started or opened for writing. Anything that cannot be read is no.
+pub fn app_signed_by(system: &dyn System, identity: &str) -> bool {
+    if identity.is_empty() {
         return false;
     }
-    let Ok(roots) = system.package_roots(&codex_app_family()) else {
+    let Ok(records) = system.package_records(&codex_app_family()) else {
         return false;
     };
-    roots.iter().any(|root| {
-        let main = winpath::path_str(&winpath::join(root, PACKAGE_MAIN));
-        if !package_app(system, &main) {
-            return false;
-        }
-        let Some(resolved) = system.resolve(&main) else {
-            return false;
-        };
-        package_app(system, &resolved)
-            && main_signer(system, &resolved).is_some_and(|signer| signer == name)
-    })
+    records
+        .iter()
+        .filter(|each| each.from_store && each.name == CODEX_APP_NAME && !each.root.is_empty())
+        .any(|each| {
+            let main = winpath::path_str(&winpath::join(&each.root, PACKAGE_MAIN));
+            let (Some(resolved), Some(root)) = (system.resolve(&main), system.resolve(&each.root))
+            else {
+                return false;
+            };
+            inside(&resolved, &root)
+                && main_signer(system, &resolved).is_some_and(|signer| signer == identity)
+        })
+}
+
+/// The package identity name of the Codex app (its family is `<name>_<publisher id>`).
+pub const CODEX_APP_NAME: &str = "OpenAI.Codex";
+
+/// Whether the resolved path `path` lies inside the resolved folder `folder` (case as Windows ignores it).
+fn inside(path: &str, folder: &str) -> bool {
+    let path = car_platform::paths::normcase(path);
+    let folder = car_platform::paths::normcase(folder);
+    let folder = folder.trim_end_matches('\\');
+    !folder.is_empty()
+        && path
+            .strip_prefix(folder)
+            .is_some_and(|rest| rest.starts_with('\\') && rest.len() > 1)
 }
 
 /// The signer of a package main, kept by its (path, size, time) as an engine's is: an answer that can change while
@@ -281,7 +304,7 @@ fn main_signer(system: &dyn System, path: &str) -> Option<String> {
     if let Some((signer, _)) = known.filter(|(_, until)| fresh(system, *until)) {
         return signer;
     }
-    let (signer, passing) = match system.signer(path) {
+    let (signer, passing) = match system.signer_identity(path) {
         Ok(name) => (Some(name), false),
         Err(Some(code)) => (None, PASSING.contains(&code)),
         Err(None) => (None, true),

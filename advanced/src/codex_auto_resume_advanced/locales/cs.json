@@ -236,7 +236,7 @@
   "page.confirm.run_stop": "Zastavit toto kolo? Codex ho přeruší při příští kontrole hlídače, stejně jako by to udělalo Stop v Codexu, a obnovení skončí, jak skončí toto kolo.",
   "page.confirm.send_again": "Odeslat také znovu při nejistotě? Když nelze prokázat, že pokračování odeslané funkcí {name} dorazilo, odešle se ještě jednou se stejnou značkou, za 15 minut až 6 hodin, jen pokud ho nemá historie Codexu ani jeho fronta a v konverzaci se mezitím nic nestalo. Pokud první přece jen dorazí, konverzace dostane stejné pokračování dvakrát. Pokud se pak značka najde dvakrát, opětovné odesílání se samo vypne. Toto se odchyluje od 0.2, A6, E2 a H2 a funguje jen tam, kde zásady vašeho správce povolují také Ještě jednou při nejistotě.",
   "page.confirm.send_now": "Odeslat pokračování tohoto obnovení hned? Všechny kontroly přesto proběhnou nejdřív; nečeká na svůj plán, odložení ani na 15 minut od posledního pokračování.",
-  "page.confirm.version": "Zapínáte ji pro Codex {version}. Když se Codex aktualizuje, zůstane zapnutá a tato stránka vám to řekne, ledaže automatická kontrola nové verze najde problém nebo ji nelze provést; pak se vypne, dokud ji znovu nezapnete.",
+  "page.confirm.version": "Zapínáte ji pro Codex {version}. Když se Codex aktualizuje, zůstane zapnutá a tato stránka vám to řekne, ledaže automatická kontrola nové verze najde problém nebo ji nelze provést; pak se vypne, dokud ji znovu nezapnete. Pokud kontrola proběhne, ale nedokáže rozhodnout, zůstane zapnutá a ukáže, že s touto verzí nebyla změřena.",
   "page.confirm.watch": "Nejdřív {name} sledovat? Ptá se všude, kde by jednala, a zaznamenává, co by udělala, ale nic nedělá.",
   "page.courier.channel.email": "E-mail",
   "page.courier.channel.ntfy": "ntfy",

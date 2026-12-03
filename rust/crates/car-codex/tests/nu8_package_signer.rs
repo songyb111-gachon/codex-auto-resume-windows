@@ -87,6 +87,33 @@ impl System for Stand {
         world.roots_asked += 1;
         world.roots.clone().map_err(Error::Adapter)
     }
+    // Seat nufix (REVIEW-nu NUR-N1): the stand-in's folders as the package manager would list them - the identity
+    // name the folder's name starts with, from the Store where it is a package folder of the app's family in the
+    // stand-in's WindowsApps (`pairing::package_app` of its main).
+    fn package_records(&self, family: &str) -> Result<Vec<car_codex::system::PackageRecord>> {
+        let roots = self.package_roots(family)?;
+        Ok(roots
+            .into_iter()
+            .map(|root| {
+                let main = format!("{}\\app\\ChatGPT.exe", root.trim_end_matches('\\'));
+                let name = Path::new(&root)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.split('_').next())
+                    .unwrap_or("")
+                    .to_owned();
+                car_codex::system::PackageRecord {
+                    name,
+                    from_store: pairing::package_app(self, &main),
+                    root,
+                }
+            })
+            .collect())
+    }
+    // Seat nufix (REVIEW-nu NUR-N2): the identity of the stand-in's signer name alone.
+    fn signer_identity(&self, path: &str) -> std::result::Result<String, Option<&'static str>> {
+        self.signer(path).map(|name| format!("subject:{name}"))
+    }
 }
 
 struct Scratch {
@@ -301,14 +328,16 @@ fn the_engine_is_read_once_and_the_package_followed_on_every_ask() {
             .filter(|each| **each == main.to_lowercase())
             .count()
     };
-    assert_eq!((engine_reads(&stand), main_reads(&stand)), (1, 1));
+    // Seat nufix (REVIEW-nu NUR-N2): the engine's signature is read twice on the first ask - its signer's name for
+    // the exact OpenAI rule, then its whole identity - and never again while its file stays the same.
+    assert_eq!((engine_reads(&stand), main_reads(&stand)), (2, 1));
     // The app removed: the next ask says so, with no new read of the engine.
     stand.world().roots = Ok(Vec::new());
     assert_eq!(official(&stand, &engine), wrong());
     // Installed again: official again, the engine still not read again.
     stand.world().roots = Ok(vec![package]);
     assert_eq!(official(&stand, &engine), package_signer());
-    assert_eq!(engine_reads(&stand), 1);
+    assert_eq!(engine_reads(&stand), 2);
     // A main whose signature cannot be read yet is asked again after a minute, not before.
     pairing::reset();
     sign(&stand, &main, Err(Some("signature_unreadable")));

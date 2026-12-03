@@ -514,6 +514,9 @@ pub fn failure_scan(
     scan(path, end, turn_id, completed_at, Ended::AnyError)
 }
 
+/// The bucket of Codex's own windows (`payload::choose_reset`'s "codex"): the only one NU6 reads (seat nufix, NUR-N4).
+const CODEX_BUCKET: &str = "codex";
+
 /// How the turn's task_complete must have ended for its snapshot to count.
 #[derive(Clone, Copy)]
 enum Ended {
@@ -610,10 +613,22 @@ fn read_scan(
             };
             break;
         }
+        // Seat nufix (REVIEW-nu NUR-5): for NU6 the snapshot is the evidence, so it must be the failed turn's own: a turn
+        // that completed after it without an error ran, so the window it showed was not blocking - forget it.
+        if matches!(ended, Ended::AnyError)
+            && kind.is_some_and(|word| pyval::is(word, "task_complete"))
+            && !matches!(payload.get("error"), Some(Value::Object(_)))
+        {
+            buckets.clear();
+            continue;
+        }
         if kind.is_some_and(|word| pyval::is(word, "token_count"))
             && let Some(Value::Object(limits)) = payload.get("rate_limits")
             && let Some(Value::Str(bucket)) = limits.get("limit_id")
             && bucket_name(bucket)
+            // Seat nufix (REVIEW-nu NUR-N4): for NU6 only the codex window speaks for the failure - another model's
+            // bucket (v0.6.26's own reading: "blocking bucket not attributed") never corroborates it.
+            && (matches!(ended, Ended::UsageLimit) || bucket.as_str() == Some(CODEX_BUCKET))
         {
             buckets.insert(bucket.clone(), Value::Object(limits.clone()));
         }
