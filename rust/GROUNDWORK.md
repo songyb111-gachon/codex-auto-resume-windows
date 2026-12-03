@@ -17782,3 +17782,52 @@ PowerShell) and `acting_for` (no caller outside the real watcher's compat refres
 car-store, car-words' one-to-ten-line rows (error classes, `is_symlink`, closures mapping a Windows error) - not attempted for
 want of time; car-brand `tray_motion.rs` `icon_motion_allowed` IS diffed by diffs_leaves_brand's TrayDiff yet reads unreached in
 seat cov's report - see the coverage note above.
+
+## Seat core5: Integration 16's LEFT rows and the alpha's CI reds at 96a73f898 (branch `car-v0627-core5`, from Integration 16 `96a73f898`, 2026-12-03)
+
+One commit per step, nothing pushed. Every run kept CODEX_AUTO_RESUME_CODEX_EXE at a missing path with
+CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/IPC/REGISTRY/TOAST set (car-bin's own cargo tests without
+LAUNCH, as CI); corefix's guard first (test_rust_stub_machine 14 OK). Each row was reproduced on the Rust core
+(`rust_lanes.py --files`) and on the Python lane before it was classified.
+
+### The LEFT rows
+
+| row | kind | cause | fix |
+|---|---|---|---|
+| test_managed ManagedWatcherTests x3 (`_more_quiet`, Observe only, the pause) | HARNESS | the engine proxy never mirrored car-engine's adopted quiet windows; the App proxy's reload handed car-watcher no store, so Observe only and the administrator's pause were never written | `b0fffe14d` (car-harness proxy `state()` sends `more_quiet`, engineproxy mirrors it); `9a019a922` (watcherapp's `app.refresh` opens the state for that step where the test's engine holds this App's state dir and neither write is patched) |
+| test_watcher_health x1 (1 != 2) | HARNESS | the test assigns `app._stored` and `app.settings`; car-watcher's App kept its own and its refresh adopted the file and asked the stand-in engine's missing `apply_policy` | `ec84843fb` (the App proxy sends what a test assigned; car-watcher's `harness_assign_settings`, doc-hidden) |
+| test_app_server_surfaces CommandLineTests x2 (3 ERROR) | W-d | `App.backend` and its look stood in for in the test's process: the Rust command line finds no engine and prints no "ChatGPT app" line | `9878822ba`: skip on Rust, twin `rust/crates/car-bin/tests/twin_app_server_lines.rs` (twin_machine's stand-in engine and look: unmatched, closed, unknown; status and doctor lines); list `51e7d23f0` |
+| test_cli cancel-told (PATCH row) | W-d | the edition's plug patched in the test's process | `f62edafe2`: skip on Rust, twin `twin_cancel_told_off.rs` (Integration 16's 3a); list `51e7d23f0` |
+| test_cli [advanced] edition-left subTest (PATCH row) | W-d | `edition.name` patched; on Rust only the running edition's subTest stays | `f62edafe2`: twins cli.rs `edition_note_tests`, car-control `tests/edition_name.rs`; list `51e7d23f0` |
+| test_cli DiscoveryTests x2 | ENV | reads CODEX_AUTO_RESUME_CODEX_EXE: fails on both lanes where a seat keeps it at a missing path; the lanes leave it unset (2 OK on the Rust core with it unset) | none (not edited) |
+| test_rustdiff_soak SelfCheckTests | HARNESS (+ENV here) | at `--sample-seconds 60` each 88 s window of the 288 s run holds one sample, the rule needs three ("too few samples (1, 1)", every engine) | `0aea89c7d` `--sample-seconds 10`: memory flat, 35 samples. Here 3 of 7 events answered: CAR_NO_REAL_PROCESSES hides the scratch app (waiting_for_app); CI, without that guard, answered 7 of 7 |
+
+### The alpha's CI reds (coordinator's list), each cherry-pickable
+
+| red | kind | fix |
+|---|---|---|
+| rust job: outside_seams.rs:237 (RUNNER~1 vs runneradmin) | test expectation | `2de708254`: the expected program path is the home canonicalized (the long spelling v0.6.26's `Path.resolve()` gives). Under TEMP=`...\CA56B7~1` (an 8.3 folder here): FAIL as CI before, ok after |
+| test_community_file FixedModulesTests (all lanes) | S, repository-shape | `41a1ab9c3` OWN_COPIES names test_rust_proxy_harness (it points reported.BUNDLED at counts files it writes); list `017d2c5a5`. 88 OK, test_tag_amendments 20 OK |
+| test_launcher_provenance TheBuildHereTests ERROR (2 lanes) | HARNESS (lane artifact) | `be0d728e7`: a launcher without `<exe>.d` was not built by cargo in this checkout (the lanes download the rust job's executables, not cargo's records): skipped; the refusal stays CargoRecordTests'. `00aebfc17` (review follow-up): only where GITHUB_ACTIONS=true; on a PC a missing record still fails. A tree of executables without records: 2 skips with GITHUB_ACTIONS=true, 2 errors without (and before) |
+| test_edition same-edition FAIL (advanced lane) | HARNESS | the advanced example stub always made car-adv's plug; the reference's `edition.plug` loads the installation's: NULL in the repository (no advanced package beside the core's src). `a4f97b54f`: the shim says what the test's `edition.plug` answers (CAR_STUB_PLUG: `installation` unpatched, `null` a patched NULL, else the advanced plug - read from a Mock's return_value, never called); the stub's `installation` is `plug_in` over the core's root. Nothing set (outside the shim): advanced, as before. Rust advanced (test_edition, harness, keep_on, arming) OK; Python advanced 135 OK |
+| test_surface_parity setUpClass ERROR (2 lanes) | HARNESS (three, the first hiding the rest) | `21d00b1ce`: HostRenderer `_rgb` (the shared tokens', the renderer module's system_rgb/contrast_colour in High Contrast); `corner_coverage`'s NaN/inf radii go as repr words, the C#'s ArgumentException/OverflowException back as ValueError/OverflowError; the look carries the SYSTEM colours a test pinned (PlanProbe sets SurfaceRenderer.SystemColours) - without it 57 of 228 menu and 66 of 192 pixel cases (all High Contrast) differed. 21 OK through gui_lock.sh |
+
+### Review follow-up (plans/v0627-rust/REVIEW-core5.md)
+
+`2491bf48a`: the twin of CommandLineTests stands in for car-bin's own step from car-watcher's `Pairing` to the answer
+`status` and `doctor` read; that step is now `seam::paired_of`, with unit tests (a look never taken is "None", the
+others kept, the backend carried; the identity only where the app's and its server's pids are both integers). Mutations:
+`unwrap_or("closed")` for "None" and a missing server pid taken as 0 - each FAIL, restored.
+
+### Mutation checks (scratchpad `car-v0627-core5-mutate.sh`, each alone, restored from HEAD)
+
+M1 the shim tells the stub "advanced" whatever edition.plug answers: test_rust_proxy_harness FAIL. M2 the no-record skip
+removed (with GITHUB_ACTIONS=true since `00aebfc17`): TheBuildHereTests over a tree of executables without records, 2 ERROR. M3 test_cli's digest not the file's:
+test_tag_amendments FAIL. M5 OWN_COPIES without the proxy harness test: FixedModulesTests FAIL. The
+follow-up's two (above). Before each fix: outside_seams FAIL under the 8.3 TEMP; the LEFT rows'
+failures as listed (test_managed 1 E + 2 F, test_watcher_health 1 F, test_app_server_surfaces 3 E).
+
+### Re-run
+
+`python -X utf8 tests/rustdiff/rediff_core5.py --reference v0.6.26` (add `--soak` for the self-check; both workspaces'
+release builds and the advanced example stub first); test_surface_parity through `plans/proof/gui_lock.sh`, as it prints.
