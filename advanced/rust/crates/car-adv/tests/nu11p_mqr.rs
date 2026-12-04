@@ -988,6 +988,11 @@ fn fails_for_each_condition(c: &mut Checks) {
             && ran.flag("taken").is_none()
             && rig.delivered() == 0,
     );
+    let (_rig, ran) = alone("wrongidheld", "{\"add\": \"wrong_id\"}", &Opts::held());
+    c.check(
+        "fails_for_each_condition: a queue id that is not the row's is FAIL on a holding app too (R1), whatever the app then does",
+        ran.verdict() == "fail" && ran.flag("queue_row_found") == Some(false) && ran.flag("r1_ok") != Some(true),
+    );
     let (_rig, ran) = alone("nodelete", "{\"delete\": \"refused\"}", &Opts::running());
     c.check(
         "fails_for_each_condition: a delete not confirmed with the item still queued is FAIL",

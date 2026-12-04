@@ -10,6 +10,7 @@
   ],
   "intentionally_english": {
     "advanced/skills/codex-auto-resume-advanced/SKILL.md": "The advanced edition's instructions to Codex, for the same reason as the standard skill's: what Codex reads is not translated, so the two branches behave alike.",
-    "rust/GROUNDWORK.md": "A working record of the Rust core port (commands run and their output), read by the people building it, and not shipped. Listed here, not in scripts/ko_branch.json, because that file ships in the standard archive and this change must not alter it."
+    "rust/GROUNDWORK.md": "A working record of the Rust core port (commands run and their output), read by the people building it, and not shipped. Listed here, not in scripts/ko_branch.json, because that file ships in the standard archive and this change must not alter it.",
+    "rust/MQR-RUNBOOK.md": "The measurement session's runbook for MQR (the queue route's one proof, v0.6.27 beta.3): working text for the person who measures, not shipped, copied into the measurement runbook by the main session. Listed here for the same reason as rust/GROUNDWORK.md."
   }
 }
