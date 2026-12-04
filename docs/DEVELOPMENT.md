@@ -2,7 +2,8 @@
 
 This project was built in five phases (0 to 4) by one human maintainer working with two AI coding tools.
 This page covers the work up to the v0.5 releases; [CHANGELOG.md](CHANGELOG.md) and
-[ROADMAP.md](ROADMAP.md) tell what came after.
+[ROADMAP.md](ROADMAP.md) tell what came after - among it the port to Rust in v0.6.27, after which the
+Python package this history built stays in `src/` as the reference the Rust core is held to.
 It is recorded here because the *investigation* is a large part of the value: most of the effort went
 into finding out what the Windows ChatGPT/Codex desktop app actually supports, and into proving what
 it does **not** support.
@@ -122,6 +123,10 @@ Beyond code review, three empirical techniques were used:
   winner every time.
 
 ## The day the bundled Python moves
+
+From v0.6.27 no release archive bundles Python: the product is the Rust core. This checklist now serves the Python archive
+`build/make_release.py` still builds without `--rust` and the Python the release workflow runs its tests and build scripts on
+(`bundled_runtime`); steps 2 and 4 matter only to that archive.
 
 The rest of this page is history; this section is a checklist. The bundled runtime is pinned on purpose and moves only when
 someone decides it does. Everything below was tried against 3.15.2 while the runtime stayed on 3.14, so moving to 3.15 is this
