@@ -648,6 +648,15 @@
       ],
       "sha256": "16df3a0183be44ec03397d65613708ad8103a7d99dae31c3e151ca8814a75e1c",
       "keeps": "every tag string is unchanged; the golden is the catalog's strings and adds the eight keys of the Worked here and Send route lines (compat.local, .counts, .none_yet, .meaning; compat.route, .queue, .app_server, .meaning, seat nusurf, NU13 and NU11) and the extended compat.meaning.COMPATIBLE"
+    },
+    "tests/test_locale.py": {
+      "class": "W-i",
+      "decision": "beta-features",
+      "commits": [
+        "1486dc0b1"
+      ],
+      "sha256": "756ba1d3edbe3da10fb4a539d995fb4ffc380746fbfe5c0f9703a416a96dbd07",
+      "keeps": "every test is the tag's; test_the_two_languages_actually_differ's exact list of strings both languages spell alike adds compat.route.queue (`codex queue`, the command's own name, seat nusurf, NU11), every other assertion unchanged"
     }
   },
   "restored": {},
