@@ -249,7 +249,9 @@ class WindowTests(unittest.TestCase):
         method = guiscan.member_body("SettingsForm", "ShowVersion")
         # v0.6.24 (the owner, 2026-11-19): the tabs' pill shows the number alone, Diagnostics' row keeps its "v".
         self.assertIn('string number = Convert.ToString(Get(status, "version"), CultureInfo.InvariantCulture);', method)
-        self.assertIn('label.Set(label == versionText ? number : "v" + number,', method)
+        # v0.6.27 (the owner, 2026-12-05, "알약에서만 빼줘"): and the pill's number without its pre-release part
+        # (test_gui_pill_no_prerelease); Diagnostics' row keeps the full version.
+        self.assertIn('label.Set(label == versionText ? WithoutPreRelease(number) : "v" + number,', method)
         self.assertIn('S("edition." + edition, edition)', method)
         # v0.6.14: an advanced edition's word only (QuietEditionTests.test_the_window_names_no_standard_edition runs it).
         self.assertIn("bool named = !string.IsNullOrEmpty(edition) && edition != UnnamedEdition;", method)
