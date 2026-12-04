@@ -23,6 +23,14 @@ from .validate import (_claim_cost, _finite, _timestamp, _uuid, _validated_recor
                        is_usage)
 
 
+def _priced(store, connection, row, refund: bool = False) -> str:
+    """_claim_cost of `row`, with the parent a usage limit's link is weighed against (validate.progress_link,
+    issue #73) read in the same transaction: a claim and its refund see the same two rows, so they agree."""
+    parent_id = row["parent_interruption_id"] if is_usage(row) else None
+    parent = None if parent_id is None else store._row(connection, parent_id)
+    return _claim_cost(row, refund=refund, parent=parent)
+
+
 class ClaimsMixin:
     def recent_claims(self, thread_id: str, since: float) -> list[float]:
         """The most recent claim of each record, for cooldown and next-check timing."""
@@ -152,7 +160,7 @@ class ClaimsMixin:
                 "UPDATE interruptions SET state='submitting', attempt_count=attempt_count+1, %s, "
                 "submitted_at=?, last_claim_at=?, last_error=NULL, gate_eval=coalesce(?, gate_eval), "
                 "gate_eval_at=coalesce(?, gate_eval_at), chain_first_detected_at=? WHERE interruption_id=?"
-                % _claim_cost(row),
+                % _priced(self, connection, row),
                 (now, now, encoded, now if encoded is not None else None, machine.counted_from(row, now),
                  interruption_id))
             self._event(connection, now, "claim", record=row, from_state=row["state"],
@@ -211,7 +219,8 @@ class ClaimsMixin:
             connection.execute(
                 "UPDATE interruptions SET state=?, submitted_at=NULL, last_error=?, next_retry_at=?, %s, "
                 "cancel_requested=CASE WHEN ?='cancelled' THEN 1 ELSE cancel_requested END, "
-                "outcome_at=coalesce(?, outcome_at) WHERE interruption_id=?" % _claim_cost(row, refund=True),
+                "outcome_at=coalesce(?, outcome_at) WHERE interruption_id=?"
+                % _priced(self, connection, row, refund=True),
                 (target, reason, now if next_retry_at is None else next_retry_at, target,
                  None if target in WAITING else now, interruption_id))
             self._event(connection, now, "release_claim", record=row, from_state="submitting",
@@ -291,8 +300,8 @@ class ClaimsMixin:
                 "UPDATE interruptions SET state=?, submitted_at=NULL, queue_id=NULL, "
                 "withdraw_reason=NULL, withdrawn_at=NULL, withdraw_deleted=0, withdraw_failures=0, "
                 "last_error='released_after_withdrawal', next_retry_at=?, %s WHERE interruption_id=?"
-                % _claim_cost(row, refund=True), (target, now if next_retry_at is None else next_retry_at,
-                                                  interruption_id))
+                % _priced(self, connection, row, refund=True),
+                (target, now if next_retry_at is None else next_retry_at, interruption_id))
             self._event(connection, now, "release_withdrawn", record=row,
                         from_state="withdrawn_unconfirmed", to_state=target, reason=row["withdraw_reason"],
                         flags=machine.FLAG_WITHDRAW_DELETED)
