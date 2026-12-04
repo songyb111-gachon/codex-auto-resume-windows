@@ -30,10 +30,10 @@ already been unpacked, and the installer cannot tell a genuine download from a m
 one. The check has to happen before you extract, and on the manual route you are the one
 who makes it.
 
-The programs and scripts this project builds are not code-signed (the bundled Python
-interpreter keeps the signatures it was published with: the Python Software Foundation's,
-and Microsoft's on the two Visual C++ runtime DLLs; see [Code signing](#code-signing)), so
-the Windows dialog that would normally name a publisher has no publisher to name for them.
+The programs and scripts this project builds are not code-signed, and from v0.6.27 an archive
+holds nothing that is (up to v0.6.26 the bundled Python interpreter kept the Python Software
+Foundation's signature, and two Visual C++ runtime DLLs Microsoft's; see
+[Code signing](#code-signing)), so the Windows dialog that would normally name a publisher has no publisher to name for them.
 The digest is the check.
 
 ## Before you run a downloaded setup program
@@ -238,9 +238,11 @@ itself, before anything from the archive runs:
   re-registers the plugin from the installed copy, whose `release.json` comes from the archive and so
   cannot hold its own version's digest. A later `-Force` or `-ArchivePath` run through
   that copy falls back to the `.sha256`, or compares against nothing, and says so.
-- It checks that the archive holds the files every release must contain (the interpreter,
-  the MCP server, its launcher and `.mcp.json`, the settings window, the plugin manifest,
-  the setup script, the installer and `Install.cmd`), that the payload root holds the settings window and
+- It checks that the archive holds the files every release must contain (`runtime\python.exe`,
+  the MCP server's file, its launcher and `.mcp.json`, the settings window, the plugin manifest,
+  the setup script, the installer and `Install.cmd`; from v0.6.27 `runtime\python.exe` is
+  car-legacy's stand-in and the server's and the setup script's `.py` files are content-free
+  stubs, kept because every installed version's bootstrap requires them), that the payload root holds the settings window and
   its icon and nothing else — the installer copies that root into the installation home —
   that the manifest inside names this product at this version, and that no entry escapes
   the folder it is extracted into.
@@ -324,7 +326,9 @@ floating tags rather than pinned commits, and its executables carry a build time
 GUID that no rebuild reproduces. For those releases, the digest checks above apply, and the
 attestation check applies from v0.5.4 on (there is no pinned digest for v0.5.0 or v0.5.1).
 
-For a release whose tag has `build/normalize_pe.py`, you need:
+For a release whose tag has `build/normalize_pe.py`, you need what follows. From v0.6.27 the
+product is built from Rust as well, so a rebuild of v0.6.27 or later also needs what
+[Rebuilding v0.6.27 or later](#rebuilding-v0627-or-later) lists.
 
 - Windows 10 or 11 with .NET Framework 4.8, whose C# compiler the build uses. Windows 11
   and Windows 10 version 1903 or later include it; an older Windows 10 build, such as
@@ -340,12 +344,49 @@ For a release whose tag has `build/normalize_pe.py`, you need:
   the exact Python it installs (3.14.10 for the workflows now); use that one for a digest
   comparison.
 
-No administrator rights are needed. The build downloads the embeddable Python it bundles
+No administrator rights are needed. Up to v0.6.26, the build downloads the embeddable Python it bundles
 from python.org and refuses it unless its SHA-256 matches the one written in
 `build/make_release.py`. It then takes out of its copy what the product never uses, by the list in
 `build/runtime_keep.json`, and stops if any module of the staged code no longer imports under what
-is left. So the `python.exe`, `pythonw.exe` and DLLs an archive carries are python.org's files
+is left. So the `python.exe`, `pythonw.exe` and DLLs such an archive carries are python.org's files
 unchanged, while its standard-library ZIP holds fewer modules than python.org's and is packed again.
+
+### Rebuilding v0.6.27 or later
+
+From v0.6.27 the release archives are the Rust-shaped ones (`build/rust_release.py`, which
+`build/make_release.py --rust` runs): the Rust core's programs and `car_core.dll` from the two
+Rust workspaces (`rust/` and `advanced/rust/`), the settings windows and the watcher host from
+`build/make_gui.ps1`, and the plugin tree and data. No Python interpreter is downloaded or
+bundled any more. Besides what is listed above, you need:
+
+- rustup. Each workspace's `rust-toolchain.toml` pins the toolchain (Rust 1.100.0, target
+  `x86_64-pc-windows-msvc`); `rustup toolchain install`, run in `rust\` and in
+  `advancedust\`, installs it, as the release workflow does.
+- The Microsoft C++ build tools (MSVC), whose `link.exe` Rust's Windows target links with.
+  Installing them may need administrator rights; building does not. Different MSVC linker
+  builds give different bytes, so a digest comparison needs the one GitHub's `windows-latest`
+  image had when the tag was built.
+- Git Bash, which `tools/rustflags.sh` (the build flags every checked build uses) runs in.
+
+Then, from a fresh clone of the tag, build both workspaces first - `build/make_gui.ps1` places
+the MCP launcher from the standard workspace's build - then the windows, then the archives, as
+the release workflow does:
+
+```powershell
+bash -c "cd rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
+python build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
+python build/make_release.py --edition advanced --rust --version X.Y.Z --output build/dist --setup
+python build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild --setups
+Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
+```
+
+The edition audit's `--rebuild` builds the standard archive again from `git archive` with
+`advanced/` deleted, in another folder, and needs the same file; it takes a while.
+
+### Rebuilding v0.6.26 or earlier
 
 Start from a fresh clone. The archive packs source files, so their line endings are part
 of its bytes, and an existing working tree may have been checked out under different
@@ -418,6 +459,12 @@ These are new in v0.6.0.
   every fresh checkout. The repository itself stores LF.
 - The release workflow builds the executables twice and refuses to continue if the two
   builds differ.
+- From v0.6.27, the Rust binaries: each workspace pins its toolchain and its dependencies
+  (`rust-toolchain.toml`, `Cargo.lock`, `--locked`), and `tools/rustflags.sh release` links
+  with `/Brepro` (no link timestamp) and no PDB, and remaps the build folder and cargo's and
+  rustup's homes, so no path of the build machine reaches the bytes. The release build's edition
+  audit builds the standard archive a second time in another folder and refuses to continue
+  unless it is the same file.
 
 ### What a rebuild can and cannot show today
 
@@ -447,7 +494,8 @@ tampering:
   v0.5.0 through v0.5.7. If the tag's source has no `build/normalize_pe.py`, its executables were
   stamped with a build time and a random GUID, and no rebuild of them will match.
 - **A different compiler build.** Compare the `compiler` line your build printed with the
-  one in the release run's log, while that log is retained.
+  one in the release run's log, while that log is retained. From v0.6.27, also the Rust
+  toolchain (`rustc -Vv`, which the run prints) and the MSVC linker.
 - **A different Python or zlib build.** If every file inside the two archives is
   identical (the comparison below prints nothing) but the archive digests differ, the
   difference is in how the archive was written, which points to the compressor. Check
@@ -477,28 +525,39 @@ tampering:
                  (Get-ZipDigests .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip) -Property Name, SHA256
   ```
 
-  For a tag built reproducibly, the Python, PowerShell and batch files in the archive are
+  For a tag built reproducibly, the Python, PowerShell, batch and data files in the archive are
   copied from the checked-out source unchanged, so a difference in one of those is worth
   an issue.
 
 ## Code signing
 
-Nothing this project builds is Authenticode-signed: not the two executables, not the setup
-programs, not `Install.cmd` or `Uninstall.cmd`, and not the PowerShell scripts. The bundled Python interpreter - `pythonw.exe`, `python.exe` and its DLLs,
-from the python.org embeddable runtime - keeps the signatures it was published with: the
-Python Software Foundation's, and Microsoft's on the two Visual C++ runtime DLLs
-(`vcruntime140.dll` and `vcruntime140_1.dll`).
+Nothing this project builds is Authenticode-signed: not the programs, not the setup
+programs, not `Install.cmd` or `Uninstall.cmd`, and not the PowerShell scripts. From v0.6.27 an
+archive carries no Python interpreter and so no file signed by anyone else. Up to v0.6.26 the
+bundled interpreter - `pythonw.exe`, `python.exe` and its DLLs, from the python.org embeddable
+runtime - kept the signatures it was published with: the Python Software Foundation's, and
+Microsoft's on the two Visual C++ runtime DLLs (`vcruntime140.dll` and `vcruntime140_1.dll`).
 
-- **The process that starts at sign-in is the signed interpreter.** For an installation from
-  the release archive with sign-in start on, Windows starts its bundled `pythonw.exe`. The
-  Python code it runs is this project's own and is not signed.
-- **What is not signed:** the settings window `CodexAutoResumeSettings.exe`, the MCP launcher
+- **The process that starts at sign-in is unsigned.** For an installation with sign-in start on,
+  Windows starts the watcher host `app\bin\CodexAutoResume.exe`, which loads `car_core.dll`. Up
+  to v0.6.26 it was the bundled, signed `pythonw.exe`, running this project's unsigned Python code.
+- **`runtime\python.exe` and `runtime\pythonw.exe` are not Python** from v0.6.27. They are
+  car-legacy, a small program of this project's built from the Rust workspace, kept under those
+  names for what earlier versions left behind - a bootstrap, a sign-in value, a notification
+  button, the skill or the MCP launcher of an older Codex plugin copy. It runs only the exact
+  command lines published versions used, by handing them to `app\bin\codex-auto-resume.exe` or
+  the watcher host, and refuses every other line with nothing run.
+- **What is not signed:** the settings window `CodexAutoResumeSettings.exe`, the watcher host
+  `CodexAutoResume.exe`, the Rust programs in `app\bin` (`codex-auto-resume.exe`,
+  `codex-auto-resume-setup.exe`, `codex-auto-resume-link.exe`) and `car_core.dll`, the two
+  stand-ins in `runtime\`, the MCP launcher
   `codex-auto-resume-mcp.exe` that Codex starts for the plugin's tools and panel, the setup
   programs `CodexAutoResume-Setup-vX.Y.Z.exe` and `CodexAutoResume-Advanced-Setup-vX.Y.Z.exe`,
   `Install.cmd` and `Uninstall.cmd`, and the
   project's scripts. A `.cmd` file cannot carry an
   Authenticode signature at all.
-- From v0.6.0, the two executables carry a version resource, so **Properties → Details**
+- From v0.6.0, the executables carry a version resource - from v0.6.27 the Rust programs and
+  `car_core.dll` too - so **Properties → Details**
   shows the product name, the version, and a copyright line naming the author. That ships in
   v0.6.0; the executables in v0.5.0 through v0.5.7 were built without that product
   information. It is text in the file, not a signature: anyone can write it, and Windows'
@@ -515,9 +574,9 @@ What you may see because of that:
   *Windows protected your PC*; **More info**, then **Run anyway**, starts it. It is asked about
   alone: what it unpacks carries no mark of the web, so its `Install.cmd` is not asked about again.
 - **Smart App Control.** On a PC where it is on, it may block the unsigned programs and
-  scripts, and it offers no exception for a single file. The watcher's process is the
-  signed interpreter. A block applies to what it hits - for example the setup program, the
-  settings window, the plugin's tools and panel, `Install.cmd`, the installer's PowerShell scripts, or the
+  scripts, and it offers no exception for a single file. From v0.6.27 that includes the
+  watcher's own process, the watcher host. A block applies to what it hits - for example the
+  setup program, the watcher host, the settings window, the plugin's tools and panel, `Install.cmd`, the installer's PowerShell scripts, or the
   C# code that setup compiles through PowerShell to create the Start Menu shortcut. That
   list has not been tested against Smart App Control. This project does not ask you to turn Smart App
   Control off.
