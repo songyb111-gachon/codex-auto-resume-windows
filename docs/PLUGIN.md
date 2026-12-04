@@ -345,8 +345,10 @@ the checkout also gives every text file CRLF line endings whatever the machine's
 because the archive's bytes include them. That ships in v0.6.0, which is the first built that
 way. The in-box C# compiler stamps a build time and a fresh module version id into each
 executable, so the build normalises both - a fixed PE timestamp, and a module id derived from
-the content - and the workflow compiles the two executables twice and refuses to publish if
-they differ. When that normalisation was added, two local builds and a build from a separate
+the content - and the workflow compiles its C# executables twice and refuses to publish if
+they differ (from v0.6.27 those are the settings windows and the watcher's host; the Rust programs
+are built with flags that leave the build's time and folders out, so the same source gives the same
+bytes). When that normalisation was added, two local builds and a build from a separate
 clone produced byte-identical executables; the workflow's double compile repeats that check on
 every release build. That measurement covers the executables, not the whole archive, and
 for v0.6.0 the archive GitHub's runner published and a rebuild on another Windows machine had the same SHA-256, but with
