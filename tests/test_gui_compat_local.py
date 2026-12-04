@@ -329,6 +329,10 @@ class CardTests(unittest.TestCase):
                 self.assertEqual(served["legend"].splitlines(),
                                  self.ladder(locale) + [table["compat.local.meaning"], table["compat.route.meaning"]])
                 self.assertNotEqual(counted["local"], self.card("counted")["local"], "English left in %s" % locale)
+                english = l10n.catalog("en")
+                for key in ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning",
+                            "compat.route", "compat.route.app_server", "compat.route.meaning"):
+                    self.assertNotEqual(table[key], english[key], "English left in %s: %s" % (locale, key))
 
     # ---------------------------------------------------------------- by construction
     def test_the_window_reads_the_two_lines_from_the_view_and_nothing_else_names_their_words(self):
