@@ -38,6 +38,9 @@ else kept.
 - For contributors: the Rust core's CI runs in about an hour instead of two. Its parts are dealt by each test file's seconds on the
   Rust core, kept in a table of their own that a workflow refreshes from green runs on dev, and the proxy lane runs in four parts;
   every check is kept.
+- For contributors: the release run tests the Rust core it ships. It calls the Rust core's CI, the same jobs dev runs, and builds
+  only once all of them have passed; the tests no Rust job runs, the window tests the Rust lanes leave out among them, still run
+  there on Python, so none is dropped.
 
 ### Advanced edition
 

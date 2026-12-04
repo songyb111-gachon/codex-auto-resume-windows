@@ -16485,3 +16485,126 @@ test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_l
   dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
 * Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
 * The pictures (main session): every picture's version, the Advanced page's tried line.
+
+
+## Seat relrust: the release run tests the Rust core it ships (from the first beta)
+
+Owner, 2026-12-04 (DECISIONS.md "첫베타"): from v0.6.27's first beta the release run's tests are the Rust ones and gate `build`.
+Until the alpha, release.yml's `test` job ran `scripts/test_parts.py --lane release` in six parts on the Python core, which ships in
+no archive any more; the Rust code was tested only by rust.yml on dev.
+
+### What changed
+
+* `.github/workflows/rust.yml` gains `on: workflow_call` (inputs `release` boolean, `ref` string; output `tested`). Every checkout
+  takes `ref: ${{ inputs.ref }}` (empty outside a call: the push's own commit). The workflow-level concurrency is
+  `rust-${{ inputs.release && 'release-' || '' }}${{ github.ref }}` with `cancel-in-progress: ${{ !inputs.release }}`: a dev push
+  still stands in for an older push, a release's call is group rust-release-<ref> and cancels nothing, and it never shares a group
+  with a dev push (a release dispatched from dev included) nor with release.yml's release-<ref>. New job `release-gate`
+  (ubuntu, `if: <guard> && inputs.release`, needs all six jobs, no status function, so it runs only when all passed) says
+  `tested=true`. Every other job and its guard is unchanged.
+* `.github/workflows/release.yml`: new job `rust` (`uses: ./.github/workflows/rust.yml`, `with: release: true, ref: ${{
+  github.event.inputs.ref || github.ref }}` - the build's own checkout; `permissions: contents: read`; no secrets;
+  `if: github.event.repository.private != true`). `test` now runs `tests/rustdiff/rust_lanes.py --release-rest` in 2 parts: the
+  release lane's files no Rust job runs, on Python, as the lane ran them. `build` `needs: [rust, test]` and builds only on
+  rust success AND `needs.rust.outputs.tested == 'true'` AND test success, or (private copy) both skipped. release.yml's own
+  concurrency (release-<ref>, cancel-in-progress false) and publish are unchanged.
+* `tests/rustdiff/rust_lanes.py`: `--release-rest [--part K/N]`, `--inventory [--markdown]`, `--plan` adds the release's wall;
+  `FILES_STEP`, `REFERENCE_ONLY`, `release_files`, `rust_jobs`, `release_rest`, `inventory`.
+* rust/RELEASE-TESTS.md (inventory), advanced/ko_branch.json (it stays English), CHANGELOG (both) "For contributors:" line,
+  CONTRIBUTING (both) on what the release lane is now.
+
+### The GitHub facts the shape rests on (docs.github.com, read 2026-12-04)
+
+* reusing-workflow-configurations, "github context": "the github context is always associated with the caller workflow" - github.ref
+  is the tag, github.event the push, github.repository the same; so the repository guard of rust.yml's jobs reads the same value.
+* same page, "Supported keywords for jobs that call a reusable workflow": a calling job may use name, uses, with, secrets, strategy,
+  needs, if, concurrency, permissions (no timeout-minutes, no runs-on); "The GITHUB_TOKEN permissions passed from the caller workflow
+  can be only downgraded (not elevated) by the called workflow"; a called workflow uses its caller's name in github.workflow, and a
+  shared concurrency group with cancel-in-progress cancels the caller (so the group names no github.workflow).
+* reuse-workflows, "Calling a reusable workflow": a `./` reference takes the file from the caller's commit; ten levels at most.
+* workflow-syntax, "concurrency": a workflow-level group may use github, inputs and vars; cancel-in-progress may be an expression.
+  "jobs.<job_id>.needs": a failed or skipped need skips the job unless its condition has a status function (the gate's word).
+* Not documented, so made safe either way: whether a called file's own workflow-level concurrency is applied (the group differs
+  from every other run's and cancels nothing in a release), and whether workflow_run fires for a called workflow (rust-durations.yml
+  listens for "rust" on dev pushes or dispatches only; a release run is named "release").
+
+### Inventory (rust/RELEASE-TESTS.md)
+
+Python release lane 923 files (645 tests/, 278 advanced/tests) -> rust-core standard 645, rust-core advanced 645, rust-proxy 218 + 1
+(its real-launcher step), cargo test (the crates' own, no file of the lane); release.yml `test` on Python 59 (46 window modules +
+5 build/repository/picture files = 51 core-independent; 8 reference-only, kept until the main session decides); left out 0.
+
+### Expected wall and runners (`rust_lanes.py --plan`)
+
+rust.yml: rust-build 15 min + longest part 44.7 min (the proxy part holding test_advanced_matrix_stop_reset.py alone, 2622 s
+estimated) = about 60 min; `test` 2 parts about 12 min each beside it; build + publish about 20: about 80 min (was 83-90).
+Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
+
+### Tests and mutation checks
+
+* New: tests/test_rust_lanes.py ReleaseCallTests (10 tests: the call's inputs and output, every rust.yml job on the tagged
+  commit with the tags, no lane left out of the call, the build waits for rust + its `tested` word + test, a private copy runs
+  neither, no release can be cancelled, the rest is exactly the lane minus what Rust runs, the rest runs as the lane ran it, a
+  failed or empty part fails, the inventory counts every file once). tests/test_release_rust_payload.py gains the build-condition
+  table; test_private_release, test_workflow_privilege (rust.yml in, read-only, no `secrets: inherit`) follow the new jobs.
+* Shape tests that pinned the old release job, each kept as strict on the new shape: test_split_runs (2 parts of the rest;
+  build `needs: [rust, test]`; main-tree stays the release lane in 6 and the rest is a subset of it), test_durations_refresh,
+  test_plugin, test_edition (the lane's suite environments, read in rust_lanes' source). These five are tag files: on
+  tests/tag_amendments.json under the new decision key `first-beta-release` (class S, commit 2cf52fda9, digests). test_split_runs
+  was one of the files restored to the tag at Integration 15; test_tag_amendments now lets a restored file be amended only under a
+  later owner decision it names (AMENDED_AFTER_RESTORING), every other restored file still off the list.
+* 17 mutations of release.yml / rust.yml, every one CAUGHT, each restored: M1 build loses `rust` from needs; M1b build's condition
+  drops `needs.rust.result == 'success'`; M2 the `uses:` of rust.yml removed; M3 `release: true` dropped; M3b the `ref:` input
+  dropped; M3c a checkout of rust.yml loses `ref: ${{ inputs.ref }}`; M3d a Rust job leaves the gate's needs; M4 rust.yml loses
+  `workflow_call`; M4b the `tested` output removed; M5 the private-copy condition on `rust` removed; M5b on `test`; M6
+  release.yml `cancel-in-progress: true`; M6b rust.yml's `cancel-in-progress: true`; M6c rust.yml's group without the release
+  prefix; M7 the build's condition drops `tested == 'true'`; M7b `secrets: inherit` added; M7c rust's `contents: write`. Two more
+  on the amendment list (test_split_runs under another decision; a second restored file amended): both CAUGHT.
+* Runs (all through wait_quiet.sh, the guard environment set): the shape modules (test_split_runs, test_rust_lanes,
+  test_rust_ci_deal, test_tooling_round2, test_rust_release, test_release_rust_payload, test_private_release,
+  test_workflow_privilege, test_plugin, test_edition, test_durations_refresh, test_build_tooling_audit, test_tag_amendments and
+  the other readers of release.yml/rust.yml) green but the known proxy ceiling (test_rust_ci_deal, not touched); YamlShapeTests
+  under py -3.12 (PyYAML) OK; both workflows parse (PyYAML). actionlint is not installed, so not run. No GitHub run.
+
+### Found, not fixed (out of this seat)
+
+* advanced/tests/test_advanced_rust_placement.py `test_every_module_is_on_one_item` fails on this branch: `evidence_o3` (car-adv
+  evidence.rs) is on no item. It is in the release's rest (a core-independent repository file), so as things stand it would stop
+  the first beta's release at `test`. Fix it on dev before the tag.
+
+### What the main session must check on the first beta's release run
+
+1. Before the tag: rust.yml green on dev at the candidate, with the proxy ceiling settled (a Rust figure for
+   test_advanced_matrix_stop_reset.py from rust-durations.yml, or the deal re-planned) and the picture tests' commit in; both
+   would otherwise stop the release's `rust` call exactly as they stop dev. And the evidence_o3 placement above.
+2. Optional dry run: `release.yml` workflow_dispatch with `ref: main` builds and uploads no release (publish needs a tag);
+   it is the first time the Rust lanes run on main's tree (no Korean documents).
+3. On the tag's run: the graph shows `rust / rust`, `rust / rebuild`, `rust / package`, `rust / rust-build`,
+   `rust / rust-core (…)` x14, `rust / rust-proxy (…)` x4, `rust / release-gate`, `test (1)`, `test (2)`, then `build`, then
+   `publish` - 28 jobs. `rust / release-gate` must log `tested=true`; `build` must not start before it.
+4. Watch the cold caches: the tag's ref has no cargo cache of its own (cargo-deny install, clippy and test cold); the `rust` job's
+   60-minute timeout and rust-build's are the ones to watch. The package job now packs under the manifest's version
+   (46c582486): its archives must be named 0.6.27-beta, as release.yml's own build names them.
+5. A public fork's release cannot build: rust.yml's jobs are guarded to this repository, so the gate is skipped and `tested` is
+   empty. That is by design (a private copy builds at once, as before).
+
+### Also on this seat (coordinator's items, 2026-12-04)
+
+* 46c582486: rust.yml's package job passed `--version 0.6.27-alpha` to rust_release.py (both editions), rust_edition_audit.py
+  and rust_legacy_bootstraps.py while the manifest is 0.6.27-beta; each script defaults to .codex-plugin/plugin.json's version
+  (make_release.version()), so the flag is gone. test_rust_lanes `test_rust_yml_packs_under_the_manifests_version_and_names_no_release`
+  fails on a --version on those lines, a script losing its manifest default, or any literal release version (`--version X.Y.Z`,
+  `X.Y.Z-alpha|beta`) in a workflow's code; mutations (a `--version 0.6.27-beta` back on the audit; an env value 0.6.28-alpha)
+  both CAUGHT.
+* 620d5525a: rust.yml run 47272753681 on 9cb1eeb7d failed test_tag_amendments for tests/test_workflow_privilege.py: ciopt's
+  86f21535f (rust-durations.yml in KNOWN) had no entry. The entry now names 1f54de0b6, 86f21535f and 2cf52fda9, its digest
+  computed with the test's own digest() (CRLF read as LF; a plain sha256sum of the CRLF checkout differs).
+  test_tag_amendments + test_rust_lanes: 53 OK in the standard lane and 53 OK in the advanced lane.
+* privacy_scan.py over every file this seat wrote or edited: clean. The inventory regenerated at the end matches
+  rust/RELEASE-TESTS.md row for row (61 rows, 0 differ).
+* doc_checks (2026-12-05, after a reboot killed the first run): 1187 tests, 8 FAIL, none from this seat's change. Six are the
+  pictures (test_screenshots x5, test_install_motion x2 subtests: the manifest still records 0.6.27-alpha; the main session's
+  picture commit). One is test_rustdiff_soak's five-minute self-check (3 of 7 events answered), reproduced alone: it drives the
+  Rust watcher built in rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
+  9cb1eeb7d holds no Rust, src/ or soak file), so it is not this change's; to check on CI. test_korean, the docs and every
+  other derived module: OK; the names check: OK.
