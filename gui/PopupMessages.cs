@@ -62,7 +62,14 @@ namespace CodexAutoResume
                     if (Ticks % RefreshTicks == 0) RequestRead();
                     Update();
                 }
-                else if (wparam == TimerFirst && PendingShow != null) Present((bool)PendingShow[0], (int[])PendingShow[1]);
+                else if (wparam == TimerFirst && PendingShow != null)
+                {
+                    // The wait for the first read is over: open on the view the core gave. Given none yet, there is nothing
+                    // to draw - the core computes the view, the window none (seat popfix: an empty view raised KeyError
+                    // here at every click) - so the opening waits on for the core's first snapshot, which presents it.
+                    if (HasView()) Present((bool)PendingShow[0], (int[])PendingShow[1]);
+                    else SurfaceScreen.KillTimer(hwnd, TimerFirst);
+                }
                 return zero;
             }
             if (message == SurfaceNative.WM_POPUP_RESULT)
