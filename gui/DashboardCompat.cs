@@ -40,6 +40,10 @@ namespace CodexAutoResume
         // The argument that asks the bridge's `compatibility` for a live check instead of the watcher's report.
         private const string LiveArgument = "{\"live\":true}";
 
+        // NU13 and NU11 (beta.3): what this computer's own recoveries on the exact version came to, directly under what
+        // others report, and which way continuations reach Codex, under the server line.
+        private Label compatLocal, compatRoute;
+
         private TableLayoutPanel BuildCompatibility()
         {
             TableLayoutPanel card = MakeCard(S("compat.title", "Codex compatibility"));
@@ -54,9 +58,16 @@ namespace CodexAutoResume
             // passes through CompatState (docs/BRAND.md, "Reported beside the version").
             compatReported = Fact(facts, S("compat.reported", "Reported by others"));
             compatReported.ForeColor = Secondary;
+            // What this computer's own recoveries on that version came to (NU13), directly under what others report and in
+            // the same form: one muted line, words and value in the secondary text colour, never a state of the ladder and
+            // never the success or danger colour. It is counted from this computer's own records and decides nothing.
+            compatLocal = Fact(facts, S("compat.local", "Worked here"));
+            compatLocal.ForeColor = Secondary;
             // #58's follow-up: whether a server of the Codex app's was matched, the one local check shown by itself: every
             // part below can read as compatible while none can be.
             compatServer = Fact(facts, S("compat.server", "Codex app's server"));
+            // NU11: which way continuations reach Codex - `codex queue`, or Codex's app server where `codex queue` changed.
+            compatRoute = Fact(facts, S("compat.route", "Send route"));
             compatChecked = Fact(facts, S("compat.checked", "Evaluated"));
             compatData = Fact(facts, S("compat.data", "Data in force"));
             // What the view cannot vouch for - no report, one too old, an engine that changed, a watcher still acting on
@@ -245,7 +256,7 @@ namespace CodexAutoResume
             {
                 string nothing = compatUnreadable ? S("pending.unavailable", "This cannot be read right now") : "-";
                 compatOverall.Text = compatEngine.Text = compatChecked.Text = compatData.Text = compatUnreadable ? S("diag.unknown", "unknown") : "-";
-                compatReported.Text = compatServer.Text = "-";
+                compatReported.Text = compatLocal.Text = compatServer.Text = compatRoute.Text = "-";
                 SetCallouts(compatNotice, compatUnreadable ? new List<string> { nothing } : notices);
                 ShowParts(shown);
                 SetLines(compatLegend, notices);
@@ -263,8 +274,12 @@ namespace CodexAutoResume
             compatEngine.Text = !usable ? "-" : !string.IsNullOrEmpty(version) ? version : S("compat.engine_none", "not found");
             var reported = Map(view, "reported");
             compatReported.Text = ReportedLine(usable, reported);
+            var local = Map(view, "local");
+            compatLocal.Text = LocalLine(usable, local);
             string server = usable ? Str(Map(view, "checks"), "app_server_matched") : null;
             compatServer.Text = ServerLine(usable, server);
+            var checks = Map(view, "checks");
+            compatRoute.Text = RouteLine(usable, checks);
             compatChecked.Text = Ago(Number(view, "checked_at"));
             compatData.Text = usable ? CompatData(Map(view, "data")) : "-";
             // Why the view cannot be used - every part is unknown then, for that one reason, so the parts are not listed.
@@ -302,6 +317,12 @@ namespace CodexAutoResume
             // What the Reported line means, after the ladder's words and only while it shows counts: it is not one of them.
             if (usable && Str(reported, "state") == "reported")
                 meanings.Add(S("compat.reported.meaning", "Reported by others: how many of the reports other people filed for this exact Codex version saw a recovery work, saw one fail, or saw neither; a report that saw both is counted in each. They are not checks made on this computer, and they change nothing here."));
+            // What the Worked here line means, after Reported's: only while it shows counts, and it is no step of the ladder.
+            if (usable && Str(local, "state") == "counted")
+                meanings.Add(S("compat.local.meaning", "Worked here: how many recoveries this product made on this computer, with this exact Codex version, worked, failed, or neither. They are counted from this computer's own records, are never sent anywhere, and change nothing: this is not a check, and it does not make a version verified."));
+            // What the Send route line means, only where it names Codex's app server: the usual route needs no explaining.
+            if (usable && OnAppServer(checks))
+                meanings.Add(S("compat.route.meaning", "Send route: how continuations reach Codex. Codex's app server is used only when this version of Codex no longer offers codex queue the way this product drives it; each continuation still carries its marker and counts only when the marker is found."));
             SetLines(compatLegend, meanings);
         }
 
@@ -323,6 +344,39 @@ namespace CodexAutoResume
             if (both > 0)
                 line += " · " + S("compat.reported.both", "counted in both: {both}").Replace("{both}", Mirror.Embed(Count(both)));
             return line;
+        }
+
+        /// What this computer's own recoveries came to on the Codex version a view names (the view's `local`, NU13), as the one
+        /// line under Reported's and in its form: the counts, words first so no language needs a plural form; "none yet";
+        /// or "-" for a view that cannot be used, for no version to count and for a state that could not be read. Only ever
+        /// words and numbers - which colour it is drawn in is BuildCompatibility's, and it is never a state's.
+        internal string LocalLine(bool usable, Dictionary<string, object> local)
+        {
+            if (!usable || local == null) return "-";
+            string state = Str(local, "state");
+            if (state == "none_yet") return S("compat.local.none_yet", "none yet");
+            if (state != "counted") return "-";
+            return S("compat.local.counts", "recovered {recovered} · failed {failed} · neither {neither}")
+                .Replace("{recovered}", Mirror.Embed(Count(Number(local, "recovered")))).Replace("{failed}", Mirror.Embed(Count(Number(local, "failed"))))
+                .Replace("{neither}", Mirror.Embed(Count(Number(local, "neither"))));
+        }
+
+        /// Whether the engine's checks name the second send route (NU11): `codex queue` no longer offers the flags
+        /// (queue_flags FAIL) and Codex's app server offers the add (protocol_queue_add_method PASS). The second key is in a
+        /// report only beside the first, so every engine reached through `codex queue` - and a report from before the
+        /// route - is false.
+        internal static bool OnAppServer(Dictionary<string, object> checks)
+        {
+            return checks != null && Str(checks, "protocol_queue_add_method") == "PASS" && Str(checks, "queue_flags") == "FAIL";
+        }
+
+        /// How continuations reach Codex (NU11): through Codex's app server where `codex queue` changed, otherwise through
+        /// `codex queue`; "-" for a view that cannot be used, as the version is then.
+        internal string RouteLine(bool usable, Dictionary<string, object> checks)
+        {
+            if (!usable) return "-";
+            return OnAppServer(checks) ? S("compat.route.app_server", "Codex's app server (codex queue changed)")
+                                       : S("compat.route.queue", "codex queue");
         }
 
         /// The app_server_matched check as its one fact (#58's follow-up): matched only on that evidence, not matched, and

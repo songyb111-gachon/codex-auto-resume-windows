@@ -147,6 +147,11 @@ pub trait Outside: Send + Sync {
         let _ = (app, version);
         None
     }
+    /// NU11: whether the engine [`Outside::backend`] found was accepted on the second route (Codex's app server,
+    /// `codex queue` having changed), for the words of `status` and `doctor`. A seam that has no engine says false.
+    fn engine_on_app_server(&self) -> bool {
+        false
+    }
     /// `_app_paired(app, backend)`: the lines the App logged meanwhile are [`Outside::backend_logged`]'s after it.
     fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
         let _ = app;
@@ -431,7 +436,15 @@ impl Outside for SystemOutside {
         )
     }
     fn engine_word(&self, app: &App, version: &str) -> Option<String> {
-        car_watcher::cliengine::engine_word(&app.machine.project_root, &app.state_dir(), version)
+        car_watcher::cliengine::engine_word_on(
+            &app.machine.project_root,
+            &app.state_dir(),
+            version,
+            self.engine_on_app_server(),
+        )
+    }
+    fn engine_on_app_server(&self) -> bool {
+        car_watcher::cliengine::kept_on_app_server()
     }
     fn doctor_live_view(&self, app: &App, backend: &Backend) -> Result<Value, Raised> {
         car_watcher::cliengine::doctor_live_view(

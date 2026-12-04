@@ -1004,8 +1004,28 @@ impl StrValue for Value {
     }
 }
 
-/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`.
-fn engine_words(word: Option<&str>) -> (&'static str, &'static str) {
+/// `_ENGINE_WORDS[word]` (short, long), or `_ENGINE_CHECKS_ONLY`. `app_server` (NU11, NU11-13-DESIGN 1.8): the engine
+/// was accepted on the second route, which is capped at COMPATIBLE, so only the compatible word and the checks-only form
+/// say it; every other word is as it was.
+fn engine_words(word: Option<&str>, app_server: bool) -> (&'static str, &'static str) {
+    match word {
+        Some("structurally_compatible") if app_server => (
+            "compatible: local checks pass, sent through Codex's app server; the registry data in force does not verify this build",
+            "compatible: its local checks pass - `codex queue` no longer offers --thread/--message, and Codex's app server offers thread/queue/add, so continuations go through it - and the registry data in force does not verify this build",
+        ),
+        Some("verified" | "checked" | "incompatible" | "failed_here") => {
+            engine_words_on_queue(word)
+        }
+        _ if app_server => (
+            "local checks pass, sent through Codex's app server",
+            "its local checks pass - Codex's app server offers thread/queue/add, and `codex queue` no longer offers --thread/--message",
+        ),
+        _ => engine_words_on_queue(word),
+    }
+}
+
+/// `_ENGINE_WORDS[word]` as the reference has it: the words of an engine reached through `codex queue`.
+fn engine_words_on_queue(word: Option<&str>) -> (&'static str, &'static str) {
     match word {
         Some("verified") => (
             "verified by the registry data in force: a real recovery on this build confirmed it",
@@ -1178,7 +1198,7 @@ fn cmd_status(machine: &Machine, global: &Global, io: &mut Io) -> Done {
             io.say(&format!(
                 "engine version   : {}  ({})",
                 backend.engine_version,
-                engine_words(word.as_deref()).0
+                engine_words(word.as_deref(), machine.outside.engine_on_app_server()).0
             ));
             let paired = machine.outside.app_paired(&app, &backend);
             for line in machine.outside.backend_logged() {
@@ -1295,7 +1315,7 @@ fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
             io.say(&format!(
                 "engine version   : {} ({})",
                 backend.engine_version,
-                engine_words(word.as_deref()).1
+                engine_words(word.as_deref(), outside.engine_on_app_server()).1
             ));
             Some(backend)
         }
@@ -2110,6 +2130,57 @@ pub fn backend(codex_exe: &str, version: &str) -> Backend {
     Backend {
         codex_exe: codex_exe.to_owned(),
         engine_version: version.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod engine_route_words_tests {
+    use super::*;
+
+    /// NU11 (NU11-13-DESIGN 1.8): off the second route every word is the reference's; on it only the compatible word and
+    /// the checks-only form say so, and the words that cannot come from that route are untouched.
+    #[test]
+    fn the_route_changes_two_forms_and_nothing_else() {
+        let words = [
+            None,
+            Some("verified"),
+            Some("checked"),
+            Some("structurally_compatible"),
+            Some("incompatible"),
+            Some("failed_here"),
+            Some("unknown"),
+        ];
+        for word in words {
+            assert_eq!(
+                engine_words(word, false),
+                engine_words_on_queue(word),
+                "{word:?}"
+            );
+            let on = engine_words(word, true);
+            match word {
+                Some("structurally_compatible") | None | Some("unknown") => {
+                    assert_ne!(on, engine_words_on_queue(word), "{word:?}");
+                    assert!(on.0.contains("app server"), "{word:?}");
+                    assert!(on.1.contains("thread/queue/add"), "{word:?}");
+                    assert!(
+                        on.1.contains("no longer offers --thread/--message"),
+                        "{word:?}"
+                    );
+                    assert!(!on.1.contains("still offers"), "{word:?}");
+                    // The compatible word keeps its own opening and its caveat (the registry data does not verify the
+                    // build); the checks-only form never says "compatible".
+                    let compatible = word == Some("structurally_compatible");
+                    assert_eq!(on.0.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(on.1.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(
+                        on.1.ends_with("does not verify this build"),
+                        compatible,
+                        "{word:?}"
+                    );
+                }
+                _ => assert_eq!(on, engine_words_on_queue(word), "{word:?}"),
+            }
+        }
     }
 }
 

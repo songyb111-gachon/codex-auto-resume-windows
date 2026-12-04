@@ -34,7 +34,8 @@ const CONSENT: &str = "consent";
 /// `ENGINE_LOG_BEFORE_0_6_5`.
 pub const ENGINE_LOG_BEFORE_0_6_5: &str = "accepted because `codex queue` still offers";
 /// `runtime.app.ENGINE_LOG_WORDS` without "incompatible", and `ENGINE_LOG_CHECKS_ONLY` (crate-map cut C5: they move
-/// to car-config with the watcher; written out here until then, and held to the tag by the own report's diffs).
+/// to car-config with the watcher; written out here until then, and held to the tag by the own report's diffs), and
+/// NU11's two second-route sentences after them.
 const ENGINE_LOG_PASSES: &[&str] = &[
     "is verified: its local checks pass, and the registry data in force verifies this build",
     "is compatible: its local checks pass (`codex queue` still offers --thread/--message), and the registry data in \
@@ -42,6 +43,14 @@ const ENGINE_LOG_PASSES: &[&str] = &[
     "is checked: its local checks pass, and the registry data in force records the maintainer's checks passing on \
      this build; no real recovery has verified it yet",
     "passes its local checks (`codex queue` still offers --thread/--message)",
+    // NU11 (beta.3): an engine accepted on the second route - `codex queue` no longer offers the flags and Codex's app
+    // server offers `thread/queue/add` - says so in these two sentences (car-watcher's `cliengine`); the own report
+    // places records on that engine as it does on any that passed its checks.
+    "is compatible: its local checks pass (`codex queue` no longer offers --thread/--message; Codex's app server \
+     offers thread/queue/add, so continuations go through it), and the registry data in force does not verify this \
+     build",
+    "passes its local checks (Codex's app server offers thread/queue/add; `codex queue` no longer offers \
+     --thread/--message)",
     ENGINE_LOG_BEFORE_0_6_5,
 ];
 /// `LOCAL_PASS_REASONS`.
