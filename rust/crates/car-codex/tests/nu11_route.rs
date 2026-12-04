@@ -331,6 +331,17 @@ impl World {
         backend
     }
 
+    /// A Backend exactly as `Backend::new` makes it: nothing of it set after (seat nufix2, NU11R-6).
+    fn fresh(&self) -> Backend {
+        Backend::new(
+            Arc::new(Stand),
+            &self.home.to_string_lossy(),
+            &self.bin.join("codex.exe").to_string_lossy(),
+            false,
+            "0.6.27-beta.3",
+        )
+    }
+
     fn log(&self) -> Vec<String> {
         std::fs::read_to_string(self.bin.join("nu11.log"))
             .unwrap_or_default()
@@ -547,6 +558,21 @@ fn t2_routes(c: &mut Checks) {
         !car_codex::transport::SECOND_ROUTE
             && !world.backend(false).second_route
             && !car_codex::transport::second_route(),
+    );
+    // Seat nufix2 (REVIEW-nu11 NU11R-6): the default itself, on a Backend no helper touched - the route off and MQR's
+    // force off - and what it answers on a flags-gone engine whose schema offers the add: v0.6.26's refusal, no child.
+    car_codex::transport::forget_schemas();
+    let world = World::new("nufix2-default", &plan("gone", "pass", "accept"));
+    let mut fresh = world.fresh();
+    let (second, forced) = (fresh.second_route, fresh.force_app_server);
+    c.check(
+        "NU11R-6 Backend::new starts with the second route off and force_app_server off",
+        !second && !forced,
+    );
+    c.check(
+        "NU11R-6 a default Backend on a flags-gone engine with the add in its schema: unsupported_codex_version, no schema child",
+        compatible(&mut fresh) == Err("unsupported_codex_version".into())
+            && world.runs("generate-json-schema") == 0,
     );
     let world = World::new("t2-hang", &plan("hang", "pass", "accept"));
     let mut backend = world.backend(true);
