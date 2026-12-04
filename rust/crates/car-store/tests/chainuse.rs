@@ -120,7 +120,9 @@ impl Chain {
             limits: Some(self.limits.clone()),
             ..Register::default()
         };
-        self.store.register(&record(index, category), at, &options).unwrap()
+        self.store
+            .register(&record(index, category), at, &options)
+            .unwrap()
     }
 
     fn claim(&self, index: usize, at: f64) -> (bool, Option<String>, Option<String>) {
@@ -128,7 +130,9 @@ impl Chain {
             limits: Some(self.limits.clone()),
             ..Claim::default()
         };
-        self.store.reserve_detailed(&key(index), at, &options).unwrap()
+        self.store
+            .reserve_detailed(&key(index), at, &options)
+            .unwrap()
     }
 
     /// The claimed continuation of record `index` started turn `index + 1` and it ran: an outcome, nothing in flight.
@@ -190,8 +194,16 @@ fn a_usage_chain_that_makes_progress_passes_the_default_cap_and_keeps_recovering
     let chain = Chain::new("progress", limits(6.0, 3.0));
     assert_eq!(chain.run("usage_limit", true, 12), 12);
     for index in 0..=12 {
-        assert_eq!(chain.number(index, "chain_continuations"), 1, "record {index}");
-        assert_eq!(chain.number(index, "no_progress_count"), 0, "record {index}");
+        assert_eq!(
+            chain.number(index, "chain_continuations"),
+            1,
+            "record {index}"
+        );
+        assert_eq!(
+            chain.number(index, "no_progress_count"),
+            0,
+            "record {index}"
+        );
     }
     assert_eq!(chain.text(12, "state"), "waiting_poll");
     assert_eq!(
