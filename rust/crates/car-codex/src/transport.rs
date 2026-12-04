@@ -390,6 +390,11 @@ pub struct Backend {
     pub protocol_results: Results,
     /// NU11: whether this backend may take the second send route ([`SECOND_ROUTE`], or what a test set).
     pub second_route: bool,
+    /// NU11's MQR probe only (seat nu11p; the product has no such setting and nothing but the measurement sets it): with
+    /// the second route on, the engine is taken to the App Server route whatever `codex queue --help` says - where its
+    /// own schema offers the add (and the delete) - and is refused where it does not: such a backend never sends
+    /// through `codex queue` (the help is still asked, as on the route). False in every Backend [`Backend::new`] makes.
+    pub force_app_server: bool,
     /// The route decided with `version_signature` (the file stamp it holds for).
     route: Option<Route>,
     /// The route the last `engine_checks()` accepted, or None where it accepted none.
@@ -437,6 +442,7 @@ impl Backend {
             layout: None,
             protocol_results: Vec::new(),
             second_route: second_route(),
+            force_app_server: false,
             route: None,
             last_route: None,
             queue_add_check: None,
@@ -611,7 +617,10 @@ impl Backend {
         let Ok(flags) = self.queue_interface_ok() else {
             return self.keep(&checks);
         };
-        if !flags {
+        // The MQR probe's forced route (`force_app_server`, second route on): the flags are not looked at - the schema
+        // decides, and `queue_flags` reads FAIL as it does on the route.
+        let forced = self.second_route && self.force_app_server;
+        if !flags || forced {
             checks.insert("queue_flags".into(), Value::from(FAIL));
             if self.second_route {
                 // NU11 (1.2): the help ran and no longer offers the flags - the engine's own schema decides.
