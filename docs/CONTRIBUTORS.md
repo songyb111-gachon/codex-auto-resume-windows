@@ -95,6 +95,8 @@ Everyone below is a person outside the project who helped it, in the order they 
   own helper processes, with the cause read out of the code and a patch ([#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67)).
 - [@harshespop](https://github.com/harshespop) reported the same wait at a usage-limit reset on a version before that fix, with the process tree, the watcher's
   timeline and the rule read out of the code ([#68](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/68)).
+- [@godadom](https://github.com/godadom) reported that starting the 5-hour window early stopped working after the watcher had recovered a
+  conversation, and traced it to the database waiting on its own lock ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
 
 ## A note on the AI contributors
 
