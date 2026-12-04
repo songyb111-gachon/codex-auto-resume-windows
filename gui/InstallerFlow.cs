@@ -758,7 +758,9 @@ namespace CodexAutoResume
         /// Where unpacking ends and install.ps1 begins, for a setup program.
         internal const double UnpackedAt = 0.25;
 
-        // install.ps1, in the order it prints them (build/install/install.ps1).
+        // install.ps1, in the order it prints them (build/install/install.ps1). The program files' step has two lines, one per
+        // installer: an earlier version's own prints "[ok] Bundled Python 3.x ...", the Rust one (build/rust_install/install.ps1)
+        // "[ok] The program files are in place" - the same place and step, so the bar moves on either.
         private static readonly Milestone[] Installing =
         {
             new Milestone("edition: ", 0.27, "codex"),
@@ -773,6 +775,7 @@ namespace CodexAutoResume
             new Milestone("Closing the Dashboard", 0.45, "dashboard"),
             new Milestone("Copying the program files into place", 0.50, "files"),
             new Milestone("[ok] Bundled Python", 0.60, "plugin"),
+            new Milestone("[ok] The program files are in place", 0.60, "plugin"),
             new Milestone("Registering the Codex plugin", 0.62, "plugin"),
             new Milestone("Setting up the watcher", 0.78, "setup"),
             new Milestone("Checking the installation", 0.92, "check"),
@@ -798,6 +801,7 @@ namespace CodexAutoResume
             new Milestone("Closing the Dashboard", 0.53, "dashboard"),
             new Milestone("Copying the program files into place", 0.57, "files"),
             new Milestone("[ok] Bundled Python", 0.65, "plugin"),
+            new Milestone("[ok] The program files are in place", 0.65, "plugin"),
             new Milestone("Registering the Codex plugin", 0.68, "plugin"),
             new Milestone("Setting up the watcher", 0.80, "setup"),
             new Milestone("Checking the installation", 0.92, "check"),
