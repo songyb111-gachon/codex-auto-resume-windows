@@ -35,6 +35,10 @@ use crate::values::{
 };
 use crate::workspace;
 
+/// The one history column only a hint reads (NU12a; `paths::DB_KINDS`'s `optional`): the byte where a failed turn's event
+/// ends, the reset hint's bound.
+const END_OFFSET: &str = "rollout_end_byte_offset";
+
 /// Why a conversation is not taken up: a `domain/skips.py` reason and its kind word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Why {
@@ -1360,11 +1364,21 @@ impl LocalSource {
         let row = self.with_db("history", |connection| {
             let mut parameters = texts(&chain);
             parameters.push(Param::Text(turn_id));
+            // v0.6.27 beta (NU12a): the byte bound is only a hint's - a history without that column is as supported as
+            // one with it, and its turns have no bound: `NULL`, as a turn whose column holds none, so the hint is none.
+            let bound = if sql::columns(connection, "thread_turns")?
+                .iter()
+                .any(|each| each == END_OFFSET)
+            {
+                END_OFFSET
+            } else {
+                "NULL AS rollout_end_byte_offset"
+            };
             Ok(sql::first(
                 connection,
                 &format!(
                     "SELECT thread_id,turn_id,status,started_at,completed_at,\
-                     rollout_ordinal,error_json,rollout_end_byte_offset \
+                     rollout_ordinal,error_json,{bound} \
                      FROM thread_turns WHERE {} AND turn_id=?",
                     of(&chain, "thread_id")
                 ),
