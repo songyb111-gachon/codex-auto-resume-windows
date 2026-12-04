@@ -452,6 +452,15 @@ pub fn prerequisites(measurement: Measurement) -> &'static [(&'static str, Want)
             ("queued_turn_taken", Is(true)),
             ("goal_active_after", Is(true)),
         ],
+        // mqr (v0.6.27 beta.3, seat nu11p; measure_route.rs) settles its own verdict: its PASS is the schema listing the
+        // route and the three conversation steps each held (one run does one, carrying the others'), so a blocked record
+        // of it is passed by hand only where all four are there. R4 (the refused add) decides no verdict.
+        M::Mqr => &[
+            ("schema_ok", Is(true)),
+            ("r1_ok", Is(true)),
+            ("r2_ok", Is(true)),
+            ("r3_ok", Is(true)),
+        ],
         M::M3 => &[("queue_add_accepted", Is(true)), ("correlatable", Is(true))],
         M::M5 => &[("queue_listed", Is(true))],
         M::M7 => &[("queue_add_accepted", Is(true))],

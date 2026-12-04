@@ -499,13 +499,22 @@ pub struct Asked {
 /// `ask_schema(backend)`: the engine's schema asked on an empty scratch Codex home under the temporary folder (never
 /// the backend's own home), the folder removed after; the `protocol_queue_add_method` verdict.
 pub fn ask_schema(backend: &Backend) -> Asked {
+    ask_schema_with(backend, |_| ()).0
+}
+
+/// [`ask_schema`], and what `read` makes of the document where one was read before the scratch folder is removed (the
+/// MQR probe's finer look at the same document: which of the add's names are listed). `read` sees the document and
+/// nothing else; the verdict is the same one `ask_schema` gives.
+pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> (Asked, Option<T>) {
     let mut asked = Asked {
         verdict: UNAVAILABLE,
         answered: false,
         experimental: false,
     };
+    let mut read = Some(read);
+    let mut seen = None;
     let Ok(scratch) = mkdtemp("car-schema-") else {
-        return asked;
+        return (asked, None);
     };
     let home = scratch.join("codex-home");
     if std::fs::create_dir(&home).is_ok() {
@@ -530,12 +539,15 @@ pub fn ask_schema(backend: &Backend) -> Asked {
             asked.experimental = experimental;
             if let Ok(Some(document)) = schema_of(&out) {
                 asked.verdict = queue_add_verdict(&document);
+                if let Some(read) = read.take() {
+                    seen = Some(read(&document));
+                }
             }
             break;
         }
     }
     let _ = std::fs::remove_dir_all(&scratch);
-    asked
+    (asked, seen)
 }
 
 #[cfg(test)]
