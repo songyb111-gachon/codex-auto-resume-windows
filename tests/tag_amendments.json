@@ -578,10 +578,11 @@
       "decision": "first-beta-release",
       "commits": [
         "1f54de0b6",
+        "86f21535f",
         "2cf52fda9"
       ],
       "sha256": "42ee8be7c919653cc08a80516e4321e98e1fb6b48faad50cea1cf4434ad68e24",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release)"
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release)"
     },
     "tests/test_notice_card.py": {
       "class": "A",
