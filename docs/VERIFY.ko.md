@@ -29,9 +29,9 @@ v0.6.10까지의 릴리스에는 표준판 압축 파일만 있습니다.
 뒤이고, 설치 프로그램은 진짜 다운로드와 변조된 파일을 구별할 수 없습니다. 확인은 압축을 풀기 전에
 해야 하고, 수동 경로에서는 그 확인을 직접 해야 합니다.
 
-이 프로젝트가 빌드하는 프로그램과 스크립트에는 코드 서명이 없으므로(함께 들어 있는 Python
-인터프리터는 배포될 때의 서명을 그대로 가지고 있습니다. Python Software Foundation의 서명이고, Visual
-C++ 런타임 DLL 두 개에는 Microsoft의 서명입니다. [코드 서명](#코드-서명) 참고),
+이 프로젝트가 빌드하는 프로그램과 스크립트에는 코드 서명이 없고, v0.6.26 이후의 압축 파일에는 서명된
+파일이 하나도 없으므로(v0.6.26까지는 함께 들어 있던 Python 인터프리터에 Python Software Foundation의
+서명이, Visual C++ 런타임 DLL 두 개에 Microsoft의 서명이 있었습니다. [코드 서명](#코드-서명) 참고),
 보통이라면 게시자를 알려 줄 Windows 대화 상자가 이 파일들에 대해서는 알려 줄 게시자가 없습니다.
 다이제스트가 곧 확인 수단입니다.
 
@@ -220,8 +220,10 @@ Codex에서 설치하면 플러그인의 `scripts/bootstrap.ps1`이, 압축 파�
   `release.json`은 압축 파일에서 나온 것이라 자기 버전의 다이제스트를 담을 수 없습니다. 그 사본을 통해
   나중에 `-Force`나 `-ArchivePath`로 실행하면 `.sha256`으로 대신 확인하거나 아무것과도 대조하지 않고,
   그렇다고 알립니다.
-- 모든 릴리스에 반드시 들어 있어야 하는 파일(인터프리터, MCP 서버와 그 런처 및 `.mcp.json`, 설정 창,
-  플러그인 매니페스트, setup 스크립트, 설치 프로그램, `Install.cmd`)이 있는지, 페이로드 루트에 설정 창과 그 아이콘만
+- 모든 릴리스에 반드시 들어 있어야 하는 파일(`runtime\python.exe`, MCP 서버의 파일과 그 런처 및 `.mcp.json`, 설정 창,
+  플러그인 매니페스트, setup 스크립트, 설치 프로그램, `Install.cmd`. v0.6.26 이후로 `runtime\python.exe`는
+  car-legacy의 대역 프로그램이고, 서버와 setup 스크립트의 `.py` 파일은 내용 없는 자리 표시 파일이며, 설치된 모든
+  버전의 부트스트랩이 요구하므로 남아 있습니다)이 있는지, 페이로드 루트에 설정 창과 그 아이콘만
   있고 다른 것은 없는지(설치 프로그램이 그 루트를 설치 홈으로 복사하기 때문입니다), 안에 든
   매니페스트가 이 제품의 이 버전을 가리키는지, 풀 때 폴더 바깥으로 빠져나가는 항목이 없는지
   확인합니다.
@@ -295,7 +297,9 @@ v0.6.3은 기본값 하나를 일부러 바꿉니다. 작업을 이어 가려고
 파일에는 어떤 재빌드로도 재현되지 않는 빌드 시각과 무작위 GUID가 찍혀 있습니다. 그런 릴리스에는 위의 다이제스트 확인이 적용되고, attestation 확인은
 v0.5.4부터 적용됩니다(v0.5.0과 v0.5.1에는 고정된 다이제스트가 없습니다).
 
-태그에 `build/normalize_pe.py`가 있는 릴리스라면 다음이 필요합니다.
+태그에 `build/normalize_pe.py`가 있는 릴리스라면 다음이 필요합니다. v0.6.26 이후로는 제품을 Rust로도
+빌드하므로, 그런 릴리스를 다시 빌드하려면 [v0.6.26보다 나중 릴리스 다시 빌드하기](#v0626보다-나중-릴리스-다시-빌드하기)에
+적은 것도 필요합니다.
 
 - .NET Framework 4.8이 있는 Windows 10 또는 11. 빌드는 그 C# 컴파일러를 씁니다. Windows 11과 Windows
   10 버전 1903 이상에는 들어 있습니다. LTSC 2019 같은 그보다 오래된 Windows 10 빌드에는 4.7.2가 들어
@@ -310,11 +314,44 @@ v0.5.4부터 적용됩니다(v0.5.0과 v0.5.1에는 고정된 다이제스트가
   3.13에서는 `1.3.1`, 3.14에서는 `1.3.1.zlib-ng`입니다. 그 태그의 `release.yml`은 설치하는 Python을 정확히
   적습니다(지금의 워크플로는 3.14.10). 다이제스트를 비교할 때는 그 버전을 쓰세요.
 
-관리자 권한은 필요하지 않습니다. 빌드는 함께 넣을 embeddable Python을 python.org에서 내려받고, 그
+관리자 권한은 필요하지 않습니다. v0.6.26까지 빌드는 함께 넣을 embeddable Python을 python.org에서 내려받고, 그
 SHA-256이 `build/make_release.py`에 적힌 값과 다르면 거부합니다. 이어서 그 사본에서 제품이 쓰지 않는 것을
 `build/runtime_keep.json`의 목록대로 덜어 내고, 남은 것으로는 준비된 코드의 모듈을 하나라도 불러올 수 없으면 멈춥니다.
-그래서 압축 파일에 든 `python.exe`, `pythonw.exe`와 DLL은 python.org의 파일 그대로이고, 표준 라이브러리 ZIP은
+그래서 그런 압축 파일에 든 `python.exe`, `pythonw.exe`와 DLL은 python.org의 파일 그대로이고, 표준 라이브러리 ZIP은
 python.org의 것보다 모듈이 적으며 다시 압축된 것입니다.
+
+### v0.6.26보다 나중 릴리스 다시 빌드하기
+
+v0.6.26 이후의 릴리스 압축 파일은 Rust 모양의 것입니다(`build/make_release.py --rust`가 실행하는
+`build/rust_release.py`). 두 Rust 작업 공간(`rust/`와 `advanced/rust/`)에서 나온 Rust 코어의 프로그램과
+`car_core.dll`, `build/make_gui.ps1`이 만든 설정 창과 워처 호스트, 그리고 플러그인 트리와 데이터가 들어 있습니다.
+Python 인터프리터는 더는 내려받지도 함께 넣지도 않습니다. 위에 적은 것 말고도 다음이 필요합니다.
+
+- rustup. 작업 공간마다 `rust-toolchain.toml`이 도구 모음(Rust 1.100.0, 대상 `x86_64-pc-windows-msvc`)을 고정하며,
+  릴리스 워크플로처럼 `rust\`와 `advanced\rust\`에서 `rustup toolchain install`을 실행하면 설치됩니다.
+- Microsoft C++ 빌드 도구(MSVC). Rust의 Windows 대상은 그 `link.exe`로 링크합니다. 설치에는 관리자 권한이 필요할
+  수 있지만 빌드에는 필요하지 않습니다. MSVC 링커 빌드가 다르면 바이트도 다르므로, 다이제스트를 비교하려면 태그를
+  빌드할 때 GitHub의 `windows-latest` 이미지에 있던 것이 필요합니다.
+- `tools/rustflags.sh`(검사하는 빌드가 모두 쓰는 빌드 플래그)를 실행할 Git Bash.
+
+그런 다음 태그를 새로 clone한 사본에서, 릴리스 워크플로처럼 두 작업 공간을 먼저 빌드하고(`build/make_gui.ps1`이
+표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓습니다), 이어서 창, 그다음 압축 파일을 빌드합니다.
+
+```powershell
+bash -c "cd rust && . tools/rustflags.sh release && cargo build --release --locked"
+bash -c "cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked"
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
+python build/make_release.py --edition standard --rust --version X.Y.Z --output build/dist --setup
+python build/make_release.py --edition advanced --rust --version X.Y.Z --output build/dist --setup
+python build/edition_audit.py --rust --dist build/dist --version X.Y.Z --rebuild --setups
+Get-Content .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip.sha256
+```
+
+판 감사의 `--rebuild`는 표준판 압축 파일을 `advanced/`를 지운 `git archive`에서 다른 폴더에 다시 빌드해 같은 파일이어야
+한다고 확인하며, 시간이 걸립니다.
+
+### v0.6.26 이전 릴리스 다시 빌드하기
 
 새로 clone해서 시작하세요. 압축 파일에는 소스 파일이 들어가므로 그 줄 끝도 압축 파일 바이트의
 일부이고, 기존 작업 트리는 다른 설정으로 체크아웃되었을 수 있습니다([아래](#빌드를-재현-가능하게-만드는-방법) 참고).
@@ -376,6 +413,10 @@ GitHub는 그 로그를 로그인한 사용자에게만 보여 줍니다. 그 �
   들어가는 소스 파일의 줄 끝은 새로 한 체크아웃이라면 어디서나 같습니다. 저장소 자체에는 LF로
   저장됩니다.
 - 릴리스 워크플로는 실행 파일을 두 번 빌드하고, 두 빌드가 다르면 더 진행하지 않습니다.
+- v0.6.26 이후의 Rust 바이너리: 작업 공간마다 도구 모음과 의존성을 고정하고(`rust-toolchain.toml`, `Cargo.lock`,
+  `--locked`), `tools/rustflags.sh release`가 `/Brepro`(링크 타임스탬프 없음)로, PDB 없이 링크하며 빌드 폴더와
+  cargo·rustup 홈의 경로를 다시 매기므로, 빌드한 기기의 경로가 바이트에 들어가지 않습니다. 릴리스 빌드의 판 감사는
+  표준판 압축 파일을 다른 폴더에서 한 번 더 빌드해 같은 파일이 아니면 더 진행하지 않습니다.
 
 ### 다시 빌드해서 지금 알 수 있는 것과 없는 것
 
@@ -402,7 +443,8 @@ clone해 다시 빌드한 압축 파일의 SHA-256이 같았습니다. 안에 �
   `build/normalize_pe.py`가 없다면 그 실행 파일에는 빌드 시각과 무작위 GUID가 찍혀 있으므로, 다시
   빌드해도 일치하지 않습니다.
 - **다른 컴파일러 빌드.** 직접 빌드할 때 출력된 `compiler` 줄을, 로그가 보관되어 있는 동안 릴리스
-  실행 로그의 것과 비교하세요.
+  실행 로그의 것과 비교하세요. v0.6.26 이후의 릴리스라면 Rust 도구 모음(실행이 출력하는 `rustc -Vv`)과 MSVC 링커도
+  비교하세요.
 - **다른 Python이나 zlib 빌드.** 두 압축 파일 안의 파일이 모두 같은데(아래 비교가 아무것도 출력하지
   않는데) 압축 파일의 다이제스트가 다르다면, 차이는 압축 파일을 쓰는 방식에 있고 압축기를 가리킵니다.
   그 태그의 계열 Python(v0.6.19-beta.3부터는 3.14, 그보다 앞선 태그는 3.13)으로 빌드했는지, 그 Python이
@@ -430,24 +472,30 @@ clone해 다시 빌드한 압축 파일의 SHA-256이 같았습니다. 안에 �
                  (Get-ZipDigests .\build\dist\CodexAutoResume-vX.Y.Z-win-x64.zip) -Property Name, SHA256
   ```
 
-  재현 가능하게 빌드된 태그라면 압축 파일 안의 Python, PowerShell, 배치 파일은 체크아웃한 소스에서
+  재현 가능하게 빌드된 태그라면 압축 파일 안의 Python, PowerShell, 배치, 데이터 파일은 체크아웃한 소스에서
   그대로 복사된 것이므로, 그중 하나라도 다르다면 이슈로 알려 주실 만합니다.
 
 ## 코드 서명
 
-이 프로젝트가 빌드하는 것에는 Authenticode 서명이 없습니다. 두 실행 파일도, 설치 마법사도, `Install.cmd`와
-`Uninstall.cmd`도, PowerShell 스크립트도 서명되어 있지 않습니다. 함께
-들어 있는 Python 인터프리터 - python.org embeddable 런타임의 `pythonw.exe`, `python.exe`와 그 DLL -
-는 배포될 때의 서명을 그대로 가지고 있습니다. Python Software Foundation의 서명이고, Visual C++ 런타임
-DLL 두 개(`vcruntime140.dll`과 `vcruntime140_1.dll`)에는 Microsoft의 서명입니다.
+이 프로젝트가 빌드하는 것에는 Authenticode 서명이 없습니다. 프로그램도, 설치 마법사도, `Install.cmd`와
+`Uninstall.cmd`도, PowerShell 스크립트도 서명되어 있지 않습니다. v0.6.26 이후의 압축 파일에는 Python 인터프리터가
+없으므로 다른 누가 서명한 파일도 없습니다. v0.6.26까지는 함께 들어 있던 인터프리터 - python.org embeddable 런타임의
+`pythonw.exe`, `python.exe`와 그 DLL - 에 배포될 때의 서명이 그대로 있었습니다. Python Software Foundation의 서명이고,
+Visual C++ 런타임 DLL 두 개(`vcruntime140.dll`과 `vcruntime140_1.dll`)에는 Microsoft의 서명입니다.
 
-- **로그인할 때 시작되는 프로세스는 서명된 인터프리터입니다.** 릴리스 압축 파일로 설치했고 로그인 시
-  시작이 켜져 있다면, Windows는 함께 들어 있는 `pythonw.exe`를 시작합니다. 그 인터프리터가 실행하는
-  Python 코드는 이 프로젝트의 것이고 서명되어 있지 않습니다.
-- **서명되지 않은 것:** 설정 창 `CodexAutoResumeSettings.exe`, Codex가 플러그인의 도구와 패널을 위해
+- **로그인할 때 시작되는 프로세스는 서명되어 있지 않습니다.** 로그인 시 시작이 켜져 있다면 Windows는 워처 호스트
+  `app\bin\CodexAutoResume.exe`를 시작하고, 그것이 `car_core.dll`을 불러옵니다. v0.6.26까지는 이 프로젝트의 서명 없는
+  Python 코드를 실행하는, 서명된 번들 `pythonw.exe`였습니다.
+- **`runtime\python.exe`와 `runtime\pythonw.exe`는 v0.6.26 이후로 Python이 아닙니다.** Rust 작업 공간에서 빌드한 이
+  프로젝트의 작은 프로그램 car-legacy이며, 예전 버전이 남긴 것 - 부트스트랩, 로그인 값, 알림 단추, 예전 Codex 플러그인
+  사본의 스킬이나 MCP 런처 - 때문에 그 이름으로 남아 있습니다. 공개된 버전이 쓴 명령줄만 `app\bin\codex-auto-resume.exe`나
+  워처 호스트에 넘겨 실행하고, 다른 줄은 아무것도 실행하지 않은 채 모두 거절합니다.
+- **서명되지 않은 것:** 설정 창 `CodexAutoResumeSettings.exe`, 워처 호스트 `CodexAutoResume.exe`, `app\bin`의 Rust
+  프로그램(`codex-auto-resume.exe`, `codex-auto-resume-setup.exe`, `codex-auto-resume-link.exe`)과 `car_core.dll`,
+  `runtime\`의 두 대역 프로그램, Codex가 플러그인의 도구와 패널을 위해
   시작하는 MCP 런처 `codex-auto-resume-mcp.exe`, 설치 마법사 `CodexAutoResume-Setup-vX.Y.Z.exe`와
   `CodexAutoResume-Advanced-Setup-vX.Y.Z.exe`, `Install.cmd`와 `Uninstall.cmd`, 그리고 이 프로젝트의 스크립트들입니다. `.cmd` 파일은 애초에 Authenticode 서명을 담을 수 없습니다.
-- v0.6.0부터는 두 실행 파일에 버전 리소스가 있어서 **Properties → Details**(한국어 Windows에서는
+- v0.6.0부터는 실행 파일에 - v0.6.26 이후로는 Rust 프로그램과 `car_core.dll`에도 - 버전 리소스가 있어서 **Properties → Details**(한국어 Windows에서는
   속성 → 자세히)에 제품 이름, 버전, 그리고 작성자 이름이 적힌 저작권 줄이 보입니다. 이것은 v0.6.0에
   들어 있고, v0.5.0부터 v0.5.7까지의 실행 파일은 그 제품 정보 없이
   빌드되었습니다. 이것은 파일 안의 텍스트일 뿐 서명이 아닙니다. 누구나 쓸 수 있고,
@@ -464,8 +512,8 @@ DLL 두 개(`vcruntime140.dll`과 `vcruntime140_1.dll`)에는 Microsoft의 서�
   수 있으며, **추가 정보**를 누른 뒤 **실행**을 누르면 시작됩니다. 묻는 것은 설치 마법사 하나뿐입니다. 설치
   마법사가 푼 것에는 웹 표시가 없으므로, 그 안의 `Install.cmd`는 다시 묻지 않습니다.
 - **스마트 앱 컨트롤(Smart App Control).** 켜져 있는 PC에서는 서명되지 않은 프로그램과 스크립트를
-  차단할 수 있고, 파일 하나만 예외로 두는 방법은 없습니다. 워처의 프로세스는 서명된 인터프리터입니다.
-  차단은 그 대상이 된 것에 적용됩니다 - 예를 들어 설치 마법사, 설정 창, 플러그인의 도구와 패널, `Install.cmd`,
+  차단할 수 있고, 파일 하나만 예외로 두는 방법은 없습니다. v0.6.26 이후로는 워처 자신의 프로세스인 워처
+  호스트도 거기 들어갑니다. 차단은 그 대상이 된 것에 적용됩니다 - 예를 들어 설치 마법사, 워처 호스트, 설정 창, 플러그인의 도구와 패널, `Install.cmd`,
   설치 프로그램의 PowerShell 스크립트, 또는 시작 메뉴 바로 가기를 만들려고 설치 단계가 PowerShell로
   컴파일하는 C# 코드. 이 목록을 스마트 앱 컨트롤로 시험해 보지는 않았습니다. 이 프로젝트는 스마트 앱
   컨트롤을 끄라고 요청하지 않습니다.
