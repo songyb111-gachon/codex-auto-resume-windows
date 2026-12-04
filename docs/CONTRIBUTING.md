@@ -103,8 +103,9 @@ python scripts/test_parts.py                                # the whole suite: `
 ```
 
 It sets `PYTHONPATH` and `CODEX_AR_EDITION` for the lane itself - `standard`, `advanced`, or
-`release` (the two suites the release runs before it builds) - gives each part of a parallel run its
-own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
+`release` (the two suites the release ran before it built while the core was Python; the release now runs the
+Rust core's CI first, and on Python only this lane's files no Rust job runs, as `rust/RELEASE-TESTS.md` lists) - gives
+each part of a parallel run its own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
 so the speed-up is what your processor has to spare. The window tests
 contend for one desktop. The window's layout audit, which lays out every page in every language at five
 scalings, is dealt by language over four modules - `tests/test_gui_layout.py` audits the first share and

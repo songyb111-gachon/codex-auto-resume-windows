@@ -301,5 +301,230 @@ class ProxyTests(unittest.TestCase):
                     lanes.main(["--proxy", *extra])
 
 
+# --- the release run (seat relrust) ------------------------------------------------------------------------------------
+
+RELEASE = ROOT / ".github" / "workflows" / "release.yml"
+PUBLIC = "songyb111-gachon/codex-auto-resume-windows"
+conditions = _load("workflow_conditions_for_rust_lanes", ROOT / "tests" / "workflow_conditions.py")
+
+
+def _release_text() -> str:
+    return RELEASE.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def _release_jobs() -> dict:
+    body = _release_text().split("\njobs:\n", 1)[1]
+    return {found.group(1): found.group(2)
+            for found in re.finditer(r"^  ([A-Za-z0-9_-]+):\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", body, re.M | re.S)}
+
+
+def _if(job: str) -> str:
+    found = re.search(r"(?m)^    if: (.+)$", job)
+    assert found is not None, "the job has no if"
+    return found.group(1).strip()
+
+
+def _needs(job: str) -> list:
+    found = re.search(r"(?m)^    needs: \[?([A-Za-z0-9_, -]+?)\]?\s*$", job)
+    return [] if found is None else [name.strip() for name in found.group(1).split(",")]
+
+
+class ReleaseCallTests(unittest.TestCase):
+    """From the v0.6.27 first beta (owner, 2026-12-04, DECISIONS.md "첫베타") the release run's tests are rust.yml's jobs,
+    called by release.yml's `rust` job, and `build` waits for them: one definition of each Rust check on dev and on the tag.
+    Each test here fails when the release could build without them, lose a lane, run them in a private copy, or have them
+    cancelled."""
+
+    def test_rust_yml_can_be_called_with_the_releases_inputs_and_answers_whether_it_tested(self):
+        on = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", _text()).group(1)
+        for trigger in ("  push:\n", "  workflow_dispatch:\n", "  workflow_call:\n"):
+            self.assertIn(trigger, on)
+        call = on[on.index("  workflow_call:\n"):]
+        self.assertRegex(call, r"(?m)^      release:\n(?:        .*\n)*?        type: boolean\n")
+        self.assertRegex(call, r"(?m)^      release:\n(?:        .*\n)*?        default: false\n")
+        self.assertRegex(call, r"(?m)^      ref:\n(?:        .*\n)*?        type: string\n")
+        self.assertIn("        value: ${{ jobs.release-gate.outputs.tested }}\n", call)
+
+    def test_the_release_calls_every_rust_job_on_the_commit_its_build_builds(self):
+        jobs = _release_jobs()
+        rust = jobs["rust"]
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", rust)
+        self.assertRegex(rust, r"(?m)^      release: true\s*$")
+        self.assertIn("      ref: ${{ github.event.inputs.ref || github.ref }}\n", rust)
+        self.assertIn("          ref: ${{ github.event.inputs.ref || github.ref }}\n", jobs["build"])
+        self.assertNotIn("secrets", rust, "no Rust job needs a secret")
+        text = _text()
+        self.assertGreater(text.count("uses: actions/checkout@"), 0)
+        self.assertEqual(text.count("          ref: ${{ inputs.ref }}\n"), text.count("uses: actions/checkout@"),
+                         "every job of the call checks out the release's commit")
+
+    def test_no_lane_is_left_out_of_the_releases_call(self):
+        jobs = _jobs()
+        gate = jobs["release-gate"]
+        self.assertEqual(sorted(_needs(gate)), sorted(name for name in jobs if name != "release-gate"))
+        for name in ("rust", "rebuild", "package", "rust-build", "rust-core", "rust-proxy"):
+            self.assertIn(name, _needs(gate))
+        # In a release's call every job runs: no condition of rust.yml is false there.
+        for name, block in jobs.items():
+            with self.subTest(job=name):
+                self.assertTrue(conditions.evaluate(_if(block), {"github.repository": PUBLIC, "inputs.release": True}))
+        # The gate runs only in a release's call, only in the public repository, and only when every job it needs passed:
+        # no status function in its condition, so a failed or skipped job skips it and its word is never said.
+        self.assertFalse(conditions.evaluate(_if(gate), {"github.repository": PUBLIC, "inputs.release": None}))
+        self.assertFalse(conditions.evaluate(_if(gate), {"github.repository": "someone/fork", "inputs.release": True}))
+        self.assertNotRegex(_if(gate), r"always\(|cancelled\(|failure\(|success\(")
+        self.assertIn("      tested: ${{ steps.passed.outputs.tested }}\n", gate)
+        self.assertIn('        run: echo "tested=true" >> "$GITHUB_OUTPUT"\n', gate + "\n")
+        self.assertRegex(jobs["rust-core"], r"(?m)^        edition: \[standard, advanced\]\s*$")
+        for name in ("rust", "rust-core", "rust-proxy"):
+            with self.subTest(matrix=name):
+                self.assertIn("fail-fast: false", jobs[name])
+
+    def test_the_build_waits_for_the_rust_jobs_and_their_word(self):
+        jobs = _release_jobs()
+        build = jobs["build"]
+        self.assertIn("rust", _needs(build))
+        self.assertIn("test", _needs(build))
+        self.assertEqual(_needs(jobs["publish"]), ["build"])
+
+        def builds(rust, tested, test="success", private=False, cancelled=False):
+            return bool(conditions.evaluate(_if(build), {
+                "needs.rust.result": rust, "needs.rust.outputs.tested": tested, "needs.test.result": test,
+                "github.event.repository.private": private, "cancelled()": cancelled}))
+
+        self.assertTrue(builds("success", "true"))
+        for rust, tested in (("success", ""), ("success", None), ("failure", ""), ("cancelled", ""), ("skipped", "")):
+            with self.subTest(rust=rust, tested=tested):
+                self.assertFalse(builds(rust, tested))
+        self.assertFalse(builds("success", "true", test="failure"))
+        self.assertFalse(builds("success", "true", cancelled=True))
+        self.assertTrue(builds("skipped", "", test="skipped", private=True))
+        self.assertFalse(builds("skipped", "", test="skipped", private=False))
+
+    def test_a_private_copy_runs_neither_test_job(self):
+        jobs = _release_jobs()
+        for name in ("rust", "test"):
+            with self.subTest(job=name):
+                self.assertEqual(_if(jobs[name]), "${{ github.event.repository.private != true }}")
+                self.assertTrue(conditions.evaluate(_if(jobs[name]), {"github.event.repository.private": False}))
+                self.assertFalse(conditions.evaluate(_if(jobs[name]), {"github.event.repository.private": True}))
+
+    def test_no_release_can_be_cancelled_by_a_later_run(self):
+        self.assertRegex(_release_text(), r"(?m)^concurrency:\n  group: release-\$\{\{ github\.ref \}\}\n"
+                                          r"  cancel-in-progress: false\s*$")
+        found = re.search(r"(?m)^concurrency:\n  group: (.+)\n  cancel-in-progress: (.+)$", _text())
+        group, cancel = found.group(1).strip(), found.group(2).strip()
+        self.assertNotIn("github.workflow", group, "a called workflow reads its caller's name there")
+        # A release's call cancels nothing; a push still stands in for an older push.
+        self.assertIs(conditions.evaluate(cancel, {"inputs.release": True}), False)
+        self.assertIs(conditions.evaluate(cancel, {"inputs.release": None}), True)
+
+        def rendered(release, ref):
+            return re.sub(r"\$\{\{(.*?)\}\}", lambda each: str(conditions.evaluate(
+                each.group(1), {"inputs.release": release, "github.ref": ref})), group)
+
+        for ref in ("refs/tags/v0.6.27-beta", "refs/heads/dev", "refs/heads/main"):
+            with self.subTest(ref=ref):
+                self.assertEqual(rendered(None, ref), "rust-" + ref)
+                self.assertNotEqual(rendered(True, ref), rendered(None, ref), "a push of the same ref would cancel it")
+                self.assertNotEqual(rendered(True, ref), "release-" + ref, "release.yml's own group")
+
+    def test_the_rest_is_every_file_of_the_release_lane_no_rust_job_runs(self):
+        release, ran, rest = lanes.release_files(), lanes.rust_jobs(), lanes.release_rest()
+        self.assertEqual(release, lanes.parts_module().lane_files("release"))
+        self.assertEqual(sorted(set(release) - set(ran)), sorted(rest))
+        self.assertEqual(len(rest), len(set(rest)))
+        # Every file of tests/ runs in both core lanes; the proxy runs its GREEN files but the window modules.
+        for name in release:
+            if name.startswith("tests/"):
+                self.assertEqual(ran.get(name), ["rust-core standard", "rust-core advanced"], name)
+        ledger = lanes.deal.ledger()
+        for name in rest:
+            self.assertTrue(name.startswith("advanced/tests/"), name)
+            short = name.split("/")[-1]
+            self.assertTrue(ledger.page_file(short) or short not in ledger.GREEN, name)
+        for name in lanes.FILES_STEP:
+            self.assertNotIn(name, rest)
+        # The step of rust.yml that runs FILES_STEP names exactly them.
+        page = _step(_jobs()["rust-proxy"], "The advanced window test that reads the real MCP launcher")
+        self.assertEqual(re.findall(r"--files (\S+)", _run(page)), list(lanes.FILES_STEP))
+        # REFERENCE_ONLY names only files of the rest.
+        self.assertLessEqual(set(lanes.REFERENCE_ONLY), {path.split("/")[-1] for path in rest})
+
+    def test_the_rest_runs_as_the_release_lane_ran_it_on_python(self):
+        tp = lanes.parts_module()
+        calls = []
+
+        def worker(suite, names, environment, verbose):
+            calls.append((suite, list(names), dict(environment)))
+            return 0, b"", {"ok": True, "counts": {"run": len(names)}}
+
+        with unittest.mock.patch.object(tp, "run_worker", worker), \
+                unittest.mock.patch.object(lanes, "release_rest", lambda: ["advanced/tests/test_advanced_a.py",
+                                                                           "advanced/tests/test_advanced_b.py"]), \
+                unittest.mock.patch.dict(os.environ, {}, clear=False), unittest.mock.patch.object(tp, "say", lambda text: None):
+            os.environ.pop("CODEX_AR_CORE", None)
+            self.assertEqual(lanes.main(["--release-rest", "-v"]), 0)
+            self.assertNotIn("CODEX_AR_CORE", os.environ, "the Python core, as the release lane ran it")
+        self.assertEqual(calls, [("advanced/tests", ["test_advanced_a.py", "test_advanced_b.py"], tp.ADVANCED)])
+        # A part is a deal of the rest by the release lane's Python seconds, and the parts are the rest, each file once.
+        rest = lanes.release_rest()
+        dealt = tp.deal(rest, 2, dict(tp.python_load_durations("release")))
+        self.assertTrue(all(dealt))
+        self.assertEqual(sorted(name for part in dealt for name in part), sorted(rest))
+        # And the job runs it in as many parts as its PARTS says.
+        test = _release_jobs()["test"]
+        parts = [int(each) for each in re.search(r"(?m)^        part: \[([\d, ]+)\]\s*$", test).group(1).split(",")]
+        declared = int(re.search(r'(?m)^          PARTS: "(\d+)"\s*$', test).group(1))
+        self.assertEqual(parts, list(range(1, declared + 1)))
+        self.assertIn('run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v '
+                      '--annotate', test)
+
+    def test_a_failed_part_of_the_rest_fails_the_job_and_one_that_ran_nothing_too(self):
+        tp = lanes.parts_module()
+        for record in ({"ok": False, "counts": {"run": 2}}, {"ok": True, "counts": {"run": 0}}, {}):
+            with self.subTest(record=record):
+                with unittest.mock.patch.object(tp, "run_worker", lambda *_: (0, b"", record)), \
+                        unittest.mock.patch.object(lanes, "release_rest", lambda: ["advanced/tests/test_advanced_a.py"]), \
+                        unittest.mock.patch.object(tp, "say", lambda text: None):
+                    self.assertEqual(lanes.run_release_rest(None, False, False), 1)
+
+    def test_the_inventory_counts_every_file_once_and_leaves_none_out(self):
+        rows = lanes.inventory()
+        self.assertEqual([row[0] for row in rows], lanes.release_files())
+        rest = [row for row in rows if row[1] == "release.yml test (Python)"]
+        self.assertEqual([row[0] for row in rest], lanes.release_rest())
+        self.assertTrue(all(row[3] in ("core-independent", "reference-only") and row[2] for row in rest))
+        self.assertIn("left out of the release: 0", lanes.inventory_lines(False)[2])
+
+    def test_rust_yml_packs_under_the_manifests_version_and_names_no_release(self):
+        """The package job ran with `--version 0.6.27-alpha` into the beta, whose manifest was 0.6.27-beta: a release's
+        call would have built and audited an "alpha" payload. Each packing script takes .codex-plugin/plugin.json's
+        version when given none, so rust.yml gives none, and no workflow names a release's version as a literal."""
+        package = _jobs()["package"]
+        for command in ("build/rust_release.py --edition standard", "build/rust_release.py --edition advanced",
+                        "build/rust_edition_audit.py", "build/rust_legacy_bootstraps.py"):
+            with self.subTest(command):
+                found = [line for line in package.splitlines() if "python " + command in line]
+                self.assertEqual(len(found), 1, command)
+                self.assertNotIn("--version", found[0])
+        for script, default in (("rust_release.py", "release = args.version or version()"),
+                                ("rust_edition_audit.py", "release = args.version or rust_release.version()"),
+                                ("rust_legacy_bootstraps.py", "version = args.version or rust_release.version()")):
+            with self.subTest(script):
+                source = (ROOT / "build" / script).read_text(encoding="utf-8")
+                self.assertIn('parser.add_argument("--version", default=None', source)
+                self.assertIn(default, source)
+        make_release = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        self.assertIn('json.loads((ROOT / ".codex-plugin" / "plugin.json")', make_release)
+        self.assertIn("return make_release.version()", (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8"))
+        literal = re.compile(r"--version\s+[\"']?v?\d+\.\d+\.\d+|\b\d+\.\d+\.\d+-(?:alpha|beta)\b")
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            code = [line for line in workflow.read_text(encoding="utf-8").splitlines()
+                    if not line.lstrip().startswith("#")]
+            with self.subTest(workflow.name):
+                self.assertEqual([line.strip() for line in code if literal.search(line.split(" # ")[0])], [])
+
+
 if __name__ == "__main__":
     unittest.main()

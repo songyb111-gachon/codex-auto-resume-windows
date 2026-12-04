@@ -20,8 +20,11 @@ name: release
 # create a release and attest it, and runs none of the repository's code: it takes the
 # archives `build` produced, checks them again, attests them and publishes them.
 #
-# `test` is the suite in parts, one job each (2026-09-28): the suite took about 80 minutes as one
-# step of `build`, and `build` now starts only once every part has passed.
+# `test` was the suite in parts, one job each (2026-09-28): the suite took about 80 minutes as one
+# step of `build`, and `build` started only once every part had passed. From the v0.6.27 first beta (owner, 2026-12-04,
+# DECISIONS.md "첫베타") the release's tests are the Rust core's: `rust` calls rust.yml, the same jobs dev runs, and `test`
+# keeps, in two parts, only the files of the old release lane that no Rust job runs (rust/RELEASE-TESTS.md). `build`
+# starts only once both have passed; neither runs repository code with more than a read-only token.
 #
 # Two editions, one version, one release (v0.6.11). The standard archive is the one every
 # installed bootstrap updates to, under the name it has always had; the advanced archive is
@@ -45,10 +48,10 @@ name: release
 # held to tests/data/rust_release_budget.json. The Python archive (make_release.py without --rust) is no longer built here.
 #
 # Every release of v0.6.27, the pre-releases too, is built and published here in the public repository (owner, 2026-12-01,
-# DECISIONS.md "v0.6.27's pre-releases go to the PUBLIC repository"), and its run runs every part of the suite first, as
+# DECISIONS.md "v0.6.27's pre-releases go to the PUBLIC repository"), and its run runs every test job first, as
 # before. The file still runs in a private copy of the repository (owner, 2026-11-28, DECISIONS.md "Audit draft answers
 # and the private release run"), where it builds and checks only: the Rust build, both archives and setup programs, the
-# edition audit, the size budget and the digests, without the six parts of the suite. The repository is told the way the
+# edition audit, the size budget and the digests, without the Rust jobs and the rest of the suite. The repository is told the way the
 # attestation step tells it: github.event.repository.private, which is false here, so every guard below takes the public
 # path.
 #
@@ -89,20 +92,50 @@ permissions: {}
 # One release at a time, and never cancel one that is running. The step that refuses to
 # republish a version reads the release's assets and then uploads; two runs of the same
 # tag could both read "no assets yet" and both upload, which is exactly the mutability
-# this release line exists to forbid. Serialising by tag closes that window.
+# this release line exists to forbid. Serialising by tag closes that window. The Rust jobs this run calls are never
+# cancelled either: rust.yml's own group is rust-release-<ref> in a release's call, with cancel-in-progress false.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # The release's tests are the Rust core's (owner, 2026-12-04, DECISIONS.md "첫베타"): rust.yml's jobs, called here, so dev
+  # and the release run one definition of each check - cargo fmt, clippy, test and deny in both workspaces, the rebuild
+  # without the advanced folder, the package proofs, and the suite on the Rust core in each edition's lane and through the
+  # advanced proxy (rust/RELEASE-TESTS.md lists which file each runs). Until v0.6.27-alpha this job ran the Python suite
+  # on the Python core, which stays in the tree only as the diff reference and is not what the archives ship.
+  #
+  # On the tagged commit, with the tags: `ref` is what the build job checks out, and rust.yml's suite jobs fetch the
+  # whole history. In the public repository only, as the Python parts were: a private copy's run builds and checks
+  # (the header says why), and rust.yml's own jobs are guarded to the public repository besides. Read-only: a called
+  # workflow's token "can be only downgraded (not elevated)" from the caller's (GitHub's documentation, "Reusing workflow
+  # configurations", section "Supported keywords for jobs that call a reusable workflow"; rust.yml's header gives the
+  # pages, since this file names no address on GitHub), and its artifacts - the Rust build the lanes share, their outcomes - are this run's, which the runner's
+  # own token moves without a grant. No secret is passed: no Rust job needs one.
+  rust:
+    if: ${{ github.event.repository.private != true }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rust.yml
+    with:
+      release: true
+      ref: ${{ github.event.inputs.ref || github.ref }}
+
+  # What the Rust jobs do not run of the release lane the Python parts ran (`scripts/test_parts.py --lane release`):
+  # the advanced tests that drive the C# Advanced page (window modules, which the proxy leaves to the GUI lock), and the
+  # advanced files the proxy has not made GREEN. Run as the release lane ran them - the advanced lane's environment,
+  # the Python core - so nothing the release tested before goes untested (rust/RELEASE-TESTS.md: each file and why).
+  # tests/rustdiff/rust_lanes.py --release-rest computes the list from what the Rust jobs run, so a file the proxy
+  # takes leaves it and a new one lands in it, with no list to keep.
   test:
     # In the public repository, where every release is made: a private copy's release run builds and checks only (the
     # header says why).
     if: ${{ github.event.repository.private != true }}
     # Windows, where the product and its suite run.
     runs-on: windows-latest
-    # A hung part is stopped here, not at the six-hour default: healthy parts take 65-67 minutes, once
-    # 85-92, and with cancel-in-progress off a hung release run holds every later one of its tag group.
+    # The rest is about 23 minutes on Python (tests/data/durations.json's release lane) in two parts; a hung part is
+    # stopped here, not at the six-hour default, since with cancel-in-progress off a hung run holds its tag group. The
+    # Python parts' limit, kept.
     timeout-minutes: 150
     permissions:
       contents: read
@@ -111,8 +144,8 @@ jobs:
       fail-fast: false
       matrix:
         # PARTS below is the length of this list; tests/test_split_runs.py holds the two together,
-        # so no part of the suite can be dropped by changing one of them.
-        part: [1, 2, 3, 4, 5, 6]
+        # so no part of the rest can be dropped by changing one of them.
+        part: [1, 2]
 
     steps:
       # The same commit the build job builds, checked out the same way: no token left on disk, and
@@ -129,26 +162,21 @@ jobs:
         with:
           python-version: "3.14.10"
 
-      # A tag is not a reason to skip the tests; it is the last moment they still help.
-      #
-      # The release lane (scripts/test_parts.py LANES): the core suite as the standard edition, and
-      # the advanced package's own tests with the package importable, as the advanced lane of
-      # test.yml runs them. The standard archive is built from the first and the advanced archive is
-      # the standard one plus the package, so these are the two suites the release rests on; that
-      # lane has also run the whole core suite with the package on the path, and here that would be
-      # the same run a second time. This job's part of them; the build waits for every part.
-      - name: Run the automated test suite, this part
+      # A tag is not a reason to skip the tests; it is the last moment they still help. This job's part of the release
+      # lane's files that no Rust job runs, dealt by their Python seconds; the build waits for every part.
+      - name: Run the release lane's files no Rust job runs, this part
         shell: pwsh
         env:
           PART: ${{ matrix.part }}
-          PARTS: "6"
-        run: python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate
+          PARTS: "2"
+        run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate
 
   build:
-    # Only once every part of the suite has passed - or, in a private repository, where the suite does not run here, at
-    # once. A failed or cancelled part stops it; so does a skipped one in the public repository.
-    needs: test
-    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && github.event.repository.private == true)) }}
+    # Only once every Rust job and every part of the rest has passed, and rust.yml's release-gate said so (`tested`: a call
+    # whose jobs were all skipped reports success and no word) - or, in a private repository, where neither runs here, at
+    # once. A failed, cancelled or skipped one stops it in the public repository; so does a missing word.
+    needs: [rust, test]
+    if: ${{ !cancelled() && ((needs.rust.result == 'success' && needs.rust.outputs.tested == 'true' && needs.test.result == 'success') || (needs.rust.result == 'skipped' && needs.test.result == 'skipped' && github.event.repository.private == true)) }}
     # The product is Windows-only, and the release contains Windows executables compiled with
     # the in-box C# compiler and the Rust toolchain, so it can only be built on Windows.
     runs-on: windows-latest

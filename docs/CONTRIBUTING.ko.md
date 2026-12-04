@@ -91,8 +91,9 @@ python scripts/test_parts.py                                # suite 전체: `uni
 ```
 
 레인에 맞는 `PYTHONPATH`와 `CODEX_AR_EDITION`은 스크립트가 직접 설정합니다. 레인은 `standard`,
-`advanced`, `release`(릴리스가 빌드 전에 돌리는 두 테스트 모음)입니다. 병렬 실행의 각 부분에는 자기만의 `TEMP`와
-`TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
+`advanced`, `release`(코어가 Python이던 동안 릴리스가 빌드 전에 돌리던 두 테스트 모음. 이제 릴리스는 Rust 코어의 CI를 먼저
+돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다. `rust/RELEASE-TESTS.md`가 그 목록입니다)입니다.
+병렬 실행의 각 부분에는 자기만의 `TEMP`와 `TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
 정도는 프로세서에 남는 여유만큼입니다. 창 테스트들은 데스크톱 하나를 두고 다툽니다. 모든 쪽을 모든 언어로 다섯
 배율에서 배치해 보는 창의 배치 감사는 언어별로 네 모듈에 나뉩니다. `tests/test_gui_layout.py`가 첫 몫을,
 `tests/test_gui_layout_audit_2.py`부터 `_4.py`까지가 나머지 셋을 감사합니다. 실행기는 파일 단위로 나누는데, 22개 언어를

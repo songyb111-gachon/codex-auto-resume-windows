@@ -65,6 +65,18 @@ def _runner():
 parts = _runner()
 
 
+def _rust_lanes():
+    """tests/rustdiff/rust_lanes.py, which gives release.yml's `test` job its files (--release-rest)."""
+    found = sys.modules.get("rust_lanes_for_split_runs")
+    if found is None:
+        spec = importlib.util.spec_from_file_location("rust_lanes_for_split_runs",
+                                                      ROOT / "tests" / "rustdiff" / "rust_lanes.py")
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["rust_lanes_for_split_runs"] = found
+        spec.loader.exec_module(found)
+    return found
+
+
 def workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
@@ -765,7 +777,9 @@ class WorkflowPartsTests(unittest.TestCase):
         counts = edition_parts(self.tests)
         self.assertEqual(counts, {"standard": 4, "advanced": 6}, "the lanes' own counts (2026-10-24)")
         self.assertEqual(declared_parts(job(workflow("test.yml"), "main-tree")), 6, "the release lane's count")
-        self.assertEqual(declared_parts(job(workflow("release.yml"), "test")), 6, "the same one in the release")
+        # From the v0.6.27 first beta the release's tests are rust.yml's (tests/test_rust_lanes.py ReleaseCallTests); its
+        # `test` job keeps, in two parts, the release lane's files no Rust job runs (rust_lanes.py --release-rest).
+        self.assertEqual(declared_parts(job(workflow("release.yml"), "test")), 2, "the release's rest of the lane")
         self.assertGreater(min(counts.values()), 1)
         run = step(self.tests, "Run the automated test suite")
         self.assertIn('run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS"'
@@ -813,14 +827,19 @@ class WorkflowPartsTests(unittest.TestCase):
 
     def test_the_release_builds_only_after_every_part_passed(self):
         release = workflow("release.yml")
-        test, build = job(release, "test"), job(release, "build")
+        rust, test, build = job(release, "rust"), job(release, "test"), job(release, "build")
         self.assertGreater(declared_parts(test), 1)
-        self.assertIn('run: python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate',
+        self.assertIn('run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate',
                       test)
         self.assertIn("fail-fast: false", test)
-        self.assertRegex(build, r"(?m)^    needs: test\s*$")
-        self.assertNotIn("unittest", build, "the suite runs in the test job, once")
+        # From the v0.6.27 first beta the release's tests are rust.yml's jobs, called (tests/test_rust_lanes.py
+        # ReleaseCallTests holds the call), and the build waits for them and for every part of the rest.
+        self.assertIn("uses: ./.github/workflows/rust.yml", rust)
+        self.assertRegex(build, r"(?m)^    needs: \[rust, test\]\s*$")
+        self.assertNotIn("unittest", build, "the suite runs in the test jobs, once")
         self.assertNotIn("test_parts.py", build)
+        self.assertNotIn("rust_lanes.py", build)
+        self.assertLess(release.index("\n  rust:"), release.index("\n  build:"))
         self.assertLess(release.index("\n  test:"), release.index("\n  build:"))
 
     def test_the_ko_sync_splits_with_the_runner_when_the_commit_has_it(self):
@@ -847,7 +866,15 @@ class MainTreeTests(unittest.TestCase):
         self.release = job(workflow("release.yml"), "test")
 
     def test_it_is_the_releases_lane_in_the_releases_parts_on_the_releases_python(self):
-        self.assertEqual(declared_parts(self.main), declared_parts(self.release))
+        # The release lane as the release ran it until the v0.6.27 first beta, in its six parts. From that beta the release
+        # runs it on the Rust core (rust.yml) and keeps on Python only the lane's files no Rust job runs, each of them a
+        # file of this lane - so main's tree still sees, on the release's Python, every file the release runs on Python.
+        self.assertEqual(declared_parts(self.main), 6)
+        lanes = _rust_lanes()
+        rest = lanes.release_rest()
+        self.assertTrue(rest)
+        self.assertLessEqual(set(rest), set(parts.lane_files("release")))
+        self.assertEqual(lanes.release_files(), parts.lane_files("release"))
         # The release's own Python, to the patch (the owner, 2026-10-31: main the same as the release; the test job's
         # lanes take the newest of their lines).
         patch = r'python-version: "(3\.\d+\.\d+)"'

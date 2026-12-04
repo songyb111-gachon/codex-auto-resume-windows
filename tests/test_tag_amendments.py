@@ -46,6 +46,10 @@ RESTORED_BY_SEATS = {
     "tests/test_installer_v0623_audit.py", "tests/test_setup.py", "tests/test_legacy_bootstraps.py",
     "advanced/tests/test_advanced_page_standard.py",
 }
+# A restored file that a LATER owner decision changed again, with that decision's key: it is amended under that decision
+# alone. test_split_runs pins release.yml's test job, which the first beta's release gate (owner 2026-12-04, DECISIONS.md
+# "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust).
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": "first-beta-release"}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
 ADVANCED_TAG_FILES = 281
 ADVANCED_COUNTED = 274
@@ -196,10 +200,20 @@ class ShapeTests(unittest.TestCase):
 
     def test_the_files_other_seats_restored_are_the_tags_and_on_no_list(self):
         """gate2ci's workflow-shape files and test_advanced_page_standard returned to the tag's text (Integration 15
-        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment."""
+        part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment - but one a later owner
+        decision changed again (AMENDED_AFTER_RESTORING), which is amended under that decision and no other."""
         self.assertEqual(self.listing["restored"], {})
+        self.assertLessEqual(set(AMENDED_AFTER_RESTORING), RESTORED_BY_SEATS)
         for path in RESTORED_BY_SEATS:
-            self.assertNotIn(path, self.listing["amended"])
+            with self.subTest(path):
+                if path in AMENDED_AFTER_RESTORING:
+                    self.assertIn(path, self.listing["amended"])
+                    entry = self.listing["amended"][path]
+                    self.assertEqual(entry["decision"], AMENDED_AFTER_RESTORING[path])
+                    self.assertIn(entry["decision"], self.listing["decisions"])
+                    self.assertIn("2026-12-04", self.listing["decisions"][entry["decision"]])
+                else:
+                    self.assertNotIn(path, self.listing["amended"])
 
     def test_no_file_waits_for_its_digest(self):
         """ui4's three files (test_edition_build, test_edition_window, test_reproducible) had their digests set on
