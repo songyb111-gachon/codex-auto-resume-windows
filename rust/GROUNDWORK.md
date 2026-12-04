@@ -17597,3 +17597,105 @@ NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part o
   under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
   GUI test module; the pictures (main session).
 * nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
+
+## Seat nusurf: the surfaces of NU11 and NU13 (branch `car-v0627-nusurf`, from `fbf5b463d`, 2026-12-04)
+
+A BETA.3 seat, wave B of NU11-13-DESIGN section 4: the words, the Compatibility card's two lines, and the engine log, status and own-report
+sentences. The second route stays compiled OFF (`SECOND_ROUTE`); every surface below is chosen by `Backend::last_route() == Some(Route::AppServer)`
+(or, in the window, by the report's own `checks`), so with the route off every byte equals v0.6.26 except the catalog and the `local` key.
+
+### Words (`6de56802b`)
+
+* Eight keys in all 22 locales: `compat.local` ("Worked here"), `.counts` ("recovered {recovered} · failed {failed} · neither {neither}"),
+  `.none_yet`, `.meaning`; `compat.route` ("Send route"), `.queue` ("codex queue", the command's name: the same in every language),
+  `.app_server` ("Codex's app server (codex queue changed)"), `.meaning` - and one sentence added to `compat.meaning.COMPATIBLE`.
+  22 locales x 9 = 198 values: the Python catalogs (`src/codex_auto_resume/locales`, canonical), their digests (`build/l10n/*.basis.json`, 21)
+  and the LF copies in `rust/crates/car-words/locales`. The text of all 22 came from one script kept out of the tree, which also checks the
+  three copies against each other. `tests/golden/bridge/strings.json` was regenerated with `tests/wiregolden.py --write` (the Python catalogs
+  changed, so the golden follows) and is on the amendment list (W-i, beta-features).
+* Held by: `test_l10n`, `test_locale`, `test_gui_compat_local.test_every_language_says_both_lines_in_its_own_words` (the seven new words are a
+  language's own in each of the 21 others) and car-words' catalog tests.
+
+### Engine log, status, own report (`26086375c`, `3da2cbd1b`)
+
+* car-watcher `cliengine.rs`: `ENGINE_LOG_ROUTE_COMPATIBLE` / `ENGINE_LOG_ROUTE_CHECKS_ONLY` are the 1.8 sentences; `engine_log_words(word, app_server)`
+  (route off: the reference's words, route on: only `structurally_compatible` and the checks-only form change); `word_on(.., app_server)` (the
+  route is capped at COMPATIBLE: the bundled data's "verified" for a build is "structurally_compatible" on the route); `kept_on_app_server()`.
+  `join/maker.rs` no longer holds its own copy of the table and calls these (its `engine_state` is unchanged: the route already sets
+  `engine_verified = false`).
+* car-bin `cli.rs`: `engine_words(word, app_server)` (short and long form), `engine_words_on_queue` = the reference table; both callers pass
+  `Outside::engine_on_app_server()` (a defaulted trait method, false; `SystemOutside` asks `kept_on_app_server()`), so every test double is as it was.
+* car-control `ownreport/evidence.rs` `ENGINE_LOG_PASSES`: the two route sentences after the tag's four, so the own report places an engine under
+  them as under any engine that passed its checks.
+* Tests: `car-watcher/tests/nusurf_route_words.rs` (7: the design's words and only there; off = the reference word by word; a word the route
+  cannot have is said as it was; the own report places an engine under each of the six sentences and not under a near sentence or another
+  engine's line; the registry cannot lift the route above compatible; nothing kept is not the route) and car-bin `cli::engine_route_words_tests`
+  (1: the route changes the two forms and nothing else, and keeps the compatible word's opening and caveat).
+
+### The card (`2918e50f7`, `8c5539850`)
+
+* `gui/DashboardCompat.cs` (+55 -1): a "Worked here" line directly under Reported (secondary ink, never a state colour; "-" for an unusable view,
+  an unreadable state, `unavailable`; "none yet"; the counts) with its legend after Reported's, and a "Send route" line after the server line
+  ("codex queue", or "Codex's app server (codex queue changed)" where `checks.protocol_queue_add_method` is PASS beside `queue_flags` FAIL), with
+  its legend only on that route. Neither is an input of the overall word or a notice. `tests/test_gui_compat_local.py` (15 tests) drives it.
+* `test_consumer_fields`: receivers `local` and `checks` placed; KNOWN_DRIFT names the reads the Python goldens cannot carry (the Rust view's
+  `local` and its four keys, `checks.protocol_queue_add_method`) and a read named there is not asked of the typed contract the goldens bind (the
+  contract may not declare a key no golden carries). `tests/test_locale.py` lists `compat.route.queue` among the strings both languages spell alike.
+  Amendment list: `test_consumer_fields` (also nu5's `5b583edb0`, which had left its digest stale), `test_locale`, the strings golden.
+
+### Mutations (scratch driver, 15, each reverted by `git checkout`; the tree is clean after)
+
+R1 the route says nothing of its own for the compatible word, R2 the checks-only form ignores the route, R3 verified is said as compatible on the
+route, R4 `word_on` is not capped, R5/R6 the own report misses a route sentence, R7 the status ignores the route, R8 the status changes a verified
+engine; C1 the route needs only the add, C2 Worked here's legend for an unusable view, C3 the route legend on the usual route, C4 Worked here in a
+colour, C5 a counts key renamed, C6 Worked here made after the server line, C7 a German legend replaced by the English one: all caught (R7 and C7 only after the
+tests were made stricter, the two commits after the first run).
+
+### Gates (tip `0e456818c`, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* rust/: fmt, clippy `--all-targets -D warnings`, deny rc=0; test `--no-fail-fast`: 440 passed, 4 ignored, 11 failed - the guards' known 11
+  refusals (launch_detached x2, credman, detached, inherit x2, listed x2, registry_override, toast_guard, `api::tests`), unchanged. advanced/rust/:
+  fmt, clippy, deny, test rc=0 (322 passed, 1 ignored). check_groundwork OK.
+* Python (standard lane, 119 modules: docs, bridge, split, core sets minus the window modules, the shape tests, test_tag_amendments, test_app_server_surfaces):
+  3064 tests, 4 failures: `test_locale` (fixed in `1486dc0b1`), `test_screenshots` (expected: the window sources, bridge envelope and panel
+  render inputs moved - the main session remakes the pictures), and two that are not this seat's: `test_privacy_bare_hosts`
+  (`scripts/bootstrap.ps1` names `compatdata.rs` since the no-upkeep commit) and `test_released_calls` (`test_compat_io` differs from v0.6.10 since
+  `623ef607c`); neither file is in this seat's diff. GUI modules through gui_lock, one at a time: test_gui_compat (38), _compat_local (15),
+  first_switch_whole (6), pages_ready_ahead (9), layout (71), one_line (7), cleared_disposed (4), v0617_diagnostics (7), layout_codex_changed (5),
+  v065_words (8), gui_json (5): all OK.
+* rustdiff against v0.6.26 (`--reference-python bundled`, `-k codex -k diffs_leaves_words -k diffs_bridge -k diffs_cli -k diffs_mcp -k
+  diffs_advreport_records -k diffs_coreport -k diffs_watcher -k diffs_languages -k diffs_config_text`): Ran 199, 109 sub-failures in 21 tests,
+  every one the catalog or the `local` key and nothing else (checked by the first differing bytes of each: 64 name `compat.local*`/`compat.route*`/the
+  COMPATIBLE sentence, 43 are nu13's `"local"` key, 1 is `test_catalogs`' whole text); cases through the rails 1153211 EQUAL, 22 INTENDED, 0 DIFFER;
+  the engine, transport, pairing, autocheck, registry, compat_io, own-report and cli families are EQUAL (the route is off).
+
+* check_rebuild (`bash advanced/rust/tools/check_rebuild.sh`, tip `0e456818c`, `CAR_REBUILD_DIR` on D:): rc=0 - every standard and advanced exe and dll
+  `same` with and without the advanced folder and across the advanced second build, profile-path scan none. (A first run was cut off by a
+  fork-resource failure and the reboot; this is the rerun.)
+
+### For nud (`tests/rustdiff/intended.json`, `diffs_codex_nu11.py`; none added here)
+
+* `NU13-meaning-compatible`: the catalog text - `diffs_leaves_words` (`test_catalogs`, `test_every_key_in_every_language`: the new keys and the
+  extended `compat.meaning.COMPATIBLE`), the bridge `strings` (`diffs_bridge_commands` one-shot `strings`, the golden `strings` cases and every stream
+  that carries a catalog: `settings_files`, `languages_and_environment`, `states_*`), the MCP panel pages and `resources/read` (`diffs_mcp`
+  `pieces_and_pages`, `resource_read`, `long_stream`, `arguments_of_every_shape`), the compat views' `strings`.
+* `NU11-route-log`: the route's log/status sentences (cliengine, maker, cli) - differ only with the route on; the families to add are in
+  `diffs_codex_nu11.py` (a fake whose `help` lacks the flags): the watcher's engine log line, `status` and `doctor` words.
+* `NU11-route-ownreport`: the own report's `ENGINE_LOG_PASSES` places a route line (`diffs_advreport_records`, `diffs_bridge_acting` own-report
+  streams carrying a route sentence): the reference does not place it.
+* `NU13-status-local` (nu13's) covers the `"local"` rows above; this seat adds nothing to it.
+* `tests/rustdiff/gen_catalogs.py` copies the TAG's catalogs into the diff's world: with the car-words catalogs changed, that copy and the Rust
+  catalogs differ by the nine values above.
+
+### Pictures that change (the main session remakes them; none made here)
+
+Every Diagnostics still that shows the Codex compatibility card (two new rows, Worked here and Send route, and the legend lines for them where a
+view is usable), the bridge-envelope and panel-render inputs (the catalog), and `<window sources>`; `test_screenshots` names 15 stale inputs.
+
+### Left, or for the owner
+
+* The MCP panel's compat card (`panel.js`) is unchanged: it shows neither line. `docs/STANDARDS*.md` untouched (nu11e's).
+* Scratch this seat could not delete (the safety check refused `rm`): `D:\car-v0627-nusurf-rebuild` (with/, without/, twice/ left by the cut-off
+  check_rebuild), the empty `D:\car-v0627-nusurf-rebuild2` and `%TEMP%\car-v0627-nusurf-csc`. Safe to delete; nothing else of the seat's is outside the worktree
+  except `%TEMP%\car-v0627-nusurf-*` logs and scripts.
+* The 21 non-English texts of the nine values are this seat's own wording, like every catalog text before; no document (`*.md`) was touched.
