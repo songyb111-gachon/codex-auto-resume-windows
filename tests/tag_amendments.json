@@ -15,7 +15,8 @@
     "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
     "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
     "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)",
-    "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter"
+    "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
+    "pyword": "owner 2026-12-05, verbatim \"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서\" and \"apng 설치 장면에 파이썬 언급이 있길래\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -388,14 +389,24 @@
       "keeps": "the relay's behaviour tests are the tag's, run on cargo's codex-auto-resume-hook.exe (skipped where it is not built); the C# source anchors are the Rust launcher's (ROLE, piped streams, BOUND; the relays read `SystemStarter.start_listed(` since seat spawnfix)",
       "twin": "two-builds reproducibility: advanced/rust/tools/check_rebuild.sh builds the advanced workspace a second time from nothing and compares codex-auto-resume-hook.exe (and every advanced .exe/.dll) byte for byte - in one folder and, with CAR_REBUILD_ADVANCED_ELSEWHERE=1 (as the tag's test was), in two other folders too, the same bytes since seat reprofix (rust.yml runs it so; GROUNDWORK 'Seat reprofix'); the C# anchors (RuntimeChoice.Python, the -c import) are gone by P6 Q4 and D8; the relay tests on every lane wait for the cargo lanes gate check 2 needs (DECISIONS: no lane runs CODEX_AR_CORE=rust yet)"
     },
+    "tests/test_install_motion.py": {
+      "class": "W-i",
+      "decision": "pyword",
+      "commits": [
+        "0f3bc1a35"
+      ],
+      "sha256": "c19ac8d2ffee7fa7e722658bef933f16611dd97898a9a5dd92e63d1abcbbfe83",
+      "keeps": "every plan check is the tag's: the scripted lines are an installer's own in its order, each progress count comes from the step's printer and reaches its fixed total - read from build/rust_install/install.ps1 and car-bin's setup.rs SETUP_STEPS and cli.rs DOCTOR_CHECKS, the installer a release ships from v0.6.27; the '[ok] Bundled Python <minor>' branch is gone with the line it held (the Rust installer prints none)"
+    },
     "tests/test_installer_window.py": {
       "class": "W-i",
       "decision": "S6.2a",
       "commits": [
-        "9975cbd2a"
+        "9975cbd2a",
+        "b3797d0ca"
       ],
-      "sha256": "b0f3cf8a33a64b07c65bf65eafab15b2ab1337738b2b9f37d69e0de0804e1c79",
-      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4)"
+      "sha256": "7b30ce9ccaebcff6c19360af6867068c1f071b1dfc6b8deecef51d2647c50d76",
+      "keeps": "the installer window's assertions are the tag's; gui/CoreExe.cs joins the [installer] group (slice 3 -> 4); pyword (owner 2026-12-05): the script check also reads build/rust_install/install.ps1, so the bar's '[ok] The program files are in place' milestone is a line an installer prints - every milestone still must be"
     },
     "tests/test_json_writers.py": {
       "class": "W-d",
