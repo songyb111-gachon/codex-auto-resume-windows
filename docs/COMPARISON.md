@@ -123,7 +123,7 @@ account is under *Rejected*.
 | **A live countdown per pending recovery** | The Dashboard's Pending page counts down to each record's next check, on the window's own timer (`Dashboard.cs:UpdateCountdowns`); the notification-area tooltip carries the same countdown |
 | **A persistent pause switch** | The existing global kill switch, reused rather than duplicated |
 | **State writes that survive a sharing violation** | Atomic replace from a uniquely named temporary; a failed write raises rather than corrupting |
-| **A self-contained Windows ZIP with a double-click installer**, no runtime prerequisite | The release carries its own Python; no administrator rights, no network at install time |
+| **A self-contained Windows ZIP with a double-click installer**, no runtime prerequisite | The release carries every program it runs (its own Python up to v0.6.26; compiled Rust and C# programs from v0.6.27); no administrator rights, no network at install time |
 | **Watching several Codex homes** | Built in v0.6.16 (first published as v0.6.15-beta), in the standard edition: up to three more homes beside the first one it finds, after a measurement of whether the desktop app runs on a second Codex home at all passed on 2026-09-28 |
 
 ### Adapted — the same need, answered differently
