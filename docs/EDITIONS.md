@@ -906,11 +906,15 @@ most once in five minutes, and counts each window's fills and resets itself, fro
 after you added the rule: a limit reached when you add it is not the next one. Before it spends a
 credit it reads usage again: the window must still be full, a recovery must still be waiting for
 usage, and how many credits you have and when the soonest expires must both be readable. Where
-measurement MR has not passed on your version of Codex, the first credit there is spent only when you
-press *Use a reset credit now...*, which the page also offers whenever a limit is reached; once that
-spend is seen to reset the window and take exactly one credit, later ones there go on their own,
-within the same limits, unless you chose to be asked first - and none while a spend there has no
-known result. Where MR failed on your version, each one waits for your press. The
+measurement MR has neither passed nor failed on your version of Codex, the app tries the first credit
+there itself, at the limit you picked and within the same limits (unless you chose to be asked
+first), and checks it: it reads usage right after, and once more half a minute later if the window
+has not moved yet. If the window reset and exactly one credit was taken, later ones there go on their
+own; if not, or if the result cannot be known, each one there waits for your press of *Use a reset
+credit now...*, which the page also offers whenever a limit is reached, until a press is seen to
+work, and a spend whose result is not known is never asked of Codex a second time. Nothing else is
+spent on its own while a try has no result yet. Where MR failed on your version, each one waits for
+your press. Since the card says this, anyone who had it on is asked to turn it on again. The
 page shows how many credits you have, when the soonest expires and when one was last used; Pending
 lists each rule still waiting as a row of its own, with Cancel.
 
@@ -943,8 +947,8 @@ credit on an account with none and checks that nothing is spent; MR, at a real l
 the person's own second yes, spent exactly one credit, which lifted the limit, and asking again with
 the same key spent no second one. On that version of Codex the statement carries none of them as a
 warning, and a credit is used at the limit you picked by itself, unless you chose *Ask me first*; on
-any other version each is a warning until it is measured there, and a credit is spent only when you
-press *Use a reset credit now...*. MR only decides whether a credit is spent without asking first, so its failing never
+any other version each is a warning until it is measured there, and the first credit there is the
+app's own try, checked as above. MR only decides whether a credit is spent without asking first, so its failing never
 turns the capability off: it asks first.
 
 ### Send your own message when a limit resets
