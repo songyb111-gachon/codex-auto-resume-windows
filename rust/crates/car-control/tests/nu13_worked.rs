@@ -651,7 +651,8 @@ fn nu11r_1_an_advanced_home_whose_claims_cannot_be_routed_never_reads_none_yet()
     std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
     let view = view_of(THIS);
     // The own report itself says three records were left out as beyond its reach - it does not say "none".
-    let told = reading::read_all(home.control(), Some(Some(view.clone()))).expect("the own report reads");
+    let told =
+        reading::read_all(home.control(), Some(Some(view.clone()))).expect("the own report reads");
     let beyond = match &told {
         Value::Object(map) => match map.get("left_out") {
             Some(Value::Object(left)) => left.get("beyond_reach").cloned(),

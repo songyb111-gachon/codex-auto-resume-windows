@@ -65,10 +65,8 @@ fn put(folder: &Path, name: &str, statements: &[String]) {
 /// the snapshot Codex wrote before the turn's own task_complete (and a later turn's snapshot after the turn's end) -
 /// in a history WITH the byte bound (`bound`) or without that column at all.
 fn unknown_tag_spent(name: &str, bound: bool) -> (PathBuf, LocalSource) {
-    let folder = std::env::temp_dir().join(format!(
-        "car-codex-nu11r-{}-{name}",
-        std::process::id()
-    ));
+    let folder =
+        std::env::temp_dir().join(format!("car-codex-nu11r-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(folder.join("sessions")).expect("a scratch folder");
     let path = folder.join("sessions").join(format!("rollout-{A}.jsonl"));
