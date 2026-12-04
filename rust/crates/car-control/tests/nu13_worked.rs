@@ -694,3 +694,26 @@ fn nu11r_1_an_advanced_home_whose_claims_cannot_be_routed_never_reads_none_yet()
         "NU11R-1: three recoveries whose route the grade cannot tell are shown as \"none yet\""
     );
 }
+
+/// Seat nufix2 (REVIEW-nu11 NU11R-4): a record whose `recovery_client_id` holds a client id core does not derive - the
+/// second route's fresh one, which the watch keeps as it keeps any queued item's - is still the standard route's: the
+/// own report's `another_route` (and so the grade) counts it as before.
+#[test]
+fn a_record_carrying_a_fresh_client_id_is_still_counted_on_the_standard_route() {
+    let mut home = Home::new("nufix2-fresh-client", &[(NOW - 1000.0, THIS)]);
+    home.record(
+        NOW,
+        "recovered",
+        true,
+        &[(
+            "recovery_client_id",
+            "0f1e2d3c-4b5a-4968-8776-655443322110".to_owned(),
+        )],
+    );
+    let view = view_of(THIS);
+    assert_eq!(counts(&home.control().worked_here(&view)), (1, 0, 0));
+    assert_eq!(
+        own_report_counts(home.control(), &view, THIS),
+        Some((1, 0, 0))
+    );
+}
