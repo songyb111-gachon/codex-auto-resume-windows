@@ -144,6 +144,11 @@ fn schema(args: &[String], script: &Map) -> i32 {
         "" | "none" => return 2,
         "plain_only" if experimental => return 2,
         "plain_only" => "pass".to_owned(),
+        // NU11R-3 (seat nu11r): an engine whose schema command never ends within the cap, in either form.
+        "slow" => {
+            std::thread::sleep(std::time::Duration::from_secs(75));
+            "pass".to_owned()
+        }
         _ => kind,
     };
     let Some(out) = args
@@ -963,6 +968,27 @@ fn t10_structure(c: &mut Checks) {
     );
 }
 
+/// NU11R-3 (seat nu11r, plans/v0627-rust/REVIEW-nu11.md): design 1.2 caps the schema request at 60 s and asks the form
+/// without `--experimental` again only "if that form is refused"; 1.11: "A tick blocked by the schema child: at most
+/// 60 s". `schema::ask_schema` gives each form its own CHILD_SECONDS and takes a timed-out first form as a refusal, so
+/// an engine whose schema command hangs holds the check (and the tick that asked) for two caps. Fails on 6e0f51082
+/// (about 120 s); holds in about 60 s once the cap covers the whole request.
+fn nu11r_3_schema_cap(c: &mut Checks) {
+    car_codex::transport::forget_schemas();
+    let world = World::new("nu11r-3-slow", &plan("gone", "slow", "accept"));
+    let backend = world.backend(true);
+    let began = Instant::now();
+    let asked = car_codex::schema::ask_schema(&backend);
+    let took = began.elapsed().as_secs_f64();
+    c.check(
+        &format!(
+            "NU11R-3 a schema request that never ends is UNAVAILABLE within one 60 s cap (took {took:.0} s, {} forms)",
+            world.runs("generate-json-schema")
+        ),
+        asked.verdict == "UNAVAILABLE" && took <= car_codex::schema::CHILD_SECONDS + 10.0,
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args
@@ -979,6 +1005,7 @@ fn main() {
     t6_t9_helper(&mut c);
     t8_report(&mut c);
     t10_structure(&mut c);
+    nu11r_3_schema_cap(&mut c);
     if c.failed.is_empty() {
         println!("nu11_route: every check holds");
     } else {
