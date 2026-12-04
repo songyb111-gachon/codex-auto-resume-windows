@@ -507,6 +507,8 @@ fn main() {
                             world.keys.clone(),
                         );
                         code.bind_to(bound);
+                        // Seat rcnow: the verify read's second reading does not wait in the probe (its clock is the ops').
+                        code.pause_with(Arc::new(|_| {}));
                         // v0.6.27 beta.2 (seat nt-b): the narrowing where the op names one (the reference has none).
                         if let Value::Object(local) = get(&op, "local") {
                             code.narrow_with(local_narrowing(&paths, local));

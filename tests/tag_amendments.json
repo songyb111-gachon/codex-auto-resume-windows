@@ -42,10 +42,11 @@
         "6bf1ebe28",
         "0b1f98172",
         "6c15a9141",
-        "ca9e97687"
+        "ca9e97687",
+        "ced1d3cad"
       ],
-      "sha256": "082582785d63f0ae6f3b747d38e093a5b8a7904f6fdb7f1bdffa30134ebd920e",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', and the Timeline's page.timeline.channel_not_taken (seat tl) (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "3e0da3bf21ec942875ab9ee0732b2c92e74607a07bdce9c515a89c82e3be6836",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', and the Timeline's page.timeline.channel_not_taken (seat tl) (BETA_PAGE_KEYS), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"다시 확인받기\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",

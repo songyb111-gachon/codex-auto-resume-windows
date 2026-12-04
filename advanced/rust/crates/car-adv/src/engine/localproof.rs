@@ -11,6 +11,10 @@
 //!   opens on an engine after `k` verified outcomes in a row there with none unknown ([`Record::streak`]); one
 //!   contradiction or one unknown puts it back to the narrow route (the streak starts again from nought); a file that is
 //!   there but cannot be read, or one write that failed, puts every evidence-gated route back for the process.
+//! * **A tried route (owner 2026-12-04, Q-C revised: reset_credit's automatic spend, [`Gate::Tried`]) is wide on an engine
+//!   with nothing recorded** - its first use there is the try, begun here before it acts and verified as it goes - and
+//!   after one verified outcome in a row; a contradiction or an unknown narrows it until the next verified one. The
+//!   unreadable file, a failed write and every FAIL here still narrow it, as every evidence-gated route.
 //! * **Never a hidden capability.** [`ROUTES`] names capabilities of `registry::definitions()` only (a test holds it);
 //!   nothing here is read by `registry::offered` - hidden ones are let out by the build's table alone, as v0.6.26.
 //! * **Never over a FAIL on the engine in force.** [`standing`] reads the table (build + data in force) as `arming`'s
@@ -67,6 +71,10 @@ pub const K: u32 = 3;
 pub enum Gate {
     /// After `k` verified outcomes in a row on the engine, none unknown, none contradicted (Q-A).
     Evidence { k: u32 },
+    /// Seat rcnow (owner 2026-12-04, Q-C revised "일단 우리 앱이 바로 시도"): wide on an engine with nothing recorded
+    /// (UNTRIED - the route's first use there is the try, verified as it goes), wide after one verified outcome in a row
+    /// (PROVEN), narrow after a contradiction or an unknown until the next verified one (NARROWED).
+    Tried,
     /// The capability checks itself on every look (or a person starts it and its outcome is read back): it widens at
     /// once on an unsettled engine (Q-B, Q-E); the records are shown, never decide.
     SelfChecked,
@@ -75,7 +83,8 @@ pub enum Gate {
 /// One narrowed route: the closed list the store knows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Route {
-    /// reset_credit (MR): a due rule spends on its own (Q-C: the person's own first verified spend on the engine).
+    /// reset_credit (MR): a due rule spends on its own (Q-C revised 2026-12-04: tried at once on an untried engine,
+    /// verified; a contradiction or an unknown narrows it until a verified spend - a person's own - opens it again).
     ResetCreditAutoSpend,
     /// keep_going (MK): the person's count instead of three (KG).
     KeepGoingFullCount,
@@ -110,8 +119,10 @@ pub const ROUTES: &[RouteDef] = &[
         name: "reset_credit.auto_spend",
         capability: "reset_credit",
         measurement: Measurement::Mr,
-        // Q-C: "after the person's own first spend on a Codex is seen to reset the window and take exactly one credit".
-        gate: Gate::Evidence { k: 1 },
+        // Q-C revised (owner 2026-12-04, "일단 우리 앱이 바로 시도"): the app tries the automatic spend itself on a Codex
+        // where nothing is recorded, and that spend is verified as a person's is (seat rcnow; 12-02's "after the person's
+        // own first spend" replaced).
+        gate: Gate::Tried,
     },
     RouteDef {
         route: Route::KeepGoingFullCount,
@@ -481,15 +492,30 @@ impl Proofs {
     }
 
     /// At most [`ENGINES_LIMIT`] engines: the one moved longest ago goes whole (every route of it closes). Attempts in
-    /// flight are never dropped here.
+    /// flight are never dropped here. Seat rcnow: a [`Gate::Tried`] route reads a dropped record as UNTRIED - wide again -
+    /// so an engine holding one NARROWED (a contradiction or an unknown since its last verified outcome) is kept while any
+    /// other engine can go; only where every engine holds one does the oldest go anyway (it may then be tried once more,
+    /// verified as before).
     fn cap(&mut self) {
         loop {
             let engines = self.engines();
             if engines.len() <= ENGINES_LIMIT {
                 return;
             }
-            let oldest = engines[0].to_owned();
-            self.records.retain(|record| record.engine != oldest);
+            let narrowed = |engine: &str| {
+                self.records.iter().any(|record| {
+                    record.engine == engine
+                        && record.route.def().gate == Gate::Tried
+                        && record.last.is_some()
+                        && record.streak == 0
+                })
+            };
+            let gone = engines
+                .iter()
+                .find(|engine| !narrowed(engine))
+                .unwrap_or(&engines[0])
+                .to_string();
+            self.records.retain(|record| record.engine != gone);
         }
     }
 
@@ -605,8 +631,11 @@ pub enum Because {
     SelfChecked,
     /// `k` verified outcomes in a row on this engine (Q-A).
     Verified,
-    /// Not yet `k` verified outcomes in a row on this engine (or none at all).
+    /// Not yet `k` verified outcomes in a row on this engine (or none at all); for a [`Gate::Tried`] route, a
+    /// contradiction or an unknown since the last verified outcome (NARROWED).
     NotYet,
+    /// A [`Gate::Tried`] route with nothing recorded on this engine: its next use is the try (seat rcnow).
+    Untried,
     /// The engine in force cannot be told: no evidence can be keyed to it.
     NoEngine,
     /// The file is there but cannot be read, or a write failed in this process.
@@ -621,6 +650,7 @@ impl Because {
             Because::SelfChecked => "self_checked",
             Because::Verified => "verified_here",
             Because::NotYet => "not_yet",
+            Because::Untried => "untried",
             Because::NoEngine => "no_engine",
             Because::Unreadable => "unreadable",
         }
@@ -650,8 +680,10 @@ pub fn decide(
         Standing::FailHere => return answer(false, Because::FailedHere),
         Standing::FailElsewhere | Standing::Unsettled => {}
     }
-    let Gate::Evidence { k } = route.def().gate else {
-        return answer(true, Because::SelfChecked);
+    let k = match route.def().gate {
+        Gate::SelfChecked => return answer(true, Because::SelfChecked),
+        Gate::Evidence { k } => k,
+        Gate::Tried => 1,
     };
     let Some(engine) = engine else {
         return answer(false, Because::NoEngine);
@@ -661,6 +693,13 @@ pub fn decide(
     }
     match record.filter(|record| record.route == route && record.engine == engine) {
         Some(record) if record.streak >= i64::from(k) => answer(true, Because::Verified),
+        // Seat rcnow: nothing ever counted on this engine - UNTRIED, the use itself is the try.
+        found
+            if route.def().gate == Gate::Tried
+                && found.is_none_or(|record| record.last.is_none()) =>
+        {
+            answer(true, Because::Untried)
+        }
         _ => answer(false, Because::NotYet),
     }
 }
@@ -1003,6 +1042,7 @@ pub fn statement_field(
             let decision = decide(*route, standing, engine, record, readable);
             let needed = match def.gate {
                 Gate::Evidence { k } => int(i64::from(k)),
+                Gate::Tried => int(1),
                 Gate::SelfChecked => Value::Null,
             };
             let count = |pick: fn(&Record) -> i64| int(record.map_or(0, pick));

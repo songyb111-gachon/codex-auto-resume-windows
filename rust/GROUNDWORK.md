@@ -17831,3 +17831,107 @@ failures as listed (test_managed 1 E + 2 F, test_watcher_health 1 F, test_app_se
 
 `python -X utf8 tests/rustdiff/rediff_core5.py --reference v0.6.26` (add `--soak` for the self-check; both workspaces'
 release builds and the advanced example stub first); test_surface_parity through `plans/proof/gui_lock.sh`, as it prints.
+
+## Seat rcnow: reset_credit's automatic spend tried on an unmeasured Codex (branch `car-v0627-rcnow`, from the beta.2 rehearsal `9807c7b3a`, 2026-12-04)
+
+A BETA.2 seat: DECISIONS.md "The narrowed-capability questions asked again (owner, 2026-12-04 ~04:30, question tool)", Q-C
+revised to "일단 우리 앱이 바로 시도" (replacing 12-02's "알아서 사용", which waited for the person's own first spend on each
+Codex), and Q-D "다시 확인받기 (추천)": reset_credit's statement revision 1 -> 2.
+
+### As built
+
+* **Three states per engine** (car-adv `engine/localproof.rs`, a new `Gate::Tried` for `reset_credit.auto_spend`, which was
+  `Evidence { k: 1 }`): UNTRIED - no record for the Codex in force, or one with no outcome yet - answers wide `Because::Untried`;
+  PROVEN - a streak of one verified spend or more - wide `Verified`; NARROWED - the last outcome contradicted or unknown
+  (streak 0) - narrow `NotYet`, today's route (the person's click). A person's verified click makes a NARROWED engine PROVEN
+  again; an engine change starts the new engine UNTRIED (records are per engine). The engines cap (8) drops the oldest engine
+  that holds no narrowed Tried record first, so a narrowed engine is not forgotten into UNTRIED while another can go.
+* **The try** (`engine/credits.rs`, `automatic_here`): an UNTRIED engine's due rule spends on its own exactly as a PROVEN one -
+  core's errand guard, the key written first, the 2/day and 7/week caps, Ask me first still asks, Pause/Observe refuse; MR PASS
+  on the engine in force takes the PASS path without reading the file, MR FAIL on it is never automatic (Q-B kept). The
+  attempt is begun in localproof.json as pending before the consume; a file that cannot be written or is damaged means no try
+  (the rule asks first). NTR-2 kept: while any ResetCreditAutoSpend attempt is pending, nothing else spends on its own.
+* **The verify read**: one `detailed()` reading after Codex answers; if the count fell by exactly one and ordinary usage is
+  allowed but the window has not moved yet, a second reading `SECOND_READING_AFTER` (30 s) later (`ResetCredit::pause_with`;
+  the tests and the advusage probe pause for nothing). The count down by exactly one, the window moved and
+  `ordinary_usage_allowed` -> verified (PROVEN); anything else -> contradicted (NARROWED); a second reading that is still
+  unmoved or unreadable is contradicted. An unknown consume outcome ends the rule `unknown`, trips K7, is recorded unknown
+  (NARROWED) and is never consumed a second time (the same-key retry stays MR-PASS-only). A restart with an attempt pending
+  counts it unknown on the first read (NARROWED).
+* **Revision 2, the product's alone** (`registry.rs` `BETA_REVISIONS`, `revised`, `product(installed)`; `product::options`
+  and the Stop hook's claim take it): a stored reset_credit row of revision 1 is `statement_changed` (off until the person
+  says yes to the changed card). `definitions()` and `shipped()` stay the tag's (registry_gen.rs is `gen_advpolicy.py
+  --check`'s, never hand-edited), so every world but the product's - the reference diffs' stand-ins - is v0.6.26's, as
+  `BETA_NARROWED_BY` is. A first build put 2 into `definitions()` itself: the re-diff then found 766 cases differing only by
+  it (RegistryDiff 623, ArmingScenarioDiff 143: every dumped revision, and arming rows the scenarios write at the tag's
+  revision turned off as `statement_changed`), ~49 MB of entries; the product's registry carries it instead (619313677),
+  and no reference world differs by it, so intended.json holds no entry for the bump (none could name a case). The
+  Python package's own `registry.py` is revision 2 (the Python lanes), and test_advanced_registry's pin with it
+  (tag_amendments.json entry amended).
+* **Words** (all 22 advanced languages, the keys of 36bccce82): `page.resets.ask.note` rewritten, and
+  `statement.reset_credit.does`' MR sentence (from "Where measurement MR ..." to "Where MR passed ...") replaced: until a
+  reset credit used from here is measured on that Codex the app tries it itself at the first limit and checks the window reset
+  and exactly one credit was taken; then later ones go on their own; if not, or if it cannot be known, each waits for a click
+  again and that spend is not asked of Codex a second time. No new key. `build/l10n.py --advanced mark` then `check`: every
+  catalog complete and current. AdvancedResets.cs's English fallback follows.
+
+### Tests (each fails with its part reverted)
+
+`tests/rcnow_credit.rs` (12): RT1 `rt1_an_untried_engines_automatic_spend_verified_proves_it_and_later_spends_go_on_their_own`,
+`rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on`; RT2 `rt2_an_untried_engines_try_contradicted_narrows_it_and_the_next_due_rule_asks`
+(two credits / unmoved / not allowed); RT3 `rt3_an_unknown_outcome_after_a_try_ends_the_rule_unknown_trips_and_never_consumes_again`;
+RT4 `rt4_a_restart_with_a_try_pending_narrows_the_engine`; RT5 `rt5_an_evidence_file_that_cannot_be_written_means_no_try_and_the_rule_asks`
+(refused and damaged); RT6 `rt6_a_narrowed_engine_is_proven_again_by_a_persons_verified_click`; RT7
+`rt7_an_engine_change_starts_the_new_engine_untried`; RT8 `rt8_mr_failed_on_the_engine_in_force_asks_and_never_tries`; RT9
+`rt9_ask_me_first_asks_and_never_tries`; RT10 `rt10_the_daily_cap_reached_means_no_try`; RT11
+`rt11_a_pending_attempt_blocks_every_other_automatic_spend`. RT4-RT11's refusals each carry a positive control (the same
+world without the one cause tries). `tests/rcnow_revision.rs` (2) + `product::tests::the_products_runtime_holds_reset_credit_at_its_beta_statement_revision`;
+localproof units: `a_tried_route_is_wide_untried_and_proven_and_narrow_after_a_contradiction_or_an_unknown`,
+`the_engines_cap_keeps_an_engine_whose_tried_route_is_narrowed`. Amended: narrowed.rs's first stand (wide, Untried),
+localproof_tests' gate and cap, narrowtry_credit's rf7 (plants a contradicted record: the blind route stays narrow), the
+pause a no-op in narrowtry_credit/ntr_review/advusage.
+Mutations (scratchpad, each alone, reverted): M1 the Untried arm out -> all 12 rcnow_credit fail; M2 no second reading ->
+rt1-lag and rt2 fail; M3 the cap ignores narrowed -> the cap unit fails; M4 the pending attempt ignored -> rt11 fails;
+revision 1 in `BETA_REVISIONS` -> both rcnow_revision tests fail; `product()` without `revised` -> both and the product unit fail.
+
+### Diffs
+
+`diffs_advnarrow_b`: "due rule, not proven" and "due rule, proven elsewhere" are now the try (verified, PROVEN); new
+"due rule, untried, contradicted" (spent once, NARROWED) and "due rule, untried, window lags" (read again, PROVEN); EQUAL
+"due rule, narrowed" (a planted contradicted record asks as v0.6.26) and "due rule, untried, ask me first". intended.json:
+NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the owner's quote in its summary, 16 cases added to its 8).
+
+### Checks (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard = 1, CAR_NO_POWER_ACTION=1, through wait_quiet)
+
+* advanced/rust: fmt, clippy (--all-targets -D warnings), `cargo deny check` rc 0; test --no-fail-fast 339 passed, 0 failed,
+  1 ignored (car-adv alone 318 passed before the revision move; rcnow_credit 12, rcnow_revision 2, narrowtry_credit 13).
+* rust: fmt, clippy, deny rc 0; test 418 passed, 11 failed, 4 ignored - the 11 are the guards' own refusals under `=1`
+  (CAR_NO_REAL_LAUNCH/SECRETS refuse, CAR_NO_REAL_REGISTRY/TOAST want a folder/file, not "1": launch_detached x2, credman,
+  detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api); this seat changed nothing under rust/
+  but this section. check_groundwork OK (17 standard crates, 3 advanced crates).
+* Re-diffs (run.py --build --reference v0.6.26 --reference-python bundled; nt-b's families advnarrow_b, diffs_advusage,
+  advturns_small, diffs_advsurface, diffs_advfixb, the intended rails, plus the registry/arming families diffs_advpolicy,
+  diffs_advstore, diffs_advplug, diffs_advcodex_autocheck): Ran 71 tests OK; tests 61 EQUAL, 10 INTENDED, 0 DIFFER; cases
+  34908 EQUAL, 257 INTENDED, 0 DIFFER, 0 STALE.
+* advproxy `ledger.py --run` test_advanced_credits, test_advanced_reset_credit, test_advanced_narrowing_parts,
+  test_advanced_send_now, test_advanced_registry: GREEN 5 of 5.
+* Python: standard lane test_l10n, test_rtl_values_kept, test_privacy_claims, test_edition_build: Ran 88 OK. Advanced lane
+  test_advanced_registry + test_tag_amendments: Ran 85, 1 failure not this seat's - `tests/test_consumer_fields.py` was
+  edited by nu-a2's 5b583edb0 (in the rehearsal at 9807c7b3a) without its tag_amendments.json commit and digest.
+  Advanced lane (revision 2 in the Python package) test_advanced_reset_credit, _state, _surfaces, _usage, _capability_pairs,
+  _autocheck_grade, _ceilings_raised, _reset_watch, _send_now: Ran 331 OK.
+
+### Left (not done here)
+
+* tag_amendments.json's `tests/test_consumer_fields.py` entry needs 5b583edb0 and the file's new digest (nu-a2's edit; b2int).
+* The GUI window modules that read AdvancedResets.cs (test_advanced_page_resets and the page shots) were not run here (one
+  at a time through gui_lock.sh by the main session's GUI set); the C# change is the note's English fallback only.
+* docs (EDITIONS, the changelog) still describe 12-02's narrowing ("waits for your own first spend"); the beta.2 changelog
+  line: "On a version of Codex the advanced compatibility data has not measured, Use a reset credit at the limit you pick now
+  tries the first spend itself and checks that the window reset and exactly one credit was taken; if so, later ones go on their
+  own, if not, each waits for your click again. Because the card says something new, anyone who has it on is asked to turn it
+  on again." (advanced edition)
+* The engines cap can still drop a narrowed engine when all 8 kept engines are narrowed (the oldest goes).
+* Merge: localproof.rs/credits.rs (gate and the try), registry.rs (BETA_REVISIONS, `revised`, `product`), product/mod.rs and
+  hook.rs one line each, 22 locales + 21 basis files, AdvancedResets.cs one line, registry.py, test_advanced_registry.py one
+  line, tag_amendments.json one entry, intended.json one entry amended, diffs_advnarrow_b.py, GROUNDWORK (this section).

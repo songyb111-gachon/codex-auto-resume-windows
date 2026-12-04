@@ -159,14 +159,15 @@ pub fn now() -> f64 {
         .map_or(0.0, |since| since.as_secs_f64())
 }
 
-/// `Runtime(paths)` with every default the reference takes: the shipped registry (with the installation's own
+/// `Runtime(paths)` with every default the reference takes: the shipped registry at the beta's statement revisions
+/// (`registry::product`, seat rcnow; with the installation's own
 /// capabilities where a bundled runtime stands beside `app`), `time.time`, `policy.read` over Windows' policy keys,
 /// no view, measurements or live view handed in (the edges' defaults are read), the package's catalogs in the
 /// language core renders in, the product's edges, the shipped `make` table with the entry points' live worlds,
 /// Windows' random tokens, and `autocheck.tend` over this PC.
 pub fn options(paths: &Paths, project_root: &Path) -> Options {
     let registry = Arc::new(
-        crate::registry::shipped(installed(project_root)).unwrap_or_else(|_| {
+        crate::registry::product(installed(project_root)).unwrap_or_else(|_| {
             // The shipped definitions are held valid by their own tests; an empty registry is every capability gone.
             crate::registry::Registry::new(Vec::new()).unwrap_or_else(|_| unreachable_empty())
         }),
@@ -377,6 +378,27 @@ mod tests {
         std::fs::create_dir_all(base.join("runtime")).unwrap();
         std::fs::write(base.join("runtime").join("python.exe"), "").unwrap();
         assert!(installed(&app));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn the_products_runtime_holds_reset_credit_at_its_beta_statement_revision() {
+        // Seat rcnow ("다시 확인받기", 2026-12-04): the runtime the watcher, the Dashboard and the Stop hook take reads a
+        // stored reset_credit row against revision 2, as the statement the person says yes to names it.
+        let base =
+            std::env::temp_dir().join(format!("car-adv-rcnow-revision-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        let made = options(&paths, &base);
+        assert_eq!(
+            made.registry.get("reset_credit").map(|each| each.revision),
+            Some(2)
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -85,6 +85,14 @@ def proven(engine=ENGINE) -> dict:
             "pending": []}
 
 
+def narrowed(engine=ENGINE) -> dict:
+    """Seat rcnow: a localproof.json where a spend on `engine` was seen NOT to work (NARROWED: the due rule asks)."""
+    return {"format": "car-local-proof/1",
+            "records": [{"route": "reset_credit.auto_spend", "engine": engine, "verified": 0, "contradicted": 1,
+                         "unknown": 0, "streak": 0, "last": "contradicted", "last_at": float(NOW - 600)}],
+            "pending": []}
+
+
 USE_NOW = [reply(100, RESET5, 2), reply(100, RESET5, 2), RESET, WORKED]
 DUE = [reply(50, RESET5, 2), reply(100, RESET5, 2), reply(100, RESET5, 2), RESET, WORKED]
 LOOKS = (0, 301, 901)
@@ -101,12 +109,27 @@ CREDIT = [
     ("due rule, proven, failed elsewhere",
      credit_ops(1, {"engine": ENGINE, "measured": {"mr": ["fail", "0.160.0"]}}, verdict="fail", looks=LOOKS), DUE,
      proven(), {"reset_credit.auto_spend": (2, 0, 0, 2)}),
-    # EQUAL: nothing seen yet; Ask me first; another engine's evidence; a FAIL here; a PASS here; no engine.
-    ("due rule, not proven", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, None, None),
-    ("due rule, ask me first", credit_ops(1, {"engine": ENGINE}, ask_first=True, looks=LOOKS), DUE, proven(),
+    # Seat rcnow (Q-C revised 2026-12-04, "일단 우리 앱이 바로 시도"): nothing recorded on the Codex in force - UNTRIED -
+    # the due rule's spend is the try (the reference asks first), verified and kept PROVEN; another engine's evidence
+    # leaves this one UNTRIED too.
+    ("due rule, not proven", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, None,
      {"reset_credit.auto_spend": (1, 0, 0, 1)}),
     ("due rule, proven elsewhere", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, proven("0.169.0"),
-     {}),
+     {"reset_credit.auto_spend": (1, 0, 0, 1)}),
+    # The try contradicted (two credits gone): spent once, the engine NARROWED.
+    ("due rule, untried, contradicted", credit_ops(1, {"engine": ENGINE}, looks=LOOKS),
+     DUE[:-1] + [reply(5, RESET5 + 18000, 0, True)], None, {"reset_credit.auto_spend": (0, 1, 0, 0)}),
+    # The window lags at the first reading after the try: read once more (the probe does not wait), then PROVEN.
+    ("due rule, untried, window lags", credit_ops(1, {"engine": ENGINE}, looks=LOOKS),
+     DUE[:-1] + [reply(100, RESET5, 1, True), WORKED], None, {"reset_credit.auto_spend": (1, 0, 0, 1)}),
+    # EQUAL: a NARROWED engine asks first; Ask me first on an untried one asks and tries nothing.
+    ("due rule, narrowed", credit_ops(1, {"engine": ENGINE}, looks=LOOKS), DUE, narrowed(),
+     {"reset_credit.auto_spend": (0, 1, 0, 0)}),
+    ("due rule, untried, ask me first", credit_ops(1, {"engine": ENGINE}, ask_first=True, looks=LOOKS), DUE, None,
+     None),
+    # EQUAL: Ask me first; a FAIL here; a PASS here; no engine.
+    ("due rule, ask me first", credit_ops(1, {"engine": ENGINE}, ask_first=True, looks=LOOKS), DUE, proven(),
+     {"reset_credit.auto_spend": (1, 0, 0, 1)}),
     ("due rule, failed here",
      credit_ops(1, {"engine": ENGINE, "measured": {"mr": ["fail", ENGINE]}}, verdict="fail", looks=LOOKS), DUE,
      proven(), {"reset_credit.auto_spend": (1, 0, 0, 1)}),
