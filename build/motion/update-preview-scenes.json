@@ -41,19 +41,19 @@
    "hold": 300
   },
   {
-   "line": "  progress: files 100/333",
+   "line": "  progress: files 19/56",
    "hold": 100
   },
   {
-   "line": "  progress: files 200/333",
+   "line": "  progress: files 37/56",
    "hold": 100
   },
   {
-   "line": "  progress: files 333/333",
+   "line": "  progress: files 56/56",
    "hold": 100
   },
   {
-   "line": "  [ok] Bundled Python ${python} (no system Python needed)",
+   "line": "  [ok] The program files are in place",
    "hold": 300
   },
   {
