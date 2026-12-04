@@ -25,8 +25,8 @@ The repository root *is* the plugin root. There is exactly one copy of `src/`.
 | `skills/codex-auto-resume/SKILL.md` | What Codex reads to answer "turn on auto resume". |
 | `scripts/bootstrap.ps1` | Turns the plugin into an installation (see below). |
 | `scripts/release.json` | The only location the bootstrap may fetch from, and the pinned digests. |
-| `scripts/plugin_setup.py` | The control layer the skill calls. |
-| `scripts/watcher_launcher.py` | Stable autostart entry point (see below). |
+| `scripts/plugin_setup.py` | The control layer the skill calls, in the Python engine of v0.6.26 that `src/` keeps. A release from v0.6.27 ships a placeholder by that name: the skill's commands reach the Rust core through the installation's `runtime\python.exe`. |
+| `scripts/watcher_launcher.py` | The Python engine's autostart entry point; from v0.6.27 the watcher's host, `app\bin\CodexAutoResume.exe`, runs the same logic (see below). |
 
 `codex plugin add` copies the **plugin root subtree** into
 `<CODEX_HOME>/plugins/cache/<marketplace>/<plugin>/<version>/`. Because the root is the plugin
@@ -40,9 +40,9 @@ different from the plugin name (a clone is named `codex-auto-resume-windows`, th
 ## The MCP server
 
 The manifest in this repository does not declare `mcpServers`; the release build adds it
-to the copy it ships. That split is deliberate. The server runs on the
-interpreter that comes in the release archive, so a marketplace install straight from
-GitHub has no interpreter to run it with - and with the declaration in the repository
+to the copy it ships. That split is deliberate. The server is a program that
+only the release archive contains, so a marketplace install straight from
+GitHub has nothing to run it with - and with the declaration in the repository
 manifest, `codex plugin add` from a clone succeeds and registers the server as *enabled*,
 pointing at an executable that is not there. The user gets a permanently failing entry
 rather than an error they can act on. Measured against `codex-cli 0.153.4`, in an
@@ -242,10 +242,12 @@ Where the host gives the page no way to call tools, it is a read-only summary an
 
 **The command must be contained in the plugin.** Codex accepts a plugin stdio `command` only as a
 bare executable name or a path inside the plugin, and `cwd` only as a contained `./`,
-`${PLUGIN_ROOT}` or `${PLUGIN_DATA}` path. An absolute path to the bundled interpreter is
-neither, and a bare `python` would put back the system-Python requirement the product removed.
-So the payload ships `mcp/codex-auto-resume-mcp.exe`, a small launcher that resolves the
-interpreter from the runtime home and starts the server.
+`${PLUGIN_ROOT}` or `${PLUGIN_DATA}` path. An absolute path into the installation is
+neither. So the payload ships `mcp/codex-auto-resume-mcp.exe`, a small launcher that finds the
+installation (`CODEX_AUTO_RESUME_PLUGIN_HOME`, else `CODEX_AUTO_RESUME_HOME`, else
+`%USERPROFILE%\.codex-auto-resume`) and starts its core as `codex-auto-resume.exe mcp --home <home>`.
+Up to v0.6.26 it was a C# program that started the server on the bundled Python; from v0.6.27 it
+is built from Rust.
 
 **The launcher relays the standard streams; it does not let the child inherit them.** A child
 process started with `CREATE_NO_WINDOW` and no explicit handle passing is given no usable
@@ -270,8 +272,8 @@ plain form is the one that resolves the way it reads.
 
 ## The plugin is not the product, so it installs the product
 
-A plugin is a source tree. The parts that do the work — a Python runtime, a settings
-window, an MCP launcher — are a runtime and two compiled binaries, and they have no
+A plugin is a source tree. The parts that do the work — the core and the watcher that
+runs it, a settings window, an MCP launcher — are compiled programs, and they have no
 business in a source repository. So they are not in the plugin, and cannot be.
 
 **Codex has no install hook to put them there either.** Measured against `codex-cli
@@ -283,7 +285,8 @@ CLI's own guidance is to omit it from an authored manifest, because validation r
 `codex plugin` offers `add`, `list`, `marketplace` and `remove`, and nothing else.
 
 So `scripts/bootstrap.ps1` fetches the matching release and runs its installer. It is
-PowerShell rather than Python because Python is one of the things it installs. What it is
+PowerShell because PowerShell comes with Windows and nothing it installs is there before it runs
+(up to v0.6.26 that included the Python the product ran on). What it is
 allowed to do is deliberately narrow:
 
 | | |
@@ -342,8 +345,10 @@ the checkout also gives every text file CRLF line endings whatever the machine's
 because the archive's bytes include them. That ships in v0.6.0, which is the first built that
 way. The in-box C# compiler stamps a build time and a fresh module version id into each
 executable, so the build normalises both - a fixed PE timestamp, and a module id derived from
-the content - and the workflow compiles the two executables twice and refuses to publish if
-they differ. When that normalisation was added, two local builds and a build from a separate
+the content - and the workflow compiles its C# executables twice and refuses to publish if
+they differ (from v0.6.27 those are the settings windows and the watcher's host; the Rust programs
+are built with flags that leave the build's time and folders out, so the same source gives the same
+bytes). When that normalisation was added, two local builds and a build from a separate
 clone produced byte-identical executables; the workflow's double compile repeats that check on
 every release build. That measurement covers the executables, not the whole archive, and
 for v0.6.0 the archive GitHub's runner published and a rebuild on another Windows machine had the same SHA-256, but with
@@ -392,13 +397,13 @@ prove, and how to rebuild a release yourself.
 ## Where each route ends up
 
 Every way in converges on one installation, in `%USERPROFILE%\.codex-auto-resume` by default: one
-bundled interpreter, one watcher, one SQLite database, one `settings.json`, one sign-in
+set of programs, one watcher, one SQLite database, one `settings.json`, one sign-in
 entry, one notification handler, one Start Menu entry and one entry in Windows' Add or remove programs. `tests/test_convergence.py`
 pins the rules that make that true.
 
 | You do this | What happens |
 | --- | --- |
-| Download the archive, check it (above), run `Install.cmd` | Deploys the runtime and the application, registers the plugin from the payload itself rather than downloading it, then runs setup. It verifies nothing about the archive. |
+| Download the archive, check it (above), run `Install.cmd` | Deploys the application, registers the plugin from the payload itself rather than downloading it, then runs setup. It verifies nothing about the archive. |
 | `codex plugin add`, then *set up auto resume* | The skill has Codex run `bootstrap.ps1`; the bootstrap downloads and verifies the matching release and runs the same installer. Identical result. From v0.6.0 the skill tells Codex to run `bootstrap.ps1` by its absolute path inside the plugin, and never as a relative `scripts/bootstrap.ps1`; the skill in v0.5.2 through v0.5.7 gives the relative form. Codex follows the skill of the plugin you added: one added from the GitHub marketplace is a copy of `main` as it was when the marketplace was added or last upgraded, so it gives the absolute path only if that was after the change reached main (2026-09-11) - an older copy gives the relative form until the marketplace is upgraded with `codex plugin marketplace upgrade codex-auto-resume-windows` - while the copy the installer registers from an installed release carries that release's skill. |
 | Either of the above with something already installed | The installer first asks a running watcher to stop through its stop event and waits up to a minute. It does not kill it: if the old watcher is still running when the wait ends, the upgrade completes and says so, and the new version takes over once the old watcher has exited and a watcher is started again (`start_watcher`, the settings window's Start watcher, or the next sign-in). Then it moves the old payload aside, copies, and rolls back on failure. Settings, pending recoveries, retry budgets and logs are kept. Setup runs with `--keep-state` whenever there is already an installation to repair: the installer adds that switch when the program directory `app\` is present, and the bootstrap adds it on the repair described next. `--keep-state` does not run the engine's `enable`, and it does not create a sign-in entry - it re-registers one only when the entry already registered is this installation's, which still repairs a stale path after the runtime moves. So a global pause survives an upgrade, a reinstall over an existing installation and that repair, and so does a sign-in start you had turned off. A first install is the exception, and has to be: with no `app\` directory there is no decision to preserve, so setup switches automatic recovery on and registers the sign-in start unless it is run with `--no-startup` (the bootstrap's `-NoStartup`, the installer's `-SkipStartup`). Unless it is run with `-Force`, the bootstrap skips the download entirely when the installed version already matches, and re-runs setup to repair its Windows registrations - the sign-in entry, the notification button's handler and, while notifications are on, the notification sender identity and the Start Menu entry - and start the watcher if it is not running. That repair does not re-register the plugin or its marketplace in Codex; only the installer does that. |
 | Ask for anything else with nothing installed | `setup` refuses and prints the command that installs it. Nothing is registered, so there is no half-installation for a later run to mistake for a real one. |
@@ -414,8 +419,9 @@ consequences are designed around:
 - **State must not live in the plugin.** Pending interruptions, settings and logs live in
 `%USERPROFILE%\.codex-auto-resume\` by default. Updating or removing the plugin does not touch
 them.
-- **Autostart must not point into the plugin.** Setup copies `watcher_launcher.py` to
-that same stable directory and registers *that*, so an update needs no re-registration.
+- **Autostart must not point into the plugin.** Setup registers the watcher's host in
+that same stable directory, `app\bin\CodexAutoResume.exe`, so an update needs no re-registration
+(up to v0.6.26 it registered a copy of `watcher_launcher.py` there).
 - **The
 installed application is the engine**, not the plugin cache copy. The launcher resolves the
 installation's `app` directory first - under the home `runtime.json` records,
@@ -445,7 +451,7 @@ They are different operations and neither implies the other.
 | Removes sign-in autostart | no | yes |
 | Deletes settings and pending state | no | only with `--purge` |
 | Deletes logs | no | only with `--purge` |
-| Deletes the program files and the bundled runtime | no | no |
+| Deletes the program files | no | no |
 
 There is no plugin uninstall hook to attach to, so removing the plugin cannot clean up on its
 own.
@@ -454,7 +460,7 @@ Nor does either of them remove the *installation*. `uninstall` stops the watcher
 its Windows registrations - the sign-in entry, the notification sender identity, the
 notification button's handler, the Start Menu entry and the entry in Add or remove programs, each only where it belongs to this
 installation - and `--purge` additionally deletes settings and pending recoveries - but the
-application, the bundled interpreter and the settings window stay in the installation
+application's programs and the settings window stay in the installation
 directory (`%USERPROFILE%\.codex-auto-resume` by default), because they are what a later `setup` would pick up again.
 Of this product's commands, only `Uninstall.cmd` from the release archive removes those.
 Deleting the directory by hand removes the same files, along with the settings and pending
@@ -463,8 +469,8 @@ it. Unlike `Uninstall.cmd`, it leaves this plugin and its marketplace registered
 pointing at a directory that no longer exists; run
 `codex plugin remove codex-auto-resume@codex-auto-resume-windows` first, and
 `codex plugin marketplace remove codex-auto-resume-windows` for the marketplace. If the plugin
-is still installed, close Codex first: Codex starts the plugin's tools on the bundled
-interpreter.
+is still installed, close Codex first: Codex starts the plugin's tools from the installation,
+through its MCP launcher.
 
 The order matters: run `uninstall` first, then `codex plugin remove`. The other way round leaves
 a watcher running with no skill to stop it.
@@ -477,13 +483,15 @@ checks the registered autostart value and stops if it belongs to a different ins
 `status` reports the same conflict.
 
 Since v0.5.2 there is a second, earlier refusal, because the first one arrived too late.
-`setup` will not configure a watcher at all unless the bundled runtime and the application
-are both present in the state directory — it prints the bootstrap command instead. What it
+`setup` will not configure a watcher at all unless the installation's programs are present
+in the state directory (`runtime\python.exe` and `runtime\pythonw.exe`, which every published
+updater lays down, and the application's folder) — it prints the bootstrap command instead. What it
 used to do was register a watcher against whatever interpreter was running it, which is how
 a marketplace install produced a lesser second product in the first place: a different
 Python, no settings window, no panel, and the same state directory as a real install. Every
 registration setup writes — the sign-in entry, the notification handler and the watcher
-itself — now names the interpreter the installer deployed, not the one that ran setup.
+itself — now names the programs the installer deployed, not whatever ran setup: from v0.6.27 the
+watcher's host and the link handler in `app\bin`.
 
 The installer takes a named lock for the same reason, so a double-clicked `Install.cmd`
 and a plugin bootstrap cannot copy over each other's half-written payload. It is not
@@ -522,7 +530,8 @@ which by default follows the interface: the language you read and the language y
 addressed in are not always the same one. A Custom message is sent exactly as you typed it, in
 whatever language that was.
 
-**What is not translated.** The output of the `auto_resume.py` command line; the MCP tools'
+**What is not translated.** The output of the command line (`codex-auto-resume.exe`, and
+`auto_resume.py` before it); the MCP tools'
 text replies - the one-line summary each tool returns and the sentence a refusal carries - which
 are English (the panel says a refusal in your language from the code that travels beside the
 sentence); and the Dashboard's built-in English fallbacks, which appear only for a key a catalog
@@ -531,8 +540,9 @@ does not have.
 **Where the words live.** One JSON catalog per language, in `src/codex_auto_resume/locales/`.
 English is the source, and every other catalog is a layer over it, so a key a translation has not
 reached yet shows in English rather than as a blank or an error; the loader refuses a catalog
-with a duplicated key. `l10n.py` and `interface.py` read their strings from these catalogs
-rather than keeping tables of their own. Each translation is tracked against the English it was
+with a duplicated key. The Rust core embeds copies of these catalogs, which a test holds
+equal to them, and the Dashboard and the setup window read the files themselves; nothing keeps a
+table of its own. Each translation is tracked against the English it was
 made from: `build/l10n.py` records, for every translated key, a digest of the English sentence
 in `build/l10n/<locale>.basis.json`, so a sentence changed in English shows as stale in every
 language, and the tests fail until someone has looked at it again. The basis files live under
