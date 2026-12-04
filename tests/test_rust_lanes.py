@@ -497,6 +497,34 @@ class ReleaseCallTests(unittest.TestCase):
         self.assertTrue(all(row[3] in ("core-independent", "reference-only") and row[2] for row in rest))
         self.assertIn("left out of the release: 0", lanes.inventory_lines(False)[2])
 
+    def test_rust_yml_packs_under_the_manifests_version_and_names_no_release(self):
+        """The package job ran with `--version 0.6.27-alpha` into the beta, whose manifest was 0.6.27-beta: a release's
+        call would have built and audited an "alpha" payload. Each packing script takes .codex-plugin/plugin.json's
+        version when given none, so rust.yml gives none, and no workflow names a release's version as a literal."""
+        package = _jobs()["package"]
+        for command in ("build/rust_release.py --edition standard", "build/rust_release.py --edition advanced",
+                        "build/rust_edition_audit.py", "build/rust_legacy_bootstraps.py"):
+            with self.subTest(command):
+                found = [line for line in package.splitlines() if "python " + command in line]
+                self.assertEqual(len(found), 1, command)
+                self.assertNotIn("--version", found[0])
+        for script, default in (("rust_release.py", "release = args.version or version()"),
+                                ("rust_edition_audit.py", "release = args.version or rust_release.version()"),
+                                ("rust_legacy_bootstraps.py", "version = args.version or rust_release.version()")):
+            with self.subTest(script):
+                source = (ROOT / "build" / script).read_text(encoding="utf-8")
+                self.assertIn('parser.add_argument("--version", default=None', source)
+                self.assertIn(default, source)
+        make_release = (ROOT / "build" / "make_release.py").read_text(encoding="utf-8")
+        self.assertIn('json.loads((ROOT / ".codex-plugin" / "plugin.json")', make_release)
+        self.assertIn("return make_release.version()", (ROOT / "build" / "rust_release.py").read_text(encoding="utf-8"))
+        literal = re.compile(r"--version\s+[\"']?v?\d+\.\d+\.\d+|\b\d+\.\d+\.\d+-(?:alpha|beta)\b")
+        for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+            code = [line for line in workflow.read_text(encoding="utf-8").splitlines()
+                    if not line.lstrip().startswith("#")]
+            with self.subTest(workflow.name):
+                self.assertEqual([line.strip() for line in code if literal.search(line.split(" # ")[0])], [])
+
 
 if __name__ == "__main__":
     unittest.main()

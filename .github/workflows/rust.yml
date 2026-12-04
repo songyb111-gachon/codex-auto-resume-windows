@@ -184,16 +184,18 @@ jobs:
         run: |
           ./build/make_gui.ps1
           ./build/make_gui.ps1 -Edition advanced
+      # No --version: build/rust_release.py, rust_edition_audit.py and rust_legacy_bootstraps.py each take the manifest's
+      # (.codex-plugin/plugin.json), so every pre-release and the final pack under their own version, a release's call too.
       - name: Build both Rust archives and their Setup exes
         run: |
-          python build/rust_release.py --edition standard --version 0.6.27-alpha --setup
+          python build/rust_release.py --edition standard --setup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python build/rust_release.py --edition advanced --version 0.6.27-alpha --setup
+          python build/rust_release.py --edition advanced --setup
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prove the standard archive and Setup exe hold none of the advanced edition
-        run: python build/rust_edition_audit.py --dist build/dist/rust --version 0.6.27-alpha --setups
+        run: python build/rust_edition_audit.py --dist build/dist/rust --setups
       - name: Check every published bootstrap takes the archives
-        run: python build/rust_legacy_bootstraps.py --dist build/dist/rust --version 0.6.27-alpha --ref v0.6.26
+        run: python build/rust_legacy_bootstraps.py --dist build/dist/rust --ref v0.6.26
       - name: The installer's proofs on scratch homes
         shell: bash
         env:
