@@ -1361,29 +1361,32 @@ impl LocalSource {
         let Some(path) = path else {
             return Ok(unknown_reset());
         };
-        let row = self.with_db("history", |connection| {
+        let (row, bounded) = self.with_db("history", |connection| {
             let mut parameters = texts(&chain);
             parameters.push(Param::Text(turn_id));
             // v0.6.27 beta (NU12a): the byte bound is only a hint's - a history without that column is as supported as
             // one with it, and its turns have no bound: `NULL`, as a turn whose column holds none, so the hint is none.
-            let bound = if sql::columns(connection, "thread_turns")?
+            let bounded = sql::columns(connection, "thread_turns")?
                 .iter()
-                .any(|each| each == END_OFFSET)
-            {
+                .any(|each| each == END_OFFSET);
+            let bound = if bounded {
                 END_OFFSET
             } else {
                 "NULL AS rollout_end_byte_offset"
             };
-            Ok(sql::first(
-                connection,
-                &format!(
-                    "SELECT thread_id,turn_id,status,started_at,completed_at,\
-                     rollout_ordinal,error_json,{bound} \
-                     FROM thread_turns WHERE {} AND turn_id=?",
-                    of(&chain, "thread_id")
-                ),
-                &parameters,
-            )?)
+            Ok((
+                sql::first(
+                    connection,
+                    &format!(
+                        "SELECT thread_id,turn_id,status,started_at,completed_at,\
+                         rollout_ordinal,error_json,{bound} \
+                         FROM thread_turns WHERE {} AND turn_id=?",
+                        of(&chain, "thread_id")
+                    ),
+                    &parameters,
+                )?,
+                bounded,
+            ))
         })?;
         let eligible = match &row {
             Some(row) => {
@@ -1429,12 +1432,19 @@ impl LocalSource {
         } else {
             rollout::reset_scan
         };
-        Ok(scan(
-            &held,
-            &row.value("rollout_end_byte_offset"),
-            turn_id,
-            &row.value("completed_at"),
-        )?)
+        // Seat nufix2 (REVIEW-nu11 NU11R-2): NU6's snapshot DECIDES whether an unknown failure is taken up (car-engine
+        // detect.rs `corroborated`), so where the history has no byte-bound column at all it is read up to the end of the
+        // line holding the turn's own task_complete, found in the file (`rollout::turn_end`) - the bytes the column would
+        // name - and NU6 decides from what it would decide from with the column. The usage-limit reset hint keeps design
+        // 2.3's "None without the column" (the policy then reads the usage or polls).
+        let end = if unknown_tag && !bounded {
+            rollout::turn_end(&held, turn_id).map_or(Value::Null, |end| {
+                i64::try_from(end).map_or(Value::Null, Value::from)
+            })
+        } else {
+            row.value("rollout_end_byte_offset")
+        };
+        Ok(scan(&held, &end, turn_id, &row.value("completed_at"))?)
     }
 
     // ------------------------------------------------------------------------------------------------------

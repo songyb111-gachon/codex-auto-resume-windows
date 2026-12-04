@@ -65,6 +65,18 @@ fn put(folder: &Path, name: &str, statements: &[String]) {
 /// the snapshot Codex wrote before the turn's own task_complete (and a later turn's snapshot after the turn's end) -
 /// in a history WITH the byte bound (`bound`) or without that column at all.
 fn unknown_tag_spent(name: &str, bound: bool) -> (PathBuf, LocalSource) {
+    unknown_tag_failure(name, bound, false, 0)
+}
+
+/// The same failed turn, its codex window spent either before its own task_complete (`late` false) or only in a
+/// snapshot written AFTER that end, a later turn's (`late` true), which must never speak for it (seat nufix2).
+/// `later` bytes of other turns' lines (no snapshot, no task_complete) follow the turn's end.
+fn unknown_tag_failure(
+    name: &str,
+    bound: bool,
+    late: bool,
+    later: usize,
+) -> (PathBuf, LocalSource) {
     let folder =
         std::env::temp_dir().join(format!("car-codex-nu11r-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
@@ -73,14 +85,25 @@ fn unknown_tag_spent(name: &str, bound: bool) -> (PathBuf, LocalSource) {
     let mut text = format!(
         "{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"{A}\",\"originator\":\"Codex Desktop\",\"source\":\"vscode\",\"thread_source\":\"user\"}}}}\n"
     );
-    text.push_str(&format!(
+    let spent = format!(
         "{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"token_count\",\"rate_limits\":{{\"limit_id\":\"codex\",\"primary\":{{\"used_percent\":100.0,\"resets_at\":{}}}}}}}}}\n",
         DONE + 3600
-    ));
+    );
+    if !late {
+        text.push_str(&spent);
+    }
     text.push_str(&format!(
         "{{\"type\":\"event_msg\",\"payload\":{{\"type\":\"task_complete\",\"turn_id\":\"{T}\",\"error\":{{\"codex_error_info\":\"weekly_limit_reached\"}}}}}}\n"
     ));
     let end = text.len();
+    if late {
+        text.push_str(&spent);
+    }
+    let filler = "{\"type\":\"response_item\",\"payload\":{\"type\":\"other\"}}
+";
+    while text.len() < end + later {
+        text.push_str(filler);
+    }
     std::fs::write(&path, text).expect("a rollout");
     put(
         &folder,
@@ -156,4 +179,54 @@ fn nu11r_2_the_hint_column_s_absence_changes_no_decision_input_of_nu6() {
         "NU11R-2: without rollout_end_byte_offset NU6's corroboration input is lost ({without:?}), so an unknown-tag \
          usage limit is no longer taken up - design 2.3 says only the hint degrades"
     );
+}
+
+/// Seat nufix2 (NU11R-2's fix): without the column the snapshot is read up to the end of the turn's own task_complete
+/// and never past it - a spent window written only after that end (a later turn's) does not corroborate the failure,
+/// with the column or without it.
+#[test]
+fn nufix2_a_snapshot_after_the_turn_s_own_end_never_speaks_for_it_with_or_without_the_column() {
+    for bound in [true, false] {
+        let (folder, source) = unknown_tag_failure(&format!("nu6-late-{bound}"), bound, true, 0);
+        let hint = source.failure_snapshot(A, T).expect("a hint");
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(
+            !failures::snapshot_spent(&hint) && !failures::snapshot_high(&hint),
+            "a later turn's snapshot spoke for the failure (column {bound}): {hint:?}"
+        );
+    }
+}
+
+/// Seat nufix2 (NU11R-2's fix): the usage-limit reset hint keeps design 2.3's degradation - without the column it is
+/// the unknown hint, whatever the file holds.
+#[test]
+fn nufix2_the_reset_hint_without_the_column_is_still_none() {
+    let (folder, source) = unknown_tag_failure("reset-without", false, false, 0);
+    let hint = source.reset_hint(A, T).expect("a hint");
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(hint, car_codex::payload::unknown_reset());
+}
+
+/// Seat nufix2 (NU11R-2's fix): where more than the scan's 8 MiB of later lines follow the failed turn, the bytes read
+/// without the column are still the turn's own (found by its task_complete), not the file's last 8 MiB: the same
+/// decision input as with the column.
+#[test]
+fn nufix2_a_turn_followed_by_more_than_the_scan_window_decides_the_same_without_the_column() {
+    let later = car_codex::values::MAX_SCAN_BYTES + 1024 * 1024;
+    let mut answers = Vec::new();
+    for bound in [true, false] {
+        let (folder, source) =
+            unknown_tag_failure(&format!("nu6-far-{bound}"), bound, false, later);
+        let hint = source.failure_snapshot(A, T).expect("a hint");
+        let _ = std::fs::remove_dir_all(&folder);
+        answers.push((
+            failures::snapshot_spent(&hint),
+            failures::snapshot_high(&hint),
+        ));
+    }
+    assert!(
+        answers[0].0,
+        "with the column the far turn's window is spent"
+    );
+    assert_eq!(answers[1], answers[0]);
 }
