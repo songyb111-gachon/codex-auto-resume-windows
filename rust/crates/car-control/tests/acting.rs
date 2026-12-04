@@ -44,7 +44,20 @@ fn no_source_here_can_act_on_the_power() {
 fn the_stand_ins_refuse() {
     let host = SystemHost::new(".");
     let nowhere = Path::new("Z:\\car-v0627-bridge6-never");
-    assert!(host.compat_refresh(nowhere).is_err());
+    // Seat compatfix: `compatio.run_refresh` is wired in (tests/test_rust_compat_refresh.py runs it on the built core). A
+    // project root with no bootstrap is `incomplete`, as the reference answers it, and nothing is started; where the
+    // network guard is set (a Rust lane) nothing is started either, and it is a refresh that asked nothing.
+    let rootless = SystemHost::new("Z:\\car-v0627-compatfix-never");
+    let refreshed = rootless
+        .compat_refresh(nowhere)
+        .expect("an answer, not an exception");
+    let guarded = std::env::var_os("CAR_NO_REAL_NETWORK").is_some_and(|value| !value.is_empty());
+    let expected = if guarded { "unavailable" } else { "incomplete" };
+    let answer = match &refreshed {
+        Value::Object(map) => map.get("answer").cloned(),
+        _ => None,
+    };
+    assert_eq!(answer, Some(Value::from(expected)), "{refreshed:?}");
     // Seat coreport: `compatio.import_document` and `live_view` are wired in (tests/rustdiff/diffs_coreport.py holds
     // them against v0.6.26). An import of a file that is not there is refused in its answer and writes nothing; the
     // live view is not asked here, as it discovers and starts the engine.

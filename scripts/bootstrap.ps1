@@ -143,8 +143,8 @@
       about this machine is in the request; in particular the local Codex version is not,
       which is why the whole document is fetched and matched locally. The body lands in a
       temporary file this script deletes, and it is never parsed or run here: it is handed
-      to the installation's own Python validator (`controlcli compat-import`), which is the
-      only thing that writes it anywhere, and refuses anything malformed, older than what
+      to the installation's own validator (the core's `compat-import`, or on a Python
+      installation `controlcli compat-import`), which is the only thing that writes it anywhere, and refuses anything malformed, older than what
       is already in force, or meant for a newer product. The data can only ever restrict
       what the watcher does. A refresh that fails leaves everything as it was, and it never
       changes what the update check answers.
@@ -1855,7 +1855,9 @@ function Get-ReleasesListTimeout {
 function Update-CompatibilityData {
     <#
         Fetch the Codex compatibility data from its one address and hand it to the
-        installation's Python validator - the only thing that writes it anywhere.
+        installation's own validator - the only thing that writes it anywhere: the Rust core's
+        `bridge compat-import` (app\bin\codex-auto-resume.exe) where the installation has the
+        core, else its Python's `controlcli compat-import`, as every version before v0.6.27 had.
 
         Returns the answer for the `compatibility:` line - 'refreshed <sequence>',
         'refused <reason>' or 'unavailable' - and never throws: a refresh that could not
@@ -1863,11 +1865,18 @@ function Update-CompatibilityData {
         Nothing is downloaded where there is no installation to validate it with, or with
         -TimeoutSec 0 (no time left), and the host is named on the output before it is asked.
     #>
-    param([string]$Home_, [string]$Python, [string]$Source, [int]$TimeoutSec = 60)
+    param([string]$Home_, [string]$Python, [string]$Source, [int]$TimeoutSec = 60, [string]$Core)
     if (-not $Python) { $Python = Join-Path $Home_ 'runtime\python.exe' }
     if (-not $Source) { $Source = Join-Path $Home_ 'app\src' }
-    if (-not (Test-Path -LiteralPath $Python) -or
-        -not (Test-Path -LiteralPath (Join-Path $Source 'codex_auto_resume\controlcli.py'))) {
+    if (-not $Core) { $Core = Join-Path $Home_ 'app\bin\codex-auto-resume.exe' }
+    # v0.6.27 (seat compatfix): a Rust installation (build/rust_release.py's layout) has no controlcli.py, and its
+    # runtime\python.exe is car-legacy's stand-in, which takes only the published command lines. Its validator is the
+    # core's own compat-import - the same command, arguments and answer - which the settings window reaches the same
+    # way (gui/CoreExe.cs). An installation with the core is asked through it (the mark Stop-WatcherBeforeOlder knows a
+    # Rust installation by), and one without it (v0.6.26 and older, before the migration) through its Python as before.
+    $rust = Test-Path -LiteralPath $Core -PathType Leaf
+    if (-not $rust -and (-not (Test-Path -LiteralPath $Python) -or
+        -not (Test-Path -LiteralPath (Join-Path $Source 'codex_auto_resume\controlcli.py')))) {
         Step 'There is no installation here to check the Codex compatibility data with, so it was not asked for.'
         return 'unavailable'
     }
@@ -1894,13 +1903,19 @@ function Update-CompatibilityData {
         } catch { return 'unavailable' }
         if (-not (Test-Path -LiteralPath $file)) { return 'unavailable' }
         if ((Get-Item -LiteralPath $file).Length -gt $CompatibilityMaxBytes) { return 'refused too_large' }
-        # The bridge's own entry, as the settings window starts it; the path travels as its
-        # own argument, which survives a non-ASCII profile directory.
-        $code = 'import sys;sys.path.insert(0,sys.argv[1]);from codex_auto_resume.controlcli import main;sys.exit(main(sys.argv[2:]))'
         $ErrorActionPreference = 'Continue'
-        # -X disable-remote-debug, before anything else, wherever this script runs the bundled interpreter: remote
-        # debugging off (PEP 768, Python 3.14; src/codex_auto_resume/startup.py, NO_REMOTE_DEBUG).
-        $printed = @(& $Python -X disable-remote-debug -c $code $Source --home $Home_ compat-import --file $file --origin main)
+        if ($rust) {
+            # The core's bridge, one command per process, as the settings window starts it: `bridge`, then
+            # controlcli's own command line, and its one JSON line back.
+            $printed = @(& $Core bridge --home $Home_ compat-import --file $file --origin main)
+        } else {
+            # The bridge's own entry, as the settings window starts it; the path travels as its
+            # own argument, which survives a non-ASCII profile directory.
+            $code = 'import sys;sys.path.insert(0,sys.argv[1]);from codex_auto_resume.controlcli import main;sys.exit(main(sys.argv[2:]))'
+            # -X disable-remote-debug, before anything else, wherever this script runs the bundled interpreter: remote
+            # debugging off (PEP 768, Python 3.14; src/codex_auto_resume/startup.py, NO_REMOTE_DEBUG).
+            $printed = @(& $Python -X disable-remote-debug -c $code $Source --home $Home_ compat-import --file $file --origin main)
+        }
         $line = @($printed | Where-Object { $_ -and ([string]$_).Trim() }) | Select-Object -Last 1
         if (-not $line) { return 'unavailable' }
         $reply = ([string]$line) | ConvertFrom-Json

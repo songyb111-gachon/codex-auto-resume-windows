@@ -16731,3 +16731,78 @@ A C# program (the window, the host) is not read: it imports mscoree.dll alone. T
 About +49 KiB per small program, +63 KiB car_core.dll, +82 KiB the core (raw: +97 KiB, +124 KiB, +146 KiB). The standard
 binaries with car-legacy and the link program 9.281 -> 9.609 MiB: tests/data/rust_release_budget.json `standard_binaries_mib`
 9.3 -> 9.7 by the file's rule (the next 0.1 above the measure); the advanced extra 6.258 -> 6.311, inside 6.4 (kept).
+
+## Seat compatfix: the Codex compatibility data is refreshed on a Rust installation again (branch `car-v0627-compatfix`, from `car-v0627-beta1` `a8d06fd60`, then beta1 `4f9e7a4f9` merged, 2026-12-05)
+
+v0.6.26 refreshes the compatibility data at two moments (scripts/bootstrap.ps1, "Refreshing the Codex compatibility data"):
+an update check that reached github.com, and the Diagnostics page's refresh button. On the first beta's candidate a Rust
+installation took neither - a regression against the reference (port rule), and the standard core has no network code of its
+own, so the bootstrap's fetch is the standard edition's only way to new data.
+
+### The routes, before and after (a Rust installation, build/rust_release.py's layout)
+
+| route | before (a8d06fd60) | after |
+|---|---|---|
+| update check: the window's Check for updates and the advanced edition's weekly idle check (car-adv `engine/updatecheck.rs`) run `bootstrap.ps1 -CheckOnly`; `Update-CompatibilityData` (bootstrap.ps1, the `compatibility:` line) | `unavailable`, never asked: it required `app\src\codex_auto_resume\controlcli.py`, which no Rust archive carries (and `runtime\python.exe` is car-legacy's stand-in, which refuses the compat-import line) | an installation with the core (`app\bin\codex-auto-resume.exe`, the mark Stop-WatcherBeforeOlder knows a Rust installation by) runs `<core> bridge --home <home> compat-import --file <file> --origin main` - controlcli's own command line, the same answer; one without it takes its Python's controlcli as before. Host named first, time budget, never throwing: unchanged |
+| Diagnostics refresh: gui/DashboardCompat.cs `compat-refresh` -> car-control `compat.rs` `compat_refresh` -> `Host::compat_refresh` | the trait's default on `SystemHost`: NotImplementedError, the window's "failed"; the bootstrap was never started | `SystemHost::compat_refresh` is car-codex's `run_refresh` over the project root's `scripts\bootstrap.ps1 -Compatibility` (System32 PowerShell, no window, CODEX_AUTO_RESUME_PLUGIN_HOME the home), as `compatio.run_refresh`. Where car-platform's network guard (CAR_NO_REAL_NETWORK) is set nothing is started: recorded `network\tpowershell.exe -Compatibility`, answered `unavailable` (a Rust-lane stub's project root holds the real bootstrap, and a test's `run_refresh` patch is Python's) |
+| the advanced edition's own data, `Update-AdvancedCompatibilityData` | worked where reached (Get-Edition reads the archive's stub `__init__.py`; the file moved to `config\compat-advanced.download.json` for car-adv `compatdata.rs`) - not reached from the Diagnostics button | reached by both routes |
+| MCP panel | a read-only view, no refresh (v0.6.26 the same) | unchanged |
+| the bridge's `compat-import` (host.rs `compat_import`) | worked (seat coreport) | unchanged |
+
+car-legacy accepting the old `-c ... compat-import` line instead was compared and not taken: every published bootstrap (v0.6.26's
+included) asks for `controlcli.py` before it starts `python.exe`, and no Rust archive carries one (D9's stubs are only what
+Test-Archive requires), so it would make no route work; it would also keep the refresh hanging on a stand-in. The bootstrap is
+what a Rust installation runs (its own `app\scripts\bootstrap.ps1`), and older updaters still read only the functions they
+already had.
+
+The old host table (seat S5.1b's section "The acting bridge commands", the row `compat_live_view`, `compat_import`,
+`compat_refresh` | **refuse**, which the coordinator's brief called S5.1a's) is history: coreport
+wired the first two, and this seat the third. `checkup`, `checkup_for_bundle` and `rescan_judge` are car-watcher's (checkhost).
+
+### Tests
+
+* tests/test_rust_compat_refresh.py (new, 9): both routes on the BUILT cores of both editions, in scratch homes staged by
+  `rust_release.stage_edition` (window and host stood in by car-legacy's programs), the download stood in (Get-Remote replaced,
+  addresses on 127.0.0.1:1), every CAR_NO_REAL_* guard set. Red on a8d06fd60's binaries and bootstrap: 6 FAIL (update check
+  standard and advanced, refusal, Diagnostics refreshed and refused, the guard); green after. A Python installation (no core)
+  still refreshes and refuses through controlcli (green before and after, as it must be).
+* car-control tests/compat_refresh.rs (new): `SystemHost::compat_refresh` runs the project root's bootstrap with the home, reads
+  `refreshed 9`; under the guard starts nothing and records the line. tests/acting.rs `the_stand_ins_refuse`: compat_refresh is
+  no longer a stand-in - a rootless host answers `incomplete` (or `unavailable` under the guard).
+* Mutations, each failing: bootstrap `$rust = $false` (5 FAIL), `$rust = $true` (both Python-route tests), `--origin file` (the
+  cache's origin), the core looked for elsewhere (5 FAIL); host.rs without the guard (compat_refresh.rs), another project root
+  (compat_refresh.rs).
+
+### Size
+
+run_refresh is linked into codex-auto-resume.exe and car_core.dll now: +0.021 MiB to the standard binaries (a8d06fd60 9.286 ->
+9.307 in a plain release build). On the merged tree (crtfix's static C runtime, budget 9.7): see the check below.
+
+### The checks (on the merged tree ffa635ad3: car-v0627-beta1 4f9e7a4f9 taken in; every cargo test with every CAR_NO_REAL_* guard set, REGISTRY a scratch folder, Codex where nothing is)
+
+```
+release builds (tools/rustflags.sh release), both workspaces          rc=0
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, exactly the known guard refusals (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
+                   registry_override 1, toast_guard 1, car-watcher api 1); car-control acting and compat_refresh pass
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0
+check_groundwork.py                       OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (scratch on D:)     rc=0; same bytes built twice; profile-path scan: none
+rust_release.py both editions (window and host stood in by car-legacy's pythonw), --check-budget
+                                          standard binaries with car-legacy 9.633 MiB (budget 9.7); advanced over standard
+                                          6.314 (6.4); standard app 1.509 (1.6); advanced app 1.193 more (1.3): inside
+rust_legacy_bootstraps.py --ref v0.6.26   rc=0: both editions taken by all 66, every runtime\python.exe line reaches the core
+standard lane: test_rust_release test_release_rust_payload test_rust_compat_refresh test_tag_amendments   102 OK
+advanced lane: test_rust_compat_refresh, test_compat_bootstrap(_advanced), test_compat_surfaces, test_compat_io,
+               test_update_check, test_edition_bootstrap, test_wire_goldens, test_control                 286 OK
+advanced compat discover (advanced/tests test_*compat*)                                                    18 OK
+```
+
+Before the merge (a8d06fd60 + this seat): the standard lane's bridge, bootstrap, compat, update, rust_install and legacy modules
+(51, 1411 tests) had 2 FAIL - test_tag_amendments on tests/test_workflow_privilege.py's digest (the base's, mended by relrust in
+beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 9.7 holds it above).
+
+### Left
+
+* The docs that name only `controlcli compat-import` (SECURITY, PRIVACY.ko, STANDARDS.ko G5): the main session's, on the beta
+  branch, where another seat rewrote them.
