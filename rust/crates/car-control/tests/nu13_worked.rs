@@ -621,16 +621,43 @@ fn a_home_with_the_advanced_editions_files_counts_what_the_own_report_can_tell_t
     let view = view_of(THIS);
     assert_eq!(counts(&home.control().worked_here(&view)), (3, 0, 0));
     // The advanced edition keeps a spend ledger the Dashboard's report does not read: a claim it cannot tell the route of
-    // is left out of the report and so out of the grade, whichever route carried it.
+    // is left out of the report's counts, whichever route carried it - and the grade, which cannot say what this version
+    // came to, says it cannot (seat nufix2, REVIEW-nu11 NU11R-1): unavailable, never "none yet".
     let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
     std::fs::create_dir_all(&advanced).unwrap();
     std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
     let worked = home.control().worked_here(&view);
-    assert_eq!(worked.state, NONE_YET);
+    assert_eq!(worked.state, UNAVAILABLE);
     assert_eq!(counts(&worked), (0, 0, 0));
     assert_eq!(
         own_report_counts(home.control(), &view, THIS),
         Some((0, 0, 0))
+    );
+}
+
+/// Seat nufix2 (NU11R-1): a claim beyond the reach on ANOTHER version leaves this version's grade as it is - "none yet"
+/// where nothing of any route is placed on it - while the other version, which it is placed on, is unavailable.
+#[test]
+fn an_advanced_home_s_unroutable_claims_on_another_version_leave_this_one_s_grade_alone() {
+    let mut home = Home::new(
+        "nufix2-advanced-other",
+        &[
+            (NOW - 20_000.0, OTHER),
+            (NOW - 15_000.0, OTHER),
+            (NOW - 1000.0, THIS),
+        ],
+    );
+    for index in 0..2 {
+        let at = NOW - 19_000.0 + f64::from(index) * 100.0;
+        home.record(at, "recovered", true, &[("last_claim_at", format!("{at}"))]);
+    }
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    assert_eq!(home.control().worked_here(&view_of(THIS)).state, NONE_YET);
+    assert_eq!(
+        home.control().worked_here(&view_of(OTHER)).state,
+        UNAVAILABLE
     );
 }
 

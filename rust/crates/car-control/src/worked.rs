@@ -184,12 +184,25 @@ impl Control {
         } else {
             Some(f64::INFINITY)
         };
-        let (rows, _routed, _unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
+        // Seat nufix2 (REVIEW-nu11 NU11R-1): what it cannot tell the route of is not "none". The records no advanced
+        // route carried are placed before the reach is applied too: where one of them is on this version but beyond the
+        // reach, the grade cannot say what this version came to - unavailable ("-"), never "none yet" nor a count short
+        // of the truth (design 3.3). The advanced edition's spend ledger would tell more, but core has no plug to it.
+        let (standard, _, _) = evidence::by_route(rows.clone(), &evidence::Paid::new(), None);
+        let (rows, _routed, unknown) = evidence::by_route(rows, &evidence::Paid::new(), reach);
         let clock = self.host.local_clock();
         let lines =
             reading::log_lines_with(&self.paths, &*clock, &|path| self.host.read_file(path));
         let timeline = evidence::engine_timeline(&lines);
         let (placed, _elsewhere, _unplaced) = evidence::place(&rows, &timeline, version, version);
+        if unknown > 0
+            && evidence::place(&standard, &timeline, version, version)
+                .0
+                .len()
+                > placed.len()
+        {
+            return Worked::unavailable();
+        }
         if placed.is_empty() {
             return Worked::of(NONE_YET);
         }
