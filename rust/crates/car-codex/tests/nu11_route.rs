@@ -144,6 +144,11 @@ fn schema(args: &[String], script: &Map) -> i32 {
         "" | "none" => return 2,
         "plain_only" if experimental => return 2,
         "plain_only" => "pass".to_owned(),
+        // NU11R-3 (seat nu11r): an engine whose schema command never ends within the cap, in either form.
+        "slow" => {
+            std::thread::sleep(std::time::Duration::from_secs(75));
+            "pass".to_owned()
+        }
         _ => kind,
     };
     let Some(out) = args
@@ -324,6 +329,17 @@ impl World {
         );
         backend.second_route = second;
         backend
+    }
+
+    /// A Backend exactly as `Backend::new` makes it: nothing of it set after (seat nufix2, NU11R-6).
+    fn fresh(&self) -> Backend {
+        Backend::new(
+            Arc::new(Stand),
+            &self.home.to_string_lossy(),
+            &self.bin.join("codex.exe").to_string_lossy(),
+            false,
+            "0.6.27-beta.3",
+        )
     }
 
     fn log(&self) -> Vec<String> {
@@ -542,6 +558,21 @@ fn t2_routes(c: &mut Checks) {
         !car_codex::transport::SECOND_ROUTE
             && !world.backend(false).second_route
             && !car_codex::transport::second_route(),
+    );
+    // Seat nufix2 (REVIEW-nu11 NU11R-6): the default itself, on a Backend no helper touched - the route off and MQR's
+    // force off - and what it answers on a flags-gone engine whose schema offers the add: v0.6.26's refusal, no child.
+    car_codex::transport::forget_schemas();
+    let world = World::new("nufix2-default", &plan("gone", "pass", "accept"));
+    let mut fresh = world.fresh();
+    let (second, forced) = (fresh.second_route, fresh.force_app_server);
+    c.check(
+        "NU11R-6 Backend::new starts with the second route off and force_app_server off",
+        !second && !forced,
+    );
+    c.check(
+        "NU11R-6 a default Backend on a flags-gone engine with the add in its schema: unsupported_codex_version, no schema child",
+        compatible(&mut fresh) == Err("unsupported_codex_version".into())
+            && world.runs("generate-json-schema") == 0,
     );
     let world = World::new("t2-hang", &plan("hang", "pass", "accept"));
     let mut backend = world.backend(true);
@@ -963,6 +994,27 @@ fn t10_structure(c: &mut Checks) {
     );
 }
 
+/// NU11R-3 (seat nu11r, plans/v0627-rust/REVIEW-nu11.md): design 1.2 caps the schema request at 60 s and asks the form
+/// without `--experimental` again only "if that form is refused"; 1.11: "A tick blocked by the schema child: at most
+/// 60 s". `schema::ask_schema` gives each form its own CHILD_SECONDS and takes a timed-out first form as a refusal, so
+/// an engine whose schema command hangs holds the check (and the tick that asked) for two caps. Fails on 6e0f51082
+/// (about 120 s); holds in about 60 s once the cap covers the whole request.
+fn nu11r_3_schema_cap(c: &mut Checks) {
+    car_codex::transport::forget_schemas();
+    let world = World::new("nu11r-3-slow", &plan("gone", "slow", "accept"));
+    let backend = world.backend(true);
+    let began = Instant::now();
+    let asked = car_codex::schema::ask_schema(&backend);
+    let took = began.elapsed().as_secs_f64();
+    c.check(
+        &format!(
+            "NU11R-3 a schema request that never ends is UNAVAILABLE within one 60 s cap (took {took:.0} s, {} forms)",
+            world.runs("generate-json-schema")
+        ),
+        asked.verdict == "UNAVAILABLE" && took <= car_codex::schema::CHILD_SECONDS + 10.0,
+    );
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args
@@ -979,6 +1031,7 @@ fn main() {
     t6_t9_helper(&mut c);
     t8_report(&mut c);
     t10_structure(&mut c);
+    nu11r_3_schema_cap(&mut c);
     if c.failed.is_empty() {
         println!("nu11_route: every check holds");
     } else {

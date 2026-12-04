@@ -621,15 +621,99 @@ fn a_home_with_the_advanced_editions_files_counts_what_the_own_report_can_tell_t
     let view = view_of(THIS);
     assert_eq!(counts(&home.control().worked_here(&view)), (3, 0, 0));
     // The advanced edition keeps a spend ledger the Dashboard's report does not read: a claim it cannot tell the route of
-    // is left out of the report and so out of the grade, whichever route carried it.
+    // is left out of the report's counts, whichever route carried it - and the grade, which cannot say what this version
+    // came to, says it cannot (seat nufix2, REVIEW-nu11 NU11R-1): unavailable, never "none yet".
     let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
     std::fs::create_dir_all(&advanced).unwrap();
     std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
     let worked = home.control().worked_here(&view);
-    assert_eq!(worked.state, NONE_YET);
+    assert_eq!(worked.state, UNAVAILABLE);
     assert_eq!(counts(&worked), (0, 0, 0));
     assert_eq!(
         own_report_counts(home.control(), &view, THIS),
         Some((0, 0, 0))
+    );
+}
+
+/// Seat nufix2 (NU11R-1): a claim beyond the reach on ANOTHER version leaves this version's grade as it is - "none yet"
+/// where nothing of any route is placed on it - while the other version, which it is placed on, is unavailable.
+#[test]
+fn an_advanced_home_s_unroutable_claims_on_another_version_leave_this_one_s_grade_alone() {
+    let mut home = Home::new(
+        "nufix2-advanced-other",
+        &[
+            (NOW - 20_000.0, OTHER),
+            (NOW - 15_000.0, OTHER),
+            (NOW - 1000.0, THIS),
+        ],
+    );
+    for index in 0..2 {
+        let at = NOW - 19_000.0 + f64::from(index) * 100.0;
+        home.record(at, "recovered", true, &[("last_claim_at", format!("{at}"))]);
+    }
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    assert_eq!(home.control().worked_here(&view_of(THIS)).state, NONE_YET);
+    assert_eq!(
+        home.control().worked_here(&view_of(OTHER)).state,
+        UNAVAILABLE
+    );
+}
+
+/// NU11R-1 (seat nu11r, plans/v0627-rust/REVIEW-nu11.md): on a home with the advanced edition's files every claimed
+/// record is "beyond reach" for the Dashboard's report (`by_route(rows, {}, Some(inf))`), which the own report says
+/// (`left_out.beyond_reach`) - but the grade drops that count and says "none yet": a computer whose product recovered
+/// three times with this Codex is told it recovered none. Design 3.2: "none yet" is for no records; a grade that cannot
+/// tell the route of its records says it cannot (unavailable, "-"), never "none yet". Fails on 6e0f51082.
+#[test]
+fn nu11r_1_an_advanced_home_whose_claims_cannot_be_routed_never_reads_none_yet() {
+    let mut home = Home::new("nu11r-1", &[(NOW - 1000.0, THIS)]);
+    for index in 0..3 {
+        let at = NOW + f64::from(index) * 100.0;
+        home.record(at, "recovered", true, &[("last_claim_at", format!("{at}"))]);
+    }
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    let view = view_of(THIS);
+    // The own report itself says three records were left out as beyond its reach - it does not say "none".
+    let told =
+        reading::read_all(home.control(), Some(Some(view.clone()))).expect("the own report reads");
+    let beyond = match &told {
+        Value::Object(map) => match map.get("left_out") {
+            Some(Value::Object(left)) => left.get("beyond_reach").cloned(),
+            _ => None,
+        },
+        _ => None,
+    };
+    assert_eq!(beyond, Some(Value::from(3)));
+    let worked = home.control().worked_here(&view);
+    assert_ne!(
+        worked.state, NONE_YET,
+        "NU11R-1: three recoveries whose route the grade cannot tell are shown as \"none yet\""
+    );
+}
+
+/// Seat nufix2 (REVIEW-nu11 NU11R-4): a record whose `recovery_client_id` holds a client id core does not derive - the
+/// second route's fresh one, which the watch keeps as it keeps any queued item's - is still the standard route's: the
+/// own report's `another_route` (and so the grade) counts it as before.
+#[test]
+fn a_record_carrying_a_fresh_client_id_is_still_counted_on_the_standard_route() {
+    let mut home = Home::new("nufix2-fresh-client", &[(NOW - 1000.0, THIS)]);
+    home.record(
+        NOW,
+        "recovered",
+        true,
+        &[(
+            "recovery_client_id",
+            "0f1e2d3c-4b5a-4968-8776-655443322110".to_owned(),
+        )],
+    );
+    let view = view_of(THIS);
+    assert_eq!(counts(&home.control().worked_here(&view)), (1, 0, 0));
+    assert_eq!(
+        own_report_counts(home.control(), &view, THIS),
+        Some((1, 0, 0))
     );
 }

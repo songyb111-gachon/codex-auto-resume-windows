@@ -17888,3 +17888,58 @@ view is usable), the bridge-envelope and panel-render inputs (the catalog), and 
   check_rebuild), the empty `D:\car-v0627-nusurf-rebuild2` and `%TEMP%\car-v0627-nusurf-csc`. Safe to delete; nothing else of the seat's is outside the worktree
   except `%TEMP%\car-v0627-nusurf-*` logs and scripts.
 * The 21 non-English texts of the nine values are this seat's own wording, like every catalog text before; no document (`*.md`) was touched.
+
+## Seat nufix2: REVIEW-nu11's findings fixed (branch `car-v0627-nufix2`, from `car-v0627-nu11r` `98432bf4a`, 2026-12-05)
+
+Read: plans/v0627-rust/REVIEW-nu11.md, NU11-13-DESIGN 1.2, 1.3, 1.10, 1.11, 2.3, 3.1-3.4, DECISIONS "NU11-NU13". One commit per
+finding; each reproducing test of seat nu11r is green now and was red again under the named mutation (reverse-applied, then
+restored). No STANDARDS change, the second route still compiled OFF, no new store, nothing under tests/rustdiff touched.
+
+* **NU11R-1** (4df505755, car-control `worked.rs`): on an advanced home the grade no longer says `none_yet` for claims it cannot
+  route. The records no advanced route carried are placed before the reach is applied as well; where one of them lands on the
+  view's version but is beyond the reach, the grade is `unavailable` ("-"). Beyond-reach claims on another version leave this
+  version's grade as it was. Choice: "unavailable", not "take the advanced ledger's reach" - 3.1 counts as the Dashboard's own
+  report counts (it reads no spend ledger and leaves those claims out), Q9 counts the standard route only, 3.3 never claims what
+  it cannot know, and 3.4 gives NU13 no plug into the advanced edition (core cannot read car-adv's ledger). Tests: nu11r_1, nu13's
+  `a_home_with_the_advanced_editions_files_...` (now asserts UNAVAILABLE), new `an_advanced_home_s_unroutable_claims_on_another_
+  version_leave_this_one_s_grade_alone`. Mutation: the fix reverse-applied - nu11r_1 fails.
+* **NU11R-3** (5eda1a3e0, car-codex `schema.rs`): one CHILD_SECONDS deadline for the whole schema request; the plain form is asked
+  only where the `--experimental` one ENDED with a non-zero exit (`Ran::Refused`); killed at the deadline, not started or not
+  watchable is `Ran::Lost` = UNAVAILABLE. nu11_route "NU11R-3": 60 s, 1 form. Mutation: schema.rs of 6e0f51082 - 121 s, 2 forms, FAIL.
+* **NU11R-6** (5afb7c64c, car-codex `tests/nu11_route.rs`): `World::fresh` = `Backend::new` alone; two checks: `second_route` and
+  `force_app_server` false, and on a flags-gone engine whose schema offers the add `unsupported_codex_version` with no schema
+  child. Mutation: `second_route: true` in `Backend::new` - both FAIL (nothing else in nu11_route noticed it, as nu11r said).
+* **NU11R-2** (ad053f7fd, car-codex `source.rs` `hint`, `rollout.rs` `turn_end`): where `thread_turns` has no
+  byte-bound column at all, NU6's `failure_snapshot` reads up to the byte after the line holding the turn's own task_complete,
+  found in the rollout's last RESCAN_BYTES - the bytes the column names - so `corroborated` decides from the same input with and
+  without the column; never past that line. A row whose column holds NULL is unchanged (unknown), and the usage-limit
+  `reset_hint` keeps 2.3's None. Tests (car-codex `tests/nu11r_review.rs`): nu11r_2; a later turn's spent window never speaks
+  (with or without the column); a turn followed by more than MAX_SCAN_BYTES decides the same without the column; the reset hint
+  stays None. Mutations: the source.rs change reverse-applied - nu11r_2 fails; `turn_end` answering the file's end - the
+  far-turn test fails (the later-window test cannot fail that way: the scan stops at the turn's own task_complete). nu12a's
+  `only_the_hint_reads_the_column` still holds (rollout.rs names no column).
+* **NU11R-4** (8ace0e44a, tests only): the watch is left as it is - the stored copy IS read: `correlate` (watch.rs:664,
+  `ambiguous_receipt` where the delivered item's id differs), `delivery.rs` resend proof (:55-80), `resend_candidate`, and GF2's
+  `release_clears_client_id` exists because of it; not storing would change v0.6.26 for every item Codex tags. Pinned instead
+  (car-engine `tests/nufix2_route_client_id.rs`, car-control nu13_worked `a_record_carrying_a_fresh_client_id_...`): a
+  non-derived id is never `proof_of`, only refuses `resend_candidate`, and stays on the standard route in the own report and the
+  grade. Mutation: `proof_of` taking any client id - FAIL. Design 1.3's sentence needs nu11r's amendment (main session).
+  **For nu11e**: on the route a released row (T6 delete -> released) keeps the fresh id; the next add carries a new uuid4, so
+  `correlate` ends that retry `ambiguous_receipt` (fail-closed, a recovery lost) - the GF2 shape. Before the route is switched
+  on: clear a non-derived `recovery_client_id` on such a release, or let the watch skip a route item's id.
+* **NU11R-5** (no commit): no harness here can express T5-T7 at the engine on the route. rustdiff's engine harness (car-harness
+  `engine.rs`) answers the backend from the Python reference (`AskBackend`), which has no second route; car-harness `appserver.rs`
+  drives car-codex's Backend without an engine. Missing: an engine built over car-codex's real Backend in a Rust test (car-engine
+  `transport::Transport`, as car-watcher `join/maker.rs` builds it, with its engine-state, compat and settings world) and a Rust
+  Codex-home simulator playing Codex's part (a failed turn and its rollout; an accepted add turned into a queued row, then into a
+  history turn and item carrying the marker) - codexsim's twin. car-fake-codex already answers the schema and the add.
+* **MGAVE** (602a6509f, car-adv `measure_history.rs`): `MGAVE_COLUMNS` loses `rollout_end_byte_offset` (`MGAVE_END` names it);
+  where table_info lacks it the query selects `NULL AS rollout_end_byte_offset`, so every row counts under `offsets_missing` and is
+  read to its file's end. Test: car-adv `tests/nufix2_mgave.rs` (same verdict and counts with and without the column; a missing
+  `status` still BLOCKED). Mutation: the change reverse-applied - the first test fails.
+
+rustdiff cases that may change (nud's): `diffs_codex_homes` `test_schema_variants` home `schema-no-turn-rollout_end_byte_offset`
+(entry `NU12a-hint-column-optional`) only where a probe asks `failure_snapshot` of an unknown-tag failed turn whose rollout holds
+its task_complete - that home's turns are `serverOverloaded` with no task_complete, so expected unchanged; `diffs_advmeasure_s74b`
+`test_mgave` has no home without the column (reference BLOCKED vs Rust read would differ only there). `diffs_codex_nu11` schema
+cases with a hanging first form would now be UNAVAILABLE in one cap.
