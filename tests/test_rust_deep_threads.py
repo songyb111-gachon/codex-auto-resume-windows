@@ -31,6 +31,8 @@ ORDINARY = {
     "rust/crates/car-platform/src/spawn.rs": (1, "the listed start's `wait_with_output`: the child's standard error "
                                                "read to its end as bytes while its output is read (seat spawnfix2)"),
     "rust/crates/car-engine/src/launches.rs": (1, "the empty stand-in thread of a launch whose own thread could not start"),
+    "rust/crates/car-platform/src/sync.rs": (1, "`held_elsewhere`: the watcher mutex's probe, one wait on a named object off "
+                                              "the thread that may own it (seat popfix)"),
     "advanced/rust/crates/car-adv/src/autocheck.rs": (1, "the check child's standard output read as bytes"),
     "advanced/rust/crates/car-adv/src/courier/api.rs": (1, "the connection's deadline: a timer that shuts the socket"),
     "advanced/rust/crates/car-adv/src/engine/anchor.rs": (1, "a timed-out child waited for and its pipes closed"),
