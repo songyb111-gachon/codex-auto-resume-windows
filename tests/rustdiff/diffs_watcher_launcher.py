@@ -10,7 +10,8 @@ answers checked by car-policy's own `Guarded`.
 Equal: the exit code; every question put to the plug, with its facts; every child started and every relaunch, by their
 arguments after the program (the program itself is the host's image in Rust and an interpreter with the remote-debug
 option in Python, both retired by D8); every sleep; every watcher run with its command; and the files - launcher.log
-and errors.log (each line's time stamp aside), unsupervised.txt.
+and errors.log (each line's time stamp aside), unsupervised.txt - through the intended rails: where no watcher program
+is there, the Rust launcher's line names none of Python's pythonw.exe (intended.json, pyword-launcher-no-program).
 
 What D8 retired is not compared: the remote-debug relaunch, and the Python choice (`_on_chosen` and the rest); no
 scenario has a chosen.json, so the reference never reaches them.
@@ -22,7 +23,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 LAUNCHER = r'''
 import importlib.util, json, os, sys, types
@@ -256,4 +257,6 @@ class LauncherDiff(diffs.Base):
                             for k, v in self.files(laid_py).items()}
                 rs_files = {k: v.replace(str(Path(laid_rs["home"]).parent), "<CASE>") if v else v
                             for k, v in self.files(laid_rs).items()}
-                self.assertEqual(py_files, rs_files, label)
+                # The files through the intended rails (intended.json): the Rust launcher's two lines where no watcher
+                # program is there name none of Python's (owner 2026-12-05, seat pyword); every other case is EQUAL.
+                intended.held(self, label + ": files", py_files, rs_files, label)

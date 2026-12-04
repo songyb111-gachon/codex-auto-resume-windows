@@ -1,0 +1,255 @@
+"""No word a person reads from the Rust build names a Python it does not have, but the ones rust/PYWORD-AUDIT.md lists.
+
+Owner 2026-12-05: "설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서". From v0.6.27 the
+product is the Rust core (codex-auto-resume.exe, car_core.dll), the C# host CodexAutoResume.exe and Settings, and the
+setup, link and MCP launchers; runtime\\python.exe and pythonw.exe are car-legacy's stand-ins. Seat pyword's audit
+(rust/PYWORD-AUDIT.md) classed every hit: (A) true as it stands, (B) unreachable in the Rust build, (C) reachable and
+untrue - fixed. This scan holds the fix: a hit that is in no allow-list below, each entry with its class and why, fails.
+
+* the catalogs: every value of the standard catalogs (src/codex_auto_resume/locales and their Rust copies in
+  rust/crates/car-words/locales) and of the advanced ones, in every language;
+* the shipped Rust crates' sentences: every string literal with a space in it, outside test code, of rust/crates and
+  advanced/rust/crates (car-harness, the differential harness, ships in no archive);
+* the shipped C# sources' sentences: gui/, advanced/gui/ and build/setup/;
+* what scripts/bootstrap.ps1 prints (build/rust_install/install.ps1's printed lines: test_installer_rust_files_line).
+
+A word, not a file name or an identifier: a literal with no space ("pythonw.exe", "watcher-launcher.py", "python") is
+a path or a key a program reads, which the port keeps byte for byte.
+
+    PYTHONPATH="src;tests" python -m unittest test_pyword_scan
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+WORD = re.compile(r"python|interpreter|bytecode|__pycache__|\bpip\b|\bPEP ?\d|\.pyw?\b|\.pyc\b", re.I)
+BACKSLASH = chr(92)
+
+# The catalog keys whose words name Python, each with its class and why (rust/PYWORD-AUDIT.md).
+STANDARD_KEYS = {
+    "msg.not_installed_hint": "A: 'no Python' is needed first - true of the Rust build",
+    "msg.python_missing": "B: said only by v0.6.26's scripts/plugin_setup.py on an old interpreter; the Rust setup "
+                          "(car-bin setup.rs) has no such check",
+    "msg.toast_python_returned": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
+    "msg.toast_python_returned_start": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
+    "msg.toast_python_returned_line": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
+}
+# python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted). rust/PYWORD-AUDIT.md
+# names what holds them back in the Rust build and what is the owner's.
+PYTHON_CHOICE = re.compile(r"^(name\.python_choice|statement\.python_choice\.\w+|page\.python\.[\w.]+|"
+                           r"page\.confirm\.python_(use|back)|page\.refused\.python_busy)$")
+
+# Sentences in the shipped code that name Python, by file and a piece of the literal, each with its class and why.
+SENTENCES = {
+    ("rust/crates/car-bin/src/cli.rs", "its interpreter"):
+        "A: the health check says it only of a sign-in value that is not the Rust host's - a Python version's, whose "
+        "first word is its interpreter (autostart_missing)",
+    ("rust/crates/car-control/src/host.rs", "no pythonw.exe beside {name}"):
+        "A: python_launcher's refusal, reached only where a Python version's launcher stands and no host does; it is "
+        "that launcher which needs pythonw.exe, and the sentence says what was looked for",
+    ("rust/crates/car-brand/src/make_brand.rs", "build/make_brand.py"):
+        "A: comments of the C# source car-brand generates (gui/Brand.cs), read by no person using the product",
+    ("rust/crates/car-brand/src/make_brand.rs", "brand/shape.py"):
+        "A: a comment of the C# source car-brand generates (gui/Brand.cs), read by no person using the product",
+    ("advanced/rust/crates/car-adv/src/state/sql.rs", "Python int too large to convert to SQLite INTEGER"):
+        "B: the reference's OverflowError for an integer past 64 bits, which the advanced state never holds",
+    ("gui/InstallerFlow.cs", "[ok] Bundled Python"):
+        "A: the setup window's milestone for the line an earlier version's own installer prints (Install another "
+        "version...); matched, never shown",
+}
+RUST_ROOTS = ("rust/crates", "advanced/rust/crates")
+NOT_SHIPPED = ("car-harness",)
+CSHARP_ROOTS = ("gui", "advanced/gui", "build/setup")
+
+
+def catalogs() -> dict:
+    """{folder: {locale: {key: value}}} of every catalog folder in the checkout."""
+    found = {}
+    for folder in ("src/codex_auto_resume/locales", "rust/crates/car-words/locales",
+                   "advanced/src/codex_auto_resume_advanced/locales"):
+        path = ROOT / folder
+        if path.is_dir():
+            found[folder] = {each.stem: json.loads(each.read_text(encoding="utf-8-sig"))
+                             for each in sorted(path.glob("*.json"))}
+    return found
+
+
+def literals(text: str, rust: bool) -> list:
+    """(line, literal) of every string literal of a Rust or C# source, comments skipped, raw and verbatim strings
+    read whole; a Rust file's `#[cfg(test)] mod` and everything after it left out."""
+    if rust:
+        cut = re.search(r"#\[cfg\(test\)\]\s*mod ", text)
+        if cut:
+            text = text[:cut.start()]
+    out, at, end = [], 0, len(text)
+    while at < end:
+        if text.startswith("//", at):
+            stop = text.find("\n", at)
+            at = end if stop < 0 else stop
+            continue
+        if text.startswith("/*", at):
+            stop = text.find("*/", at)
+            at = end if stop < 0 else stop + 2
+            continue
+        char = text[at]
+        if char == "'":
+            quoted = re.match(r"'(\\.|[^\\'])'", text[at:at + 12])
+            if quoted:
+                at += quoted.end()
+                continue
+        boundary = at == 0 or not (text[at - 1].isalnum() or text[at - 1] == "_")
+        raw = re.match(r'r(#*)"', text[at:at + 10]) if rust and boundary else None
+        if raw:
+            close = text.find('"' + raw.group(1), at + len(raw.group(0)))
+            if close < 0:
+                break
+            out.append((text.count("\n", 0, at) + 1, text[at:close + 1 + len(raw.group(1))]))
+            at = close + 1 + len(raw.group(1))
+            continue
+        if not rust and text.startswith('@"', at):
+            stop = at + 2
+            while stop < end:
+                if text[stop] == '"':
+                    if text[stop + 1:stop + 2] == '"':
+                        stop += 2
+                        continue
+                    break
+                stop += 1
+            out.append((text.count("\n", 0, at) + 1, text[at:stop + 1]))
+            at = stop + 1
+            continue
+        if char == '"':
+            stop = at + 1
+            while stop < end and text[stop] != '"':
+                stop += 2 if text[stop] == BACKSLASH else 1
+            out.append((text.count("\n", 0, at) + 1, text[at:stop + 1]))
+            at = stop + 1
+            continue
+        at += 1
+    return out
+
+
+def sentences(roots, suffix: str, rust: bool) -> list:
+    """(path, line, literal) of every literal with a space in it that names a Python word."""
+    found = []
+    for root in roots:
+        base = ROOT / root
+        if not base.is_dir():
+            continue
+        for path in sorted(base.rglob("*" + suffix)):
+            parts = path.relative_to(ROOT).parts
+            if "target" in parts or "tests" in parts or "examples" in parts or any(n in parts for n in NOT_SHIPPED):
+                continue
+            for line, literal in literals(path.read_text(encoding="utf-8", errors="replace"), rust):
+                if " " in literal and WORD.search(literal):
+                    found.append((path.relative_to(ROOT).as_posix(), line, literal))
+    return found
+
+
+def allowed(path: str, literal: str) -> bool:
+    return any(path == where and piece in literal for where, piece in SENTENCES)
+
+
+class CatalogScanTests(unittest.TestCase):
+    def test_no_catalog_value_names_python_but_the_listed_keys(self):
+        found = []
+        for folder, locales in catalogs().items():
+            advanced = "advanced" in folder
+            for locale, catalog in locales.items():
+                for key, value in catalog.items():
+                    if not isinstance(value, str) or not WORD.search(value):
+                        continue
+                    if advanced and PYTHON_CHOICE.match(key):
+                        continue
+                    if not advanced and key in STANDARD_KEYS:
+                        continue
+                    found.append("%s/%s.json %s: %s" % (folder, locale, key, value[:120]))
+        self.assertEqual(found, [])
+
+    def test_the_fixed_statements_name_the_rust_programs_in_every_language(self):
+        """crash_restart's second process is the host's own image (car-watcher api.rs child_program) and the status
+        server listens in the courier, app\\bin\\codex-auto-resume.exe (car-adv courier::launch)."""
+        locales = catalogs().get("advanced/src/codex_auto_resume_advanced/locales")
+        if locales is None:
+            self.skipTest("no advanced package in this checkout")
+        self.assertEqual(len(locales), 22)
+        for locale, catalog in locales.items():
+            with self.subTest(locale):
+                departs, stop = catalog["statement.crash_restart.departs"], catalog["statement.local_api_lan.stop"]
+                self.assertIn("CodexAutoResume.exe", departs)
+                self.assertIn("codex-auto-resume.exe", stop)
+                self.assertNotIn("pythonw.exe", departs + stop)
+
+    def test_the_rust_words_are_the_pythons_copies(self):
+        """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py): the listed keys
+        are listed in both."""
+        found = catalogs()
+        for locale, catalog in found["src/codex_auto_resume/locales"].items():
+            with self.subTest(locale):
+                self.assertEqual(catalog, found["rust/crates/car-words/locales"][locale])
+
+    def test_the_allow_listed_keys_are_there(self):
+        english = catalogs()["src/codex_auto_resume/locales"]["en"]
+        self.assertEqual(sorted(key for key in STANDARD_KEYS if key not in english), [])
+
+
+class SourceScanTests(unittest.TestCase):
+    def test_no_shipped_rust_sentence_names_python_but_the_listed_ones(self):
+        found = ["%s:%d: %s" % hit for hit in sentences(RUST_ROOTS, ".rs", True) if not allowed(hit[0], hit[2])]
+        self.assertEqual(found, [])
+
+    def test_no_shipped_csharp_sentence_names_python_but_the_listed_ones(self):
+        found = ["%s:%d: %s" % hit for hit in sentences(CSHARP_ROOTS, ".cs", False) if not allowed(hit[0], hit[2])]
+        self.assertEqual(found, [])
+
+    def test_every_listed_sentence_is_still_there(self):
+        """An entry whose sentence is gone is taken off the list, so the list says only what is true."""
+        hits = sentences(RUST_ROOTS, ".rs", True) + sentences(CSHARP_ROOTS, ".cs", False)
+        for where, piece in SENTENCES:
+            if not (ROOT / where).is_file():
+                continue
+            with self.subTest(where=where, piece=piece):
+                self.assertTrue(any(path == where and piece in literal for path, _line, literal in hits))
+
+    def test_the_watchers_launcher_names_no_interpreter_where_no_program_is_there(self):
+        launcher = (ROOT / "rust" / "crates" / "car-watcher" / "src" / "launcher.rs").read_text(encoding="utf-8")
+        self.assertIn('"no watcher program to start a supervised watcher with; running it here"', launcher)
+        self.assertIn("there is no watcher program to start the installed copy with; not starting again", launcher)
+        self.assertNotIn("pythonw", launcher)
+
+    def test_the_health_check_names_the_hosts_program_and_home_folder_for_a_rust_sign_in_value(self):
+        """`doctor`/`status` said "its interpreter is missing" of a Rust sign-in value too; for one whose program is the
+        host it names the program and the home folder (car-bin cli.rs autostart_missing, its own tests run the cases)."""
+        cli = (ROOT / "rust" / "crates" / "car-bin" / "src" / "cli.rs").read_text(encoding="utf-8")
+        self.assertIn("fn autostart_missing(", cli)
+        self.assertIn('(true, true) => "its program"', cli)
+        self.assertIn('(false, true) => "its home folder"', cli)
+        self.assertIn("autostart_missing(&argv, &|part| Path::new(part).exists())", cli)
+
+    def test_the_bootstrap_prints_no_python(self):
+        text = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
+        printed = re.findall(r"(?:^|[{;])\s*(?:Step|Ok|Warn|Fail|Write-Host|throw)\s+\(?'((?:[^']|'')*)'", text, re.M)
+        self.assertGreater(len(printed), 20)
+        self.assertEqual([line for line in printed if WORD.search(line)], [])
+
+
+class ExtractorTests(unittest.TestCase):
+    """The literal reader finds what it is written to find: a reader gone blind passes every scan."""
+
+    def test_it_reads_plain_raw_and_verbatim_strings_and_skips_comments_and_tests(self):
+        rust = 'let a = "one two"; // "not this"\nlet b = r#"three "four""#;\n#[cfg(test)]\nmod t { "five six" }\n'
+        self.assertEqual([literal for _line, literal in literals(rust, True)], ['"one two"', 'r#"three "four""#'])
+        csharp = 'var a = @"x ""y"" z"; /* "not" */ var c = \'"\'; var b = "p q";'
+        self.assertEqual([literal for _line, literal in literals(csharp, False)], ['@"x ""y"" z"', '"p q"'])
+
+    def test_a_planted_sentence_is_found(self):
+        self.assertTrue(WORD.search('"no pythonw.exe to run it under"'))
+        self.assertFalse(allowed("rust/crates/car-watcher/src/launcher.rs", '"no pythonw.exe to run it under"'))
+
+
+if __name__ == "__main__":
+    unittest.main()
