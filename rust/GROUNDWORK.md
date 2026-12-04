@@ -16544,4 +16544,14 @@ cargo fmt --check, clippy --all-targets -D warnings (car-platform, car-control, 
 cargo test --locked --no-fail-fast -p car-platform -p car-control -p car-watcher: 11 FAIL, the same guard refusals seat beta1m
                                  lists (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1,
                                  toast_guard 1, car-watcher api 1); every other test OK, the three new ones included
+after the reboot (2026-12-05), at c063c2bb2:
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: standard with/without the advanced tree the same bytes, advanced built twice
+                                 the same bytes, profile-path scan none
+run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop -k diffs_watcher_launcher
+                                 7 tests OK, exit 0; intended: 7 EQUAL, 0 INTENDED, 0 DIFFER (no INTENDED entry added)
 ```
+
+Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
+first click opening it at once); the pictures are unchanged (no drawing changed).
