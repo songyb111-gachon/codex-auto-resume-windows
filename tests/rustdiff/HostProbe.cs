@@ -125,6 +125,7 @@ namespace CodexAutoResume
             if (name == "icon_overflowed") return IconOverflowed(call);
             if (name == "icon_demo") return IconDemo(call);
             if (name == "icon_steps") return IconSteps(call);
+            if (name == "popup_first") return PopupFirst(call);
             if (name == "menu_keys") return MenuKeys(call);
             if (name == "menu_messages") return MenuMessages(call);
             if (name == "popup_steps") return PopupSteps(call);
@@ -946,6 +947,109 @@ namespace CodexAutoResume
             }
             finally
             {
+                SurfaceScreen.Probe = saved;
+            }
+        }
+
+        /// The live icon's popup as the icon makes it (TrayIcon.PopupSurface), over a PopupWindow the probe wired.
+        private sealed class WindowPopup : ITrayPopup
+        {
+            internal PopupWindow Window;
+            public bool Visible { get { return Window.Visible; } }
+            public bool Attention() { return Window.Attention(); }
+            public void OnSelect(bool keyboard) { Window.OnSelect(keyboard); }
+            public void OnDoubleClick() { Window.OnDoubleClick(); }
+            public void Show() { Window.Show(); }
+            public void Hide() { Window.Hide(); }
+            public void Destroy() { }
+            public void SetStrings(Dictionary<string, object> strings, string locale, string letters) { Window.SetStrings(strings, locale, letters); }
+            public void Snapshot(Dictionary<string, object> popup) { Window.Snapshot(popup); }
+            public void FollowSettings(Dictionary<string, object> values) { Window.FollowSettings(values); }
+        }
+
+        /// Seat popfix: the first opening of the icon's popup (the installed alpha logged "tray popup message failed
+        /// (KeyError)" at each click until the watcher's next tick). A TrayIcon with no window and no shell icon, everything
+        /// it asks of Windows recorded; the popup it makes for a click is a real PopupWindow whose window is a message-only
+        /// window of the probe's (never shown: ShowWindow and the timers are records) with a renderer of its own, its screen,
+        /// look and clocks fixed. Steps: ["update", snapshot, popup field or null] (the core's `snapshot` event, before or
+        /// after the popup is made), ["select"] (a click: Select), ["timer_first"] (Windows' WM_TIMER for the first read's
+        /// wait, handled as WindowProc handles it; what it raised is kept whole - its type, message and stack - in `raised`).
+        private static object PopupFirst(Dictionary<string, object> call)
+        {
+            List<string> saved = SurfaceScreen.Probe;
+            SurfaceScreen.Probe = new List<string>();
+            IntPtr own = SurfaceNative.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, new IntPtr(-3), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (own == IntPtr.Zero) throw new InvalidOperationException("CreateWindowExW");
+            var strings = (Dictionary<string, object>)call["strings"];
+            var window = new PopupWindow(strings, "en");
+            try
+            {
+                var logs = new List<object>();
+                var raised = new List<object>();
+                var actions = new RecordingActions();
+                window.Hwnd = own;
+                window.Actions = actions;
+                window.Worker = work => work();
+                window.Log = line => logs.Add(line);
+                window.Monotonic = () => 1000.0;
+                window.Now = () => (double)call["now"];
+                window.AskContrast = () => false;
+                window.AskReduced = () => true;
+                window.AskAppsLight = () => true;
+                window.AskTextScale = () => 1.0;
+                window.ScreenReader = unused => new PopupWindow.PopupScreen
+                {
+                    Cursor = new[] { 1800, 1050 }, Dpi = 96, Work = new[] { 0, 0, 1920, 1040 }, Monitor = new[] { 0, 0, 1920, 1080 },
+                };
+                typeof(PopupWindow).GetField("renderer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                                   .SetValue(window, SurfaceRenderer.Open());
+                int made = 0;
+                var icon = new TrayIcon
+                {
+                    Hwnd = new IntPtr(12345), Actions = actions, Pending = true, Log = line => logs.Add(line), Worker = work => work(),
+                    Now = () => (double)call["now"], Strings = new Dictionary<string, object>(strings),
+                    MakePopup = () => { made++; return new WindowPopup { Window = window }; },
+                };
+                icon.MenuTheming = false;
+                icon.Cursor = () => new int[2];
+                var steps = new List<object>();
+                foreach (object each in (List<object>)call["steps"])
+                {
+                    var step = (List<object>)each;
+                    string what = (string)step[0];
+                    if (what == "update") icon.Update((Dictionary<string, object>)step[1], step[2] as Dictionary<string, object>);
+                    else if (what == "select") Private(icon, "Select", false);
+                    else if (what == "timer_first")
+                    {
+                        try
+                        {
+                            typeof(PopupWindow).GetMethod("Handle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                                               .Invoke(window, new object[] { own, SurfaceNative.WM_TIMER, (long)PopupWindow.TimerFirst, 0L });
+                        }
+                        catch (System.Reflection.TargetInvocationException exc)
+                        {
+                            raised.Add(exc.InnerException.ToString());
+                        }
+                    }
+                    else throw new ArgumentException("no popup_first step " + what);
+                    steps.Add(new Dictionary<string, object>
+                    {
+                        { "visible", window.Visible }, { "pending", window.PendingShow != null }, { "made", (double)made },
+                        { "light", window.Vm != null ? SurfaceRender.Field(window.Vm, "light") : null },
+                        { "state", window.Vm != null ? SurfaceRender.Field(window.Vm, "state") : null },
+                    });
+                }
+                return new Dictionary<string, object>
+                {
+                    { "steps", steps }, { "logs", logs }, { "raised", raised }, { "posted", actions.Posted },
+                    { "record", new List<object>(SurfaceScreen.Probe) },
+                };
+            }
+            finally
+            {
+                window.Hwnd = IntPtr.Zero;
+                window.Dispose();
+                SurfaceNative.DestroyWindow(own);
                 SurfaceScreen.Probe = saved;
             }
         }

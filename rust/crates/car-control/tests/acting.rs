@@ -101,6 +101,28 @@ fn a_scratch_home_asks_a_watcher_mutex_of_its_own() {
     assert_eq!(host.watcher_running(&scratch), Some(false));
 }
 
+/// Seat popfix: the watcher asks its own status on the thread that holds its mutex (car-watcher's `update_tray` reads
+/// the popup's status in the watch loop). A Windows mutex is recursive there, so a probe made on that thread took it
+/// again and said "not running" - the installed alpha's popup showed "needs your attention" with a grey light while
+/// its watcher ran. The probe answers running, as the reference's popup thread did.
+#[test]
+fn the_watcher_asking_on_its_own_thread_is_running() {
+    let scratch = std::env::temp_dir().join(format!(
+        "car-v0627-popfix-home-{}\\config",
+        std::process::id()
+    ));
+    let host = SystemHost::new(".");
+    let guard = car_store::open::Windows::watcher_mutex(&host, &scratch);
+    assert!(guard.is_ok(), "the scratch mutex is had on this thread");
+    assert_eq!(
+        host.watcher_running(&scratch),
+        Some(true),
+        "held by this very thread: the watcher's own question"
+    );
+    drop(guard);
+    assert_eq!(host.watcher_running(&scratch), Some(false));
+}
+
 /// A scratch file of this test's own, removed when dropped.
 struct Scratch(std::fs::File, std::path::PathBuf);
 

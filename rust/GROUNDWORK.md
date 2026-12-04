@@ -16485,3 +16485,73 @@ test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_l
   dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
 * Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
 * The pictures (main session): every picture's version, the Advanced page's tried line.
+
+## Seat popfix: the installed alpha's popup said "needs your attention" with a grey light while its watcher ran (branch `car-v0627-popfix`, from the first beta's candidate `007093f11`, 2026-12-04)
+
+The owner installed the published v0.6.27-alpha (advanced) over v0.6.26 through the product's own flow. The notification-area
+popup showed the grey still dot, "확인이 필요합니다" (activity.attention), counts 0 / 0 / "—" and the usage line, while the watcher
+ran (supervisor -> supervised child -> courier, all up); the watcher's log had ten "tray popup message failed (KeyError)" lines
+in eleven seconds. Two causes, both real, both fixed; nothing of the real install was read or touched by this seat.
+
+### Cause 1: the watcher's mutex probe was made on the thread that owns the mutex (the grey light and the attention word)
+
+* `car-watcher/src/app.rs` `update_tray` (the watch loop) reads the popup's status through car-control (`surface::Shared::read`
+  -> `Control::get_status` -> `watcher` -> `SystemHost::watcher_running`, `car-control/src/host.rs`), on the thread that took the
+  watcher's named mutex in `watchloop::run` (`World::enter_mutex`). The probe was `Mutex::new(state_dir, 0.0).enter()`:
+  WaitForSingleObject with no wait. A Windows mutex is recursive on its owning thread, so the probe got WAIT_OBJECT_0 and said
+  "not running" (`Some(false)`); car-surface's `watcher_known_running` then gives `activity` "attention" and `light_for` "idle",
+  and `icon_attention` raised the icon while the popup was open.
+* The reference (v0.6.26) read on the popup's own worker thread (ui/popup/messages.py `_request_read`, thread "tray-popup-call"),
+  where the mutex is busy: True. The Dashboard and the MCP panel ask through their own `bridge serve` / MCP processes, so their
+  headers were right; only what the watcher computes in its loop (the popup's field, its `attention`) was wrong.
+* Fix `0826c9f5b`: car-platform `sync::held_elsewhere(name)` makes the same probe on a short thread of its own (a panic there,
+  no home to name the mutex from, is raised again in the caller, as the probe in place raised it); `SystemHost::watcher_running`
+  and `App::watcher_running` use it. `tests/test_rust_deep_threads.py` names it (`9fdfae6c9`): it waits on one named object and
+  holds no document.
+* Red on `007093f11`, green after, each fix's revert red again: car-control `tests/acting.rs`
+  `the_watcher_asking_on_its_own_thread_is_running`; car-watcher `tests/popup_own_thread.rs` (the popup's read and view made
+  on a thread holding a scratch home's watcher mutex over a scratch host whose one real answer is SystemHost's probe: status
+  `watcher_running` true, light not "idle", state not "attention", field `attention` false; and `App::watcher_running` on the
+  holding thread).
+
+### Cause 2: a popup made after the core's snapshot was never given the view (the KeyError lines)
+
+* The core sends the popup's view with every tick's `snapshot` event; `gui/TrayIcon.cs` `Update` handed it only to a popup that
+  already existed, and the icon makes its popup at the first click (`PopupForClick`). That popup's `Show` waited
+  FIRST_READ_WAIT_MS for a read; the TimerFirst WM_TIMER then presented a view it was never given: `View()` was empty and
+  `PopupLayout.Layout`'s `vm["title"]` raised KeyNotFoundException, logged by `PopupMessages.cs` WindowProc's catch as KeyError.
+  Every click again, until the watcher's next tick reached the popup - the ten lines at 15:51:14-25.
+* Reproduced on the built surfaces (HostProbe.cs `popup_first`: a TrayIcon with no window, its popup a real PopupWindow over a
+  message-only window, never shown), the exception kept whole: KeyNotFoundException at Dictionary.get_Item <-
+  PopupLayout.Layout <- PopupWindow.Rebuild <- PopupWindow.Present <- PopupWindow.Handle (WM_TIMER, TimerFirst).
+* Not the day scene (2026-12-04 is no special day, and DayView/SurfaceDays index nothing on an empty view first: the layout's
+  title is the first indexer reached), not the advanced edition's view keys (car-surface `view_model` puts every key the layout
+  indexes, toggle_busy included), not the accessibility hooks (`AccessibleItems` reads with Field).
+* Fix `b8e8066b3`: the icon keeps the last view (`lastPopupView`) and hands it to the popup it makes, so the first click opens at
+  once on the watcher's last read (the reference opened within FIRST_READ_WAIT_MS on its own read); a first read's wait that
+  ends with no view at all (`PopupWindow.HasView`) keeps waiting for the core's first snapshot, which presents it, instead of
+  drawing nothing. `tests/test_host_popup_first_open.py` (2 tests): red on `007093f11` with the stack above; each half's revert
+  red again (TrayIcon: the first click opens nothing; PopupMessages: the wait raises).
+
+### Checks (every CAR_NO_REAL_* guard set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+```
+GUI, the 38 modules that read the host's sources (host.sources, HostProbe, TrayIcon/PopupWindow), gui_lock.sh one at a time
+                                 all OK (test_rust_updown 5 skips: its built binaries); nothing put on the screen
+standard lane                    test_rust_deep_threads test_no_console_windows test_single_rules test_rust_windows_languages
+                                 test_structural_invariants test_rust_power_guard: 80 OK
+cargo fmt --check, clippy --all-targets -D warnings (car-platform, car-control, car-watcher): rc=0
+cargo test --locked --no-fail-fast -p car-platform -p car-control -p car-watcher: 11 FAIL, the same guard refusals seat beta1m
+                                 lists (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1,
+                                 toast_guard 1, car-watcher api 1); every other test OK, the three new ones included
+after the reboot (2026-12-05), at c063c2bb2:
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: standard with/without the advanced tree the same bytes, advanced built twice
+                                 the same bytes, profile-path scan none
+run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop -k diffs_watcher_launcher
+                                 7 tests OK, exit 0; intended: 7 EQUAL, 0 INTENDED, 0 DIFFER (no INTENDED entry added)
+```
+
+Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
+first click opening it at once); the pictures are unchanged (no drawing changed).
