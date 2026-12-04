@@ -197,7 +197,7 @@ changed).
 ## C. Network
 
 **C1** The standard edition has no network code at all: no file under src/ and no scripts/*.py imports a networking module, and no standard binary built from rust/ imports or links a networking library: the standard core and car_core.dll import neither winhttp nor ws2_32, because car-platform's winhttp.rs and tls.rs (and the address lookup in network.rs) are used only by the advanced courier. The advanced edition's network code does not run unless a person turns on the capability it belongs to (amended by the owner on 2026-11-10 and 2026-12-05).  
-*tested for the Python files; code for the Rust binaries*: `test_privacy_claims.py`, `test_advanced_network_off.py`
+*tested*: `test_privacy_claims.py`, `test_advanced_network_off.py`, `test_rust_release.py`
 
 **C2** Of the files the standard edition ships, scripts/bootstrap.ps1 is the one that reaches the network. Up to v0.6.26, build/ downloaded the pinned Python while a release was built; from v0.6.27 the release run builds no Python archive (release.yml runs build/make_release.py with --rust), so it downloads none. What ships from build/, the install scripts and the setup program, reaches nothing. (corrected to match the code on 2026-11-11; amended by the owner on 2026-12-05)  
 *tested*: `test_privacy_claims.py`, `test_setup.py`, `test_release_rust_payload.py`
@@ -381,8 +381,8 @@ changed).
 **G4** VERIFIED needs a cited evidence file recorded on that exact version from a real recovery that exercised the capability. CHECKED also needs evidence. URL citations are not accepted. The build refuses data the validator would refuse.  
 *tested*: `test_compat.py`
 
-**G5** Every write of compat-cache.json goes through the validator (controlcli compat-import). The validator refuses the whole document for an unknown format, malformed content, over 256 KiB (checked before parsing), a duplicate key, a non-finite number, excessive depth, a trust-granting range, requires_signature, rollback, a date more than 1 day ahead, or a newer product. A refusal leaves the cache untouched.  
-*tested*: `test_compat.py`, `test_compat_io.py`
+**G5** Every write of compat-cache.json goes through the validator (the core's `bridge compat-import`; up to v0.6.26, controlcli compat-import). The validator refuses the whole document for an unknown format, malformed content, over 256 KiB (checked before parsing), a duplicate key, a non-finite number, excessive depth, a trust-granting range, requires_signature, rollback, a date more than 1 day ahead, or a newer product. A refusal leaves the cache untouched (amended by the owner on 2026-12-05).  
+*tested*: `test_compat.py`, `test_compat_io.py`, `test_rust_compat_refresh.py`
 
 **G6** The cache is validated on every read. Expired or future-dated data keeps its restrictions and loses its trust. No clock lifts a restriction. A bad cache is ignored, never deleted.  
 *tested*: `test_compat.py`, `test_compat_io.py`

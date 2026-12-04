@@ -198,7 +198,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 ## C. 네트워크
 
 **C1** 표준판에는 네트워크 코드가 전혀 없다: src/와 scripts/*.py의 어떤 파일도 네트워크 모듈을 불러오지 않고, rust/로 빌드한 표준 바이너리도 네트워크 라이브러리를 불러오거나 링크하지 않는다. 표준 코어와 car_core.dll은 winhttp도 ws2_32도 가져오지 않으며, car-platform의 winhttp.rs와 tls.rs(그리고 network.rs의 주소 조회)는 고급판의 알림 전송 코드만 쓴다. 고급판의 네트워크 코드는 사람이 해당 기능을 켜지 않는 한 작동하지 않는다(2026-11-10, 2026-12-05 소유자가 고침).  
-*Python 파일은 테스트; Rust 바이너리는 코드*: `test_privacy_claims.py`, `test_advanced_network_off.py`
+*테스트*: `test_privacy_claims.py`, `test_advanced_network_off.py`, `test_rust_release.py`
 
 **C2** 표준판이 배포하는 파일 가운데 네트워크에 닿는 것은 scripts/bootstrap.ps1이다. v0.6.26까지는 build/가 릴리스를 빌드하는 동안 고정된 Python을 내려받았다. v0.6.27부터 릴리스 실행은 Python 아카이브를 만들지 않으므로(release.yml이 build/make_release.py를 --rust로 실행한다) 내려받지 않는다. build/에서 배포되는 것, 곧 설치 스크립트와 설치 마법사는 어디에도 닿지 않는다. (2026-11-11 코드에 맞게 바로잡음, 2026-12-05 소유자가 고침)  
 *테스트*: `test_privacy_claims.py`, `test_setup.py`, `test_release_rust_payload.py`
@@ -382,8 +382,8 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 **G4** VERIFIED에는 바로 그 버전에서, 그 기능을 실제로 거친 실제 복구로 기록한 증거 파일의 인용이 필요하다. CHECKED에도 증거가 필요하다. URL 인용은 받지 않는다. 빌드는 검증기가 거부할 데이터를 거부한다.  
 *테스트*: `test_compat.py`
 
-**G5** compat-cache.json의 모든 쓰기는 검증기(controlcli compat-import)를 거친다. 검증기는 알 수 없는 형식, 형식이 틀린 내용, 256 KiB 초과(해석 전에 확인), 중복 키, 유한하지 않은 수, 지나친 깊이, 신뢰를 주는 범위, requires_signature, 되돌림, 하루보다 더 앞선 날짜, 더 새로운 제품이면 문서 전체를 거부한다. 거부하면 캐시는 그대로다.  
-*테스트*: `test_compat.py`, `test_compat_io.py`
+**G5** compat-cache.json의 모든 쓰기는 검증기(코어의 `bridge compat-import`, v0.6.26까지는 controlcli compat-import)를 거친다. 검증기는 알 수 없는 형식, 형식이 틀린 내용, 256 KiB 초과(해석 전에 확인), 중복 키, 유한하지 않은 수, 지나친 깊이, 신뢰를 주는 범위, requires_signature, 되돌림, 하루보다 더 앞선 날짜, 더 새로운 제품이면 문서 전체를 거부한다. 거부하면 캐시는 그대로다(2026-12-05 소유자가 고침).  
+*테스트*: `test_compat.py`, `test_compat_io.py`, `test_rust_compat_refresh.py`
 
 **G6** 캐시는 읽을 때마다 검증한다. 만료되었거나 미래 날짜인 데이터는 제한은 그대로 두고 신뢰만 잃는다. 어떤 시계도 제한을 풀지 않는다. 잘못된 캐시는 무시할 뿐 지우지 않는다.  
 *테스트*: `test_compat.py`, `test_compat_io.py`
