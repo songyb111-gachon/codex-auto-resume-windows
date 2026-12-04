@@ -1394,6 +1394,17 @@ impl Live for SystemLive {
         })
     }
 
+    fn route(
+        &mut self,
+        backend: Option<&BackendView>,
+        paths: &Paths,
+    ) -> Option<crate::measure::RouteMaker> {
+        let used = self.used(backend, paths);
+        Some(Box::new(move || {
+            used.engine().map(|engine| engine.backend(None))
+        }))
+    }
+
     fn cli(&mut self, backend: Option<&BackendView>, paths: &Paths) -> Cli {
         let used = self.used(backend, paths);
         Box::new(move |arguments: &[String]| {

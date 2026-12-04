@@ -188,6 +188,16 @@ pub const MEASUREMENT_METHODS: &[(Measurement, &[&str])] = &[
             "thread/queue/delete",
         ],
     ),
+    // mqr (v0.6.27 beta.3, seat nu11p; NU11-13-DESIGN 1.6): the queue route's three methods - core's own add, its
+    // withdrawal and the queue's listing. No account method: MQR never touches a credit (the row is what proves it).
+    (
+        Measurement::Mqr,
+        &[
+            "thread/queue/add",
+            "thread/queue/list",
+            "thread/queue/delete",
+        ],
+    ),
 ];
 
 /// `CAPABILITY_METHODS`: the methods a capability's own route may call beyond `initialize`.
