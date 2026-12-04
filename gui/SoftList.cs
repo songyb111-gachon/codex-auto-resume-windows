@@ -13,8 +13,9 @@ using System.Windows.Forms;
 namespace CodexAutoResume
 {
     /// A label whose lines end where the popup's and the panel's do (Soft.Wrap): Korean between its words,
-    /// never inside one - a help line, a note, a value. Text without Korean is measured and drawn by Label
-    /// itself, exactly as before; with Korean, as Label would draw it, only broken where a line may end.
+    /// never inside one - a help line, a note, a value. Text without Korean, read left to right, is measured and
+    /// drawn by Label itself, exactly as before; with Korean, or (v0.6.27) read right to left or in a language
+    /// written right to left (Soft.BreaksItself), as Label would draw it, only broken where a line may end.
     internal class WrapLabel : Label
     {
         /// How Label draws its text (ControlPaint.CreateTextFormatFlags): wrapped as a text box, in its
@@ -48,7 +49,10 @@ namespace CodexAutoResume
 
         public override Size GetPreferredSize(Size proposedSize)
         {
-            if (!Soft.SplitsWords(Text)) return Mirror.Of(this) ? Agreed(proposedSize) : Remembered(proposedSize);
+            // v0.6.27: a mirrored label too (Soft.BreaksItself) - read right to left, Windows counts the space a line ends at,
+            // so Label's answers disagreed with themselves: Arabic help.theme 590 px wide and two lines high unbounded, and
+            // three lines high at 590 (v0.6.20, measured). Broken here, a line fits without its space, at any width asked.
+            if (!Soft.BreaksItself(Text, Format)) return Remembered(proposedSize);
             // As Label answers - a width of 0 or 1 is none - measured in the lines it is drawn in.
             int width = proposedSize.Width > 1 ? proposedSize.Width : int.MaxValue;
             if (MaximumSize.Width > 0) width = Math.Min(width, MaximumSize.Width);
@@ -58,24 +62,6 @@ namespace CodexAutoResume
             if (MaximumSize.Width > 0) size.Width = Math.Min(size.Width, MaximumSize.Width);
             if (MaximumSize.Height > 0) size.Height = Math.Min(size.Height, MaximumSize.Height);
             return new Size(Math.Max(size.Width, MinimumSize.Width), Math.Max(size.Height, MinimumSize.Height));
-        }
-
-        /// v0.6.20: Label's answer for a mirrored label, held to agree with itself. Measured right to left, GDI can say a
-        /// line is so wide unbounded and yet wrap it to one more line at exactly that width: Arabic help.theme came out 590
-        /// px wide and two lines high unbounded, and three lines high at 590 (measured). A table sizes a column by the first
-        /// answer and its row by the second, and the Appearance card kept a line's height of nothing under its last line.
-        /// So the unbounded answer is widened, a pixel at a time and never past its maximum - a line held to one, to the width at which
-        /// the label really is that high - the width it is then drawn at - as Label's answers agree left to right.
-        private Size Agreed(Size proposedSize)
-        {
-            Size free = Remembered(proposedSize);
-            // Only a line held to a maximum width (a help line): one that takes its cell's width is measured at that width,
-            // and widening its unbounded answer past the cell changed the width it was measured at (the Advanced page's
-            // other_sessions card at 200%, measured).
-            if (proposedSize.Width > 1 || MaximumSize.Width <= 0) return free;
-            for (int width = free.Width; width <= Math.Min(MaximumSize.Width, free.Width + 8); width++)
-                if (Remembered(new Size(width, 0)).Height <= free.Height) return new Size(width, free.Height);
-            return free;
         }
 
         // ---------------------------------------------------------------- Label's own answer, remembered
@@ -193,7 +179,7 @@ namespace CodexAutoResume
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (!Soft.SplitsWords(Text))
+            if (!Soft.BreaksItself(Text, Format))
             {
                 base.OnPaint(e);
                 return;
