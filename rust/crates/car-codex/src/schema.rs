@@ -31,7 +31,7 @@ pub const SCHEMA_ARGUMENTS: [&str; 4] = [
 ];
 /// The largest schema file read.
 pub const SCHEMA_BYTES: u64 = 16 * 1024 * 1024;
-/// How long one schema child is given (seconds).
+/// How long one schema request is given, both of its forms together (seconds).
 pub const CHILD_SECONDS: f64 = 60.0;
 /// A document is Codex's whole schema only where its ClientRequest names these and at least this many methods.
 pub const SANE_METHODS: [&str; 3] = ["initialize", "thread/resume", "turn/start"];
@@ -441,32 +441,47 @@ pub fn mkdtemp(prefix: &str) -> std::io::Result<PathBuf> {
     }
 }
 
-/// One schema child, console-less, nothing read of its output: whether it ended with exit 0 within CHILD_SECONDS (it
-/// is ended when its time runs out).
-fn ran(argv: Vec<String>, cwd: &Path, env: Vec<(std::ffi::OsString, std::ffi::OsString)>) -> bool {
+/// How one schema child ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ran {
+    /// It ended with exit 0.
+    Done,
+    /// It ended on its own with another exit: that form is refused, and the other may be asked.
+    Refused,
+    /// It could not be started, could not be watched, or was ended when the request's time ran out.
+    Lost,
+}
+
+/// One schema child, console-less, nothing read of its output, ended at `until` if it is still running then.
+fn ran(
+    argv: Vec<String>,
+    cwd: &Path,
+    env: Vec<(std::ffi::OsString, std::ffi::OsString)>,
+    until: Instant,
+) -> Ran {
     let spawn = Spawn::new(argv).with_env(env).with_cwd(cwd).with_streams(
         Stream::Null,
         Stream::Null,
         Stream::Null,
     );
     let Ok(mut child) = SystemStarter.start_listed_guarded(&spawn, cfg!(test)) else {
-        return false;
+        return Ran::Lost;
     };
-    let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
     loop {
         match child.try_wait() {
-            Ok(Some(status)) => return status.code() == Some(0),
+            Ok(Some(status)) if status.code() == Some(0) => return Ran::Done,
+            Ok(Some(_)) => return Ran::Refused,
             Ok(None) => {}
             Err(_) => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return false;
+                return Ran::Lost;
             }
         }
         if Instant::now() >= until {
             let _ = child.kill(); // only our own schema child
             let _ = child.wait();
-            return false;
+            return Ran::Lost;
         }
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -517,6 +532,9 @@ pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> 
         return (asked, None);
     };
     let home = scratch.join("codex-home");
+    // Seat nufix2 (REVIEW-nu11 NU11R-3): one CHILD_SECONDS for the whole request (design 1.2, 1.11), both forms within
+    // it; the plain form is asked only where the first ENDED refusing - one killed at the cap is UNAVAILABLE.
+    let until = Instant::now() + Duration::from_secs_f64(CHILD_SECONDS);
     if std::fs::create_dir(&home).is_ok() {
         let env = scratch_environment(backend, &home);
         for (form, experimental) in [("schema", true), ("schema-again", false)] {
@@ -532,8 +550,10 @@ pub fn ask_schema_with<T>(backend: &Backend, read: impl FnOnce(&Value) -> T) -> 
                     .map(|word| (*word).to_owned()),
             );
             argv.push(out.to_string_lossy().into_owned());
-            if !ran(argv, &scratch, env.clone()) {
-                continue;
+            match ran(argv, &scratch, env.clone(), until) {
+                Ran::Done => {}
+                Ran::Refused => continue,
+                Ran::Lost => break,
             }
             asked.answered = true;
             asked.experimental = experimental;
