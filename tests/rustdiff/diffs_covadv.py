@@ -7,18 +7,35 @@ import unittest
 
 from rustdiff import covadv, reference
 
-# The Python both lanes run must be the tag's: the proxy lane forwards only what advproxy/table.py names and runs the rest
-# of the tag's tree as it is, so a checkout whose src/ or advanced/src differed from the tag would compare something else.
-SOURCES = ("src", "advanced/src")
+# The Python both lanes run must be the tag's: advref.run puts the tag's own trees (advref.trees, taken out of git) on the
+# path of both lanes, and the proxy lane forwards only what advproxy/table.py names and runs the rest of that tree as it is.
+# The checkout's own src/ and advanced/src are not run (on the beta line they differ from the tag by design), so the check
+# is that the trees run are the tag's files, every one, and none of them the checkout's.
+SOURCES = ("src/codex_auto_resume", "advanced/src/codex_auto_resume_advanced")
+CRLF, LF = bytes((13, 10)), bytes((10,))
 
 
 class SameSource(unittest.TestCase):
-    def test_the_checkout_runs_the_tags_python(self):
-        done = subprocess.run(["git", "-C", str(covadv.ROOT), "diff", "--stat", reference.TAG, "--", *SOURCES],
-                              capture_output=True, text=True, creationflags=covadv.advref.NO_WINDOW)
-        if done.returncode != 0:
+    def test_both_lanes_run_the_tags_python(self):
+        listed = subprocess.run(["git", "-C", str(covadv.ROOT), "ls-tree", "-r", "--name-only", reference.TAG, "--", *SOURCES],
+                                capture_output=True, text=True, creationflags=covadv.advref.NO_WINDOW)
+        if listed.returncode != 0:
             self.skipTest("%s is not in this checkout" % reference.TAG)
-        self.assertEqual(done.stdout.strip(), "", "src/ or advanced/src differs from %s" % reference.TAG)
+        core, advanced = covadv.advref.trees(reference.TAG)
+        root = core.parent
+        self.assertEqual(advanced.parent.parent, root, "both trees come from one extraction of %s" % reference.TAG)
+        checkout = covadv.ROOT.resolve()
+        self.assertFalse(root.resolve() == checkout or checkout in root.resolve().parents,
+                         "the lanes run the checkout's src, not %s's" % reference.TAG)
+        wanted = set(listed.stdout.split())
+        found = {path.relative_to(root).as_posix() for folder in (core, advanced) for path in folder.rglob("*")
+                 if path.is_file()}
+        self.assertEqual(found, wanted, "the trees run are %s's files, every one" % reference.TAG)
+        for name in sorted(wanted)[::25]:
+            blob = subprocess.run(["git", "-C", str(covadv.ROOT), "show", "%s:%s" % (reference.TAG, name)], capture_output=True,
+                                  creationflags=covadv.advref.NO_WINDOW).stdout
+            # git archive writes the checkout's line endings (.gitattributes); the text is what is compared
+            self.assertEqual((root / name).read_bytes().replace(CRLF, LF), blob.replace(CRLF, LF), "%s is the tag's" % name)
 
 
 class CovAdvDiff(unittest.TestCase):
