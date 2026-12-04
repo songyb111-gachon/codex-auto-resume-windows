@@ -17619,7 +17619,7 @@ where it exists: no STANDARDS change, nothing in docs/STANDARDS*.md touched. nu1
 ### The column table (design 2.3's "list each required column with every reader")
 
 Readers are `LocalSource` methods in `source.rs` (line numbers at this seat's tip); "decides" = what it decides; every column below that decides
-anything stays required. 21 required columns before, 20 after.
+anything stays required. 23 required columns before, 22 after.
 
 | table.column | readers (source.rs) | what it decides | verdict |
 |---|---|---|---|
@@ -17690,15 +17690,15 @@ names it (M12), the reader's `schema_ok` requires the optional list too (M13), t
 Intended entry `NU12a-hint-column-optional` (design 2.3), families and cases:
 
 * `diffs_codex_homes` (`test_schema_variants`, label `schemas`): case 15, home `schema-no-turn-rollout_end_byte_offset`: 66 calls - `resolve ["history"]`
-  (reference `SourceError`, Rust `"thread_history_1.sqlite"`), `latest_failures` x9 and `stalled_turns` x4 and `marker_rows`/`later_turns`/`turn_markers` and
-  `marker_presence` (reference `SourceError`, Rust the empty read: `[]`, `{"history": 0, "queue": 0}`), `passed_over` x11 (Rust `{"seen": 0, ...}`),
-  `activity` x12 (reference all null, Rust `history: true`, `running`/`queued` 0 or null), `projection` x1 (`table` null -> true). The home holds no rows
+  x1 (reference `SourceError`, Rust `"thread_history_1.sqlite"`), `latest_failures` x19, `stalled_turns` x4, `marker_rows` x3, `later_turns` x9, `turn_markers` x1 and
+  `marker_presence` x3 (reference `SourceError`, Rust the empty read: `[]`, `{"history": 0, "queue": 0}`), `passed_over` x13 (Rust `{"seen": 0, ...}`),
+  `activity` x12 (reference all null, Rust `history: true`, `running`/`queued` 0 or null), `projection` x1 (`table` null -> true); 66 in all. The home holds no rows
   (`raw_home` makes the schema only), so Rust's answers are the empty ones. The test stops at its first mismatch: the entry must name the home's case so the
   other calls pass as intended and the other 68 homes are asserted EQUAL.
-* the compat probe: `source_checks` on that home: reference `history_schema` FAIL (and `projection_table`... unchanged, PASS where the table is there), Rust PASS -
+* the compat probe: `source_checks` on that home: reference `history_schema` FAIL (`projection_table` unchanged), Rust PASS -
   `diffs_codex_compat_io` "source checks over 19 homes" holds no home without the column, so nothing there differs; a new case with the column dropped gives
-  `history_schema` FAIL -> PASS and, through the evaluator, `usage_limit_detection`, `usage_reset_hint`, `recovery_turn_tracking`, `outcome_observation`,
-  `transient_classification` COMPATIBLE where the reference says INCOMPATIBLE.
+  `history_schema` FAIL -> PASS, and the capabilities that stand on it (`usage_limit_detection`, `usage_reset_hint`, `recovery_turn_tracking`,
+  `outcome_observation`, `transient_classification`) follow it in the evaluator (not run here: nud's case).
 * `reset_hint` / `failure_snapshot` on a home with a usage-limit turn and no column (nud builds it: `ALTER TABLE thread_turns DROP COLUMN
   rollout_end_byte_offset` on the `reset hints` homes): reference `SourceError`, Rust `{"reset_at": null, "limit_type": "unknown", "uncertain": true}`, equal to what the
   reference answers on the same home with the column NULL (`dropdiff` above: 0 differences over 97 homes). `latest_failures` there: `SourceError` ->
