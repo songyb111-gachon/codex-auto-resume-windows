@@ -17597,3 +17597,83 @@ NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part o
   under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
   GUI test module; the pictures (main session).
 * nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
+
+## Seat nu11p: NU11's MQR probe, the queue route's one proof (branch `car-v0627-nu11p`, from `fbf5b463d`, 2026-12-04)
+
+`measure mqr --thread <throwaway>`, built and proven on fakes only (car-fake-codex-style stand-in engine, scratch homes). It is
+release evidence made once on core's own App Server send; nothing reads it at run time. Never run against the real Codex here.
+
+### What changed
+
+* car-codex (standard workspace, two small seams, both default to the product's behaviour):
+  * `transport.rs`: `Backend.force_app_server` (pub, false in `Backend::new`, probe only). With `second_route && force_app_server`
+    `engine_checks` runs the schema verdict even where `codex queue` still has its flags, and the route becomes `AppServer` on a PASS.
+    The queue CLI is never started through it (the help is still asked, as on the route).
+  * `schema.rs`: `ask_schema_with(backend, read)` runs `read` on the schema document before its scratch folder goes (R5 needs the
+    parameters); `ask_schema` delegates to it, its verdict unchanged.
+* car-adv: `measure_route.rs` (new; `measure::route`), `Measurement::Mqr` (`mqr`, after `m2b-try`; `BETA` = `[M2bTry, Mqr]`),
+  `MEASUREMENT_METHODS` row (`thread/queue/add`, `thread/queue/list`, `thread/queue/delete`), the O3 rows (`schema_ok`, `r1_ok`,
+  `r2_ok`, `r3_ok` must be true), `Seams.route` / `Live::route` / `SystemLive::route` (the backend the probe drives, made by the
+  product's own engine), `Context.directory`, `MQR_ABSENT_THREAD`. Cargo.toml: `[[test]] nu11p_mqr` (harness = false).
+* The record is content-free: booleans, counts, a bucket, R4's number; `thread_given: true` only. The route is forced by the
+  probe-only argument inside a stub launch guard (`body(true)`); reads use core's own `LocalSource` readers (`queue_row`,
+  `queued_rows`, `marker_rows`).
+* `rust/MQR-RUNBOOK.md` (new; Pre/Run/App/See/Record and the hand-off checklist). `advanced/ko_branch.json`: the runbook is
+  `intentionally_english`.
+
+### Where it departs from the design text (decided here, each for a stated reason)
+
+* One conversation step per run (R2, R1 or R3, chosen by who holds the thread), the other steps' passes carried from the record of
+  the SAME `codex_version`; the PASS is the run that completes the three. The three steps need three states of the app that no
+  single run can have. A step that held but leaves the set incomplete ends `blocked` with "this step held; still to run: ...".
+* R1's `queue_row_found` is recorded but not required (the app takes the item at once); a wrong id is still FAIL in R1 when another
+  queued row of ours exists. R4 decides only `error_row_holds` (design 1.3's error row) and never the verdict; `accepted_for_absent`
+  is withdrawn again.
+* The owner's yes is the existing `may_spend` (recorded `owner_yes`): a home that is not under the temporary folder is refused
+  without it. It means the throwaway's small turns, never a credit.
+* FAIL is only the design's five conditions; everything else is `blocked` with a note saying what to do.
+
+### Tests
+
+* `crates/car-adv/tests/nu11p_mqr.rs` (harness = false; the test binary is the stand-in `codex.exe`; simulated clock; 46 checks in 10
+  functions; `cargo test -p car-adv --test nu11p_mqr -- <prefix>` runs one): `pass_after_each_step_held` (a well-behaved fake: R2, R1,
+  R3 each held, the carry, PASS by the completing run), `fails_for_each_condition` (double delivery, missing marker both ways, wrong
+  queue id on a not-held and a holding app, delete not confirmed, delete confirmed but still queued, item ran after its delete, an
+  item taken before its delete answers = blocked, an item never taken = blocked, an add refused = blocked), `r5_decides_before_anything_is_sent`,
+  `the_route_is_forced`, `r4_touches_only_the_error_row`, `a_real_looking_home_needs_the_yes`, `nothing_without_a_thread_or_a_route`,
+  `the_carry_is_of_the_same_codex_only`, `no_capability_rests_on_it` (every capability x parts x beta: a table with MQR absent, FAIL or
+  PASS gives identical warnings, none UNMEASURED/MEASUREMENT_FAILED; autocheck, the tag's measured table, `waiting` and
+  `BETA_NARROWED_BY` name none; a source scan limits the files that name `Mqr`), `the_methods_row`.
+* Lib: `evidence_o3::mqr_rows` (row contradictions; R4 never contradicts a pass), the GF5 test updated for `[M2bTry, Mqr]`.
+* Mutations (scratch runner, 19, each applied, the named check run, the file restored): M01 route not forced, M02 core ignores the
+  force, M03 double delivery unseen, M04 missing marker not FAIL, M05 wrong queue id unseen, M06 delete not confirmed not FAIL, M07 item
+  ran after delete passed, M08 R5 skips the add's parameters, M09 R4's row ignores a queued row, M10 real-looking home without the yes,
+  M11 one step passes the set, M12 other Codex's passes carried, M13 stub guard not permitting, M14 `ask_schema_with` hands nothing,
+  M15 a capability rests on MQR, M16 MQR not a beta measurement, M17 methods row lacks the list, M18 O3 does not want R3: all 18 KILLED
+  by a named failing check. M05 first SURVIVED (redundant in R2); the R1 wrong-id check was added and then killed it. M19 (the queue
+  id's shape not asked) is an equivalent mutant: core refuses a non-canonical id before the probe sees it; left as is.
+
+### Gates (tip = the commit before this section, every guard set, CODEX_AUTO_RESUME_CODEX_EXE missing)
+
+* advanced/rust: fmt, clippy `--all-targets -D warnings`, deny rc=0; `cargo test --workspace` 323 passed 0 failed, `nu11p_mqr` 46 checks.
+* rust/: fmt, clippy, deny rc=0; `cargo test --workspace --no-fail-fast` 432 passed, 11 failed: the known guard refusals (they need a
+  guard unset; none touches this seat). check_groundwork OK (17 standard crates, 3 advanced). `tests/test_korean.py` OK (34, 1 skipped).
+* rustdiff (`--build --reference v0.6.26 --reference-python bundled`, `-k VocabularyDiff -k test_protocol -k diffs_advmeasure -k
+  O3Diff -k diffs_intended`): Ran 38; tests 33 EQUAL, 3 INTENDED, 2 DIFFER; cases 8688 EQUAL, 85 INTENDED, 2 DIFFER, 0 STALE. The two
+  are the cases the GF5 entries already name, now also holding the new id: `vocab#59ffd67e3289` (Measurement lists `mqr` after
+  `m2b-try`; entry `GF5-m2b-try-listed`) and `protocol#ec5c783653bd` (`MEASUREMENT_METHODS` has the `mqr` row; entry
+  `GF5-m2b-try-methods`). diffs_advmeasure, O3Diff and the intended-entries check are unchanged. `intended.json` was NOT edited.
+* check_rebuild (`CAR_REBUILD_DIR` on D:, on the committed tip `891cc9eec`, my scratch folder removed after): rc=0, every standard program the same with and
+  without the advanced folder, the advanced programs the same built twice, no profile path in any .exe, .dll or .pdb.
+
+### For nud and the main session
+
+* nud: the intended entry `NU11-mqr-probe` (the two cases above, the same two the GF5 entries hold: either extend those entries'
+  allowed answers by the new id or give the two cases to the new entry). Reason: the beta lists one more measurement and one more
+  methods row; nothing else differs.
+* Main session (skills, outside the repo): car-measure `bridge.ps1` `$script:CarIds` gets `'mqr'` (one throwaway thread, not a list)
+  and `-MaySpend` is allowed for `mqr` beside `mr` (as the owner's yes for the throwaway's turns, never a credit; keep
+  `-OwnerSaidYes`; pass `may_spend`); car-advanced-compat `catalog.json` gets the `mqr` row (release evidence made once, not compat
+  data; run by the measurement session in three states); `measure_runbook.md` gets the MQR section copied from `rust/MQR-RUNBOOK.md`.
+* Owner: a FAIL (the second route stays off), the three-state live run, nu11e's STANDARDS amendment after a PASS. R6 (an add while a
+  TUI or IDE server holds the thread) is not measured here.
