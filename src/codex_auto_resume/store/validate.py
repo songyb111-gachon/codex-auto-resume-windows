@@ -193,6 +193,14 @@ def _claim_cost(row, refund: bool = False, parent=None) -> str:
     return ", ".join(template % (column, column, amount) for column, amount in cost)
 
 
+def _priced(store, connection, row, refund: bool = False) -> str:
+    """_claim_cost of `row`, with the parent a usage limit's link is weighed against (progress_link, issue #73) read
+    in the caller's transaction (store/claims.py): a claim and its refund see the same two rows, so they agree."""
+    parent_id = row["parent_interruption_id"] if is_usage(row) else None
+    parent = None if parent_id is None else store._row(connection, parent_id)
+    return _claim_cost(row, refund=refund, parent=parent)
+
+
 def reset_refused(row, now, vector, relaxed, ledger, carried):
     """(gate, reason) when the claim refuses a verified reset's day (relaxed "reset", v0.6.22, issue #59), written into
     `vector` too, or None: only while its recorded reset is behind `now` (failures.reset_verified), the usage gate
