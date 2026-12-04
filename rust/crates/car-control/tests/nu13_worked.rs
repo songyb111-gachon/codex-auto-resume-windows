@@ -633,3 +633,36 @@ fn a_home_with_the_advanced_editions_files_counts_what_the_own_report_can_tell_t
         Some((0, 0, 0))
     );
 }
+
+/// NU11R-1 (seat nu11r, plans/v0627-rust/REVIEW-nu11.md): on a home with the advanced edition's files every claimed
+/// record is "beyond reach" for the Dashboard's report (`by_route(rows, {}, Some(inf))`), which the own report says
+/// (`left_out.beyond_reach`) - but the grade drops that count and says "none yet": a computer whose product recovered
+/// three times with this Codex is told it recovered none. Design 3.2: "none yet" is for no records; a grade that cannot
+/// tell the route of its records says it cannot (unavailable, "-"), never "none yet". Fails on 6e0f51082.
+#[test]
+fn nu11r_1_an_advanced_home_whose_claims_cannot_be_routed_never_reads_none_yet() {
+    let mut home = Home::new("nu11r-1", &[(NOW - 1000.0, THIS)]);
+    for index in 0..3 {
+        let at = NOW + f64::from(index) * 100.0;
+        home.record(at, "recovered", true, &[("last_claim_at", format!("{at}"))]);
+    }
+    let advanced = std::path::PathBuf::from(&home.control().paths.advanced_dir);
+    std::fs::create_dir_all(&advanced).unwrap();
+    std::fs::write(advanced.join(car_config::paths::OWNER_MARKER), b"ours").unwrap();
+    let view = view_of(THIS);
+    // The own report itself says three records were left out as beyond its reach - it does not say "none".
+    let told = reading::read_all(home.control(), Some(Some(view.clone()))).expect("the own report reads");
+    let beyond = match &told {
+        Value::Object(map) => match map.get("left_out") {
+            Some(Value::Object(left)) => left.get("beyond_reach").cloned(),
+            _ => None,
+        },
+        _ => None,
+    };
+    assert_eq!(beyond, Some(Value::from(3)));
+    let worked = home.control().worked_here(&view);
+    assert_ne!(
+        worked.state, NONE_YET,
+        "NU11R-1: three recoveries whose route the grade cannot tell are shown as \"none yet\""
+    );
+}
