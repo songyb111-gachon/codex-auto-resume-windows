@@ -17597,3 +17597,111 @@ NU13 of plans/v0627-rust/NU11-13-DESIGN.md section 3, beta.3 wave A, core part o
   under `ReportedLine` in `gui/DashboardCompat.cs` ("-" for unavailable); a KNOWN_DRIFT line for `test_consumer_fields` if needed; the
   GUI test module; the pictures (main session).
 * nud: the intended entry `NU13-status-local` and `NU13-meaning-compatible` for the catalog sentence (nusurf's change).
+
+## Seat nu12a: a hint-only history column stops being required (branch `car-v0627-nu12a`, from `fbf5b463d` = the beta.2 rehearsal + nu11a + nu13, 2026-12-04)
+
+NU12a of plans/v0627-rust/NU11-13-DESIGN.md 2.3, beta.3 wave B. B5 ("only if every column it reads exists") already covers a column read only
+where it exists: no STANDARDS change, nothing in docs/STANDARDS*.md touched. nu12b (the documented second source) is beta.4 and not here.
+
+### What changed (car-codex only: `paths.rs`, `source.rs`; `compat/probes.rs` needed no edit)
+
+* `paths::Kind` gained `optional` (the columns this product reads only for a hint, a label or a diagnostic, and only where `PRAGMA table_info`
+  lists them). `DB_KINDS` history lists `thread_turns.rollout_end_byte_offset` there and no longer in `tables`; every other kind has `optional: &[]`.
+* `source.rs` `hint` (the one reader, behind `reset_hint` and `failure_snapshot`): asks `PRAGMA table_info(thread_turns)` and selects the column where
+  it is listed, else `NULL AS rollout_end_byte_offset`. A NULL bound is `rollout::scan`'s existing "no bound" answer, so a turn of a database without the
+  column answers `unknown_reset()` exactly as a turn whose column holds none; the usage-limit policy then reads the usage or polls, as for any record
+  without a hint (`car-engine/detect.rs` registers `reset_at: None, uncertain: true`). `resolve`/`schema_ok` and the compat probe
+  (`probes::source_checks`) read `tables` only, so history_schema, usage_limit_detection, usage_reset_hint, recovery_turn_tracking,
+  outcome_observation, transient_classification now stand on the eight decision columns.
+* Not touched: car-adv's own readers (`measure_history.rs` MGAVE, `codex/*.rs` TURN_COLUMNS) are the advanced edition's measurement and channel
+  reads with their own column lists; they are not `paths.rs`'s and still name the column where they read it.
+
+### The column table (design 2.3's "list each required column with every reader")
+
+Readers are `LocalSource` methods in `source.rs` (line numbers at this seat's tip); "decides" = what it decides; every column below that decides
+anything stays required. 21 required columns before, 20 after.
+
+| table.column | readers (source.rs) | what it decides | verdict |
+|---|---|---|---|
+| threads.id | `eligibility` 435, `chain`/`ids` 537-619, `owner` 673-750 (`WHERE id=?`), `composed` 388 | which conversation a turn belongs to | required |
+| threads.rollout_path | `written_by` 364, `composed` 388, `eligibility` 435, `chain` 537, `owner` 673, `rollout_path` 759, `activity` 2001 | the file read and confined to the sessions folder | required |
+| threads.source / thread_source / archived / history_mode | `eligibility` 435-470 (ThreadRow), `composed` 388 (thread_source) | eligibility (eligibility.rs 129-169) | required |
+| thread_turns.thread_id / turn_id | every turn read (keys) | identity of the turn | required |
+| thread_turns.status | `latest_failures` 811, `passed_over` 863, `stalled_turns` 1008, `progress` 1289, `later_turns` 1583, `turn_observation` 1644, `activity` 2001 | failed / inProgress / settled | required |
+| thread_turns.error_json | `latest` 779, `latest_failures`, `passed_over`, `hint` (eligibility only) | the failure's category (usage limit, transient, unknown) | required |
+| thread_turns.started_at | `latest_failures`, `passed_over`, `stalled_turns` 1036-1050, `activity` 2139-2147 | detection window, a stalled turn, ended-by-boot | required |
+| thread_turns.completed_at | `latest_failures` 827, `progress` 1309-1328, `later_turns`, `turn_observation` 1746-1751, `hint`'s reset-window argument | the settle, the detection window | required |
+| thread_turns.rollout_ordinal | `latest_row` 649, `latest_failures`, `passed_over`, `stalled_turns`, `later_turns`, `turn_observation`, `activity` | the latest turn and "a later turn exists" | required |
+| thread_turns.first_user_item_id | `marker_rows` 1481-1482, `later_turns` 1601-1603 | which turn our continuation started (the marker turn) | required |
+| **thread_turns.rollout_end_byte_offset** | **`hint` only** (select 1375, bound 1434) -> `rollout::reset_scan` / `failure_scan` | **the byte where the reset hint's scan ends; nothing else** | **optional** |
+| thread_items.thread_id / turn_id / item_id | `marker_rows` 1480-1482, `later_turns` 1601, `turn_item_counts` 1806, `turn_markers` 1863, `marker_presence` 1904 | the marker proof's join to its turn | required |
+| thread_items.item_type | `marker_rows` 1485, `later_turns` 1603, `turn_observation` 1708-1712, `turn_progress` 1786, `turn_item_counts` 1827, `marker_presence` 1887 | progress evidence, the marker's user message | required |
+| thread_items.item_json | `marker_rows` 1480-1485, `later_turns` 1604, `turn_observation` 1711, `marker_presence` 1887-1912 (`instr(item_json, marker)`) | the marker proof | required |
+| queued_items.id / thread_id / payload_json | `queued_rows` 1507, `queue_row` 1539, `foreign_queued` 1564, `marker_presence` 1922 | our queued row, its withdrawal, the queue marker proof | required |
+
+Verdict: exactly one column is a hint, and it moves - the design's `rollout_end_byte_offset`. No other required column is read only for a hint, a
+label or a diagnostic (the labels - name, cwd, project_id - and `final_agent_item_id`, `created_at_ms` were already optional).
+
+### Tests (`rust/crates/car-codex/tests/nu12a_hint_column.rs`, 7 tests, `cargo test --locked -p car-codex --test nu12a_hint_column`)
+
+* `the_required_columns_are_the_decision_columns_and_the_hint_column_is_optional`: the required lists written out in the test (6 + 8 + 5 + 3), the
+  byte bound the one entry of `optional`, no column both.
+* `a_history_without_the_hint_column_is_supported_and_compat_passes`: `source_checks` history_schema / projection_table / state / queue PASS and
+  `resolve("history")` Ok, with and without the column.
+* `a_history_without_a_decision_column_is_still_refused`: every one of the 22 required columns taken away in turn (with and without the byte bound
+  beside it): `resolve` is an error and the probe says FAIL.
+* `a_usage_limit_without_the_column_is_found_and_its_hint_is_none`: `latest_failures` finds the usage-limit record; `reset_hint` and `failure_snapshot`
+  answer Ok with `reset_at` null, `limit_type` unknown, `uncertain` true (v0.6.26 refuses the whole history there).
+* `the_hint_without_the_column_is_the_hint_of_a_turn_whose_column_holds_none`: the two answers are the same map.
+* `a_history_with_the_column_reads_its_hint_as_before`: with the column the hint is the scan's (`reset_at` = the snapshot's reset, `codex:primary`).
+* `only_the_hint_reads_the_column`: the column is named only in paths.rs and source.rs, and in source.rs only inside `hint`.
+
+Mutations (`scratchpad/car-v0627-nu12a-mutate.py`, each applied, the test run, the file written back), 15 of 15 killed: M1 the column required again (= the
+change reverted: 4 tests fail), first_user_item_id / completed_at / error_json / rollout_ordinal / status / started_at moved to optional (M2-M7), threads.archived
+and queued_items.payload_json dropped from the required lists (M8, M9), `hint` always selects the column (M10), `hint` never reads it (M11), a second reader
+names it (M12), the reader's `schema_ok` requires the optional list too (M13), the probe requires it too (M14), a decision column listed in `optional` beside
+`tables` (M15). "Each test fails with the change reverted": the file does not build without `Kind.optional`, and M1 is the same revert at the list level.
+
+### Checks
+
+(every run with every CAR_NO_REAL_* guard and CAR_NO_POWER_ACTION=1 set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+* rust/: fmt, clippy --all-targets -D warnings, deny: rc=0. `cargo test --locked --no-fail-fast`: 439 passed, 11 failed, 4 ignored; the 11 are the guards'
+  known refusals only (car-control launch_detached x2, car-platform credman x1, detached x1, inherit x2, listed x2, registry_override x1, toast_guard x1,
+  car-watcher `api::tests` x1; none unset); `nu11_route`: every check holds; `nu12a_hint_column`: 7 of 7.
+* advanced/rust/: fmt, clippy, deny: rc=0; test 322 passed, 1 ignored. check_groundwork: OK (17 standard crates, 3 advanced).
+* rustdiff `run.py --build -v -k codex --reference v0.6.26 --reference-python bundled` (bundled 3.14.10): Ran 88 tests; tests 84 EQUAL, 3 INTENDED (GF5 and
+  NU8's, none of this seat's), 1 DIFFER = `diffs_codex_homes.HomeDiff.test_schema_variants`; cases through the rails 1150609 EQUAL, 15 INTENDED, 0 DIFFER, 0 STALE.
+  Every family that reads a home WITH the column is EQUAL (reset hints 42 homes 6384 calls, odd rows, splits, items and markers, superseded, stalled, eligibility,
+  the compat source checks over 19 homes, the advanced readers, autocheck, transport, pairing ... as the nu11a section's list). The one difference is
+  the case the design names: the schema variant `schema-no-turn-rollout_end_byte_offset`. The diff stops at its first mismatch, so a scratch run
+  (`scratchpad/car-v0627-nu12a-collect.py`, `CodexBase.report` made to record instead of fail, nothing in the worktree changed) listed them all: of the 69
+  homes of that test exactly one differs, in 66 calls, all of them reads of the history database, and nothing else (the other 68 homes: every call equal,
+  including the 8 other missing-turn-column homes, each of which the reader still refuses as the tag does).
+* A second scratch diff (`scratchpad/car-v0627-nu12a-dropdiff.py`): every home of 13 of the homes diffs' tests (codexsim x3, splits, reset hints, superseded and
+  trigger, odd rows, items and markers, stalled and activity, eligibility x2, rollout first lines, rollout paths) was run twice - the REFERENCE on the home with
+  `rollout_end_byte_offset` NULL in every row, RUST on the same home with the column DROPPED (`ALTER TABLE ... DROP COLUMN`) - 97 homes, 50693 calls
+  (the 97 `written` reads left out: the rewrite changes mtimes), 0 differences. So Rust without the column answers what v0.6.26 answers with the column
+  holding none: the only difference to the tag is where the tag refuses.
+* check_rebuild: see the seat's return (run on the committed HEAD of this section, scratch on D:, removed after).
+
+### For nud (`tests/rustdiff/diffs_codex_nu11.py` and `tests/rustdiff/intended.json`; this seat adds neither)
+
+Intended entry `NU12a-hint-column-optional` (design 2.3), families and cases:
+
+* `diffs_codex_homes` (`test_schema_variants`, label `schemas`): case 15, home `schema-no-turn-rollout_end_byte_offset`: 66 calls - `resolve ["history"]`
+  (reference `SourceError`, Rust `"thread_history_1.sqlite"`), `latest_failures` x9 and `stalled_turns` x4 and `marker_rows`/`later_turns`/`turn_markers` and
+  `marker_presence` (reference `SourceError`, Rust the empty read: `[]`, `{"history": 0, "queue": 0}`), `passed_over` x11 (Rust `{"seen": 0, ...}`),
+  `activity` x12 (reference all null, Rust `history: true`, `running`/`queued` 0 or null), `projection` x1 (`table` null -> true). The home holds no rows
+  (`raw_home` makes the schema only), so Rust's answers are the empty ones. The test stops at its first mismatch: the entry must name the home's case so the
+  other calls pass as intended and the other 68 homes are asserted EQUAL.
+* the compat probe: `source_checks` on that home: reference `history_schema` FAIL (and `projection_table`... unchanged, PASS where the table is there), Rust PASS -
+  `diffs_codex_compat_io` "source checks over 19 homes" holds no home without the column, so nothing there differs; a new case with the column dropped gives
+  `history_schema` FAIL -> PASS and, through the evaluator, `usage_limit_detection`, `usage_reset_hint`, `recovery_turn_tracking`, `outcome_observation`,
+  `transient_classification` COMPATIBLE where the reference says INCOMPATIBLE.
+* `reset_hint` / `failure_snapshot` on a home with a usage-limit turn and no column (nud builds it: `ALTER TABLE thread_turns DROP COLUMN
+  rollout_end_byte_offset` on the `reset hints` homes): reference `SourceError`, Rust `{"reset_at": null, "limit_type": "unknown", "uncertain": true}`, equal to what the
+  reference answers on the same home with the column NULL (`dropdiff` above: 0 differences over 97 homes). `latest_failures` there: `SourceError` ->
+  the usage-limit record; `detect`/registration in the engine: a record with `reset_at` None, `uncertain` true.
+* EQUAL and to assert: every home WITH the column (the whole of `diffs_codex_homes`, `diffs_codex_compat_io`, `diffs_advcodex_*`), a home without a decision
+  column (the 8 turn columns, the 6 thread columns, the 5 item columns, the 3 queue columns: reference FAIL and Rust FAIL, `resolve` refuses on both).
