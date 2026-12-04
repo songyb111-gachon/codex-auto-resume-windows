@@ -67,13 +67,14 @@ def _condition(job: str) -> str | None:
 
 
 def _evaluate(condition: str, private=False, test="success", build="success", cancelled=False, event="push",
-              tagged=True) -> bool:
+              tagged=True, rust="success", tested="true") -> bool:
     """A job condition as the runner reads it (tests/workflow_conditions.py: read, never run as code), for the values
-    given: the repository's `private`, the needed jobs' results, whether the run was cancelled, the event, and whether
-    the ref is a v-tag."""
+    given: the repository's `private`, the needed jobs' results, whether the run was cancelled, the event, whether
+    the ref is a v-tag, and the Rust call's result and its `tested` word (rust.yml's release-gate)."""
     values = {"github.event.repository.private": private, "needs.test.result": test, "needs.build.result": build,
               "cancelled()": cancelled, "github.event_name": event,
-              "github.ref": "refs/tags/v1.2.3" if tagged else "refs/heads/main"}
+              "github.ref": "refs/tags/v1.2.3" if tagged else "refs/heads/main",
+              "needs.rust.result": rust, "needs.rust.outputs.tested": tested}
     return bool(workflow_conditions.evaluate(condition, values))
 
 
@@ -265,25 +266,43 @@ class ThePrivateRunBuildsAndChecksOnlyTests(unittest.TestCase):
         self.jobs = _jobs()
 
     def test_the_suite_runs_only_in_the_public_repository(self):
-        condition = _condition(self.jobs["test"])
-        self.assertEqual(condition, "github.event.repository.private != true")
-        self.assertTrue(_evaluate(condition, private=False))
-        self.assertFalse(_evaluate(condition, private=True))
-        # Unchanged where it runs: the six parts of the release lane.
-        self.assertIn("part: [1, 2, 3, 4, 5, 6]", self.jobs["test"])
-        self.assertIn('python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate',
+        # From the v0.6.27 first beta the suite is rust.yml's jobs (`rust`) and the rest of the release lane (`test`).
+        for name in ("rust", "test"):
+            with self.subTest(job=name):
+                condition = _condition(self.jobs[name])
+                self.assertEqual(condition, "github.event.repository.private != true")
+                self.assertTrue(_evaluate(condition, private=False))
+                self.assertFalse(_evaluate(condition, private=True))
+        self.assertIn("part: [1, 2]", self.jobs["test"])
+        self.assertIn('python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate',
                       self.jobs["test"])
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.jobs["rust"])
 
     def test_the_build_waits_for_every_part_in_the_public_repository_and_for_none_in_a_private_one(self):
-        self.assertIn("    needs: test\n", self.jobs["build"])
+        self.assertIn("    needs: [rust, test]\n", self.jobs["build"])
         condition = _condition(self.jobs["build"])
         for private, test, cancelled, builds in (
                 (False, "success", False, True), (False, "failure", False, False), (False, "cancelled", False, False),
                 (False, "skipped", False, False), (False, "success", True, False),
-                (True, "skipped", False, True), (True, "success", False, True), (True, "failure", False, False),
-                (True, "skipped", True, False)):
+                (True, "success", False, True), (True, "failure", False, False)):
             with self.subTest(private=private, test=test, cancelled=cancelled):
                 self.assertEqual(_evaluate(condition, private=private, test=test, cancelled=cancelled), builds)
+        # The Rust call: its result and its gate's word, both (a call whose jobs were all skipped succeeds, saying nothing).
+        for private, rust, tested, test, cancelled, builds in (
+                (False, "success", "true", "success", False, True),
+                (False, "success", "", "success", False, False),
+                (False, "failure", "", "success", False, False),
+                (False, "cancelled", "", "success", False, False),
+                (False, "skipped", "", "skipped", False, False),
+                (False, "skipped", "", "success", False, False),
+                (False, "success", "true", "skipped", False, False),
+                (True, "skipped", "", "skipped", False, True),
+                (True, "skipped", "", "skipped", True, False),
+                (True, "failure", "", "skipped", False, False),
+                (True, "skipped", "", "failure", False, False)):
+            with self.subTest(private=private, rust=rust, tested=tested, test=test, cancelled=cancelled):
+                self.assertEqual(_evaluate(condition, private=private, test=test, cancelled=cancelled, rust=rust,
+                                           tested=tested), builds)
 
     def test_publishing_still_needs_a_tag_push_and_a_build_that_passed(self):
         self.assertIn("    needs: build\n", self.jobs["publish"])

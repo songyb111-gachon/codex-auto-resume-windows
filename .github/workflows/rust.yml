@@ -4,18 +4,50 @@ name: rust
 # shipped (D16); from the v0.6.27-alpha, whose Rust line is merged into dev (DECISIONS 2026-12-01, "dev·main에 먼저"),
 # they run on dev too, so a dev commit is green only once its Rust builds, passes and packs: the `tests` lanes build no
 # Rust, and test_rust_install's proofs skip there. main takes only commits dev proved. Nothing here publishes anything.
+# From the first beta (owner, 2026-12-04, DECISIONS.md "첫베타") release.yml calls this file (`workflow_call`) as its test
+# gate: one definition of each Rust check, run on dev's pushes and on the tagged commit before anything is built to publish
+# (rust/RELEASE-TESTS.md: which test files each job runs, and the Python job the release keeps for the rest).
 on:
   push:
     branches: [dev, "car-v0627-*", "wip/rust*"]
   # rust-durations.yml asks for a run of the table it committed (a push made with the workflow token wakes no workflow).
   workflow_dispatch:
+  # release.yml's `rust` job (seat relrust, the owner's decision of 2026-12-04, DECISIONS.md "첫베타"): from the v0.6.27
+  # first beta the release run's tests are these jobs, the same file dev runs, and `build` waits for them. A called workflow
+  # runs in its caller's run, from the caller's commit (docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows,
+  # "Calling a reusable workflow": a `./` reference takes the file from the caller's commit), and "the `github` context is
+  # always associated with the caller workflow" (docs.github.com/en/actions/reference/workflows-and-actions/
+  # reusing-workflow-configurations, "github context"): github.ref is the release's tag, github.event its push, and the
+  # repository guard below reads the same repository. So nothing here is told it is in a release but by these inputs.
+  workflow_call:
+    inputs:
+      release:
+        description: "Called by release.yml: never cancelled by a later run, and release-gate says every job passed."
+        type: boolean
+        default: false
+      ref:
+        description: "What every job checks out: the release's own `github.event.inputs.ref || github.ref`, the commit its build builds."
+        type: string
+        default: ""
+    outputs:
+      tested:
+        description: "'true' only when release-gate ran: every Rust job of this call passed. Empty when any failed or none ran."
+        value: ${{ jobs.release-gate.outputs.tested }}
 
 permissions:
   contents: read
 
+# A newer push to a branch stands in for an older one. A release's call never does, and is never stood in for: its group is
+# rust-release-<ref> (a dev push's is rust-<ref>, so a release dispatched from dev and a push to dev are two groups), and it
+# cancels nothing. The workflow-level group may use the `inputs` context and cancel-in-progress an expression
+# (docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax, "concurrency", and its example "Only cancel
+# in-progress jobs or runs on specific branches"). The group names no github.workflow: a called workflow reads its caller's
+# name there, and a group shared with release.yml's would cancel the release (reusing-workflow-configurations, "Supported
+# keywords for jobs that call a reusable workflow"); release.yml's group is release-<ref>. Whether or not GitHub applies a
+# called file's own workflow-level group, a release's Rust jobs can then neither cancel nor be cancelled by another run.
 concurrency:
-  group: rust-${{ github.ref }}
-  cancel-in-progress: true
+  group: rust-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
+  cancel-in-progress: ${{ !inputs.release }}
 
 env:
   CARGO_TERM_COLOR: never
@@ -42,6 +74,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - name: Install the pinned toolchain
@@ -101,6 +135,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install the pinned toolchain
         working-directory: rust
@@ -125,6 +161,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           fetch-depth: 0
       - name: Set up Python
@@ -177,6 +215,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - name: Install the pinned toolchain
         working-directory: rust
@@ -225,6 +265,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           # The suite reads tagged releases' sources (git show), as test.yml's lanes do.
           persist-credentials: false
           fetch-depth: 0
@@ -285,6 +327,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty but in a release's call (the push's or dispatch's own commit); there, the release's tag or ref.
+          ref: ${{ inputs.ref }}
           persist-credentials: false
           fetch-depth: 0
       - name: Set up Python
@@ -322,3 +366,22 @@ jobs:
             ${{ runner.temp }}/seconds.json
           retention-days: 30
           if-no-files-found: warn
+
+  # release.yml's word that every Rust job of its call passed (seat relrust). A job that `needs` others and has no status
+  # function in its `if` runs only when every one of them succeeded: "If a job fails or is skipped, all jobs that need it are
+  # skipped unless the jobs use a conditional expression" (docs.github.com/en/actions/reference/workflows-and-actions/
+  # workflow-syntax, "jobs.<job_id>.needs"). So `tested` is 'true' only when all six jobs ran and passed, every part of every
+  # matrix; release.yml's build asks for it, so a call whose jobs were all skipped (a fork, where the guard is false) is not
+  # taken for a tested one. Outside a release's call it is skipped and starts no runner. It runs nothing of the repository's.
+  release-gate:
+    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && inputs.release
+    needs: [rust, rebuild, package, rust-build, rust-core, rust-proxy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tested: ${{ steps.passed.outputs.tested }}
+    steps:
+      - name: Every Rust job of the release passed
+        id: passed
+        shell: bash
+        run: echo "tested=true" >> "$GITHUB_OUTPUT"
