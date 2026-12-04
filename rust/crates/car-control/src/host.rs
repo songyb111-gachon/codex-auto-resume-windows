@@ -503,15 +503,8 @@ impl Host for SystemHost {
     }
 
     fn watcher_running(&self, state_dir: &Path) -> Option<bool> {
-        let mut mutex = car_platform::sync::Mutex::new(&state_dir.to_string_lossy(), 0.0).ok()?;
-        match mutex.enter() {
-            Ok(()) => {
-                mutex.exit();
-                Some(false)
-            }
-            Err(error) if error.0 == "mutex_busy" => Some(true),
-            Err(_) => None,
-        }
+        // Asked off this thread: the watcher reads its own status on the thread that holds its mutex (seat popfix).
+        car_platform::sync::held_elsewhere(&state_dir.to_string_lossy())
     }
 
     fn startup_value(&self) -> Option<String> {
