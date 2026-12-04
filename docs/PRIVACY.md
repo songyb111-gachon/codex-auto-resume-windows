@@ -146,15 +146,18 @@ the plugin inside a Codex conversation, whatever its tools and commands return �
 include conversation UUIDs, recovery counts and local paths.
 [When you use it from Codex](#when-you-use-it-from-codex) says exactly what that is.
 
-This is a property of the code rather than a policy: nothing under `src/` or `scripts/*.py`
-imports a networking module, and a test fails if an import statement names one, so the
-watcher opens no connection of its own. The connections it causes go through the official
+This is a property of the code rather than a policy: from v0.6.27 the watcher is the Rust core,
+and the standard edition's binaries carry no networking code - they import no networking library,
+and the core's only HTTPS code is called by the advanced edition's courier alone - so the
+watcher opens no connection of its own. The Python sources under `src/` and `scripts/*.py`, the
+reference the core is tested against, import no networking module either, and a test fails if an
+import statement names one. The connections it causes go through the official
 Codex binary.
 
 ## Installing it
 
 The Codex plugin is the recommended way in, and it is not self-contained: the watcher, the
-settings window and the Windows runtime arrive in the release archive. So when you ask Codex
+settings window and the programs they run on arrive in the release archive. So when you ask Codex
 to set up auto resume, `scripts/bootstrap.ps1` downloads that archive, unless that version
 is already installed and you did not pass `-Force` (then it re-runs setup instead: it
 repairs the registrations and starts the watcher if it is not running) or you pass it a
@@ -237,14 +240,15 @@ v0.5.0 through v0.5.7 were built by the earlier single-job release workflow, whi
 its GitHub Actions by floating tags rather than pinned commits, and the executables in those
 archives are not reproducible, so you cannot rebuild them byte for byte to compare. The
 separate build and publish jobs, the commit-pinned actions and the reproducible executables are
-new in v0.6.0. Nothing this project builds is Authenticode-signed — the two executables, the setup programs,
-`Install.cmd`, `Uninstall.cmd` and the PowerShell scripts — while the bundled Python
-interpreter (`pythonw.exe`, `python.exe` and its DLLs) keeps the Python Software Foundation's
-signature, and the two Visual C++ runtime DLLs keep Microsoft's.
+new in v0.6.0. Nothing this project builds is Authenticode-signed — the programs, the setup programs,
+`Install.cmd`, `Uninstall.cmd` and the PowerShell scripts — and from v0.6.27 an archive carries no
+file signed by anyone else: up to v0.6.26 the bundled Python interpreter (`pythonw.exe`, `python.exe`
+and its DLLs) kept the Python Software Foundation's signature, and two Visual C++ runtime DLLs
+Microsoft's.
 
 The watcher itself contacts no GitHub host: the code that reaches the network is the
-PowerShell installer, and a test fails if any module under `src/` or `scripts/*.py` imports
-a networking module. The update check and the compatibility refresh are that same installer,
+PowerShell installer: the Rust core imports no networking library, and a test fails if any
+module under `src/` or `scripts/*.py` imports a networking module. The update check and the compatibility refresh are that same installer,
 run by a button rather than on a schedule, and never by the watcher. A Codex
 process, including one this tool starts, may refresh Git marketplaces of its own accord;
 that is Codex's behaviour, and once installing has
@@ -444,12 +448,12 @@ a conversation, project or folder name containing a curly quote could run as a c
 (before v0.4.0, notifications held only fixed text, a time and a short id). In v0.5.0
 through v0.5.6 the Start Menu shortcut's paths were written into its script the same way;
 those come from where the tool is installed rather than from a conversation. v0.5.7 fixed
-both. No Python code here uses `shell=True`, `os.system`, `eval` or `exec`, and every
-Python subprocess gets an argument list. Installing, uninstalling and the plugin's setup are PowerShell
+both. The Rust core starts every process with an argument list and never through a shell,
+and evaluates no code it reads. Installing, uninstalling and the plugin's setup are PowerShell
 scripts as well (`install\install.ps1`, `scripts\bootstrap.ps1`), and the installer runs
 the `codex plugin` commands listed above. The update check and, from v0.6.5, the compatibility
 refresh are `scripts\bootstrap.ps1` too, started from the window by Windows PowerShell's full
-path; the refresh then runs this installation's own bundled Python once, to validate what it
+path; the refresh then runs this installation's own validator once, to check what it
 downloaded.
 
 The resumed turn is not run by any of those processes. `codex queue` places the message in
@@ -586,7 +590,7 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   name or its path; and a message you wrote for one conversation, from its task's row in the
   Dashboard, beside that conversation's id: at most 50 of them, each a Custom message in every way;
 - `config/strings-cache.json` — written by the Dashboard window so it can show its first screen
-  without waiting for the Python side: the interface text in the language it resolved, the stored
+  without waiting for the core: the interface text in the language it resolved, the stored
   Interface language and the language Windows prefers, and the key that says whether the copy is
   still good - the window's version, the installation's full path (which normally includes your
   Windows user name), SHA-256 digests of the interface catalogs, the language modules and
@@ -601,9 +605,9 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   profile that cannot be read is no profile, and deleting it only makes the next opening a little
   slower. `Uninstall.cmd` with `-Purge` removes it with the rest of `config/`;
 - `config/compat-cache.json`, from v0.6.5 — the Codex compatibility data you last asked for, kept
-  only if it passed validation. Its one writer is this installation's validator (`controlcli
-  compat-import`): a refresh downloads to a temporary file, hands it to the validator and deletes
-  it, and `auto_resume.py compat --import FILE` hands it a file you supply. It holds the data file
+  only if it passed validation. Its one writer is this installation's validator (the bridge's
+  `compat-import`): a refresh downloads to a temporary file, hands it to the validator and deletes
+  it, and `codex-auto-resume.exe compat --import FILE` hands it a file you supply. It holds the data file
   as published - the Codex versions it covers, capability states and reason codes, dates and a
   sequence number - with when it was stored and whether it came from a refresh or a file. Nothing
   in it is about you, this machine or your conversations. It is checked again every time it is
@@ -682,7 +686,7 @@ default (or wherever `CODEX_AUTO_RESUME_PLUGIN_HOME`, or failing that
   are kept: a new copy deletes the oldest beyond that. They go with the rest of `config/` under
   `Uninstall.cmd -Purge`, and the command line's `uninstall` deletes them unless you pass `--keep-state`;
 - `logs/` — `auto-resume.log`, what the watcher did, by reason code and conversation UUID;
-  `errors.log`, the Python traceback when something goes wrong; `launcher.log`, a line
+  `errors.log`, the error's record when something goes wrong (up to v0.6.26 a Python traceback); `launcher.log`, a line
   per launch (and why, if one failed); and, from v0.6.9, `codex-start.log`, a line each time Codex
   starts the plugin's MCP server, holding that process's id, what Windows wrapped it in and which
   of a fixed set of decisions was taken - no path, no file name, nothing from a conversation.
@@ -692,7 +696,7 @@ directory's path, which normally includes your Windows user name, and the versio
 `codex --version` printed - until v0.6.4 only for a Codex version this tool was not verified
 against, from v0.6.5 for every version, beside what the compatibility data says about it, as
 codes. Prompt text, assistant output, tool output and Codex's error text are not deliberately
-written to any log. When something fails, `errors.log` receives the full Python traceback, and
+written to any log. When something fails, `errors.log` receives the error's full record, and
 `launcher.log` and `errors.log` receive the exception's message; this tool does not control
 what text an exception carries.
 
@@ -703,8 +707,9 @@ happens**, beside it, plays a recovery with made-up words: nothing about it is r
 to the recovery state, and its one card, drawn by the watcher's icon when a named Windows event of
 its own asks for it, is never a Windows notification, so none of it stays in the notification center.
 
-Beside those it keeps the program itself (`app\` and `runtime\`), the window, the
-icon notifications use, the sign-in launcher, and `runtime.json`, which records where the
+Beside those it keeps the program itself (`app\`, with the Rust core and the watcher host in
+`app\bin\`, and `runtime\`, where from v0.6.27 two small stand-ins answer the command lines earlier
+versions left behind), the window, the icon notifications use, and `runtime.json`, which records where the
 plugin is installed.
 
 Outside that directory the watcher keeps one empty lock file per Codex home it watches, in
@@ -727,7 +732,7 @@ restore anything still moved aside instead of sweeping it up. Uninstalling remov
 the rest.
 
 One more file exists only if you ask for it, and only where you put it. **Export
-diagnostics...** in the window, or `auto_resume.py diagnostics` on the command line (`--out`
+diagnostics...** in the window, or `codex-auto-resume.exe diagnostics` on the command line (`--out`
 names the file; without it, a new one in the current directory), writes one JSON file: your
 settings (a Custom message included), one entry per recovery with its state,
 reason and the checks it is waiting on, up to 2,000 journal entries, the last 300 lines
@@ -848,15 +853,15 @@ that takes up failures is on or watched, from Codex's history the failures the s
 leaves alone: their kind, Codex's error code and status number, and whether an error message exists,
 never the message; for the one that retries failures it cannot classify, also how many items of each
 kind the failed turn left - and Codex's tools learn which edition it is and that none is on. Its
-package imports no networking module but in its courier's own folder, which a test checks as it
-checks the standard edition's code (`tests/test_privacy_claims.py`), and what its capabilities ask of
+code reaches the network only from its courier's own folder (in the Python reference, a test checks
+that as it checks the standard edition's code, `tests/test_privacy_claims.py`), and what its capabilities ask of
 anything, they ask of the Codex already on this machine - but for the compatibility report, which asks
 gh, the GitHub CLI you installed, to reach GitHub, and only when you start it (*What it sends to
 GitHub*, below); and, from v0.6.20, the courier, the advanced edition's only network code, which runs
 only while push notices, the status feed, the status server or Telegram's commands are on (*What the courier sends* and
-*What the status server shows*, below). *Run on another Python version* uses the same package, in the Dashboard's own
-process and only when you press its button: it reads python.org's public list of releases and downloads one package from
-`www.python.org`, a download that sends nothing of yours.
+*What the status server shows*, below). *Run on another Python version*, which up to v0.6.26 read python.org's public
+list of releases and downloaded one package from `www.python.org` when you pressed its button, has no code from v0.6.27
+and is never offered: the product is no longer Python.
 
 - **What the courier sends** (v0.6.20). With *Send notices to your phone or inbox* on, a notice you
   picked - a usage limit detected, a recovery done or failed, a conversation that needs you, the
@@ -913,7 +918,7 @@ process and only when you press its button: it reads python.org's public list of
   end it, the server starts the launcher itself, as *Start watcher* does. While the marker-free or the
   goal continuation is on: `codex app-server --stdio` sessions of their own, started as the standard
   edition starts its own - the same client name, the same analytics and telemetry settings, the same
-  pinned ChatGPT address - that call, after `initialize`, only the methods that capability declares (the advanced package's `codex/protocol.py`): `thread/queue/add` (the continuation's
+  pinned ChatGPT address - that call, after `initialize`, only the methods that capability declares (the advanced core's `codex/protocol.rs`): `thread/queue/add` (the continuation's
   words, under a client id derived from the interruption), `thread/goal/set` (a goal's status), and, for the capabilities that run, compact or
   re-model a conversation here, `thread/resume`, `turn/start`, `turn/interrupt`, `thread/compact/start`, `model/list`,
   `thread/settings/update` and `thread/unsubscribe`, and, for usage and a reset credit, `account/rateLimits/read` and
@@ -1043,8 +1048,9 @@ v0.6.0.
 Beyond these, and a host that a GitHub redirect might send the download request to (see
 [Installing it](#installing-it)), this tool sends nothing to any other party; Windows may
 make certificate checks of its own during the download. What runs is
-the Python standard library, the interpreter that ships in the release archive, two small
-Windows programs built from this repository — the settings window and the MCP launcher —
+the programs built from this repository — from v0.6.27 the Rust core (`codex-auto-resume.exe`,
+`car_core.dll` and the programs beside them), the watcher host, the settings window and the MCP
+launcher —
 Windows PowerShell, the .NET C# compiler Windows PowerShell uses to build the shortcut
 helper when it creates the Start Menu shortcut, `cmd.exe` (with `chcp.com`, which sets the
 console to UTF-8) for `Install.cmd` and `Uninstall.cmd`, and the Codex installation already

@@ -14,7 +14,8 @@
     "SaidTests": "owner 2026-11-30: the port itself - Rust has no Python frames (DECISIONS.md: test_advanced_window_anchor_state's SaidTests goes on the AMENDMENT LIST)",
     "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
     "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
-    "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)"
+    "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)",
+    "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -254,10 +255,11 @@
       "class": "W-d",
       "decision": "rust twins",
       "commits": [
-        "1ac72804a"
+        "1ac72804a",
+        "2cf52fda9"
       ],
-      "sha256": "ae80a8e20f9465dfda388237bbd56f87cc1732e7e9aa1081e6f681321a98af28",
-      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped",
+      "sha256": "df135c9d2adbd0395c3bf83f4294fb86028afde5b5ddcb498fcb67a0a8fda4d7",
+      "keeps": "every check is the tag's on the Python lane; on the Rust core EditionFromTests' four checks that hand install a Python Plug through edition.plug are skipped; and (first-beta-release, 2cf52fda9) the release's advanced tests are rust.yml's (called) and the rest's, run with the release lane's own suite environments, which the test still checks, before a build that needs [rust, test]",
       "twin": "rust/crates/car-bin/tests/twin_edition_from.rs: car-bin's command line in process, with plugs made by the edition factory it is handed and every guard and a private registry set: the standard edition notes the change and does nothing, the new edition's plug is told the edition it replaced once, a damaged package refuses the change, a plug failing to set itself up fails the install without saying why"
     },
     "tests/test_edition_build.py": {
@@ -573,12 +575,14 @@
     },
     "tests/test_workflow_privilege.py": {
       "class": "S",
-      "decision": "D16",
+      "decision": "first-beta-release",
       "commits": [
-        "1f54de0b6"
+        "1f54de0b6",
+        "86f21535f",
+        "2cf52fda9"
       ],
-      "sha256": "489e212e515625ab52e9c38a2770ebffd9c043c1e1a535d4be7af8b94bfdadd7",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml"
+      "sha256": "42ee8be7c919653cc08a80516e4321e98e1fb6b48faad50cea1cf4434ad68e24",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release)"
     },
     "tests/test_notice_card.py": {
       "class": "A",
@@ -597,6 +601,33 @@
       ],
       "sha256": "2430d487bec36ddbfd0b904573012a1c1d4c8b95acffe11068c92c4270f19e7d",
       "keeps": "every tag check; before the tray cards' surface recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
+    },
+    "tests/test_split_runs.py": {
+      "class": "S",
+      "decision": "first-beta-release",
+      "commits": [
+        "2cf52fda9"
+      ],
+      "sha256": "419709f093954ec9d6f356c8917eeb959026d377bad28992d958692450de5c0d",
+      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane"
+    },
+    "tests/test_durations_refresh.py": {
+      "class": "S",
+      "decision": "first-beta-release",
+      "commits": [
+        "2cf52fda9"
+      ],
+      "sha256": "11009b61fc09b82c6ca662eb09906b3dead34ac5bed2eb1d0628684fffe35ac8",
+      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own"
+    },
+    "tests/test_plugin.py": {
+      "class": "S",
+      "decision": "first-beta-release",
+      "commits": [
+        "2cf52fda9"
+      ],
+      "sha256": "c8a33768740bae44e8df6c271a3e369bdc97e05b1a5d6d306bb3dc3b33ff1d0f",
+      "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build"
     }
   },
   "restored": {},

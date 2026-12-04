@@ -8,17 +8,28 @@
 ## 개발 환경
 
 - Windows 10/11. 제품이 Windows 전용이고, 테스트 모음 대부분도 그렇습니다.
-- Python 3.13 이상, 표준 라이브러리만 씁니다. 서드파티 런타임 의존성이 없고 Python 쪽에는 빌드
-  단계도 없습니다. 이 약속이 무엇을 뜻하는지는 `scripts/python_support.json` 한 파일이 정합니다. CI는
+- 테스트 모음, 빌드 스크립트, `src/`의 Python 소스를 위한 Python 3.13 이상, 표준 라이브러리만 씁니다. v0.6.27부터
+  제품 자체는 Rust 코어이고 압축 파일에는 Python이 들어 있지 않으므로, 릴리스를 설치하는 사람에게는 Python이 필요하지
+  않습니다. `src/`는 Rust 코어가 맞춰야 하는 기준으로 트리에 남아 있고, 테스트 모음은 모두 Python으로 쓰여 있습니다.
+  Python 쪽에는 서드파티 의존성이 없습니다. 이 약속이 무엇을 뜻하는지는 `scripts/python_support.json` 한 파일이 정합니다. CI는
   라이브가 아닌 모든 테스트를 Python 3.13, 3.14, 3.15에서 차단 작업으로 실행하고, 작업마다 그 계열의 가장 최신
   릴리스를 받으므로 소스는 늘 가장 새 Python으로 시험받습니다(지금은 권고용 작업이 없습니다). 릴리스는 3.14로 빌드하며,
-  압축 파일에는 Python 3.14.10이 함께 들어 있습니다. 이 버전은 일부러 바꾸기 전까지 고정이고 릴리스 워크플로가 빌드
-  전에 그 버전으로 시험하므로, 릴리스를 설치하는 사람에게는 따로 Python이 필요하지 않습니다. 테스트하는 버전을
-  늘려도 함께 담는 런타임은 바뀌지 않습니다. 워크플로나, 이 문서와 README가 밝히는 최소 버전이 그 파일과
-  어긋나면 `tests/test_python_support.py`가 실패합니다.
+  릴리스 워크플로는 테스트와 빌드 스크립트를 Python 3.14.10(`bundled_runtime`, 그 인터프리터를 함께 담던 릴리스에서
+  남은 이름)으로 실행합니다. 이 버전은 일부러 바꾸기 전까지 고정입니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지
+  않습니다. 워크플로나, 이 문서와 README가 밝히는 최소 버전이 그 파일과 어긋나면 `tests/test_python_support.py`가 실패합니다.
+- Rust 코어를 위해서는 rustup, Microsoft C++ 빌드 도구(MSVC. Rust의 Windows 대상이 그 `link.exe`로 링크합니다), Git
+  Bash. Cargo 작업 공간은 둘입니다. 표준판의 `rust/`(코어의 크레이트, car-legacy, MCP 런처)와 고급판의 `advanced/rust/`이며,
+  고급판은 표준 크레이트에 경로로 닿고 `rust/`는 고급판을 가리키지 않습니다. 작업 공간마다 `rust-toolchain.toml`에 Rust
+  1.100.0을 고정하고(그 폴더에서 `rustup toolchain install`을 실행하면 설치됩니다) `Cargo.lock`으로 의존성을 잠급니다. 검사하는
+  빌드는 모두 `tools/rustflags.sh`를 먼저 불러오고 cargo를 `--locked`로 실행합니다.
+  [`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)가
+  작업 공간과 크레이트 그래프와 그 검사를 설명하고, cargo-deny 0.22.0(`cargo deny --locked check`)이 라이선스, 금지 목록,
+  출처, 보안 권고를 확인합니다.
 - 유닛 테스트 이상을 실행하려면 ChatGPT/Codex 데스크톱 앱.
-- 창, MCP 런처(`gui/McpLauncher.cs`), 설치 마법사(`build/setup/`, `build/make_setup.py`가 빌드), 이 C# 프로그램 세 개를 빌드하려면 .NET Framework
-  4.8(지원되는 모든 Windows에 이미 들어 있습니다). 창 자체는 `gui/SettingsApp.cs`(창과 설정 페이지)와
+- 창, 워처 호스트(`CodexAutoResume.exe`. `gui/host.sources`로 컴파일하며 코어의 `car_core.dll`을 불러옵니다), 설치
+  마법사(`build/setup/`, `build/make_setup.py`가 빌드), 이 C# 프로그램 세 개를 빌드하려면 .NET Framework
+  4.8(지원되는 모든 Windows에 이미 들어 있습니다). v0.6.27부터 MCP 런처는 Rust 프로그램(car-bin의
+  `codex-auto-resume-mcp.exe`)입니다. 창 자체는 `gui/SettingsApp.cs`(창과 설정 페이지)와
   `gui/Dashboard.cs`(페이지 이동과 개요, 대기 중, 기록, 통계, 진단 페이지)이고, 두 파일이 그리는 데 쓰는
   부드러운 컨트롤은 `gui/SoftTheme.cs`(색과 크기와 모션), `gui/SoftDepth.cs`(그림자),
   `gui/SoftLayout.cs`(무엇이 무엇을 담는지), `gui/SoftFields.cs`(버튼, 체크박스, 선택, 텍스트),
@@ -27,7 +38,7 @@
   `gui/window.sources` 한 곳에만 있습니다. 창 소스를 새로 만들면 그 파일 하나에만 추가하면 되고,
   `build/make_gui.ps1`과 모든 테스트가 그 파일을 읽습니다.
 
-여기 있는 어느 것도 관리자 권한이 필요하지 않습니다.
+여기 있는 어느 것도 관리자 권한이 필요하지 않습니다. 다만 MSVC 빌드 도구를 설치할 때는 필요할 수 있습니다.
 
 ## 테스트 실행
 
@@ -36,6 +47,19 @@ python -m unittest discover -s tests
 ```
 
 먼저 `PYTHONPATH=src`를 설정하거나, `src`를 import할 수 있는 체크아웃에서 실행하세요.
+
+이것은 `src/`의 Python 기준 코드를 대상으로 테스트 모음을 돌립니다. v0.6.27부터는 같은 테스트 모음이 고치지 않은 채
+Rust 코어를 대상으로도 돕니다. 두 작업 공간을 빌드한 뒤(`rust/`와 `advanced/rust/`에서 `. tools/rustflags.sh release &&
+cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane standard --part 1/7 -v`가 `CODEX_AR_CORE=rust`로
+한 부분을 돌려 진입점, 엔진, 고급판 패키지를 Rust 빌드로 보냅니다. 크레이트에는 따로 테스트가 있습니다. 작업 공간 폴더마다
+`. tools/rustflags.sh`를 불러온 뒤 CI처럼 `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
+`cargo test --locked`, `cargo deny --locked check`를 실행하세요.
+
+CI는 둘 다 돌립니다. `.github/workflows/test.yml`은 `dev`와 `main`에 푸시할 때마다 Python 테스트 모음을 레인마다 나눠서
+돌립니다. `.github/workflows/rust.yml`은 `dev`와 Rust 작업 브랜치에서, 두 작업 공간의 cargo 검사, 표준판 바이너리를
+`advanced/`가 있을 때와 없을 때 두 폴더에서 빌드해 바이트 단위로 비교하는 다시 빌드 검사, 두 압축 파일과 설치 마법사를
+빌드해 판 감사와 공개된 모든 부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 그리고 Rust 코어를 대상으로 판마다
+일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일을 돌립니다.
 
 이 테스트 모음은 가짜 객체와 임시 디렉터리를 씁니다. ChatGPT 앱에 절대 접속하지 않고, Codex 대화에 메시지를
 절대 보내지 않으며, 실제 레지스트리에 절대 쓰지 않습니다. 실제 환경을 읽기 전용으로 확인하는 검사는
@@ -67,8 +91,9 @@ python scripts/test_parts.py                                # suite 전체: `uni
 ```
 
 레인에 맞는 `PYTHONPATH`와 `CODEX_AR_EDITION`은 스크립트가 직접 설정합니다. 레인은 `standard`,
-`advanced`, `release`(릴리스가 빌드 전에 돌리는 두 테스트 모음)입니다. 병렬 실행의 각 부분에는 자기만의 `TEMP`와
-`TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
+`advanced`, `release`(코어가 Python이던 동안 릴리스가 빌드 전에 돌리던 두 테스트 모음. 이제 릴리스는 Rust 코어의 CI를 먼저
+돌리고, Python으로는 이 레인의 파일 중 어떤 Rust 작업도 돌리지 않는 것만 돌립니다. `rust/RELEASE-TESTS.md`가 그 목록입니다)입니다.
+병렬 실행의 각 부분에는 자기만의 `TEMP`와 `TMP`를 주고, 모든 자식 프로세스는 콘솔 창 없이 시작합니다. 병렬 부분들은 한 컴퓨터를 나눠 쓰므로, 빨라지는
 정도는 프로세서에 남는 여유만큼입니다. 창 테스트들은 데스크톱 하나를 두고 다툽니다. 모든 쪽을 모든 언어로 다섯
 배율에서 배치해 보는 창의 배치 감사는 언어별로 네 모듈에 나뉩니다. `tests/test_gui_layout.py`가 첫 몫을,
 `tests/test_gui_layout_audit_2.py`부터 `_4.py`까지가 나머지 셋을 감사합니다. 실행기는 파일 단위로 나누는데, 22개 언어를
@@ -158,31 +183,42 @@ py build/measure_window.py --tree <다른 체크아웃>
 v0.5.7까지의 모든 압축 파일은 action을 움직이는 태그로 참조하던 예전의 단일 작업 워크플로가 빌드했고, 그 실행 파일은 재현할 수 없습니다.
 
 ```bash
+(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/make_release.py
-python build/make_release.py --edition advanced
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
+python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
+python build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
 python build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
-첫 번째는 `CodexAutoResumeSettings.exe`와 `codex-auto-resume-mcp.exe`를 빌드해 재현 가능하게
-만들고(아래 참고), 사용한 컴파일러와 각 실행 파일의 SHA-256을 출력합니다. 그 단계 때문에 `PATH`에
-`python`이 있어야 합니다. 두 번째는 고정된 embeddable Python을 내려받아(체크섬을 확인합니다)
-페이로드를 조립한 뒤 ZIP과 그 SHA-256을 `build/dist/`에 씁니다. 판마다의 설치 마법사인 `CodexAutoResume-Setup-v<version>.exe`와
-`CodexAutoResume-Advanced-Setup-v<version>.exe`도 `.sha256` 파일과 함께 나옵니다.
+v0.6.27부터의 릴리스 워크플로 순서입니다. 처음 둘은 판마다의 Rust 코어를 빌드합니다. 작업 공간마다
+`codex-auto-resume.exe`, `codex-auto-resume-setup.exe`, `car_core.dll`이 나오고, 표준 작업 공간에서는 car-legacy(예전
+버전의 업데이터와 등록이 시작하는 대역 프로그램 `python.exe`와 `pythonw.exe`), `codex-auto-resume-link.exe`, MCP 런처
+`codex-auto-resume-mcp.exe`도 나옵니다. `make_gui.ps1`은 `CodexAutoResumeSettings.exe`와 워처 호스트 `CodexAutoResume.exe`를
+빌드하고, 표준 작업 공간의 빌드에서 MCP 런처를 가져다 놓고, C# 프로그램을 재현 가능하게 만들고(아래 참고), 사용한
+컴파일러와 각 실행 파일의 SHA-256을 출력합니다. 그 단계 때문에 `PATH`에 `python`이 있어야 합니다. `make_release.py --rust`는
+나머지 인수를 `build/rust_release.py`에 넘기고, 그것이 페이로드를 조립해 ZIP과 그 SHA-256을 `build/dist/`에 씁니다.
+`--setup`을 주면 판마다의 설치 마법사인 `CodexAutoResume-Setup-v<version>.exe`와 `CodexAutoResume-Advanced-Setup-v<version>.exe`도
+`.sha256` 파일과 함께 나옵니다. `--rust` 없는 `make_release.py`는 지금도 고정된 embeddable Python을 내려받아 v0.6.26의
+Python 압축 파일을 빌드하지만, 릴리스 워크플로는 더는 그것을 실행하지 않습니다.
 
 압축 파일이 `assets/`와 `scripts/`에서 가져가는 것은 `build/make_release.py`에 파일별로 적혀 있습니다
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`). 그래서 새 그림이나 스크립트는 거기에 적고 `tests/test_release_size.py`에
 무엇이 읽는지 알려 주기 전까지 릴리스에 들어가지 않습니다. 압축 파일의 `docs/CHANGELOG.md`는 그 버전의 항목과,
-전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. 함께 넣는 런타임은 `build/runtime_keep.json`대로 덜어 내고,
+전체 변경 이력이 어디 있는지 알려 주는 한 줄입니다. Python 압축 파일에서는 함께 넣는 런타임을 `build/runtime_keep.json`대로 덜어 내고,
 빌드는 남은 런타임으로 `build/runtime_check.py`를 돌려 준비된 모듈을 모두 불러오고, 준비된 코드와 남긴 표준
 라이브러리의 import 문을 모두 읽습니다. 새 Python으로 옮기면 그 목록의 `python`과 `sha256`을 고칠 때까지 빌드가
 멈추고, 고친 뒤에는 이 검사가 목록이 잘라 낸 import 중 아무도 읽지 않은 것을 하나하나 짚어 줍니다. 앱의 압축 크기는
-`tests/data/release_budget.json`이 정합니다. 기능이 그만한 값을 하면 거기 숫자를 올리세요.
+`tests/data/release_budget.json`이, Rust 압축 파일의 앱과 바이너리는 `tests/data/rust_release_budget.json`이
+(`build/rust_release.py --check-budget`) 정합니다. 기능이 그만한 값을 하면 거기 숫자를 올리세요.
 
-세 번째는 압축 파일의 바이트 그 자체를 돌려 봅니다. ZIP을 풀고, 그 실행에만 존재하는 상태
-디렉터리를 대상으로 압축 파일 안의 인터프리터로 압축 파일 안의 엔진을 실행하며, 두 실행 파일의 버전
-리소스를 읽습니다. 그 디렉터리 밖의 것은 아무것도 건드리지 않습니다. 이 컴퓨터에 아무것도 등록하지
-않고, 워처를 띄우지 않으며, `plugin_setup.py`는 실행하지 않습니다. 로그인 항목을 임시 폴더로 돌려
+마지막은 압축 파일의 바이트 그 자체를 돌려 봅니다. ZIP을 풀고, 그 실행에만 존재하는 상태 디렉터리를
+대상으로 안에 든 것을 실행합니다. v0.6.27부터는 Rust 모양의 압축 파일을 `build/rust_smoke_archive.py`에 넘기며, 그것이
+압축 파일의 코어, 브리지, MCP 런처, 링크 프로그램, 워처 호스트에 물어보고 모든 프로그램의 버전 리소스와 서브시스템을
+읽습니다. 그보다 앞선 압축 파일에서는 안에 든 인터프리터로 엔진을 실행했습니다. 그 디렉터리 밖의 것은 아무것도 건드리지
+않습니다. 이 컴퓨터에 아무것도 등록하지 않고, 실제 설치본의 워처를 띄우지 않으며, `install`, `setup`, `uninstall`은
+실행하지 않습니다. 로그인 항목을 임시 폴더로 돌려
 놓고 그 폴더를 지운 스모크 테스트가, 확인하던 바로 그 설치를 망가뜨린 적이 있기 때문입니다. 릴리스가
 생기면 **공개된** 압축 파일에 대해 한 번 더 실행하세요. "빌드가 된다"와 "사람들이 내려받는 것이
 된다"는 서로 다른 문장이고, 누구에게든 약속이 되는 것은 두 번째뿐입니다.
@@ -227,7 +263,8 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 
 ### 빌드를 재현 가능하게 만들기
 
-빌드는, 새로 clone한 사본에서 같은 빌드의 기본 포함 컴파일러와 같은 Python 빌드로 빌드하면 같은
+빌드는, 새로 clone한 사본에서 같은 빌드의 기본 포함 컴파일러와 같은 Python 빌드, 그리고 v0.6.27부터는
+같은 Rust 도구 모음과 MSVC 링커로 빌드하면 같은
 소스가 바이트 하나까지 같은 압축 파일을 만들고, 그래서 태그를 다시 빌드한 결과를 공개된 다이제스트와
 비교할 수 있도록 설계되어 있습니다. 그것이 어디까지 확인되었는지는 아래에 적어 두었습니다. 이것은
 소스에 `build/normalize_pe.py`가 들어 있는 태그에만 해당하고, v0.5.0부터 v0.5.7까지의 릴리스 중에는
@@ -244,6 +281,13 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
   클래스가 든 실행 파일을 거부하므로, 빌드한 컴퓨터에서 바로 실패합니다. `make_gui.ps1`이 두 실행
   파일 모두에 이것을 실행합니다. 실행 파일에 들어가는 버전
   리소스는 매니페스트에서 생성되므로 소스에만 의존합니다.
+- **Rust 바이너리.** v0.6.27부터 적용됩니다. 작업 공간마다 도구 모음과 의존성을 고정하고, `tools/rustflags.sh release`가
+  `/Brepro`(링크 타임스탬프 없음)와 `/DEBUG:NONE`(PDB 없음)으로 링크하며 빌드 폴더, `CARGO_HOME`, `RUSTUP_HOME`의 경로를
+  다시 매기므로, 빌드한 기기의 경로가 바이트에 들어가지 않습니다. 자기 루트 밖의 크레이트에 닿는 작업 공간은
+  `tools/metaseed.rs`를 거쳐 빌드하며, 그것이 그 크레이트에 폴더가 빠진 메타데이터 해시를 줍니다.
+  `advanced/rust/tools/check_rebuild.sh`는 표준판 바이너리를 `advanced/`가 있을 때와 없을 때 두 폴더에서 두 번 빌드해 모든
+  `.exe`와 `.dll`을 바이트 단위로 비교하고 프로필 경로가 들어 있는지 살핍니다. 서로 다른 MSVC 링커 빌드가 같은 바이트를
+  낸다고 기대하지는 않습니다.
 - **압축 파일.** `build/make_release.py`가 파일 순서, 항목 타임스탬프, 압축 수준을 고정하고, 빌드한
   기기의 경로를 하나도 넣지 않습니다. 그래도 압축 파일을 쓰는 `zipfile`과 `zlib` 모듈은 그것을 실행하는
   Python의 것이므로, 비교하려면 그 태그의 릴리스 워크플로가 쓴 Python 계열(v0.6.19-beta.3부터 3.14, 그 앞은 3.13)을 쓰거나, 적어도 같은 zlib
@@ -253,7 +297,7 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
   `.gitattributes`가 기기의 `core.autocrlf` 설정과 상관없이 모든 텍스트 파일을 CRLF로 체크아웃합니다.
   저장소 자체에는 여전히 LF로 저장됩니다.
 - **가정이 아니라 확인.** 릴리스 워크플로는 실행 파일을 두 번 빌드하고 다이제스트가 다르면 더 진행하지
-  않습니다. `tests/test_reproducible.py`는 실제 컴파일러로 실제 프로그램을 두 번 컴파일해, 다른 곳은
+  않으며, 판 감사는 표준판 압축 파일을 `git archive`에서 다른 폴더에 다시 빌드해 같은 파일이 아니면 거부합니다. `tests/test_reproducible.py`는 실제 컴파일러로 실제 프로그램을 두 번 컴파일해, 다른 곳은
   두 필드뿐이라는 주장을 normalizer가 지키는지 확인합니다. 긴 문자열 `switch`가 든 프로그램을 컴파일해
   normalizer가 거부하는지, 창 소스에 그런 `switch`가 없는지도 확인합니다. 이 규칙은 v0.6.3의 첫 릴리스
   실행에서 배웠습니다. 두 빌드가 달랐고, 그 실행은 아무것도 공개하지 않았습니다.
@@ -269,7 +313,9 @@ bootstrap은 자기가 공개된 날의 낱말과 번호만 읽습니다. 번호
 
 소스에 `build/normalize_pe.py`가 들어 있는 태그라면, 오래된 체크아웃이 아니라 `.gitattributes`가 줄
 끝을 정하도록 새로 clone해서 시작하고, 그 태그의 릴리스 워크플로가 쓴 계열의 Python으로 빌드하세요(v0.6.19-beta.3부터
-3.14, 그보다 앞선 태그는 3.13).
+3.14, 그보다 앞선 태그는 3.13). v0.6.27 이후의 태그라면 위의 *릴리스 빌드*와
+[`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)처럼 두 Rust
+작업 공간을 먼저 빌드하고 압축 파일은 `--rust`로 빌드합니다. 그보다 앞선 태그라면 이렇게 합니다.
 
 ```powershell
 git clone --branch v<version> --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
@@ -372,9 +418,9 @@ v0.6.0에서 새로 생겼습니다. v0.5.0부터 v0.5.7까지의 모든 압축 
 
 ## MCP 선언은 빌드 시점에 추가됩니다
 
-저장소 manifest는 `skills`만 선언합니다. 릴리스 빌드가 번들된 인터프리터 옆에 함께 넣는 사본에
+저장소 manifest는 `skills`만 선언합니다. 릴리스 빌드가 압축 파일에 함께 넣는 사본에
 `mcpServers`를 추가합니다. 이렇게 나눈 것은 의도적입니다. MCP 서버는 릴리스 압축 파일에 함께 들어가는
-인터프리터로 실행되므로, 저장소에 선언해 두면 GitHub에서 마켓플레이스로 설치했을 때 존재하지 않는
+런처(`codex-auto-resume-mcp.exe`. v0.6.27부터는 Rust 코어의 `mcp`를 실행합니다)로 시작되므로, 저장소에 선언해 두면 GitHub에서 마켓플레이스로 설치했을 때 존재하지 않는
 명령을 등록하게 됩니다. 선언을 manifest로 옮기는 방식으로 이것을 "고치지" 말아 주세요 — 양쪽 모두가
 선언하면 빌드가 실행을 거부합니다.
 
@@ -742,6 +788,12 @@ GitHub가 여러분의 계정에 대해 알려 주는 그대로이며, 파일에
 
 ## 코드의 계층
 
+v0.6.27부터 제품은 Rust 코어, 곧 `rust/`와 `advanced/rust/`의 크레이트입니다. 그 그래프는 cargo가 강제하고
+`rust/tools/check_groundwork.py`가 계획과 양방향으로 맞춥니다
+([`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)).
+이 절이 설명하는 Python 패키지는 Rust 코어가 동작 하나하나를 대신하는 기준으로 `src/`에 남아 있고, 아래 규칙은 지금도
+그것을 묶어 둡니다.
+
 Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 향합니다. 아래나 옆으로는 향해도 위로는
 절대 향하지 않습니다.
 
@@ -771,7 +823,7 @@ Python 패키지는 계층으로 짜여 있고, import는 한 방향으로만 �
 길이로 묶어 둡니다. 모듈을 줄인 커밋은 그 상한도 함께 낮추므로, 다시 커질 수 없습니다.
 
 `tests/test_stack.py`는 다른 질문을 합니다. 호출이 어느 방향을 향하느냐가 아니라, 그 코드가 어느
-실행 파일 안에 들어가느냐입니다. `docs/ROADMAP.md`는 Rust 코어가 어떤 여덟 부분으로 지어질 계획인지
+실행 파일 안에 들어가느냐입니다. `docs/ROADMAP.md`는 Rust 코어가 어떤 여덟 부분으로 지어졌는지
 적어 두었고, 그 파일은 모든 모듈을 그중 정확히 하나에 — 또는 Windows 화면이 계속 가지는 부분이나 둘 다
 아닌 몇 부분에 — 배치합니다. 그리고 네 가지로 그 배치를 묶어 두며, 네 목록 모두 줄어들기만 합니다.
 자기 패키지가 없는 부분, 모듈이 한 부분으로 모이지 않는 패키지, 두 부분의 일을 함께 하는 모듈, 그리고

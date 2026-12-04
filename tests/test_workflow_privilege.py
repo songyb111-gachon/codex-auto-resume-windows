@@ -76,14 +76,20 @@ class WorkflowPrivilegeTests(unittest.TestCase):
                 self.assertEqual(source.count("persist-credentials: false"), checkouts)
 
     def test_the_build_job_cannot_write(self):
-        # And the suite's parts, which run the same repository code before it.
-        for name in ("test", "build"):
+        # And the suite's parts, which run the same repository code before it: the Rust jobs rust.yml runs for the
+        # release (`rust`, a call: its token is the caller job's, never more) and the rest of the release lane (`test`).
+        for name in ("rust", "test", "build"):
             with self.subTest(name):
                 runs_code = job(text("release.yml"), name)
                 self.assertIn("contents: read", runs_code)
                 for grant in ("contents: write", "id-token: write", "attestations: write"):
                     self.assertNotIn(grant, runs_code)
                 self.assertNotIn("secrets.", runs_code, "the %s job needs no secret at all" % name)
+                self.assertNotIn("secrets: inherit", runs_code)
+        called = text("rust.yml")
+        self.assertRegex(called, r"(?m)^permissions:\n  contents: read\n")
+        self.assertNotRegex(called, r"(?m)^\s+[a-z-]+: write\s*$")
+        self.assertNotIn("secrets.", called)
 
     def test_the_publish_job_runs_no_repository_code(self):
         publish = job(text("release.yml"), "publish")
@@ -620,8 +626,11 @@ class YamlShapeTests(unittest.TestCase):
 
 
 # A job runs the suite when it runs scripts/test_parts.py, unless all it asks is --refresh-seconds: that
-# merges a run's seconds into the durations and runs no test (durations.yml, tests/test_durations_refresh.py).
-RUNS_PARTS = re.compile(r"python scripts/test_parts\.py(?! --refresh-seconds)")
+# merges a run's seconds into the durations and runs no test (durations.yml, tests/test_durations_refresh.py). So does
+# one that runs tests/rustdiff/rust_lanes.py, the Rust lanes' runner (rust.yml) and the release's rest of the release lane
+# (release.yml, from the v0.6.27 first beta), unless all it asks is --refresh-seconds, --plan or --inventory.
+RUNS_PARTS = re.compile(r"python scripts/test_parts\.py(?! --refresh-seconds)"
+                        r"|python (?:-X utf8 )?tests/rustdiff/rust_lanes\.py(?! --(?:refresh-seconds|plan|inventory))")
 
 
 class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
@@ -649,7 +658,7 @@ class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
 
     def test_the_set_of_workflows_that_run_the_suite_is_known(self):
         self.assertEqual([name for name, _ in self.workflows_that_run_the_suite()],
-                         ["release.yml", "sync-ko.yml", "test.yml"])
+                         ["release.yml", "rust.yml", "sync-ko.yml", "test.yml"])
 
     def test_each_of_them_checks_out_the_tags(self):
         for name, text in self.workflows_that_run_the_suite():
@@ -674,7 +683,8 @@ class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
                     self.assertGreater(checkouts, 0)
                     self.assertEqual(body.count("fetch-depth: 0"), checkouts)
                     self.assertEqual(body.count("persist-credentials: false"), checkouts)
-        self.assertGreaterEqual(running, 3, "release.yml's test job, sync-ko.yml's and test.yml's")
+        self.assertGreaterEqual(running, 5, "release.yml's test job, rust.yml's rust-core and rust-proxy, "
+                                            "sync-ko.yml's and test.yml's")
 
     def test_fetching_the_history_does_not_come_with_a_token_on_disk(self):
         """The two options sit together, and only one of them is about privilege."""

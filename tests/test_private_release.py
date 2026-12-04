@@ -222,11 +222,17 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", self.source)), {"GITHUB_TOKEN"})
         self.assertEqual(set(re.findall(r"\bvars\.([A-Za-z0-9_]+)", self.source)), {"ATTEST_PRIVATE"})
         # And every action is GitHub's own, so a repository that allows only those runs it.
+        # The one other is this repository's own rust.yml, called as the release's test gate (seat relrust), whose actions
+        # are GitHub's own too.
         for used in re.findall(r"uses: (\S+)", self.source):
+            if used == "./.github/workflows/rust.yml":
+                for inner in re.findall(r"uses: (\S+)", _text("rust.yml")):
+                    self.assertTrue(inner.startswith("actions/"), inner)
+                continue
             self.assertTrue(used.startswith("actions/"), used)
 
     def test_no_job_but_the_publish_job_has_a_token_that_writes(self):
-        for name in ("test", "build"):
+        for name in ("rust", "test", "build"):
             with self.subTest(job=name):
                 self.assertIn("    permissions:\n      contents: read\n", self.jobs[name])
                 self.assertNotRegex(self.jobs[name], r"(?m)^\s+[a-z-]+: write\s*$")
@@ -365,10 +371,15 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
             for job, block in _jobs(name).items():
                 with self.subTest(workflow=name, job=job):
                     self.assertIn(GUARD, _condition(block))
-        self.assertEqual(_condition(_jobs("release.yml")["test"]), "${{ github.event.repository.private != true }}")
+        # From the v0.6.27 first beta the release's tests are rust.yml's jobs (`rust`) and the rest of the release lane
+        # (`test`): both are the public repository's only, and the build in a private one waits for neither.
+        for name in ("rust", "test"):
+            with self.subTest(job=name):
+                self.assertEqual(_condition(_jobs("release.yml")[name]), "${{ github.event.repository.private != true }}")
         self.assertEqual(_condition(_jobs("release.yml")["build"]),
-                         "${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' "
-                         "&& github.event.repository.private == true)) }}")
+                         "${{ !cancelled() && ((needs.rust.result == 'success' && needs.rust.outputs.tested == 'true' "
+                         "&& needs.test.result == 'success') || (needs.rust.result == 'skipped' && needs.test.result == "
+                         "'skipped' && github.event.repository.private == true)) }}")
 
 
 class TheProductNamesThePublicRepositoryWhereverItWasBuiltTests(unittest.TestCase):

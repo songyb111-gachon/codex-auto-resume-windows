@@ -7,19 +7,33 @@ properties intact.
 ## Development environment
 
 - Windows 10/11. The product is Windows-only, and so is most of the test suite.
-- Python 3.13 or newer, standard library only. There are no third-party runtime dependencies
-  and no build step for the Python side. What that promise covers is decided in one file,
+- Python 3.13 or newer, standard library only, for the test suite, the build scripts and the Python
+  sources in `src/`. From v0.6.27 the product itself is the Rust core and an archive bundles no
+  Python, so nobody installing a release needs one; `src/` stays in the tree as the reference the
+  Rust core is held to, and the whole test suite is written in Python. There are no third-party
+  dependencies on the Python side. What that promise covers is decided in one file,
   `scripts/python_support.json`: CI runs every non-live test on Python 3.13, 3.14 and 3.15 as
   blocking jobs, each on the newest release of its line there is, so the source is always held to the newest
-  Python (there is no advisory lane for now); releases are built with 3.14; and the archive bundles Python 3.14.10,
-  pinned until it is moved on purpose and tested by the release workflow before it builds, so nobody
-  installing a release needs a Python of their own. Adding a tested version never moves the
-  bundled runtime. `tests/test_python_support.py` fails if the workflows, or the minimum this
+  Python (there is no advisory lane for now); releases are built with 3.14, and the release workflow
+  runs its tests and build scripts on Python 3.14.10 (`bundled_runtime`, a name kept from the
+  releases that bundled that interpreter), pinned until it is moved on purpose. Adding a tested
+  version never moves that pin. `tests/test_python_support.py` fails if the workflows, or the minimum this
   page and the README state, stop agreeing with that file.
+- For the Rust core: rustup, the Microsoft C++ build tools (MSVC, whose `link.exe` Rust's Windows
+  target links with) and Git Bash. There are two Cargo workspaces: `rust/`, the standard edition's
+  (the core's crates, car-legacy and the MCP launcher), and `advanced/rust/`, the advanced edition's,
+  which reaches the standard crates by path and is never named by `rust/`. Each pins Rust 1.100.0
+  in `rust-toolchain.toml` (`rustup toolchain install` in the folder installs it) and locks its
+  dependencies in `Cargo.lock`; every checked build sources `tools/rustflags.sh` first and runs
+  cargo with `--locked`. [`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)
+  describes the workspaces, the crate graph and their checks; cargo-deny 0.22.0
+  (`cargo deny --locked check`) holds the licences, bans, sources and advisories.
 - The ChatGPT/Codex desktop app, if you want to run anything beyond the unit tests.
 - .NET Framework 4.8 (already on every supported Windows) to build the three C#
-  programs — the window, the MCP launcher (`gui/McpLauncher.cs`) and the setup program (`build/setup/`, built by
-  `build/make_setup.py`). The window is
+  programs — the window, the watcher host (`CodexAutoResume.exe`, compiled from `gui/host.sources`,
+  which loads the core's `car_core.dll`) and the setup program (`build/setup/`, built by
+  `build/make_setup.py`). From v0.6.27 the MCP launcher is a Rust program (car-bin's
+  `codex-auto-resume-mcp.exe`). The window is
   `gui/SettingsApp.cs` for the form and the Settings page and `gui/Dashboard.cs` for the
   navigation and the Overview, Pending, History, Statistics and Diagnostics pages; the soft
   controls both are drawn with are `gui/SoftTheme.cs` (the colours, sizes and motion),
@@ -30,7 +44,7 @@ properties intact.
   `gui/window.sources` and only there — a new window source is added to that one file, and
   `build/make_gui.ps1` and every test read it.
 
-Nothing here needs administrator rights.
+Nothing here needs administrator rights, though installing the MSVC build tools may.
 
 ## Running the tests
 
@@ -39,6 +53,22 @@ python -m unittest discover -s tests
 ```
 
 Set `PYTHONPATH=src` first, or run from a checkout where `src` is importable.
+
+That runs the suite against the Python reference in `src/`. From v0.6.27 the same suite, unedited,
+also runs against the Rust core: build both workspaces (`. tools/rustflags.sh release && cargo build
+--release --locked` in `rust/` and in `advanced/rust/`), then `python tests/rustdiff/rust_lanes.py
+--lane standard --part 1/7 -v` runs a part with `CODEX_AR_CORE=rust`, which sends the entry points,
+the engine and the advanced package to the Rust builds. The crates have tests of their own: in each
+workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
+--all-targets -- -D warnings`, `cargo test --locked` and `cargo deny --locked check`, as CI runs them.
+
+CI runs both. `.github/workflows/test.yml` runs the Python suite in parts, in each lane, on every push
+to `dev` and `main`. `.github/workflows/rust.yml` runs, on `dev` and the Rust work branches, cargo's
+checks in both workspaces; the rebuild check, which builds the standard binaries with and without
+`advanced/` in two folders and compares them byte for byte; the packaging job, which builds both
+archives and setup programs, runs the edition audit, every published bootstrap and the installer's
+proofs; and the suite on the Rust core, seven parts per edition, beside the advanced proxy's files in
+four.
 
 The suite uses fakes and temporary directories. It never contacts the ChatGPT app, never
 sends a message to a Codex conversation, and never writes to your real registry. The live
@@ -73,8 +103,9 @@ python scripts/test_parts.py                                # the whole suite: `
 ```
 
 It sets `PYTHONPATH` and `CODEX_AR_EDITION` for the lane itself - `standard`, `advanced`, or
-`release` (the two suites the release runs before it builds) - gives each part of a parallel run its
-own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
+`release` (the two suites the release ran before it built while the core was Python; the release now runs the
+Rust core's CI first, and on Python only this lane's files no Rust job runs, as `rust/RELEASE-TESTS.md` lists) - gives
+each part of a parallel run its own `TEMP` and `TMP`, and starts every child with no console window. Parallel parts share the machine,
 so the speed-up is what your processor has to spare. The window tests
 contend for one desktop. The window's layout audit, which lays out every page in every language at five
 scalings, is dealt by language over four modules - `tests/test_gui_layout.py` audits the first share and
@@ -174,34 +205,48 @@ single-job workflow, which referred to its actions by floating tags, and with ex
 cannot be reproduced.
 
 ```bash
+(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+(cd advanced/rust && . tools/rustflags.sh release && cargo build --release --locked)
 powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
-python build/make_release.py
-python build/make_release.py --edition advanced
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1 -Edition advanced
+python build/make_release.py --edition standard --rust --version <version> --output build/dist --setup
+python build/make_release.py --edition advanced --rust --version <version> --output build/dist --setup
 python build/smoke_archive.py build/dist/CodexAutoResume-v<version>-win-x64.zip <version>
 ```
 
-The first builds `CodexAutoResumeSettings.exe` and `codex-auto-resume-mcp.exe`, makes them
-reproducible (below), and prints the compiler it used and each executable's SHA-256; it
-needs `python` on `PATH` for that step. The second downloads the pinned embeddable Python
-(checksum-verified), assembles the payload, and writes the ZIP and its SHA-256 into
-`build/dist/`; with it comes each edition's setup program, `CodexAutoResume-Setup-v<version>.exe` and
-`CodexAutoResume-Advanced-Setup-v<version>.exe`, with their `.sha256` files.
+This is the release workflow's order from v0.6.27. The first two build the Rust core of each
+edition: `codex-auto-resume.exe`, `codex-auto-resume-setup.exe` and `car_core.dll` from each
+workspace, and from the standard one car-legacy (`python.exe` and `pythonw.exe`, the stand-ins
+earlier versions' updaters and registrations start), `codex-auto-resume-link.exe` and the MCP
+launcher `codex-auto-resume-mcp.exe`. `make_gui.ps1` builds `CodexAutoResumeSettings.exe` and the
+watcher host `CodexAutoResume.exe`, places the MCP launcher from the standard workspace's build,
+makes the C# programs reproducible (below), and prints the compiler it used and each executable's
+SHA-256; it needs `python` on `PATH` for that step. `make_release.py --rust` hands the rest of its
+line to `build/rust_release.py`, which assembles the payload and writes the ZIP and its SHA-256
+into `build/dist/`; with `--setup` comes each edition's setup program,
+`CodexAutoResume-Setup-v<version>.exe` and `CodexAutoResume-Advanced-Setup-v<version>.exe`, with
+their `.sha256` files. `make_release.py` without `--rust` still builds v0.6.26's Python archive,
+downloading the pinned embeddable Python, but the release workflow no longer runs it.
 
 What an archive takes from `assets/` and `scripts/` is named file by file in `build/make_release.py`
 (`SHIPPED_ASSETS`, `SHIPPED_SCRIPTS`), so a new picture or script stays out of the release until it
 is named there and `tests/test_release_size.py` is told what reads it. The archive's
 `docs/CHANGELOG.md` is the entry of its own version and a line that says where the whole changelog
-is. The bundled runtime is trimmed to `build/runtime_keep.json`; the build then runs
+is. In the Python archive, the bundled runtime is trimmed to `build/runtime_keep.json`; the build then runs
 `build/runtime_check.py` under what is left, which imports every staged module and reads every import
 statement of the staged code and of the kept standard library. After moving to a new Python the build
 stops until `python` and `sha256` in that list are changed, and then that check names each import the
-list cuts that nobody has read. The app's packed size is held to `tests/data/release_budget.json`:
-raise a number there when a feature earns it.
+list cuts that nobody has read. The app's packed size is held to `tests/data/release_budget.json`,
+and the Rust archives' app and binaries to `tests/data/rust_release_budget.json`
+(`build/rust_release.py --check-budget`): raise a number there when a feature earns it.
 
-The third drives the archive's own bytes: it extracts the ZIP and runs the engine inside
-it with the interpreter inside it, against a state directory that exists only for that run,
-and reads the version resource off both executables. Nothing outside that directory is
-touched - no registration, no watcher, and `plugin_setup.py` is never run, because a smoke
+The last drives the archive's own bytes: it extracts the ZIP and runs what is inside it against
+a state directory that exists only for that run. From v0.6.27 it hands a Rust-shaped archive to
+`build/rust_smoke_archive.py`, which asks the core, the bridge, the MCP launcher, the link program
+and the watcher host of the archive, and reads every program's version resource and subsystem;
+for an older archive it ran the engine with the interpreter inside it. Nothing outside that
+directory is touched - no registration, no watcher of the real installation, and `install`,
+`setup` and `uninstall` are never run, because a smoke
 test that repoints the sign-in entry at a temporary folder and then deletes the folder has
 broken the installation it was checking. Run it again on the **published** archive once the
 release exists: "the build works" and "what people download works" are different sentences,
@@ -252,7 +297,8 @@ bootstrap cannot read says so in its changelog entry, naming those copies
 ### Making the build reproducible
 
 The build is designed so that, from a fresh clone, with the same build of the in-box
-compiler and the same Python build, the same source produces the same archive, byte for
+compiler, the same Python build and, from v0.6.27, the same Rust toolchain and MSVC linker,
+the same source produces the same archive, byte for
 byte, and a rebuild of a tag can be compared with the published digest. How far that has
 been verified is set out below. It applies only to a tag whose source contains
 `build/normalize_pe.py`, and no release from v0.5.0 through v0.5.7 has one. What it
@@ -270,6 +316,14 @@ relies on:
   executable that holds such a class, so the build fails on the machine that made it.
   `make_gui.ps1` runs it on both executables. The version resource they carry is
   generated from the manifest, so it depends on the source alone.
+- **The Rust binaries.** From v0.6.27. Each workspace pins its toolchain and its dependencies, and
+  `tools/rustflags.sh release` links with `/Brepro` (no link timestamp) and `/DEBUG:NONE` (no PDB)
+  and remaps the build folder, `CARGO_HOME` and `RUSTUP_HOME`, so no path of the build machine is
+  in the bytes; a workspace that reaches crates outside its root builds through `tools/metaseed.rs`,
+  which gives those crates a metadata hash without their folder. `advanced/rust/tools/check_rebuild.sh`
+  builds the standard binaries twice, in two folders, with and without `advanced/`, compares every
+  `.exe` and `.dll` byte for byte and scans them for the profile path. Two MSVC linker builds are not
+  expected to agree.
 - **The archive.** `build/make_release.py` fixes the file order, the entry timestamps and
   the compression level, and writes no build-host path. The `zipfile` and `zlib` modules
   that write it still come from the Python that runs it, so for a comparison use the
@@ -280,7 +334,8 @@ relies on:
   bytes. `.gitattributes` checks every text file out with CRLF whatever the machine's
   `core.autocrlf` says; the repository still stores LF.
 - **Checked, not assumed.** The release workflow builds the executables twice and refuses to
-  continue if the digests differ, and `tests/test_reproducible.py` compiles a real program
+  continue if the digests differ, its edition audit builds the standard archive again from
+  `git archive` in another folder and refuses one that is not the same file, and `tests/test_reproducible.py` compiles a real program
   twice with the real compiler and holds the normaliser to the two-field claim. It also
   compiles a program with a long string `switch` and checks the normaliser refuses it, and
   holds the window's own source to having no such `switch`. That rule was learned from the
@@ -296,7 +351,11 @@ compiler, which is why `make_gui.ps1` prints it, and on the Python that writes t
 
 For a tag whose source contains `build/normalize_pe.py`, start from a fresh clone, so
 `.gitattributes` decides the line endings rather than an old checkout, and build with the
-Python line that tag's release workflow used - 3.14 from v0.6.19-beta.3 on, 3.13 before it:
+Python line that tag's release workflow used - 3.14 from v0.6.19-beta.3 on, 3.13 before it. For
+v0.6.27 or later, build the two Rust workspaces first and the archives with `--rust`, as
+*Building a release* above and
+[`docs/VERIFY.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md)
+show; for an older tag:
 
 ```powershell
 git clone --branch v<version> --depth 1 https://github.com/songyb111-gachon/codex-auto-resume-windows.git
@@ -413,8 +472,9 @@ real.
 ## The MCP declaration is added at build time
 
 The repository manifest declares only `skills`. The release build adds `mcpServers` to the
-copy it packs beside the bundled interpreter. That split is deliberate: the MCP server runs
-on the interpreter that ships in the release archive, so declaring it in the repository would
+copy it packs in the archive. That split is deliberate: the MCP server is started through the
+launcher that ships in the release archive (`codex-auto-resume-mcp.exe`, which from v0.6.27 runs
+the Rust core's `mcp`), so declaring it in the repository would
 make a marketplace install from GitHub register a command that is not there. Please do not
 "fix" that by moving the declaration into the manifest — the build refuses to run if both
 declare it.
@@ -820,6 +880,12 @@ written anywhere outside your report's own folder.
 
 ## How the code is layered
 
+From v0.6.27 the product is the Rust core: the crates of `rust/` and `advanced/rust/`, whose graph
+cargo enforces and `rust/tools/check_groundwork.py` holds to the plan in both directions
+([`rust/GROUNDWORK.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/rust/GROUNDWORK.md)).
+The Python package this section describes stays in `src/` as the reference the Rust core
+replaces behaviour for behaviour, and the rules below still hold it.
+
 The Python package is built in layers, and its imports point one way: down or sideways,
 never up.
 
@@ -852,8 +918,8 @@ gives every module a budget of 700 lines, and holds each module already over it 
 length it has now: a commit that shrinks one lowers its ceiling, so it cannot grow back.
 
 `tests/test_stack.py` asks the other question: not which way a call points, but which binary
-the code ends up inside. `docs/ROADMAP.md` names the eight parts the Rust core is planned to be
-built from, and that file places every module on exactly one of them — or on one of the parts
+the code ends up inside. `docs/ROADMAP.md` names the eight parts the Rust core is built from,
+and that file places every module on exactly one of them — or on one of the parts
 the Windows interface keeps, or on the few that are neither. It then holds the placement four
 ways, each of which only shrinks: items with no package of their own, packages whose modules
 are not all one item, single modules doing two items' work, and the graph of which item calls

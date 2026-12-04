@@ -50,6 +50,44 @@ def pe(subsystem: int, dll: bool = False, filler: bytes = b"") -> bytes:
     return bytes(image) + filler
 
 
+def pe_importing(subsystem: int, dlls=(), delayed=(), dll: bool = False) -> bytes:
+    """A PE32+ image of `subsystem` whose import table names `dlls` and whose delay-load table names `delayed`: one
+    section at RVA 0x1000 (file offset 0x200) holding both tables and the names (seat crtfix)."""
+    image = bytearray(pe(subsystem, dll=dll))
+    optional = 64 + 24
+    image[64 + 4:64 + 6] = (0x8664).to_bytes(2, "little")
+    image[64 + 6:64 + 8] = (1).to_bytes(2, "little")
+    image[64 + 20:64 + 22] = (240).to_bytes(2, "little")
+    image[optional:optional + 2] = (0x20B).to_bytes(2, "little")
+    image[optional + 108:optional + 112] = (16).to_bytes(4, "little")
+    base, raw = 0x1000, 0x200
+    imports_at = 0
+    delayed_at = 20 * (len(dlls) + 1)
+    names_at = delayed_at + 32 * (len(delayed) + 1)
+    body, names = bytearray(names_at), bytearray()
+    for index, name in enumerate(dlls):
+        body[20 * index + 12:20 * index + 16] = (base + names_at + len(names)).to_bytes(4, "little")
+        names += name.encode("ascii") + b"\0"
+    for index, name in enumerate(delayed):
+        at = delayed_at + 32 * index
+        body[at:at + 4] = (1).to_bytes(4, "little")
+        body[at + 4:at + 8] = (base + names_at + len(names)).to_bytes(4, "little")
+        names += name.encode("ascii") + b"\0"
+    body += names
+    directories = optional + 112
+    if dlls:
+        image[directories + 8:directories + 12] = (base + imports_at).to_bytes(4, "little")
+        image[directories + 12:directories + 16] = (20 * (len(dlls) + 1)).to_bytes(4, "little")
+    if delayed:
+        image[directories + 8 * 13:directories + 8 * 13 + 4] = (base + delayed_at).to_bytes(4, "little")
+        image[directories + 8 * 13 + 4:directories + 8 * 13 + 8] = (32 * (len(delayed) + 1)).to_bytes(4, "little")
+    section = optional + 240
+    image[section:section + 8] = b".idata\0\0"
+    for start, value in ((8, len(body)), (12, base), (16, len(body)), (20, raw)):
+        image[section + start:section + start + 4] = value.to_bytes(4, "little")
+    return bytes(image[:raw]) + bytes(body)
+
+
 def stand_ins(folder: Path, edition: str, extra: dict | None = None) -> dict:
     """Stand-in binaries for one edition: the paths rust_release's --bins, --legacy-bins, --window and --mcp-launcher
     take. `extra` maps a file name to bytes put at its end."""
@@ -591,6 +629,97 @@ class AdvancedOnlyTests(unittest.TestCase):
         advanced.pop(self.ENTRY)
         self.assertEqual(rust_edition_audit.check_advanced_only(rust_edition_audit.audit.entries(self.standard), advanced),
                          ["(f) the advanced archive has no %s" % self.ENTRY])
+
+
+def built_programs(edition: str) -> dict:
+    """Where each cargo-built program of `edition`'s archive is in the workspaces' target/release, by its archive entry:
+    the edition's own from its workspace, car-legacy, the link program and the MCP launcher from the standard one."""
+    found = {entry: rust_release.built(edition) / name for name, entry in rust_release.edition_binaries(edition).items()}
+    for name, entry in tuple(rust_release.LEGACY_BINARIES.items()) + tuple(rust_release.LINK_BINARIES.items()):
+        found[entry] = rust_release.built("standard") / name
+    found[rust_release.MCP_LAUNCHER] = rust_release.built("standard") / make_release.MCP_EXE
+    return found
+
+
+class ImportTests(unittest.TestCase):
+    """Seat crtfix: every program cargo builds for an archive imports Windows' own DLLs alone - never the Visual C++
+    runtime a clean Windows lacks (VCRUNTIME140.dll: the Rust programs link the C runtime statically, +crt-static in
+    both workspaces' tools/rustflags.sh and .cargo/config.toml) - and no program of the standard edition imports a
+    networking DLL. rust_release refuses such a program while it stages an archive; where the workspaces are built (the
+    package job of rust.yml), the real programs are read too."""
+
+    def stage(self, edition: str, name: str, image: bytes) -> None:
+        with tempfile.TemporaryDirectory(prefix="car-rust-imports-") as work:
+            given = stand_ins(Path(work) / "in", edition)
+            place = {"launcher.exe": given["launcher"]}.get(name) or next(
+                folder / name for folder in (given["bins"], given["legacy"]) if (folder / name).is_file())
+            place.write_bytes(image)
+            rust_release.stage_edition(Path(work) / "stage", edition, VERSION, bins=given["bins"], legacy=given["legacy"],
+                                       window=given["window"], launcher=given["launcher"], host=given["host"])
+
+    # Each cargo-built stand-in by its file name, its edition and its subsystem.
+    PROGRAMS = (("standard", "codex-auto-resume.exe", 3, False), ("standard", "codex-auto-resume-setup.exe", 2, False),
+                ("standard", "car_core.dll", 2, True), ("advanced", "codex-auto-resume-measure.exe", 2, False),
+                ("standard", "python.exe", 3, False), ("standard", "pythonw.exe", 2, False),
+                ("standard", "codex-auto-resume-link.exe", 2, False), ("standard", "launcher.exe", 3, False))
+
+    def test_the_reader_names_the_import_and_the_delay_load_tables(self):
+        image = pe_importing(3, ["KERNEL32.dll", "VCRUNTIME140.dll"], ["WINHTTP.dll"])
+        self.assertEqual(rust_release.imports(image), ["kernel32.dll", "vcruntime140.dll", "winhttp.dll"])
+        self.assertEqual(rust_release.imports(pe(3)), [])
+        self.assertEqual(rust_release.imports(b"not a program"), [])
+        self.assertEqual(rust_release.foreign_imports(pe_importing(3, ["kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll",
+                                                                       "api-ms-win-crt-runtime-l1-1-0.dll"])), [])
+
+    def test_windows_own_dlls_pass_in_every_program(self):
+        for edition, name, kind, dll in self.PROGRAMS:
+            with self.subTest(name):
+                self.stage(edition, name, pe_importing(kind, ["kernel32.dll", "ntdll.dll", "rstrtmgr.dll"], dll=dll))
+
+    def test_the_visual_cpp_runtime_in_any_rust_program_stops_the_build(self):
+        for runtime in ("VCRUNTIME140.dll", "vcruntime140_1.dll", "MSVCP140.dll", "ucrtbased.dll", "msvcr120.dll"):
+            for edition, name, kind, dll in self.PROGRAMS:
+                with self.subTest(runtime=runtime, program=name):
+                    with self.assertRaisesRegex(SystemExit, "imports what a shipped program may not: %s \\(the Visual C\\+\\+"
+                                                % runtime.lower().replace(".", "\\.")):
+                        self.stage(edition, name, pe_importing(kind, ["kernel32.dll", runtime], dll=dll))
+
+    def test_a_dll_that_is_not_windows_own_stops_the_build_even_delay_loaded(self):
+        with self.assertRaisesRegex(SystemExit, r"car_core\.dll imports .*libssl-3-x64\.dll \(not one of Windows' own"):
+            self.stage("standard", "car_core.dll", pe_importing(2, ["kernel32.dll"], ["libssl-3-x64.dll"], dll=True))
+
+    def test_a_networking_dll_stops_every_standard_program_and_only_the_advanced_editions_own_may_import_one(self):
+        for network in ("winhttp.dll", "WS2_32.dll", "wininet.dll", "websocket.dll", "dnsapi.dll"):
+            for edition, name, kind, dll in self.PROGRAMS:
+                if edition == "advanced":
+                    continue
+                with self.subTest(network=network, program=name):
+                    with self.assertRaisesRegex(SystemExit, r"%s \(a networking DLL\)" % network.lower().replace(".", r"\.")):
+                        self.stage("standard", name, pe_importing(kind, ["kernel32.dll"], [network], dll=dll))
+        # The advanced edition's own programs (its courier is in the core) may; car-legacy, the link program and the MCP
+        # launcher are the standard workspace's in both archives and may not.
+        for name, kind, dll in (("codex-auto-resume.exe", 3, False), ("codex-auto-resume-setup.exe", 2, False),
+                                ("car_core.dll", 2, True), ("codex-auto-resume-measure.exe", 2, False)):
+            with self.subTest(advanced=name):
+                self.stage("advanced", name, pe_importing(kind, ["kernel32.dll", "ws2_32.dll", "winhttp.dll"], dll=dll))
+        for name, kind in (("python.exe", 3), ("pythonw.exe", 2), ("codex-auto-resume-link.exe", 2), ("launcher.exe", 3)):
+            with self.subTest(advanced_archive=name):
+                with self.assertRaisesRegex(SystemExit, r"winhttp\.dll \(a networking DLL\)"):
+                    self.stage("advanced", name, pe_importing(kind, ["kernel32.dll", "winhttp.dll"]))
+
+    def test_the_built_programs_import_windows_own_dlls_alone(self):
+        programs = {edition: built_programs(edition) for edition in ("standard", "advanced")}
+        missing = [str(path) for found in programs.values() for path in found.values() if not path.is_file()]
+        if missing:
+            self.skipTest("the Rust workspaces are not built here (%s)" % missing[0])
+        own = set(rust_release.edition_binaries("advanced").values())
+        for edition, found in programs.items():
+            for entry, path in sorted(found.items()):
+                with self.subTest(edition=edition, program=entry):
+                    image = path.read_bytes()
+                    self.assertIn("kernel32.dll", rust_release.imports(image), "the import table was not read")
+                    self.assertEqual(rust_release.foreign_imports(image, network=edition == "advanced" and entry in own),
+                                     [], path)
 
 
 class BudgetTests(unittest.TestCase):

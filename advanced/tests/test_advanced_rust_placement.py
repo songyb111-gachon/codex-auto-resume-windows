@@ -58,6 +58,9 @@ PLACED = {
     # measure.py's probes, split by the port into files of their own
     "measure_accounts": TOOLING, "measure_held": TOOLING, "measure_history": TOOLING, "measure_looks": TOOLING,
     "measure_scratch": TOOLING, "measure_stage4": TOOLING, "measure_usage": TOOLING,
+    # seat O3: evidence.rs's prerequisite rows, a test-only file of its own (`#[cfg(test)] #[path] mod o3_rows`) -
+    # beside evidence, on the item the Python placement gives evidence.py
+    "evidence_o3": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,
