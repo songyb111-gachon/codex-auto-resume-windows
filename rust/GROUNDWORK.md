@@ -16678,3 +16678,56 @@ Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
   Rust watcher built in rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
   9cb1eeb7d holds no Rust, src/ or soak file), so it is not this change's; to check on CI. test_korean, the docs and every
   other derived module: OK; the names check: OK.
+
+## Seat crtfix: the shipped programs link the C runtime statically (branch `car-v0627-crtfix`, from `a8d06fd60`, 2026-12-05)
+
+The main session found that the release builds import VCRUNTIME140.dll, which only the Visual C++ 2015-2022 redistributable
+brings: the published v0.6.27-alpha may not start on a clean Windows (Windows Sandbox) - the core, the setup program, the MCP
+launcher, the link handler, car-legacy and the host's car_core.dll. v0.6.26's bundled Python carried its own vcruntime140.dll,
+so this was a regression against the reference. Not pushed, no pictures.
+
+### Proof (release builds as rust.yml makes them, `. tools/rustflags.sh release && cargo build --release --locked`)
+
+Every .exe/.dll in both workspaces' target/release, read by `rust_release.imports` (the import and delay-load tables; no
+tool beyond Python). DLLs outside Windows' own set (`rust_release.SYSTEM_DLLS` + the api-ms-win-core-/api-ms-win-crt- API sets):
+
+| program | before (a8d06fd60) | after (+crt-static) |
+|---|---|---|
+| rust: codex-auto-resume.exe, -setup, -link, -mcp, car_core.dll, python.exe, pythonw.exe (and the test programs car-core-stub/-world/-proof, car-fake-codex, car-harness) | vcruntime140.dll (+ 6-8 api-ms-win-crt-* each) | none (no api-ms-win-crt-* either: the UCRT is linked too) |
+| advanced: codex-auto-resume-setup.exe, -measure, -hook | vcruntime140.dll | none |
+| advanced: codex-auto-resume.exe | vcruntime140.dll, ws2_32.dll, winhttp.dll | ws2_32.dll, winhttp.dll (the courier's; allowed for the advanced edition's own programs) |
+| advanced: car_core.dll | vcruntime140.dll, ws2_32.dll | ws2_32.dll (allowed, as above) |
+
+No standard program imports a networking DLL, before or after. No vcruntime140_1.dll or msvcp140.dll anywhere (Rust's
+unwinding uses __CxxFrameHandler3, in vcruntime140.dll). car_core.dll's buffers are allocated and freed by Rust alone
+(`car_free`), so a CRT of its own inside the DLL shares nothing with the C# host.
+
+### The fix
+
+`-C target-feature=+crt-static` in `.cargo/config.toml` (`[target.x86_64-pc-windows-msvc] rustflags`) and in
+`tools/rustflags.sh` (RUSTFLAGS replaces the config's list), the shared files, identical in rust/ and advanced/rust/. Every
+build sources them: rust.yml's checks, package and rust-build jobs, release.yml, test.yml's MCP launcher, make_gui.ps1,
+rust_release.py --build, the edition audit's (e) rebuild, check_rebuild.sh and the rustdiff tools; a bare cargo build takes
+the config. `rust/tools/check_groundwork.py` requires the flag in both. The libsqlite3-sys C code is compiled /MT by cc
+(it reads the target feature); the build links clean.
+
+### The guard
+
+`build/rust_release.py` `refuse_foreign_imports` (in `stage_edition`): every cargo-built program of an archive (RUST_BUILT)
+imports Windows' own DLLs alone - VCRUNTIME*/MSVCP*/MSVCR*/ucrtbased/vccorlib/concrt and any unlisted DLL stop the build,
+delay-loaded ones too - and a networking DLL (`NETWORK_DLLS`: ws2_32, wsock32, mswsock, winhttp, wininet, websocket, dnsapi,
+iphlpapi, httpapi, urlmon, webio) stops every program but the advanced edition's own (its core, setup, car_core.dll, MW's
+helper); car-legacy, the link program and the MCP launcher are the standard workspace's in both archives and may not.
+`tests/test_rust_release.py` `ImportTests`: the reader on a built fixture (`pe_importing`), the refusals on every stand-in, and
+`test_the_built_programs_import_windows_own_dlls_alone`, which reads the real programs where the workspaces are built (rust.yml's
+package job runs test_rust_release after its build). Mutations: the before build (no +crt-static) -> 15 subtests FAIL with
+vcruntime140.dll (7 standard-archive programs, 8 advanced); the advanced core read as a standard program -> ws2_32.dll and
+winhttp.dll found; fixtures with winhttp/ws2_32/wininet/websocket/dnsapi in each standard program -> refused.
+A C# program (the window, the host) is not read: it imports mscoree.dll alone. The hook launcher is not packed yet
+(check_launchers' note) and so not read; it is clean after the fix.
+
+### Sizes (deflated as the archive packs them)
+
+About +49 KiB per small program, +63 KiB car_core.dll, +82 KiB the core (raw: +97 KiB, +124 KiB, +146 KiB). The standard
+binaries with car-legacy and the link program 9.281 -> 9.609 MiB: tests/data/rust_release_budget.json `standard_binaries_mib`
+9.3 -> 9.7 by the file's rule (the next 0.1 above the measure); the advanced extra 6.258 -> 6.311, inside 6.4 (kept).
