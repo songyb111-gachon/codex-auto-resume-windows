@@ -2167,6 +2167,16 @@ mod engine_route_words_tests {
                         "{word:?}"
                     );
                     assert!(!on.1.contains("still offers"), "{word:?}");
+                    // The compatible word keeps its own opening and its caveat (the registry data does not verify the
+                    // build); the checks-only form never says "compatible".
+                    let compatible = word == Some("structurally_compatible");
+                    assert_eq!(on.0.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(on.1.starts_with("compatible: "), compatible, "{word:?}");
+                    assert_eq!(
+                        on.1.ends_with("does not verify this build"),
+                        compatible,
+                        "{word:?}"
+                    );
                 }
                 _ => assert_eq!(on, engine_words_on_queue(word), "{word:?}"),
             }
