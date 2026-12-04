@@ -128,9 +128,13 @@ def check_rustflags() -> None:
     for flag in flags:
         if flag != "-C" and flag not in script:
             fail("tools/rustflags.sh does not repeat the config's flag %s" % flag)
-    for needle in ("--remap-path-prefix=", "/Brepro", "/PDBALTPATH:%_PDB%"):
+    for needle in ("--remap-path-prefix=", "/Brepro", "/PDBALTPATH:%_PDB%", "target-feature=+crt-static"):
         if needle not in script:
             fail("tools/rustflags.sh lacks %s" % needle)
+    # Seat crtfix: the C runtime is linked statically, so no shipped program imports VCRUNTIME140.dll (a clean Windows
+    # lacks it); build/rust_release.py refuses one that does.
+    if "target-feature=+crt-static" not in flags:
+        fail("rust/.cargo/config.toml does not link the C runtime statically (target-feature=+crt-static)")
 
 
 def advanced_names() -> tuple[tuple[str, ...], "re.Pattern[str]"]:
