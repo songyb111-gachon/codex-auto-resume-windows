@@ -16429,3 +16429,59 @@ test_notice_card: part 5 of both).
 2. Run it while test.yml is not holding the runners if the wall is what is being read.
 3. rust-durations.yml acts only from main (workflow_run); its first real firing is on the dev run after the next promotion.
 4. The seed was read from 47100024302's logs; the second run 47124819326 was still queued when read, its logs are a second sample.
+
+## Seat beta1m: car-v0627-beta1 made the first v0.6.27 beta's candidate (branch `car-v0627-beta1`, from seat beta1's `4f29b1703`, 2026-12-04)
+
+BETA1-PLAN "Steps after the alpha" 1, 3 and 4 on the beta's own branch: origin/dev (Integration 16 and the alpha's fixes) and
+seat ciopt's Rust CI speed-up merged in, the version bumped to 0.6.27-beta with its changelog entry, and the end checks run on
+the merged tree. Not pushed, not tagged, no pictures.
+
+### The merges (each `--no-ff`, both sides kept)
+
+| commit | merged | what the merge needed |
+|---|---|---|
+| e8c8924e4 | origin/dev 97fa85fcf (int16, the alpha's fixes, d721fa411, 97fa85fcf) | tests/rustdiff/run.py: gate check 1's intended report kept, its exit code through dev's `authored()` (the CAR_INTENDED_COLLECT guard); advproxy/proxy4b2_measure.py: both sides imported the reference's measure module when absent - dev's form (importlib at the top), both callers named; tests/tag_amendments.json: decisions `beta-features` (ours) beside dev's `PATCH/LEDGER` and `rust twins` (no key twice); this file: both appended runs of sections |
+| af1d14572 | car-v0627-ciopt 44e4dc1cc | advproxy/ledger.py `run()`: ciopt's per-file seconds and flushed lines (the loop body dedented) with seat beta1's RUN_INTENDED test ids |
+| 6d029a017 | - | intended.json's GF2-release-clears-client-id cites DECISIONS.md "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)" (confirmed 2026-12-04 "복구됨으로 해줘"); behaviour unchanged; diffs_intended `problems()` against the plans folder: none |
+| 8bfc2f93d | origin/dev bf997bb92 (6d1578d03 amendment additions, bf997bb92 test.yml's dealt seconds) | none |
+
+### The bump (12d86a98f)
+
+plugin.json 0.6.27-beta; scripts/release.json `prerelease` ["0.6.27-beta"]; docs/CHANGELOG.md + .ko.md `## v0.6.27-beta` above the
+alpha's (both editions: GFR1, O2, O5, O4 and, under "For contributors", the Rust CI speed-up; advanced: #70 credited to @Kdevaulo,
+#72 to @godadom, O3/F21/F22/F18 measurements, O1, F20/F16/F17 cards; the issues stay open; #71 is data, not in the entry);
+docs/ROADMAP.md + .ko.md: the alpha released, the beta in development with a section of its own; `ko_sync.py --reviewed` both.
+auditleft's Dashboard sentence for no_power_action is not in this tree, so the O4 item says only that no action is offered.
+
+### The checks (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and every CAR_NO_REAL_* guard set; REGISTRY a scratch folder, TOAST a scratch file)
+
+```
+run.py --build --reference v0.6.26 --reference-python bundled, seat beta1's 17 families
+                                 194 tests OK in 7,310 s, exit 0; intended: tests 173 EQUAL, 21 INTENDED, 0 DIFFER; cases through
+                                 the rails 1,192,338 EQUAL, 445 INTENDED, 0 DIFFER, 0 STALE (beta1's EnginePanic/EnginePool
+                                 errors are gone on this tree)
+ledger.py --run (bundled 3.14.10), the goal / measure / registry files
+                                 GREEN 17 of 17; test_advanced_measure's M2b goal_active_after counted as F21 (RUN_INTENDED)
+GUI, the 28 modules that read AdvancedPage.cs (test_advanced_shots left out), gui_lock.sh one at a time
+                                 10 standard + 18 advanced: all OK (gui_lock ran each without the lock: screen ledger)
+doc_checks                       (c) clean; advanced registry lane 65 OK; the gate's 1,180 tests: 9 FAIL - after the fixes the
+                                 non-picture ones (test_release_size, test_release_titles, + the pinning set) 276 OK; left red on
+                                 purpose: test_screenshots 5 and test_install_motion 2 (pictures record 0.6.27-alpha; main session)
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, every one a guard of this run refusing what the test does (CAR_NO_REAL_LAUNCH / _PROCESSES /
+                   _SECRETS / _REGISTRY / _TOAST set): car-control launch_detached 2, car-platform credman 1, detached 1,
+                   inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1 - not rerun without the guards
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0; profile-path scan: none
+test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_longer_than_the_plan_says (proxy): 2682 s > 2400 s
+```
+
+### Left
+
+* test_rust_ci_deal's proxy ceiling: dev's bf997bb92 refreshed test.yml's table and raised the Python advanced lane's figure for
+  advanced/tests/test_advanced_matrix_stop_reset.py from 980.2 to 1308.7 s; the proxy has no Rust figure of its own yet, so its
+  estimate (twice that, plus SPAWN) is 2622 s and part 1 is past the 40-minute plan. It was green on ciopt's tip (980.2). Red on
+  dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
+* Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
+* The pictures (main session): every picture's version, the Advanced page's tried line.
