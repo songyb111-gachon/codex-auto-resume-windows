@@ -17683,7 +17683,8 @@ names it (M12), the reader's `schema_ok` requires the optional list too (M13), t
   `rollout_end_byte_offset` NULL in every row, RUST on the same home with the column DROPPED (`ALTER TABLE ... DROP COLUMN`) - 97 homes, 50693 calls
   (the 97 `written` reads left out: the rewrite changes mtimes), 0 differences. So Rust without the column answers what v0.6.26 answers with the column
   holding none: the only difference to the tag is where the tag refuses.
-* check_rebuild: see the seat's return (run on the committed HEAD of this section, scratch on D:, removed after).
+* check_rebuild (`CAR_REBUILD_DIR=D:/car-v0627-nu12a-rebuild bash advanced/rust/tools/check_rebuild.sh HEAD`, HEAD `9e7bed28a`): rc=0 - the 12 standard binaries `same` with and without
+  the advanced tree, the 5 advanced ones `same` built twice, "profile-path scan: none in any .exe, .dll or .pdb"; the script removed what it made (the empty named folder is left).
 
 ### For nud (`tests/rustdiff/diffs_codex_nu11.py` and `tests/rustdiff/intended.json`; this seat adds neither)
 
