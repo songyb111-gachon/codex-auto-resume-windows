@@ -32,6 +32,7 @@ still follows from what each share is held to.
 from __future__ import annotations
 
 import ast
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -102,7 +103,18 @@ AMENDED = {
     "test_outcomes.T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget":
         "turns with no progress, max_no_progress 10: three sends and chain_cap as before",
 }
-MARKER = re.compile(r"\[codex-auto-resume:([0-9a-f]{64}|[0-9a-f]{16})\]")
+# Scenario modules amended outside any test's body: the date, why, and the sha256 of the module's text (CRLF read as LF)
+# the amendment is of - one more edit and the module is a changed scenario module again. Both runs take this checkout's
+# module (no test of it is in AMENDED), so v0.6.10's package and this one still run one scenario and are compared call
+# for call.
+AMENDED_MODULES = {
+    # 2026-12-02, the no-upkeep plan's Q3 (DECISIONS.md "The no-upkeep plan's questions", the main session's routine
+    # pick; the owner's word on this frozen module is asked): no test is judged by the date it runs on - the fixture
+    # documents expire in 2099, not 2027-06-01, and one is published in 2098 (test_dated_fixtures holds it).
+    "test_compat_io": ("2026-12-02", "fixtures' expiry 2027-06-01 -> 2099-01-01, the from-the-future one 2098/2099",
+                       "36baa63811989895698e4391f3131ba9fc33c203393db9197956fbf531de8105"),
+}
+MARKER =re.compile(r"\[codex-auto-resume:([0-9a-f]{64}|[0-9a-f]{16})\]")
 # The scenarios in shares of about equal time, share N run by tests/test_released_calls_<N>.py; an entry is a module or
 # a class, and a scenario is in the share whose entry names it most closely (test_neutral_plug.entry_of). test_outcomes'
 # T28 usage expiries and T18 usage chain, a week of ticks each, are most of the time, so they are shares of their own.
@@ -161,6 +173,14 @@ def amended_only(name: str) -> bool:
     now = (HERE / (name + ".py")).read_bytes().decode("utf-8").replace("\r\n", "\n")
     kept = without_amended(name, now)
     return now != then and kept is not None and kept == without_amended(name, then)
+
+
+def module_amended(name: str) -> bool:
+    """Whether tests/<name>.py is, to the byte, the text its AMENDED_MODULES entry records, and differs from the tag's."""
+    if name not in AMENDED_MODULES:
+        return False
+    text = (HERE / (name + ".py")).read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(text).hexdigest() == AMENDED_MODULES[name][2] and not unchanged(name)
 
 
 def short(calls):
@@ -282,8 +302,16 @@ class ReleasedCallsTests(unittest.TestCase):
         released.package(TAG)
         for name in HELPERS:
             self.assertTrue(unchanged(name), "tests/%s.py is not the file %s has" % (name, TAG))
-        changed = sorted(name for name in neutral.MODULES if not unchanged(name) and not amended_only(name))
+        changed = sorted(name for name in neutral.MODULES
+                         if not unchanged(name) and not amended_only(name) and not module_amended(name))
         self.assertEqual(changed, sorted(AFTER), "a scenario module changed since %s" % TAG)
+        # Each module amendment is of a scenario module that is there, as its entry records it, and none of its tests is
+        # in AMENDED as well.
+        for name, (on, what, _digest) in AMENDED_MODULES.items():
+            self.assertIn(name, neutral.MODULES)
+            self.assertTrue(on and what)
+            self.assertTrue(module_amended(name), "%s is not the text its module amendment records" % name)
+            self.assertFalse(any(test_id.split(".")[0] == name for test_id in AMENDED), name)
         # Each amendment is of a scenario that is there, and that really differs from the tag's.
         for name in {test_id.split(".")[0] for test_id in AMENDED}:
             self.assertTrue(amended_only(name), "%s's amendment is stale or reaches past its tests" % name)
