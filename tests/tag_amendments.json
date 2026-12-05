@@ -657,10 +657,11 @@
       "class": "W-i",
       "decision": "#73",
       "commits": [
-        "6afc06e97"
+        "6afc06e97",
+        "501250d7f"
       ],
-      "sha256": "5460e2a1ea93fa723740c0a024a04a387120b67f5153533887db98eb7fd741a2",
-      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it"
+      "sha256": "86cd3e6dd2cc23a9f97c753e3319147afcd16617f30aebf21b433203f53d8c3f",
+      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it; AMENDED_MODULES (no-upkeep Q3) admits test_compat_io as nu1 623ef607c left it, pinned by its sha256, both runs taking that module"
     }
   },
   "restored": {},
