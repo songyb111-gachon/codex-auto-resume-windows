@@ -16861,3 +16861,48 @@ under any name, so they are added here; GF3's keys are left as they are (their s
     on this computer; no conversation or goal is named. (#70)"
   - ko: "진단 화면에 목표 이어서 하기의 시도 결과가 나옵니다. M2b 측정을 하지 않은 Codex 버전마다 성공·실패·확인 불가
     횟수와 마지막 시도 결과, 그 시각을 한 줄로 보여 줍니다. 이 컴퓨터에만 있고 대화나 목표는 나오지 않습니다. (#70)"
+
+## Seat nopy: the not-installed hint names no Python (branch `car-v0627-nopy`, from origin/dev `5e9700785`, 2026-12-06, beta.2)
+
+Owner, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응"). The
+first-run hint of `setup` on a home with no installation (car-bin setup.rs `cmd_setup`, key `msg.not_installed_hint`) said
+"Nothing else is needed first: no Python, no administrator rights and no manual download."; PYWORD-AUDIT kept it as A1
+("true"), and is now C12 (fixed).
+
+### What changed
+
+* The 22 catalogs of car-words (`rust/crates/car-words/locales/*.json`): each language's own sentence without its Python clause,
+  the list joiner mended where one was left over (ar `لا ... ولا`, id `tanpa ... dan tanpa`, tr lower-case after the colon, ja
+  and ko start at the administrator clause); nothing else of any sentence moved. `src/` (the reference) keeps the tag's.
+* `tests/rustdiff/gen_catalogs.py` is the generator of those copies, so it carries the 22 sentences (`NOPY`) and writes the tag's
+  text with that one line replaced; `--check` and `--write` agree.
+* PYWORD-AUDIT.md: A1 -> C12; tests/test_pyword_scan.py: the key is off STANDARD_KEYS (the Rust copies may not name Python
+  again), `REFERENCE_ONLY_KEYS` lets only src/'s catalogs (the reference) keep it, and the copies test holds every other
+  key equal.
+* The intended entry `nopy-not-installed-hint` (rests on DECISIONS.md "The product's words say what is true of the Rust build",
+  summary citing 2026-12-06): family diffs_leaves_words, test `CatalogsDiff.test_not_installed_hint`, 22 cases (the tag's sentence
+  and Rust's). The sentence also turns up in the reference's answers to the bridge's `strings` (every diffs_bridge stream that
+  asks for it), to `setup` (diffs_cli) and in the catalogs' text and formats; `tests/rustdiff/nopy.py` `approve` reads the
+  reference's bytes through that one entry (exactly the 22 old sentences, nothing else) in the three places the reference's
+  answers come out (leaves.Leaves.answers, bridgeworld.ask_reference, cliworld.run_reference); run.py's summary names it.
+* Test: car-bin `tests/nopy_not_installed_hint.rs` (setup in process on an empty scratch home, in each of the 22 languages: the
+  last line is the catalog's hint and names no Python; English and Korean exact). Failed before the catalog change (en: the
+  hint names Python).
+
+### Not changed, on purpose
+
+* `tests/golden/bridge/strings.json` is the Python reference's wire (wiregolden builds it from src/, where the tag's sentence
+  stays); `wiregolden.py --write` does not change it and test_wire_goldens passes as it is. The Rust side's difference is the
+  rustdiff entry above.
+* `scripts/plugin_setup.py:351` is the Python reference's `setup`; it reads `src/` catalogs. A v0.6.27 archive ships only a
+  content-free stub at that path (build/rust_release.py STUBS; car-legacy hands the command to codex-auto-resume.exe, whose
+  setup is car-bin setup.rs and reads the car-words copies), so what an installation says is the Rust sentence.
+* `build/l10n/*.basis.json` record digests of `src/`'s English, which is unchanged: no basis moves.
+
+### Gates
+
+cargo fmt --check, clippy -D warnings, `cargo test --locked -p car-words -p car-bin`, check_groundwork.py (below); the diff families
+run against v0.6.26 (diffs_leaves_words, diffs_bridge*, diffs_cli, surface popup, leaves config/brand, unicode16, intended):
+before the entry 51 DIFFER, after 0 DIFFER / 25 INTENDED cases / 0 STALE. Mutations, each failing a check: a Python put back in ko
+(gen_catalogs --check, test_pyword_scan x3, the car-bin test); the key dropped from en (the same three); an entry's Rust
+sentence changed (DIFFER, "Rust drifted"); an entry whose tag sentence is already the new one (DIFFER and the shape tests).
