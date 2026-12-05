@@ -88,6 +88,17 @@ READS = (("settings", None), ("pending-all", None), ("history", None))
 ADVANCED_READS = (("advanced-list", {}),)
 
 
+# goal_continuation's listing fields the #70 goal try changes (DECISIONS.md "Goal continuation on unmeasured engines:
+# try, verify, fall back"; intended entries GF3-listing-m2b and pyword-updown-goal-try), as diffs_advsurface_goaltried
+# reads them: a field the row does not have is "<absent>".
+GOAL_TRY_FIELDS = ("tried", "warnings", "check", "measurements")
+
+
+def goal_try(reply: dict) -> dict:
+    row = {each["id"]: each for each in reply["result"]["capabilities"]}["goal_continuation"]
+    return {field: row.get(field, "<absent>") for field in GOAL_TRY_FIELDS}
+
+
 # ------------------------------------------------------------------------------------------------ the reference
 _TREES: dict = {}
 
@@ -439,7 +450,9 @@ class UpAndDown(unittest.TestCase):
             self.assertEqual(found[name], expected[name], "%s: %s reads %s otherwise" % (when, side, name))
 
     def assert_listing(self, found: dict, expected: dict, when: str) -> None:
-        """The Rust core's advanced-list against v0.6.26's: the same rows, but python_choice. v0.6.26 offered it on an
+        """The Rust core's advanced-list against v0.6.26's: the same rows, but python_choice and goal_continuation's
+        goal-try fields (GOAL_TRY_FIELDS: intended entry pyword-updown-goal-try, the difference GF3-listing-m2b holds
+        in diffs_advsurface_goaltried; every other field of that row stays v0.6.26's). v0.6.26 offered it on an
         installation (its bundled Python beside app); the Rust build ships no Python - runtime\\python.exe is
         car-legacy's stand-in - so it keeps the definition and is never offered (P7 Q1 (a); intended entry
         pyword-no-python-choice, DECISIONS.md "The product's words say what is true of the Rust build")."""
@@ -447,11 +460,15 @@ class UpAndDown(unittest.TestCase):
             return [each["id"] for each in reply["result"]["capabilities"]]
 
         def without(reply):
-            result = dict(reply["result"], capabilities=[each for each in reply["result"]["capabilities"]
-                                                         if each["id"] != "python_choice"])
-            return dict(reply, result=result)
+            rows = [dict(each) for each in reply["result"]["capabilities"] if each["id"] != "python_choice"]
+            for row in rows:
+                if row["id"] == "goal_continuation":
+                    for field in GOAL_TRY_FIELDS:
+                        row.pop(field, None)
+            return dict(reply, result=dict(reply["result"], capabilities=rows))
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
+        intended.held(self, "advanced-list %s: goal_continuation" % when, goal_try(expected), goal_try(found), when)
         self.assertEqual(without(found), without(expected), "%s: rust reads advanced-list otherwise" % when)
 
     # ---------------------------------------------------------------- the watchers, on a copy
