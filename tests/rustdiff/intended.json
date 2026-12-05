@@ -34228,5 +34228,199 @@
    }
   },
   "summary": "A label of Codex's this version does not know (a thread_source or an originator no list names, met on a conversation passed over for its kind) is now counted per conversation over the last day, written in the self-check note beside the heartbeat as the newest such label with its count, and said in one notice per engine however many looks see it; v0.6.26 counts, writes and says nothing of it. The standard edition takes nothing new up."
+ },
+ {
+  "id": "NU73-chain-usage-progress",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+  },
+  "family": "diffs_engine_chainuse",
+  "test": "ChainUsageProgressDiff.test_a_usage_limit_after_progress_spends_no_continuation",
+  "cases": {
+   "nu73_usage_after_progress_twelve: the chain": {
+    "reference": {
+     "chain_continuations": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      6
+     ],
+     "last": [
+      "retry_budget_exhausted",
+      "chain_cap"
+     ],
+     "sends": 6
+    },
+    "rust": {
+     "chain_continuations": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ],
+     "last": [
+      "queued",
+      null
+     ],
+     "sends": 13
+    }
+   }
+  },
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The reporter's run: twelve usage limits in a row, each after a turn that worked; v0.6.26 stops it at the default cap of 6 (six sends, chain_cap), car-engine sends the first continuation, all twelve after it, and the thirteenth waits in Codex's queue, each record at one link."
+ },
+ {
+  "id": "NU73-chain-usage-progress-corpus",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+  },
+  "family": "diffs_engine",
+  "test": "EngineTraceDiff.test_corpus",
+  "cases": {
+   "o_dispatch_then_usage_child: chain_continuations": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      6,
+      [
+       1
+      ]
+     ],
+     [
+      9,
+      [
+       1,
+       1
+      ]
+     ],
+     [
+      13,
+      [
+       1,
+       2
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      6,
+      [
+       1
+      ]
+     ],
+     [
+      9,
+      [
+       1,
+       1
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. In the corpus's o_dispatch_then_usage_child the child's claim at step 13 leaves it at one link (v0.6.26: two); every other column, call and line of the trace is equal."
+ },
+ {
+  "id": "NU73-chain-usage-progress-plug",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions (owner, 2026-12-05)"
+  },
+  "family": "diffs_engine_plug",
+  "test": "EnginePlugDiff.test_corpus_with_a_deferring_plug",
+  "cases": {
+   "pd_o_dispatch_then_usage_child: chain_continuations": {
+    "reference": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      6,
+      [
+       1
+      ]
+     ],
+     [
+      9,
+      [
+       1,
+       1
+      ]
+     ],
+     [
+      13,
+      [
+       1,
+       2
+      ]
+     ]
+    ],
+    "rust": [
+     [
+      0,
+      []
+     ],
+     [
+      4,
+      [
+       0
+      ]
+     ],
+     [
+      6,
+      [
+       1
+      ]
+     ],
+     [
+      9,
+      [
+       1,
+       1
+      ]
+     ]
+    ]
+   }
+  },
+  "summary": "A usage limit that ends a turn after the turn made progress no longer spends a continuation of its chain (issue #73, the owner's word of 2026-12-05 \"표준판도 바꾸자\", both editions; STANDARDS A21 amended): the claim of such a record charges chain_continuations nothing, where v0.6.26 charged one. A usage limit after a turn that made no progress, the first record of a chain and every other kind of failure still spend one; the no-progress budget, the pacing, A20's daily cap and a chain already at its cap are unchanged. The same corpus scenario with a deferring plug: the child's claim at step 13 leaves it at one link (v0.6.26: two), in the table and in the record the plug is shown; everything else is equal."
  }
 ]

@@ -79,12 +79,22 @@ EXCLUDED = {
 ONLY = tuple(each for each in os.environ.get("CODEX_AR_COVCASES_ONLY", "").split(",") if each)
 
 
+# src files this checkout may have otherwise than the tag: each carries an owner's decision that car-store carries too,
+# so the Rust side's driver (the checkout's src) holds it as the product does, and any difference it makes in a trace
+# is held to intended.json like every other.
+DECIDED = {
+    "src/codex_auto_resume/store/claims.py": "issue #73 (owner, 2026-12-05): the claim's price read with its parent",
+    "src/codex_auto_resume/store/validate.py": "issue #73 (owner, 2026-12-05): a usage limit after progress spends no "
+                                               "link of its chain (progress_link)",
+}
+
+
 def same_source(tag: str) -> list:
-    """The files of src/codex_auto_resume this checkout has otherwise than `tag` (none: the Rust side's driver loads the
-    checkout's tests over the checkout's src, which must be the tag's)."""
+    """The files of src/codex_auto_resume this checkout has otherwise than `tag`, but those DECIDED names (none: the
+    Rust side's driver loads the checkout's tests over the checkout's src, which must be the tag's)."""
     found = subprocess.run(["git", "diff", "--name-only", tag, "--", "src/codex_auto_resume"], cwd=str(ROOT),
                            capture_output=True, text=True, check=True)
-    return [line for line in found.stdout.splitlines() if line.strip()]
+    return [line for line in found.stdout.splitlines() if line.strip() and line.strip() not in DECIDED]
 
 
 def guarded(environment: dict) -> dict:

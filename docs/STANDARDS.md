@@ -108,8 +108,8 @@ changed).
 **A20** Caps are engine constants, not settings. A conversation takes at most 5 claims in any 24 h, at least 15 min apart. There are at most 5 failed queue launches. A usage chain unavailable for 7 days expires, never before its reset plus a day.  
 *tested*: `test_engine.py`
 
-**A21** Budgets are settings with capped ranges: transient attempts 4 (1-20), recoveries in a row with no progress 3 (1-10), continuations per task chain 6 (1-10, never higher). A usage limit spends no attempt.  
-*tested*: `test_engine.py`, `test_recovery.py`
+**A21** Budgets are settings with capped ranges: transient attempts 4 (1-20), recoveries in a row with no progress 3 (1-10), continuations per task chain 6 (1-10, never higher). A usage limit spends no attempt, and no continuation when the turn it ended had made progress (amended by the owner on 2026-12-05).  
+*tested*: `test_engine.py`, `test_recovery.py`, `test_chain_usage_progress.py`
 
 **A22** Waits are bounded. A transient wait comes only from a preset ladder or from Custom's five waits, each picked from a closed list and never typed. A Retry-After or jitter only lengthens a wait. A rate limit's first wait is at least a minute.  
 *tested*: `test_recovery.py`, `test_ladder_and_guards.py`

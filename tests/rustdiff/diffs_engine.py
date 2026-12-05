@@ -29,7 +29,7 @@ import time
 import unittest
 
 import released
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 
 HERE = Path(__file__).resolve().parent
 RECORD: list[str] = []
@@ -482,6 +482,62 @@ def first_difference(expected, actual, path=""):
     return None if expected == actual else (path, expected, actual)
 
 
+# Issue #73 (owner, 2026-12-05, both editions): a usage limit that ends a turn after it made progress spends no link of its
+# chain, so where the reference's claim of such a record counts one more `chain_continuations` the rest of a trace is
+# equal. A trace that differs in that one column of the interruptions table and nowhere else is held to intended.json
+# (case "<scenario>: chain_continuations", entry NU73-chain-usage-progress), each side's column given step by step.
+_SCHEMA = json.loads((HERE.parent / "fixtures" / "schema.json").read_text(encoding="utf-8"))
+CHAIN_COLUMN = [column["name"] for column in _SCHEMA["fresh"]["tables"]["interruptions"]["columns"]].index(
+    "chain_continuations")
+
+
+def _interruptions(step) -> list:
+    return ((step.get("state") or {}).get("tables") or {}).get("interruptions") or []
+
+
+def _unlinked(value):
+    """`value` with every mapping's chain_continuations taken out (a record handed to a plug, a log's fields)."""
+    if isinstance(value, dict):
+        return {key: None if key == "chain_continuations" else _unlinked(each) for key, each in value.items()}
+    if isinstance(value, list):
+        return [_unlinked(each) for each in value]
+    return value
+
+
+def _without_links(trace):
+    """`trace` with every interruptions row's chain_continuations taken out, and the field of every record a call
+    carries."""
+    found = json.loads(json.dumps(trace))
+    for step in found:
+        for row in _interruptions(step):
+            row[CHAIN_COLUMN] = None
+        if "calls" in step:
+            step["calls"] = _unlinked(step["calls"])
+    return found
+
+
+def links(trace) -> list:
+    """[step, [each row's chain_continuations]] at every step where the column changes."""
+    found, last = [], None
+    for index, step in enumerate(trace):
+        now = [row[CHAIN_COLUMN][1] for row in _interruptions(step)]
+        if now != last:
+            found.append([index, now])
+            last = now
+    return found
+
+
+def links_only(test, name: str, expected, actual) -> bool:
+    """Whether two traces differ only in the chain_continuations column (issue #73): then that difference is judged
+    by intended.json and True returned; otherwise False, and the caller reports the first difference as before."""
+    if not (isinstance(expected, list) and isinstance(actual, list) and len(expected) == len(actual)):
+        return False
+    if _without_links(expected) != _without_links(actual):
+        return False
+    intended.held(test, "%s: chain_continuations" % name, links(expected), links(actual))
+    return True
+
+
 def short(value, limit=600):
     text = json.dumps(value, ensure_ascii=False)
     return text if len(text) <= limit else text[:limit] + "..."
@@ -499,6 +555,8 @@ class EngineTraceDiff(unittest.TestCase):
         problems = []
         for name in scenarios:
             found = first_difference(expected.get(name), actual.get(name))
+            if found and links_only(self, name, expected.get(name), actual.get(name)):
+                found = None
             if found:
                 where, want, got = found
                 problems.append("%s at %s:\n  reference %s\n  rust      %s" % (name, where, short(want), short(got)))

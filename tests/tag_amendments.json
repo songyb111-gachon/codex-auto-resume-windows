@@ -15,7 +15,8 @@
     "beta-features": "owner 2026-12-01: the first v0.6.27 beta ships the finished beta features (DECISIONS.md '#72 and the first beta's scope'); a tag test that pins v0.6.26's catalog keys counts the keys such a feature adds, every assertion kept (the 2026-11-29 Q1 amendment list)",
     "PATCH/LEDGER": "gate check 2's PATCH/LEDGER rows go on the amendment list (DECISIONS.md, owner 2026-12-01): a tag test that patched or read a reference internal the Rust core cannot see injects through a seam the Rust core sees - its settings, its clock, the test's store, source, backend, a file - every behavioural assertion kept",
     "rust twins": "the checks that cannot cross to the Rust core are dropped there alone (skipped under CODEX_AR_CORE=rust, kept on the Python lane), each with a Rust twin that checks the same behaviour (DECISIONS.md \"Two owner answers\", owner 2026-12-01)",
-    "no-upkeep Q3": "the no-upkeep plan's Q3 (DECISIONS.md 'The no-upkeep plan's questions', owner 2026-12-02; NO-UPKEEP-PLAN.md row 3): a test judged by the date it runs on is fixed, so no release is stopped by a calendar day"
+    "no-upkeep Q3": "the no-upkeep plan's Q3 (DECISIONS.md 'The no-upkeep plan's questions', owner 2026-12-02; NO-UPKEEP-PLAN.md row 3): a test judged by the date it runs on is fixed, so no release is stopped by a calendar day",
+    "#73": "owner 2026-12-05, issue #73 (DECISIONS.md 'Issue #73: a usage limit after a turn that made progress spends no continuation, in both editions'; \"표준판도 바꾸자\"): a usage limit that ends a turn after it made progress spends no continuation of its chain, in both editions; STANDARDS A21 amended"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -642,6 +643,24 @@
       ],
       "sha256": "2430d487bec36ddbfd0b904573012a1c1d4c8b95acffe11068c92c4270f19e7d",
       "keeps": "every tag check; before the tray cards' surface recorder swaps ui/card/win32.py's DLL loader the card's signatures are declared on the real handles (card_win32._declare()), so a later test in the same process meets a declared CreateWindowExW"
+    },
+    "tests/test_outcomes.py": {
+      "class": "W-i",
+      "decision": "#73",
+      "commits": [
+        "6afc06e97"
+      ],
+      "sha256": "b7ed942adba00b1b67b9f1c63dbf85e0b7aa622bb6e4f8fa2132285cfa22c504",
+      "keeps": "every assertion is the tag's; T18ChainTests.test_T18_a_usage_chain_stops_at_the_chain_cap_whatever_the_attempt_budget runs its usage chain with turns that make no progress and max_no_progress 10, so it still holds three sends and chain_cap (a usage limit after progress no longer spends a continuation)"
+    },
+    "tests/test_released_calls.py": {
+      "class": "W-i",
+      "decision": "#73",
+      "commits": [
+        "6afc06e97"
+      ],
+      "sha256": "5460e2a1ea93fa723740c0a024a04a387120b67f5153533887db98eb7fd741a2",
+      "keeps": "every check is the tag's; AMENDED gains the one T18 usage-chain scenario test_outcomes.py amends for #73, dated, so v0.6.10's calls must begin this checkout's for it"
     }
   },
   "restored": {},

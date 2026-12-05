@@ -14,7 +14,7 @@ use crate::machine::vocab::{
     TURN_STATUSES, WITHDRAW_REASONS,
 };
 use crate::machine::{epoch_store, has};
-use crate::value::{Row, get, is_in, set, text, text_of};
+use crate::value::{Row, get, is_in, py_eq, set, text, text_of};
 
 /// `_uuid(value, name)`.
 pub fn uuid(value: &Value, name: &str) -> Result<()> {
@@ -273,11 +273,31 @@ pub fn is_usage(row: &Row) -> bool {
     text_of(row, "category") == Some(USAGE_LIMIT)
 }
 
-/// `_claim_cost(row, refund)`: what one claim costs a record's budgets, as a SET clause.
-pub fn claim_cost(row: &Row, refund: bool) -> String {
+/// `progress_link(row, parent)` (v0.6.27, issue #73, owner 2026-12-05): whether a claim of `row` spends no link of its
+/// chain - a usage limit that ended, after it had made progress, a turn its `parent`'s own continuation started (the
+/// sign the no-progress count took at its birth: its parent's count, unchanged, `inherited`), its budget not given back
+/// since. A usage limit after a turn with no progress, a chain's first record and every other kind spend one link; a
+/// chain already at its cap stays blocked (`gate_budgets`).
+pub fn progress_link(row: &Row, parent: Option<&Row>) -> bool {
+    is_usage(row)
+        && parent.is_some_and(|parent| {
+            py_eq(
+                get(row, "no_progress_count"),
+                get(parent, "no_progress_count"),
+            ) && py_eq(get(row, "budget_resets"), get(parent, "budget_resets"))
+        })
+}
+
+/// `_claim_cost(row, refund, parent)`: what one claim costs a record's budgets, as a SET clause - an attempt, which a
+/// usage limit never spends, and a link, which a usage limit after progress never spends (`progress_link`, `parent` the
+/// record its `parent_interruption_id` names).
+pub fn claim_cost(row: &Row, refund: bool, parent: Option<&Row>) -> String {
     let cost = [
         ("recovery_attempts", if is_usage(row) { 0 } else { 1 }),
-        ("chain_continuations", 1),
+        (
+            "chain_continuations",
+            if progress_link(row, parent) { 0 } else { 1 },
+        ),
     ];
     cost.iter()
         .map(|(column, amount)| {
