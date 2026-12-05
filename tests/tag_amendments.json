@@ -20,7 +20,8 @@
     "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
     "pyword": "owner 2026-12-05, verbatim \"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서\" and \"apng 설치 장면에 파이썬 언급이 있길래\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept",
     "pill": "owner 2026-12-05, verbatim \"앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자\" and \"알약에서만 빼줘\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
-    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged"
+    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged",
+    "audit-O": "owner 2026-11-28: the audit's owner questions O1-O5 answered as recommended (DECISIONS.md, the audit classification; O1 the words for a fail only expired data keeps, O4 the power card's one line while CAR_NO_POWER_ACTION is set); a tag golden or key-set test counts the words such an answer adds, every assertion kept"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -48,10 +49,11 @@
         "0b1f98172",
         "6c15a9141",
         "ca9e97687",
-        "ced1d3cad"
+        "ced1d3cad",
+        "d0500fd24"
       ],
-      "sha256": "3e0da3bf21ec942875ab9ee0732b2c92e74607a07bdce9c515a89c82e3be6836",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', and the Timeline's page.timeline.channel_not_taken (seat tl) (BETA_PAGE_KEYS), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"다시 확인받기\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged; every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "e2651a56dd4abdd12b9171a99b6df4957c94c418293fa871f1c94bc0f38b3398",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys, beta.2's page.queue.local (seat nt-c) and page.account.unmeasured / page.account.restart.result.not_followed (seat nt-b), both DECISIONS.md 'The seven narrowed capabilities', and the Timeline's page.timeline.channel_not_taken (seat tl) (BETA_PAGE_KEYS), and the first of them also O1's warning.measurement_failed.expired (BETA_WARNING_KEYS; the owner's answer to the audit's O1, 2026-11-28, seat auditleft), every other assertion unchanged; ShippedTests' reset_credit assertion expects revision 2 for 1 (seat rcnow: the owner's \"다시 확인받기\", DECISIONS.md 'The narrowed-capability questions asked again', 2026-12-04; a beta feature's statement change), its compat and kind unchanged; every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
@@ -751,6 +753,15 @@
       ],
       "sha256": "c32601076595b9d4ab4c7dc0eeff90961d2785b37d744ea1a4c18584e19aab80",
       "keeps": "every tag check: each remembered answer equals a fresh Label's for every case the cache serves, a label asked twice answers alike, the asked-once and bounded tests; the right-to-left 'reading' cases are counted apart and a new test holds they are exactly that variant and never reach Label (stricter)"
+    },
+    "tests/golden/bridge/strings.json": {
+      "class": "W-i",
+      "decision": "audit-O",
+      "commits": [
+        "33434e951"
+      ],
+      "sha256": "a6fc7784210ff323f390825f34804d87457048fda76016a90b9a7c9217b6075f",
+      "keeps": "the tag's golden of the bridge's strings reply with one line added, power.unavailable.no_power_action after power.unavailable.privilege (O4, seat auditleft); every other string is the tag's"
     }
   },
   "restored": {},
