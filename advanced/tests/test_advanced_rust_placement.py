@@ -66,6 +66,12 @@ PLACED = {
     # back engine::localproof's store, which compatdata itself never reaches, so they sit on the tooling item (as
     # evidence_o3) rather than give codex an edge to the engine
     "arming_nu9_tests": POLICY, "compatdata_nu7_tests": TOOLING,
+    # seat nufix (a9c57d066): arming.rs's NUR tests (the review's reproductions of NU9), a test-only file of its own
+    # (`#[cfg(test)] #[path] mod`) - beside arming, on the item the Python placement gives arming.py, as the NU9 tests
+    "arming_nur_tests": POLICY,
+    # seat nu11p (eec9034c9): the MQR probe (`measure::route`), measure.rs's probe split out like the other measure_*
+    # files; it asks the vocabulary, the policy's registry and the autocheck's schema judging, and writes evidence's file
+    "measure_route": TOOLING,
     # the installed edition's entry points (S7.3d): edition.load, the plug's options and edges, each role's live world
     "product": ENGINE, "product::edges": ENGINE, "product::world": ENGINE, "product::worlds": ENGINE,
     "product::courier": COURIER, "product::hook": HOOK, "product::surfaces": CONTROL, "product::measuring": TOOLING,

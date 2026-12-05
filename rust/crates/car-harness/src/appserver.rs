@@ -773,6 +773,12 @@ impl Case {
                 transport::set_second_route(pyval::truthy(&arg(0)));
                 ok(Value::Null)
             }
+            // NU11 (seat nud, for diffs_codex_nu11): the words the watcher's log says of an engine, given the registry's word
+            // (or none) and whether the engine was accepted on the second route (`cliengine::engine_log_words`).
+            "engine.log_words" => ok(Value::from(car_watcher::cliengine::engine_log_words(
+                pyval::text(&arg(0)),
+                pyval::truthy(&arg(1)),
+            ))),
             // NU11: the route the last engine check accepted and the queue-add check it made (None where none).
             "backend.route" => match self.backend() {
                 Ok(backend) => ok(object([

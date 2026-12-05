@@ -17943,3 +17943,84 @@ rustdiff cases that may change (nud's): `diffs_codex_homes` `test_schema_variant
 its task_complete - that home's turns are `serverOverloaded` with no task_complete, so expected unchanged; `diffs_advmeasure_s74b`
 `test_mgave` has no home without the column (reference BLOCKED vs Rust read would differ only there). `diffs_codex_nu11` schema
 cases with a hanging first form would now be UNAVAILABLE in one cap.
+
+## Seat nud: the differential diffs of NU11, NU12a and NU13, and the three wave-B Python reds (branch `car-v0627-nud`, from `6e0f51082`, 2026-12-05)
+
+A BETA.3 seat, wave C of NU11-13-DESIGN section 4. It changes no product code: the harness (`car-harness`, the `advcodex` example), the rustdiff
+tests and `intended.json`, and three Python tests/comments that wave B left red. The second route stays compiled OFF (`SECOND_ROUTE`); the diffs
+turn it on per case with `backend.set {"second_route": true}` (standard) or the world key `second_route` (`advcodex`), which the reference ignores.
+
+### Intended entries (31 new, 2 amended; `tests/rustdiff/intended.json`, 99 entries, source `DECISIONS.md` "NU11-NU13 move into v0.6.27")
+
+Each entry says what differs and why; none covers a difference the design does not name.
+
+* NU11, `diffs_codex_nu11.py` (new; 9 test methods over the fake engine `car-fake-codex`/`advfake`): `NU11-route-compatible` (15: help ran and lost the
+  flags, the engine's own schema lists thread/queue/add and /delete -> compatible, version and file stamp kept, `--version`/`queue --help` not asked
+  again), `NU11-route-send` (175: the send goes through the app server and answers by the table of 1.3 - accepted, `queue_add_refused`,
+  `queue_result_unknown`, `queue_response_unconfirmed`, `queue_spawn_failed`, `queue_consent_refused` - where the tag says `not_started`
+  `queue_preflight_failed`), `NU11-route-helper` (25: usage read and queue delete reach the app server), `NU11-route-report` (14:
+  `protocol_queue_add_method` PASS/FAIL/UNAVAILABLE beside `queue_flags` FAIL, `exact_thread_recovery` COMPATIBLE), `NU11-route-log` (6: the
+  watcher's engine sentences of 1.8), `NU11-route-ownreport` (44: the own report places a record on the engine a route sentence names),
+  `NU11-autocheck-on-route` (18: the advanced automatic check and discovery take a route engine; the schema is asked once more, `--version` and
+  `queue --help` once less), `NU11-mqr-probe` (1: the `mqr` measurement word) and `NU11-mqr-probe-methods` (1: its methods row).
+* GF5 and the MQR probe: the two GF5 entries (`GF5-m2b-try-listed` `vocab#59ffd67e3289`, `GF5-m2b-try-methods` `protocol#ec5c783653bd`) are
+  AMENDED in place - the rust value now carries `mqr` / its row beside `m2b-try`, the summary says so - and the new `NU11-mqr-probe*` entries cover
+  the probe's own cases (`mqr`, `MQR`, `mqr `, `m2b`, `mq`, `mr`), which have no `m2b-try` in them.
+* NU12a: `NU12a-hint-column-optional` (66 calls of `diffs_codex_homes` `test_schema_variants`: a turn table without
+  `rollout_end_byte_offset` is read; the compat schema check passes and the hint is absent, where the tag refuses the database).
+* NU13: 21 entries, `NU13-status-local-*` (the `local` object beside `reported`: bridge acting, MCP tools) and `NU13-meaning-compatible-*` (the
+  eight `compat.local*`/`compat.route*` catalog keys and the extended `compat.meaning.COMPATIBLE`: bridge commands, MCP pieces and pages, the
+  words diff, the catalogs diff). See the mechanism below.
+
+### The NU13 mechanism (`tests/rustdiff/nu13.py`)
+
+A stream (a session of bridge replies, a panel page, a catalog text) is far too long to hold both sides' bytes in an entry. `nu13.explain` takes
+Rust's text, removes exactly NU13's pieces as they stand in this checkout's 22 catalogs (the `local` objects by shape, the eight added keys with
+their separators at every JSON nesting level and both ASCII spellings, the extended sentence put back to the tag's value) and holds the rest to
+the reference's text to the byte; what is left over is not explained and the caller's own failure follows. `settle` sends an explained difference
+through `intended.held` as `<case> [nu13]`, whose reference value is "nothing taken out" and whose rust value counts what was taken out, so
+an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `diffs_bridge_acting`, `diffs_mcp`, `leaves` (words/catalogs) and
+`codexdiff.report`.
+
+### Harness and diff changes
+
+* `car-harness` `appserver.rs`: op `engine.log_words(word, app_server)` -> `cliengine::engine_log_words`; `appserverdiff.py` its reference
+  (`runtime.app.ENGINE_LOG_WORDS`). `advcodex` reads the world key `second_route` into `transport::set_second_route`.
+* `codexdiff.report` collects every differing call of a report and goes through `intended.held` per call.
+* Normalisation in `diffs_codex_nu11` (never hides a difference): the run's random folders as `<profile>`/`<root>`, the schema check's
+  `car-schema-*` scratch folder, the engine's file stamp (held equal on both sides, written `<key>`), `path_digest` (held equal, written
+  `<path digest>`); each own-report shape reads at its own second so no two cases carry one name.
+* `gen_catalogs.py` now copies this checkout's catalogs (the Python ones are canonical) into `car-words` and holds them to the tag's apart from
+  the nine amended keys (`--check`, values and key order); the car-words copies were already the checkout's.
+
+### The three Python reds
+
+* `test_privacy_bare_hosts`: `scripts/bootstrap.ps1`'s comment wrote `compatdata.rs`; `.rs` read as a host. Reworded to "the compat-data module".
+* `test_released_calls`: 623ef607c (no-upkeep Q3) moved two expiry dates in `test_compat_io`, a module held byte for byte to v0.6.10. The test
+  now has `AMENDED_LINES` (the two lines as the tag has them and as they are; the module must equal the tag's apart from exactly those; a new
+  test holds that one more line, one changed word or a missing line is not forgiven) and nothing was weakened. Because that edits a tag file,
+  `tests/tag_amendments.json` names `tests/test_released_calls.py` (W-i, decision "no-upkeep Q3", commit ab61b3c65): the owner should
+  confirm that Q3 covers this file.
+* `advanced/tests/test_advanced_rust_placement.py`: `arming_nur_tests` (policy items, the NU9 tests beside arming) and `measure_route`
+  (tooling, beside the other `measure_*`) placed, with the edges the MQR probe's imports add.
+
+### Left for the main session and the owner
+
+* The beta's catalogs, `local` and the Compatible sentence are the intended differences above; a change to any catalog or to the `local` shape
+  fails `nu13` until the entries are taken again (`CAR_INTENDED_COLLECT`, `--authoring`).
+
+### Gates (this seat's tip)
+
+* rustdiff `run.py --build -k codex -k diffs_leaves_words -k diffs_bridge -k diffs_cli -k diffs_mcp -k diffs_advreport_records -k diffs_coreport
+  -k diffs_watcher -k diffs_languages -k diffs_config_text -k diffs_advpolicy_words -k diffs_intended -k advcodex -k diffs_nub -k diffs_nur_review`
+  (222 tests, reference v0.6.26 on bundled 3.14.10): cases through the rails 1168535 EQUAL, 1075 INTENDED, 0 DIFFER, 0 STALE; one test failed
+  on its own over-strict assertion (`RouteReportDiff` held the schema-lacks-the-add rows EQUAL), fixed, and `-k RouteReportDiff -k RouteRuleDiff
+  -k diffs_intended` re-run: 6 tests OK. Per-test: 181 EQUAL, 41 INTENDED, 0 DIFFER.
+* Python (standard lane): `test_privacy_bare_hosts`, `test_released_calls`, `test_dated_fixtures`, `test_tag_amendments`, `test_compat_io`,
+  `test_bootstrap_advanced_old_label`, `test_legacy_bootstraps` 85 tests OK (1 skipped); `test_released_calls_3` (test_compat_io's share) OK.
+  Advanced lane: `test_advanced_rust_placement` 5 OK. Revert proofs: the HEAD text of `bootstrap.ps1` -> `test_privacy_bare_hosts` red, of
+  `test_released_calls.py` -> its test red, of the placement test -> 2 of 5 red; each put back, green.
+* `gen_catalogs.py --check` rc 0. `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` rc 0 in `rust/` and `advanced/rust/`;
+  `cargo test --workspace --no-fail-fast` with every `CAR_NO_REAL_*` guard set: `advanced/rust` 323 passed, 0 failed; `rust/` 447 passed, 11 failed
+  - the 11 known guard-refusal tests of car-control, car-platform and car-watcher (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
+  registry_override 1, toast_guard 1, api 1), none in car-harness. `check_groundwork`: OK (17 standard crates, 3 advanced crates).

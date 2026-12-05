@@ -479,6 +479,15 @@
       "sha256": "81f653892d9a3f7bad964f0affdeb58a8fdeb4597e19b09a40865e144cc708b8",
       "keeps": "the tag's checks, and v0.6.26 joins the shipped tags whose changelog entries must exist (stricter)"
     },
+    "tests/test_released_calls.py": {
+      "class": "W-i",
+      "decision": "no-upkeep Q3",
+      "commits": [
+        "ab61b3c65"
+      ],
+      "sha256": "f2e9edc38a13daa5c87177c8b10b4c5d1b19994d78720d3173f9a8a590968f43",
+      "keeps": "every held scenario and every assertion is the tag's; AMENDED_LINES lets test_compat_io differ from v0.6.10's text in exactly the two fixture-date lines 623ef607c moved (listed by their tag text and their text now, each with its date and reason), a further change still fails, and one test holds that"
+    },
     "tests/test_remote_debug_off.py": {
       "class": "W-d",
       "decision": "S6.2a",

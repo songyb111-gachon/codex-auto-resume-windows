@@ -41,6 +41,7 @@ from codex_auto_resume import windows, compat, compatio
 from codex_auto_resume.codex import pairing, layout, appserver, transport
 from codex_auto_resume.compat import files, cache, probes, views, evaluator, reported, standing, report
 from codex_auto_resume.win import authenticode
+from codex_auto_resume.runtime import app as runtime_app
 from codex_auto_resume.domain.errors import AdapterError
 from codex_auto_resume.compat.model import DocumentError
 
@@ -322,6 +323,8 @@ def run(state, name, args):
         "offers": lambda: transport.offers(a[0], a[1]),
         "results": lambda: {m: list(e) for m, e in appserver.RESULTS.items()},
         "said": lambda: [LOGGED.pop(0) for _ in range(len(LOGGED))],
+        # NU11 (seat nud): the words the watcher's log says of an engine; the reference has no route to ask.
+        "engine.log_words": lambda: runtime_app.ENGINE_LOG_WORDS.get(a[0], runtime_app.ENGINE_LOG_CHECKS_ONLY),
     }
     if name in simple:
         return simple[name]()

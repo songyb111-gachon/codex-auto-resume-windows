@@ -20,7 +20,7 @@ import tempfile
 import unittest
 
 from rustdiff import bridgeworld as bw
-from rustdiff import core, reference
+from rustdiff import core, nu13, reference
 from rustdiff.diffs import RECORD, Base
 
 ROOT = core.ROOT
@@ -96,7 +96,7 @@ class BridgeBase(Base):
                 stderr = b""
             ran.append((code, out, stderr, bw.files_of(target / "home")))
         (code, expected, stderr, theirs), (actual_code, actual, _, mine) = ran
-        if actual != expected:
+        if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"

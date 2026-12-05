@@ -31,7 +31,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, reference
+from rustdiff import core, nu13, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES
 from rustdiff.diffs_bridge_acting import ActingBase, first_difference, now, write_file
@@ -152,7 +152,7 @@ class McpBase(ActingBase):
             ran.append((code, out, err, files, aw.state_dump(home), calls))
         (code, expected, err, files, state, calls), (code2, actual, _, files2, state2, calls2) = ran
         label = label or "a stream"
-        if actual != expected:
+        if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"
@@ -593,6 +593,8 @@ class PanelDiff(McpBase):
                     self.assertEqual(actual[key], expected[key], "%s differs (world %d)" % (key, index))
                 for number, (want, got) in enumerate(zip(expected["pages"], actual["pages"])):
                     if want != got:
+                        if nu13.settle(self, "page %s (world %d)" % (json.dumps(pages[number], sort_keys=True), index), want, got):
+                            continue
                         if isinstance(want, str) and isinstance(got, str):
                             at = next((i for i, (a, b) in enumerate(zip(want, got)) if a != b), min(len(want), len(got)))
                             self.fail("page %r (world %d) differs at %d\nreference ...%s\nrust      ...%s" % (

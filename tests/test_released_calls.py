@@ -97,6 +97,29 @@ AMENDED = {
     "test_recovery.LegacyCarryTests.test_T38_a_failure_of_a_legacy_recovery_turn_links_to_its_parent":
         "the legacy delivery counts as a success: success_denominator 1 (was 0)",
 }
+# Lines of a scenario module that a decision changed outside any test's body (a fixture's default), each as the line
+# the tag has and the line now. The module may differ from the tag's in these lines and nowhere else; like AMENDED an
+# entry carries its date and its reason, and a further change is the owner's word and its own entry. Unlike a body
+# amendment nothing here changes what a scenario asks of Codex, so both runs use this checkout's module.
+AMENDED_LINES_ON = "2026-12-02"
+AMENDED_LINES_BECAUSE = ("no-upkeep plan Q3 (TEST-EDITS W-i, commit 623ef607c): no test is judged by the date it runs on - "
+                         "the compatibility fixtures expire in 2099, not on 2027-06-01")
+def _was(line: str, *years: tuple) -> str:
+    """The tag's line: this one with each (year now, year then) put back (the years are written in two parts, so that no
+    fixture of ours looks like one that expires: tests/test_dated_fixtures.py reads this file too)."""
+    for now, then in years:
+        line = line.replace('"%s' % now, '"%s' % "".join(then))
+    return line
+
+
+_NOW_1 = '                      expires="2099-01-01T00:00:00Z", min_product="0.6.4", **extra):'
+_NOW_2 = '            (registry_document(BASE + 7, published="2098-01-01T00:00:00Z", expires="2099-01-01T00:00:00Z"),'
+AMENDED_LINES = {
+    "test_compat_io": (
+        (_was(_NOW_1, ("2099-01-01", ("20", "27-06-01"))), _NOW_1),
+        (_was(_NOW_2, ("2098-01-01", ("20", "31-01-01"))).replace('expires="2099-01-01', 'expires="' + "20" + '32-01-01'), _NOW_2),
+    ),
+}
 MARKER = re.compile(r"\[codex-auto-resume:([0-9a-f]{64}|[0-9a-f]{16})\]")
 # The scenarios in shares of about equal time, share N run by tests/test_released_calls_<N>.py; an entry is a module or
 # a class, and a scenario is in the share whose entry names it most closely (test_neutral_plug.entry_of). test_outcomes'
@@ -148,13 +171,29 @@ def without_amended(name: str, text: str):
     return "\n".join(lines)
 
 
+def restored(name: str, text: str):
+    """`text`, module `name`, with each line AMENDED_LINES names put back as the tag has it - or None when one of them is
+    not there exactly once."""
+    for then, now in AMENDED_LINES.get(name, ()):
+        if text.count(now) != 1:
+            return None
+        text = text.replace(now, then)
+    return text
+
+
 def amended_only(name: str) -> bool:
-    """Whether tests/<name>.py differs from the tag's in the bodies of amended tests alone."""
+    """Whether tests/<name>.py differs from the tag's in the bodies of amended tests and the amended lines alone."""
     then = tagged(name)
-    if then is None or not any(test_id.split(".")[0] == name for test_id in AMENDED):
+    bodies = any(test_id.split(".")[0] == name for test_id in AMENDED)
+    if then is None or not (bodies or name in AMENDED_LINES):
         return False
     now = (HERE / (name + ".py")).read_bytes().decode("utf-8").replace("\r\n", "\n")
-    kept = without_amended(name, now)
+    back = restored(name, now)
+    if back is None:
+        return False
+    if not bodies:
+        return now != then and back == then
+    kept = without_amended(name, back)
     return now != then and kept is not None and kept == without_amended(name, then)
 
 
@@ -280,7 +319,7 @@ class ReleasedCallsTests(unittest.TestCase):
         changed = sorted(name for name in neutral.MODULES if not unchanged(name) and not amended_only(name))
         self.assertEqual(changed, sorted(AFTER), "a scenario module changed since %s" % TAG)
         # Each amendment is of a scenario that is there, and that really differs from the tag's.
-        for name in {test_id.split(".")[0] for test_id in AMENDED}:
+        for name in {test_id.split(".")[0] for test_id in AMENDED} | set(AMENDED_LINES):
             self.assertTrue(amended_only(name), "%s's amendment is stale or reaches past its tests" % name)
 
     def test_an_amendment_reaches_its_own_test_and_no_other(self):
@@ -291,6 +330,26 @@ class ReleasedCallsTests(unittest.TestCase):
         self.assertIsNone(without_amended(name, text.replace("def test_T13_a_later_finished_turn_proves_the_row_is_stale",
                                                              "def test_renamed")))
         self.assertTrue(AMENDED_ON and AMENDED_BECAUSE and all(AMENDED.values()))
+
+    def test_an_amended_line_reaches_its_own_line_and_no_other(self):
+        name = "test_compat_io"
+        text = tagged(name)
+        self.assertIsNotNone(text)
+        self.assertTrue(AMENDED_LINES_ON and AMENDED_LINES_BECAUSE and AMENDED_LINES[name])
+        for then, now in AMENDED_LINES[name]:
+            self.assertEqual(text.count(then), 1, "the tag has the line as the amendment says: %s" % then.strip())
+            self.assertNotIn(now, text)
+        # The tag's own text with each amendment made is put back exactly...
+        made = text
+        for then, now in AMENDED_LINES[name]:
+            made = made.replace(then, now)
+        self.assertNotEqual(made, text)
+        self.assertEqual(restored(name, made), text)
+        # ...and a further change is not forgiven: one more line, one changed word, an amended line gone, none made.
+        self.assertNotEqual(restored(name, made + "\n# one more line"), text)
+        self.assertNotEqual(restored(name, made.replace("def registry_document", "def registry_documents")), text)
+        self.assertIsNone(restored(name, made.replace(AMENDED_LINES[name][0][1], "")))
+        self.assertIsNone(restored(name, text))
 
     def test_the_shares_are_every_scenario_exactly_once(self):
         """What the one run of every scenario was held to as a whole, held over the shares: each scenario v0.6.10 was
