@@ -49841,6 +49841,162 @@
   "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
  },
  {
+  "id": "F7-not-utf8-catalog-arming-b",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F7 - an advanced catalog that is not UTF-8 is a catalog that cannot be read (English stands in) and a Codex config.toml that is not UTF-8 makes the saved accounts' sign-in unreadable, instead of a UnicodeDecodeError out of arming, the statement, the wrap-up words and the switch (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advpolicy_arming",
+  "test": "ArmingScenarioDiff.test_more_scenarios",
+  "cases": {
+   "arming-b#84c42b64720d": {
+    "reference": {
+     "$sha256": "b3a4d7e0a30ba3da2da2047ab7019d54e9227622cb258375fd6d535f1856fabf"
+    },
+    "rust": {
+     "$sha256": "f071dc56489d73ae9ec481e7a7cd35ff1cd6fab05ed8b482c02ae66ca13758bd"
+    }
+   },
+   "arming-b#97875c587524": {
+    "reference": {
+     "$sha256": "3aba785e0318cc14f11f64646af89ba7ca08cea3c3e8cc983f3eecbd63985dee"
+    },
+    "rust": {
+     "$sha256": "1c312959c6c2943524f85c7b2d02a7151bd82c203122f30ad86366ee01959d23"
+    }
+   },
+   "arming-b#190d0fbc8645": {
+    "reference": {
+     "$sha256": "d9adbccafb96b44ed33aed6874ddabd6e5ad3fa14ad5960c3663f449cbddfa71"
+    },
+    "rust": {
+     "$sha256": "122dee0ca8160a32fbea9485357012e6e0d223289b8c9910f0350c42b421cf00"
+    }
+   },
+   "arming-b#ea5ad61ecd5e": {
+    "reference": {
+     "$sha256": "1a90ebda6b4536982f27834f769ae3a273f1029f2d2765cbe64f6eb8d2c975c3"
+    },
+    "rust": {
+     "$sha256": "a8824434c5c471a993cbea8e5f103279ef7f23d5c8af0b450dd08b1db4604a53"
+    }
+   },
+   "arming-b#94938f4b370a": {
+    "reference": {
+     "$sha256": "b5503779c6fa47cd070293f28af90ff0c86799cb6b1a85ddddfe72043d2e3c63"
+    },
+    "rust": {
+     "$sha256": "f3bb84c76c805d2a443e8b9f71a044492620b869f2a6b454077f7aa526555b9d"
+    }
+   }
+  },
+  "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
+ },
+ {
+  "id": "F7-not-utf8-catalog-arming-real",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F7 - an advanced catalog that is not UTF-8 is a catalog that cannot be read (English stands in) and a Codex config.toml that is not UTF-8 makes the saved accounts' sign-in unreadable, instead of a UnicodeDecodeError out of arming, the statement, the wrap-up words and the switch (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advpolicy_arming",
+  "test": "ArmingScenarioDiff.test_over_the_real_state",
+  "cases": {
+   "arming-real#eb73b35f049d": {
+    "reference": {
+     "$sha256": "a735ca29c1288d44719ea72460176126d61c5b936578191bfffafc70b38bd17f"
+    },
+    "rust": {
+     "$sha256": "befc07c64b3088499ff64ce707b13e7e2968e355ff6a46d5f3439e37d57d2aa7"
+    }
+   },
+   "arming-real#21b17964c92f": {
+    "reference": {
+     "$sha256": "41586b841a977113a3cba678fb71cefc61c5240278bcd0972b44b6661eaff725"
+    },
+    "rust": {
+     "$sha256": "29371f13dbe7829a84c9c6f854f8b3d2ee72625dd01056bee1fa164b0fde8a5a"
+    }
+   },
+   "arming-real#59f8047808e6": {
+    "reference": {
+     "$sha256": "d849b9ba75e2157630a1ab30935b28184a9e1a17669b6e28814515ce122aa462"
+    },
+    "rust": {
+     "$sha256": "f8f9014632749fc048c25551e308c52536c76aa82413b9ea82c25b915bb2a6b7"
+    }
+   },
+   "arming-real#1cc96607fa1e": {
+    "reference": {
+     "$sha256": "60569c2f0622dfd944d2b666b155b51b38ba9fdc58a6ee3037721d2a4d4f4d43"
+    },
+    "rust": {
+     "$sha256": "116cd95fbc5adf3b72d3f49ffafa9e288b4757398b7454706b2431e53acbcd30"
+    }
+   },
+   "arming-real#0878de4b9fe4": {
+    "reference": {
+     "$sha256": "e7ccb5124c54546197df302b61e0a2cb8d70035c8ca977f27cb7a8ef27303ef1"
+    },
+    "rust": {
+     "$sha256": "d523952b111d02adc859451d27b5443cd80b90286ebd4dc3caccae11bcbc7a36"
+    }
+   }
+  },
+  "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
+ },
+ {
+  "id": "F7-not-utf8-catalog-arming-a",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F7 - an advanced catalog that is not UTF-8 is a catalog that cannot be read (English stands in) and a Codex config.toml that is not UTF-8 makes the saved accounts' sign-in unreadable, instead of a UnicodeDecodeError out of arming, the statement, the wrap-up words and the switch (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_advpolicy_arming",
+  "test": "ArmingScenarioDiff.test_scenarios",
+  "cases": {
+   "arming-a#13a91fb9a2ca": {
+    "reference": {
+     "$sha256": "d19aa6d51c63f98c00282d9d526d1b84793e3bd7754ed28e144cc65bc20fd82d"
+    },
+    "rust": {
+     "$sha256": "e7b09b2a39c271297a0ea09e79a7a8476767364ecbcd5176f867d3ce67107cfd"
+    }
+   },
+   "arming-a#0aa404af3b8c": {
+    "reference": {
+     "$sha256": "25c82f9317da8dfcdd42670f0197e910181049e67917ba8ac78233f205ec0003"
+    },
+    "rust": {
+     "$sha256": "91635d571adcc09064789367c31df3952c774b8c453543738eba5c42f242424a"
+    }
+   },
+   "arming-a#9256dc30484f": {
+    "reference": {
+     "$sha256": "5fbf32ad35c0a134816ca457229e15e72e1a88fab3c70fa8ff8c73bde7a56ef2"
+    },
+    "rust": {
+     "$sha256": "6734fd7bfa7523da09ab0f0532f35ee8e50e07bf160a8342faf04af6409589a2"
+    }
+   },
+   "arming-a#f490b89e9809": {
+    "reference": {
+     "$sha256": "831efd03119cd4daf484169e1aaefae99e721b97e87a1e820082fbbc6a537b20"
+    },
+    "rust": {
+     "$sha256": "c85eb23e2be44bc1356d06a0f97a1facb35259abe35cc5d1e22b5a210a9349a2"
+    }
+   },
+   "arming-a#be983c6ec9e4": {
+    "reference": {
+     "$sha256": "1de20f68c156d58a8d01ff43c93b74aca127e106b9ede02564e5cc21f63e9771"
+    },
+    "rust": {
+     "$sha256": "b84e60614318c09c02bdba000d1573ee30e6e9cb653c044a52ac31b516d06d9a"
+    }
+   }
+  },
+  "summary": "A damaged advanced language file or Codex settings file no longer makes advanced features fail; English words are shown, or the account switch says the sign-in cannot be read."
+ },
+ {
   "id": "F15-memory-warning-said-again",
   "source": {
    "file": "AUDIT-v0628.md",
@@ -50807,6 +50963,26 @@
        }
       }
      }
+    }
+   }
+  },
+  "summary": "A settings file nested past the JSON depth is unreadable (the defaults stand), not an exception."
+ },
+ {
+  "id": "F4-settings-nested-too-deep-bridge",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F4 - a settings file nested past the JSON depth is unreadable (`load` gives the defaults and the watcher starts), where v0.6.26 raised RecursionError out of `read` and the watcher could not start; the same nesting in status.json or failure-seen.json reads as not ours / invalid, which their size limits keep out of reach on 3.14.10 (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "nested 100000: stream": {
+    "reference": {
+     "$sha256": "1031288b4af4f9f18d11c86308ab00c2c9990e45ab518a24100c374498c28055"
+    },
+    "rust": {
+     "$sha256": "cd8be98e4ccf8a0200355fa7a3623682f8bd69cbcaa143d83ec6061242af5cae"
     }
    }
   },

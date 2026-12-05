@@ -13,6 +13,7 @@ Run by run.py with diffs.py; never by the lanes' discovery (tests/rustdiff has n
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -99,6 +100,15 @@ class BridgeBase(Base):
         # A beta word laid into `strings` is judged by its own diff (intended.without_added_words); only its exact bytes
         # are taken out here.
         actual = intended.without_added_words(actual)
+        # A whole stream an intended entry names (`<label>: stream`, seat amerge) is judged through the rails - its exit
+        # code, its output and the files written, the workspace's path read as <ws> - not byte for byte; an authoring run
+        # (CAR_INTENDED_COLLECT) collects a stream no entry names. Any other stream is compared as it always was.
+        name = "%s: stream" % label
+        if intended.entry_for(*intended.test_name(self), name) is not None or (
+                actual != expected and os.environ.get(intended.COLLECT)):
+            if intended.held(self, name, self._stream(code, expected, theirs),
+                             self._stream(actual_code, actual, mine)) in ("INTENDED", "DIFFER"):
+                return expected
         if actual != expected:
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
@@ -113,6 +123,17 @@ class BridgeBase(Base):
             for name, data in theirs.items():
                 self.assertEqual(mine[name], data, "%s: %s differs" % (label, name))
         return expected
+
+    def _stream(self, code: int, output: bytes, files: dict) -> dict:
+        """One side of a stream as an intended entry holds it: the workspace path (raw or as JSON writes it) as <ws>."""
+        ws = str(self.scratch / "ws")
+
+        def text(data: bytes) -> str:
+            found = data.decode("utf-8", "replace")
+            for form in (json.dumps(ws)[1:-1], ws):
+                found = found.replace(form, "<ws>")
+            return found
+        return {"exit": code, "output": text(output), "files": {name: text(data) for name, data in sorted(files.items())}}
 
 
 class FramingDiff(BridgeBase):
