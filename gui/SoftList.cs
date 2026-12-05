@@ -44,7 +44,18 @@ namespace CodexAutoResume
         /// Its text in the lines it is drawn in `width` wide inside its padding (Soft.Wrap).
         internal string Lines(int width)
         {
-            return Soft.Wrap(Text, Font, width, Format);
+            return LabelsOwn ? Text : Soft.Wrap(Text, Font, width, Format);
+        }
+
+        /// v0.6.27: whether Label measures and draws this text itself whatever Soft.BreaksItself says: drawn by GDI+
+        /// (UseCompatibleTextRendering, what a window gets that never asks for GDI - a layout audit's PowerShell), Label
+        /// wraps text with Graphics.DrawString, in its own lines and line height, and only Korean is broken here, as
+        /// before. Soft.Wrap measures with GDI - TextRenderer, which a window that asks for it draws with (SettingsApp,
+        /// SetupWindow) - and a mirrored path read left to right by GDI+ and right to left by GDI was 21 px high one way
+        /// and 15 the other (the setup window's Installed in, test_setup_mirrored).
+        private bool LabelsOwn
+        {
+            get { return UseCompatibleTextRendering && !Soft.SplitsWords(Text); }
         }
 
         public override Size GetPreferredSize(Size proposedSize)
@@ -52,6 +63,7 @@ namespace CodexAutoResume
             // v0.6.27: a mirrored label too (Soft.BreaksItself) - read right to left, Windows counts the space a line ends at,
             // so Label's answers disagreed with themselves: Arabic help.theme 590 px wide and two lines high unbounded, and
             // three lines high at 590 (v0.6.20, measured). Broken here, a line fits without its space, at any width asked.
+            if (LabelsOwn) return Remembered(proposedSize);
             if (!Soft.BreaksItself(Text, Format)) return Remembered(proposedSize);
             // As Label answers - a width of 0 or 1 is none - measured in the lines it is drawn in.
             int width = proposedSize.Width > 1 ? proposedSize.Width : int.MaxValue;
@@ -179,7 +191,7 @@ namespace CodexAutoResume
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (!Soft.BreaksItself(Text, Format))
+            if (LabelsOwn || !Soft.BreaksItself(Text, Format))
             {
                 base.OnPaint(e);
                 return;
