@@ -61,28 +61,29 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 | B1 | standard catalogs `msg.python_missing` | "Python 3.13 or newer is required to run the auto-resume watcher." | said only by v0.6.26's scripts/plugin_setup.py; the Rust setup (car-bin setup.rs) has no such check |
 | B2 | standard catalogs `msg.toast_python_returned`, `_start`, `_line` | "Back on the bundled Python", ... | python_choice's notice: registered, never raised (D8, P7 Q1 (a)) |
 | B3 | advanced/rust/crates/car-adv/src/state/sql.rs:27 | "Python int too large to convert to SQLite INTEGER" | the reference's OverflowError for an integer past 64 bits, which the advanced state never holds |
-| B4 | advanced catalogs: `name.python_choice`, `statement.python_choice.{does,instead,departs,risks,stop}`, `page.python.*` (35), `page.confirm.python_use`, `page.confirm.python_back`, `page.refused.python_busy` | "Run on another Python version", python.org, the bundled Python... | D8 / Q1 (a): kept, hidden, waiting, never deleted - **but see F1: the Rust advanced build lists python_choice** |
+| B4 | advanced catalogs: `name.python_choice`, `statement.python_choice.{does,instead,departs,risks,stop}`, `page.python.*` (35), `page.confirm.python_use`, `page.confirm.python_back`, `page.refused.python_busy` | "Run on another Python version", python.org, the bundled Python... | D8 / Q1 (a): kept, hidden, waiting, never deleted; unreachable since F1's fix (9994b4670) |
 
-## Finding for the owner (not fixed: behaviour, not words)
+## Finding F1: python_choice offered in a Rust advanced installation - fixed, 9994b4670
 
-**F1. python_choice is offered in a Rust advanced installation.** P7 Q1 (a) says python_choice keeps its definition and
-is never offered. car-adv `product::installed()` counts `<home>\runtime\python.exe` as "an installation" - which in the
-Rust build is car-legacy's stand-in, always there - so `registry::on_an_installation(true)` adds `installed_only()`
-(python_choice alone) to the registry, `arming.listing()` lists it (`registry::shown` puts ids not in SHOWN_ORDER at the
-end) and the Advanced page draws every listed row (AdvancedPage.cs FillAdvancedList). A person sees "Run on another Python
-version" with its python.org statement; its card's commands answer not_on (surfaces.rs), and `supervise` defers. The fix
-is behaviour, so it is held: make the Rust registry's installation-only list empty (or `installed()` false for a
-car-legacy runtime), with intended entries for the advanced-list reading (test_rust_updown's advanced lane compares it
-with v0.6.26's, which offered the picker) and the registry diffs.
+P7 Q1 (a) says python_choice keeps its definition and is never offered. car-adv `product::installed()` counted
+`<home>\runtime\python.exe` as "an installation" - in the Rust build car-legacy's stand-in, always there - so the
+registry the runtime and the hook run held python_choice, `arming.listing()` listed it and the Advanced page drew its row
+("Run on another Python version", its python.org statement). The main session ruled it a port gap against Q1 (a) and the
+owner's 2026-10-16 "hide what cannot work" (DECISIONS.md "The product's words say what is true of the Rust build (owner,
+2026-12-05)"). Fix: `product::installed()` answers false in the Rust build - its only callers are the two that build
+the shipped registry - while `registry::on_an_installation` and `registry_for` keep the reference's meaning for a caller
+that says there is a runtime (the registry diffs stay equal). Failing first: car-adv
+`product::tests::a_rust_installation_lists_no_python_choice` listed python_choice last before the fix. test_rust_updown
+compares the advanced-list with v0.6.26's through the intended rails (entry pyword-no-python-choice below).
 
 ## Intended differences added (the owner approves new ones)
 
 | id | family / test | cases | summary |
 |---|---|---|---|
 | pyword-launcher-no-program | diffs_watcher_launcher / LauncherDiff.test_launcher | "supervised, no program: files", "newer state, no program: files" | launcher.log says "no watcher program to start ... with" where v0.6.26 said "no pythonw.exe to ... under" |
+| pyword-no-python-choice | test_rust_updown / UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything | "advanced-list: the capabilities listed" | the advanced-list's ids without python_choice, where v0.6.26 listed it last on an installation |
 
-Its source names a DECISIONS.md heading the main session adds: "The product's words say what is true of the Rust build
-(owner, 2026-12-05)".
+Both rest on the DECISIONS.md heading "The product's words say what is true of the Rust build (owner, 2026-12-05)".
 
 ## Pictures that change (the main session's)
 

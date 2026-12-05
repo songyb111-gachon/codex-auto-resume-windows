@@ -12686,5 +12686,192 @@
    }
   },
   "summary": "Where the watcher's launcher finds no program to start a supervised watcher with, launcher.log says \"no watcher program to start ... with\"; v0.6.26 said \"no pythonw.exe to ... under\", and the Rust build has no pythonw.exe of its own (its supervised watcher is the host's own program)."
+ },
+ {
+  "id": "pyword-no-python-choice",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+  },
+  "family": "test_rust_updown",
+  "test": "UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything",
+  "cases": {
+   "advanced-list: the capabilities listed": {
+    "reference": [
+     "compat_report",
+     "start_with_codex",
+     "crash_restart",
+     "wake_for_reset",
+     "every_conversation",
+     "queue_for_open",
+     "headless_run",
+     "other_sessions",
+     "marker_free_continuation",
+     "reset_credit",
+     "early_reset",
+     "account_auto_switch",
+     "window_anchor",
+     "parallel_dispatch",
+     "reset_message",
+     "long_reset_message",
+     "keep_going",
+     "prompt_queue",
+     "usage_meter",
+     "usage_wrap_up",
+     "usage_pause",
+     "push_notices",
+     "telegram_remote",
+     "telegram_continue",
+     "send_now",
+     "open_to_send",
+     "open_codex_button",
+     "codex_chat",
+     "steer_send",
+     "usage_analytics",
+     "power_after_tasks",
+     "empty_response",
+     "once_more_when_unsure",
+     "capacity_retry",
+     "model_fallback",
+     "compact_continue",
+     "codex_gave_up",
+     "goal_continuation",
+     "subagent_parent",
+     "sign_in_retry",
+     "unknown_failure_budget",
+     "silent_continuation",
+     "status_feed",
+     "account_switch",
+     "idle_update_check",
+     "fleet_view",
+     "structured_rules",
+     "local_api",
+     "local_api_actions",
+     "local_api_lan",
+     "python_choice"
+    ],
+    "rust": [
+     "compat_report",
+     "start_with_codex",
+     "crash_restart",
+     "wake_for_reset",
+     "every_conversation",
+     "queue_for_open",
+     "headless_run",
+     "other_sessions",
+     "marker_free_continuation",
+     "reset_credit",
+     "early_reset",
+     "account_auto_switch",
+     "window_anchor",
+     "parallel_dispatch",
+     "reset_message",
+     "long_reset_message",
+     "keep_going",
+     "prompt_queue",
+     "usage_meter",
+     "usage_wrap_up",
+     "usage_pause",
+     "push_notices",
+     "telegram_remote",
+     "telegram_continue",
+     "send_now",
+     "open_to_send",
+     "open_codex_button",
+     "codex_chat",
+     "steer_send",
+     "usage_analytics",
+     "power_after_tasks",
+     "empty_response",
+     "once_more_when_unsure",
+     "capacity_retry",
+     "model_fallback",
+     "compact_continue",
+     "codex_gave_up",
+     "goal_continuation",
+     "subagent_parent",
+     "sign_in_retry",
+     "unknown_failure_budget",
+     "silent_continuation",
+     "status_feed",
+     "account_switch",
+     "idle_update_check",
+     "fleet_view",
+     "structured_rules",
+     "local_api",
+     "local_api_actions",
+     "local_api_lan"
+    ]
+   }
+  },
+  "summary": "The advanced edition's list of capabilities on an installation has no \"Run on another Python version\" (python_choice) any more: v0.6.26 offered it beside its bundled Python, and the Rust build ships no Python (runtime\\python.exe is car-legacy's stand-in), so the capability keeps its definition and is never offered (P7 Q1 (a))."
+ },
+ {
+  "id": "pyword-updown-goal-try",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "test_rust_updown",
+  "test": "UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything",
+  "cases": {
+   "advanced-list after the update: goal_continuation": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [
+      "measurement_failed",
+      "compat_unknown",
+      "engine_unknown"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "measurement_failed",
+      "unmeasured",
+      "compat_unknown",
+      "engine_unknown"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   },
+   "advanced-list after the repair: goal_continuation": {
+    "reference": {
+     "tried": "<absent>",
+     "warnings": [
+      "measurement_failed",
+      "compat_unknown",
+      "engine_unknown"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2"
+     ]
+    },
+    "rust": {
+     "tried": null,
+     "warnings": [
+      "measurement_failed",
+      "unmeasured",
+      "compat_unknown",
+      "engine_unknown"
+     ],
+     "check": "failed",
+     "measurements": [
+      "m2b",
+      "m2"
+     ]
+    }
+   }
+  },
+  "summary": "The same difference GF3-listing-m2b holds in diffs_advsurface_goaltried, read from an installation updated from v0.6.26: goal_continuation's listing item names m2b beside m2, warns of an unmeasured M2b and gains the statement's `tried`; every other field and every other capability stay v0.6.26's."
  }
 ]
