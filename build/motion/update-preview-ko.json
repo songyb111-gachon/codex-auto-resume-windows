@@ -9,8 +9,7 @@
   "from": "0.6.23",
   "scenes_from": "update-preview-scenes.json",
   "values": {
-    "edition": "standard",
-    "python": "3.14"
+    "edition": "standard"
   },
   "canvas": {
     "transparent": true,

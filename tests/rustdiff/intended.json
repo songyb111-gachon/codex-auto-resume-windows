@@ -12646,5 +12646,45 @@
    }
   },
   "summary": "With Start the 5-hour window early on, the advanced edition starts the window after the watcher has recovered a conversation; v0.6.26 refused it (state) from the first recovery claim until the watcher restarted (#72)."
+ },
+ {
+  "id": "pyword-launcher-no-program",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+  },
+  "family": "diffs_watcher_launcher",
+  "test": "LauncherDiff.test_launcher",
+  "cases": {
+   "supervised, no program: files": {
+    "reference": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nno pythonw.exe to run a supervised watcher under; running it here\r\n",
+     "unsupervised.txt": null
+    },
+    "rust": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nno watcher program to start a supervised watcher with; running it here\r\n",
+     "unsupervised.txt": null
+    }
+   },
+   "newer state, no program: files": {
+    "reference": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nthe state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again\r\n",
+     "unsupervised.txt": null
+    },
+    "rust": {
+     "here errors.log": null,
+     "home errors.log": null,
+     "launcher.log": "launcher started (pid 4242)\r\nthe state is newer than this engine, and there is no watcher program to start the installed copy with; not starting again\r\n",
+     "unsupervised.txt": null
+    }
+   }
+  },
+  "summary": "Where the watcher's launcher finds no program to start a supervised watcher with, launcher.log says \"no watcher program to start ... with\"; v0.6.26 said \"no pythonw.exe to ... under\", and the Rust build has no pythonw.exe of its own (its supervised watcher is the host's own program)."
  }
 ]
