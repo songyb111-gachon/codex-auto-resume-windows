@@ -879,7 +879,7 @@ class KeptUninstallerDiff(diffs.Base):
                     answers = [[probe.ask("kept_present", home=str(path)), probe.ask("remove_kept", home=str(path))]
                                for _, path in homes]
             sides[side] = [(name, answer, listing(path)) for (name, path), answer in zip(homes, answers)]
-            shutil.rmtree(folder, onerror=_writable)
+            shutil.rmtree(folder, onexc=_writable)
         self.assertEqual(sides["rust"], sides["reference"])
         self.assertIn(("plain", [True, True], []), sides["reference"])
         RECORD.append("covinst remove_kept: %d homes equal" % len(sides["reference"]))
