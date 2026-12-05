@@ -9,8 +9,9 @@ AskEdges then answers `goal_try` true and `goal_tries` from it). Every other dif
 there the world cannot try and every answer stays the tag's (advsurface, the proxy).
 
 Each answer is cut in two. The beta's part - the statement's `tried`, warning ids and `check`; the listing item's `tried`,
-warning ids, `check` and `measurements`; Diagnostics' `goal_tries` - goes through `intended.held` case by case. The rest
-(every field text, the revision, the other capabilities' items whole, the rest of Diagnostics) must be equal line by line.
+warning ids, `check` and `measurements`; Diagnostics' `goal_tries` and (seat goaldiag, beta.2) the status's, which the
+Dashboard's Diagnostics page shows - goes through `intended.held` case by case. The rest (every field text, the revision,
+the other capabilities' items whole, the rest of Diagnostics and of the status) must be equal line by line.
 """
 from __future__ import annotations
 
@@ -158,6 +159,10 @@ for number, (name, engine, table) in enumerate(SCENARIOS, 1):
         shown = plain(surfaces.answer(runtime, Surface.DIAGNOSTICS, {}))
         say("beta", "diagnostics", {"goal_tries": shown.get("goal_tries", ABSENT)})
         say("same", "diagnostics rest", {key: value for key, value in shown.items() if key != "goal_tries"})
+        # Seat goaldiag (beta.2): the status the Dashboard reads carries the same record, for its Diagnostics page.
+        shown = plain(surfaces.answer(runtime, Surface.STATUS, {}))
+        say("beta", "status", {"goal_tries": shown.get("goal_tries", ABSENT)})
+        say("same", "status rest", {key: value for key, value in shown.items() if key != "goal_tries"})
 '''
 
 def run(rust: bool):
@@ -214,6 +219,9 @@ class GoalTriedDiff(unittest.TestCase):
 
     def test_diagnostics(self):
         self.held("diagnostics")
+
+    def test_status(self):
+        self.held("status")
 
 
 if __name__ == "__main__":

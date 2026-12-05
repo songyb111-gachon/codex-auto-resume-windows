@@ -8383,6 +8383,46 @@
   "summary": "Where the world can try and a try was ever made, the Diagnostics export's advanced section gains `goal_tries`: the 150 s window and, per Codex version, how many tries worked, did not or could not be confirmed and the last one - no id, no word; the rest stays v0.6.26's."
  },
  {
+  "id": "goaldiag-status-goal-tries",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_status",
+  "cases": {
+   "status": {
+    "reference": {
+     "goal_tries": "<absent>"
+    },
+    "rust": {
+     "goal_tries": {
+      "window_seconds": 150,
+      "engines": [
+       {
+        "engine": "codex-cli 0.167.0-alpha.3.2",
+        "worked": 0,
+        "did_not": 0,
+        "unknown": 1,
+        "last": "unknown",
+        "last_at": 1799992800.0
+       },
+       {
+        "engine": "codex-cli 0.168.0-alpha.2",
+        "worked": 2,
+        "did_not": 1,
+        "unknown": 0,
+        "last": "did_not",
+        "last_at": 1799999909.5
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "Where the world can try and a try was ever made, the advanced status gains the same `goal_tries` the Diagnostics export carries (GOAL-FALLBACK-DESIGN section 4, seat goaldiag), so the Dashboard's Diagnostics page shows a card with a line per Codex version tried - no id, no word; the rest of the status stays v0.6.26's."
+ },
+ {
   "id": "GF2-release-clears-client-id",
   "source": {
    "file": "DECISIONS.md",
