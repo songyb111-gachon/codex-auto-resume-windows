@@ -31,12 +31,17 @@ BACKSLASH = chr(92)
 
 # The catalog keys whose words name Python, each with its class and why (rust/PYWORD-AUDIT.md).
 STANDARD_KEYS = {
-    "msg.not_installed_hint": "A: 'no Python' is needed first - true of the Rust build",
     "msg.python_missing": "B: said only by v0.6.26's scripts/plugin_setup.py on an old interpreter; the Rust setup "
                           "(car-bin setup.rs) has no such check",
     "msg.toast_python_returned": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
     "msg.toast_python_returned_start": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
     "msg.toast_python_returned_line": "B: python_choice's notice (D8, Q1 (a): registered, never raised)",
+}
+# The one key whose reference sentence (v0.6.26's, kept byte for byte in src/) names Python while the Rust build's copy does
+# not (nopy, owner 2026-12-06 "응"): src/ is the reference and is never edited; what ships is car-words' copy, which is NOT
+# allowed to name Python - a "Python" there fails the scan.
+REFERENCE_ONLY_KEYS = {
+    "msg.not_installed_hint": "the tag's sentence, 'no Python', kept in src/ as the reference; the Rust copy drops it (nopy)",
 }
 # python_choice's words (D8, Q1 (a): its definition stays, hidden and waiting, never deleted). rust/PYWORD-AUDIT.md
 # names what holds them back in the Rust build and what is the owner's.
@@ -167,6 +172,8 @@ class CatalogScanTests(unittest.TestCase):
                         continue
                     if not advanced and key in STANDARD_KEYS:
                         continue
+                    if folder == "src/codex_auto_resume/locales" and key in REFERENCE_ONLY_KEYS:
+                        continue
                     found.append("%s/%s.json %s: %s" % (folder, locale, key, value[:120]))
         self.assertEqual(found, [])
 
@@ -184,13 +191,34 @@ class CatalogScanTests(unittest.TestCase):
                 self.assertIn("codex-auto-resume.exe", stop)
                 self.assertNotIn("pythonw.exe", departs + stop)
 
-    def test_the_rust_words_are_the_pythons_copies(self):
-        """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py): the listed keys
-        are listed in both."""
+    def test_the_rust_words_are_the_pythons_copies_but_for_the_hint_without_python(self):
+        """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py) in everything but
+        `msg.not_installed_hint`, which says the same without its Python clause (nopy: tests/rustdiff/gen_catalogs.py
+        NOPY, the intended entry nopy-not-installed-hint)."""
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():
             with self.subTest(locale):
-                self.assertEqual(catalog, found["rust/crates/car-words/locales"][locale])
+                copy = dict(found["rust/crates/car-words/locales"][locale])
+                for key in REFERENCE_ONLY_KEYS:
+                    self.assertNotEqual(copy.pop(key), catalog[key], "the copy still says what the tag says")
+                    self.assertTrue(catalog[key])
+                    catalog = {name: value for name, value in catalog.items() if name != key}
+                self.assertEqual(catalog, copy)
+
+    def test_the_rust_hint_names_no_python_in_any_language_and_is_the_generators(self):
+        """The shipped hint is held by the scan above (it is in no allow-list for car-words); here it is also the
+        sentence gen_catalogs.py writes, so a hand edit and the generator cannot drift apart."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("gen_catalogs_nopy", ROOT / "tests" / "rustdiff" / "gen_catalogs.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        copies = catalogs()["rust/crates/car-words/locales"]
+        self.assertEqual(sorted(module.NOPY), sorted(copies))
+        for locale, catalog in copies.items():
+            with self.subTest(locale):
+                hint = catalog["msg.not_installed_hint"]
+                self.assertIsNone(WORD.search(hint), hint)
+                self.assertEqual(hint, module.NOPY[locale])
 
     def test_the_allow_listed_keys_are_there(self):
         english = catalogs()["src/codex_auto_resume/locales"]["en"]

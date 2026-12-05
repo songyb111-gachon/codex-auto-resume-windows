@@ -810,7 +810,7 @@
   "msg.needs_you_stalled_label": "Nem mozdul",
   "msg.no_pending": "Nincs folytatásra váró feladat.",
   "msg.not_installed": "A Windows-futtatókörnyezet még nincs telepítve, így a figyelőnek nincs mit futtatnia. A beépülő modul tartalmaz egy telepítőszkriptet, amely letölti a megfelelő kiadást, ellenőrzi és telepíti:",
-  "msg.not_installed_hint": "Előtte semmi más nem kell: sem Python, sem rendszergazdai jog, sem kézi letöltés.",
+  "msg.not_installed_hint": "Előtte semmi más nem kell: sem rendszergazdai jog, sem kézi letöltés.",
   "msg.python_missing": "Az automatikus folytatás figyelőjének futtatásához Python 3.13 vagy újabb szükséges.",
   "msg.ready_b1": "Folytatás a használati korlát visszaállása után",
   "msg.ready_b2": "Csak a pontosan megszakadt feladat folytatása",
