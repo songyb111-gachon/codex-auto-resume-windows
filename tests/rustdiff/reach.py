@@ -40,9 +40,12 @@ for everything (a module whose import raised); PY_RETURN only on the product's m
 `--merge` reads every such JSON (a folder: every *.json under it carrying "reach") and writes the REACH.md tables:
 totals by edition lane, the product's Python modules and the Rust entries by how many tests reach them, per file, per test id.
 
-Not seen (stated, not guessed): product Python run by a child Python whose command does not name the product (a test
-helper script that imports it), and what a Rust or C# child does inside itself; a value a product function computed in an
-earlier test and kept (a cache) is that earlier test's. Self-contained: stdlib only, loaded by path.
+Not seen (stated, not guessed): what a child process does inside itself - a Python child that names the product counts as
+the product's Python even where its own shim (tests/sitecustomize.py under CODEX_AR_CORE=rust) sends its entry point to Rust,
+so it can only make a test look less Rust than it is, never more; one whose command does not name the product (a helper
+script that imports it) is not counted at all -; a test that only reads a product module's values (no function of it runs)
+is CORE-INDEPENDENT here; a value a product function computed in an earlier test and kept (a cache) is that earlier test's.
+Self-contained: stdlib only, loaded by path.
 """
 from __future__ import annotations
 
@@ -100,11 +103,18 @@ def _add(table: dict, key: str, count: int = 1) -> None:
     table[key] = table.get(key, 0) + count
 
 
+# A command's word (`status`, `set-config`): an option, its value and a path are none - nor anything personal.
+COMMAND = re.compile(r"^[a-z][a-z0-9_-]{0,40}$")
+
+
+def _command(words) -> list:
+    return [str(each) for each in words if COMMAND.match(str(each))][:1]
+
+
 def _call_word(kind: str, label: str, value) -> str:
     """`label:<the call>` from the route's local: the stub's argv is `[entry, command, ...]`, the popup's case `[name, ...]`."""
     if kind == "rust" and label == "stub" and isinstance(value, (list, tuple)) and value:
-        words = [str(value[0])] + [str(each) for each in value[1:] if not str(each).startswith("-")][:1]
-        return "stub:" + " ".join(words)
+        return "stub:" + " ".join([str(value[0])] + _command(value[1:]))
     if label == "surface" and isinstance(value, (list, tuple)) and value:
         value = value[0]
     return "%s:%s" % (label, value if isinstance(value, str) else type(value).__name__)
@@ -324,9 +334,8 @@ class Reach:
         path = program if os.path.dirname(program) else (shutil.which(program) or program)
         name = os.path.basename(path)
         record = self._here()
-        rest = [each for each in words[1:] if not each.startswith("-")][:1]
         if self.is_rust(path):
-            _add(record["rust"], "exe:" + " ".join([name] + [os.path.basename(each) for each in rest]))
+            _add(record["rust"], "exe:" + " ".join([name] + _command(words[1:])))
         elif PYTHON_PROGRAM.match(name) and (PRODUCT_WORDS.search(text) or any(
                 folder.rstrip(os.sep) in _norm_text(text) for folder, _ in self.product)):
             _add(record["children"], "python:" + _child_word(words))
@@ -400,7 +409,7 @@ def _child_word(words: list) -> str:
         if word == "-c":
             return "-c"
         if not word.startswith("-"):
-            return os.path.basename(word)
+            return os.path.basename(word)      # a script's name, never its folder
     return "?"
 
 
@@ -598,8 +607,8 @@ def part_document(workers: list, outcomes: dict, lane: str, part: str | None, fi
         tests[test_id] = entry
     rest = {}
     for key in sorted(set(records) - owned):
-        if key.startswith(("class:", "module:")) and not any(records[key].values()):
-            continue
+        if not any(records[key].values()):
+            continue                        # a test or fixture that reached nothing at all, whose id no outcome holds
         evidence = records[key]
         rest[key] = {side: (numbered(table) if side == "python" else dict(sorted(table.items())))
                      for side, table in evidence.items() if table}
@@ -681,14 +690,17 @@ def markdown(found: list) -> list:
                      sorted({str(each["run"]) for each in found if each.get("run")})),
                  ", ".join(sorted({each.get("python", "?") for each in found}))), "",
              "## Totals by edition lane", "",
-             "| lane | files | tests | " + " | ".join(CLASSES) + " | MIXED/PYTHON words only | C# host calls |",
-             "|---|---:|---:|" + "---:|" * len(CLASSES) + "---:|---:|"]
+             "| lane | files | tests | " + " | ".join(CLASSES) + " | MIXED/PYTHON words only | Python only by a child | "
+             "C# host calls |",
+             "|---|---:|---:|" + "---:|" * len(CLASSES) + "---:|---:|---:|"]
     for lane in lanes + ["all"]:
         mine = [entry for each, _, entry in table if lane in ("all", each)]
-        lines.append("| %s | %d | %d | %s | %d | %d |" % (
+        lines.append("| %s | %d | %d | %s | %d | %d | %d |" % (
             lane, len({entry["file"] for entry in mine}), len(mine),
             " | ".join(str(sum(1 for entry in mine if entry["class"] == kind)) for kind in CLASSES),
-            sum(1 for entry in mine if entry.get("words_only")), sum(1 for entry in mine if entry.get("host"))))
+            sum(1 for entry in mine if entry.get("words_only")),
+            sum(1 for entry in mine if entry.get("children") and not entry["python"]),
+            sum(1 for entry in mine if entry.get("host"))))
     modules, entries = {}, {}
     for lane, test_id, entry in table:
         for module in {_module(name) for name in entry["python"]}:

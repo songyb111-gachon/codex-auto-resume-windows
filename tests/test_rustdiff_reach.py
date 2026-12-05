@@ -254,8 +254,8 @@ class MergeTests(unittest.TestCase):
             with unittest.mock.patch("sys.stdout", io.StringIO()):
                 self.assertEqual(reach.main(["--merge", scratch, "--out", str(out)]), 0)
             text = out.read_text(encoding="utf-8")
-        self.assertIn("| standard | 2 | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |", text)
-        self.assertIn("| advanced | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |", text)
+        self.assertIn("| standard | 2 | 2 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |", text)
+        self.assertIn("| advanced | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |", text)
         self.assertIn("| `codex_auto_resume.store` | 1 | 1 |", text)
         self.assertIn("| `test_b.C.test_y` | PYTHON | pass |", text.replace("| standard ", ""))
 
