@@ -797,8 +797,14 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
     let base = home("status");
     let trying = world(Some(ENGINE), true);
     let shared = runtime(&base, &trying, m2_here());
-    let status = |shared: &Shared| shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"));
-    assert_eq!(status(&shared).get("goal_tries"), None, "never tried: no key");
+    let status = |shared: &Shared| {
+        shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"))
+    };
+    assert_eq!(
+        status(&shared).get("goal_tries"),
+        None,
+        "never tried: no key"
+    );
     *lock(&trying.tries) = vec![
         Results {
             engine: OTHER.into(),
@@ -818,11 +824,26 @@ fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
         },
     ];
     let shown = status(&shared);
-    let tries = shown.get("goal_tries").expect("tried: the status carries it");
-    assert_eq!(Some(tries), diagnostics(&shared).get("goal_tries"), "the export's record, whole");
+    let tries = shown
+        .get("goal_tries")
+        .expect("tried: the status carries it");
+    assert_eq!(
+        Some(tries),
+        diagnostics(&shared).get("goal_tries"),
+        "the export's record, whole"
+    );
     // F15: nothing but the engine's version, numbers, a result word and a time.
-    let said = car_machine::json::to_string(tries, &car_machine::json::Options::new()).expect("json");
-    for never in ["thread", "goal\"", "queue", "conversation", "key", "pending", "path"] {
+    let said =
+        car_machine::json::to_string(tries, &car_machine::json::Options::new()).expect("json");
+    for never in [
+        "thread",
+        "goal\"",
+        "queue",
+        "conversation",
+        "key",
+        "pending",
+        "path",
+    ] {
         assert!(!said.contains(never), "{never} in {said}");
     }
     let _ = std::fs::remove_dir_all(&base);
@@ -844,7 +865,14 @@ const DIAGNOSTICS_KEYS: [(&str, &[&str]); 6] = [
     ("page.diagnostics.goal_tries.title", &[]),
     (
         "page.diagnostics.goal_tries.row",
-        &["{did_not}", "{engine}", "{last}", "{unknown}", "{when}", "{worked}"],
+        &[
+            "{did_not}",
+            "{engine}",
+            "{last}",
+            "{unknown}",
+            "{when}",
+            "{worked}",
+        ],
     ),
     ("page.diagnostics.goal_tries.last.worked", &[]),
     ("page.diagnostics.goal_tries.last.did_not", &[]),
@@ -877,7 +905,11 @@ fn every_language_says_the_diagnostics_tries_in_its_own_words() {
             found.dedup();
             let found: Vec<String> = found.iter().map(|name| format!("{{{name}}}")).collect();
             assert_eq!(found, wanted.to_vec(), "{locale} {key}");
-            assert_eq!(words.get(key), Some(said), "{locale}: advanced-words hands {key}");
+            assert_eq!(
+                words.get(key),
+                Some(said),
+                "{locale}: advanced-words hands {key}"
+            );
             if *locale != "en" {
                 assert_ne!(said, &english[key], "{locale} {key} is English");
             }
