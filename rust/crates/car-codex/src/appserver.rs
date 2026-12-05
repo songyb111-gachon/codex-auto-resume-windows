@@ -819,11 +819,10 @@ impl<'a> Protocol<'a> {
                 .max(Duration::from_millis(10));
             let response = match answers.recv_timeout(left) {
                 Ok(response) => response,
+                // F6 (AUDIT-v0628): a reader that has ended (the helper exited, or sent a line nested too deep) can
+                // answer nothing more, so the call says so at once - v0.6.26's `queue.get(timeout=...)` waited its
+                // whole 25 s, and so did every later call of that helper.
                 Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
-                    // queue.get(timeout=...) waits its whole time whether or not the reader still runs.
-                    if let Some(rest) = deadline.checked_duration_since(Instant::now()) {
-                        std::thread::sleep(rest);
-                    }
                     return Err(unavailable);
                 }
             };
@@ -900,6 +899,50 @@ fn wait(process: &mut Child, seconds: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// F6 (AUDIT-v0628): a call whose reader has ended - the helper exited, or sent a line nested too deep - answers
+    /// `protocol_unavailable` at once. v0.6.26 (and this port until now) waited the whole 25 s for an answer that could
+    /// not come, and so did every later call. The helper here is a program that reads its input and says nothing; the
+    /// reader's end is its sender dropped.
+    #[test]
+    fn a_call_after_the_reader_ended_answers_at_once() {
+        let system: Arc<dyn crate::system::System> = Arc::new(crate::system::Platform::new());
+        let mut backend = Backend::new(system, "C:\\codex-home", "C:\\codex.exe", false, "0.6.26");
+        let started =
+            car_platform::spawn::Spawn::new(["cmd".to_owned(), "/c".to_owned(), "more".to_owned()])
+                .with_streams(
+                    car_platform::spawn::Stream::Piped,
+                    car_platform::spawn::Stream::Null,
+                    car_platform::spawn::Stream::Null,
+                );
+        let mut helper = car_platform::spawn::SystemStarter
+            .start_guarded(&started, cfg!(test))
+            .expect("a helper that reads and never answers");
+        let (ended, answers) = sync_channel::<Map>(1);
+        drop(ended);
+        let mut session = Protocol {
+            backend: &mut backend,
+            process: None,
+            input: Arc::new(Mutex::new(helper.stdin.take())),
+            answers: Some(answers),
+            reader: None,
+            closed: Arc::new(AtomicBool::new(false)),
+            sequence: 0,
+            refusal: None,
+        };
+        let began = Instant::now();
+        for _ in 0..2 {
+            let answer = session.exchange("account/rateLimits/read", None);
+            assert_eq!(answer, Err(Error::Adapter("protocol_unavailable")));
+        }
+        let waited = began.elapsed();
+        let _ = helper.kill();
+        let _ = helper.wait();
+        assert!(
+            waited < Duration::from_secs(5),
+            "two calls waited {waited:?} for an answer that could not come"
+        );
+    }
 
     /// `errors="replace"` on the helper's input: a lone surrogate of an echoed id is `?`, the rest as it is.
     #[test]

@@ -29,7 +29,7 @@ from pathlib import Path
 import shutil
 import time
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 ROOT = core.ROOT
 
@@ -689,10 +689,9 @@ class AppBase(diffs.Base):
                     if compare is not None:
                         a, b = compare(case["ops"][index], a), compare(case["ops"][index], b)
                     if same(a) != same(b):
-                        self.fail("%s case %d, op %d (%s %s) differs:\n  reference %s\n  rust      %s" % (
-                            label, start + number, index, case["ops"][index]["op"],
-                            json.dumps(case["ops"][index].get("args"), ensure_ascii=False)[:400],
-                            json.dumps(a, ensure_ascii=False)[:2500], json.dumps(b, ensure_ascii=False)[:2500]))
+                        # A difference fails unless an entry of intended.json names this operation and both answers (fixa F6).
+                        intended.held(self, "%s case %d, op %d (%s)" % (label, start + number, index, case["ops"][index]["op"]),
+                                      a, b, message=json.dumps(case["ops"][index].get("args"), ensure_ascii=False)[:400])
                 self.assertEqual(len(want["results"]), len(got["results"]), "%s case %d" % (label, start + number))
                 calls += len(case["ops"])
             for number, (theirs, mine) in enumerate(zip(asked_reference, asked_rust)):

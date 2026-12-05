@@ -104,6 +104,22 @@ def _event(word):
 from codex_auto_resume.control import actions as _actions, codexstart as _codexstart, poweraction as _pa
 from codex_auto_resume.control import tools as _tools
 _actions.WakeEvent = _event("wake")
+
+# F10 (fixa): the race in which the record the cancel cancelled is gone before the read after it - the cancel's own
+# transaction commits, then the row is deleted through a connection of its own.
+if world.get("gone_after_cancel"):
+    from codex_auto_resume.store import Store as _GoneStore
+    _real_cancel = _GoneStore.cancel_interruption
+    def _cancel_then_gone(self, interruption_id, now, *, actor="gui"):
+        found = _real_cancel(self, interruption_id, now, actor=actor)
+        if found is not None:
+            import sqlite3 as _sqlite3
+            _gone = _sqlite3.connect(str(self.path))
+            _gone.execute("DELETE FROM interruptions WHERE interruption_id = ?", (interruption_id,))
+            _gone.commit()
+            _gone.close()
+        return found
+    _GoneStore.cancel_interruption = _cancel_then_gone
 controlcli.WakeEvent = _event("wake")
 control_watcher.StopEvent = _event("stop")
 _tools.DemoEvent = _event("demo")
