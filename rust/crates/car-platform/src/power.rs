@@ -19,8 +19,8 @@ use std::sync::Arc;
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::System::Power::{
     DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, ES_CONTINUOUS, ES_SYSTEM_REQUIRED, EXECUTION_STATE,
-    GetSystemPowerStatus, HPOWERNOTIFY, RegisterSuspendResumeNotification, SYSTEM_POWER_STATUS,
-    SetThreadExecutionState, UnregisterSuspendResumeNotification,
+    HPOWERNOTIFY, RegisterSuspendResumeNotification, SetThreadExecutionState,
+    UnregisterSuspendResumeNotification,
 };
 use windows::Win32::UI::WindowsAndMessaging::REGISTER_NOTIFICATION_FLAGS;
 
@@ -37,23 +37,13 @@ pub fn woke(kind: u32) -> bool {
 
 /// Seconds this PC has been awake since it started - sleep and hibernation not counted - or None.
 pub fn awake_seconds() -> Option<f64> {
-    let mut value = 0u64;
-    // SAFETY: a u64 of our own.
-    if !unsafe {
-        windows::Win32::System::WindowsProgramming::QueryUnbiasedInterruptTime(&mut value)
-    }
-    .as_bool()
-    {
-        return None;
-    }
+    let value = crate::win::unbiased_interrupt_time()?;
     Some(value as f64 / 10_000_000.0) // in units of 100 nanoseconds
 }
 
 /// True on mains power, false on battery, None when Windows cannot say.
 pub fn on_mains() -> Option<bool> {
-    let mut status = SYSTEM_POWER_STATUS::default();
-    // SAFETY: a structure of our own.
-    unsafe { GetSystemPowerStatus(&mut status) }.ok()?;
+    let status = crate::win::power_status()?;
     match status.ACLineStatus {
         1 => Some(true),
         0 => Some(false),

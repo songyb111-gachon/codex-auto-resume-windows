@@ -25,32 +25,27 @@ const RPC_E_CHANGED_MODE: i32 = -2147417850;
 
 /// NLM_CONNECTIVITY's flags as Windows reports them now, or None.
 pub fn connectivity() -> Option<i32> {
-    // SAFETY: COM initialisation of this thread, undone below only where this call did it.
-    let started = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    let code = started.0;
-    if code != 0 && code != 1 && code != RPC_E_CHANGED_MODE {
-        return None;
-    }
-    let answer = (|| {
-        // SAFETY: the typed class and interface of the Network List Manager.
-        let manager: INetworkListManager = unsafe {
-            CoCreateInstance(
+    // SAFETY: COM initialisation of this thread, undone at the end only where this call did it, after the interface
+    // (the Network List Manager's typed class and interface, called while live) is dropped.
+    unsafe {
+        let code = CoInitializeEx(None, COINIT_MULTITHREADED).0;
+        if code != 0 && code != 1 && code != RPC_E_CHANGED_MODE {
+            return None;
+        }
+        let answer = (|| {
+            let manager: INetworkListManager = CoCreateInstance(
                 &NetworkListManager,
                 None,
                 CLSCTX_INPROC_SERVER | CLSCTX_LOCAL_SERVER,
             )
+            .ok()?;
+            manager.GetConnectivity().ok().map(|flags| flags.0)
+        })();
+        if code == 0 || code == 1 {
+            CoUninitialize();
         }
-        .ok()?;
-        // SAFETY: a call on a live interface.
-        unsafe { manager.GetConnectivity() }
-            .ok()
-            .map(|flags| flags.0)
-    })();
-    if code == 0 || code == 1 {
-        // SAFETY: balances this call's CoInitializeEx; the interface above is already dropped.
-        unsafe { CoUninitialize() };
+        answer
     }
-    answer
 }
 
 /// True when Windows reports internet over IPv4 or IPv6, false when it reports neither, None when it could not be
@@ -69,15 +64,20 @@ pub fn fqdn() -> String {
     use windows::core::PWSTR;
     for kind in [ComputerNameDnsFullyQualified, ComputerNameNetBIOS] {
         let mut size = 0u32;
-        // SAFETY: the first call only asks the size (it fails with ERROR_MORE_DATA and sets `size`).
-        let _ = unsafe { GetComputerNameExW(kind, None, &mut size) };
-        if size == 0 {
-            continue;
-        }
-        let mut buffer = vec![0u16; size as usize + 1];
-        let mut got = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
-        // SAFETY: `buffer` is `got` units long.
-        if unsafe { GetComputerNameExW(kind, Some(PWSTR(buffer.as_mut_ptr())), &mut got) }.is_ok() {
+        let mut buffer: Vec<u16>;
+        let mut got: u32;
+        // SAFETY: the first call only asks the size (it fails with ERROR_MORE_DATA and sets `size`); the second is
+        // given `buffer`, `got` units long.
+        let read = unsafe {
+            let _ = GetComputerNameExW(kind, None, &mut size);
+            if size == 0 {
+                continue;
+            }
+            buffer = vec![0u16; size as usize + 1];
+            got = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+            GetComputerNameExW(kind, Some(PWSTR(buffer.as_mut_ptr())), &mut got)
+        };
+        if read.is_ok() {
             buffer.truncate(got as usize);
             let name = String::from_utf16_lossy(&buffer);
             if !name.is_empty() {

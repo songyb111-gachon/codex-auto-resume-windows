@@ -10,12 +10,9 @@ use windows::Win32::System::Console::GetConsoleOutputCP;
 /// The code page `Console.Error` writes in now.
 pub fn output_code_page() -> u32 {
     // SAFETY: no arguments; each answers a number.
-    let console = unsafe { GetConsoleOutputCP() };
-    if console != 0 {
-        console
-    } else {
-        // SAFETY: as above.
-        unsafe { GetACP() }
+    unsafe {
+        let console = GetConsoleOutputCP();
+        if console != 0 { console } else { GetACP() }
     }
 }
 
@@ -25,14 +22,16 @@ pub fn encode(text: &str, page: u32) -> Vec<u8> {
         return text.as_bytes().to_vec();
     }
     let wide: Vec<u16> = text.encode_utf16().collect();
-    // SAFETY: the size question: `wide` is read, nothing is written.
-    let size = unsafe { WideCharToMultiByte(page, 0, &wide, None, None, None) };
-    if size <= 0 {
-        return text.as_bytes().to_vec();
-    }
-    let mut out = vec![0u8; size as usize];
-    // SAFETY: `out` holds the `size` bytes the first call asked for.
-    let written = unsafe { WideCharToMultiByte(page, 0, &wide, Some(&mut out), None, None) };
+    let mut out: Vec<u8>;
+    // SAFETY: the size question reads `wide` and writes nothing; `out` then holds the `size` bytes it asked for.
+    let written = unsafe {
+        let size = WideCharToMultiByte(page, 0, &wide, None, None, None);
+        if size <= 0 {
+            return text.as_bytes().to_vec();
+        }
+        out = vec![0u8; size as usize];
+        WideCharToMultiByte(page, 0, &wide, Some(&mut out), None, None)
+    };
     if written <= 0 {
         return text.as_bytes().to_vec();
     }
