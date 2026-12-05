@@ -390,16 +390,10 @@ impl App {
     }
 
     /// `watcher_running()`: True/False, or None when the probe itself is unavailable.
+    /// Asked off the calling thread, as control's probe is: on the thread holding the mutex it would be had again
+    /// (seat popfix).
     pub fn watcher_running(state_dir: &str) -> Option<bool> {
-        let mut mutex = car_platform::sync::Mutex::new(state_dir, 0.0).ok()?;
-        match mutex.enter() {
-            Ok(()) => {
-                mutex.exit();
-                Some(false)
-            }
-            Err(error) if error.0 == "mutex_busy" => Some(true),
-            Err(_) => None,
-        }
+        car_platform::sync::held_elsewhere(state_dir)
     }
 }
 

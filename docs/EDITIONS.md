@@ -162,7 +162,8 @@ Manager, under names of their own, and never in its database, a settings file or
 
 ## Today's capabilities
 
-An installed copy also offers one more, *Run on another Python version*, which a run from source has no use for.
+*Run on another Python version*, which earlier versions offered an installed copy, is retired: the product is no
+longer a Python program, so there is no Python to choose ([below](#run-on-another-python-version)).
 
 Fifty: twenty-three that change how a recovery is made, which conversations are recovered or what
 follows a turn, two that tell you elsewhere - notices sent to your phone or inbox, and OpenAI's service status
@@ -241,7 +242,7 @@ long as the watcher runs. It never ends anything itself; it only starts again wh
 kept, with its exit code, in the advanced state for seven days.
 
 **Departs from** [F6](STANDARDS.md#f-footprint-on-the-machine) (the processes the product starts are a
-fixed list, and a second `pythonw.exe` of its own - the launcher kept beside the watcher - is not on it) and
+fixed list, and a second `CodexAutoResume.exe` of its own - the launcher kept beside the watcher - is not on it) and
 [F8](STANDARDS.md#f-footprint-on-the-machine) (no resident helpers: the launcher stays as the watcher's
 parent).
 
@@ -833,7 +834,7 @@ script* on.
 device can read it at this PC's IP address and the port, with the token. A request must name the server by an IP address
 or as localhost; any other name is refused. Windows asks about its firewall the first time. This product never changes a
 firewall rule, so one you allowed stays after this is off and after an uninstall: remove it in Windows Security, Firewall &
-network protection, Allow an app through firewall (the entry for this product's pythonw.exe).
+network protection, Allow an app through firewall (the entry for this product's codex-auto-resume.exe, which the server runs in).
 
 **When it helps.** A phone or another PC at home that wants to see how this one stands.
 
@@ -1760,46 +1761,11 @@ saved account and back, each with no sign-in page and no other Codex engine runn
 
 ### Run on another Python version
 
-**What it does.** Lets this program run on another official Python from python.org instead of the one it came
-with: the newest release of 3.13, 3.14 or 3.15 that has a Windows embeddable package (3.15 is a preview: the bundled
-version moves to it only in a later version). Its card says which Python the watcher runs on. Nothing is read from the
-network until you press a button. **Check python.org** reads python.org's public list of releases, and only the lines
-this version of the program allows are offered, so a new patch needs no update of this program. A line in its
-security-only phase publishes source alone, so its newest release that has the package is offered instead (3.13.17
-while 3.13.18 is source only); a line with no such release is named on the card as one that cannot be chosen now.
-**Use this version** asks first, then
-downloads that version's Windows embeddable package from `www.python.org`, and no other address, showing the
-bytes truly written. Before any of it runs: the whole file must match the SHA-256 python.org published, computed on
-the bytes on disk; it must unpack safely into a new folder of its own, `runtimes\<version>` inside this program's
-folder (flat, plain files, bounded in size); `python.exe`, `pythonw.exe` and the Python library must each carry a
-valid signature of the Python Software Foundation, as Windows judges it; and every part of this program must load
-under it, with no bytecode left behind. It then replaces the bundled Python: for the watcher at a restart the card
-asks for, and for the Dashboard and the Codex tools the next time they start. Only an installed copy offers it.
-
-**When it helps.** When you want a Python fix or a newer version sooner than this program's next release.
-
-**What it risks.** This program is tested most on the Python it comes with, so another version can behave
-differently, and 3.15 is a preview here. A step that fails deletes what it unpacked, says which step it was and
-leaves the Python in use alone. If the watcher does not start on the chosen version within 45 seconds of being
-started on it, it goes back to the bundled Python by itself and tells you once; what comes before that start is not
-counted. A chosen version takes about 30 MB and is not updated for you.
-Its folder can be opened by you, administrators and Windows, like the rest of this program's folder. Nothing
-about you is sent to python.org beyond what any download shows, and nothing here touches Codex or sends anything to it.
-
-**How to go back.** **Back to the bundled version** on the card works even when the chosen version is broken: the
-Dashboard leaves a Python that does not answer for the bundled one by itself. Turning this off does the same. Only
-the chosen version is kept; a previous one, and a folder something still runs from, are deleted once nothing runs
-from them. An update or a repair keeps your choice while its line is still allowed, and otherwise goes back to the
-bundled Python and says so. Uninstalling removes the folder with the rest of the program, and so does changing to
-the standard edition, which only ever runs the Python it was installed with.
-
-**Departs from** [B14](STANDARDS.md#b-what-it-reads-and-how) (a second Python runtime), [C1](STANDARDS.md#c-network) and
-[C2](STANDARDS.md#c-network) (network code, in the courier's package, for python.org),
-[F3](STANDARDS.md#f-footprint-on-the-machine) (program files it fetched itself),
-[F6](STANDARDS.md#f-footprint-on-the-machine) (it starts the chosen `python.exe`) and
-[I10](STANDARDS.md#i-release-and-supply-chain) (a Python no release of this program pinned).
-
-**Ceilings.** None come into play: it sends nothing to Codex. It rests on no measurement.
+**Retired from v0.6.27.** The product is no longer a Python program, so there is no Python to choose: the card is
+not offered, no choice is recorded, and its requests are refused as for a capability that is not on. An update from a
+version that had another Python chosen removes that downloaded Python (the `runtimes` folder in the program's folder) and
+says so. Back on v0.6.26 through *Install another version...*, the watcher runs on the Python v0.6.26 came with, and
+that version's card can download yours again.
 
 ### Compatibility report
 

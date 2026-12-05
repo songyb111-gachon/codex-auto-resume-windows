@@ -1,5 +1,97 @@
 # Changelog
 
+## v0.6.27-beta — The advanced edition's Goal channel tried where it was not measured, the 5-hour window started again after a recovery, and the audit's fixes
+
+> **What is finished, on the Rust core.** This beta adds to the alpha only what is finished: the advanced edition's Goal try where M2b was not measured, the 5-hour window after a recovery, and the audit's fixes.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-alpha...v0.6.27-beta)
+
+**A pre-release: the second of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a continuation that Codex put back
+into its queue is never sent twice, the version pill leaves out the pre-release part, refreshing the Codex compatibility data works
+again, `watcher-running` and the command line's output in a pipe say what they should, and, in the advanced edition, goal
+continuation on a Codex version measurement M2b was not made on and the 5-hour window after a recovery. It runs
+on the alpha's Rust core, and like the alpha it is not signed. Both editions change in the first group; the second is the advanced
+edition's alone.
+
+**From v0.6.26 and the alpha.** Both install it as they install the alpha, keeping your settings, history, armed choices and waiting
+recoveries.
+
+**Going back.** Nothing that v0.6.26 or the alpha reads changes shape. The advanced edition keeps how the Goal tries went in a file of
+its own beside its other files; an earlier version does not read it, and *Install another version...* takes you back with everything
+else kept.
+
+### Both editions
+
+- **A continuation taken back from Codex's queue and put back there anyway is never sent again.** When Auto Resume took a continuation
+  back from Codex's queue (after a Pause, Observe only, the end of a usage window, or another session's conversation) and Codex put it
+  back into its queue anyway, it now ends as "could not be confirmed". Before, it could be released seconds later and the
+  conversation got the continuation twice.
+- **`watcher-running` ends with 1 where it can prove that no watcher runs,** and with 2 only where it cannot tell (it ended with 2 for
+  both).
+- **The command line writes UTF-8 when its output goes into a pipe or a file.** It wrote the system code page, and failed on text
+  outside it.
+- **With `CAR_NO_POWER_ACTION` set, no power action is offered or taken:** the Dashboard offers none, and the watcher's check before
+  a countdown says it is unavailable.
+- **The version pill shows the version without its pre-release part.** The pill at the end of the Dashboard's and Settings' row of tabs
+  shows 0.6.27 where the product is 0.6.27-beta (the same for -alpha and -beta.2); Diagnostics' Version row, the tray, the setup
+  window, the version picker and the logs keep the full version.
+- **Refreshing the Codex compatibility data works again on the Rust core.** In the alpha the Diagnostics refresh ended as failed
+  without starting, and the update check's refresh answered "unavailable" without downloading, because the core had no refresh to run
+  and the check looked for the Python validator a Rust installation does not carry. Both now run the download and hand the file to the
+  core's own validator, which refuses what is malformed, older than what is in force or meant for a newer product, as before.
+- **No program needs the Microsoft Visual C++ redistributable any more.** The alpha's programs imported its runtime, which a clean
+  Windows does not carry, so the alpha may not have started there; the Rust programs now carry the C runtime themselves. A release
+  archive refuses a program that imports it or, in the standard edition, a networking DLL.
+- **A wrapped line of text in Persian, Arabic or Hebrew is no longer a line taller than the same words read left to right.** Windows
+  counted the space a line ends at when it wrapped text written right to left, so a line that fitted lost its last word to the next
+  one; such labels now break their own lines, as Korean ones do, and a card comes out as tall as in a language read left to right.
+- **What the Rust build shows or writes no longer speaks of Python.** The installer's log says the program files are in place where it
+  said bundled Python was not needed any more, and the setup window's bar moves on that line; the watcher's launcher log names the
+  watcher program, not pythonw.exe; `doctor` and `status` say "its program" and "its home folder" for a Rust sign-in entry where
+  they said interpreter and launcher; and the README's install animation shows what the Rust installer prints (56 files, no Python).
+- For contributors: the README, the guide, the editions, plugin, support, comparison and brand documents, the skill and the archive's
+  README say what is true of the Rust-built product (no Python ships, the core is Rust, the compatibility data goes through the core's
+  validator), and nine standards (A2, B17, C1, C2, F6, F13, G5, I10, I15) are amended by the owner on 2026-12-05 to say the same.
+- For contributors: the Rust core's CI runs in about an hour instead of two. Its parts are dealt by each test file's seconds on the
+  Rust core, kept in a table of their own that a workflow refreshes from green runs on dev, and the proxy lane runs in four parts;
+  every check is kept.
+- For contributors: the release run tests the Rust core it ships. It calls the Rust core's CI, the same jobs dev runs, and builds
+  only once all of them have passed; the tests no Rust job runs, the window tests the Rust lanes leave out among them, still run
+  there on Python, so none is dropped.
+
+### Advanced edition
+
+- **Goal continuation tries the Goal channel on a version of Codex that measurement M2b was not made on.** While the app has the
+  conversation open, goal continuation now sets the goal active and queues the continuation; if Codex has not taken it within 150
+  seconds, the continuation is taken back and the ordinary continuation is sent instead, once it is sure nothing ran. Every
+  interruption tries again, and nothing a try records turns the feature off. The capability's statement says this and warns that M2b is
+  not measured on your version, and its card shows how the tries on this version went - worked, did not work or could not be
+  confirmed, and the last one. Diagnostics carry the same counts per version of Codex, and say when the file that keeps them is there
+  but cannot be read (no try is made then). History keeps why a continuation was taken back, in your language. Nothing about a try
+  leaves your computer, and a try never counts as a measurement. A measurement of its own, m2b-try, checks the try on a Codex version
+  M2b was not made on; it never counts as M2b (reported by [@Kdevaulo](https://github.com/Kdevaulo),
+  [#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)).
+- **Start the 5-hour window early starts the window again after the watcher has recovered a conversation.** It stopped with "could not
+  start the window now (state)" until the watcher restarted; the reset message carried by a forced stop's own turn is sent after a
+  recovery too (reported by [@godadom](https://github.com/godadom),
+  [#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+- **Measurements:** a person's pass of a blocked measurement whose probe saw a prerequisite fail is refused; each probe checks its own
+  prerequisites first; M2b no longer reports a replaced goal as active and no longer queues its turn when the goal did not become
+  active; a record that cannot be written is kept as it was.
+- **An expired advanced compatibility document's fail for the Codex in force still narrows;** its pass lapses as before.
+- **Advanced cards** (reset go-on, chat, conversations, steer, prompt follow, a picture named by a list) answer "state unavailable" or
+  "invalid request" where they failed as a plug error; one capability that cannot be made no longer stops the others' clean-up; a
+  notification answered with a broken status is counted failed.
+- **A Rust advanced installation no longer lists *Run on another Python version* on the Advanced page.** It showed there although the
+  Rust build has no Python to choose, and its commands answered that it was not on; it is not offered at all now, as the alpha said.
+  The statements of *Restart the watcher if it stops unexpectedly* and *Open the status server to your local network* name the Rust
+  programs in every language, CodexAutoResume.exe as the launcher kept beside the watcher and codex-auto-resume.exe as the one
+  Windows' firewall rule is for, where they named pythonw.exe.
+
 ## v0.6.27-alpha — The core in Rust, doing what v0.6.26 does
 
 > **The core replaced as it is.** This alpha swaps v0.6.26's Python core for one written in Rust that does the same things the same way, in both editions, so the Rust core can be tried before anything is built on it.

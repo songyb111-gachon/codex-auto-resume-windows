@@ -333,7 +333,7 @@ fn supervised(
         note(
             world,
             here,
-            "no pythonw.exe to run a supervised watcher under; running it here",
+            "no watcher program to start a supervised watcher with; running it here",
         );
         return None;
     };
@@ -455,7 +455,7 @@ fn relaunch_once(world: &mut dyn LauncherWorld, here: &Path, command: &[String])
         note(
             world,
             here,
-            "the state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again",
+            "the state is newer than this engine, and there is no watcher program to start the installed copy with; not starting again",
         );
         return;
     };

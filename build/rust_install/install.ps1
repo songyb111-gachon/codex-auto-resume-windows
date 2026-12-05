@@ -2713,9 +2713,10 @@ try {
         $null = Remove-OwnedItem $stale.FullName
     }
     if (-not (Test-Path -LiteralPath $Core)) { Fail 'The program is missing from the payload.'; exit 1 }
-    # No Python runs from here on (PLAN 6.5). The line keeps the start the setup window's bar reads for this step
-    # (gui/InstallerFlow.cs, its "[ok] Bundled Python" milestone) until the window learns this version's (S6.2).
-    Ok 'Bundled Python is not needed any more: runtime\ keeps only the two stand-ins earlier versions start'
+    # No Python runs from here on (PLAN 6.5), and the line a person reads names none (owner 2026-12-05): the program's own
+    # files are in place. It is the setup window's milestone for this step (gui/InstallerFlow.cs), beside the
+    # "[ok] Bundled Python" one an earlier version's own installer still prints.
+    Ok 'The program files are in place'
     # The payload is itself a valid local marketplace, so the plugin installs from the bytes
     # already on disk rather than from GitHub, with no network access. Nothing *here*
     # verifies those bytes: on the plugin route the bootstrap checked the archive before

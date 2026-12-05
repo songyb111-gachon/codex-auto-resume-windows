@@ -18055,3 +18055,473 @@ does not describe the chain cap. No changelog entry; the draft lines:
   this section. Outside the repository: DECISIONS.md's #73 heading and BETA1-PLAN item 69 (both written by this seat).
 * Commits: f95e2216a, 751df88d1, 1072d6fe6, 8da021695, 6afc06e97, f0572020b, 55cde2736, 116aa5bdc, c22ded3a0 and this
   section's.
+
+## Seat ciopt: rust.yml in about an hour, every check kept (branch `car-v0627-ciopt`, 2026-12-03/04)
+
+Measured on wip/rust-v0627 run 47100024302 (rust.yml, 2 h 03 min wall) beside test.yml 47100017728 (1 h 01 min): rust-build 15 min,
+then rust-proxy ONE job 86 min (the critical path), rust-core 16 parts of 18-58 min (advanced 8: 58, standard 7 and 8: 36, 35; standard
+5 and 6: 18), because the parts were dealt by the PYTHON lanes' seconds and the Rust core makes some files much slower. rebuild (18) and
+package (19) are cold on purpose and stay as they are.
+
+### What changed
+
+* **tests/data/rust_durations.json (new) + tests/rustdiff/rust_deal.py (new)**: a table of Rust seconds in three lanes - `standard`,
+  `advanced` (tests/<file>) and `proxy` (advanced/tests/<file>, both lanes of a file together). Never merged into the Python tables
+  (tests/data/durations.json stays test.yml's). rust_lanes.py's deal (the copy of test_parts it runs) reads the Rust figure, else the
+  Python lane's for a file the Rust table lacks (a proxy file: twice the advanced lane's and 5 s), else the median - test_parts' own
+  `deal`, so same inputs give same parts. Seed: the job logs of run 47100024302 (read-only `gh api .../jobs/<id>/logs`): each core
+  file's seconds are the time from the last log line of the file before it to the last line of its own (644 files per lane; the lane's
+  totals 12117 s standard, 14124 s advanced; a part's sum matches that job's step time, 17.5 min for standard 6). The proxy log printed
+  EVERYTHING at the end (python's block buffering through the pipe), so it has no per-file times: the proxy table starts empty and the
+  deal uses the estimate (218 files: 5189-5630 s against the 86 min measured). Its slowest file by that estimate,
+  test_advanced_matrix_stop_reset.py (980 s on Python, so 1965 s here), may be far off; the first run's seconds correct it.
+* **rust-proxy in four parts** (rust.yml): a matrix `part: [1, 2, 3, 4]`, each part `rust_lanes.py --proxy --part K/4 --reference-python
+  bundled --report .. --seconds ..`: the same ledger.run (a part fails if any of its files differs or errors), artifacts
+  `rust-proxy-<K>` (report, seconds.json, page-standard.json). The real-launcher step (21 s) runs once, in the last part. ledger.run
+  prints each line flushed now (a log carries per-file times) and fills a `seconds` dict.
+* **rust-core in seven parts per edition** (was eight): standard 7 x 28.9 min, advanced 6 x 33.3 and one of 35.8 (test_surface_windows.py
+  alone: 2148 s on Rust in the advanced lane, 1188 s in the standard one - it is the floor of the advanced lane; splitting that file as
+  test_neutral_plug was split would lower it to about 29 min, not done: it is a tag file the release runs unedited).
+* **rust-durations.yml (new)**: durations.yml's twin for rust.yml - `workflow_run` of "rust" on dev, green runs only, never its own
+  refresh (the trailer `Refreshed-by: .github/workflows/rust-durations.yml`), reads `rust-outcomes-*` and `rust-proxy-*` seconds,
+  `rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4` writes the table only on test_parts' REFRESH_FRACTION
+  and REFRESH_SECONDS gain or a stale figure and only when each lane timed 90 % of its files, then commits ONLY the Rust table to dev
+  by compare-and-swap, forward only, and dispatches rust.yml on dev (rust.yml got `workflow_dispatch:`; a push made with the workflow
+  token wakes nothing). Same permissions as durations.yml (top `{}`; read/read, write/write), same pinned actions. Like durations.yml
+  it wakes only once it is on main. The measure job runs on windows-latest (it imports the proxy ledger).
+* Timeouts: rust-core 90 and rust-proxy 90 minutes (were 150 and 120): the longest expected part is 37 minutes.
+
+### Expected times (`python -X utf8 tests/rustdiff/rust_lanes.py --plan [--before] --parts standard=7,advanced=7,proxy=4`; `--before` with 8,8,1)
+
+| | files per lane | before | after |
+|---|---|---|---|
+| rust-core standard | 645 | 8 parts, 20-38 min (as run 18-36) | 7 parts, 28.9 min each, 29.9 with start-up |
+| rust-core advanced | 645 | 8 parts, 19-60 min (as run 22-59) | 7 parts, 33.3 min, one 35.8 (36.8 with start-up) |
+| rust-proxy GREEN | 264 (46 window modules left out, 218 run) + page test once | one job 86 min | 4 parts: 20.2, 20.2, 20.6 (+25 s page) and 32.8 (one file) min |
+| rust.yml, free runners | | 15 + 87 = about 102 min (measured 2 h 03) | 15 + 37 = about 52 min |
+
+Every check still runs exactly once: the same 645 files per core lane (`TheDealTests`), the same 264 GREEN files (union of the four
+parts, none twice), the real-launcher test once. Untouched: rust (fmt/clippy/test/deny), rebuild, package, rust-build.
+
+### What the estimate does not include: the runners are shared
+
+On that run the jobs started late: test.yml's 36 jobs of the same push held the account's concurrent windows runners (the rust-core
+parts started between 12:07 and 12:31, the proxy at 12:29; each started as a test.yml job ended). The plan counts free runners.
+On dev, where both run on every push, rust.yml's parts wait for test.yml's, so its wall is about 52 min plus whatever test.yml still
+holds (it was done by 12:53 in that run). Parts are 19 jobs now (were 18), so this is no worse, but no better: rust.yml in an hour
+needs test.yml not to hold the runners first. Read the job start times beside the part times when comparing.
+
+### Not done, with the reason
+
+* A parallel rust-build (one job per workspace): the log says rust 3.5 min, advanced 5 min, advserve 4.25 min (it recompiles car-adv with
+  another feature set), car-core-stub 1.9 min; two jobs would save about 3 minutes but change the artifact layout (upload-artifact roots
+  at the paths' common ancestor, so each job's files would land elsewhere) - not worth it untested.
+* Caching the reference's bundled Python: its download is seconds (a log line, then the step starts at once). A cargo cache for
+  rust-build: its binaries are what the lanes test, and the cold builds are the point of rebuild and package; no measurement to justify it.
+* `fetch-depth: 0` (30-40 s a job) is needed for the tags the suite reads.
+
+### When a part fails and passes alone
+
+Dealing into new parts changes which files share a process: the core's worker runs a part's files in one interpreter, in the lane's
+order, so a file that leans on an earlier one (the 2026-12-03 case: test_surface_windows swapped the card's DLL loader before the
+card's one-time `_declare()` ran, and test_tray_cards then hit the real CreateWindowExW; fixed in d721fa411) can fail where it
+did not before. Tell it apart: (1) take the failing test's file from the annotation (`rust lane <edition>`), run it alone -
+`python tests/rustdiff/rust_lanes.py --lane <edition> --files tests/test_x.py -v` (one worker, one file); (2) if it passes alone,
+the part's earlier files are the cause: rerun the part's files up to it in order, `--files a.py b.py ... test_x.py` (the worker
+loads them in the order given), halving until the one that makes it fail is found; (3) that is a test-isolation fault (also present
+in the Python lane under another dealing), fixed in the test or its setup, never by moving the file. The proxy cannot have this
+fault: ledger._lane starts a fresh worker for each file and lane, so a proxy part is a list of independent runs; a proxy failure
+that passes alone is the runner's (timing, advserve's pipe), rerun it alone with `rust_lanes.py --proxy` on one file's part or
+`ledger.py --run <file>`.
+The dry run could not run the dealt parts here (no Rust build in this worktree, a release build takes 15 minutes and a part 20-35):
+the parts were checked as dealt (same files once, `test_rust_ci_deal`), not run. The three modules of the 2026-12-03 fault are in
+different parts in the new deal (test_surface_windows: part 1 of both editions, test_tray_cards: standard 3 / advanced 2,
+test_notice_card: part 5 of both).
+
+### For the main session
+
+1. Push car-v0627-ciopt's commits to wip/rust-v0627 (they merge dev d721fa411), let rust.yml run, and compare the job times with the
+   table above: the first run's `rust-outcomes-*` and `rust-proxy-*` seconds.json files are the real figures; if the proxy parts differ
+   much from the estimate, `python tests/rustdiff/rust_lanes.py --refresh-seconds <folder from gh run download> --parts
+   standard=7,advanced=7,proxy=4` (a scratch copy of the tracked table first) shows what rust-durations.yml would write, and the
+   written table is a commit of its own.
+2. Run it while test.yml is not holding the runners if the wall is what is being read.
+3. rust-durations.yml acts only from main (workflow_run); its first real firing is on the dev run after the next promotion.
+4. The seed was read from 47100024302's logs; the second run 47124819326 was still queued when read, its logs are a second sample.
+
+## Seat beta1m: car-v0627-beta1 made the first v0.6.27 beta's candidate (branch `car-v0627-beta1`, from seat beta1's `4f29b1703`, 2026-12-04)
+
+BETA1-PLAN "Steps after the alpha" 1, 3 and 4 on the beta's own branch: origin/dev (Integration 16 and the alpha's fixes) and
+seat ciopt's Rust CI speed-up merged in, the version bumped to 0.6.27-beta with its changelog entry, and the end checks run on
+the merged tree. Not pushed, not tagged, no pictures.
+
+### The merges (each `--no-ff`, both sides kept)
+
+| commit | merged | what the merge needed |
+|---|---|---|
+| e8c8924e4 | origin/dev 97fa85fcf (int16, the alpha's fixes, d721fa411, 97fa85fcf) | tests/rustdiff/run.py: gate check 1's intended report kept, its exit code through dev's `authored()` (the CAR_INTENDED_COLLECT guard); advproxy/proxy4b2_measure.py: both sides imported the reference's measure module when absent - dev's form (importlib at the top), both callers named; tests/tag_amendments.json: decisions `beta-features` (ours) beside dev's `PATCH/LEDGER` and `rust twins` (no key twice); this file: both appended runs of sections |
+| af1d14572 | car-v0627-ciopt 44e4dc1cc | advproxy/ledger.py `run()`: ciopt's per-file seconds and flushed lines (the loop body dedented) with seat beta1's RUN_INTENDED test ids |
+| 6d029a017 | - | intended.json's GF2-release-clears-client-id cites DECISIONS.md "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)" (confirmed 2026-12-04 "복구됨으로 해줘"); behaviour unchanged; diffs_intended `problems()` against the plans folder: none |
+| 8bfc2f93d | origin/dev bf997bb92 (6d1578d03 amendment additions, bf997bb92 test.yml's dealt seconds) | none |
+
+### The bump (12d86a98f)
+
+plugin.json 0.6.27-beta; scripts/release.json `prerelease` ["0.6.27-beta"]; docs/CHANGELOG.md + .ko.md `## v0.6.27-beta` above the
+alpha's (both editions: GFR1, O2, O5, O4 and, under "For contributors", the Rust CI speed-up; advanced: #70 credited to @Kdevaulo,
+#72 to @godadom, O3/F21/F22/F18 measurements, O1, F20/F16/F17 cards; the issues stay open; #71 is data, not in the entry);
+docs/ROADMAP.md + .ko.md: the alpha released, the beta in development with a section of its own; `ko_sync.py --reviewed` both.
+auditleft's Dashboard sentence for no_power_action is not in this tree, so the O4 item says only that no action is offered.
+
+### The checks (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and every CAR_NO_REAL_* guard set; REGISTRY a scratch folder, TOAST a scratch file)
+
+```
+run.py --build --reference v0.6.26 --reference-python bundled, seat beta1's 17 families
+                                 194 tests OK in 7,310 s, exit 0; intended: tests 173 EQUAL, 21 INTENDED, 0 DIFFER; cases through
+                                 the rails 1,192,338 EQUAL, 445 INTENDED, 0 DIFFER, 0 STALE (beta1's EnginePanic/EnginePool
+                                 errors are gone on this tree)
+ledger.py --run (bundled 3.14.10), the goal / measure / registry files
+                                 GREEN 17 of 17; test_advanced_measure's M2b goal_active_after counted as F21 (RUN_INTENDED)
+GUI, the 28 modules that read AdvancedPage.cs (test_advanced_shots left out), gui_lock.sh one at a time
+                                 10 standard + 18 advanced: all OK (gui_lock ran each without the lock: screen ledger)
+doc_checks                       (c) clean; advanced registry lane 65 OK; the gate's 1,180 tests: 9 FAIL - after the fixes the
+                                 non-picture ones (test_release_size, test_release_titles, + the pinning set) 276 OK; left red on
+                                 purpose: test_screenshots 5 and test_install_motion 2 (pictures record 0.6.27-alpha; main session)
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, every one a guard of this run refusing what the test does (CAR_NO_REAL_LAUNCH / _PROCESSES /
+                   _SECRETS / _REGISTRY / _TOAST set): car-control launch_detached 2, car-platform credman 1, detached 1,
+                   inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1 - not rerun without the guards
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0; profile-path scan: none
+test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_longer_than_the_plan_says (proxy): 2682 s > 2400 s
+```
+
+### Left
+
+* test_rust_ci_deal's proxy ceiling: dev's bf997bb92 refreshed test.yml's table and raised the Python advanced lane's figure for
+  advanced/tests/test_advanced_matrix_stop_reset.py from 980.2 to 1308.7 s; the proxy has no Rust figure of its own yet, so its
+  estimate (twice that, plus SPAWN) is 2622 s and part 1 is past the 40-minute plan. It was green on ciopt's tip (980.2). Red on
+  dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
+* Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
+* The pictures (main session): every picture's version, the Advanced page's tried line.
+
+## Seat popfix: the installed alpha's popup said "needs your attention" with a grey light while its watcher ran (branch `car-v0627-popfix`, from the first beta's candidate `007093f11`, 2026-12-04)
+
+The owner installed the published v0.6.27-alpha (advanced) over v0.6.26 through the product's own flow. The notification-area
+popup showed the grey still dot, "확인이 필요합니다" (activity.attention), counts 0 / 0 / "—" and the usage line, while the watcher
+ran (supervisor -> supervised child -> courier, all up); the watcher's log had ten "tray popup message failed (KeyError)" lines
+in eleven seconds. Two causes, both real, both fixed; nothing of the real install was read or touched by this seat.
+
+### Cause 1: the watcher's mutex probe was made on the thread that owns the mutex (the grey light and the attention word)
+
+* `car-watcher/src/app.rs` `update_tray` (the watch loop) reads the popup's status through car-control (`surface::Shared::read`
+  -> `Control::get_status` -> `watcher` -> `SystemHost::watcher_running`, `car-control/src/host.rs`), on the thread that took the
+  watcher's named mutex in `watchloop::run` (`World::enter_mutex`). The probe was `Mutex::new(state_dir, 0.0).enter()`:
+  WaitForSingleObject with no wait. A Windows mutex is recursive on its owning thread, so the probe got WAIT_OBJECT_0 and said
+  "not running" (`Some(false)`); car-surface's `watcher_known_running` then gives `activity` "attention" and `light_for` "idle",
+  and `icon_attention` raised the icon while the popup was open.
+* The reference (v0.6.26) read on the popup's own worker thread (ui/popup/messages.py `_request_read`, thread "tray-popup-call"),
+  where the mutex is busy: True. The Dashboard and the MCP panel ask through their own `bridge serve` / MCP processes, so their
+  headers were right; only what the watcher computes in its loop (the popup's field, its `attention`) was wrong.
+* Fix `0826c9f5b`: car-platform `sync::held_elsewhere(name)` makes the same probe on a short thread of its own (a panic there,
+  no home to name the mutex from, is raised again in the caller, as the probe in place raised it); `SystemHost::watcher_running`
+  and `App::watcher_running` use it. `tests/test_rust_deep_threads.py` names it (`9fdfae6c9`): it waits on one named object and
+  holds no document.
+* Red on `007093f11`, green after, each fix's revert red again: car-control `tests/acting.rs`
+  `the_watcher_asking_on_its_own_thread_is_running`; car-watcher `tests/popup_own_thread.rs` (the popup's read and view made
+  on a thread holding a scratch home's watcher mutex over a scratch host whose one real answer is SystemHost's probe: status
+  `watcher_running` true, light not "idle", state not "attention", field `attention` false; and `App::watcher_running` on the
+  holding thread).
+
+### Cause 2: a popup made after the core's snapshot was never given the view (the KeyError lines)
+
+* The core sends the popup's view with every tick's `snapshot` event; `gui/TrayIcon.cs` `Update` handed it only to a popup that
+  already existed, and the icon makes its popup at the first click (`PopupForClick`). That popup's `Show` waited
+  FIRST_READ_WAIT_MS for a read; the TimerFirst WM_TIMER then presented a view it was never given: `View()` was empty and
+  `PopupLayout.Layout`'s `vm["title"]` raised KeyNotFoundException, logged by `PopupMessages.cs` WindowProc's catch as KeyError.
+  Every click again, until the watcher's next tick reached the popup - the ten lines at 15:51:14-25.
+* Reproduced on the built surfaces (HostProbe.cs `popup_first`: a TrayIcon with no window, its popup a real PopupWindow over a
+  message-only window, never shown), the exception kept whole: KeyNotFoundException at Dictionary.get_Item <-
+  PopupLayout.Layout <- PopupWindow.Rebuild <- PopupWindow.Present <- PopupWindow.Handle (WM_TIMER, TimerFirst).
+* Not the day scene (2026-12-04 is no special day, and DayView/SurfaceDays index nothing on an empty view first: the layout's
+  title is the first indexer reached), not the advanced edition's view keys (car-surface `view_model` puts every key the layout
+  indexes, toggle_busy included), not the accessibility hooks (`AccessibleItems` reads with Field).
+* Fix `b8e8066b3`: the icon keeps the last view (`lastPopupView`) and hands it to the popup it makes, so the first click opens at
+  once on the watcher's last read (the reference opened within FIRST_READ_WAIT_MS on its own read); a first read's wait that
+  ends with no view at all (`PopupWindow.HasView`) keeps waiting for the core's first snapshot, which presents it, instead of
+  drawing nothing. `tests/test_host_popup_first_open.py` (2 tests): red on `007093f11` with the stack above; each half's revert
+  red again (TrayIcon: the first click opens nothing; PopupMessages: the wait raises).
+
+### Checks (every CAR_NO_REAL_* guard set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+```
+GUI, the 38 modules that read the host's sources (host.sources, HostProbe, TrayIcon/PopupWindow), gui_lock.sh one at a time
+                                 all OK (test_rust_updown 5 skips: its built binaries); nothing put on the screen
+standard lane                    test_rust_deep_threads test_no_console_windows test_single_rules test_rust_windows_languages
+                                 test_structural_invariants test_rust_power_guard: 80 OK
+cargo fmt --check, clippy --all-targets -D warnings (car-platform, car-control, car-watcher): rc=0
+cargo test --locked --no-fail-fast -p car-platform -p car-control -p car-watcher: 11 FAIL, the same guard refusals seat beta1m
+                                 lists (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1,
+                                 toast_guard 1, car-watcher api 1); every other test OK, the three new ones included
+after the reboot (2026-12-05), at c063c2bb2:
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: standard with/without the advanced tree the same bytes, advanced built twice
+                                 the same bytes, profile-path scan none
+run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop -k diffs_watcher_launcher
+                                 7 tests OK, exit 0; intended: 7 EQUAL, 0 INTENDED, 0 DIFFER (no INTENDED entry added)
+```
+
+Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
+first click opening it at once); the pictures are unchanged (no drawing changed).
+
+
+## Seat relrust: the release run tests the Rust core it ships (from the first beta)
+
+Owner, 2026-12-04 (DECISIONS.md "첫베타"): from v0.6.27's first beta the release run's tests are the Rust ones and gate `build`.
+Until the alpha, release.yml's `test` job ran `scripts/test_parts.py --lane release` in six parts on the Python core, which ships in
+no archive any more; the Rust code was tested only by rust.yml on dev.
+
+### What changed
+
+* `.github/workflows/rust.yml` gains `on: workflow_call` (inputs `release` boolean, `ref` string; output `tested`). Every checkout
+  takes `ref: ${{ inputs.ref }}` (empty outside a call: the push's own commit). The workflow-level concurrency is
+  `rust-${{ inputs.release && 'release-' || '' }}${{ github.ref }}` with `cancel-in-progress: ${{ !inputs.release }}`: a dev push
+  still stands in for an older push, a release's call is group rust-release-<ref> and cancels nothing, and it never shares a group
+  with a dev push (a release dispatched from dev included) nor with release.yml's release-<ref>. New job `release-gate`
+  (ubuntu, `if: <guard> && inputs.release`, needs all six jobs, no status function, so it runs only when all passed) says
+  `tested=true`. Every other job and its guard is unchanged.
+* `.github/workflows/release.yml`: new job `rust` (`uses: ./.github/workflows/rust.yml`, `with: release: true, ref: ${{
+  github.event.inputs.ref || github.ref }}` - the build's own checkout; `permissions: contents: read`; no secrets;
+  `if: github.event.repository.private != true`). `test` now runs `tests/rustdiff/rust_lanes.py --release-rest` in 2 parts: the
+  release lane's files no Rust job runs, on Python, as the lane ran them. `build` `needs: [rust, test]` and builds only on
+  rust success AND `needs.rust.outputs.tested == 'true'` AND test success, or (private copy) both skipped. release.yml's own
+  concurrency (release-<ref>, cancel-in-progress false) and publish are unchanged.
+* `tests/rustdiff/rust_lanes.py`: `--release-rest [--part K/N]`, `--inventory [--markdown]`, `--plan` adds the release's wall;
+  `FILES_STEP`, `REFERENCE_ONLY`, `release_files`, `rust_jobs`, `release_rest`, `inventory`.
+* rust/RELEASE-TESTS.md (inventory), advanced/ko_branch.json (it stays English), CHANGELOG (both) "For contributors:" line,
+  CONTRIBUTING (both) on what the release lane is now.
+
+### The GitHub facts the shape rests on (docs.github.com, read 2026-12-04)
+
+* reusing-workflow-configurations, "github context": "the github context is always associated with the caller workflow" - github.ref
+  is the tag, github.event the push, github.repository the same; so the repository guard of rust.yml's jobs reads the same value.
+* same page, "Supported keywords for jobs that call a reusable workflow": a calling job may use name, uses, with, secrets, strategy,
+  needs, if, concurrency, permissions (no timeout-minutes, no runs-on); "The GITHUB_TOKEN permissions passed from the caller workflow
+  can be only downgraded (not elevated) by the called workflow"; a called workflow uses its caller's name in github.workflow, and a
+  shared concurrency group with cancel-in-progress cancels the caller (so the group names no github.workflow).
+* reuse-workflows, "Calling a reusable workflow": a `./` reference takes the file from the caller's commit; ten levels at most.
+* workflow-syntax, "concurrency": a workflow-level group may use github, inputs and vars; cancel-in-progress may be an expression.
+  "jobs.<job_id>.needs": a failed or skipped need skips the job unless its condition has a status function (the gate's word).
+* Not documented, so made safe either way: whether a called file's own workflow-level concurrency is applied (the group differs
+  from every other run's and cancels nothing in a release), and whether workflow_run fires for a called workflow (rust-durations.yml
+  listens for "rust" on dev pushes or dispatches only; a release run is named "release").
+
+### Inventory (rust/RELEASE-TESTS.md)
+
+Python release lane 923 files (645 tests/, 278 advanced/tests) -> rust-core standard 645, rust-core advanced 645, rust-proxy 218 + 1
+(its real-launcher step), cargo test (the crates' own, no file of the lane); release.yml `test` on Python 59 (46 window modules +
+5 build/repository/picture files = 51 core-independent; 8 reference-only, kept until the main session decides); left out 0.
+
+### Expected wall and runners (`rust_lanes.py --plan`)
+
+rust.yml: rust-build 15 min + longest part 44.7 min (the proxy part holding test_advanced_matrix_stop_reset.py alone, 2622 s
+estimated) = about 60 min; `test` 2 parts about 12 min each beside it; build + publish about 20: about 80 min (was 83-90).
+Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
+
+### Tests and mutation checks
+
+* New: tests/test_rust_lanes.py ReleaseCallTests (10 tests: the call's inputs and output, every rust.yml job on the tagged
+  commit with the tags, no lane left out of the call, the build waits for rust + its `tested` word + test, a private copy runs
+  neither, no release can be cancelled, the rest is exactly the lane minus what Rust runs, the rest runs as the lane ran it, a
+  failed or empty part fails, the inventory counts every file once). tests/test_release_rust_payload.py gains the build-condition
+  table; test_private_release, test_workflow_privilege (rust.yml in, read-only, no `secrets: inherit`) follow the new jobs.
+* Shape tests that pinned the old release job, each kept as strict on the new shape: test_split_runs (2 parts of the rest;
+  build `needs: [rust, test]`; main-tree stays the release lane in 6 and the rest is a subset of it), test_durations_refresh,
+  test_plugin, test_edition (the lane's suite environments, read in rust_lanes' source). These five are tag files: on
+  tests/tag_amendments.json under the new decision key `first-beta-release` (class S, commit 2cf52fda9, digests). test_split_runs
+  was one of the files restored to the tag at Integration 15; test_tag_amendments now lets a restored file be amended only under a
+  later owner decision it names (AMENDED_AFTER_RESTORING), every other restored file still off the list.
+* 17 mutations of release.yml / rust.yml, every one CAUGHT, each restored: M1 build loses `rust` from needs; M1b build's condition
+  drops `needs.rust.result == 'success'`; M2 the `uses:` of rust.yml removed; M3 `release: true` dropped; M3b the `ref:` input
+  dropped; M3c a checkout of rust.yml loses `ref: ${{ inputs.ref }}`; M3d a Rust job leaves the gate's needs; M4 rust.yml loses
+  `workflow_call`; M4b the `tested` output removed; M5 the private-copy condition on `rust` removed; M5b on `test`; M6
+  release.yml `cancel-in-progress: true`; M6b rust.yml's `cancel-in-progress: true`; M6c rust.yml's group without the release
+  prefix; M7 the build's condition drops `tested == 'true'`; M7b `secrets: inherit` added; M7c rust's `contents: write`. Two more
+  on the amendment list (test_split_runs under another decision; a second restored file amended): both CAUGHT.
+* Runs (all through wait_quiet.sh, the guard environment set): the shape modules (test_split_runs, test_rust_lanes,
+  test_rust_ci_deal, test_tooling_round2, test_rust_release, test_release_rust_payload, test_private_release,
+  test_workflow_privilege, test_plugin, test_edition, test_durations_refresh, test_build_tooling_audit, test_tag_amendments and
+  the other readers of release.yml/rust.yml) green but the known proxy ceiling (test_rust_ci_deal, not touched); YamlShapeTests
+  under py -3.12 (PyYAML) OK; both workflows parse (PyYAML). actionlint is not installed, so not run. No GitHub run.
+
+### Found, not fixed (out of this seat)
+
+* advanced/tests/test_advanced_rust_placement.py `test_every_module_is_on_one_item` fails on this branch: `evidence_o3` (car-adv
+  evidence.rs) is on no item. It is in the release's rest (a core-independent repository file), so as things stand it would stop
+  the first beta's release at `test`. Fix it on dev before the tag.
+
+### What the main session must check on the first beta's release run
+
+1. Before the tag: rust.yml green on dev at the candidate, with the proxy ceiling settled (a Rust figure for
+   test_advanced_matrix_stop_reset.py from rust-durations.yml, or the deal re-planned) and the picture tests' commit in; both
+   would otherwise stop the release's `rust` call exactly as they stop dev. And the evidence_o3 placement above.
+2. Optional dry run: `release.yml` workflow_dispatch with `ref: main` builds and uploads no release (publish needs a tag);
+   it is the first time the Rust lanes run on main's tree (no Korean documents).
+3. On the tag's run: the graph shows `rust / rust`, `rust / rebuild`, `rust / package`, `rust / rust-build`,
+   `rust / rust-core (…)` x14, `rust / rust-proxy (…)` x4, `rust / release-gate`, `test (1)`, `test (2)`, then `build`, then
+   `publish` - 28 jobs. `rust / release-gate` must log `tested=true`; `build` must not start before it.
+4. Watch the cold caches: the tag's ref has no cargo cache of its own (cargo-deny install, clippy and test cold); the `rust` job's
+   60-minute timeout and rust-build's are the ones to watch. The package job now packs under the manifest's version
+   (46c582486): its archives must be named 0.6.27-beta, as release.yml's own build names them.
+5. A public fork's release cannot build: rust.yml's jobs are guarded to this repository, so the gate is skipped and `tested` is
+   empty. That is by design (a private copy builds at once, as before).
+
+### Also on this seat (coordinator's items, 2026-12-04)
+
+* 46c582486: rust.yml's package job passed `--version 0.6.27-alpha` to rust_release.py (both editions), rust_edition_audit.py
+  and rust_legacy_bootstraps.py while the manifest is 0.6.27-beta; each script defaults to .codex-plugin/plugin.json's version
+  (make_release.version()), so the flag is gone. test_rust_lanes `test_rust_yml_packs_under_the_manifests_version_and_names_no_release`
+  fails on a --version on those lines, a script losing its manifest default, or any literal release version (`--version X.Y.Z`,
+  `X.Y.Z-alpha|beta`) in a workflow's code; mutations (a `--version 0.6.27-beta` back on the audit; an env value 0.6.28-alpha)
+  both CAUGHT.
+* 620d5525a: rust.yml run 47272753681 on 9cb1eeb7d failed test_tag_amendments for tests/test_workflow_privilege.py: ciopt's
+  86f21535f (rust-durations.yml in KNOWN) had no entry. The entry now names 1f54de0b6, 86f21535f and 2cf52fda9, its digest
+  computed with the test's own digest() (CRLF read as LF; a plain sha256sum of the CRLF checkout differs).
+  test_tag_amendments + test_rust_lanes: 53 OK in the standard lane and 53 OK in the advanced lane.
+* privacy_scan.py over every file this seat wrote or edited: clean. The inventory regenerated at the end matches
+  rust/RELEASE-TESTS.md row for row (61 rows, 0 differ).
+* doc_checks (2026-12-05, after a reboot killed the first run): 1187 tests, 8 FAIL, none from this seat's change. Six are the
+  pictures (test_screenshots x5, test_install_motion x2 subtests: the manifest still records 0.6.27-alpha; the main session's
+  picture commit). One is test_rustdiff_soak's five-minute self-check (3 of 7 events answered), reproduced alone: it drives the
+  Rust watcher built in rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
+  9cb1eeb7d holds no Rust, src/ or soak file), so it is not this change's; to check on CI. test_korean, the docs and every
+  other derived module: OK; the names check: OK.
+
+## Seat crtfix: the shipped programs link the C runtime statically (branch `car-v0627-crtfix`, from `a8d06fd60`, 2026-12-05)
+
+The main session found that the release builds import VCRUNTIME140.dll, which only the Visual C++ 2015-2022 redistributable
+brings: the published v0.6.27-alpha may not start on a clean Windows (Windows Sandbox) - the core, the setup program, the MCP
+launcher, the link handler, car-legacy and the host's car_core.dll. v0.6.26's bundled Python carried its own vcruntime140.dll,
+so this was a regression against the reference. Not pushed, no pictures.
+
+### Proof (release builds as rust.yml makes them, `. tools/rustflags.sh release && cargo build --release --locked`)
+
+Every .exe/.dll in both workspaces' target/release, read by `rust_release.imports` (the import and delay-load tables; no
+tool beyond Python). DLLs outside Windows' own set (`rust_release.SYSTEM_DLLS` + the api-ms-win-core-/api-ms-win-crt- API sets):
+
+| program | before (a8d06fd60) | after (+crt-static) |
+|---|---|---|
+| rust: codex-auto-resume.exe, -setup, -link, -mcp, car_core.dll, python.exe, pythonw.exe (and the test programs car-core-stub/-world/-proof, car-fake-codex, car-harness) | vcruntime140.dll (+ 6-8 api-ms-win-crt-* each) | none (no api-ms-win-crt-* either: the UCRT is linked too) |
+| advanced: codex-auto-resume-setup.exe, -measure, -hook | vcruntime140.dll | none |
+| advanced: codex-auto-resume.exe | vcruntime140.dll, ws2_32.dll, winhttp.dll | ws2_32.dll, winhttp.dll (the courier's; allowed for the advanced edition's own programs) |
+| advanced: car_core.dll | vcruntime140.dll, ws2_32.dll | ws2_32.dll (allowed, as above) |
+
+No standard program imports a networking DLL, before or after. No vcruntime140_1.dll or msvcp140.dll anywhere (Rust's
+unwinding uses __CxxFrameHandler3, in vcruntime140.dll). car_core.dll's buffers are allocated and freed by Rust alone
+(`car_free`), so a CRT of its own inside the DLL shares nothing with the C# host.
+
+### The fix
+
+`-C target-feature=+crt-static` in `.cargo/config.toml` (`[target.x86_64-pc-windows-msvc] rustflags`) and in
+`tools/rustflags.sh` (RUSTFLAGS replaces the config's list), the shared files, identical in rust/ and advanced/rust/. Every
+build sources them: rust.yml's checks, package and rust-build jobs, release.yml, test.yml's MCP launcher, make_gui.ps1,
+rust_release.py --build, the edition audit's (e) rebuild, check_rebuild.sh and the rustdiff tools; a bare cargo build takes
+the config. `rust/tools/check_groundwork.py` requires the flag in both. The libsqlite3-sys C code is compiled /MT by cc
+(it reads the target feature); the build links clean.
+
+### The guard
+
+`build/rust_release.py` `refuse_foreign_imports` (in `stage_edition`): every cargo-built program of an archive (RUST_BUILT)
+imports Windows' own DLLs alone - VCRUNTIME*/MSVCP*/MSVCR*/ucrtbased/vccorlib/concrt and any unlisted DLL stop the build,
+delay-loaded ones too - and a networking DLL (`NETWORK_DLLS`: ws2_32, wsock32, mswsock, winhttp, wininet, websocket, dnsapi,
+iphlpapi, httpapi, urlmon, webio) stops every program but the advanced edition's own (its core, setup, car_core.dll, MW's
+helper); car-legacy, the link program and the MCP launcher are the standard workspace's in both archives and may not.
+`tests/test_rust_release.py` `ImportTests`: the reader on a built fixture (`pe_importing`), the refusals on every stand-in, and
+`test_the_built_programs_import_windows_own_dlls_alone`, which reads the real programs where the workspaces are built (rust.yml's
+package job runs test_rust_release after its build). Mutations: the before build (no +crt-static) -> 15 subtests FAIL with
+vcruntime140.dll (7 standard-archive programs, 8 advanced); the advanced core read as a standard program -> ws2_32.dll and
+winhttp.dll found; fixtures with winhttp/ws2_32/wininet/websocket/dnsapi in each standard program -> refused.
+A C# program (the window, the host) is not read: it imports mscoree.dll alone. The hook launcher is not packed yet
+(check_launchers' note) and so not read; it is clean after the fix.
+
+### Sizes (deflated as the archive packs them)
+
+About +49 KiB per small program, +63 KiB car_core.dll, +82 KiB the core (raw: +97 KiB, +124 KiB, +146 KiB). The standard
+binaries with car-legacy and the link program 9.281 -> 9.609 MiB: tests/data/rust_release_budget.json `standard_binaries_mib`
+9.3 -> 9.7 by the file's rule (the next 0.1 above the measure); the advanced extra 6.258 -> 6.311, inside 6.4 (kept).
+
+## Seat compatfix: the Codex compatibility data is refreshed on a Rust installation again (branch `car-v0627-compatfix`, from `car-v0627-beta1` `a8d06fd60`, then beta1 `4f9e7a4f9` merged, 2026-12-05)
+
+v0.6.26 refreshes the compatibility data at two moments (scripts/bootstrap.ps1, "Refreshing the Codex compatibility data"):
+an update check that reached github.com, and the Diagnostics page's refresh button. On the first beta's candidate a Rust
+installation took neither - a regression against the reference (port rule), and the standard core has no network code of its
+own, so the bootstrap's fetch is the standard edition's only way to new data.
+
+### The routes, before and after (a Rust installation, build/rust_release.py's layout)
+
+| route | before (a8d06fd60) | after |
+|---|---|---|
+| update check: the window's Check for updates and the advanced edition's weekly idle check (car-adv `engine/updatecheck.rs`) run `bootstrap.ps1 -CheckOnly`; `Update-CompatibilityData` (bootstrap.ps1, the `compatibility:` line) | `unavailable`, never asked: it required `app\src\codex_auto_resume\controlcli.py`, which no Rust archive carries (and `runtime\python.exe` is car-legacy's stand-in, which refuses the compat-import line) | an installation with the core (`app\bin\codex-auto-resume.exe`, the mark Stop-WatcherBeforeOlder knows a Rust installation by) runs `<core> bridge --home <home> compat-import --file <file> --origin main` - controlcli's own command line, the same answer; one without it takes its Python's controlcli as before. Host named first, time budget, never throwing: unchanged |
+| Diagnostics refresh: gui/DashboardCompat.cs `compat-refresh` -> car-control `compat.rs` `compat_refresh` -> `Host::compat_refresh` | the trait's default on `SystemHost`: NotImplementedError, the window's "failed"; the bootstrap was never started | `SystemHost::compat_refresh` is car-codex's `run_refresh` over the project root's `scripts\bootstrap.ps1 -Compatibility` (System32 PowerShell, no window, CODEX_AUTO_RESUME_PLUGIN_HOME the home), as `compatio.run_refresh`. Where car-platform's network guard (CAR_NO_REAL_NETWORK) is set nothing is started: recorded `network\tpowershell.exe -Compatibility`, answered `unavailable` (a Rust-lane stub's project root holds the real bootstrap, and a test's `run_refresh` patch is Python's) |
+| the advanced edition's own data, `Update-AdvancedCompatibilityData` | worked where reached (Get-Edition reads the archive's stub `__init__.py`; the file moved to `config\compat-advanced.download.json` for car-adv `compatdata.rs`) - not reached from the Diagnostics button | reached by both routes |
+| MCP panel | a read-only view, no refresh (v0.6.26 the same) | unchanged |
+| the bridge's `compat-import` (host.rs `compat_import`) | worked (seat coreport) | unchanged |
+
+car-legacy accepting the old `-c ... compat-import` line instead was compared and not taken: every published bootstrap (v0.6.26's
+included) asks for `controlcli.py` before it starts `python.exe`, and no Rust archive carries one (D9's stubs are only what
+Test-Archive requires), so it would make no route work; it would also keep the refresh hanging on a stand-in. The bootstrap is
+what a Rust installation runs (its own `app\scripts\bootstrap.ps1`), and older updaters still read only the functions they
+already had.
+
+The old host table (seat S5.1b's section "The acting bridge commands", the row `compat_live_view`, `compat_import`,
+`compat_refresh` | **refuse**, which the coordinator's brief called S5.1a's) is history: coreport
+wired the first two, and this seat the third. `checkup`, `checkup_for_bundle` and `rescan_judge` are car-watcher's (checkhost).
+
+### Tests
+
+* tests/test_rust_compat_refresh.py (new, 9): both routes on the BUILT cores of both editions, in scratch homes staged by
+  `rust_release.stage_edition` (window and host stood in by car-legacy's programs), the download stood in (Get-Remote replaced,
+  addresses on 127.0.0.1:1), every CAR_NO_REAL_* guard set. Red on a8d06fd60's binaries and bootstrap: 6 FAIL (update check
+  standard and advanced, refusal, Diagnostics refreshed and refused, the guard); green after. A Python installation (no core)
+  still refreshes and refuses through controlcli (green before and after, as it must be).
+* car-control tests/compat_refresh.rs (new): `SystemHost::compat_refresh` runs the project root's bootstrap with the home, reads
+  `refreshed 9`; under the guard starts nothing and records the line. tests/acting.rs `the_stand_ins_refuse`: compat_refresh is
+  no longer a stand-in - a rootless host answers `incomplete` (or `unavailable` under the guard).
+* Mutations, each failing: bootstrap `$rust = $false` (5 FAIL), `$rust = $true` (both Python-route tests), `--origin file` (the
+  cache's origin), the core looked for elsewhere (5 FAIL); host.rs without the guard (compat_refresh.rs), another project root
+  (compat_refresh.rs).
+
+### Size
+
+run_refresh is linked into codex-auto-resume.exe and car_core.dll now: +0.021 MiB to the standard binaries (a8d06fd60 9.286 ->
+9.307 in a plain release build). On the merged tree (crtfix's static C runtime, budget 9.7): see the check below.
+
+### The checks (on the merged tree ffa635ad3: car-v0627-beta1 4f9e7a4f9 taken in; every cargo test with every CAR_NO_REAL_* guard set, REGISTRY a scratch folder, Codex where nothing is)
+
+```
+release builds (tools/rustflags.sh release), both workspaces          rc=0
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, exactly the known guard refusals (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
+                   registry_override 1, toast_guard 1, car-watcher api 1); car-control acting and compat_refresh pass
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0
+check_groundwork.py                       OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (scratch on D:)     rc=0; same bytes built twice; profile-path scan: none
+rust_release.py both editions (window and host stood in by car-legacy's pythonw), --check-budget
+                                          standard binaries with car-legacy 9.633 MiB (budget 9.7); advanced over standard
+                                          6.314 (6.4); standard app 1.509 (1.6); advanced app 1.193 more (1.3): inside
+rust_legacy_bootstraps.py --ref v0.6.26   rc=0: both editions taken by all 66, every runtime\python.exe line reaches the core
+standard lane: test_rust_release test_release_rust_payload test_rust_compat_refresh test_tag_amendments   102 OK
+advanced lane: test_rust_compat_refresh, test_compat_bootstrap(_advanced), test_compat_surfaces, test_compat_io,
+               test_update_check, test_edition_bootstrap, test_wire_goldens, test_control                 286 OK
+advanced compat discover (advanced/tests test_*compat*)                                                    18 OK
+```
+
+Before the merge (a8d06fd60 + this seat): the standard lane's bridge, bootstrap, compat, update, rust_install and legacy modules
+(51, 1411 tests) had 2 FAIL - test_tag_amendments on tests/test_workflow_privilege.py's digest (the base's, mended by relrust in
+beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 9.7 holds it above).
+
+### Left
+
+* The docs that name only `controlcli compat-import` (SECURITY, PRIVACY.ko, STANDARDS.ko G5): the main session's, on the beta
+  branch, where another seat rewrote them.

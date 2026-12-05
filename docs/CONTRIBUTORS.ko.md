@@ -89,6 +89,8 @@
   원인을 코드에서 읽어 내고 패치와 함께 알려 주셨습니다([#67](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/67)).
 - [@harshespop](https://github.com/harshespop) 님은 그 수정 전 버전에서 사용량 한도 재설정 때 같은 기다림이 생긴다는 것을, 프로세스 트리와 워처의 시간순 기록, 코드에서 읽어 낸 규칙과
   함께 알려 주셨습니다([#68](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/68)).
+- [@godadom](https://github.com/godadom) 님은 워처가 대화를 복구한 뒤에는 5시간 창 일찍 시작이 멈춘다는 것을, 데이터베이스가 자기 잠금을 기다리는
+  원인까지 짚어 알려 주셨습니다([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
 
 ## AI 기여자에 대한 참고
 

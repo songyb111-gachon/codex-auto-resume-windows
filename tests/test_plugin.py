@@ -830,9 +830,11 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
     def test_it_runs_the_tests_before_publishing(self):
-        # In parts, as jobs the build waits for; the publish job waits for the build.
-        self.assertIn("python scripts/test_parts.py --lane release", self.text)
-        self.assertIn("\n    needs: test\n", self.text[self.text.index("\n  build:"):])
+        # In parts, as jobs the build waits for; the publish job waits for the build. From the v0.6.27 first beta the
+        # tests are rust.yml's jobs, called (`rust`), and the release lane's files no Rust job runs (`test`, in parts).
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.text)
+        self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest", self.text)
+        self.assertIn("\n    needs: [rust, test]\n", self.text[self.text.index("\n  build:"):])
         self.assertIn("\n    needs: build\n", self.text[self.text.index("\n  publish:"):])
 
     def test_it_refuses_a_tag_that_disagrees_with_the_manifest(self):

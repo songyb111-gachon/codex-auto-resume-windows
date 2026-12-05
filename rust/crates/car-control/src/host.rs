@@ -503,15 +503,8 @@ impl Host for SystemHost {
     }
 
     fn watcher_running(&self, state_dir: &Path) -> Option<bool> {
-        let mut mutex = car_platform::sync::Mutex::new(&state_dir.to_string_lossy(), 0.0).ok()?;
-        match mutex.enter() {
-            Ok(()) => {
-                mutex.exit();
-                Some(false)
-            }
-            Err(error) if error.0 == "mutex_busy" => Some(true),
-            Err(_) => None,
-        }
+        // Asked off this thread: the watcher reads its own status on the thread that holds its mutex (seat popfix).
+        car_platform::sync::held_elsewhere(&state_dir.to_string_lossy())
     }
 
     fn startup_value(&self) -> Option<String> {
@@ -625,6 +618,32 @@ impl Host for SystemHost {
             &registry.product(),
             self.now(),
         ))
+    }
+
+    fn compat_refresh(&self, home: &Path) -> Result<Value, Raised> {
+        // `compatio.run_refresh(control.paths.home)` (the bridge's `compat-refresh`, the Diagnostics page's button; seat
+        // compatfix): this installation's own `scripts\bootstrap.ps1 -Compatibility` under the project root, by Windows
+        // PowerShell from System32 with no window, CODEX_AUTO_RESUME_PLUGIN_HOME naming the home, and its one
+        // `compatibility:` line read back (car-codex `compat::evaluator::run_refresh`). The bootstrap is what reaches the
+        // network, so where car-platform's network guard is set (a Rust-lane test: a test's stand-in for `run_refresh` is a
+        // Python patch the core cannot see) it is not started - recorded, and answered as a refresh that asked nothing.
+        if car_platform::realworld::network_refused("powershell.exe -Compatibility") {
+            let mut map = Map::new();
+            map.insert(Str::from("answer"), Value::from("unavailable"));
+            map.insert(Str::from("sequence"), Value::Null);
+            map.insert(Str::from("reason"), Value::Null);
+            return Ok(Value::Object(map));
+        }
+        let env: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os().collect();
+        car_codex::compatio::run_refresh(
+            &home.to_string_lossy(),
+            None,
+            &self.project_root,
+            &env,
+            None,
+            &car_codex::compatio::SystemRunner,
+        )
+        .map_err(|error| Raised::new(error.class(), error.message()))
     }
 
     fn state_access(&self, path: &Path) -> String {

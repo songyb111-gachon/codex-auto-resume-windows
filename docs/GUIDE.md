@@ -78,8 +78,8 @@ opens. When it updates an installation whose Dashboard is open, it asks that Das
 on the new version where it was, as it starts the watcher again. A Dashboard of a version before v0.6.16 cannot be
 asked: it is closed as you would close it, and opens again on the new version on the page it was opened on, or the
 Overview. A Dashboard with unsaved Settings changes keeps them and stays open, on the previous version until you open
-it again, and the installer says so only of such a window. With `-Silent` it does the same. It downloads nothing, needs no administrator rights and brings no Python of its
-own: the installation runs on the Python inside the archive. It loads DLLs from Windows' System32
+it again, and the installer says so only of such a window. With `-Silent` it does the same. It downloads nothing, needs no administrator rights and needs nothing installed
+first: every program the installation runs is inside the archive. It loads DLLs from Windows' System32
 folder only, so a DLL lying beside it in Downloads is never loaded, and it stops if a `.config` file
 is beside it. Started from a command line, it passes switches such as `-SkipStartup` on to
 `Install.cmd`, and refuses anything but switches and plain words.
@@ -169,10 +169,10 @@ by floating tags and executables that cannot be rebuilt byte for byte. Step 2 of
 release archive](#from-the-release-archive) lists what replaces that; those changes are new in
 v0.6.0.
 
-The plugin as added from GitHub carries the skills, that setup script and the engine's Python
-source, but no interpreter to run that source, and its manifest declares no MCP server (the
+The plugin as added from GitHub carries the skills, that setup script and this repository's
+source, but none of the programs built from it, and its manifest declares no MCP server (the
 `.mcp.json` the release adds points at an executable that only the release contains); the running
-watcher, the settings window, the panel's own server and the Windows runtime all come from
+watcher, the core it loads, the settings window and the panel's own server all come from
 that release. That is why there is a download, and why it is worth reading
 [`docs/PLUGIN.md`](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/PLUGIN.md)
 if you would rather know exactly what the script will and will not do before running it.
@@ -218,7 +218,7 @@ If you would rather download the release yourself instead of having the plugin's
    executables are included in the published v0.6.0 release.
 3. Extract it anywhere and double-click **`Install.cmd`**.
 
-The archive carries its own Python runtime, so there is nothing to install first, and the
+The archive carries every program the installation runs, so there is nothing to install first, and the
 recommended settings are already on when it finishes. `Install.cmd` downloads nothing itself:
 it registers the Codex plugin from the files in the archive, so this route gets the panel too.
 It does ask Codex to refresh marketplaces, though. The installer in v0.5.7 and earlier asks
@@ -227,14 +227,18 @@ installer names only this product's marketplace, which does nothing for the loca
 registration it has just made; Codex fetches only if an earlier GitHub registration of that
 marketplace survived the repoint.
 
-Nothing this project builds is Authenticode-signed: not the two executables, not the setup
-program, not `Install.cmd` or `Uninstall.cmd`, and not its PowerShell or Python scripts. The bundled Python interpreter
-keeps the Python Software Foundation's signature (`pythonw.exe`, `python.exe` and the Python
-DLLs; its two Visual C++ runtime DLLs are signed by Microsoft), and the watcher runs under that
-`pythonw.exe`. On the setup program's route SmartScreen asks about the setup program alone: what
+Nothing this project builds is Authenticode-signed: not its programs, not the setup
+program, not `Install.cmd` or `Uninstall.cmd`, and not its PowerShell scripts. From v0.6.27 there is no
+Python in the installation: the watcher is the project's own `CodexAutoResume.exe`, unsigned like the rest,
+where earlier versions ran it under the bundled Python's `pythonw.exe`, which carried the Python Software
+Foundation's signature. The two files still named `runtime\python.exe` and `runtime\pythonw.exe` are small
+programs of this project's, unsigned too, that only an earlier version's updater or registration starts:
+each passes a command line an earlier version used on to the program that does that work now, and refuses
+any other. On the setup program's route SmartScreen asks about the setup program alone: what
 it unpacks carries no downloaded-file mark, so the `Install.cmd` inside is not asked about again.
-On every route, Smart App Control, where it is turned on, may block the two
-unsigned executables: the settings window `CodexAutoResumeSettings.exe` and
+On every route, Smart App Control, where it is turned on, may block its
+unsigned programs: the watcher `CodexAutoResume.exe`, the core `codex-auto-resume.exe` the settings window
+and the commands run, the settings window `CodexAutoResumeSettings.exe` and
 `codex-auto-resume-mcp.exe`, which Codex starts for the plugin's tools and panel. On this manual
 route it may also block `Install.cmd` and `Uninstall.cmd`, and SmartScreen may warn of an
 unknown publisher, because Explorer keeps the downloaded-file mark. Such a warning or block means the file is unsigned and has no
@@ -832,9 +836,9 @@ ownership information. It never acquires a lock on the app's file.
   leaves out the records that edition's features may have carried, since only that edition can
   tell them apart.
 
-**Python is not required by either install route** — the installation brings its own runtime
-(Python 3.14.10), and the plugin's setup script is PowerShell. Python 3.13 or newer is needed only if
-you run the engine from a source checkout; see [Testing](#testing) for the versions CI runs.
+**Python is not required by either install route** — the installation is its own programs, the core
+in Rust and the watcher's host and the windows in C#, with no Python in it, and the plugin's setup script
+is PowerShell. [Running it from source](#running-it-from-source) says what a build needs.
 
 ## What is recovered, and what is not
 
@@ -968,19 +972,38 @@ Measurements MP1 to MP3, that the Codex app shows the panel there as it should, 
 
 ## Running it from source
 
-For development, or if you would rather run it yourself. This is not a third way to install the
-product — it is the engine on its own, with no settings window, no panel and no bundled runtime,
-and it needs **Python 3.13 or newer** on your PATH (CI runs it on 3.13, 3.14 and 3.15).
+For development, or if you would rather build it yourself. From v0.6.27 the product is built from
+Rust - the core in `rust/`, and the advanced edition's in `advanced/rust/` - and C#, the watcher's host,
+the settings window and the setup window in `gui/`. Its programs are not run from the checkout: the core
+finds its data where an installation puts it, `app\bin\` beside `app\src\codex_auto_resume\`, so what
+you build, you install. A build needs Rust 1.100.0, which `rustup` installs from `rust/rust-toolchain.toml`,
+with the Visual Studio C++ build tools for its `x86_64-pc-windows-msvc` target; the C# compiler that comes
+with Windows' .NET Framework; and Python for the build scripts (CI uses 3.14.10). From Git Bash, as CI
+builds the standard edition:
 
 ```bash
 git clone https://github.com/songyb111-gachon/codex-auto-resume-windows.git
-```
-
-```bash
 cd codex-auto-resume-windows
+(cd rust && . tools/rustflags.sh release && cargo build --release --locked)
+powershell -ExecutionPolicy Bypass -File build/make_gui.ps1
+python build/rust_release.py --edition standard --version X.Y.Z --setup
 ```
 
-There is nothing to build. Verify your environment first:
+That writes the archive and its setup program under `build/dist/rust/`; install it as a downloaded one, with
+its `Install.cmd` or the setup program. To check a published release against its tagged source, see
+[docs/VERIFY.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/VERIFY.md).
+
+`src/` still holds the Python engine of v0.6.26, the last Python release: the reference the Rust core was
+ported from and is compared with, and what the test suite runs on beside the Rust core (see
+[Testing](#testing)). It still runs on its own, with **Python 3.13 or newer** on your PATH and no settings
+window, no panel and no bundled runtime, and the rest of this section and [Quick start](#quick-start) are its
+command line. It is not this release's core, though: what changed since v0.6.26 changed in the Rust core
+alone. An installation's own command line is `app\bin\codex-auto-resume.exe` in the installation folder; it
+takes the same commands, except that `status`, `pending`, `enable`, `disable`, `cancel`, `stop`, `doctor`,
+`logs`, `uninstall` and `downgrade-state` are the skill's commands there, as the installed
+`plugin_setup.py` answered them before ([the skill's list](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/skills/codex-auto-resume/SKILL.md#running-commands)).
+
+The Python engine needs nothing built. Verify your environment first:
 
 ```bash
 python src/auto_resume.py doctor
@@ -1109,8 +1132,7 @@ starting, resumed, could not resume, stopped trying, cancelled, a conversation t
 waiting after a long sleep, the watcher's memory, and the power action after usage-limit recoveries;
 the advanced edition adds its usage meter's warning, each of its three notices about a stop near a
 limit, its weekly update check's offer of a newer version, the crash restart's notice that it left the watcher
-stopped, the account switch's two notices and the Python choice's notice that it went back to the bundled
-Python, and each other notice it raises, as EDITIONS.md says - and a kind ticked there stays on screen until
+stopped, the account switch's two notices, and each other notice it raises, as EDITIONS.md says - and a kind ticked there stays on screen until
 you click it or a newer notification needs its place (at most three cards stack, and the oldest is pushed
 out): the card stays beside the notification area, and Windows' own notification stays as a
 reminder until you close it, with a button to close it where it has none. None is ticked at first.
@@ -1721,16 +1743,20 @@ recovery the watcher has already decided to make.
 
 ## Windows startup
 
-Optional, per-user, and never required:
+Optional, per-user, and never required. An installation registers it unless you asked it not to
+(`-SkipStartup`, or the setup window's choice), and the Dashboard's start-at-sign-in setting turns it on
+and off. From a source checkout:
 
 ```bash
 python src/auto_resume.py install --startup
 ```
 
-This writes a single value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. It needs no
-administrator rights, touches nothing system-wide, and creates no service or scheduled task. It runs the
-watcher with `pythonw.exe` so no console window appears, and it always pins the home directory that is
-actually in effect so the autostarted watcher uses the same state and the same single-instance lock.
+Either way it writes a single value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. It needs no
+administrator rights, touches nothing system-wide, and creates no service or scheduled task. In an
+installation the value starts the watcher's host, `app\bin\CodexAutoResume.exe --home <home> run`, a Windows
+program, so no console window appears; the source command starts the Python engine with `pythonw.exe` for the
+same reason. It always pins the home directory that is actually in effect so the autostarted watcher uses
+the same state and the same single-instance lock.
 
 Running `install --startup` repeatedly does not create duplicate entries.
 
@@ -1794,8 +1820,7 @@ Uninstall is deliberately conservative:
 
 ## Safety model
 
-What it writes itself while running: its own `config/` and `logs/` (plus the bytecode cache
-Python writes inside its own program folder). Turning start-at-sign-in on or off from the
+What it writes itself while running: its own `config/` and `logs/`. Turning start-at-sign-in on or off from the
 settings changes the per-user Run value, and Windows keeps the notifications it shows in its
 notification history. One thing it writes elsewhere, and only when asked: **Export
 diagnostics...** on the Diagnostics page, and `diagnostics` on the command line, write one
@@ -1816,10 +1841,11 @@ entry to name; uninstalling removes the entry, only while it names this installa
 
 Design rules enforced in code:
 
-- **No network code.** Nothing in the recovery runtime imports a networking module, and a test
-  fails if an import line in a tracked Python file under `src/` or `scripts/` names one of the
-  common networking modules (`socket`, `ssl`, `http`, `urllib.request` and others), so the
-  watcher opens no connection of its own. What does reach the network, and through what, is listed under [Privacy](#privacy).
+- **No network code.** The recovery runtime opens no connection of its own. The Rust core's only
+  network request is car-platform's WinHTTP call, which only the advanced edition's courier makes; and
+  in the Python engine it was ported from, a test fails if an import line in a tracked Python file under
+  `src/` or `scripts/` names one of the common networking modules (`socket`, `ssl`, `http`,
+  `urllib.request` and others). What does reach the network, and through what, is listed under [Privacy](#privacy).
 - **Opens no Codex file for writing.** Codex databases are opened with `mode=ro` and
   `query_only`, and no Codex database, rollout or configuration file is opened for writing. For a
   database in SQLite's WAL mode, a read-only reader may still update the shared-memory index
@@ -1835,8 +1861,9 @@ Design rules enforced in code:
   interruption, and only one watcher at a time can run against the same state directory
   within a Windows session.
 - **Exact thread only.** Thread ids are validated as canonical UUIDs and passed as separate argv
-  elements. No Python code uses `shell=True`, `os.system`, `eval` or `exec`, and every Python
-  subprocess gets an argument list.
+  elements. The Rust core starts every process from one place, with an argument list and no
+  shell, and a test reads its source for any other start; in the Python engine no code uses
+  `shell=True`, `os.system`, `eval` or `exec`, and every subprocess gets an argument list.
 - **Only what it can classify.** A failure it cannot classify is not retried, and neither is any
   category listed as never recovered under
   [What is recovered, and what is not](#what-is-recovered-and-what-is-not).
@@ -1870,10 +1897,11 @@ Design rules enforced in code:
 Nothing is sent to this project: there is no telemetry, analytics, crash reporting, automatic
 update check or automatic compatibility refresh, and no server of this project's to receive
 them. The tool itself transmits none of your prompts, the assistant's replies, tool input or
-output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime (`src/`, `scripts/*.py`) imports no
-networking module, and a test fails if an import line in a tracked Python file under `src/` or
-`scripts/` names one of the common networking modules (`socket`, `ssl`, `http`,
-`urllib.request` and others).
+output, file contents, account identifiers, credentials or error text anywhere. The recovery runtime, the Rust core,
+makes no network request in the standard edition: its only one is the advanced edition's courier's. In the
+Python engine it was ported from (`src/`, `scripts/*.py`), a test fails if an import line in a tracked
+Python file names one of the common networking modules (`socket`, `ssl`, `http`, `urllib.request` and
+others).
 
 What this tool causes to reach the network, as far as has been checked, goes to OpenAI and
 GitHub, and, while the v0.5.7 installer runs,
@@ -1959,7 +1987,9 @@ changing a language makes no network request. [PRIVACY.md](PRIVACY.md) has the d
 
 ## Testing
 
-Run the automated suite:
+The tests are written in Python, and the same suite runs on two subjects: the Python engine in `src/`,
+and the Rust core, where a shim sends the product's entry points and its engine to the Rust builds. Run it
+on the Python engine:
 
 ```powershell
 $env:PYTHONPATH = 'src'
@@ -1968,13 +1998,17 @@ python -m unittest discover -s tests
 
 These tests use fakes and temporary directories. They never contact the ChatGPT app and never send a
 message to any conversation, so they are safe to run anywhere and are what CI runs. CI runs every one
-of them on Python 3.13, 3.14 and 3.15, each of which has to pass, and each job takes the newest release of
-its line there is, so the source is always tested on the newest Python.
+of them on the Python engine on Python 3.13, 3.14 and 3.15, each of which has to pass, and each job takes
+the newest release of its line there is, so the source is always tested on the newest Python. A second
+workflow builds the Rust core and runs the same suite on it (`tests/rustdiff/rust_lanes.py`), the advanced
+edition's own tests file by file against the Python engine, beside the Rust workspaces' own checks - `cargo fmt --check`,
+`cargo clippy`, `cargo test` and `cargo deny` - and the installer's proofs on scratch folders. The Rust
+workspaces' own tests run with `cargo test --locked` in `rust/` and in `advanced/rust/`.
 
 There is also an opt-in live check against your real environment. It verifies binary discovery,
 app pairing, loaded-state classification, and usage reading. It sends no message to any
 conversation; reading usage does ask OpenAI for your current usage through Codex, as the watcher
-does before a resume:
+does before a resume. It runs on the Python engine:
 
 ```powershell
 $env:CODEX_AR_LIVE = '1'; $env:PYTHONPATH = 'src'; python -m unittest tests.test_integration_live
@@ -1996,8 +2030,8 @@ shows how to check a download yourself. Archives v0.5.0 through v0.5.7
 were built by the earlier single-job release workflow, with GitHub Actions referred to by
 floating tags and executables that cannot be rebuilt byte for byte; the split into build and
 publish jobs, commit-pinned actions and reproducible executables are new in v0.6.0. Nothing
-this project builds is Authenticode-signed; the bundled Python interpreter keeps the Python
-Software Foundation's signature.
+this project builds is Authenticode-signed, and from v0.6.27 the installation carries no Python
+interpreter: the watcher is the project's own unsigned `CodexAutoResume.exe`.
 
 The project went through three adversarial review rounds plus mutation testing, a crash-window matrix,
 and a cross-process race test. Confirmed issues were fixed and covered by regression tests.

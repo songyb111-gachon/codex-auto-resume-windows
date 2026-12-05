@@ -51,12 +51,14 @@ pub fn locales(project_root: &Path) -> PathBuf {
     project_root.join("src").join(PACKAGE).join("locales")
 }
 
-/// `registry.on_an_installation()`'s look: a bundled runtime beside `app` (`<home>\runtime\python.exe`, car-legacy in
-/// a Rust installation) puts the installation-only capabilities in the registry.
-pub fn installed(project_root: &Path) -> bool {
-    project_root
-        .parent()
-        .is_some_and(|home| home.join("runtime").join("python.exe").is_file())
+/// `registry.on_an_installation()`'s look, in the Rust build: never a bundled runtime. v0.6.26 found its bundled
+/// Python at `<home>\runtime\python.exe` and offered python_choice, the one installation-only capability; a Rust
+/// installation ships no Python - the `runtime\python.exe` there is car-legacy's stand-in, which runs only the command
+/// lines earlier versions published - so python_choice keeps its definition and is never offered (P7 Q1 (a); DECISIONS.md
+/// "The product's words say what is true of the Rust build (owner, 2026-12-05)"). The look answers here rather than in
+/// `registry::on_an_installation`, which keeps the reference's meaning for a caller that says there is a runtime.
+pub fn installed(_project_root: &Path) -> bool {
+    false
 }
 
 /// `edition.load(paths)` of this build: NULL where the advanced package is not beside core's in `app\src` (the
@@ -369,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn the_installation_only_capabilities_need_a_runtime_beside_app() {
+    fn a_runtime_beside_app_is_never_a_bundled_python_in_the_rust_build() {
         let base = std::env::temp_dir().join(format!("car-adv-installed-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let app = base.join("app");
@@ -377,7 +379,55 @@ mod tests {
         assert!(!installed(&app));
         std::fs::create_dir_all(base.join("runtime")).unwrap();
         std::fs::write(base.join("runtime").join("python.exe"), "").unwrap();
-        assert!(installed(&app));
+        assert!(!installed(&app));
+        // The registry's own rule keeps the reference's meaning for a caller that says there is one.
+        assert!(
+            crate::registry::on_an_installation(true)
+                .iter()
+                .any(|definition| definition.id == "python_choice")
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// P7 Q1 (a) and DECISIONS.md "The product's words say what is true of the Rust build (owner, 2026-12-05)": on a
+    /// Rust installation, whose `runtime\python.exe` and `pythonw.exe` are car-legacy's stand-ins, the registry the
+    /// runtime and the hook run - and so the listing the Advanced page draws (`registry::shown`) - has no
+    /// python_choice. Its definition stays (`installed_only`).
+    #[test]
+    fn a_rust_installation_lists_no_python_choice() {
+        let base =
+            std::env::temp_dir().join(format!("car-adv-no-python-choice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let app = base.join("app");
+        std::fs::create_dir_all(&app).unwrap();
+        std::fs::create_dir_all(base.join("runtime")).unwrap();
+        for stand_in in ["python.exe", "pythonw.exe"] {
+            std::fs::write(base.join("runtime").join(stand_in), "car-legacy").unwrap();
+        }
+        let env = |name: &str| match name {
+            "USERPROFILE" | "HOME" => Some(base.to_string_lossy().into_owned()),
+            _ => None,
+        };
+        let os = car_config::Os::here(false, Arc::new(car_control::host::Probe));
+        let paths = Paths::new(Some(&base.to_string_lossy()), "", &env, os).expect("paths");
+        let made = options(&paths, &app);
+        let listed: Vec<String> = crate::registry::shown(&made.registry)
+            .into_iter()
+            .map(|definition| definition.id.clone())
+            .collect();
+        assert!(listed.iter().any(|id| id == "crash_restart"), "{listed:?}");
+        assert!(!listed.iter().any(|id| id == "python_choice"), "{listed:?}");
+        let hooked = crate::registry::shipped(installed(&app)).expect("registry");
+        assert!(
+            !hooked
+                .iter()
+                .any(|definition| definition.id == "python_choice")
+        );
+        assert!(
+            crate::registry::installed_only()
+                .iter()
+                .any(|definition| definition.id == "python_choice")
+        );
         let _ = std::fs::remove_dir_all(&base);
     }
 

@@ -35,8 +35,8 @@ def _module():
     """The reference's `measure` module. The reference imports it only where a measurement runs
     (`runtime.run_measurement`'s `from . import measure`), after `surfaces.measure` has refused a bad request, so a
     runtime of car-adv's asked first (the bridge's `measure MZ`, Integration 16; the surfaces' `measure` command, seat
-    beta1: advsurface's part 1 raised KeyError) finds it not yet loaded: import it then, through the shim as the
-    reference's own import would."""
+    beta1's advsurface part 1) finds it not yet loaded: import it then, through the shim as the reference's own import
+    would."""
     found = sys.modules.get(MODULE)
     if found is None:
         found = importlib.import_module(MODULE)

@@ -194,8 +194,8 @@ Codex 앱이 닫혀 있을 때 그 턴을 직접 실행하거나, 대화를 열 
 ## 요구 사항
 
 - Windows 10/11, 그리고 실행 중인 공식 Windows ChatGPT/Codex 데스크톱 앱.
-- 두 설치 경로 모두 Python이 필요하지 않습니다. 설치본이 자체 런타임을 함께 가져옵니다. Python 3.13
-  이상은 소스 체크아웃에서 직접 실행할 때만 필요합니다.
+- 두 설치 경로 모두 먼저 설치할 것이 없습니다. 설치본은 Rust와 C#으로 만든 자체 프로그램이며 Python이 없습니다.
+  빌드하려면 Rust 도구 모음이, 그 테스트에는 Python 3.13 이상이 필요하며, 방법은 [안내서](docs/GUIDE.ko.md#소스에서-실행하기)에 있습니다.
 
 ## 제거
 
@@ -229,7 +229,7 @@ Windows **설정 > 앱**에서 제거하거나, 설치 마법사를 다시 실�
 
 **songyb111-gachon**이 두 AI 개발 도구, OpenAI Codex와 Anthropic Claude Code의 도움을 받아 만들었습니다. 자세한 내용은
 [CONTRIBUTORS.ko.md](docs/CONTRIBUTORS.ko.md)에 있습니다. 문제를 알려 주시고, 기능을 제안하고, 고친 버전을 시험하거나 직접 고쳐 주신
-모든 분께 감사드립니다([@cervinho](https://github.com/cervinho), [@barkshah2002-pixel](https://github.com/barkshah2002-pixel), [@ZionZhang42](https://github.com/ZionZhang42), [@aca22jy](https://github.com/aca22jy), [@Hunweibyn](https://github.com/Hunweibyn), [@TheEleage](https://github.com/TheEleage), [@Zephreo](https://github.com/Zephreo), [@Kdevaulo](https://github.com/Kdevaulo), [@weng-wen-jun](https://github.com/weng-wen-jun), [@kano0222](https://github.com/kano0222), [@CuuuuteBrainGoo](https://github.com/CuuuuteBrainGoo), [@Chen017](https://github.com/Chen017), [@Amin-Tgz](https://github.com/Amin-Tgz), [@7Magicbunny](https://github.com/7Magicbunny), [@a115599663322](https://github.com/a115599663322), [@harshespop](https://github.com/harshespop) 님 등). 각자 무엇을 도와주셨는지는 [CONTRIBUTORS.ko.md](docs/CONTRIBUTORS.ko.md)에 적었고,
+모든 분께 감사드립니다([@cervinho](https://github.com/cervinho), [@barkshah2002-pixel](https://github.com/barkshah2002-pixel), [@ZionZhang42](https://github.com/ZionZhang42), [@aca22jy](https://github.com/aca22jy), [@Hunweibyn](https://github.com/Hunweibyn), [@TheEleage](https://github.com/TheEleage), [@Zephreo](https://github.com/Zephreo), [@Kdevaulo](https://github.com/Kdevaulo), [@weng-wen-jun](https://github.com/weng-wen-jun), [@kano0222](https://github.com/kano0222), [@CuuuuteBrainGoo](https://github.com/CuuuuteBrainGoo), [@Chen017](https://github.com/Chen017), [@Amin-Tgz](https://github.com/Amin-Tgz), [@7Magicbunny](https://github.com/7Magicbunny), [@a115599663322](https://github.com/a115599663322), [@harshespop](https://github.com/harshespop), [@godadom](https://github.com/godadom) 님 등). 각자 무엇을 도와주셨는지는 [CONTRIBUTORS.ko.md](docs/CONTRIBUTORS.ko.md)에 적었고,
 그로 인해 바뀐 것은 [변경 이력](docs/CHANGELOG.ko.md)의 그 항목 옆에 이름과 함께 적어 두었습니다.
 
 MIT. [LICENSE](LICENSE)를 참고하세요.

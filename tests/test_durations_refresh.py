@@ -310,8 +310,14 @@ class WorkflowShapeTests(unittest.TestCase):
         tests = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
         counts = edition_parts(job(tests, "test"))
         counts["release"] = declared_parts(job(tests, "main-tree"))
-        self.assertEqual(declared_parts(job((WORKFLOWS / "release.yml").read_text(encoding="utf-8"), "test")),
-                         counts["release"])
+        # From the v0.6.27 first beta release.yml's `test` job deals only the release lane's files no Rust job runs
+        # (tests/rustdiff/rust_lanes.py --release-rest), by this same release table, in parts of its own: the release lane
+        # whose parts this refresh weighs is main-tree's alone.
+        release = job((WORKFLOWS / "release.yml").read_text(encoding="utf-8"), "test")
+        self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest --part", release)
+        self.assertNotIn("scripts/test_parts.py", release)
+        source = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
+        self.assertIn('parts.deal(names, part[1], dict(parts.python_load_durations("release")))', source)
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
 
     def test_what_it_greps_for_is_what_the_script_prints(self):

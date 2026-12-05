@@ -3,8 +3,8 @@ Codex Auto Resume for Windows
 
 Double-click Install.cmd.
 
-That is the whole installation. It brings its own Python, so nothing else needs to
-be installed, and it asks no questions - safe recommended settings are already on.
+That is the whole installation. Every program it runs is in this archive, so nothing
+else needs to be installed, and it asks no questions - safe recommended settings are already on.
 The one exception: if this archive is the other edition of what is installed
 (standard or advanced), it asks before changing the edition, and no is the default.
 

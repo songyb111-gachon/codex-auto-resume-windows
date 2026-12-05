@@ -695,9 +695,15 @@ class EditionLaneTests(unittest.TestCase):
 
     def test_the_release_runs_the_advanced_tests_before_it_builds(self):
         release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
-        start = release.index("- name: Run the automated test suite, this part")
+        # From the v0.6.27 first beta the release runs the advanced tests on the Rust core through rust.yml's proxy (its
+        # `rust` job, tests/test_rust_lanes.py ReleaseCallTests), and the release lane's files no Rust job runs here, each
+        # suite with the release lane's own environment (tests/rustdiff/rust_lanes.py run_release_rest).
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", release)
+        start = release.index("- name: Run the release lane's files no Rust job runs, this part")
         step = release[start:release.index("\n\n", start)]
-        self.assertIn("--lane release", step)
+        self.assertIn("--release-rest", step)
+        lanes = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
+        self.assertIn('for suite, environment in parts.LANES["release"]:', lanes)
         suites = dict(self.runner.LANES["release"])
         advanced = suites[(editions.ADVANCED / "tests").relative_to(ROOT).as_posix()]
         self.assertEqual(advanced["PYTHONPATH"].split(os.pathsep),
@@ -705,7 +711,7 @@ class EditionLaneTests(unittest.TestCase):
         self.assertEqual(advanced[editions.LEG], Edition.ADVANCED)
         self.assertEqual(suites["tests"][editions.LEG], Edition.STANDARD)
         self.assertLess(start, release.index("\n  build:"))
-        self.assertIn("\n    needs: test\n", release[release.index("\n  build:"):])
+        self.assertIn("\n    needs: [rust, test]\n", release[release.index("\n  build:"):])
 
 
 class SpellingTests(unittest.TestCase):

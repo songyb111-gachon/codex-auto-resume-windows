@@ -3,7 +3,8 @@
 > 🌐 한국어 문서입니다. English version: [`main` 브랜치의 docs/DEVELOPMENT.md](https://github.com/songyb111-gachon/codex-auto-resume-windows/blob/main/docs/DEVELOPMENT.md)
 
 이 프로젝트는 한 명의 인간 제작자가 두 개의 AI 코딩 도구와 함께 다섯 단계(0부터 4까지)에 걸쳐 만들었습니다. 이 문서는
-v0.5 릴리스까지의 작업을 다루며, 그 뒤의 일은 [CHANGELOG.ko.md](CHANGELOG.ko.md)와 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다. 여기에
+v0.5 릴리스까지의 작업을 다루며, 그 뒤의 일은 [CHANGELOG.ko.md](CHANGELOG.ko.md)와 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다. v0.6.27의 Rust 이식도 그
+가운데 있으며, 그 뒤로 이 기록이 만든 Python 패키지는 Rust 코어가 맞춰야 하는 기준으로 `src/`에 남아 있습니다. 여기에
 기록하는 이유는 **조사 과정 자체가 이 프로젝트 가치의 큰 부분**이기 때문입니다. 대부분의 노력은 Windows
 ChatGPT/Codex 데스크톱 앱이 실제로 무엇을 지원하는지 알아내고, 무엇을 **지원하지 않는지** 증명하는 데
 들어갔습니다.
@@ -118,6 +119,10 @@ Claude Code가 미완성 프로토타입을 인수해 검토하고, 건전한 �
   성공했습니다.
 
 ## 번들 Python을 옮기는 날
+
+v0.6.27부터는 어느 릴리스 압축 파일에도 Python이 들어 있지 않습니다. 제품은 Rust 코어입니다. 이 점검표는 이제
+`--rust` 없이 `build/make_release.py`가 지금도 빌드하는 Python 압축 파일과, 릴리스 워크플로가 테스트와 빌드 스크립트를
+실행하는 Python(`bundled_runtime`)을 위한 것이며, 2단계와 4단계는 그 압축 파일에만 해당합니다.
 
 이 페이지의 나머지는 기록이고, 이 절은 점검표입니다. 번들 런타임은 일부러 고정되어 있으며 누군가 그렇게 정했을 때만
 옮겨 갑니다. 아래 내용은 런타임을 3.14에 둔 채 3.15.2에 대고 미리 시험했으므로, 3.15로 옮기는 일은 `dev`에서 한 번의

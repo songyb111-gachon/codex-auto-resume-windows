@@ -1395,7 +1395,7 @@ core with Rust as it is; the final **v0.6.27** is that core made naturally Rust-
 a pre-release because the core swapped as it is is a stage on the way to the Rust-native one, not a
 release worth having on its own.
 
-### v0.6.27-alpha 🚧 — Complete Rust core replacement (a pre-release)
+### v0.6.27-alpha ✅ — Complete Rust core replacement (a pre-release)
 
 The alpha is planned to replace the production Python core with Rust, as it is.
 
@@ -1447,6 +1447,10 @@ Rust
 
 PowerShell may remain as a thin layer for bootstrap, installation, updating, or similar Windows
 deployment work.
+
+### v0.6.27-beta 🚧 — What is finished, on the Rust core (a pre-release)
+
+The first beta of v0.6.27, released soon after the alpha with only what is finished. In both editions: a continuation taken back from Codex's queue and put back there anyway is never sent again, `watcher-running` tells "no watcher runs" from "cannot tell", the command line writes UTF-8 into a pipe or a file, and no power action is offered while it is turned off. In the advanced edition goal continuation tries the Goal channel on a Codex version measurement M2b was not made on and falls back to the ordinary continuation when Codex does not take it ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)), *Start the 5-hour window early* works again after a recovery ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)), and the audit's fixes to the measurements and the cards are in.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1511,6 +1515,9 @@ The intended final stack is:
 - **Rust** — recovery core and backend
 - **C# / .NET** — native Windows UI
 - **minimal PowerShell** — deployment-related work where it remains useful
+
+Python is no part of the product from v0.6.27-alpha: nothing installed runs it. The tests - v0.6.26's suite, run
+against the Rust builds - and the scripts that build and check a release are still Python.
 
 There is currently **no planned v0.7.0 feature cycle**.
 
@@ -1728,8 +1735,13 @@ The third round: every audit once more over the finished code, the optical audit
 
         ↓
 
-v0.6.27-alpha  🚧 In development → v0.6.27
+v0.6.27-alpha  ✅ Released
 Complete Rust core replacement, in a pre-release
+
+        ↓
+
+v0.6.27-beta  🚧 In development → v0.6.27
+The first beta: what is finished, on the Rust core
 + Rust-native restructuring and optimization, in the final
 
         ↓
@@ -1746,7 +1758,7 @@ Maintenance
 This document records the current direction; the four pre-releases of v0.6.19, v0.6.19-beta to v0.6.19-beta.4, are out and
 the final v0.6.19, which carries all of them and what reached dev after them, is out; what it did not build is
 v0.6.20, and the four pre-releases of v0.6.20, v0.6.20-beta to v0.6.20-beta.4, are out and the final v0.6.20, which carries all of them and what
-reached dev after them, is out. The hotfix final v0.6.21 and the final v0.6.22, after v0.6.22-beta and -beta.2, are out; so are the final v0.6.23, after v0.6.23-beta and -beta.2, the final v0.6.24, after v0.6.24-beta and -beta.2, and the hotfix final v0.6.25, and v0.6.26-beta and -beta.2, the two pre-releases of v0.6.26, and the final v0.6.26, the last Python release. v0.6.18 is out: a recovery that worked is recovered however its turn ended,
+reached dev after them, is out. The hotfix final v0.6.21 and the final v0.6.22, after v0.6.22-beta and -beta.2, are out; so are the final v0.6.23, after v0.6.23-beta and -beta.2, the final v0.6.24, after v0.6.24-beta and -beta.2, and the hotfix final v0.6.25, and v0.6.26-beta and -beta.2, the two pre-releases of v0.6.26, and the final v0.6.26, the last Python release; v0.6.27-alpha, the first release built from the Rust core alone, with no Python interpreter in either edition, is out too. v0.6.18 is out: a recovery that worked is recovered however its turn ended,
 the standard edition suggests the Codex homes this PC uses, Install another version runs in the setup window, the setup
 window's bar fills by real counts, the update's download is streamed, all seventeen translations were reviewed, a full
 audit's fixes landed in every layer, and the advanced edition gains Open Codex on a notice and a weekly update check while

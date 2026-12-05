@@ -50,7 +50,7 @@ changed).
 **A1** Only the watcher sends. Every message the watcher sends is handed on by Engine.dispatch: to core's backend, or, in the advanced edition, to the channel a capability that is on puts in its place, asked for once through the plug. The control layer, bridge, MCP server, popup and card have no send path.  
 *tested*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`
 
-**A2** There is one send channel: the official `codex queue --thread <uuid> --message <text>` (with `--remote unix://` where Codex's managed daemon runs). One function, Backend.send in codex/transport.py, starts it, as an argument list with shell=False. The --help probe is the one other `queue` process, and the App Server delete is the one other call that touches the queue (amended by the owner on 2026-11-10).  
+**A2** There is one send channel: the official `codex queue --thread <uuid> --message <text>` (with `--remote unix://` where Codex's managed daemon runs). One function, Backend.send in codex/transport.py (ported as Backend::send in rust/crates/car-codex/src/transport.rs), starts it, as an argument list with shell=False (in the Rust core, through car-platform's one process starter, with no shell). The --help probe is the one other `queue` process, and the App Server delete is the one other call that touches the queue (amended by the owner on 2026-11-10 and 2026-12-05).  
 *tested*: `test_structural_invariants.py`, `test_windows.py`
 
 **A3** A conversation is identified by its exact canonical UUID. The product never uses --last, a title, a project, a folder or recency to identify one.  
@@ -191,16 +191,16 @@ changed).
 **B16** Windows is asked only content-free questions. AppsUseLightTheme, TrayNotify and the notification-area icons' own settings (NotifyIconSettings) are read, never written. To find its own icon among them the product reads every entry's icon number and GUID and, for an entry that could be its own, the program path, and it keeps none of it. The power action asks four more questions. Whether this account holds SeShutdownPrivilege and which sleep states the PC offers are asked when the Dashboard shows the power action's card or turns it on, and while it is armed. How long ago the last input came (a time, never what it was, with no hook) and how many other sessions are signed in (a count, never a user name) are asked only while it is armed. To suggest a Codex home this PC's Codex uses and the watcher does not yet watch, an installed copy's Dashboard also reads the account's CODEX_HOME value (HKEY_CURRENT_USER\Environment), read-only and never written, when it shows Settings > Advanced and its suggestion switch is on. About processes it asks Windows only for ids, parents, creation times and program file paths, never a command line, environment or memory. It asks of every ChatGPT.exe and codex.exe, to pair the app with its server. It asks of every process this account can open before it deletes a folder an update set aside, so as never to delete one a program runs from. It asks of this process's own ancestors, to tell whether it runs inside another app. It keeps none of it, except the app's layout, which the watcher keeps in config/codex-layout.json to say when Codex runs in a layout this version was not tested on, or when the first looks after an update of this product pair no server where the version before paired one: how many of the app's main processes and helpers ran and how many engines ran under the main, under a helper and elsewhere; whether the main was renamed, whether the engine is the app package's own and whether the look paired a server; the shape it names, or none, and whether that shape is one this version was tested on; the app's version, the Codex engine's and this product's; the same for the last look that paired; the version of this product it was updated from, and whether the looks since pair none. The watcher's log says the same counts and whether the look paired when the engine or the app's version changes, the app's version where the layout is one not tested on, and the version updated from where nothing pairs since. Counts, versions and fixed words only: no path, id, command line or text. Windows' text size (TextScaleFactor, HKEY_CURRENT_USER\Software\Microsoft\Accessibility) and the administrator's policy values under Software\Policies\CodexAutoResume (HKEY_LOCAL_MACHINE and HKEY_CURRENT_USER) are read, never written (corrected to match the code on 2026-10-22; extended on 2026-10-22 for the Codex homes suggestion the owner asked for; corrected to match the code on 2026-11-11; amended by the owner on 2026-11-13; amended by the owner on 2026-11-22; amended by the owner on 2026-11-23)  
 *tested partly*: `test_power_action_windows.py`
 
-**B17** The layers are fixed. The engine imports no sqlite3, ctypes or subprocess and reaches Codex only through its injected adapters. The UI and MCP never import Codex's readers. The domain layer is pure standard library. Only listed modules import subprocess.  
-*tested*: `test_layers.py`, `test_structural_invariants.py`
+**B17** The layers are fixed. The engine imports no sqlite3, ctypes or subprocess (car-engine has no dependency on rusqlite, car-store or car-platform) and reaches Codex only through its injected adapters (the Store, Source and Backend of car-engine's seam.rs). The UI and MCP never import Codex's readers (car-surface and car-bin have no direct dependency on car-codex). The domain layer is pure standard library (car-machine depends on no crate of ours, only on indexmap and serde_json). Only listed modules import subprocess (in the Rust core, only car-platform's spawn.rs starts a process). The Rust crate graph, which rust/tools/check_groundwork.py checks, and the Python layers both hold it. (amended by the owner on 2026-12-05)  
+*tested*: `test_layers.py`, `test_structural_invariants.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 ## C. Network
 
-**C1** The standard edition has no network code at all: no file under src/ and no scripts/*.py imports a networking module. The advanced edition's network code does not run unless a person turns on the capability it belongs to (amended by the owner on 2026-11-10).  
-*tested*: `test_privacy_claims.py`, `test_advanced_network_off.py`
+**C1** The standard edition has no network code at all: no file under src/ and no scripts/*.py imports a networking module, and no standard binary built from rust/ imports or links a networking library: the standard core and car_core.dll import neither winhttp nor ws2_32, because car-platform's winhttp.rs and tls.rs (and the address lookup in network.rs) are used only by the advanced courier. The advanced edition's network code does not run unless a person turns on the capability it belongs to (amended by the owner on 2026-11-10 and 2026-12-05).  
+*tested*: `test_privacy_claims.py`, `test_advanced_network_off.py`, `test_rust_release.py`
 
-**C2** Of the files the standard edition ships, scripts/bootstrap.ps1 is the one that reaches the network. build/ downloads the pinned Python while a release is built. What ships from build/, the install scripts and the setup program, reaches nothing. (corrected to match the code on 2026-11-11)  
-*tested*: `test_privacy_claims.py`, `test_setup.py`
+**C2** Of the files the standard edition ships, scripts/bootstrap.ps1 is the one that reaches the network. Up to v0.6.26, build/ downloaded the pinned Python while a release was built; from v0.6.27 the release run builds no Python archive (release.yml runs build/make_release.py with --rust), so it downloads none. What ships from build/, the install scripts and the setup program, reaches nothing. (corrected to match the code on 2026-11-11; amended by the owner on 2026-12-05)  
+*tested*: `test_privacy_claims.py`, `test_setup.py`, `test_release_rust_payload.py`
 
 **C3** The product has no telemetry, analytics or crash reporting, and shipped files name no unexpected host. The shipped README's badges are pictures on img.shields.io, which a viewer that renders the README fetches and nothing in the product does; the shipped documents (the README and docs) are not scanned for hosts, on purpose. api.github.com is named for two addresses, both this repository's list of releases: the update check's ten newest, and the version picker's pages of thirty (amended by the owner on 2026-10-03 and 2026-11-23).  
 *tested*: `test_privacy_claims.py`, `test_privacy_bare_hosts.py`
@@ -337,8 +337,8 @@ changed).
 **F5** Nothing is destroyed without proven ownership. Per-user singletons are replaced by name and the marketplace is repointed without that proof, and both are disclosed.  
 *tested*: `test_installer_ownership.py`
 
-**F6** The processes the product starts are its own (the watcher, the settings window and the bundled Python behind them); codex app-server --stdio, codex queue, and the --version and queue --help probes; the codex plugin commands when it installs and uninstalls; and PowerShell by its full path with constant scripts. The Python code starts each as an argument list, and the C# programs give each one quoted command line. On a person's click the product also starts explorer.exe to show the logs folder, hands the guide link to the default browser, and starts a copy of its own setup program from a temporary folder to remove the installation. Inside another app's private view (the Codex app, Claude desktop), the Dashboard opens again through Explorer's ShellExecute, or through WMI's Win32_Process.Create where Explorer does not answer, and the installer the setup programs run and bootstrap's repair branch run again through WMI's Win32_Process.Create (since v0.6.17); what runs again is this product's own program (corrected to match the code on 2026-10-22; corrected to match the code on 2026-11-11; amended by the owner on 2026-11-13)  
-*tested*: `test_structural_invariants.py`, `test_pwsh.py`
+**F6** The processes the product starts are its own (the watcher host app\bin\CodexAutoResume.exe with the car_core.dll it loads, the settings window, and car-legacy's stand-ins runtime\python.exe and runtime\pythonw.exe); codex app-server --stdio, codex queue, and the --version and queue --help probes; the codex plugin commands when it installs and uninstalls; and PowerShell by its full path with constant scripts. The Rust core starts every process through one starter (car-platform's spawn.rs, the only file that calls CreateProcessW), each as an argument list, as the Python code of v0.6.26 and earlier did; the C# programs give each one quoted command line. On a person's click the product also starts explorer.exe to show the logs folder, hands the guide link to the default browser, and starts a copy of its own setup program from a temporary folder to remove the installation. Inside another app's private view (the Codex app, Claude desktop), the Dashboard opens again through Explorer's ShellExecute, or through WMI's Win32_Process.Create where Explorer does not answer, and the installer the setup programs run and bootstrap's repair branch run again through WMI's Win32_Process.Create (since v0.6.17); what runs again is this product's own program (corrected to match the code on 2026-10-22; corrected to match the code on 2026-11-11; amended by the owner on 2026-11-13 and 2026-12-05)  
+*tested*: `test_structural_invariants.py`, `test_pwsh.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **F7** One instance runs, held by a per-user, per-state-directory mutex, a stop event and a per-Codex-home lock. A second watcher exits, the send gate requires the lock, and a second installation is refused.  
 *tested*: `test_engine.py`, `test_surface_properties.py`, `test_plugin.py`
@@ -358,8 +358,8 @@ changed).
 **F12** An install is held by a named installer lock (including the bootstrap repair branch), a move-aside journal before the first move, rollback on failure, and the root claimed before the first write. State directories are never replaced.  
 *tested*: `test_installer.py`, `test_convergence.py`, `test_installer_ownership.py`
 
-**F13** The product uses the standard library only, on the bundled Python. A system Python never sets up a second installation.  
-*tested partly*: `test_installer.py`, `test_layers.py`
+**F13** No interpreter ships: the product is the Rust core and the C# programs. runtime\python.exe and runtime\pythonw.exe are car-legacy's stand-ins, which accept only the command lines published versions used and refuse any other with nothing run. A system Python never sets up a second installation. (amended by the owner on 2026-12-05)  
+*tested partly*: `test_installer.py`, `test_layers.py`, `rust/crates/car-legacy/tests/published.rs`
 
 **F14** The standard edition does not offer starting the watcher when Codex starts. A watcher started from inside Codex ends when Codex closes (measured on Codex 26.915), so the setting exists and is not offered. The advanced edition's start-with-Codex does it outside Codex's job, through WMI.  
 *tested*: `test_start_with_codex.py`, `test_settings.py`
@@ -381,8 +381,8 @@ changed).
 **G4** VERIFIED needs a cited evidence file recorded on that exact version from a real recovery that exercised the capability. CHECKED also needs evidence. URL citations are not accepted. The build refuses data the validator would refuse.  
 *tested*: `test_compat.py`
 
-**G5** Every write of compat-cache.json goes through the validator (controlcli compat-import). The validator refuses the whole document for an unknown format, malformed content, over 256 KiB (checked before parsing), a duplicate key, a non-finite number, excessive depth, a trust-granting range, requires_signature, rollback, a date more than 1 day ahead, or a newer product. A refusal leaves the cache untouched.  
-*tested*: `test_compat.py`, `test_compat_io.py`
+**G5** Every write of compat-cache.json goes through the validator (the core's `bridge compat-import`; up to v0.6.26, controlcli compat-import). The validator refuses the whole document for an unknown format, malformed content, over 256 KiB (checked before parsing), a duplicate key, a non-finite number, excessive depth, a trust-granting range, requires_signature, rollback, a date more than 1 day ahead, or a newer product. A refusal leaves the cache untouched (amended by the owner on 2026-12-05).  
+*tested*: `test_compat.py`, `test_compat_io.py`, `test_rust_compat_refresh.py`
 
 **G6** The cache is validated on every read. Expired or future-dated data keeps its restrictions and loses its trust. No clock lifts a restriction. A bad cache is ignored, never deleted.  
 *tested*: `test_compat.py`, `test_compat_io.py`
@@ -481,8 +481,8 @@ changed).
 **I9** Archive entries are checked in build, and the checksum again in publish. The required-entry list equals what installed bootstraps need.  
 *tested*: `test_convergence.py`, `test_installer.py`
 
-**I10** The bundled Python is pinned by version and SHA-256.  
-*tested for the version; code for the SHA-256*: `test_python_support.py`
+**I10** The bundled Python is pinned by version and SHA-256 for v0.6.26 and earlier; from v0.6.27 no Python is bundled and the Rust toolchain is pinned in rust/rust-toolchain.toml (1.100.0). (amended by the owner on 2026-12-05)  
+*tested for the versions; code for the SHA-256*: `test_python_support.py`, `test_release_rust_payload.py`, `rust/tools/check_groundwork.py`
 
 **I11** The repository manifest declares only skills. The MCP server is added at build time beside its runtime.  
 *tested*: `test_plugin.py`
@@ -496,8 +496,8 @@ changed).
 **I14** A person runs the live acceptance before each release, and a release needs both halves.  
 *docs; not met for every release*
 
-**I15** Safety scans read the whole package through one scanner, imports point down or sideways, and module size ceilings only shrink.  
-*tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`
+**I15** Safety scans read the whole package through one scanner (srcscan.py over src/; for the Rust workspace, one scan of every crate's src/ and examples/ in car-platform's golden.rs), imports point down or sideways (cargo refuses a cycle, and rust/tools/check_groundwork.py refuses any dependency between crates that was not decided, in both workspaces), and module size ceilings only shrink (the Python modules'; the Rust crates have no module ceiling, and the Rust archives are held to the size budget in tests/data/rust_release_budget.json). (amended by the owner on 2026-12-05)  
+*tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **I16** English text changes reach every catalog or are marked reviewed. The Korean docs claim nothing the English do not. Every release keeps its changelog section.  
 *tested*: `test_korean.py`, `test_privacy_claims.py`

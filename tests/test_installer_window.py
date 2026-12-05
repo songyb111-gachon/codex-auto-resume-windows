@@ -53,6 +53,8 @@ SETUP_WINDOW = (ROOT / "build" / "setup" / "SetupWindow.cs").read_text(encoding=
 REMOVE = (ROOT / "gui" / "SettingsRemove.cs").read_text(encoding="utf-8")
 INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
 BOOTSTRAP = (ROOT / "scripts" / "bootstrap.ps1").read_text(encoding="utf-8")
+# The Rust installer (v0.6.27 on), which the window reads as it reads an earlier version's own.
+RUST_INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
 SCALES = (1.0, 1.25, 1.5, 1.75, 2.0)
 TEXT_SIZES = (1.0, 1.5, 2.25)
 # Every scaling at Windows' usual text size, and every text size at 100%: the settings window's audit measures the
@@ -738,8 +740,9 @@ class ScriptTests(unittest.TestCase):
         return re.findall(r'new Milestone\("([^"]+)", ([0-9.]+), "([a-z_]+)"\)', body)
 
     def test_every_line_the_bar_reads_is_one_the_scripts_print(self):
-        for table, scripts in (("Installing", (INSTALL_PS1,)), ("Updating", (BOOTSTRAP, INSTALL_PS1)),
-                               ("Removing", (INSTALL_PS1,))):
+        for table, scripts in (("Installing", (INSTALL_PS1, RUST_INSTALL_PS1)),
+                               ("Updating", (BOOTSTRAP, INSTALL_PS1, RUST_INSTALL_PS1)),
+                               ("Removing", (INSTALL_PS1, RUST_INSTALL_PS1))):
             for starts, _, _ in self.milestones(table):
                 with self.subTest(table=table, line=starts):
                     said = starts[len("[ok] "):] if starts.startswith("[ok] ") else starts

@@ -174,6 +174,9 @@ namespace CodexAutoResume
 
         // ------------------------------------------------------------------ its state
         private Dictionary<string, object> snapshot = new Dictionary<string, object>();
+        /// The popup's view of the last snapshot, kept for a popup made after it came (seat popfix: the core sends it with
+        /// each tick, and the icon makes its popup only at the first click).
+        private Dictionary<string, object> lastPopupView;
         private readonly object guard = new object();
         internal IntPtr Hwnd;
         private SurfaceNative.WndProc proc;
@@ -236,11 +239,14 @@ namespace CodexAutoResume
         }
 
         // ------------------------------------------------------------------ public
-        /// update: the last tick's snapshot (and the popup's view, which the popup takes at once).
+        /// update: the last tick's snapshot (and the popup's view, which the popup takes at once - or, with no popup made
+        /// yet, the popup made at the next click; seat popfix).
         internal void Update(Dictionary<string, object> value, Dictionary<string, object> popupView = null)
         {
             lock (guard) snapshot = value != null ? new Dictionary<string, object>(value) : new Dictionary<string, object>();
-            if (popupView != null && Popup != null) Popup.Snapshot(popupView);
+            if (popupView == null) return;
+            lastPopupView = popupView;
+            if (Popup != null) Popup.Snapshot(popupView);
         }
 
         /// set_strings: a new vocabulary, after the Interface language changed.
@@ -682,6 +688,9 @@ namespace CodexAutoResume
                     SurfaceAccess.Attach(window);
                     Popup = new PopupSurface(window);
                 }
+                // What the core last sent, so the first click opens on the watcher's last read (the reference's popup read
+                // at once on its own thread): a view that came before there was a popup is not lost.
+                if (Popup != null && lastPopupView != null) Popup.Snapshot(lastPopupView);
             }
             return Popup;
         }

@@ -2,7 +2,8 @@
 
 * IntendedShape  - every entry has its keys; no id twice; its source text is the owner's word (found in AUDIT-v0628.md
                    under "Intended differences the owner accepted", or a DECISIONS.md heading); its family is a diff
-                   module of this folder and its test a method of that module; every case states both sides' results,
+                   module of this folder (or a test_* module of tests/ that compares with the reference itself) and
+                   its test a method of that module; every case states both sides' results,
                    and they differ.
 * IntendedVerdicts - EQUAL, INTENDED, DIFFER (no entry, a drift, a moved reference) and STALE, on entries made here.
 
@@ -12,6 +13,7 @@ else a missing folder fails. Run by run.py; never by the lanes' discovery.
 """
 from __future__ import annotations
 
+import ast
 import importlib
 import os
 from pathlib import Path
@@ -27,6 +29,14 @@ ACCEPTED = "## Intended differences the owner accepted"
 def plans() -> Path:
     named = os.environ.get("CODEX_AR_PLANS")
     return Path(named) if named else ROOT.parent / "plans" / "v0627-rust"
+
+
+def defines(path: Path, owner: str, method: str) -> bool:
+    """Whether the module at `path` has a class `owner` with a method `method` (read with ast, not imported)."""
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ClassDef) and node.name == owner:
+            return any(isinstance(each, ast.FunctionDef) and each.name == method for each in node.body)
+    return False
 
 
 def problems(entries, folder: Path | None) -> list[str]:
@@ -65,11 +75,16 @@ def problems(entries, folder: Path | None) -> list[str]:
         if not isinstance(entry["summary"], str) or not entry["summary"].strip():
             found.append("%s: no summary" % where)
         family, test = entry["family"], entry["test"]
-        if not isinstance(family, str) or not (intended.HERE / (family + ".py")).is_file():
+        parts = test.split(".") if isinstance(test, str) else []
+        if isinstance(family, str) and family.startswith("test_") and (ROOT / "tests" / (family + ".py")).is_file():
+            # A test module of tests/ that compares with the reference itself (test_rust_updown): read, not imported -
+            # importing it builds nothing, but its module brings in the proofs' whole scratch machinery.
+            if len(parts) != 2 or not defines((ROOT / "tests" / (family + ".py")), *parts):
+                found.append("%s: %s has no test %r" % (where, family, test))
+        elif not isinstance(family, str) or not (intended.HERE / (family + ".py")).is_file():
             found.append("%s: no diff family %r" % (where, family))
         else:
             module = importlib.import_module("rustdiff." + family)
-            parts = test.split(".") if isinstance(test, str) else []
             owner = getattr(module, parts[0], None) if len(parts) == 2 else None
             if owner is None or not callable(getattr(owner, parts[1], None)):
                 found.append("%s: %s has no test %r" % (where, family, test))
@@ -121,6 +136,12 @@ class IntendedVerdicts(unittest.TestCase):
         self.assertTrue(problems([ENTRY, ENTRY], None))                                               # id twice
         self.assertTrue(problems([dict(ENTRY, family="diffs_nothing")], None))
         self.assertTrue(problems([dict(ENTRY, test="IntendedVerdicts.test_gone")], None))
+        # A test module of tests/ (seat pyword: test_rust_updown's listing), read for its class and method.
+        updown = dict(ENTRY, family="test_rust_updown",
+                      test="UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything")
+        self.assertEqual(problems([updown], None), [])
+        self.assertTrue(problems([dict(updown, test="UpAndDown.test_gone")], None))
+        self.assertTrue(problems([dict(updown, family="test_nothing_here")], None))
         self.assertTrue(problems([dict(ENTRY, cases={"one": {"reference": 1, "rust": 1}})], None))
 
     def test_stale_when_the_case_is_gone(self):
