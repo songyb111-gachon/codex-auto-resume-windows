@@ -681,7 +681,16 @@ pub fn go_on(runtime: &Runtime, rule: &Value, asked: &Value) -> Result<Value> {
     if stale(runtime, asked) {
         return Ok(refused_here(Refusal::StaleGeneration, runtime));
     }
-    let Value::Object(found) = call(runtime, "reset_rule", std::slice::from_ref(rule), &[])? else {
+    // The audit's F20 (seat fixb): a state that cannot be read refuses as every other card does (state_unavailable);
+    // the reference read the rule outside any try, so the bridge's hook raised and core counted a plug that failed.
+    let found = match call(runtime, "reset_rule", std::slice::from_ref(rule), &[]) {
+        Ok(found) => found,
+        Err(error) if error.is_state() => {
+            return Ok(refused_here(Refusal::StateUnavailable, runtime));
+        }
+        Err(error) => return Err(error),
+    };
+    let Value::Object(found) = found else {
         return Ok(refused_here(Refusal::UnknownRule, runtime));
     };
     if !is(&get(&found, "state"), RuleState::Held.as_str()) {

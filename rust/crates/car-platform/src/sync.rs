@@ -117,6 +117,34 @@ impl Drop for Mutex {
     }
 }
 
+/// `watcher_running()`'s probe (`with Mutex(state_dir, timeout=0.0): return False`; `mutex_busy` is True; any other
+/// failure None), made on a thread of its own. A Windows mutex is recursive on the thread that owns it, so the same
+/// probe made on the watcher's own thread - the Rust core reads the popup's status in the watch loop, where the
+/// reference read it on the popup's worker thread - took the watcher's mutex again and answered "not running" while
+/// it ran (seat popfix, 2026-12-04: the installed alpha's popup said "needs your attention" with a grey light).
+pub fn held_elsewhere(name: &str) -> Option<bool> {
+    let name = name.to_owned();
+    let asked = std::thread::Builder::new()
+        .name("car-mutex-probe".into())
+        .spawn(move || {
+            let mut mutex = Mutex::new(&name, 0.0).ok()?;
+            match mutex.enter() {
+                Ok(()) => {
+                    mutex.exit();
+                    Some(false)
+                }
+                Err(error) if error.0 == "mutex_busy" => Some(true),
+                Err(_) => None,
+            }
+        })
+        .ok()?;
+    // What the probe raised (no home to name the mutex from) is raised here, as the probe made in place raised it.
+    match asked.join() {
+        Ok(found) => found,
+        Err(raised) => std::panic::resume_unwind(raised),
+    }
+}
+
 /// `SetEvent` on an event opened for modify only: false when no watcher currently holds it.
 fn signal_named(name: &str) -> bool {
     let wide_name = wide(name);

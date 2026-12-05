@@ -6,7 +6,7 @@
 //! |---|---|
 //! | [`run_world`] | `session=headless.live_session(paths)`, `follower=FOLLOWER`, `app_running=_app_running(paths)`, `Turns(inuse.home(paths))`, `fallback._unheld_now(paths)` |
 //! | [`look_world`] | `Turns`/`Goals`/`LocalSource`/`Lineage` of `inuse.home(paths)`, `statement.CATALOGS` |
-//! | [`goal_world`] | `Session(inuse.backend(paths), capability=...)`, `Goals(inuse.home(paths))`, `_m2b()` over `_view_of` and `compatdata.table_for` |
+//! | [`goal_world`] | `Session(inuse.backend(paths), capability=...)`, `Goals(inuse.home(paths))`, `_m2b()` over `_view_of` and `compatdata.table_for`; the v0.6.27 beta's try (no reference): `app_holds`, the view's engine, `goaltries.json` |
 //! | [`open_world`] | `opentarget`'s module functions: `powerdown.idle_seconds`, `opencodex.handler_registered`, `pairing.app_running_now`, `codex_link`, `app_holds` |
 //! | [`steer_world`] | `ipc.steer_turn`, `latest_status`, `latest_started`, `holders`, `held_by_app`, `inuse.home` |
 //! | [`capability_open`] | `Session(inuse.backend(paths), capability=CAPABILITY)` (codex_chat, marker_free_continuation, prompt_queue, goal_continuation) |
@@ -26,7 +26,8 @@ use crate::codex::headless::{AppLook, Opener};
 use crate::codex::session::Channel;
 use crate::codex::turns::{Turn, Turns};
 use crate::engine::emptyreply::{LookWorld, Looks, Unreadable as LookUnreadable, Words};
-use crate::engine::goal::{GoalSeen, GoalWorld};
+use crate::engine::goal::{GoalSeen, GoalWorld, M2bWord, m2b_word};
+use crate::engine::goaltry::GoalTries;
 use crate::engine::headless::{RunWorld, TurnsReader, Unreadable};
 use crate::engine::markerfree::Open;
 use crate::engine::opentarget::OpenWorld;
@@ -305,14 +306,65 @@ pub fn m2b_from(
     crate::engine::goal::m2b_passed(version.as_deref(), entry)
 }
 
-/// goal_continuation's world.
+/// The Codex the view names (`view["engine"]["version"]` as `str` gives it), None where it names none.
+fn engine_of(view: &Value) -> Option<String> {
+    match view {
+        Value::Object(map) => match map.get("engine") {
+            Some(Value::Object(engine)) => match engine.get("version") {
+                Some(Value::Str(text)) => {
+                    Some(car_machine::pytext::py_str(&Value::Str(text.clone())))
+                }
+                _ => None,
+            },
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// P5's word for M2b (v0.6.27 beta, seat GF2): `settled(M2B, ...)` for the Codex the view names, over this build's
+/// table with the advanced data laid over it and what the automatic check found of it; any failure to read the view or
+/// the table Unknown (no try), the automatic check unreadable as none found (as `Arming.checked` reads it).
+pub fn m2b_word_of(edges: &dyn Edges) -> M2bWord {
+    m2b_word_from(
+        edges.default_view().ok(),
+        &|engine| edges.table_for(engine).ok(),
+        &|engine| edges.checked_for(engine).ok(),
+    )
+}
+
+/// [`m2b_word_of`] over the view read, the table and the automatic check's results read for the view's engine (None:
+/// it raised).
+pub fn m2b_word_from(
+    view: Option<Value>,
+    table_for: &dyn Fn(Option<&str>) -> Option<crate::measured::Table>,
+    checked_for: &dyn Fn(Option<&str>) -> Option<crate::autocheck::Results>,
+) -> M2bWord {
+    let Some(version) = view.as_ref().and_then(engine_of) else {
+        return M2bWord::Unknown;
+    };
+    let Some(table) = table_for(Some(&version)) else {
+        return M2bWord::Unknown;
+    };
+    let checked = checked_for(Some(&version)).unwrap_or_default();
+    m2b_word(Some(&version), &table, &checked)
+}
+
+/// goal_continuation's world: v0.6.26's, and the Goal try's three seams (seat GF2) - whether the app holds the
+/// conversation (`app_holds`, open_to_send's look), the Codex the view names, and `goaltries.json` in the advanced
+/// folder.
 pub fn goal_world(paths: &Paths, edges: Arc<dyn Edges + Send + Sync>) -> GoalWorld {
     let reading = paths.clone();
+    let holding = paths.clone();
+    let viewing = Arc::clone(&edges);
     GoalWorld {
         open: capability_open(paths),
         goal: Arc::new(move |thread: &Value| goal_of(&reading, thread)),
-        m2b: Arc::new(move || m2b_of(edges.as_ref())),
+        m2b: Arc::new(move || m2b_word_of(edges.as_ref())),
         clock: Arc::new(crate::state::session::wall_clock),
+        held: Arc::new(move |thread: &Value| app_holds(&holding, thread)),
+        engine: Arc::new(move || viewing.default_view().ok().as_ref().and_then(engine_of)),
+        tries: Some(Arc::new(GoalTries::real(paths))),
     }
 }
 

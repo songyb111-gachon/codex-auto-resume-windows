@@ -450,12 +450,16 @@ class AdvCodexDiff(unittest.TestCase):
         return Path(tempfile.mkdtemp(prefix="%s-" % short, dir=self.root))
 
     def compare(self, label, cases, want, got):
+        from rustdiff import intended
         self.assertEqual(len(want), len(got), label)
         for index, (one, other) in enumerate(zip(want, got)):
-            if diffs.encode(one) != diffs.encode(other):
-                self.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, advdiff.first_difference(one, other), json.dumps(cases[index], ensure_ascii=False)[:600],
-                    json.dumps(one, ensure_ascii=False)[:600], json.dumps(other, ensure_ascii=False)[:600]))
+            # Seat GF5: through the intended differences' rails (advdiff's way, seat fixb), each case named by its label
+            # and content; an equal case no entry names passes as it always did.
+            intended.held_where_named(
+                self, label, cases[index], one, other, diffs.encode(one) == diffs.encode(other),
+                "%s: case %d differs at %s\n  case      %s" % (
+                    label, index, advdiff.first_difference(one, other),
+                    json.dumps(cases[index], ensure_ascii=False)[:600]))
 
     def same(self, label: str, cases: list, *, world: dict | None = None, profile: Path | None = None,
              chunk: int = 4000) -> list:

@@ -169,6 +169,31 @@ impl Edges for SystemEdges {
         i64::try_from(car_policy::classify::continuation::MAX_CUSTOM_LENGTH).unwrap_or(i64::MAX)
     }
 
+    fn goal_try(&self) -> bool {
+        // The product's goal_continuation tries the Goal channel where M2b is unsettled (`product::worlds::goal_world`).
+        true
+    }
+
+    fn goal_tries(&self) -> Vec<crate::engine::goaltry::Results> {
+        // Read only - the watcher's `GoalTries` is the file's one writer; a surface never expires or rewrites it. A file
+        // missing, too large or damaged is read as no tries (E10's reading).
+        use crate::engine::goaltry::{RealFile, Tries, TriesFile};
+        RealFile {
+            paths: self.paths.clone(),
+        }
+        .read()
+        .map(|value| Tries::read(&value).engines)
+        .unwrap_or_default()
+    }
+
+    fn goal_tries_refused(&self) -> bool {
+        // Read only, by the watcher's own rule (`goaltry::load`): there, and unreadable or damaged.
+        crate::engine::goaltry::load(&crate::engine::goaltry::RealFile {
+            paths: self.paths.clone(),
+        })
+        .is_none()
+    }
+
     fn wording_placeholders(&self) -> Vec<String> {
         crate::engine::wrapwords::PLACEHOLDERS
             .iter()

@@ -2,9 +2,10 @@
 
 A plan says, on one clock, what a person does in the setup program's window and what the installer prints: these hold
 its shape and pacing to the README motion's rhythm, its pages to a first installation's in the window's order, its
-lines to the ones build/install/install.ps1 prints, in the order it prints them, each moving the window's bar as the
-window reads it - and the picture-build shim out of everything that is shipped. Pure Python: nothing is compiled or
-drawn here (tests/test_install_motion_window.py compiles and drives the window).
+lines to the ones the Rust installer (build/rust_install/install.ps1, from v0.6.27) prints, in the order it prints
+them, each moving the window's bar as the window reads it - and the picture-build shim out of everything that is
+shipped. Pure Python: nothing is compiled or drawn here (tests/test_install_motion_window.py compiles and drives
+the window).
 """
 from __future__ import annotations
 
@@ -28,7 +29,8 @@ import make_setup  # noqa: E402
 import motion_plan  # noqa: E402
 
 FLOW = (ROOT / "gui" / "InstallerFlow.cs").read_text(encoding="utf-8")
-INSTALL_PS1 = (ROOT / "build" / "install" / "install.ps1").read_text(encoding="utf-8")
+# The installer a release ships from v0.6.27: the Rust one, whose setup and health check are the core's (car-bin).
+INSTALL_PS1 = (ROOT / "build" / "rust_install" / "install.ps1").read_text(encoding="utf-8")
 SETUP_CS = (ROOT / "build" / "setup" / "Setup.cs").read_text(encoding="utf-8")
 # The one line the setup program prints itself, before install.ps1 runs (Setup.cs, InstallFrom).
 SETUP_LINE = "Codex Auto Resume setup: unpacking "
@@ -37,15 +39,15 @@ SETUP_LINE = "Codex Auto Resume setup: unpacking "
 # the indent the window receives it with (install.ps1 prints its own with two spaces; Invoke-Setup indents what the
 # setup step and the health check print by four), and its fixed total where the source fixes one.
 PROGRESS = re.compile(r"progress: (\w+) (\d+)/(\d+)\Z")
-PLUGIN_SETUP = (ROOT / "scripts" / "plugin_setup.py").read_text(encoding="utf-8")
-STATUS_PY = (ROOT / "src" / "codex_auto_resume" / "commands" / "status.py").read_text(encoding="utf-8")
+SETUP_RS = (ROOT / "rust" / "crates" / "car-bin" / "src" / "setup.rs").read_text(encoding="utf-8")
+CLI_RS = (ROOT / "rust" / "crates" / "car-bin" / "src" / "cli.rs").read_text(encoding="utf-8")
 COUNTED = {
     "files": (INSTALL_PS1, "Progress 'files' ", "Copying the program files into place", "  ", None),
     "plugin": (INSTALL_PS1, "Progress 'plugin' ", "Registering the Codex plugin", "  ", 3),
-    "setup": (PLUGIN_SETUP, 'progress("setup", ', "Setting up the watcher", "    ",
-              int(re.search(r"^SETUP_STEPS = (\d+)$", PLUGIN_SETUP, re.M).group(1))),
-    "check": (STATUS_PY, 'progress("check", ', "Checking the installation", "    ",
-              int(re.search(r"^DOCTOR_CHECKS = (\d+)$", STATUS_PY, re.M).group(1))),
+    "setup": (SETUP_RS, 'progress(machine, io, "setup", ', "Setting up the watcher", "    ",
+              int(re.search(r"^pub const SETUP_STEPS: i64 = (\d+);$", SETUP_RS, re.M).group(1))),
+    "check": (CLI_RS, 'progress(machine, io, "check", ', "Checking the installation", "    ",
+              int(re.search(r"^pub const DOCTOR_CHECKS: i64 = (\d+);$", CLI_RS, re.M).group(1))),
 }
 
 
@@ -236,9 +238,6 @@ class PlanTests(unittest.TestCase):
                     if line.startswith("edition: "):
                         self.assertEqual(line, "edition: " + plan["edition"])
                         found = INSTALL_PS1.index("Write-Host ('edition: ' + $edition)")
-                    elif line.startswith("[ok] Bundled Python "):
-                        found = INSTALL_PS1.index("Ok ('Bundled Python ' + $runtimeVersion + ' (no system Python needed)')")
-                        self.assertEqual(line, "[ok] Bundled Python %s (no system Python needed)" % python_minor())
                     elif line.startswith("[ok] "):
                         found = INSTALL_PS1.index("Ok '%s'" % line[len("[ok] "):])
                     else:
@@ -337,11 +336,6 @@ class PlanTests(unittest.TestCase):
                 frames, held, end = motion.schedule(plan)
                 self.assertEqual(sum(held), end)
                 self.assertGreaterEqual(min(held), motion_plan.SHORTEST)
-
-
-def python_minor() -> str:
-    import make_release
-    return ".".join(make_release.PYTHON_VERSION.split(".")[:2])
 
 
 class CheckTests(unittest.TestCase):

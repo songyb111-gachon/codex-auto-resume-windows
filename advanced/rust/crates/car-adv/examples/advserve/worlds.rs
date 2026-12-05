@@ -18,7 +18,7 @@ use car_adv::codex::lineage::Child;
 use car_adv::codex::session::{Channel, SessionError};
 use car_adv::codex::turns::Turn;
 use car_adv::engine::emptyreply::{LookWorld, Looks, Unreadable};
-use car_adv::engine::goal::{GoalSeen, GoalWorld};
+use car_adv::engine::goal::{GoalSeen, GoalWorld, M2bWord};
 use car_adv::engine::markerfree::Open;
 use car_adv::engine::promptqueue::TurnRunning;
 use car_adv::engine::usage::{self, CodexReads, MeterBackend, TurnSeen};
@@ -824,9 +824,11 @@ pub fn goal_world(session: i64, capability: &str) -> GoalWorld {
             })
         }),
         m2b: Arc::new(move || {
-            m2b.ask("m2b", Vec::new())
-                .map(|found| car_machine::pyval::truthy(&found))
-                .unwrap_or(false)
+            M2bWord::of_pass(
+                m2b.ask("m2b", Vec::new())
+                    .map(|found| car_machine::pyval::truthy(&found))
+                    .unwrap_or(false),
+            )
         }),
         clock: Arc::new(move || {
             clock
@@ -835,6 +837,10 @@ pub fn goal_world(session: i64, capability: &str) -> GoalWorld {
                 .and_then(|found| number(&found))
                 .unwrap_or(0.0)
         }),
+        // v0.6.26's tests have no seam for the Goal try (seat GF2): nothing is tried, as the reference.
+        held: Arc::new(|_| None),
+        engine: Arc::new(|| None),
+        tries: None,
     }
 }
 

@@ -405,6 +405,12 @@ pub fn status(runtime: &Runtime) -> Result<Map> {
     ) {
         shown.extend(found);
     }
+    // v0.6.27 beta.2 (#70; GOAL-FALLBACK-DESIGN 4, seat goaldiag): the Goal channel's tries per engine, the record
+    // Diagnostics' export carries, so the Dashboard's Diagnostics page shows it (advanced/gui/AdvancedGoalTries.cs). Only
+    // where a try was ever made, or the record is refused: every other world's status stays v0.6.26's.
+    if let Some(tries) = runtime.arming().goal_tries_view() {
+        shown.insert(Str::new("goal_tries"), tries);
+    }
     Ok(shown)
 }
 
@@ -496,8 +502,12 @@ pub fn meter_view(runtime: &Runtime) -> Result<Map> {
                 kit::small(minutes).is_some_and(|minutes| acting_of(capability).contains(&minutes));
             if acts && in_on && states.get(capability) == Some(ArmingState::Armed) {
                 let threshold = engine::usage::percent(option_of(capability), capability, minutes);
-                let reached = engine::usage::reached(row, threshold.as_ref(), now)
-                    .map_err(|raised| Error::python(kit::class_of(&raised.class), ""))?;
+                // The audit's F20 (seat fixb): a damaged meter row (a percentage that is no number) leaves the meter
+                // out, as an unreadable state does; the reference asked `usage.reached` outside its try and the
+                // status's and the tray's surface raised.
+                let Ok(reached) = engine::usage::reached(row, threshold.as_ref(), now) else {
+                    return Ok(Map::new());
+                };
                 if reached {
                     band = word;
                     break;
@@ -683,7 +693,8 @@ pub fn account_view(runtime: &Runtime) -> Map {
     notices_of(runtime, capability, "account", found)
 }
 
-/// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade.
+/// `diagnostics(runtime)`: the badge, the samples, the watched capabilities' log and the automatic check's grade - and,
+/// in the v0.6.27 betas, what the Goal channel's tries came to per engine (`goal_tries`, `Arming::goal_tries_view`).
 pub fn diagnostics(runtime: &Runtime) -> Map {
     let mut shown = badge(runtime);
     let found = runtime.arming().samples_view();
@@ -705,6 +716,10 @@ pub fn diagnostics(runtime: &Runtime) -> Map {
         && pyval::truthy(&check)
     {
         shown.insert(Str::new("auto_check"), check);
+    }
+    // v0.6.27 beta (#70): what the Goal channel's tries came to per engine, only where one was ever made.
+    if let Some(tries) = runtime.arming().goal_tries_view() {
+        shown.insert(Str::new("goal_tries"), tries);
     }
     shown
 }

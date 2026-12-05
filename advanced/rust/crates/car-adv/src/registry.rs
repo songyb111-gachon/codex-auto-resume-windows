@@ -40,6 +40,27 @@ pub fn capability_points() -> BTreeSet<Point> {
         .collect()
 }
 
+/// The points a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 3, seat GF2): its code is asked there
+/// ([`CapabilityDef::answers_at`], so [`Registry::at`] and the plug's `wants`), but the definition's `points` - what
+/// the listing, the statement and `CAPABILITY_POINTS` show and the registry diffs compare with v0.6.26 - stay the tag's.
+/// P23 (`verify`) is goal_continuation's alone: the Goal channel's try on an engine M2b was not made on.
+pub const BETA_POINTS: &[(&str, Point)] = &[("goal_continuation", Point::Verify)];
+
+/// The measurements a v0.6.27 beta made a part of a shipped capability rest on (GOAL-FALLBACK-DESIGN 2.5, seat GF3): the
+/// Goal channel's try is goal_continuation's part on an engine M2b was not made on, so M2b is warned of as that part's
+/// (`unmeasured` where it is unsettled, `measurement_failed` where it failed) and the listing names it beside M2 - never a
+/// tripwire (`standing` reads the route's own measurements alone). Read only where the world can try
+/// (`seam::Edges::goal_tries` answers): a world with no try - v0.6.26's, every reference diff's - has no such part. The
+/// definition's `narrowed_by` stays the tag's, so the registry's own tables and every diff of them are v0.6.26's.
+pub const BETA_NARROWED_BY: &[(&str, Measurement)] = &[("goal_continuation", Measurement::M2b)];
+
+/// The journal codes a v0.6.27 beta added to a shipped capability (GOAL-FALLBACK-DESIGN 2.5): what a Goal channel's try
+/// came to. `CapabilityDef::code` and `owns_code` read them beside the definition's own `codes`, which stay the tag's.
+pub const BETA_CODES: &[(&str, &[&str])] = &[(
+    "goal_continuation",
+    &["tried", "worked", "did_not", "unknown", "taken_back"],
+)];
+
 fn fullmatch(
     text: &str,
     first: impl Fn(char) -> bool,
@@ -151,8 +172,13 @@ impl CapabilityDef {
         self.points.iter().copied().collect()
     }
 
+    /// Whether its code is asked at `point`: one of its `points`, or a point a v0.6.27 beta added for it
+    /// ([`BETA_POINTS`]).
     pub fn answers_at(&self, point: Point) -> bool {
         self.points.contains(&point)
+            || BETA_POINTS
+                .iter()
+                .any(|(id, beta)| *beta == point && *id == self.id)
     }
 
     /// `option(key)`: the choice of `key` this capability offers, or `None`.
@@ -162,10 +188,84 @@ impl CapabilityDef {
 
     /// `code(word)`: `word` as this capability's journal writes it, or `None` if it is not one of its own.
     pub fn code(&self, word: &str) -> Option<String> {
-        self.codes
-            .iter()
-            .any(|code| code == word)
+        self.owns_code(word)
             .then(|| format!("{}.{word}", self.journal_prefix))
+    }
+
+    /// Whether `word` is one of its journal codes: its own, or one a v0.6.27 beta added for it ([`BETA_CODES`]).
+    pub fn owns_code(&self, word: &str) -> bool {
+        self.codes.iter().any(|code| code == word)
+            || BETA_CODES
+                .iter()
+                .any(|(id, codes)| *id == self.id && codes.contains(&word))
+    }
+
+    /// The measurements only a part of it rests on: its `narrowed_by`, and - where `beta` (the world can try the Goal
+    /// channel) - the ones a v0.6.27 beta added ([`BETA_NARROWED_BY`]) that it does not name already.
+    pub fn narrowed(&self, beta: bool) -> Vec<Measurement> {
+        let mut found = self.narrowed_by.clone();
+        if beta {
+            for (id, measurement) in BETA_NARROWED_BY {
+                if *id == self.id
+                    && !found.contains(measurement)
+                    && !self.measurements.contains(measurement)
+                {
+                    found.push(*measurement);
+                }
+            }
+        }
+        found
+    }
+}
+
+#[cfg(test)]
+mod beta_tests {
+    use super::*;
+
+    fn goal() -> CapabilityDef {
+        definitions()
+            .into_iter()
+            .find(|each| each.id == "goal_continuation")
+            .expect("goal_continuation ships")
+    }
+
+    #[test]
+    fn goal_continuation_s_try_rests_on_m2b_as_a_part_only_where_the_world_can_try() {
+        let goal = goal();
+        assert_eq!(
+            goal.narrowed_by,
+            Vec::<Measurement>::new(),
+            "the tag's definition"
+        );
+        assert_eq!(goal.measurements, vec![Measurement::M2]);
+        assert_eq!(goal.narrowed(false), Vec::<Measurement>::new());
+        assert_eq!(goal.narrowed(true), vec![Measurement::M2b]);
+        for other in definitions()
+            .iter()
+            .filter(|each| each.id != "goal_continuation")
+        {
+            assert_eq!(other.narrowed(true), other.narrowed_by, "{}", other.id);
+        }
+        assert!(problems(&goal).is_empty());
+    }
+
+    #[test]
+    fn goal_continuation_journals_what_a_try_came_to_and_nothing_else_gained_a_code() {
+        let goal = goal();
+        assert!(goal.codes.is_empty(), "the tag's definition");
+        for word in ["tried", "worked", "did_not", "unknown", "taken_back"] {
+            assert!(code_shape(word));
+            assert_eq!(goal.code(word), Some(format!("goal.{word}")));
+        }
+        assert_eq!(goal.code("expired"), None);
+        assert_eq!(goal.code(""), None);
+        for other in definitions()
+            .iter()
+            .filter(|each| each.id != "goal_continuation")
+        {
+            assert_eq!(other.code("taken_back"), None, "{}", other.id);
+            assert_eq!(other.code("tried"), None, "{}", other.id);
+        }
     }
 }
 
@@ -286,8 +386,33 @@ pub fn problems(definition: &CapabilityDef) -> Vec<String> {
         add("a resident answers at P8 and P22 alone: it sends nothing to Codex");
     }
     let requires: BTreeSet<&String> = definition.requires.iter().collect();
-    if requires.len() != definition.requires.len() || definition.requires.contains(&definition.id) {
+    // The audit's F8 (seat fixb): each required id has an id's shape too (the reference checked only that it was text).
+    if requires.len() != definition.requires.len()
+        || definition.requires.contains(&definition.id)
+        || !definition.requires.iter().all(|other| id_shape(other))
+    {
         add("requires");
+    }
+    // F8: a wording key named twice (the reference did not check `wordings`; a key the state keeps nothing for cannot be
+    // named here: `WordingKey` is closed).
+    if definition
+        .wordings
+        .iter()
+        .enumerate()
+        .any(|(at, key)| definition.wordings[..at].contains(key))
+    {
+        add("wordings");
+    }
+    // F8: `sends` that disagrees with the points - "sends nothing" where a point other than P3 leads to a send, or an
+    // action (which sends nothing to Codex) said to send. `steer_send` (P8 alone, sends) and `usage_pause` (P3 and P8,
+    // sends nothing) agree.
+    let a_point_sends = points
+        .iter()
+        .any(|point| *point != Point::Gates && crate::runtime::sending(*point).is_some());
+    if (definition.sends == Some(false) && a_point_sends)
+        || (definition.sends == Some(true) && action)
+    {
+        add("sends");
     }
     found
 }

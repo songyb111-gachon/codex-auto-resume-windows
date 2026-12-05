@@ -301,6 +301,12 @@ pub trait Code {
     fn resident(&mut self, _view: &dyn View) -> Spoke {
         Err(Raised::missing())
     }
+    /// P23 (v0.6.27 beta, no reference): a continuation its channel queued is still in Codex's queue - NOT_CONFIRMED
+    /// to have core take it back, or DEFER. `record` is core's row with core's clock as `now`. A code with no try of its
+    /// own defers: P23 is never a send, and a capability that never queued anything has nothing to say there.
+    fn verify(&mut self, _record: &Value) -> Spoke {
+        Ok(Said::Defer)
+    }
 
     // ------------------------------------------------------------------ the optional hooks (`_own`)
     /// `bind(scoped)`: its own view of the state, given once as the code is made.
@@ -338,6 +344,17 @@ pub trait Code {
     }
     /// `words_sent(record)`: a claim that carried its words committed.
     fn words_sent(&mut self, _record: &Value) -> Option<Result<(), Raised>> {
+        None
+    }
+    /// `moved(record, state)` (v0.6.27 beta, no reference): P14 handed on to a code that answers at P23 - core has moved
+    /// `record` to `state` (the Goal try's E5-E8). What it answers is not read and never trips it.
+    fn moved(&mut self, _record: &Value, _state: &str) -> Option<Result<(), Raised>> {
+        None
+    }
+    /// `taking_back(record)` (v0.6.27 beta, no reference): whether this code's P23 answer is what core is taking
+    /// `record` back for - read by the runtime's `not_delivered_on_open` tripwires, since the record core tells P14 at the
+    /// take-back carries the stored word but not the shown reason.
+    fn taking_back(&mut self, _record: &Value) -> Option<bool> {
         None
     }
     /// `acted_when_told(later)`: at P9, the journal's `acted` line is written when the route says it acted (`told`).

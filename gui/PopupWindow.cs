@@ -308,6 +308,12 @@ namespace CodexAutoResume
             else if (Visible) Update();
         }
 
+        /// Whether the core has given a view to draw (its `popup` field's `view`).
+        internal bool HasView()
+        {
+            return core != null && SurfaceRender.Field(core, "view") is Dictionary<string, object>;
+        }
+
         /// model.view as the core gave it, with what is under way here shown as busy (begin's set), and what was drawn kept
         /// for the clicks (drawn, drawn_tasks, drawn_paused).
         internal Dictionary<string, object> View()

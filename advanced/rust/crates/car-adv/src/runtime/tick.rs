@@ -5,8 +5,7 @@ use std::sync::Weak;
 use car_machine::json::Value;
 use car_policy::plug::{Errand, Guards, HookFailed, Point, View};
 
-use super::ask::class_of;
-use super::{Py, Raise, Runtime, Shared, Swept, tended};
+use super::{Py, Runtime, Shared, Swept, tended};
 use crate::capabilities::{Raised, Said};
 use crate::vocabulary::{ArmingState, JournalCode, OffReason, TRIPWIRES};
 
@@ -87,10 +86,13 @@ impl Runtime {
         for definition in self.registry.at(Point::Tick) {
             let state = states.state_of(&definition.id);
             if state != ArmingState::Armed && tended(&definition.id) {
-                // `_own(self._code_of(definition), "tend")`, outside the reference's try.
+                // `_own(self._code_of(definition), "tend")`. The audit's F16 (seat fixb): a `make` that raises here
+                // fails this capability's tend alone, as its tend's own raise does - the reference let it out of the
+                // whole tick (its line was outside the try), so one faulty make stopped P8 for every capability.
                 let tend = self.call_own(definition, |code| code.tend(view).map(Ok));
                 match tend {
-                    Err(raised) => return Err(Raise(class_of(&raised))),
+                    // Already off or watched: the next tick asks the make again.
+                    Err(_) => continue,
                     Ok(Some(Ok(Ok(Said::Errand(errand))))) => {
                         errands.push((definition.id.clone(), errand));
                         continue;

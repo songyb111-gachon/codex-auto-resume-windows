@@ -662,8 +662,31 @@ def an(case):
         code.bind(made.scoped)
     view = View(case.get("view"), made.log)
 
+    # fix72 (#72): "core" - the guard is core's own errand guard (store.errand_guard) on a real store in the case's home,
+    # recovery on; a "claim" step is core's claim of a record of the plug's own (store.reserve_record, the plug's ledger
+    # asked on core's connection, which attaches advanced.sqlite there for the rest of the process); "enabled" turns
+    # recovery on or off (a Pause that commits first).
+    store, plugs = None, []
+    if case.get("core"):
+        from codex_auto_resume.store import Store
+        store = Store(made.paths.state_dir)
+        store.set_enabled(True, made.clock[0])
+
+    def plug():
+        if not plugs:
+            from codex_auto_resume_advanced import policy as _policy
+            from codex_auto_resume_advanced.plug import AdvancedPlug
+            plugs.append(AdvancedPlug(made.paths, registry=REGISTRY, clock=lambda: made.clock[0],
+                                      policy=lambda: _policy.NONE, view=lambda: {}, measured=lambda: {}))
+        return plugs[0]
+
     @contextlib.contextmanager
     def guard():
+        if store is not None:
+            with store.errand_guard() as permitted:
+                made.log.append(["guard", permitted])
+                yield permitted
+            return
         permitted = permits.pop(0) if len(permits) > 1 else permits[0]
         made.log.append(["guard", permitted])
         yield permitted
@@ -673,7 +696,13 @@ def an(case):
             answers.append(None)
             continue
         try:
-            if step[0] == "tick":
+            if step[0] == "claim":
+                answers.append(norm(list(store.reserve_record({"record_id": step[1], "thread_id": step[2]},
+                                                              made.clock[0], ledger=plug()))))
+            elif step[0] == "enabled":
+                store.set_enabled(step[1], made.clock[0])
+                answers.append(None)
+            elif step[0] == "tick":
                 errand = code.tick(view)
                 answers.append(said(errand))
             elif step[0] == "run":
@@ -689,6 +718,10 @@ def an(case):
         except Exception as error:
             answers.append({"error": type(error).__name__})
     made.close()
+    for each in plugs:
+        each.runtime.state.close()
+    if store is not None:
+        store.close()
     return {"answers": answers, "log": made.log}
 
 

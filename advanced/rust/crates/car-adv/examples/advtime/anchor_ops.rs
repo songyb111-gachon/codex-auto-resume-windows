@@ -8,8 +8,8 @@ use car_platform::localclock::Crt;
 use std::sync::{Arc, Mutex};
 
 use car_adv::capabilities::Raised;
-use car_adv::engine::anchor::{RequestBackend, UsageSession, WindowAnchor};
-use car_policy::plug::Errand;
+use car_adv::engine::anchor::{Communicate, RequestBackend, UsageSession, WindowAnchor};
+use car_policy::plug::{Errand, Guarded, HookFailed};
 
 use crate::common::{Case, Script, error, f64_of, get, list, lock, object, text};
 use crate::wake_ops::{StandView, shown_tick};
@@ -165,8 +165,48 @@ impl RequestBackend for StandBackend {
     }
 }
 
+/// A request a case scripts in place of the process (`asked`: its exit code, what it printed and its errors) - the Rust
+/// tests' own (seat fix72), so no child is started; the reference's diffs never set it.
+struct Asked(i64, Vec<u8>, Vec<u8>);
+
+impl Communicate for Asked {
+    fn communicate(&mut self, _timeout: f64) -> Result<(i64, Vec<u8>, Vec<u8>), bool> {
+        Ok((self.0, self.1.clone(), self.2.clone()))
+    }
+    fn kill(&mut self) -> bool {
+        true
+    }
+}
+
+/// `core` (seat fix72, #72): core's own store in the case's home, recovery on - its errand guard is the case's guard,
+/// and a `claim` step is core's claim of a record of the plug's own, the plug's ledger asked on core's connection.
+fn core_store(made: &Case) -> car_store::Store {
+    let store = car_store::Store::open(
+        std::path::Path::new(&made.paths.state_dir),
+        Arc::new(car_control::host::Probe),
+    )
+    .expect("core's store in the case's home");
+    store
+        .set_enabled(true, *lock(&made.clock))
+        .expect("recovery on");
+    store
+}
+
+fn claimed(found: car_store::Result<car_store::plugclaims::Claimed>) -> Value {
+    let word =
+        |found: Option<String>| found.map_or(Value::Null, |word| Value::Str(word.as_str().into()));
+    match found {
+        Ok((claimed, gate, reason)) => {
+            Value::Array(vec![Value::Bool(claimed), word(gate), word(reason)])
+        }
+        Err(_) => object(vec![("error", Value::Str("StoreError".into()))]),
+    }
+}
+
 fn capability(case: &Map) -> Value {
     let made = Case::new(case);
+    let core = matches!(get(case, "core"), Value::Bool(true)).then(|| core_store(&made));
+    let mut plug: Option<Guarded> = None;
     let home = std::path::PathBuf::from(text(get(case, "home")));
     let script = Arc::new(Script::new(get(case, "script"), made.log.clone()));
     let permits = Mutex::new(match get(case, "permitted") {
@@ -228,6 +268,20 @@ fn capability(case: &Map) -> Value {
         }),
         Box::new(Crt),
     );
+    let anchor_code = match get(case, "asked") {
+        Value::Object(asked) => {
+            let code = match get(asked, "code") {
+                Value::Int(number) => number.as_i64().unwrap_or(0),
+                _ => 0,
+            };
+            let out = text(get(asked, "out")).into_bytes();
+            let err = text(get(asked, "err")).into_bytes();
+            anchor_code.starting_with(Box::new(move |_, _, _| {
+                Ok(Box::new(Asked(code, out.clone(), err.clone())) as Box<dyn Communicate>)
+            }))
+        }
+        _ => anchor_code,
+    };
     if !matches!(get(case, "bind"), Value::Bool(false)) {
         anchor_code.bind_to(made.bound());
     }
@@ -241,12 +295,56 @@ fn capability(case: &Map) -> Value {
             continue;
         }
         let answer = match text(step.first().unwrap_or(&Value::Null)).as_str() {
+            "claim" => match &core {
+                None => object(vec![("error", Value::Str("AttributeError".into()))]),
+                Some(store) => {
+                    let ledger = plug.get_or_insert_with(|| {
+                        let clock = made.clock.clone();
+                        Guarded::new(Box::new(crate::gil::plug_with(
+                            std::path::Path::new(&text(get(case, "home"))),
+                            Arc::new(move || *lock(&clock)),
+                        )))
+                    });
+                    let mut record = Map::new();
+                    record.insert(
+                        "record_id".into(),
+                        step.get(1).cloned().unwrap_or(Value::Null),
+                    );
+                    record.insert(
+                        "thread_id".into(),
+                        step.get(2).cloned().unwrap_or(Value::Null),
+                    );
+                    claimed(store.reserve_record(&record, *lock(&made.clock), ledger, None))
+                }
+            },
+            "enabled" => match &core {
+                None => object(vec![("error", Value::Str("AttributeError".into()))]),
+                Some(store) => match store.set_enabled(
+                    matches!(step.get(1), Some(Value::Bool(true))),
+                    *lock(&made.clock),
+                ) {
+                    Ok(()) => Value::Null,
+                    Err(_) => object(vec![("error", Value::Str("StoreError".into()))]),
+                },
+            },
             "tick" => shown_tick(anchor_code.ticked(), &mut errand),
             "run" => match &errand {
                 None => Value::Str("none".into()),
                 Some(errand) => {
                     let log = made.log.clone();
                     let mut guards = |body: &mut dyn FnMut(bool) -> Value| {
+                        if let Some(store) = &core {
+                            let log = log.clone();
+                            return store
+                                .errand_guard(None, |permitted| {
+                                    lock(&log).push(Value::Array(vec![
+                                        Value::Str("guard".into()),
+                                        Value::Bool(permitted),
+                                    ]));
+                                    body(permitted)
+                                })
+                                .map_err(|_| HookFailed);
+                        }
                         let permitted = {
                             let mut held = lock(&permits);
                             if held.len() > 1 {

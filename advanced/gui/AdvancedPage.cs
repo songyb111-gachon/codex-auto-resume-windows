@@ -187,6 +187,8 @@ namespace CodexAutoResume
             FleetApplied(reply);
             // early_reset's line on Pending, while the status carries it (AdvancedEarly.cs, v0.6.19 #50).
             EarlyApplied(reply);
+            // v0.6.27 beta.2 (#70): goal continuation's tries on Diagnostics, while the status carries them (AdvancedGoalTries.cs).
+            GoalTriesApplied(reply);
             // The reset window_anchor's last start fixed, for its card (AdvancedAnchor.cs, v0.6.20).
             AnchorApplied(reply);
             // The reset rules waiting, read again when the status's counts of them change (AdvancedResets.cs).
@@ -1263,6 +1265,16 @@ namespace CodexAutoResume
                 line.Margin = Pad(0, Brand.SpaceS, 0, 4);
                 head.Controls.Add(line);
             }
+            // v0.6.27 beta (#70): on a Codex measurement M2b was not made on, Goal continuation tries the Goal channel at
+            // each interruption; what those tries came to on this Codex, under the check line, in the same ink.
+            string triedLine = TriedLine(statement);
+            if (triedLine != null)
+            {
+                Label line = HelpText(triedLine);
+                line.ForeColor = Ink;
+                line.Margin = Pad(0, checkLine != null ? 0 : Brand.SpaceS, 0, 4);
+                head.Controls.Add(line);
+            }
             // Each warning under their title, as a field of the statement is under its own, and the note that none of
             // them stops the person under them.
             Dictionary<string, object> warnings = Map(statement, "warnings");
@@ -2210,6 +2222,35 @@ namespace CodexAutoResume
             return null;
         }
 
+        /// v0.6.27 beta (#70): what the Goal channel's tries came to on the Codex in force (the statement's `tried`), where
+        /// measurement M2b was not made on it - how many worked, did not and could not be confirmed, and the last one with
+        /// when - or null where the statement has no tries to tell (M2b settled, Codex unknown, another capability, or an
+        /// edition that does not try).
+        private string TriedLine(Dictionary<string, object> statement)
+        {
+            Dictionary<string, object> tried = Map(statement, "tried");
+            string engine = Str(tried, "engine");
+            if (engine == null) return null;
+            int worked = Whole(Get(tried, "worked")), didNot = Whole(Get(tried, "did_not")), unknown = Whole(Get(tried, "unknown"));
+            if (worked + didNot + unknown == 0)
+                return Word("page.tried.none", "M2b has not been measured on {engine}, so each interruption there is tried. Not tried yet.", "engine", engine);
+            string said = Word("page.tried.counts", "M2b has not been measured on {engine}, so each interruption there is tried. Tries so far - worked: {worked}, did not work: {did_not}, could not be confirmed: {unknown}.", "engine", engine)
+                .Replace("{worked}", Mirror.Embed(worked.ToString(CultureInfo.CurrentCulture)))
+                .Replace("{did_not}", Mirror.Embed(didNot.ToString(CultureInfo.CurrentCulture)))
+                .Replace("{unknown}", Mirror.Embed(unknown.ToString(CultureInfo.CurrentCulture)));
+            string last = Str(tried, "last");
+            double at = Number(tried, "last_at");
+            string when = at > 0 ? When(at) : "";
+            string lastLine = null;
+            if (last == "worked")
+                lastLine = Word("page.tried.last.worked", "Last try, {when}: it worked.", "when", when);
+            else if (last == "did_not")
+                lastLine = Word("page.tried.last.did_not", "Last try, {when}: it did not work.", "when", when);
+            else if (last == "unknown")
+                lastLine = Word("page.tried.last.unknown", "Last try, {when}: what came of it could not be confirmed.", "when", when);
+            return lastLine == null ? said : said + " " + lastLine;
+        }
+
         /// A statement as the dialog shows it: every warning, with its title and the note under them; for "on", the
         /// Codex version it is for; and its five fields.
         private void AppendStatement(StringBuilder text, string state, Dictionary<string, object> statement)
@@ -2217,6 +2258,8 @@ namespace CodexAutoResume
             string gap = Environment.NewLine + Environment.NewLine;
             string checkLine = CheckLine(statement);
             if (checkLine != null) text.Append(gap).Append(checkLine);
+            string triedLine = TriedLine(statement);
+            if (triedLine != null) text.Append(checkLine != null ? Environment.NewLine : gap).Append(triedLine);
             Dictionary<string, object> warnings = Map(statement, "warnings");
             List<object> said = Items(warnings, "items");
             if (said != null && said.Count > 0)

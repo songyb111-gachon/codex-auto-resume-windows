@@ -296,6 +296,110 @@ def subsystem(image: bytes) -> int | None:
     return int.from_bytes(image[offset + 92:offset + 94], "little")
 
 
+def _sections(image: bytes, offset: int) -> list:
+    """The section table of the PE image whose signature is at `offset`: (virtual address, virtual size, file offset,
+    raw size) for each section."""
+    count = int.from_bytes(image[offset + 6:offset + 8], "little")
+    table = offset + 24 + int.from_bytes(image[offset + 20:offset + 22], "little")
+    found = []
+    for index in range(count):
+        at = table + 40 * index
+        if at + 40 > len(image):
+            break
+        size, address, raw_size, raw = (int.from_bytes(image[at + start:at + start + 4], "little")
+                                        for start in (8, 12, 16, 20))
+        found.append((address, max(size, raw_size), raw, raw_size))
+    return found
+
+
+def _file_offset(sections: list, rva: int) -> int | None:
+    for address, size, raw, raw_size in sections:
+        if address <= rva < address + size and rva - address < raw_size:
+            return raw + rva - address
+    return None
+
+
+def _name_at(image: bytes, sections: list, rva: int) -> str | None:
+    at = _file_offset(sections, rva)
+    if at is None:
+        return None
+    end = image.find(b"\0", at, at + 260)
+    return image[at:end].decode("ascii", "replace") if end > at else None
+
+
+def imports(image: bytes) -> list:
+    """Every DLL the PE image imports - its import table and its delay-load table - lowercased, in table order; an image
+    with neither table (or no PE image) imports none. Read here so that no tool beyond Python is needed (seat crtfix)."""
+    if len(image) < 64 or image[:2] != b"MZ":
+        return []
+    offset = int.from_bytes(image[60:64], "little")
+    if offset < 64 or offset + 24 > len(image) or image[offset:offset + 4] != b"PE\0\0":
+        return []
+    optional = offset + 24
+    magic = int.from_bytes(image[optional:optional + 2], "little")
+    directories = {0x10B: optional + 96, 0x20B: optional + 112}.get(magic)
+    if directories is None:
+        return []
+    count = int.from_bytes(image[directories - 4:directories], "little")
+    sections = _sections(image, offset)
+    found = []
+    # (directory, descriptor size, where the DLL's name RVA is in a descriptor): the import table (IMAGE_IMPORT_DESCRIPTOR,
+    # Name at 12) and the delay-load table (IMAGE_DELAYLOAD_DESCRIPTOR, DllNameRVA at 4). Both end with a zero descriptor.
+    for index, size, name_at in ((1, 20, 12), (13, 32, 4)):
+        if index >= count:
+            continue
+        rva = int.from_bytes(image[directories + 8 * index:directories + 8 * index + 4], "little")
+        at = _file_offset(sections, rva) if rva else None
+        while at is not None and at + size <= len(image):
+            descriptor = image[at:at + size]
+            if not any(descriptor):
+                break
+            name = _name_at(image, sections, int.from_bytes(descriptor[name_at:name_at + 4], "little"))
+            if name:
+                found.append(name.lower())
+            at += size
+    return found
+
+
+# What a shipped program may import (seat crtfix): Windows' own DLLs, which every Windows 10 and 11 carries in System32,
+# and the API sets the loader resolves there. The Visual C++ runtime is not one of them: vcruntime140.dll, msvcp140.dll
+# and their kin come with the Visual C++ redistributable, which a clean Windows (Windows Sandbox) lacks, and v0.6.26's
+# bundled Python carried its own; the Rust programs link the C runtime statically (target-feature=+crt-static,
+# tools/rustflags.sh and .cargo/config.toml in both workspaces) and so import none of it. A DLL outside this list stops
+# the build, so a new import is judged before it ships.
+SYSTEM_DLLS = frozenset({
+    "advapi32.dll", "bcrypt.dll", "bcryptprimitives.dll", "combase.dll", "comctl32.dll", "comdlg32.dll", "crypt32.dll",
+    "dbghelp.dll", "dwmapi.dll", "gdi32.dll", "imm32.dll", "kernel32.dll", "kernelbase.dll", "ntdll.dll", "ole32.dll",
+    "oleaut32.dll", "powrprof.dll", "propsys.dll", "psapi.dll", "rpcrt4.dll", "secur32.dll", "setupapi.dll",
+    "rstrtmgr.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "userenv.dll", "uxtheme.dll", "version.dll",
+    "wintrust.dll", "wtsapi32.dll",
+})
+SYSTEM_API_SETS = ("api-ms-win-core-", "api-ms-win-crt-")
+# The C runtime a clean Windows lacks, by name, so that the refusal says what it is.
+VC_RUNTIME = re.compile(r"^(?:vcruntime\d|msvcp\d|msvcr\d|ucrtbased|vccorlib|concrt)", re.IGNORECASE)
+# Networking DLLs: the standard edition's programs import none (SECURITY.md and PRIVACY.md, "No network code in the
+# recovery runtime"); the advanced edition's own programs may (its courier).
+NETWORK_DLLS = frozenset({
+    "dnsapi.dll", "httpapi.dll", "iphlpapi.dll", "mswsock.dll", "urlmon.dll", "webio.dll", "websocket.dll",
+    "winhttp.dll", "wininet.dll", "ws2_32.dll", "wsock32.dll",
+})
+
+
+def foreign_imports(image: bytes, network: bool = False) -> list:
+    """The DLLs `image` imports that a clean Windows 10 does not carry, or that are networking DLLs where `network` is
+    False; each with why."""
+    found = []
+    for name in imports(image):
+        if VC_RUNTIME.match(name):
+            found.append("%s (the Visual C++ runtime, which a clean Windows lacks)" % name)
+        elif name in NETWORK_DLLS:
+            if not network:
+                found.append("%s (a networking DLL)" % name)
+        elif name not in SYSTEM_DLLS and not name.startswith(SYSTEM_API_SETS):
+            found.append("%s (not one of Windows' own DLLs)" % name)
+    return found
+
+
 def edition_binaries(edition: str) -> dict:
     """What `edition`'s workspace builds into its archive's app/bin: EDITION_BINARIES, and the advanced edition's own."""
     return dict(EDITION_BINARIES, **(ADVANCED_BINARIES if edition == "advanced" else {}))
@@ -426,6 +530,22 @@ def refuse_proof_builds(stage: Path) -> None:
                              % (entry, PROOF_REGISTRY.decode("ascii")))
 
 
+def refuse_foreign_imports(stage: Path, edition: str) -> None:
+    """Every executable cargo built for the archive imports Windows' own DLLs alone (SYSTEM_DLLS, seat crtfix): one that
+    needs the Visual C++ runtime - which a clean Windows lacks - or any other DLL stops the build, and so does a
+    networking DLL in any program but the advanced edition's own (car-bin's core, the setup program and car_core.dll
+    built with car-adv, and MW's helper). car-legacy, the link program and the MCP launcher are the standard workspace's
+    in both editions, and network-free in both."""
+    networked = set(edition_binaries(edition).values()) if edition == "advanced" else set()
+    for entry in RUST_BUILT:
+        path = stage / entry
+        if not path.is_file():
+            continue
+        found = foreign_imports(path.read_bytes(), network=entry in networked)
+        if found:
+            raise SystemExit("%s imports what a shipped program may not: %s" % (entry, ", ".join(found)))
+
+
 def collect_launchers(stage: Path) -> None:
     for name in LAUNCHERS:
         copy(ROOT / "build" / "install" / name, stage, name)
@@ -457,6 +577,7 @@ def stage_edition(stage: Path, edition: str, release: str, bins=None, legacy=Non
     collect_app(stage, edition, release)
     collect_window(stage, edition, window, launcher, legacy, host)
     refuse_proof_builds(stage)
+    refuse_foreign_imports(stage, edition)
     collect_launchers(stage)
     declare(stage, edition, release)
     write(stage, MARKER, marker(edition, release))

@@ -66,7 +66,7 @@ display it, and Windows keeps them in its notification history.
   that includes two compatibility files, each with one writer: `config/compatibility.json`, the
   watcher's report, written atomically under the lock the watcher already holds; and
   `config/compat-cache.json`, the Codex compatibility data a person asked for, written only by the
-  validator (`controlcli compat-import`) and only after a document passed it. From v0.6.8 it also
+  validator (the bridge's `compat-import`) and only after a document passed it. From v0.6.8 it also
   holds `config/failure-seen.json`, one time - when a person last saw a failed recovery - which the
   watcher, the popup and the window write through a temporary file under one named lock, and which
   decides nothing but whether the icon is red. From v0.6.9 `logs/codex-start.log` holds one line
@@ -91,7 +91,7 @@ display it, and Windows keeps them in its notification history.
 - When you switch **Run at Windows sign-in** on or off in the window, its single `Run`
   value is written or removed.
 - Only when you ask for it, one diagnostics JSON file at a path you choose, from **Export
-  diagnostics...** in the window or `auto_resume.py diagnostics`. It holds versions, settings,
+  diagnostics...** in the window or `codex-auto-resume.exe diagnostics`. It holds versions, settings,
   every record's state, reason and the checks it is waiting on, the content-free journal (up to
   2,000 entries) and the last 300 lines of each log; conversation and interruption ids become
   aliases valid only inside that one file, and file-system paths, the Windows user name and
@@ -135,8 +135,8 @@ it while reading. Codex's state changes when the product asks official Codex int
 `codex queue` (add one message), `thread/queue/delete` (withdraw that same message), and
 `codex plugin` / `codex plugin marketplace` at install and uninstall (register, refresh or remove
 this product's plugin and marketplace). The advanced edition asks for more, each only while
-the capability that uses it is on, and only the methods that capability declares (the advanced package's
-`codex/protocol.py`): adding one message to a queue with no marker, setting a goal the usage limit paused
+the capability that uses it is on, and only the methods that capability declares (the advanced core's
+`codex/protocol.rs`): adding one message to a queue with no marker, setting a goal the usage limit paused
 active again, resuming, starting and interrupting a turn, compacting a conversation, reading the list of models and
 putting a conversation's model back, reading usage and spending a reset credit. *Stop near a limit* also stops a
 running turn through the Codex app's own channel, the `\\.\pipe\codex-ipc` pipe. Its measurement harness, when
@@ -146,18 +146,22 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
 
 ## Enforced properties
 
-- **No network code in the recovery runtime.** No file under `src/` or `scripts/*.py` - nor, in
-  the advanced edition, under its package's `advanced/src/` but for its courier (below) - imports a
-  networking module, and a test fails if one gains an import of a networking module, so the
-  watcher opens no connection of its own. That is a property of the code, checked by that test,
-  not a sandbox. In the advanced edition, from v0.6.20, the courier (the package's `courier/`) is the
+- **No network code in the recovery runtime.** From v0.6.27 the runtime is the Rust core
+  (`codex-auto-resume.exe`, `car_core.dll` and the programs beside them in `app\bin`), and the
+  standard edition's binaries carry no networking code: the only HTTPS and TLS code in the Rust tree
+  (car-platform's `winhttp` and `tls` modules) is called by the advanced edition's courier alone, and
+  the standard core imports no networking library (no `winhttp.dll`, no `ws2_32.dll`), so the watcher
+  opens no connection of its own. The Python sources in `src/` that the core replaces, still in the
+  tree as the reference its tests compare it with, import no networking module either - nor, in the
+  advanced edition, its package's `advanced/src/` but for its courier - and a test fails if one gains
+  such an import. That is a property of the code, not a sandbox. In the advanced edition, from v0.6.20, the courier (the package's `courier/`) is the
   one exception, and only while push notices, the status feed, the status server or Telegram's commands are on: a
   short-lived process of its own that sends to the services a person typed in and reads status.openai.com - or, for the
   last two, a resident one that listens on 127.0.0.1 or reads the paired Telegram bot (*The courier*, under
   [The advanced edition](#the-advanced-edition)). The advanced edition's compatibility report reaches GitHub only by starting gh, the
   GitHub CLI the person installed, when they ask in the Dashboard (*The compatibility report*, under
-  [The advanced edition](#the-advanced-edition)). *Run on another Python version* also reaches `www.python.org`, from a file of the
-  same package, but only when a button on its card is pressed (below). The traffic we know the product causes comes from elsewhere:
+  [The advanced edition](#the-advanced-edition)). *Run on another Python version*, which reached `www.python.org` up to
+  v0.6.26, has no code in the Rust build and is never offered (below). The traffic we know the product causes comes from elsewhere:
   - The Codex processes it starts ask OpenAI for your current usage (`account/rateLimits/read`)
     while a recovery is due. Codex identifies this tool to OpenAI by the client name and version
     the tool gives it: `codex_auto_resume` and `0.1` in v0.5.7; from v0.6.0, `codex_auto_resume`
@@ -252,28 +256,34 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   at raw.githubusercontent.com - with no query string and nothing about the machine in it; a
   download that ends on any other host is refused, and one over 256 KiB is refused before the
   validator is started. The body goes to a temporary file the bootstrap deletes afterwards, and is
-  never parsed or run by PowerShell: it is handed to this installation's own Python validator,
+  never parsed or run by PowerShell: it is handed to this installation's own validator,
   which is described under *Compatibility data can only restrict* below. An advanced installation asks one more constant URL on the same host the same way, for the advanced edition's measurement data.
-- **No shell, and no values in script text.** No Python code uses `shell=True`, `os.system`, `eval`
-  or `exec`, and every Python subprocess gets an argument list. Windows PowerShell runs the
-  installer, the uninstaller and the plugin's setup script; the Python runtime uses it to raise
+- **No shell, and no values in script text.** The Rust core starts every process through one
+  starter (car-platform's `spawn`), always with an argument list and `CREATE_NO_WINDOW`, never
+  through a shell, and it evaluates no code it reads. Windows PowerShell runs the
+  installer, the uninstaller and the plugin's setup script; the core uses it to raise
   notifications, and at setup to create the Start Menu shortcut (the list of running ChatGPT and Codex
   processes is not its: since v0.6.24 it is one Toolhelp snapshot in the program's own process, of which
   only the ChatGPT.exe and codex.exe rows are kept). Both receive their values - toast text, shortcut paths - as
-  environment variables read by a constant script (`src/codex_auto_resume/pwsh.py`). PowerShell
+  environment variables read by a constant script (car-platform's `pwsh`). PowerShell
   does not parse an environment variable's value as code, so no character in a conversation title
-  or a folder name can change what runs. The Python runtime starts PowerShell by its full path under
+  or a folder name can change what runs. The core starts PowerShell by its full path under
   `%SystemRoot%\System32`, and `Install.cmd` and `Uninstall.cmd` call both `chcp` and PowerShell the
-  same way, so a program of the same name sitting beside them is not run instead. The two small
-  Windows programs start the bundled Python with a command line quoted by the `CommandLineToArgvW`
-  rules.
+  same way, so a program of the same name sitting beside them is not run instead. The core quotes
+  every command line it starts by the `CommandLineToArgvW` rules, and the settings window and the
+  watcher host start the core (`app\bin\codex-auto-resume.exe`) by its full path, with the shell
+  and the console window both off.
 - **Its own code, found by path.** This is new in v0.6.0. The skill tells Codex (an instruction, not a check) to run the setup script by its
   absolute path inside the plugin, not as a relative `scripts/bootstrap.ps1`, which would resolve
-  against the user's project and could run a script of the same name from it. The sign-in launcher
-  starts the installed application; its fallback, for installations older than the application
-  directory, searches Codex's plugin cache only under this product's own marketplace
-  (`codex-auto-resume-windows`), and the only other copy it will start is the one recorded when
-  setup ran. If neither qualifies, the launcher logs that no engine was found and starts nothing.
+  against the user's project and could run a script of the same name from it. From v0.6.27 the
+  sign-in value names the installed watcher host, `app\bin\CodexAutoResume.exe`, by its full path.
+  A value an earlier version wrote, naming `runtime\pythonw.exe`, reaches the stand-in of that name
+  (see *Code signing*), which hands only the exact command lines published versions wrote to the
+  same host; the next setup writes the value again to name the host. Up to v0.6.26 the sign-in
+  launcher started the installed application; its fallback, for installations older than the
+  application directory, searched Codex's plugin cache only under this product's own marketplace
+  (`codex-auto-resume-windows`), and the only other copy it would start was the one recorded when
+  setup ran. If neither qualified, the launcher logged that no engine was found and started nothing.
   In v0.5.7 the skill gives the relative path, and the fallback accepts a same-named plugin from
   any marketplace in the cache.
 - **Exact thread only.** Thread ids must be canonical UUIDs. `--last` is never used.
@@ -311,7 +321,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   only Let it continue, bound to the exact record, lets it go. Each is off by default.
 - **An administrator's policy keys only hold back.** From v0.6.11 seven values under
   `Software\Policies\CodexAutoResume`, in `HKEY_LOCAL_MACHINE` or `HKEY_CURRENT_USER`, are read and
-  never written - `startup.py` is still the only code that writes the registry - and applied after the
+  never written - the core's `startup` module is still the only code that writes the registry - and applied after the
   settings are read, never to the file: they can pause recovery, force Observe only, turn off the update
   check or the status file, lower the attempts' ceiling, add quiet hours and, from v0.6.12, turn the power action off, and nothing else. Both
   places' restrictions hold, a malformed value is ignored, one that is there and cannot be read holds the
@@ -320,7 +330,7 @@ them `thread/goal/set`, `thread/queue/add` with words this product wrote, and `t
   on the key as well. They are what a cooperating installation obeys, not a lock: the program is the
   person's own, in their own folder, and a copy run from a source checkout reads none.
 - **Path confinement.** Owned directories are rejected if they are links, or if they resolve outside the
-  configured home. The resolve-based check also catches NTFS junctions, which `is_symlink()` does not.
+  configured home. The resolve-based check also catches NTFS junctions, which a plain symbolic-link test does not.
 - **No contention with the app's thread lock.** There is no byte-lock API anywhere in the adapter.
   Loaded state is determined purely from the Restart Manager inventory, so the tool never takes
   the app's own thread writer lock. Reading Codex's databases uses SQLite's normal shared read locks.
@@ -479,7 +489,7 @@ end replaces; it can only turn the action off. Anything else is logged as unsupp
   here, since the cause is then most likely this computer rather than that version, and it
   still sends nothing, exactly as incompatible does. A check that could not run stays unknown
   whatever the data claims, and unknown sends nothing. The validator,
-  `controlcli compat-import`, is the only writer of `config/compat-cache.json`: it refuses whole a
+  the bridge's `compat-import`, is the only writer of `config/compat-cache.json`: it refuses whole a
   document of an unknown format, a malformed or oversized one, one with a duplicate key or a
   number that is not finite, a range that tries to grant trust, one that says it needs a signature
   (the slot is reserved and nothing verifies one yet), one older than the data already in force or
@@ -606,7 +616,7 @@ edition - and the setup window says so first; it offers a box, off unless ticked
 - **Only the Dashboard's bridge turns one on.** Every capability starts off, and entering the
   edition turns every one off. A capability is turned on, or set to watch first, one at a time - or
   turned on together with what it needs, in one confirmation that shows every statement involved - and
-  only by a request on the local bridge the Dashboard uses (`controlcli serve`), which must still
+  only by a request on the local bridge the Dashboard uses (`codex-auto-resume.exe bridge serve`), which must still
   carry what the person has just been shown: the statement revision they read, the generation the
   list was read at - so that nothing turned off since is undone by a request that had not seen it -
   the warnings shown, and, for on, the Codex version shown. Every other surface may only turn
@@ -711,21 +721,23 @@ and *Send your own message when a limit resets* (read usage on a schedule).
 
 Each capability's session with the app server is started as core starts its own, with the same
 arguments and environment. It may call only the methods that capability declares
-(the advanced package's `codex/protocol.py`), and never calls a sign-in, token or attestation
+(the advanced core's `codex/protocol.rs`), and never calls a sign-in, token or attestation
 method. It answers the approval, permission, input and elicitation requests Codex may make of it -
 seven methods - with the refusal Codex's own schema gives each (a table in the same file), and
 every other request, a token
-refresh, an attestation or a tool call among them, with an error. Its package imports no
-networking module but in the courier's own folder (`tests/test_privacy_claims.py`,
-ADVANCED_NETWORK_MODULES), below. The compatibility report reaches GitHub only through gh, above.
+refresh, an attestation or a tool call among them, with an error. Its code calls the HTTPS and TLS
+code only from the courier's own folder (`courier/`), below; in the Python reference, the package imports
+no networking module but there (`tests/test_privacy_claims.py`). The compatibility report reaches GitHub
+only through gh, above.
 
-**Run on another Python version** (off until a person turns it on) reaches `www.python.org` alone, from a file in the
-courier's package, in the Dashboard's process and only when a button on its card is pressed. Before a byte of the package
-runs, its SHA-256 matches what python.org published, it unpacks flat into a new folder, its interpreters and library carry
-a valid signature of the Python Software Foundation, and every shipped module imports under it.
+**Run on another Python version** has no code from v0.6.27: the product is no longer Python, so there is no
+interpreter to change. Its definition is kept, hidden, and it is never offered; nothing of it runs, and it
+reaches nothing. Up to v0.6.26 it reached `www.python.org` alone, from the Dashboard's process and only when a
+button on its card was pressed, and ran nothing it fetched before its SHA-256 matched what python.org published
+and its interpreters carried the Python Software Foundation's signature.
 
 **The courier** (v0.6.20; push notices and the status feed, each off until a person turns it on). The
-advanced edition's only network code: `pythonw.exe` running the advanced package's `courier`, started by
+advanced edition's only network code: `codex-auto-resume.exe courier`, the advanced core's own program, started by
 the watcher at most once a minute while a notice waits or a status reading is due (or by the
 Dashboard's service for a test notice, a Telegram pairing or a reading now), windowless, in the
 starting process's job object made KILL_ON_JOB_CLOSE, one per installation under a named mutex. It
@@ -736,7 +748,7 @@ are the ones a person types (an ntfy topic, a webhook, an SMTP server on 465 or 
 for a Telegram bot, and status.openai.com for the status feed. A push carries a closed event, a
 failure category word, `task N` and the time - never a title, a path, an id, an error's text or a
 word of a conversation. Addresses, tokens and passwords are kept in Windows Credential Manager
-(`credentials.py`) and nowhere else; they never reach `advanced.sqlite`, a log, the journal, the
+(`credentials.rs`) and nowhere else; they never reach `advanced.sqlite`, a log, the journal, the
 diagnostics or a bridge answer. At most 30 notices an hour across channels, three tries each,
 dropped after seven days; twenty refusals in a day switch a channel off. Paused, nothing is written,
 sent or read. The status feed's words are shown, never read by any decision.
@@ -744,8 +756,8 @@ sent or read. The status feed's words are shown, never read by any decision.
 **The resident courier and the loopback API** (v0.6.22; each off until a person turns it on). The same program with
 `--serve`, kept running by the watcher while the status server is on: at most three restarts an hour, then its card says
 stopped; a mutex of its own, so it never holds a notice back; windowless, in the watcher's job object, so it ends with the
-watcher. It holds the one listening socket of this product (a test fails if a second shipped file can listen,
-`tests/test_privacy_claims.py`), bound to 127.0.0.1 alone, with exclusive use of its port - or to every network only
+watcher. It holds the one listening socket of this product (in the Rust core only the courier's `api.rs`
+opens one, and a test fails if a shipped script or window can listen, `tests/test_privacy_claims.py`), bound to 127.0.0.1 alone, with exclusive use of its port - or to every network only
 while *Open the status server to your local network* is on too, where Windows asks about its firewall and the product
 changes no rule. Each request, in this order: closed for five minutes to the program or device that sent ten wrong tokens
 in a minute (503) - each address counted on its own and this PC's own loopback as one, so a device on the network can
@@ -780,13 +792,13 @@ Group chats: every member of a paired group is obeyed; the statement says so. Th
 path, never in a log, the journal or an answer.
 
 **The measurement harness.** The advanced edition's archive also carries `measure` (the advanced
-package's `measure.py`), with which the owner finds out whether a
+core's `measure.rs`), with which the owner finds out whether a
 capability's route can work on a given Codex. It is not a capability: nothing turns it on, and it
 runs whether or not any capability is on - once for each request, when a person sends
 `measure <id>` over the same bridge, with a conversation id where they give one. No MCP tool
 reaches it, and the window offers it nowhere. Each measurement opens a `codex app-server --stdio`
 session of its own, limited to the requests the harness declares it may make (in the same
-`codex/protocol.py`) and answering Codex's requests as a capability's session does, and some of
+`codex/protocol.rs`) and answering Codex's requests as a capability's session does, and some of
 those methods change Codex's state or start work in the conversation named:
 
 - M2 and M2b set the conversation's existing goal active (`thread/goal/set`).
@@ -812,7 +824,7 @@ those methods change Codex's state or start work in the conversation named:
 
 Without a conversation id, the calls carry a placeholder id that is no one's. A record is written
 only into a source checkout's `docs/evidence/live/`, and holds booleans, counts and closed words
-(`evidence.py`). An installed copy has no such folder, so there the record is refused - but only
+(`evidence.rs`). An installed copy has no such folder, so there the record is refused - but only
 after the calls were made. Run a measurement only on a throwaway conversation.
 
 ## Destructive-operation safety
@@ -936,9 +948,19 @@ version resource described below are new in v0.6.0.
   in both in the same commit on `main`, and each edition's bootstrap checks its own archive against
   its own pin. A setup program has no pin of its own: it carries its edition's archive byte for
   byte, and `build/make_setup.py --check` shows that from the published files.
+- **Reproducible Rust binaries.** From v0.6.27. Both Rust workspaces are built by the toolchain they
+  pin (`rust-toolchain.toml`, Rust 1.100.0) with `--locked`, the linker's `/Brepro`, the build folder,
+  cargo's and rustup's paths remapped and no PDB (`tools/rustflags.sh release`), so no builder's path
+  or time is in the bytes. The release build's edition audit builds the standard archive a second
+  time, from `git archive` of the tag with `advanced/` deleted, in another folder, and refuses to
+  publish unless it is the same file; on every push, rust.yml builds the standard binaries twice, in
+  two folders, with and without `advanced/`, and compares them byte for byte. Two
+  different MSVC linker builds are not expected to give the same bytes: rebuild with the one the
+  tag's run used.
 - **Reproducible executables.** From v0.6.0. The in-box C# compiler stamps every build with the
   time and a random module id (MVID). `build/normalize_pe.py` fixes the PE timestamp and derives
-  the MVID from the module's content, so the two executables depend only on their source and the
+  the MVID from the module's content, so the C# executables - the settings windows and, from
+  v0.6.27, the watcher host - depend only on their source and the
   compiler build (which the build log records), and the release build compiles them twice and
   refuses to publish if the two builds differ. Text files are checked out with CRLF everywhere
   (`.gitattributes`), because their line endings are part of the archive's bytes. Two full builds
@@ -946,22 +968,30 @@ version resource described below are new in v0.6.0.
   byte-identical archives. For v0.6.0, the archive GitHub's runner published and a rebuild on another Windows machine had the same SHA-256 - a
   same-toolchain match, since the two used the same compiler build ([VERIFY.md](VERIFY.md)); two different
   compiler builds have never been compared.
-- **Version resource.** From v0.6.0. Both executables carry a Windows version resource -
+- **Version resource.** From v0.6.0. Every executable of ours - from v0.6.27 the Rust programs and
+  `car_core.dll` too - carries a Windows version resource -
   product, publisher, file and product version - generated from the plugin manifest, so a file's
   Properties name what it is. That is a label, not a signature: it says nothing about who built
   the file.
 
 ## Code signing
 
-Nothing this project builds is Authenticode-signed - the two executables, the setup programs,
-`Install.cmd`, `Uninstall.cmd` and the PowerShell scripts. The bundled Python interpreter keeps the signatures it
-was published with: the Python Software Foundation's on `pythonw.exe`, `python.exe` and the Python
-DLLs, and Microsoft's on the two Visual C++ runtime DLLs.
+Nothing this project builds is Authenticode-signed: the settings window, the watcher host
+(`CodexAutoResume.exe`), the Rust programs (`codex-auto-resume.exe`, `codex-auto-resume-setup.exe`,
+`codex-auto-resume-link.exe` and the MCP launcher `codex-auto-resume-mcp.exe`), `car_core.dll`, the two
+stand-ins `runtime\python.exe` and `runtime\pythonw.exe`, the setup programs, `Install.cmd`, `Uninstall.cmd` and
+the PowerShell scripts. From v0.6.27 an archive carries no Python interpreter, and so no file signed by anyone
+else; up to v0.6.26 the bundled Python kept the Python Software Foundation's signature on `pythonw.exe`,
+`python.exe` and its DLLs, and Microsoft's on two Visual C++ runtime DLLs.
 
-- What the sign-in entry starts is the bundled `pythonw.exe`, which carries the Python Software
-  Foundation's signature.
-- The two small executables - the settings window and the MCP launcher - are unsigned, and with
-  Smart App Control on, Windows may block them. On the manual route SmartScreen may warn, because a
+- What the sign-in entry starts is the watcher host, `app\bin\CodexAutoResume.exe`, which is unsigned. Up to
+  v0.6.26 it was the bundled `pythonw.exe`, with the Python Software Foundation's signature.
+- `runtime\python.exe` and `runtime\pythonw.exe` are not Python. They are a small program of this project's
+  (car-legacy, built from the Rust workspace), kept under those two names because every earlier version's
+  updater, sign-in value, notification button, skill and MCP launcher started an installation through them.
+  Each accepts only the exact command lines published versions used, refuses any other with nothing run, and
+  hands an accepted one to `app\bin\codex-auto-resume.exe` or the watcher host, with the same words after it.
+- Every program of ours is unsigned, and with Smart App Control on, Windows may block them. On the manual route SmartScreen may warn, because a
   ZIP downloaded in a browser and extracted with Explorer passes the mark of the web on to its
   files. A `.cmd` file cannot carry an embedded Authenticode signature.
 
@@ -1172,11 +1202,11 @@ unresumed, never a message sent twice.
 - Whether Codex shows an approval prompt for the tools
 marked destructive is up to Codex's approval settings, not this product.
 - Nothing this project
-builds is Authenticode-signed (the two executables, the setup programs, `Install.cmd`,
-`Uninstall.cmd` and the PowerShell scripts); the bundled Python interpreter keeps the signatures
-it was published with: the Python Software Foundation's on `pythonw.exe`, `python.exe` and the
-Python DLLs, and
-Microsoft's on the two Visual C++ runtime DLLs. Releases are not GitHub-immutable. Trust in a
+builds is Authenticode-signed (the windows, the watcher host, the Rust programs and `car_core.dll`,
+the two stand-ins under `runtime\`, the setup programs, `Install.cmd`, `Uninstall.cmd` and the
+PowerShell scripts), and from v0.6.27 an archive carries no file signed by anyone else: the Python
+interpreter, with the Python Software Foundation's signature, and the two Visual C++ runtime DLLs,
+with Microsoft's, are no longer in it. Releases are not GitHub-immutable. Trust in a
 download rests on the pinned digest and the provenance attestation (*Release integrity*,
 *Verifying a release*).
 - Archives v0.5.0 through v0.5.7 were built by

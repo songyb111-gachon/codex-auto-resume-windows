@@ -11,17 +11,42 @@ use std::time::Instant;
 use car_machine::domain::states::{may_be_queued, still_followed};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::{self, Py, truthy};
-use car_machine::vocab_gen::domain_public::{
-    RELEASABLE_WITHDRAWALS, SESSION_WITHDRAWALS, SUPERSEDE_WITHDRAWALS, UNDETERMINED_WAITS,
-};
+use car_machine::vocab_beta::{stored_withdrawal, undetermined_wait};
+use car_machine::vocab_gen::domain_public::{RELEASABLE_WITHDRAWALS, SUPERSEDE_WITHDRAWALS};
 use car_machine::vocab_gen::domain_states::WATCHED;
 use car_policy::classify::gates::was_resent;
 use car_policy::classify::value::{get, number, or_zero, text, text_of};
+use car_policy::plug::{Alternative, Answer, Guarded};
 
 use crate::{Correlate, Host, Row, Withdrawn};
 
 /// `FLAG_WITHDRAW_DELETED` (domain/public.py).
 const FLAG_WITHDRAW_DELETED: i64 = 4;
+
+/// The shown reason of a continuation an edition's channel queued that Codex did not take in time (v0.6.27 beta, P23).
+pub use car_machine::vocab_beta::CHANNEL_NOT_TAKEN;
+
+/// `channel_reason(row, now)` as car-engine answers it (v0.6.27 beta, P23): [`CHANNEL_NOT_TAKEN`] where the plug that
+/// wants P23 answers NOT_CONFIRMED for `row` (handed with `now`, core's clock, added), else None. NULL is never asked.
+pub fn channel_reason_of(plug: &Guarded, row: &Row, now: f64) -> Option<String> {
+    if plug.is_null() {
+        return None;
+    }
+    let mut told = row.clone();
+    told.insert(Str::from("now"), Value::Float(now));
+    matches!(
+        plug.verify(&Value::Object(told)),
+        Answer::Is(Alternative::NotConfirmed)
+    )
+    .then(|| CHANNEL_NOT_TAKEN.to_owned())
+}
+
+/// Whether `row` was taken back because Codex did not take a channel's continuation in time (P23): its stored word is
+/// `not_delivered_on_open`, its shown reason [`CHANNEL_NOT_TAKEN`].
+fn channel_taken_back(row: &Row) -> bool {
+    text_of(row, "last_error") == Some(CHANNEL_NOT_TAKEN)
+        && text_of(row, "withdraw_reason") == Some(stored_withdrawal(CHANNEL_NOT_TAKEN))
+}
 
 /// What an owned queue item becomes when it was taken back and nothing ran (`SETTLED`).
 pub const SETTLED: &[(&str, &str)] = &[
@@ -383,20 +408,30 @@ pub fn withdraw_reason<H: Host>(host: &mut H, row: &Row) -> Py<Reason> {
             host.session_reason(row, &loaded, now)
         };
         if let Some(reason) = reason {
-            return Ok(if undetermined && has(UNDETERMINED_WAITS, &reason) {
+            return Ok(if undetermined && undetermined_wait(&reason) {
                 Err(Undetermined)
             } else {
                 Ok(Some(reason))
             });
         }
-    } else if pyval::is(&loaded, "notLoaded") {
-        return take("not_loaded");
-    } else if now - submitted_or(row, now)? >= host.option("delivery_timeout_seconds") {
-        return Ok(if undetermined {
-            Err(Undetermined)
-        } else {
-            Ok(Some("expired".to_owned()))
-        });
+    } else {
+        // v0.6.27 beta (P23): an edition's channel's continuation Codex did not take in time, before core's own.
+        if let Some(reason) = host.channel_reason(row, now)? {
+            return Ok(if undetermined && undetermined_wait(&reason) {
+                Err(Undetermined)
+            } else {
+                Ok(Some(reason))
+            });
+        }
+        if pyval::is(&loaded, "notLoaded") {
+            return take("not_loaded");
+        } else if now - submitted_or(row, now)? >= host.option("delivery_timeout_seconds") {
+            return Ok(if undetermined {
+                Err(Undetermined)
+            } else {
+                Ok(Some("expired".to_owned()))
+            });
+        }
     }
     if host.projection_fresh(&thread) == Some(false) {
         return take("projection_stale");
@@ -417,13 +452,10 @@ fn delete<H: Host>(host: &mut H, thread: &str, queue_id: &Value) -> bool {
     matches!(host.delete_queue(thread, queue_id), Ok(Value::Bool(true)))
 }
 
-/// `SESSION_WITHDRAWALS.get(reason, reason)`.
+/// `SESSION_WITHDRAWALS.get(reason, reason)`, and a beta's `CHANNEL_WITHDRAWALS` (P23's `channel_not_taken` is stored
+/// as `not_delivered_on_open`).
 fn stored_reason(reason: &str) -> String {
-    SESSION_WITHDRAWALS
-        .get(reason)
-        .and_then(|node| node.as_str())
-        .unwrap_or(reason)
-        .to_owned()
+    stored_withdrawal(reason).to_owned()
 }
 
 /// `withdraw(row, queue_ids, reason)`: delete our queued item. A successful delete is not proof that it never ran:
@@ -534,6 +566,20 @@ pub fn settle<H: Host>(host: &mut H, row: &Row) -> Py<()> {
         for item in &queued {
             delete(host, &thread, get(item, "id"));
         }
+        // v0.6.27 beta (seat GF2, REVIEW-gf GFR-1; DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"):
+        // an item that came back after Codex said it was deleted is never released - the window below counts from the
+        // FIRST delete, so a release could follow the second by seconds and two continuations run. Every withdrawn row
+        // (a Pause, Observe only, a window ended, queue_for_open, other_sessions, the Goal try's take-back) ends unknown,
+        // never sent again. v0.6.26 (reconcile.py:262-270) deleted it again and kept the window: the intended difference
+        // GFR1-returned-item-unknown.
+        host.transition(
+            row,
+            "submission_unknown",
+            Some("withdraw_unconfirmed"),
+            Some(host.option("conservative_poll_seconds")),
+            None,
+            Row::new(),
+        )?;
         return Ok(());
     }
     // Looked at on every pass of the window, so a lag anywhere in it is known.
@@ -672,7 +718,13 @@ pub fn correlate<H: Host>(host: &mut H, row: &Row, found: &Map) -> Py<()> {
     let withdrawn = text_of(row, "state") == Some("withdrawn_unconfirmed");
     let reason = get(row, "withdraw_reason");
     let after_user = before_ours || has_value(SUPERSEDE_WITHDRAWALS, reason);
-    let extra = if withdrawn && has_value(RELEASABLE_WITHDRAWALS, reason) && !host.to_session(row) {
+    // v0.6.27 beta: a channel's continuation taken back (P23) that ran all the same ran despite our delete, as one taken
+    // back for any other reason of core's - not while paused or observing, which its stored word would otherwise say.
+    let extra = if withdrawn
+        && has_value(RELEASABLE_WITHDRAWALS, reason)
+        && !host.to_session(row)
+        && !channel_taken_back(row)
+    {
         Some(if pyval::is(reason, "paused") {
             "dispatched_while_paused"
         } else {

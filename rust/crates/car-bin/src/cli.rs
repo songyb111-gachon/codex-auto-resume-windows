@@ -1245,21 +1245,7 @@ fn autostart_line(app: &App) -> (bool, String) {
         }
         Ok(Some(value)) => {
             let argv = car_platform::cmdline::parse_command(&value);
-            let script = car_platform::cmdline::script_index(&argv);
-            let mut parts: Vec<&String> = argv.iter().take(1).collect();
-            if let Some(each) = argv.get(script) {
-                parts.push(each);
-            }
-            let missing: Vec<&&String> = parts
-                .iter()
-                .filter(|part| !Path::new(part.as_str()).exists())
-                .collect();
-            if let Some(first) = missing.first() {
-                let which = if argv.first() == Some(**first) {
-                    "its interpreter"
-                } else {
-                    "its launcher"
-                };
+            if let Some(which) = autostart_missing(&argv, &|part| Path::new(part).exists()) {
                 return (
                     false,
                     format!(
@@ -1274,6 +1260,30 @@ fn autostart_line(app: &App) -> (bool, String) {
             format!("autostart        : unavailable ({})", raised.class),
         ),
     }
+}
+
+/// Which part of a sign-in value's command line is missing, in the words the health check says, or None: its program
+/// and the script (or folder) after the program's options, the first missing one named. A Rust installation's value
+/// names its watcher host and its home (`host_command`), not an interpreter and a launcher, so a person reads which of
+/// those is missing (owner 2026-12-05, seat pyword); a Python version's value keeps the reference's words.
+fn autostart_missing(argv: &[String], exists: &dyn Fn(&str) -> bool) -> Option<&'static str> {
+    let script = car_platform::cmdline::script_index(argv);
+    let mut parts: Vec<&String> = argv.iter().take(1).collect();
+    if let Some(each) = argv.get(script) {
+        parts.push(each);
+    }
+    let first = parts.into_iter().find(|part| !exists(part.as_str()))?;
+    let host = argv.first().is_some_and(|program| {
+        Path::new(program.as_str())
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(car_platform::startup::HOST_PROGRAM[2]))
+    });
+    Some(match (argv.first() == Some(first), host) {
+        (true, true) => "its program",
+        (true, false) => "its interpreter",
+        (false, true) => "its home folder",
+        (false, false) => "its launcher",
+    })
 }
 
 fn cmd_doctor(machine: &Machine, global: &Global, io: &mut Io) -> Done {
@@ -2277,5 +2287,57 @@ mod edition_note_tests {
             car_policy::plug::Edition::Standard
         );
         let _ = std::fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
+mod autostart_missing_tests {
+    use super::*;
+
+    fn words(each: &[&str]) -> Vec<String> {
+        each.iter().map(|word| (*word).to_owned()).collect()
+    }
+
+    /// A Rust installation's sign-in value names its watcher host and its home: the health check says which of those
+    /// is missing, never an interpreter or a launcher the installation does not have (owner 2026-12-05, seat pyword).
+    #[test]
+    fn a_rust_value_names_its_program_and_its_home_folder() {
+        let value = words(&["C:/h/app/bin/CodexAutoResume.exe", "--home", "C:/h", "run"]);
+        assert_eq!(autostart_missing(&value, &|_| false), Some("its program"));
+        assert_eq!(
+            autostart_missing(&value, &|part| part.ends_with(".exe")),
+            Some("its home folder")
+        );
+        assert_eq!(autostart_missing(&value, &|_| true), None);
+        let other_case = words(&["C:/h/app/bin/codexautoresume.EXE", "--home", "C:/h", "run"]);
+        assert_eq!(
+            autostart_missing(&other_case, &|_| false),
+            Some("its program")
+        );
+    }
+
+    /// A Python version's value, and any other, keeps the reference's words (tests/rustdiff/diffs_cli.py holds them to
+    /// v0.6.26's).
+    #[test]
+    fn any_other_value_keeps_the_interpreter_and_the_launcher() {
+        let value = words(&[
+            "C:/h/runtime/pythonw.exe",
+            "-X",
+            "disable-remote-debug",
+            "C:/h/watcher-launcher.py",
+            "run",
+        ]);
+        assert_eq!(
+            autostart_missing(&value, &|_| false),
+            Some("its interpreter")
+        );
+        assert_eq!(
+            autostart_missing(&value, &|part| part.ends_with(".exe")),
+            Some("its launcher")
+        );
+        assert_eq!(
+            autostart_missing(&words(&["x"]), &|_| false),
+            Some("its interpreter")
+        );
     }
 }

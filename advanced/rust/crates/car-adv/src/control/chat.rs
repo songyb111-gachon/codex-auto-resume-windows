@@ -35,7 +35,11 @@ pub fn view(runtime: &Runtime, thread: &Value) -> Result<Value> {
     if !on(runtime, CAPABILITY) {
         return Ok(refused_here(Refusal::NotOn, runtime));
     }
-    let home = codex_home(runtime)?;
+    // The audit's F20 (seat fixb): a Codex home that cannot be named refuses with state_unavailable, as the card's
+    // own unreadable turns do; the reference asked `inuse.home` outside its try and the bridge's hook raised.
+    let Ok(home) = codex_home(runtime) else {
+        return Ok(refused_here(Refusal::StateUnavailable, runtime));
+    };
     let reader = Conversation {
         home,
         os: codex_os(),

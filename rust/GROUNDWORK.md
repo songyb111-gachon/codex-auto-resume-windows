@@ -11749,6 +11749,90 @@ rediff_advproxy.py --reference v0.6.26 --build       scope changed: none; GREEN 
   `beside()`; its asks are answered at the next request, so the test must be calling advserve (a poll) meanwhile.
 * `ops_proxy5e_flow::Ask` (a closure over a Side or a world) is the pattern for a car-adv object whose many hands are
   the test's: one Python `_Hands.answer(name, line)` serves both the test's own object and the shipped make's world.
+
+## Seat audit0: the intended-difference rails and the owner's audit answers O3, O1, O4, O2, O5 (branch `car-v0627-audit0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+
+A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per step; the commits are named in
+`git log car-v0627-int15..car-v0627-audit0`.
+
+### 1. The rails (tests/rustdiff `intended.json`, `intended.py`, `diffs_intended.py`, README "Intended differences")
+From the first beta a Rust difference from v0.6.26 is allowed only as a named entry resting on the owner's word (an
+AUDIT-v0628.md line under "Intended differences the owner accepted", or a DECISIONS.md heading). `intended.held(test,
+case, reference, rust)` gives EQUAL / INTENDED / DIFFER / STALE per case; `run.py` prints the tally, each INTENDED entry
+and each STALE one, and exits 1 on any DIFFER or STALE (gate check 1: `0 DIFFER`, `0 STALE`). Routed through it so far:
+diffs_cli `CliBase.run_cli`'s exit code (case `"<argv> [<kind>] <world JSON>"`), diffs_advmeasure `Compare.held` (every
+case, named `<op>#<sha256[:12] of the case>`, and every left file, `file <case name>/<file>`), diffs_audit0's own cases.
+Every other comparison of every other family still asserts equality directly: a difference there is a plain failure
+(a DIFFER), as before.
+
+### 2.-6. The fixes
+- **O3** (car-adv `evidence.rs`): `prerequisites(measurement)` - M1 loaded_listed+queue_listed, M2 goal_read+goal_set,
+  M2b goal_found+goal_set_active+queue_add_accepted+queued_turn_taken+goal_active_after, M5 queue_listed, M7
+  queue_add_accepted, MH second_home_reached, MA account_read, MQ/MT loaded_listed, MW wmi_started+kill_on_close+
+  survived_codex_close true and job_kills_on_close false. `complete` refuses a PASS against them with the EvidenceError
+  `PASS_CONTRADICTED` before writing (the record stays byte-equal); a FAIL is always taken; `outcome` settles nothing from
+  a contradicted pass (one written by v0.6.26 too). NOT DONE: the probes of measure_usage/looks/stage4/held/history/
+  scratch/accounts (M4, M6, M6b, MQO, MSTEER, ... ~40) have no prerequisites yet - each needs its final "confirm" branch
+  read; add rows to the same table (GF5 adds `m2b-try`'s, sharing M2b's row).
+- **O1** (car-adv `compatdata.rs`): `lapsed()` (the newest valid adopted/bundled document that has expired and that no
+  fresh higher-sequence document in force supersedes) and `keep_fails()`; `table_for` lays the in-force document, then
+  keeps the lapsed one's FAILs for the exact engine. Future-dated documents keep nothing (the owner's answer names
+  expiry only; G6 also names future-dated data - for the owner if wanted). NOT DONE: the statement saying the fail comes
+  from expired data (the draft's suggestion; a words change for GF3/F seats) and test_advanced_compat_data's amendment.
+- **O4** (car-platform `powerdown::turned_off`, `available_here`, `TURNED_OFF = "no_power_action"`; car-control
+  host.rs `power_available` and power.rs `REASONS`; car-watcher afterwork.rs `ThisPowerdown::available`, watchloop.rs
+  `World::power_turned_off` (default false) + `POWER_TURNED_OFF_LINE`, app.rs `App::power_turned_off`): while
+  CAR_NO_POWER_ACTION is set the bridge's `power-action` offers no action, each with the reason `no_power_action`
+  (arming is refused as for any unavailable action), the watcher's check before a countdown says unavailable, and the
+  watcher logs one line at its start. `available` itself (the reference's twin) is unchanged.
+  LEFT, the C# part: gui/SettingsPower.cs `PowerUnavailableLine` does not know `no_power_action` yet (it falls to the
+  privilege or sleep sentence). Wanted: in the Then-list loop treat it as `no_privilege` is treated (one line for all
+  three) with the new key `power.unavailable.no_power_action`, English "Nothing is offered: CAR_NO_POWER_ACTION is set
+  for this program, so it never puts this PC to sleep or shuts it down." - then the GUI set, one module at a time.
+  Seam for gate check 2: every test runner sets the variable, so a Rust-core run of the standard suite now sees the
+  start line in auto-resume.log and `power-action` answering "not available" from the real host (the harness's acts
+  world is untouched).
+- **O2** (car-bin `setup.rs` `watcher_running_code`): 0 running, 1 the mutex was free (nothing runs), 2 cannot tell.
+  Files portfixc also touches: none (O2 is car-bin; O4 touched car-watcher app.rs - one method, `power_turned_off`, after
+  `edition_badge` - and watchloop.rs/afterwork.rs, outside portfixc's api.rs/app.rs edits otherwise). NOT DONE: a
+  legacy_bootstraps case (a stopped watcher plus a failed pick: no watcher started) - for the installer seat.
+- **O5**: entry only (diffs_audit0 `O5Diff`: the reference's text stream on the locale code page without UTF-8 mode,
+  as the installed CLI ran, against car-bin's UTF-8).
+
+### For the beta changelog
+- O3: A measurement completed by hand is no longer accepted as a pass when the probe itself saw the step fail (for
+  example M2b's queued turn not taken); record a fail or measure again.
+- O1: Advanced compatibility data that has expired keeps its "does not work" verdicts until newer data replaces them;
+  only its "works" verdicts lapse.
+- O4: When CAR_NO_POWER_ACTION is set, the watcher says so in its log at start and the Dashboard shows the power action
+  as not available.
+- O2: `plugin_setup watcher-running` now ends with 1 when no watcher runs (2 only when it cannot tell), so an update
+  that fails no longer starts a watcher you had stopped.
+- O5: The command line writes UTF-8 when its output goes to a file or a pipe (it used the console code page).
+
+### For seats F1-F22 / GF
+Add an entry as README "Intended differences" says: the fix with a Rust test that fails before it; the AUDIT-v0628 line
+appended under "Intended differences the owner accepted"; a case routed through `intended.held` (route the family's
+comparison helper if it is not yet, giving each case a stable name); run it once without an entry and copy both answers
+from the DIFFER message into the entry. `run.py -k Intended` checks the file (needs the plans folder: `CODEX_AR_PLANS`).
+New catalog keys from this seat for the translation seat: none in the core catalogs (the watcher's line is a log line,
+English only); the C# key above when the C# part lands.
+
+### audit0: diffs, mutations and gates (2026-12-01)
+- O1 entry: 662695a5a. `run.py -k diffs_audit0 -k diffs_intended`: tests 4 EQUAL, 4 INTENDED, 0 DIFFER; cases 19 EQUAL,
+  13 INTENDED, 0 DIFFER, 0 STALE. The wider check (diffs_audit0, diffs_intended, diffs_advmeasure*, CompatDataDiff,
+  SetupDiff, diffs_watcher_loop, diffs_bridge_acting): 8659 cases EQUAL, 33 INTENDED, only O1's case DIFFER before
+  its entry.
+- Mutations (scratchpad `car-v0627-audit0-mutate.py`, each alone, restored, tree clean), all caught: R1 O5's entry
+  removed (O5Diff DIFFER); R2 O4's allowed result changed (O4Diff DIFFER); R3 a stale entry on O1's equal fresh case
+  (STALE); R4 O2's entry with no source (IntendedShape fails); O3 `contradicts_pass` always false (o3_tests); O1
+  `keep_fails` keeps nothing (o1_tests); O4 `available_here` ignores the variable (power_guard); O4 no start line
+  (watcher_api); O2 not running answers 2 (table). O5 changes no code: R1 is its mutation.
+- Gates: rust and advanced/rust fmt --check rc=0, clippy --locked --all-targets -D warnings rc=0 (after two test-module
+  fixes: IndexMap `shift_remove`, `format_args!`), cargo test --locked --no-fail-fast rc=0, cargo deny rc=0;
+  check_groundwork OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same;
+  no profile path in any binary).
+
 ## Seat gate2ci: gate check 2 on CI, and the tag tests the workflow and build text keep unedited (branch `car-v0627-gate2ci`, 2026-11-29)
 
 Base `321f306fd` (Integration 14). TEST-EDITS.md and DECISIONS.md "Gate check 2 and the tag's edited tests" (owner 2026-11-29).
@@ -13585,6 +13669,1151 @@ guards (gui_lock.sh) test_host_shell, test_host_contract, test_guiscan, test_sur
 * LAST-FILES-DESIGN's seats L1-L5 and the class (B)/(C) files; P1-P3 and spawnfix's kept differences (seat spawnfix2's).
 * A capability `make` answering None (Integration 14's AUDIT line): the main session's P-seat.
 
+## Seat O3: every probe's prerequisites (the owner's audit answer O3, what audit0 left) (branch `car-v0627-o3`, from fixb's `12a65f21b`, 2026-12-01)
+
+A BETA seat. audit0 gave `evidence::prerequisites` rows for M1, M2, M2b, M5, M7, MH, MA, MQ, MT and MW; this seat read
+the asking branch of every other probe at v0.6.26 (`measure.py`) and in car-adv (`measure*.rs`) and gave each of the 53
+measurements a row or a place in `PERSON_ONLY` (car-adv `evidence.rs`). Commits: one per probe module (measure.rs's
+own and the wants, usage, looks, stage4, held, history, scratch, accounts), then the table as a whole, then the diff.
+
+### The rule each row follows
+* A probe that settles its own verdict (MW, M3, M4, MN, MB, MF, MHK, MWAKE, M3B, MTOK, MGAVE, MPROFILE, MAUTO) wants
+  everything its own PASS branch wants: every blocked record it writes says "run it again", so none is passed by hand.
+* A probe that asks the person ("... then set the verdict") wants what its asking branch(es) want: the branches that
+  say "run again" or fail are what a pass must not contradict. Where two asking branches differ (MP1 without a
+  template, MOPEN held by a process core does not find to be the app, MSTEER/MSTEER2 an answer that did not come, MSWAP
+  a sign-in that could not be told) the row takes both.
+* Only what the probe SAW: an observation that can mean "could not be read" (MQG's `turns_after_open` 0, MSTEER's
+  `latest_turn_unchanged`, MQP's `found_elsewhere` - the shipped PASS has 1 -, any `client_id_on_user_item`: M3B's
+  shipped PASS records `client_id_recorded` false) is no prerequisite.
+* A missing field, or one of another type, contradicts (audit0's rule) - so a probe's "not reached" record (only
+  `thread_given`) is never passed for a measurement with a row; for a `PERSON_ONLY` one it is, since the probe saw
+  nothing to contradict.
+
+### The wants (`evidence::Want`)
+`Is(bool)`; `Isnt(bool)` (absent or null is no contradiction: the probe could not tell); `AtLeast(n)`, `AtMost(n)`
+(a whole number; a bool or float is none); `Word(words)`; `WordOrNull(words)`; `OrTrue(other)` (either of two routes);
+`SameAs(other)` (a count equal to another); `IsWhere(other, b)` / `IsntWhere(other, b)` (only where `other` is true).
+
+### The table as built (beyond audit0's rows)
+| module | measurement | wants |
+|---|---|---|
+| measure.rs | M3 | queue_add_accepted, correlatable true (its own pass) |
+| usage | MP1 | server_listed true; entrypoint_kept true where template_kept |
+| usage | MU | windows_read, count_read, details_with_full_read, details_left_out true; running_windows >= 1; max_drift_seconds <= 600 (MU_TOLERANCE) |
+| usage | MN | count_read true, has_credits false, first/second_outcome no_credit or nothing_to_reset, count_unchanged true |
+| usage | MR | may_spend, limit_reached, has_credits true; first_outcome reset; count_down_by_one true; second_outcome already_redeemed; count_unchanged_on_retry true |
+| held | M4 | holders_read true, held_before false, plugin_stop_hooks_trusted >= 1, turn_status failed, hook_noted true, history_status_when_hook_ran failed |
+| held | MQO | holders_read true, held_before false, add_accepted, queued_while_not_held, taken true |
+| held | MQG | as MQO and goal_found, goal_set_active true |
+| held | MQP | conversations >= 2, held_before <= 0, accepted = queued_in_own = taken = conversations, queued_elsewhere <= 0 |
+| held | MC1 | add_accepted, taken, turn_started true |
+| held | MOPEN | holders_read true, held_before false, link_opened true, holders >= 1 |
+| held | MSTEER | history_read, turn_in_progress true, steer_calls >= 1, steer_accepted or answer_uncertain |
+| held | MSTEER2 | as MSTEER and app_refused false |
+| history | ME | history_read, turn_found true |
+| history | MS | edges_read, edge_present true |
+| history | MK | plan_read, plan_found true |
+| history | MXA | history_read true |
+| history | MO | holder session or unknown (never none or app) |
+| history | MX | compact_accepted true |
+| history | MC2 | history_read true, started_first db, rollout or same (never neither) |
+| history | M3B | turn_started, turn_in_history true |
+| history | MTOK | rollout_read true, token_events >= 2, keys_present, totals_monotone true |
+| history | MGAVE | history_read true, overloaded_after_capacity_retries >= 1, gave_up_after_capacity_retries <= 0 |
+| scratch | MB | write_accepted, read_back, removal_restores, version_conflict_refused true |
+| scratch | MF | default_differs true; resume_override_session_only or restore_read_back |
+| scratch | MHK | features_read, schema_read, plugin_hooks_listed, stop_event true |
+| scratch | MWAKE | timer_set, slept, woke_on_time true |
+| scratch | MB2 | override_in_force, nothing_written, signed_in_chatgpt, turn_completed, thread_kept_openai, listed_after true |
+| scratch | M4B | declared true |
+| scratch | MANCHOR | idle_before, request_exit_zero, window_started, reset_near_five_hours true |
+| scratch | MIMG | local_image_accepted or data_address_accepted; taken, turn_started true; queued_keeps_all not false |
+| accounts | MAL | account_read, signed_in_before, signed_out_seen, signed_in_again_seen true |
+| accounts | MALR | as MAL; busy_turn_running, busy_queued, busy_unknown false; restart_outcome restarted or restarted_signed_out |
+| accounts | MPROFILE | store_word usable or null; profile_given, app_unchanged, account_read, own_account, usage_read true; real_file_unchanged, real_still_signed_in not false |
+| accounts | MSWAP | store_word usable or null; profiles_given, swapped, looked true; signed_in_as_target, signed_in_as_first not false; swapped_back true where signed_in_as_target; first_usage_read not false where swapped_back |
+| accounts | MAUTO | engine_accepted, experimental_taken, schema_whole, features_answered true |
+
+### The empty rows (`PERSON_ONLY`) and why
+* **M6, M6B** (measure.rs, stage4): one asking branch whatever was seen; the person confirms no window, prompt or
+  console and the turn in Codex afterwards. The turn is followed only to a bound (`turn_ended_by_itself` false or no
+  `turn_status` is no failure of a headless turn), `approvals_declined` is a count (the shipped M6B PASS has 0), and
+  `unsubscribed` / `app_running_after` are not the step.
+* **MP2, MP3** (usage): the probe opens nothing (`session_opened` is always false; both shipped PASSes say so): the step
+  is the person's in the app.
+* **MIPC, MAWS, MCLOUD** (looks): read-only looks whose one note asks the person to confirm against the app or Codex's
+  documentation whatever the look found; the pipe not there at that moment, or help text that names no switch, does not
+  answer the question (the shipped MIPC PASS has frame_read false).
+
+### Tests (car-adv `src/evidence_o3.rs`, `cargo test -p car-adv --lib evidence`: 18 tests, with audit0's 4)
+* Per family (`m3_wants_its_own_pass`, `usage_rows`, `looks_are_the_persons_alone`, `m6b_is_the_persons_alone`,
+  `held_rows`, `history_rows`, `scratch_rows`, `accounts_rows`, `m6_is_the_persons_alone`): the asking branch's record
+  is completed with a PASS (taken, settles); each wanted field changed or left out: the PASS refused with
+  PASS_CONTRADICTED and the file byte-equal, `outcome` of that completion None, a FAIL taken and settling.
+* `each_want_reads_its_field_as_the_probe_writes_it` (every want on bool, null, int, float, text, absent);
+  `every_measurement_has_a_row_or_is_the_persons_alone` (a new measurement - GF5's `m2b-try` - fails it until decided);
+  `every_field_a_row_names_is_one_its_probe_writes` (the probe sources, include_str!); `every_word_a_row_wants_is_a_closed_word`;
+  `the_shipped_records_settle_as_before` (every completed record under docs/evidence still settles; no shipped PASS is
+  contradicted).
+
+### Diff (tests/rustdiff diffs_audit0 `O3Diff`, `FAMILIES`)
+68 completions: audit0's 12 M2b cases first (their entry names the case folders by index), then per family in
+`FAMILIES` (M3, M6, MU, MR, MP2, MIPC, M6B, MQP, MOPEN, MSTEER2, MO, MTOK, MIMG, MF, MALR, MSWAP) the asking branch's
+record and the contradicted one, each completed with a pass and a fail. The 12 contradicted passes and their files are
+INTENDED under the one entry `O3-m2b-prerequisites` (now 34 cases; summary widened; source still audit0's AUDIT line,
+and AUDIT-v0628.md has seat O3's line beside it); the PERSON_ONLY families, every allowed pass and every fail are EQUAL.
+Filled by the README's way (run without an entry, copy both answers): scratchpad `car-v0627-o3-fill.py` (the case
+names it found differing were exactly the contradicted passes). `run.py --build --reference v0.6.26 --reference-python
+bundled -k Intended -k diffs_audit0 -k diffs_advmeasure`: 38 tests OK (2685 s, a loaded PC); tests 32 EQUAL, 6
+INTENDED, 0 DIFFER; cases through the rails 8693 EQUAL, 88 INTENDED, 0 DIFFER, 0 STALE.
+Advanced proxy (`advproxy/ledger.py --run`, the guard checked first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7. Not run:
+test_advanced_page_failed_measurement (a GUI module that compiles the page; it reads the bridge's failed flags, never a
+completion or an outcome, which are all this seat changed). The proxy forwards no completion (evidence is THROUGH and
+the proxy runtime's complete_measurement is S7.4's): Rust's `complete` is reached by advmeasure's `ev_complete` alone.
+
+### Mutations
+scratchpad `car-v0627-o3-mutate.py`, each alone, the file put back byte for byte (tree clean after), all CAUGHT:
+core M3's row emptied (m3_wants_its_own_pass); usage MU's emptied (usage_rows); looks MIPC given a row
+(looks_are_the_persons_alone); stage4 M6B given a row (m6b_is_the_persons_alone); held MQP's emptied (held_rows);
+history MO's emptied (history_rows); scratch MIMG's emptied (scratch_rows); accounts MSWAP's emptied (accounts_rows) -
+each also by every_measurement_has_a_row_or_is_the_persons_alone; and the wants: OrTrue ignoring the other route
+(scratch_rows, held_rows), IsWhere holding whatever the other field (usage_rows, accounts_rows), SameAs reading only its
+own count (held_rows) - each also by each_want_reads_its_field_as_the_probe_writes_it.
+
+### Gates
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0 (rust/ unchanged by this seat). check_groundwork
+OK (17 standard, 3 advanced crates); check_rebuild rc=0 (advanced built twice: every program the same; no profile path in
+any binary). privacy_scan clean on every file added or changed.
+
+### Re-diff
+`python -X utf8 tests/rustdiff/rediff_o3.py --reference v0.6.26` (measure.py, evidence.py and vocabulary.py changed since
+the tag, then O3Diff, MeasureEvidenceDiff and diffs_intended on the tag).
+
+### For GF5
+`m2b-try` shares M2b's row: add `M::M2b | M::M2bTry =>` (or the variant's name) in `prerequisites`; until then
+`every_measurement_has_a_row_or_is_the_persons_alone` fails on the new variant, and `every_field_a_row_names_is_one_its_probe_writes`
+holds the fields to what the probe writes.
+
+### For the beta changelog
+audit0's O3 sentence holds, widened: "A measurement completed by hand is no longer accepted as a pass when the probe
+itself saw the step fail or never reach the point it asks about (for example M2b's queued turn not taken, or MU with no
+5-hour window running); record a fail or measure again. Measurements whose step only a person can see (MP2, MP3, M6,
+M6B, MIPC, MAWS, MCLOUD) take the person's word as before."
+## Seat GF1: the core seam for #70's Goal try, verify and fall back - P23 (branch `car-v0627-gf1`, from `car-v0627-int15` `710599294`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF1, with the owner's
+answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every time, a 150 s
+window - the window and the tries are GF2's; core holds no memory and no window of its own). Re-diff:
+`python -X utf8 tests/rustdiff/rediff_gf1.py --reference v0.6.26`.
+
+### The seam, as GF2 uses it
+
+* **car-policy `plug/beta.rs`** (hand-written, beside the tag's `vocab_gen.rs`, which stays generated): `Point` and
+  `Alternative` are the tag's enums with `Point::Verify` ("verify", hook `verify`) and `Alternative::NotConfirmed`
+  ("not_confirmed") added last. `Point::ALL` / `Alternative::ALL` stay the TAG's lists in the tag's order (every table
+  built from them - the plug's export, car-adv's `CAPABILITY_POINTS`, the journal's points - is the tag's); `BETA` names
+  the new members; `parse` knows both. `HOOKS` / `ALTERNATIVES` give P23's hook and closed set `[NotConfirmed]`, read by
+  `hook_name` / `alternatives` before the generated maps. `plug::Point` / `plug::Alternative` re-export these.
+* **car-policy `plug/mod.rs`**: `Plug::verify(&self, record) -> Hook<Alternative>` (default DEFER);
+  `Guarded::verify(record) -> Answer<Alternative>`: asked ONLY while `wants(Point::Verify)` (the P20/P21 pattern) - NULL
+  and any plug that does not want it answer DEFER without being asked; a word outside `[NotConfirmed]`, an `Err` or a
+  panic is DEFER (the last two counted in `failures`). `PLUG_API` 8 -> 9.
+* **car-machine `vocab_beta.rs`** (hand-written, beside `vocab_gen.rs`): `CHANNEL_NOT_TAKEN` = "channel_not_taken";
+  `domain_public::{REASONS, CHANNEL_WITHDRAWALS = {channel_not_taken: not_delivered_on_open}, UNDETERMINED_WAITS}`;
+  `is_reason`, `undetermined_wait`, `stored_withdrawal` (SESSION_WITHDRAWALS, then CHANNEL_WITHDRAWALS, else the word)
+  read the tag's and the beta's together. `domain::public::reason_code` keeps `channel_not_taken` as a word (the
+  journal's reason and the record's public reason) instead of "other".
+* **car-scheduler**: `Host::channel_reason(&self, row, now) -> Py<Option<String>>`; `watch::channel_reason_of(plug, row,
+  now)` is the one answer (car-engine's `host.rs` calls it): NULL -> None; otherwise `plug.verify(row + {"now": now})`,
+  NOT_CONFIRMED -> `channel_not_taken`. `withdraw_reason` asks it after cancel, thread off, a person's turn or queued
+  input, superseded and Pause/Observe only, and only in the branch of a row neither `for_open` nor `to_session`, before
+  core's `not_loaded` and `expired`; a running turn that has not recorded who started it holds it (`undetermined_wait`).
+  `withdraw` stores `stored_withdrawal(shown)`: `withdraw_reason = not_delivered_on_open`, `last_error =
+  channel_not_taken`; P14 is told `withdrawn_unconfirmed` with `withdraw_reason not_delivered_on_open` (car-adv's two
+  tripwires on that word read the record's `queue_for_open`/SESSION facts, which this row has not - GF2 must check
+  `runtime/moved.rs:95,125` against a goal row). Then core's own paced deletes, settle and release, unchanged.
+  `correlate`: a P23 take-back that ran all the same is `dispatched_despite_delete` (the design's F7 (c)), not the
+  reference's `dispatched_while_observing` (kept for every core row: AUDIT-v0628 line of 2026-12-01).
+* **car-words `beta.rs`**: `reason.channel_not_taken` (English: "Taken back: Codex did not take the continuation in time.
+  It is sent the ordinary way once nothing ran."), `beta::text(key, locale, fields)` - English in every locale;
+  `UNTRANSLATED` lists the key for the translation seat. Not layered into `l10n::catalog`/`text` (the catalogs stay the
+  tag's copies); GF3 wires it where the timeline words a reason.
+* **car-harness**: `plugscript.rs` `Scripted::verify` (asked only where a script wants "verify" - no tag scenario does,
+  so `diffs_engine_plug` stays the tag's); `policy.rs` `Answering` wants P23 alone and answers it, `consult("verify",
+  word)`. `tests/rustdiff/channelrun.py`: an engine scenario in parts, a later part resuming the world an earlier one
+  left (the same ids, items, clock), on either side.
+* **tests/rustdiff**: `diffs_engine_channel.py` (`ChannelTakeBack`): P23 through the real car-engine, store and reader
+  (harness session, scripted plug), then v0.6.26's own Engine/Store/LocalSource and car-engine (NULL) each take up a copy
+  of that world (`moved`: the threads' rollout paths renamed - the reader takes a rollout under its home only) over the
+  same steps: equal traces, the release (`release_withdrawn`, `not_delivered_on_open`, claim refunded), one send; Rust
+  with the plug throughout: one take-back, two sends in all. This is the downgrade check on a scratch home.
+* **car-adv**: `PLUG_API` 9 only (the smallest answer: the trait's DEFER, and `runtime.wants(Verify)` is false because
+  `registry.at(Verify)` is empty - `CAPABILITY_POINTS` is built from the tag's `Point::ALL`). Behaviour unchanged.
+
+### What GF2 must do
+
+1. Add `Point::Verify` to the goal capability's points: `registry::CAPABILITY_POINTS` (from `Point::ALL`, the tag's)
+   must take `Point::BETA` too; `runtime/ask.rs` `hook()` routes `Point::Verify` to a new `Code::verify` (default DEFER);
+   `sending(Verify)` is None (a NOT_CONFIRMED is a take-back, never a send); `taken()` reads `alternatives(Verify)` already.
+2. `AdvancedPlug::verify(record)` -> `decided(self.ask(Point::Verify, &[record]))`; the record carries `now` (core's
+   clock) beside core's row; E3's window, digest and engine checks are the plug's, core has none.
+3. The journal's closed sets (`state/journal.rs` POINTS, `py::alternatives()`) are the tag's: "verify" and "not_confirmed"
+   journal as unknown words until GF2 joins `Point::BETA` / `Alternative::BETA` (advanced.sqlite schema 9 has no CHECK on
+   them; D13 keeps it frozen).
+4. P14: core tells `moved(record, "withdrawn_unconfirmed")` with `withdraw_reason` `not_delivered_on_open` and
+   `last_error` `channel_not_taken`; then the release `moved(record, <waiting state>)`, or `turn_started` (taken late), or
+   `submission_unknown` - E5-E8 read those.
+5. Intended differences. audit0's rails (9a7c0a6ea, merged here as f9c584189) hold one entry of GF1's:
+   `GF1-plug-api-9` (diffs_settings_plug `PlugDiff.test_plug_null_and_checks`, case `plug.tables PLUG_API`, 8 -> 9; the
+   family's new `judge` hook in settingsdiff.py routes that one value through `intended.held`, every other table still
+   compared). Nothing else differs with the NULL plug, so no other entry. The rest is advanced-only and has no
+   reference to compare with until GF4's goal corpus: `Point::Verify`, `Alternative::NotConfirmed`,
+   `channel_not_taken` (REASONS), CHANNEL_WITHDRAWALS, UNDETERMINED_WAITS + `channel_not_taken`, `reason_code`'s word,
+   correlate's `dispatched_despite_delete` for a P23 take-back, `reason.channel_not_taken`; GF4 writes their entries
+   where its advanced diffs meet them.
+6. Found by `diffs_engine_channel` (AUDIT-v0628, 2026-12-01, kept): the release keeps the first send's
+   `recovery_client_id`, so the ordinary continuation after ANY release is correlated against the old client id - in
+   codexsim, where every queue item carries one, it ends `submission_unknown` `ambiguous_receipt` (v0.6.26 alike). The
+   design's F2 ("one codex queue ... WORKED") meets it when the fallback send is queued under a client id (P15's
+   CLIENT_ID): GF2/GF4 should check F2 against it and bring it to the owner if the fallback must end recovered.
+
+### For the beta changelog
+
+Nothing user-visible in GF1 alone: the standard edition asks nothing new, and the advanced edition's plug never wants
+P23 until GF2. The changelog line belongs to GF2/GF3 (the try itself and its words).
+
+### Results
+
+```
+cargo test -p car-policy -p car-machine -p car-words -p car-scheduler     ok (car-scheduler tests/channel.rs: 8, F2/F6/F7a-c,
+                NULL and not-wanting plugs, for_open/to_session, core reasons first and the undetermined hold)
+run.py --reference v0.6.26 --reference-python bundled -k engine -k watcher -k policy -k scheduler -k plug -k ntended
+                Ran 66 tests in 7,412 s, OK; intended differences: 65 EQUAL, 1 INTENDED (GF1-plug-api-9), 0 DIFFER, 0 STALE
+                engine corpus 81 / 1,023 steps and walks 60 / 5,153 equal; engine plug corpus 81, walks 40, scripted 63 equal;
+                engine channel (GF1): v0.6.26 and car-engine settle the beta's world equal over 21 steps (1 send); whole run 2 sends
+after merging audit0 9a7c0a6ea and corefix (and 2b0f580db, the merge's missing import), run.py --build -k ChannelTakeBack -k PlugDiff
+                -k ntended: OK, 10 EQUAL, 1 INTENDED, 0 DIFFER, 0 STALE
+the 15 frozen modules, test_parts --worker tests (PYTHONPATH=src): Python 456 OK (1,057 s); CODEX_AR_CORE=rust 456 run, 1 FAIL
+                test_checkup BoundTests.test_only_the_newest_conversations_and_it_says_how_many_more (81 != 200, 131 in an
+                earlier run: a time-bounded look under load); alone under quiet.sh on the Rust lane: test_checkup 17 OK
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+privacy_scan.py on every file the seat added   clean
+check_rebuild.sh (CAR_REBUILD_DIR on D:)        rc=0: 12 standard programs the same with and without advanced/, 5 advanced built
+                twice the same; profile-path scan: none
+```
+
+### Mutations (scratchpad `car-v0627-gf1-mutate.py`: each alone in a tracked file, its tests run, restored; `git status` clean)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P23 asked for a for_open row (channel_reason before the for_open branch) | channel: p23_is_not_asked_for_a_for_open_or_to_session_row, core_reasons_win... |
+| 2 | the withdrawal map missing (CHANNEL_WITHDRAWALS not read) | channel: f2, f7b, ... (stored word `channel_not_taken`) |
+| 3 | PLUG_API left 8 | plug::beta p23_is_a_decision_point_of_one_answer (and GF1-plug-api-9 would DIFFER) |
+| 4 | the shown reason not stored (last_error the stored word) | channel: f2, core_reasons_win... |
+| 5 | verify asked while the plug does not want it | plug::beta a_plug_that_does_not_want_p23_is_not_asked |
+| 6 | an undetermined turn not holding the channel's take-back | channel: core_reasons_win_and_an_undetermined_turn_holds_the_take_back |
+| 7 | a P23 take-back that ran said dispatched_while_observing | channel: f7c_deleted_but_it_ran_is_the_turn_started_despite_the_delete |
+
+## Seat GF2: #70's Goal try, verify and fall back in car-adv (branch `car-v0627-gf2`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF2, with the
+owner's answers (try again every time, a 150 s window, no 10-minute hold after a take-back, the statement's revision
+kept, no separate switch). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf2.py --reference v0.6.26`.
+
+### The try as built
+
+* **`engine/goaltry.rs` (new)**: `goaltries.json` (format `car-goal-tries/1`) beside `autocheck.json`, written whole by
+  car-machine's writer (`write_json_atomic`) after the folder checks `autocheck::write` makes; `engines[]` (per engine:
+  worked, did_not, unknown, last, last_at; capped at 8, oldest dropped) is a record only - nothing reads it to decide;
+  `pending[]` (key = sha-256("goal-try:" + interruption id)[:32], goal = sha-256(goal id)[:16], engine, at, phase
+  `sent`/`taking_back`/`fell_back`, why; at most 16 in flight - P5 names no more - and 32 in all, fallen-back entries
+  dropped first; dropped at 24 h on every read; a file there but unreadable or damaged is refused, never overwritten). `decide(entry, now, engine,
+  goal)` is E3 as a pure function (engine changed, then goal another or not active, then `now - at >= 150` or `now <
+  at`; what cannot be read decides nothing; a `taking_back` entry keeps its why; a `fell_back` one is never judged).
+  `GoalTries` reads the file once per process (E9), writes every change at once, and one failed write makes it
+  unwritable until the watcher restarts (condition 5). A damaged file is read as empty (E10). `TriesFile`: `RealFile`
+  (the installation's) and `MemoryFile` (tests).
+* **`engine/goal.rs`**: `GoalWorld` gains `held` (`app_holds`), `engine` (the view's version) and `tries`; `m2b` is an
+  `M2bWord` {Pass, Fail, Unsettled, Unknown} - `m2b_word(version, table, checked)` over `autocheck::settled` (HERE a pass;
+  FAILED or GONE a fail; STANDS_IN or UNSETTLED unsettled - the automatic check never stands in for M2b; no version
+  Unknown). P5 asks `m2b` first (v0.6.26's order); Pass -> v0.6.26's channel (no entry, nothing written); Fail/Unknown ->
+  DEFER; an interruption with any entry -> DEFER (one try per interruption, FELL_BACK); Unsettled -> a try where the
+  tries are writable, the engine known and the app holds the conversation (`Some(true)`), then v0.6.26's `limited`.
+  A world with no tries asks nothing new at all - not the entry, not even the clock - so the examples' worlds (and the
+  proxy's) see exactly the reference's seam calls. `GoalChannel { hands, attempt }`; `send` with a try writes the entry once the goal is read (`usage_limited`) and before
+  the session opens - a failed write is `not_started` `queue_preflight_failed` - then v0.6.26's set + add exactly; an
+  answer of `not_started` drops the entry (VOID). `verify` (P23, E3) reads core's `now`, writes `taking_back` + why and
+  answers NOT_CONFIRMED. `moved` (P14): `turn_started` -> WORKED (same goal digest, active or complete) or DID_NOT;
+  `submission_unknown` -> UNKNOWN; a move out of `withdrawn_unconfirmed` with `last_error` `channel_not_taken` to a
+  non-terminal state while `taking_back` -> DID_NOT (why `not_taken`) or VOID (goal/engine changed), entry FELL_BACK;
+  any other end -> VOID; a FELL_BACK entry is dropped at its record's terminal state. P3's thread_available HOLD is
+  skipped for an interruption whose entry is `taking_back` or `fell_back` (the owner's Q3).
+* **`capabilities/mod.rs`**: `Code::verify` (default DEFER - a code with no try has nothing to say at P23, so not the
+  raise the other points default to), and the optional `Code::moved` and `Code::taking_back`.
+* **`runtime/ask.rs`**: `hook()` routes `Point::Verify` to `Code::verify`; `sending(Verify)` is None (no ceiling, no
+  claim); `taken()` reads `alternatives(Verify)` = [NotConfirmed].
+* **`plug.rs`**: `AdvancedPlug::verify` = `decided(ask(Verify, [record]))`.
+* **`runtime/moved.rs`**: P14 handed on to the codes at P23 (`verify_moved`): a code already made is told; one not made
+  is made where its capability last stood on or watched, or for a row a P23 take-back moved (after a restart no P23 is
+  asked of a row already taken back). Nothing new is read for a v0.6.26 row. The two `not_delivered_on_open` tripwires
+  (queue_for_open's override, other_sessions' SESSION gate) skip a row the try took back (`taken_back_by_a_try`): its
+  `last_error` is `channel_not_taken` (a row read from the store: the release), or a made code at P23 says so through
+  the new optional `Code::taking_back` (the try's entry is TAKING_BACK). The smallest correct answer: a goal row has no
+  queue_for_open override and needs no SESSION gate, but either can stand on it (a released for_open; a thread_available
+  that passed for a session - the world's tripwire test holds exactly that), and the stored word alone cannot tell whose
+  take-back it is. **Correction to GF1's section**: the record core tells P14 at the take-back
+  (`watch.rs` `withdraw`'s `told`) is the row plus `withdraw_reason` only - NOT `last_error` (v0.6.15-beta's shape, as
+  the reference); so the shown reason is only on the rows read back from the store (the release's P14, the settle). A
+  first version of this seat read `last_error` alone and other_sessions tripped; the world's test caught it once its
+  gate word was written `PASS` (upper case, as `decode_gates` takes it).
+* **`runtime/mod.rs`** `journal_word` and **`state/journal.rs`** `points()`/`answers()`: the journal's closed sets know
+  `Point::BETA` and `Alternative::BETA` (a P23 line reads `verify` / `not_confirmed`, not "other"); advanced.sqlite schema
+  9 is untouched (no CHECK on them).
+* **`registry.rs` `BETA_POINTS`** = [("goal_continuation", Verify)]: `CapabilityDef::answers_at` reads it, so `Registry::at`
+  and the plug's `wants(Verify)` ask goal_continuation alone - but the definition's `points` and `capability_points()`
+  stay the tag's, so the listing, the statement and diffs_advpolicy_words' `registry.constants` / `registry.definitions`
+  stay EQUAL (GF1 suggested taking `Point::BETA` into CAPABILITY_POINTS; that would DIFFER both tables for nothing).
+* **`product/worlds.rs`**: `m2b_word_of(edges)` (view, `table_for`, `checked_for`; any failure Unknown, the check
+  unreadable as none found), `engine_of(view)`, `goal_world` with `held` = `app_holds`, `engine` from `default_view`,
+  `tries` = `GoalTries::real(paths)`. The examples' worlds (advturns, advserve) give `held`/`engine` None and no tries:
+  v0.6.26's worlds have no seam for the try, so nothing is tried there and every v0.6.26 diff stays the tag's.
+
+### F1-F16, each with its test (`advanced/rust/crates/car-adv/tests/goaltry_world.rs` unless named)
+
+The scenario world: car-adv's real `AdvancedPlug` (runtime, arming, journal in a scratch home; goal_continuation armed
+through the Dashboard's `arm` with its warnings confirmed) inside car-policy's real `Guarded`, asked by car-scheduler's
+real `watch` (P23 through `channel_reason_of`, P14 from every move) over a fake Codex (goals, an app server whose set
+and add act on it, queue, history, scripted deletes); the engine's tick around it (P3, P5, the claim's `submitting`, the
+channel's send or core's own `codex queue`, counted) is done step by step in the engine's order. Not car-engine's whole
+tick: a full car-engine run with the advanced plug is GF4's diff family (it has the harness's engine).
+
+| | test |
+|---|---|
+| F1 | f1_taken_in_time_worked_and_the_next_interruption_tries_again |
+| F2, F2c | f2_and_f2c_never_taken_falls_back_every_time_and_counts_each_did_not (5 interruptions: 5 adds, 5 deletes, 5 releases, 5 ordinary sends, did_not 1..5; then a measured PASS uses v0.6.26's channel, a FAIL defers) |
+| F2b | f2b_the_window_is_150_seconds (taken at 149 s: worked, no delete; queued at 60 s and 149.9 s: nothing; 150 s: taken back) |
+| F3, F14 | f3_and_f14_taken_with_no_turn_ends_unknown_and_is_never_sent_again (no delete; `submission_unknown`; UNKNOWN; 25 h of passes send nothing). The capability turning itself off is arming's `settle` on the paid claim, unchanged and tested by the arming suite; the try adds nothing there |
+| F4 | f4_a_goal_ended_while_queued_is_taken_back_at_once_and_counts_nothing (complete, paused; a cleared goal decides nothing and the window does) |
+| F4b | f4b_a_goal_ended_after_the_turn_started_did_not_and_nothing_more_is_sent |
+| F5 | f5_a_goal_replaced_while_queued_is_taken_back_and_neither_id_is_kept |
+| F6 | f6_a_delete_that_fails_ends_unknown_after_five_and_never_sends |
+| F7 a-c | f7_deletes_that_are_not_confirmed_never_send_twice |
+| F8 | f8_a_restart_mid_verify_and_mid_take_back_keeps_one_add_and_one_ordinary_send (restarts after the add, after NOT_CONFIRMED and after the release) |
+| F9 | f9_the_engine_changed_mid_attempt_is_taken_back_and_counted_for_neither |
+| F10 | f10_an_unwritable_file_sends_nothing_and_a_damaged_one_ends_as_v0626 |
+| F11 | f11_core_reasons_win_during_verify (Pause, Observe only, cancel; thread off is core's same branch, GF1's channel.rs) |
+| F12 | f12_no_try_where_a_condition_fails (not held, cannot tell, engine unknown, M2b unknown, goal not usage_limited, for_open / to_session rows never asked) |
+| F13 | f13_a_clock_moved_back_is_not_taken |
+| F15 | f15_nothing_planted_reaches_the_file_or_the_journal (thread, goal, queue ids, words and interruption ids absent from the file and every journal column; the journal holds `verify` / `not_confirmed`). Diagnostics and the export are GF3's |
+| F16 | f16_off_and_watched_never_try_and_never_answer_p23 (off and watched: core's own send, `expired` at 300 s; off: `wants(Verify)` false) |
+| also | a_fallen_back_interruption_is_never_tried_again_and_never_held; the_take_back_trips_neither_queue_for_open_nor_other_sessions (other_sessions armed, the row's thread_available `["PASS", "session"]`); f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered |
+| units | engine::goaltry::tests (9: E3 over every input, round trip, caps 8/16, 24 h drop, damaged forms, unwritable, counts, the real file), engine::goal::tests (m2b_word is the route table; P23 is goal_continuation's beta point) |
+
+### F2 against GF1's finding: decided (a) and built (DECISIONS.md "GF2's F2 question", main session's pick 2026-12-01)
+
+GF1 found that `store.release_withdrawn` (v0.6.26 `store/claims.py`, car-store alike) keeps the first send's
+`recovery_client_id`, and the watch's `guard_queued` (car-scheduler `watch.rs:326`) sets it from the queued item only
+while it is None. The goal channel always queues under a client id (P15's, or its own uuid4), so after a take-back the
+row kept the try's client id; where Codex gives core's own `codex queue` item a client id too (codexsim gives every item
+one), `correlate` (`watch.rs:650`) found the ordinary continuation's turn under another id and ended the record
+`submission_unknown` `ambiguous_receipt`.
+
+Built (pick (a)): **car-store `claims.rs` `release_clears_client_id(row)`** - true only for a row whose `last_error` is
+`channel_not_taken` and whose `withdraw_reason` is `not_delivered_on_open` (a row only the beta's Goal try writes) -
+and `release_withdrawn` adds `recovery_client_id=NULL` to its UPDATE for that row alone. The watch then takes the
+ordinary item's own client id, and F2 ends as the design says: the turn started, recovered.
+* `rust/crates/car-store/tests/release_channel.rs`: `a_goal_try_taken_back_gives_up_its_client_id_when_released` (fails
+  before: mutation "the clause left out"), `every_other_release_keeps_the_client_id_as_v0626` (paused, observe_only,
+  window_ended, queue_for_open's / other_sessions' `not_delivered_on_open`, and `paused` with a `channel_not_taken`
+  last error; fails under mutation "clear on every release", option (b)).
+* The world (`goaltry_world.rs`) uses the same function in its store:
+  `f2_where_codex_gives_the_ordinary_send_a_client_id_the_fallback_is_recovered` (was `..._ends_ambiguous_as_v0626`):
+  the release clears the id, the watch takes the ordinary item's, the turn started, recovered; did_not 1, goal stays on.
+* Every other release stays v0.6.26's: `run.py -k diffs_store` - every store diff EQUAL (BusyDiff's lock timing failed
+  once under load, then passed alone); `diffs_engine_channel`: v0.6.26 and car-engine (NULL) settle the beta's world
+  equal step for step up to the release, equal at the release but for `recovery_client_id`, and what follows is the
+  intended difference **`GF2-release-clears-client-id`** (tests/rustdiff/intended.json; reference: kept, ends
+  `submission_unknown` / `ambiguous_receipt` / attempt 2 - a downgraded v0.6.26 watcher still never sends again; Rust:
+  cleared, ends `turn_completed` / attempt 2). `-k ChannelTakeBack -k ntended`: OK, 4 EQUAL, 1 INTENDED, 0 DIFFER.
+
+### For the integration
+
+* Files of fixb's or int15b's this seat touched (kept to what the try needs): `runtime/moved.rs` (the two tripwires'
+  `taken_back_by_a_try` early return and `verify_moved`), `runtime/mod.rs` (`journal_word` knows `Alternative::BETA`),
+  `state/journal.rs` (`points()` / `answers()`), `registry.rs` (`BETA_POINTS`, `answers_at`),
+  `capabilities/mod.rs` (`Code::verify`, `Code::moved`, `Code::taking_back`), `product/worlds.rs` (goal parts only), and the two example
+  worlds (`advturns/world.rs`, `advserve/worlds.rs`: `M2bWord::of_pass`, held/engine None, no tries).
+* `GoalWorld.m2b` is now `Fn() -> M2bWord` (not bool): any other seat that builds a `GoalWorld` gives `M2bWord::of_pass(bool)`
+  and `held: Arc::new(|_| None)`, `engine: Arc::new(|| None)`, `tries: None` to stay v0.6.26's.
+* `GoalHands::send` takes a fifth argument (the try, None for v0.6.26's send).
+* fix72 (#72: advanced.sqlite stays ATTACHed to core's connection after a recovery claim, so a write to it on its own
+  connection inside a launch guard waits on its own thread's lock): the try writes NO advanced.sqlite inside a launch
+  guard. Inside `GoalChannel::send` (core's launch guard) its one write is `goaltries.json` (a JSON file, car-machine's
+  writer, no SQLite). P23's journal line (`Runtime::once`, advanced.sqlite) is written in the watch pass, which holds
+  only the engine's in-process dispatch Mutex (`watch.rs:171`), no BEGIN IMMEDIATE. P14's `moved` / `taking_back` read
+  and write only `goaltries.json`. Not tested "after a claim attached the file": this seat's world has no core store or
+  connection; GF4's car-engine diff (real claims) is where that test belongs - name it there.
+
+### For GF3 (surfaces)
+
+* The results: `GoalTries::results(now)` -> `Vec<Results>` (engine, worked, did_not, unknown, last: `Came`, last_at) for the
+  statement's `tried` block, Diagnostics' `goal_tries` row and the export; the product's file is
+  `GoalTries::real(paths)` (`paths.advanced_dir/goaltries.json`), or read it with `Tries::read(&value)`. The window is
+  `goaltry::WINDOW_SECONDS` (150) for the `{seconds}` texts. The purge: the file is directly in `advanced_dir`, so
+  `owned_advanced_files()` takes it (check it in GF3's purge test).
+* The registry's beta entry (`narrowed_by=(M2b,)`, `codes=("tried", "worked", "did_not", "unknown", "taken_back")`) is
+  GF3's; once those codes exist, `goal.rs`'s `verify`/`moved` can journal them through the binding (not done: the codes
+  are not in the registry yet, and a code outside them journals as "other").
+* The listing's `points` for goal_continuation stay the tag's ([gates, sender, unloaded]); showing `verify` there is GF3's
+  choice and an intended difference of the listing.
+* `reason.channel_not_taken` (car-words beta) for the timeline.
+
+### For GF4 (diffs and ledger)
+
+* The intended differences of this seat (each now unequal to v0.6.26 only where the try's seams exist, i.e. in the
+  product's world and in GF4's own goal corpus): `sender` on an unsettled engine with the app holding the conversation
+  (a channel with a try instead of DEFER); P23 answered by goal_continuation; P14's results in `goaltries.json`; the
+  journal's `verify` / `not_confirmed` words; P3's hold skipped for a taken-back interruption; the two tripwires not
+  firing on a `channel_not_taken` take-back. The examples' worlds give no try, so `diffs_advturns_cont` and the proxy's
+  `test_advanced_goal*.py` stay the tag's; GF4's `diffs_advturns_goaltry.py` needs a world with `held`, `engine` and a
+  tries file (MemoryFile, or RealFile in the scratch home) - advturns' `goal_world` can take them from new seams.
+* The proxy ledger lines for `test_advanced_goal.py:393` (`{}` and `PASS on codex-cli 0.1.0`): through advserve's world
+  those stay DEFER (no held/engine seams); a ledger line is needed only if GF4 gives advserve the try's seams.
+
+### For GF5 (the M2b-try probe)
+
+* The probe drives the real `GoalChannel` with a try: `GoalContinuation`'s `sender` over a world with `held` Some(true),
+  `engine` the probe's engine text and `tries` a `GoalTries` over a scratch `MemoryFile` (never the installation's file -
+  O3: a try is never M2b's record), then `verify` each second with `now` and `moved` with core's states; `decide` is the
+  pure E3 for its own window report.
+
+### For the beta changelog
+
+"Advanced: on a Codex version that measurement M2b was not made on, goal continuation now tries the Goal channel while
+the app has the conversation open, takes the continuation back if Codex has not taken it within 150 seconds, and then
+sends the ordinary continuation; what each try came to is kept on this PC only."
+
+### Results
+
+```
+cargo test -p car-adv --test goaltry_world      20 passed (F1-F16 and the three above); --lib engine::goal* 11 passed
+run.py --build --reference v0.6.26 --reference-python bundled -k advturns -k advplug -k advpolicy -k advstore -k advmake
+        -k ntended -k ChannelTakeBack           Ran 34 tests in 4,397 s: 33 OK, 1 ERROR = diffs_advpolicy_words
+        StatementDiff, advprobe's 900 s timeout under the PC's load (statement.rs untouched); alone after the last code
+        change, -k StatementDiff -k diffs_advplug -k ntended: Ran 6 in 1,481 s, OK (1,901 statement cases equal);
+        intended differences 6 EQUAL, 0 INTENDED, 0 DIFFER, 0 STALE. registry.constants / registry.definitions EQUAL
+        (BETA_POINTS keeps the listed points the tag's); engine channel (GF1) equal over 21 steps
+advproxy/ledger.py --run (the guard first: test_rust_stub_machine 12 OK, nothing skipped)
+        GREEN: test_advanced_goal_set_race, test_advanced_registry, test_advanced_other_sessions,
+        test_advanced_queue_for_open, test_advanced_keep_on_every, test_advanced_arming (other_sessions, queue_for_open
+        and goal_set_race again on the last advserve). NOT GREEN, as before this seat: test_advanced_goal_verified_resets
+        (4 FAIL + the known 1 ERROR) - the same five with GF1's own advserve (c1344341e, CODEX_AR_ADVSERVE_EXE), so not
+        this seat's; the ledger's note ("4 of 5 equal, proxy3") is stale since then - for the integration to look at
+```
+
+### Mutations (scratchpad `car-v0627-gf2-mutate.py`: each alone in a tracked file, `cargo test -p car-adv --lib --test goaltry_world --no-fail-fast`, restored; `git status` clean after)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P5 tries on a FAIL engine (`m2b_word` FAILED -> Unsettled) | goal::tests m2b_word_is_the_route_table |
+| 2 | the window's `>=` made never | goaltry e3_decides..., f2_and_f2c, f7, f2-clients |
+| 3 | the window put back to 60 s (F2b) | goaltry e3, f2b_the_window_is_150_seconds, f2_and_f2c, f8 |
+| 4 | E6 recording WORKED | f2_and_f2c, f7, f8, f2-clients, tripwires |
+| 13 | car-store's release left the try's client id (the clause left out) | car-store release_channel a_goal_try_taken_back... |
+| 14 | every release clears it (option (b)) | car-store release_channel every_other_release_keeps... |
+| 5 | FELL_BACK not consulted at P5 | a_fallen_back_interruption..., f8 |
+| 6 | the digest replaced by the raw goal id | goaltry round trip, caps, real file, keys... |
+| 7 | a recorded did_not makes P5 DEFER (F2, F2c) | f2_and_f2c |
+| 8 | the P23 take-back trips other_sessions (`taken_back_by_a_try` removed) | the_take_back_trips_neither... (first MISSED: the test wrote the gate `pass`; with `PASS` it caught a real bug, now fixed) |
+| 9 | the owner's Q3 hold skip removed | f2_and_f2c, f15, f2-clients |
+| 10 | a restart's take-back move not handed on | f8 |
+| 11 | the goal not compared at P23 | goaltry e3, f4, f5 |
+| 12 | P23 left the trait's DEFER (hook not routed) | f7, f8, f2-clients, ... |
+
+The design's other two (the stored reason left `channel_not_taken`; release allowed with `withdraw_deleted` false) are
+core's (GF1's mutations 2 and 4; car-scheduler tests/channel.rs) - the world reuses the reference's release checks.
+
+### Review GF-R's findings, fixed (REVIEW-gf.md; car-v0627-gfr 604b65244 merged as c20dcce0e, 2026-12-02)
+
+| # | fix (one commit each) | test (the reviewer's `finding_*`, renamed, no longer ignored) | mutation, caught by |
+|---|---|---|---|
+| GFR-1 BLOCKER | car-scheduler `watch.rs` `settle`: a withdrawn row whose item is back in Codex's queue is deleted again and ends `submission_unknown` `withdraw_unconfirmed` - never released (the window counts from the FIRST delete, so a release could follow the second by seconds). First scoped to the Goal try's rows (69c1497b6); **core-wide since the owner's answer** (DECISIONS.md "GFR-1's rule goes core-wide (owner, 2026-12-02 ~04:10)"): every withdrawal - a Pause, Observe only, a window ended, queue_for_open, other_sessions, cancel, superseded, expired, the try's - so no second send anywhere. A row whose item does not come back settles exactly as v0.6.26. Intended difference **`GFR1-returned-item-unknown`** (diffs_engine_returned `ReturnedItemDiff`: a Pause and Observe only with Codex saying the first delete worked while the item stays - equal step for step to the pass that finds it back; then v0.6.26 releases and sends twice, Rust ends unknown with one send). AUDIT-v0628's line moved to "Intended differences the owner accepted". The engine corpus (81), walks (60), plug corpus/walks/scripted stay equal: none of them brings an item back in the settle window | gfr_review `gfr1_..._never_released_...`; car-scheduler channel.rs `every_withdrawal_whose_item_comes_back_ends_unknown` (8 reason families), `a_withdrawal_whose_item_does_not_come_back_settles_as_v0626` (the same 8: released at 300 s, or their settled state), `f7b_..._ends_unknown`; world F7 (b) | the rule removed (v0.6.26's way back): channel every_withdrawal..., f7b (and ReturnedItemDiff's entry goes STALE) |
+| GFR-2 | `goal.rs` `sender`: an entry still TAKING_BACK when P5 is asked (core released the row; FELL_BACK never reached the file before a restart) is ended as E6 ends it (DID_NOT or VOID, FELL_BACK) before the DEFER, so P23 never takes back core's own ordinary continuation. A world with no tries reads nothing | `gfr2_a_lost_fell_back_write_never_takes_back_cores_own_continuation` | the conversion made `false`: gfr2 |
+| GFR-3 | `goaltry.rs`: `IN_FLIGHT_LIMIT` 16 - `attempt` names no try while 16 are `sent`/`taking_back` (P5 DEFERs: v0.6.26's ordinary continuation); `PENDING_LIMIT` 32 in all, `cap` drops FELL_BACK entries first, oldest first, never one in flight while P5 keeps to the limit (the design's "16 entries" becomes 16 in flight + room for fallen-back ones, so Q3 holds for a whole account's limit) | `gfr3_the_seventeenth_try_is_not_made_and_the_first_entry_in_flight_is_kept` (the 17th goes Ordinary; the first is taken back at 150 s), `gfr3b_a_fell_back_entry_outlives_sixteen_newer_tries_and_is_never_held`; goaltry `caps_keep_eight_engines_and_drop_fallen_back_entries_before_any_in_flight` | in-flight check off: gfr3; cap drops the oldest: the goaltry caps test |
+| GFR-3n | `TriesFile::present` (RealFile: the path exists; MemoryFile: text held); `GoalTries` reads a file that is there but unreadable, not JSON, or damaged as empty (E10) and REFUSES it: no try (`writable` false), never written. That is how v0.6.26 treats its own working state - its store never resets a state file it cannot read (car-store `an_empty_existing_file_is_never_reset`, the refusals diffs_store holds) - where `autocheck.json`, a record of a check, is read as none and rewritten; the tries file holds the tries in flight, so it follows the state. Only a missing file is the empty one | goaltry `the_real_file_...` (damaged bytes: refused, `begin` false, the bytes unchanged; removed: written again); world F10 (damaged and out-of-shape files: the next interruption Ordinary, the file as it was) | refusal off: goaltry real-file test, world f10 |
+| GFR-N1 | no code: the Pause question checked. In Rust `guarded_send` enters the launch guard (core's settings and record re-checked in one transaction), lets it go, then calls the channel (the port's shape for every channel, fix72's site row 10). A Pause that commits between the guard and the channel's set/add is, in v0.6.26's order, a Pause whose `BEGIN IMMEDIATE` waited for the guard's transaction and committed just after the send: in both the goal is set active and the item queued, then the watch's Pause branch - asked before P23 - withdraws it `paused` and core settles it; the try's entry ends VOID (E8; world F11, gfr_f11). Nothing is sent that v0.6.26 would not send; sending inside the guard would gain nothing and hold a store transaction across an app-server round trip | world f11_core_reasons_win_during_verify, gfr_f11 | - |
+| GFR-N2 | not changed (a count, never a send): E7 counts UNKNOWN at the first `submission_unknown`; a row core later correlates within its 24 h shows a ran try as unknown. For GF3's words: "could not be confirmed at the time" | - | - |
+
+After the fixes: `cargo test -p car-adv --test gfr_review -- --include-ignored` 11 passed, 0 ignored; `--test goaltry_world`
+20 passed; `--lib goaltry` 9 passed; car-scheduler `--test channel` 9 passed.
+`run.py --build --reference v0.6.26 --reference-python bundled -k advturns -k advplug -k ChannelTakeBack -k EngineTraceDiff
+-k EnginePlugDiff -k diffs_store -k watcher -k ntended`: Ran 47 in 1,637 s, OK; engine corpus 81 / 1,023 steps, plug corpus,
+walks 40 / 3,429 and scripted 63 equal; intended differences 46 EQUAL, 1 INTENDED (GF2-release-clears-client-id), 0 DIFFER.
+Gates after them: advanced/rust fmt, clippy -D warnings, test --locked --no-fail-fast, deny: rc=0; rust fmt, clippy, test
+--locked --no-fail-fast, deny: rc=0; check_groundwork OK; check_rebuild.sh (on D:) rc=0, 17 programs the same, no profile
+path.
+GFR-1 core-wide (the owner's answer): `run.py --build -k diffs_engine -k diffs_store -k watcher -k ntended`: 56 tests, all
+equal but EnginePanicDiff's 6, which error in the Python harness (`engineproxy` asks `_session` inside OptionsMixin's
+__init__) at this branch's base too - none of those files changed here; engine corpus 81 / 1,023 steps, walks 60 / 5,153,
+plug corpus/walks/scripted equal; ReturnedItemDiff INTENDED (2 cases); intended differences 48 EQUAL, 2 INTENDED. Gates:
+both workspaces fmt, clippy, test, deny rc=0; check_groundwork OK; check_rebuild (on D:) rc=0, 17 programs the same, no profile path.
+
+### Left for others / not done
+
+* GF1's seam stays as built; the record P14 gets at the take-back has no `last_error` (see above), handled in car-adv.
+* F2's fallback: decided (a) and built (car-store `release_clears_client_id`, intended entry GF2-release-clears-client-id).
+* Journal codes for the try (`tried`, `worked`, ...) wait for GF3's registry entry; Diagnostics / export / statement are GF3's.
+
+### Gates
+
+```
+## advanced/rust   fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0; test --locked
+                   --no-fail-fast: 1 FAIL in parallel - car-adv-bin hook_launcher's held-pipe test (its 6 s bound under the
+                   PC's load, as Integration 14 saw); alone 3 of 3 OK (10 passed each); nothing of it changed here
+## rust            nothing but this file changed since c1344341e: fmt --check rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+privacy_scan.py on every file the seat added or wrote   clean
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the 5 advanced
+                      built twice the same; profile-path scan: none
+```
+
+## Seat GF5: #70's m2b-try probe and the live checklist (branch `car-v0627-gf5`, from `car-v0627-o3` `20784fdf3` + `car-v0627-gf2` `de361207b`, 2026-12-01)
+
+A BETA seat (GOAL-FALLBACK-DESIGN.md section 7 row GF5; 5.3's live check). Step 0 merged car-v0627-gf2 at `de361207b`
+(`--no-ff`, both sides of GROUNDWORK and intended.json kept). Re-diff: `python -X utf8 tests/rustdiff/rediff_gf5.py
+--reference v0.6.26`. The live checklist: `outputs/plans/v0627-m2btry-live-checklist.md` (outside the repo, for the
+main session to hand to the measurement session).
+
+### The probe as built
+
+* **`vocabulary.rs`**: the beta's `Measurement` - the tag's 53 members in the tag's order, then `M2bTry` (`m2b-try`);
+  `Measurement::BETA`, `WORDS`; and `ENUMS` / `parse_member` shadowing `vocabulary_gen`'s (an item defined in the module
+  wins over the glob import), so every reader of `crate::vocabulary` - parse, the bridge's `measure` / `measure-verdict`,
+  evidence, O3's table-wide tests - sees the beta's list. `vocabulary_gen.rs` stays the tag's (`gen_advpolicy.py
+  --check`).
+* **`measure.rs` `m2b_try`**: needs the session factory's `shared()` opener (the live `LiveFactory` has one; none: "no
+  session was provided", not reached). Reads the goal (`thread/goal/get`; none: blocked `goal_found` false) and its
+  identity (F21's `goal_identity`, never written), then builds the product's `GoalContinuation` over a `GoalWorld` of its
+  own: the channel's session through `shared(M2bTry)` (`TryChannel`, a `codex::session::Channel` over a
+  `MeasureSession`), the goals database read as the product reads it with a **paused** goal standing in for a
+  usage-limited one (the person cannot make Codex pause a goal for a limit), M2b `Unsettled`, `held` Some(true), the
+  clock and the engine in force as the probe last set them, and a `GoalTries` over a `MemoryFile` - **never**
+  `GoalTries::real`. P5 (`sender`) on a usage-limit record of a fresh interruption id: no channel (goal not paused) is
+  blocked `tried` false, nothing set or queued. The channel's send (v0.6.26's set + read back + add, the entry written
+  first); not accepted: blocked with `send_outcome` (`not_started`/`unknown`). Then core's watch: every `m2b_poll` the
+  item looked for in `thread/queue/list`; gone = taken (P14 `turn_started`); while there, P23 `verify` with core's `now`
+  (`goaltry::decide`, 150 s). NOT_CONFIRMED: core's take-back over the probe's session - `thread/queue/delete`
+  (`queuedSubmissionId`) at most 5, `m2b_try_delete_gap` (10 s) apart, an adapter error as a refusal; one that says
+  deleted, then `m2b_try_settle` (300 s, core's delivery window), then the item must be gone. Confirmed: P14 the
+  release (`withdrawn_unconfirmed` + `channel_not_taken` -> `waiting`), then ONE ordinary continuation (a plain queued
+  turn, no goal) followed M2b's 60 s. Not confirmed (or undecided): P14 `submission_unknown`, nothing more sent.
+* **Observed** (booleans and counts only - the record's closed words stay the tag's: a first version wrote `worked` /
+  `not_taken` and evidence refused them as not closed): `goal_found`, `goal_was_active`, `tried`, `goal_set_active`,
+  `queue_add_accepted`, `queued_turn_taken`, `taken_seconds`, `taken_back`, `window_passed`, `goal_changed`,
+  `engine_changed`, `deletes`, `withdrawal_confirmed`, `ordinary_sent`, `ordinary_taken`, `came_worked`,
+  `came_did_not`, `came_unknown` (none: void), `goal_active_after` (F21: the same goal id before and after). Verdict
+  always blocked.
+* **`evidence.rs`**: `M::M2b | M::M2bTry` share one prerequisites row (O3): a PASS needs the try's turn taken with the
+  same goal active after it. A try is never M2b's record and `measured_gen.rs` gets no m2b-try row.
+* **`codex/protocol.rs`**: `MEASUREMENT_METHODS` gains m2b-try's row (M2b's four and `thread/queue/delete`, already in
+  core's `PROTOCOL_METHODS`, so `ADVANCED_METHODS` is unchanged and no capability's allowed calls widen - no
+  `CAPABILITY_METHODS` row names it). Side effect: `evidence::closed` counts measured methods, so the method name
+  `thread/queue/delete` is now a closed word an observation may hold.
+* **`Timing`**: `m2b_try_delete_gap` 10.0, `m2b_try_settle` 300.0. A hand `engine_in_force` (tests only; the live
+  `SystemLive` gives none, so the run's engine is the record's version throughout).
+
+### Outcomes and tests (`measure::gf5_m2b_try_tests`, a scratch fake Codex: goal + goals_1.sqlite + queue + scripted deletes)
+
+| outcome | test |
+|---|---|
+| taken | taken_in_time_worked_and_nothing_is_taken_back (5 s, worked, no delete, one add, set before add, record content-free, O3 PASS taken) |
+| not taken | not_taken_is_taken_back_at_150_seconds_then_the_ordinary_continuation_goes_once (delete at exactly +150 s, did_not, ordinary after >= 300 s, two adds, O3 PASS refused / FAIL taken) |
+| withdrawn | withdrawn_on_a_later_delete_once_one_says_deleted (false, adapter error, true: 3 deletes 10 s apart, did_not, ordinary sent) |
+| withdrawal refused | a_withdrawal_refused_five_times_ends_unknown_and_sends_nothing_more (5 deletes, unknown, one add only) |
+| goal replaced | a_goal_replaced_while_queued_is_taken_back_at_once_and_counts_nothing (goal_changed, void, goal_active_after false, neither goal id in the record) |
+| engine changed | the_engine_changed_while_queued_is_taken_back_and_counts_for_neither (engine_changed, void) |
+| no try | no_goal_or_a_goal_not_paused_makes_no_try |
+| listing | m2b_try_is_a_measurement_of_its_own_beside_the_tags (the tag's members first, m2b-try last, ENUMS, parse_member, the methods, the shared row) |
+
+O3's `every_measurement_has_a_row_or_is_the_persons_alone` and `every_field_a_row_names_is_one_its_probe_writes` pass
+with m2b-try on M2b's row. `cargo test -p car-adv --lib -- measure evidence vocabulary protocol`: 31 passed.
+
+### Mutations (scratchpad `car-v0627-gf5-mutate.py`, each alone, the file put back byte for byte; all CAUGHT)
+
+taken: the item gone never seen (6 tests); not taken: P23 never asked (5); withdrawn: the first delete taken as
+deleted (withdrawn, refused); withdrawal refused: the ordinary continuation sent without a confirmed take-back
+(refused); goal replaced: the goal's id not read (replaced); engine changed: the engine not handed to P23 (engine);
+O3: m2b-try without M2b's row (every_measurement_has_a_row..., the listing test, no_goal...).
+
+### Diffs
+
+The reference has no m2b-try: nothing of the probe itself is diffed. Where the beta's member shows, two intended
+entries (tests/rustdiff/intended.json, source DECISIONS.md "Goal continuation on unmeasured engines"):
+`GF5-m2b-try-listed` (VocabularyDiff `vocab.enums`: Measurement 53 -> 54, `m2b-try` last) and `GF5-m2b-try-methods`
+(InuseDiff.test_protocol `pr.tables`: the `m2b-try` row, and `measured` gains `thread/queue/delete`). To route the
+second, `tests/rustdiff/advcodex.py` `compare` goes through `intended.held_where_named` (advdiff's way, seat fixb);
+equal cases pass as before. Filled by the README's way (scratchpad `car-v0627-gf5-fill.py`: exactly those two cases
+differed). AUDIT-v0628.md has one GF5 line.
+`run.py --reference v0.6.26 --reference-python bundled -k test_protocol -k VocabularyDiff -k diffs_advmeasure -k O3Diff
+-k diffs_intended -k ntended`: Ran 38 tests in 801 s, OK; intended differences: tests 33 EQUAL, 5 INTENDED, 0 DIFFER;
+cases through the rails 11570 EQUAL, 87 INTENDED, 0 DIFFER, 0 STALE (M2b's probe and every completion the tag's, with
+F21/F22/O3's entries as before).
+Advanced proxy (`advproxy/ledger.py --run`, the guard first: test_rust_stub_machine 12 OK): test_advanced_measure_mb,
+_mal, _mgave, test_advanced_measured, test_advanced_measure_m4, _mqo, _v019 - GREEN 7 of 7.
+
+### Gates
+
+Both workspaces (rust/ and advanced/rust/): cargo fmt --check rc=0; cargo clippy --locked --all-targets -- -D warnings
+rc=0; cargo test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0. check_groundwork OK (17 standard, 3
+advanced crates); check_rebuild rc=0 (every program the same, no profile path in any binary). privacy_scan clean on
+every file added or changed.
+
+### For the integration
+
+* Files touched beyond the probe: `vocabulary.rs` (the beta enum; GF3/GF4 seats reading `Measurement::ALL` now see 54
+  members), `evidence.rs` (one match arm), `codex/protocol.rs` (one row), `tests/rustdiff/advcodex.py` (`compare`
+  through the intended rails, advdiff's way) and two intended entries.
+* The main session's at the beta (dev's product has no m2b-try yet, so `plan.py` would refuse now): car-measure's
+  `bridge.ps1` (`m2b-try` in `$script:CarIds`, a Rust boot for the beta) and car-advanced-compat's `catalog.json` (an
+  `m2b-try` id: its `plan.py` refuses while the catalog and the product's `Measurement` differ).
+* The record lands only from a source tree (`evidence::default_directory`); the checklist says how.
+
+### For the beta changelog
+
+"Advanced: a measurement of its own, m2b-try, lets the Goal try be checked on a Codex version M2b was not made on; it
+never counts as M2b."
+## Seat GF3: #70's Goal try as a person sees it - the statement, the listing, Diagnostics, 22 catalogs and the page (branch `car-v0627-gf3`, from `car-v0627-gf2` `35864ec8e`, 2026-12-01)
+
+A BETA seat (stage 2-4 work, merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF3, with the
+owner's answers (DECISIONS.md "Goal continuation on unmeasured engines" and "Owner picks 2026-11-29": try again every
+time, 150 s, revision 2 kept and the capability stays on with the changed card shown, no separate switch). GF2's
+finished tip (ce4934bef) and its newest (de361207b: the release clears a take-back's client id) are merged here. Re-diff:
+`python -X utf8 tests/rustdiff/rediff_gf3.py --reference v0.6.26`.
+
+### What a person sees now
+
+* **The listing's points**: goal_continuation still lists the tag's [gates, sender, unloaded] - `verify` is GF2's
+  `BETA_POINTS` only (asked, not listed): a point word tells a person nothing the statement does not, and listing it
+  would differ every listing for nothing.
+* **The registry's beta entry** (`registry.rs`, beside GF2's `BETA_POINTS`): `BETA_NARROWED_BY` = [(goal_continuation,
+  M2b)] and `BETA_CODES` = goal_continuation's (tried, worked, did_not, unknown, taken_back). `CapabilityDef::narrowed(beta)`
+  adds the part only where the world can try; `code` / `owns_code` (and the binding's `has_code`, `state/ask.rs`) read the
+  beta's codes. The definition's own `narrowed_by` and `codes` stay the tag's, so `registry.definitions`, `problems()`
+  and every registry diff are v0.6.26's.
+* **The seam** (`seam::Edges`): `goal_try()` (default false) and `goal_tries()` (default none). The product's
+  `SystemEdges` answers true and reads `goaltries.json`'s `engines[]` READ ONLY (`RealFile::read` + `Tries::read`: a
+  surface never expires or rewrites the watcher's file; missing, oversized or damaged reads as none). Every stand-in world
+  (advprobe, advserve, advturns, advtrace, advportfix, GF2's goaltry_world) keeps the default, so v0.6.26's worlds - and
+  every reference diff - make the tag's calls and show the tag's answers.
+* **arming.rs**: `rests_on_beta` / `warnings_for_beta` (the tag's `rests_on` / `warnings_for` are them with beta false).
+  Where the world can try, goal_continuation's statement and listing warn `unmeasured` where M2b is unsettled and
+  `measurement_failed` where it failed (existing ids and words - a v0.6.26 reader parses the stored confirmations); the
+  check grade counts M2b; the listing's `measurements` is ["m2b", "m2"]; `standing` still reads the route's measurements
+  only (parts=false), so nothing trips and a capability turned on before the beta stays on (owner's Q4; test
+  `turned_on_before_the_beta_it_stays_on...`). `Arming::tried` - the statement's and the listing item's `tried` beside
+  `check`: no key for any other capability or a world that cannot try; `null` where M2b is settled (PASS here, FAIL
+  anywhere) or Codex cannot be told; else `{engine, worked, did_not, unknown, last, last_at, window_seconds: 150}` for
+  the engine in force (another engine's results never shown there). `Arming::goal_tries_view` - Diagnostics'
+  `goal_tries` (`surfaces::diagnostics`, beside `auto_check`): `{window_seconds, engines: [...]}` every engine the file
+  keeps, only where one try was ever made. Content-free: an engine's version and numbers.
+* **The catalogs** (all 22, each language in its own words, key order kept, `build/l10n/advanced/*.basis.json` record
+  the English; `build/l10n.py --advanced check` clean): `statement.goal_continuation.does` (last sentence: the try, the
+  150 s window, the take-back and the ordinary continuation once confirmed) and `.risks` (where M2b passed / failed; the
+  goal stays active after a take-back - pause it in Codex; an unconfirmed take-back sends nothing again, unknown, the
+  feature turns itself off; a try that did not work is only counted and the next interruption tries again, each time the
+  ordinary continuation about seven to eight minutes later; results on this computer only, never sent, never a
+  measurement). The page's tried line: `page.tried.none`, `.counts`, `.last.worked`, `.last.did_not`, `.last.unknown`.
+  The number 150 is written in the texts (the statement's fields are not filled); `goaltry_surfaces` holds every
+  language's two fields to `WINDOW_SECONDS`.
+* **AdvancedPage.cs** `TriedLine`: under the check line in the capability's card and in the turn-on question; "not tried
+  yet" or the counts, then the last try with when (`When`, this PC's clock). Nothing where the statement has no `tried`.
+
+### Tests and results
+
+```
+cargo test -p car-adv --lib beta_tests                       2 ok (registry: the part only where the world can try; the codes)
+cargo test -p car-adv --test goaltry_surfaces                11 ok (a world that cannot try is v0.6.26; unmeasured -> unmeasured +
+                tried none; the counts are the engine in force's; settled / failed / elsewhere / unknown; no other capability
+                changes; on before the beta stays on, on now confirms the part; Diagnostics only where a try was made; the
+                product reads goaltries.json without writing, damaged/oversized = none; every language's tried words,
+                placeholders, advanced-words and the 150 in does/risks)
+run.py --build -k diffs_advpolicy -k diffs_advsurface -k diffs_advplug -k diffs_advturns -k diffs_advstore -k diffs_advmake -k ntended
+                (before the entries) 37 tests: 34 EQUAL, 3 DIFFER = the new GoalTried family's beta cases only
+run.py -k GoalTried -k ntended (after)  OK; 13 cases INTENDED, 0 DIFFER, 0 STALE; every "same" line of the family equal
+build/l10n.py --advanced check          every catalog complete and current
+make_gui.ps1 (standard, advanced)       both build (into the scratchpad)
+GUI set (one module at a time through gui_lock.sh): the 32 tests/ modules that read advanced/gui (standard lane) and 41
+                advanced/tests modules (advanced lane; test_advanced_shots* left out: pictures are the main session's):
+                all OK except, under the PC's load, test_gui_first_frame (2 budgets), test_gui_late_words_reopened (2),
+                test_gui_mirrored_window (MirrorAuditTests setUpClass timed out). Alone under quiet.sh: first_frame 11 OK,
+                late_words 8 OK; mirrored_window's audit timed out again (rc 124) - it renders the STANDARD window in each
+                right-to-left language, whose build has no advanced source; its MirrorSourceTests (which scan
+                AdvancedPage.cs's fills) 9 OK and MirrorKeyTests 4 OK alone. CI judges the audit.
+advanced lane, tag tests on the catalogs (test_advanced_registry, _korean_words, _second_round_words, _words_late,
+                _failed_measurement_words, _usage_word_split, _goal): 130 run, 2 FAIL - the two key-set tests named under
+                "For GF4" (they pin v0.6.26's PAGE_KEYS; any new catalog key fails them)
+tests/wiregolden.py (check)             rc 0: no golden changed - the goldens are the standard edition's bridge and MCP,
+                which this seat does not touch; nothing regenerated
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0
+## advanced/rust   fmt --check rc=0 (after faa1defe0); clippy rc=0; test rc=0 except car-adv-bin hook_launcher
+                a_child_that_ended_while_its_own_child_held_the_pipe... once under load (a pipe timing; 10 OK alone; not
+                touched); cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR=D:\g3r)   rc=0; profile-path scan: none (a first try under a longer D: folder failed
+                writing one object file; the rerun passed)
+privacy_scan.py on every file the seat added or wrote   clean
+```
+
+### Mutations (scratchpad `car-v0627-gf3-mutate.py`: each alone in a tracked file, its tests run, restored)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | the beta's part never read (narrowed = narrowed_by) | goaltry_surfaces: unmeasured..., settled..., turned_on_before... |
+| 2 | the statement's warnings read the part in a world that cannot try | a_world_that_cannot_try_shows_exactly_v0626, turned_on_before... |
+| 3 | the beta's codes not journalled | registry beta_tests: goal_continuation_journals... |
+| 4 | tried shown where M2b passed here | a_settled_m2b_or_an_unknown_engine_has_no_tries_to_tell |
+| 5 | the counts of whichever engine comes first | the_counts_are_the_engine_in_force_s_alone |
+| 6 | the window said as 60 seconds | the_counts..., an_unmeasured..., a_settled... |
+| 7 | tried on every capability | no_other_capability_gains_a_word_or_a_part |
+| 8 | the listing names the tag's measurements only | an_unmeasured_engine_warns_of_m2b... |
+| 9 | Diagnostics carry the tries where the world cannot try | diagnostics_carry_each_engine_s_counts_only_where_a_try_was_made |
+| 10 | the product's surface expires and rewrites goaltries.json (GoalTries::results) | the_product_reads_goaltries_json_without_writing... |
+| 11 | ko's tried line loses {engine} | every_language_says_the_tried_line... |
+| 12 | de's statement forgets the 150 | every_language_says_the_tried_line... |
+
+(A first version of mutation 2 changed the tag's `rests_on`, which Arming no longer calls; it survived and was replaced
+by the mutation of what Arming does call.)
+
+### Intended differences (intended.json, each citing DECISIONS "Goal continuation on unmeasured engines")
+
+* `GF3-statement-tried` (diffs_advsurface_goaltried `GoalTriedDiff.test_the_statement`, 6 cases: never tried, tried,
+  passed elsewhere, passed here, failed, engine unknown) - `tried`, warning ids and `check`.
+* `GF3-listing-m2b` (`test_the_listing`, the same 6) - `tried`, warnings, `check`, `measurements`.
+* `GF3-diagnostics-goal-tries` (`test_diagnostics`, 1) - `goal_tries`.
+* AUDIT-v0628.md: one line under "Intended differences the owner accepted" (2026-12-01, GF3).
+* No `added_words` strip (auditleft's rail) is needed for the advanced catalogs: every family that reads them (advpolicy
+  words and arming, advusage, advcourier, advsurface through advserve) reads the TAG's catalogs on both sides; the new
+  words are held by goaltry_surfaces instead.
+
+### Wire goldens
+
+Unchanged and not regenerated: `tests/wiregolden.py` checks clean (the goldens are the standard edition's bridge and MCP
+answers; the advanced statement, listing and Diagnostics are not in them).
+
+### For GF4 (diffs and ledger)
+
+* The statement / listing / Diagnostics differences have their family (`diffs_advsurface_goaltried`, three entries
+  GF3-*). GF4's goal corpus (`diffs_advturns_goaltry.py`) is the try itself; it does not need to repeat these.
+* A world that can try in a diff: advserve reads `CAR_ADVSERVE_GOAL_TRIES` (a goaltries.json document) - AskEdges then
+  answers `goal_try` true and `goal_tries` from it. GF4's advturns world can do the same for `Edges` (its TraceEdges
+  keeps the default today).
+* The proxy: the tag's advanced test files that read goal_continuation's statement or listing see no change through
+  advserve (no variable there). On the PRODUCT host (CODEX_AR_CORE=rust with car-adv-host / car-adv-bin, SystemEdges)
+  goal_continuation's listing and statement differ as above: a ledger line is needed only where a proxied file reads
+  them through the product host.
+* TAG TESTS THAT PIN THE CATALOG'S KEYS (fail on every lane, Python and Rust, from this seat's new keys - and from
+  auditleft's `warning.measurement_failed.expired` the same way): `advanced/tests/test_advanced_registry.py`
+  `ShippedCatalogTests.test_every_language_has_exactly_the_english_keys_and_none_is_empty` and
+  `.test_the_page_s_words_are_every_page_key_every_name_and_the_three_states` (they compare the catalogs with v0.6.26's
+  `statement.PAGE_KEYS` / `WARNING_KEYS`). Each needs an AMENDED entry by the owner's word (tests/tag_amendments.json):
+  the set compared gains the beta's keys (the five `page.tried.*`, and auditleft's one), every other assertion kept.
+  Not edited here (no tag test is edited without the owner).
+
+### For GF5 (the M2b-try probe)
+
+* The probe's result is never the tries file (O3); the surfaces read `goaltries.json` only. A probe run on a scratch
+  home with `GoalTries::real(scratch paths)` shows its tries in that home's statement and Diagnostics, nowhere else.
+* For the live check (5.3 L1-L3): the card's tried line and Diagnostics' `goal_tries` are where `did_not` going 1 -> 2
+  is read; the statement's `tried.engine` names the engine the line is for.
+
+### For the integration
+
+* Files: `registry.rs` (BETA_NARROWED_BY, BETA_CODES, narrowed, owns_code - beside GF2's BETA_POINTS), `state/ask.rs`
+  (has_code), `seam.rs` (two default methods), `product/edges.rs` (SystemEdges), `arming.rs` (rests_on_beta,
+  warnings_for_beta, tried, tries_goal, goal_tries_view; statement and listing), `surfaces.rs` (diagnostics),
+  `examples/advserve/proxied.rs` (the variable), the 22 catalogs + bases, `AdvancedPage.cs`, `tests/goaltry_surfaces.rs`,
+  `tests/rustdiff/diffs_advsurface_goaltried.py`, `rediff_gf3.py`, `intended.json`.
+* auditleft also edits `Arming::statement` (O1's expired-fail words), `seam::Edges` (`lapsed_fails`) and all 22 catalogs
+  (one key): both are additive - keep both methods, both statement additions (theirs rewrites a warning's text, mine
+  inserts `tried`), and both keys in every catalog and basis.
+* NOT wired (outside this seat's files): core's timeline reason `reason.channel_not_taken` (car-words `beta.rs`, English
+  in every locale, `UNTRANSLATED`) - History still shows the stored row as core shows `not_delivered_on_open`; a
+  translation/core seat moves it into the 22 core catalogs and the timeline.
+* `measure_accounts.rs` (mauto's per-capability grades) still reads the tag's `narrowed_by`: a measurement record, not
+  a surface, left as the tag's.
+* Pictures: the Advanced features page's card for goal_continuation gains a line; pictures are the main session's.
+
+### For the beta changelog (both editions first; then the advanced edition)
+
+Standard edition: nothing changes.
+
+Advanced edition: "Goal continuation now tries the Goal channel on a version of Codex that measurement M2b was not made
+on, while the app has the conversation open, and says so: its statement explains the try (the goal set active first, the
+continuation taken back if Codex has not taken it within 150 seconds, then the ordinary continuation), warns that M2b is
+not measured on your version, and its card shows how the tries on this version went - worked, did not work, or could
+not be confirmed, and the last one. Diagnostics carry the same counts per version of Codex. Nothing about a try leaves
+your computer, and a try never counts as a measurement. Thanks to [@Kdevaulo](https://github.com/Kdevaulo) for
+[#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)."
+## Seat GF4: #70's diffs and ledger (branch `car-v0627-gf4`, from `car-v0627-gf2` `ce4934bef`, then GF2's `de361207b` merged, 2026-12-01)
+
+A BETA seat (merged after the v0.6.27-alpha): GOAL-FALLBACK-DESIGN.md section 7's row GF4. Re-diff:
+`python -X utf8 tests/rustdiff/rediff_goal.py --reference v0.6.26` (names the scope files changed since the tag, reruns the diffs,
+the goal corpus of `diffs_advturns_cont`, the intended-difference rails, car-adv's `goaltry_world` and `goaltry_claim`;
+`--ledger` also the goal files' proxy lines). Nothing of the product changed here: this seat is tests, harness and the proxy's
+forwarder.
+
+### What it compares
+
+v0.6.26 never tries: where M2b has no record for the Codex in force (or a PASS on another Codex) its P5 answers DEFER, core
+sends the ordinary continuation, there is no P23 (`Point("verify")` is a ValueError there) and no `goaltries.json`. So
+`tests/rustdiff/diffs_advturns_goaltry.py` runs the same steps on both sides (34 scenarios, 260 steps: `route_*` 15, `f1`..`f13`
+and the channel's refusals 15, the tries file 3, a restart in three processes over one home 1) and judges every step's answer,
+every call the fakes were asked and the journal through `intended.held`: EQUAL, INTENDED (an entry of intended.json names the case
+and both sides still answer what it says) or DIFFER; every other table of advanced.sqlite must be equal. The Rust side runs with
+advturns' new `try` seam (`examples/advturns/world.rs` `goal_world_in`: M2b as the route's word over the scenario's measurements,
+`try.held`, `try.engine`, `try.auto`, the tries' own file in the scenario's home; `["tries"]` reads it and `["tries_plant"]`
+plants a file or a folder, on both sides). Without a `try` seam the world is v0.6.26's, so every other advanced diff is untouched.
+Result after merging GF2 `de361207b`: `run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended
+-k AdvTurnsContDiff -k ChannelTakeBack`: 10 tests OK; cases through the rails 176 EQUAL, 153 INTENDED (152 of this seat's, 1 GF2's),
+0 DIFFER, 0 STALE. F15 (nothing planted - thread, goal, queue ids, words, interruption ids - in `goaltries.json` or the journal)
+is asserted in every scenario's judge.
+
+### The intended differences, for the owner
+
+Each is an entry of tests/rustdiff/intended.json; the sources are DECISIONS.md's "Goal continuation on unmeasured engines" and
+"Owner picks 2026-11-29" (the 150 s window, try every time, no P3 hold after a take-back).
+
+| entry | what a person notices, against v0.6.26 |
+|---|---|
+| GF4-route-try-on-unmeasured-engine (17 cases) | where M2b has no PASS on this Codex (none, a PASS on another, the automatic check's PASS - which never stands in) and the app holds the conversation, P5 names the Goal channel and the send writes its entry, sets the goal active and queues the continuation; v0.6.26 sends the ordinary continuation. A FAIL, the automatic check's GONE, a PASS here, not held, cannot tell, no engine, an unwritable file, off, never armed and no capability stay EQUAL (v0.6.26's answers, call for call) |
+| GF4-route-reads-the-goal-first (1) | on such a Codex the beta reads the conversation's goal before it finds nothing to try (goal not usage_limited); the answer is the same |
+| GF4-route-watched-would-try (2) | watched, the journal says `would_have` for the try and the goal is read; nothing is sent or written |
+| GF4-f1-taken-in-time (9) | taken in time: P23 stays DEFER inside the window, a turn on the same goal counts `worked`; P3 holds while the entry is `sent`, as v0.6.26 holds for the goal; the next interruption tries again |
+| GF4-f2-never-taken (10) | not taken: DEFER at 60 s and 149.9 s, NOT_CONFIRMED at 150 s (v0.6.26 has no P23), `did_not` after the release; the interruption is not tried again; no P3 hold for it (the owner's Q3: v0.6.26 holds) |
+| GF4-f2c-tried-every-time (12) | three untaken tries on one engine: three tries, three take-backs, `did_not` 3; nothing recorded stops the next (the owner's "every time") |
+| GF4-f3-taken-no-turn (6) | taken with no turn: `unknown` 1, never sent again |
+| GF4-f4-goal-ended-while-queued (21) | the goal ended (complete, paused, cleared) while queued: taken back at once, nothing counted; ended after the turn started: `did_not` |
+| GF4-f5-goal-replaced (6) | another goal while queued: taken back (`goal_changed`); only digests are kept |
+| GF4-f6-f7-take-back-unconfirmed (13) | a take-back core could not confirm: `unknown`; deleted but it ran anyway: `worked`; nothing is sent twice |
+| GF4-f11-core-reason-void (7) | cancelled / superseded: the entry ends, nothing counted |
+| GF4-f9-engine-changed (6) | the Codex changed: taken back, counted for neither |
+| GF4-f13-clock-moved-back (6) | a clock moved back is "not taken": taken back |
+| GF4-f8-restart (9) | a restart after the add and again after the take-back: the file drives P23 and P14; one try, the fallback not tried again |
+| GF4-f10-the-tries-file (16) | an unwritable file: the send is `not_started` before anything is asked of Codex, then P5 defers until the watcher restarts; a damaged or wrong-shaped file reads as empty and is replaced whole |
+| GF4-send-not-started (11) | the channel's own refusals: a refused set drops the entry; a goal not active after the set is `unknown` and P23 judges the entry |
+| GF2-release-clears-client-id | GF2's (merged): the fallback after a take-back ends recovered, as "GF2's F2 question" decided; it is core's release, not reachable at the plug, so this file's scenarios stop at P14's release |
+
+Not driven at the plug, and where each is held: F11's core reasons themselves and F12's `for_open`/`to_session` rows (core's: GF1's
+car-scheduler `tests/channel.rs`), F14 (arming's `settle`, the arming suite), F16 (the standard edition: NULL is never asked
+P23 - `diffs_engine*`, `diffs_engine_plug` and the proxy stay the tag's, and GF2's `f16_...`), the real watch and store (GF2's
+`goaltry_world.rs`, F1-F16).
+
+### The try after a recovery claim (`advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 3 tests)
+
+fix72's finding (#72): the claim ledger leaves advanced.sqlite ATTACHed to core's connection, so every `BEGIN IMMEDIATE` core takes
+afterwards reserves it, and a write on the advanced state's OWN connection inside such a transaction waits out its 10 s. In a
+scratch home with car-store's real store and the real `AdvancedPlug`: after a real claim (`reserve_record` through the plug's
+ledger) the whole try - P5, the send (also inside `submission_guard`), P23 at 60 s, 149.9 s and 150 s, P14's take-back and release,
+P5 again - answers, writes `goaltries.json` and journals exactly as without the claim, every step under 5 s; and a control shows
+the claim did attach (a state write inside the guard waits and fails). fix72's car-store change (the errand guard letting go of
+attached files) is NOT needed: the try writes no advanced.sqlite inside a launch guard and car-engine runs the channel after the
+guard is let go; so car-v0627-fix72 was not merged here.
+
+### The ledger lines (`tests/rustdiff/advproxy/ledger.py`)
+
+* `INTENDED`: `test_advanced_goal.py` `LoadedTests.test_without_m2b_the_standard_queue_route_stands_and_the_goal_is_left_alone`
+  (line 393), subTests `{}` and `PASS on codex-cli 0.1.0`, is the beta's GF4-route-try-on-unmeasured-engine (the FAIL subTest stays
+  narrowed); printed after the file's own reason. The proxy's world (advserve) gives goal_continuation none of the try's seams, so
+  through the proxy the file's status is unchanged (it waits for S7.2e1's forwarders, as before).
+* `test_advanced_goal_verified_resets.py` is GREEN: after GF2's `de361207b` (the advproxy channel-send guard) 4 of 5 were equal; the
+  fifth, `UnverifiedTests.test_the_goal_answers_a_verified_reset_only_once_the_reset_core_recorded_has_passed`, calls
+  goal_continuation's own `gate`, which advproxy did not forward. Now `RustCode.METHODS["goal_continuation"] = ("gate",)` (worlds.py
+  `_gate`: the word as the reference's `Alternative`, or `DEFER`) and advserve's `code_call` answers `gate(name, record, facts)` from
+  the Code hook. `ledger.py --run`: 5 of 5 GREEN (its RUN_WAITS line gone). `test_advanced_p16_where.py` runs 4 of 4 GREEN (added to
+  GREEN too); `test_advanced_goal_set_race.py` stays GREEN; `test_advanced_channel_consent.py` stays NOT GREEN (it reaches no
+  advserve call: the test makes engine.goal's route and engine.markerfree's channel itself).
+
+### Mutations (scratch `car-v0627-gf4-mutate.py`: each alone in a tracked file, the family's scenarios run, restored; `git status` clean)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | P5 tries on a FAIL engine (`sender`'s word test) | route_fail_here_defers, route_fail_on_another_codex_defers, route_automatic_check_gone_defers: DIFFER |
+| 2 | the window never fires (`decide`) | f2_never_taken_taken_back_at_150_s: DIFFER (Rust drifted from the entry) |
+| 3 | `moved` records `turn_started` as did_not | f1_taken_in_time_worked: DIFFER |
+| 4 | the owner's Q3 hold skip removed | f2_never_taken_taken_back_at_150_s: the entry's case is now EQUAL on both sides, a failure |
+| 5 | FELL_BACK not consulted at P5 | f2_never_taken_taken_back_at_150_s: DIFFER (a channel where v0.6.26 answers BACKEND) |
+| 6 | the raw goal id kept in the file | f5_goal_replaced_while_queued: the privacy assertion and DIFFER |
+| 7 | the try's seams left on in the plain world | route_plain_world_tries_nothing: an EQUAL case DIFFERs |
+| 8 | an entry removed from intended.json | f3_taken_with_no_turn_unknown: DIFFER (no entry names the case) |
+| 9 | advserve's `gate` answers DEFER | `ledger.py --run test_advanced_goal_verified_resets.py`: NOT GREEN, the gate test differs |
+| 10 | the forwarder's word made DEFER | the same: NOT GREEN |
+
+(1-8 ran on the debug advturns; they were started without `wait_quiet.sh`, which only runs the command.)
+
+### Gates
+
+```
+## advanced/rust  fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; cargo deny rc=0;
+                  test --locked --no-fail-fast rc=0 (car-adv: lib 63, goaltry_claim 3, goaltry_world 20, review7_attach 2, advserve 14, ...)
+## rust           fmt --check rc=0; clippy rc=0; cargo deny rc=0; test --locked --no-fail-fast rc=0 (GF2's car-store change is in this tree)
+check_groundwork.py   OK
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced ones built
+                      twice the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k goaltry -k Intended -k AdvTurnsContDiff -k ChannelTakeBack
+                      10 tests OK; 176 EQUAL, 153 INTENDED, 0 DIFFER, 0 STALE
+ledger.py --run test_advanced_goal_verified_resets.py test_advanced_p16_where.py test_advanced_goal_set_race.py   3 of 3 GREEN
+privacy_scan.py on every file the seat added or touched   clean
+```
+The first run of the advanced tests had one red test of this seat's own (the claim test's control opened its state inside the guard,
+so what failed was the opening); fixed in 440f957aa, 3 of 3 since.
+
+Not run: the Python lanes (no Python file of the product changed; only the rustdiff harness), the GUI set (no gui/*.cs), the
+pictures (rule 4), `ledger.py --run` of the whole table.
+
+### For GF5 (the probe)
+
+* The try's seams in a scenario: `seams.try = {held, engine, auto}` (world.rs `goal_world_in`); a probe that wants the plug's
+  answers on a fake Codex can copy `GoalTryCase.judge` and `lifecycle_corpus` (steps `sender`, `send`, `verify`, `moved`, `tries`).
+* `goaltries.json` left by a probe never counts as an M2b record (O3); `["tries"]` shows what a run left.
+
+### For the integration
+
+* New: `tests/rustdiff/diffs_advturns_goaltry.py`, `rediff_goal.py`, `advanced/rust/crates/car-adv/tests/goaltry_claim.rs`, 16
+  entries in `intended.json` (GF1's and GF2's kept; the merge of car-v0627-gf2 had one conflict in that file, both sides' entries kept).
+  Touched: `examples/advturns/world.rs` and `main.rs` (additive seams and ops), `tests/rustdiff/advturnsworld.py` (two ops),
+  `advproxy/ledger.py` (INTENDED, two GREEN lines, one RUN_WAITS line gone), `advproxy/worlds.py` (the `gate` forwarder), advserve
+  `main.rs` (`code_call` "gate"). If Integration 15's part 2 also moved test_advanced_goal_verified_resets in GREEN/RUN_WAITS, keep one
+  line.
+## Seat fix72: issue #72, window_anchor refused "state" after any recovery claim (branch `car-v0627-fix72`, from `car-v0627-gf1` `c1344341e`, 2026-12-01)
+
+A BETA seat (merged after the v0.6.27-alpha; the owner, DECISIONS.md "#72 and the first beta's scope": no Python hotfix, the fix
+ships in the v0.6.27 beta). Re-diff: `python -X utf8 tests/rustdiff/rediff_fix72.py --reference v0.6.26`.
+
+### The cause (v0.6.26, carried by the port)
+
+Core's claim asks the plug's ledger on core's own connection (store/ledger.py `_ledger_holds`, car-store `ledger_holds`), and
+the ledger ATTACHes advanced.sqlite there "once per connection" (advanced ledger.py `ClaimLedger.claim`/`record` ->
+state/session.py `AdvancedState.attach`; car-adv `ledger.rs` -> `state/session.rs` `attach`). It stays attached for the rest of
+the process, so every `BEGIN IMMEDIATE` core takes on that connection reserves advanced.sqlite too. P8's errand makes its one
+irrevocable request inside core's errand guard (store/plugclaims.py `errand_guard`; car-store `Store::errand_guard`), one such
+transaction. window_anchor's start stamps `anchor_started_at` INSIDE it (anchor.py `_start` :648-659; anchor.rs `start`
+:1990-2003) on AdvancedState's OWN connection, which waits out its 10 s busy time on the reservation its own thread holds:
+"database is locked" -> StateError -> `_stamp` None -> refused `state`, held open and retried every 5 minutes, skipped
+`anchor.skip_state` at the span's end - from the first claim until the watcher restarts. Reproduced end to end on both sides
+(advtime's `an` with core's real errand guard: the reference, and car-adv before the fix, both log "could not start the window
+now (state); trying again every 5 minutes" after a 10.5 s wait).
+
+### Every site of the class
+
+A write on advanced.sqlite through a connection other than core's, made inside a transaction of core's on the connection
+advanced.sqlite is attached to.
+
+Core's transactions that run plug code inside them: the errand guard, the launch guard (`submission_guard`), the record guard,
+and the claims (`reserve_detailed`, `reserve_record`). Reference lines are the v0.6.26 tag's; Rust lines this branch's base.
+
+| # | where (reference / Rust) | what runs inside core's transaction | reachable |
+|---|---|---|---|
+| 1 | anchor.py `_start` :648-659 / anchor.rs `start` :1990-2003 | `_stamp(ANCHOR_STARTED_AT)` (:653 / :1995), and `_unstamp` when the request cannot start (:658 / :1999): AdvancedState's own connection | YES - #72 |
+| 2 | usagestop.py `_carry` :447-457 (`launch`) / usagestop.rs `Launch::enter` :113-123, entered from :818 | `resets.carry_message` (state/resets.py :411-432 / resets.rs :800-842): the record in flight and the rule launching, AdvancedState's own connection | YES - after any claim the reset message carried by the forced stop's own turn (v0.6.26) is never launched: the gate answers no, the message waits again |
+| 3 | anchor.py `_again` :719-721 / anchor.rs `again` :2077-2082 | the plain request started; no state write | no |
+| 4 | credits.py `_ask` :286-289 / credits.rs :624-631 | `submit(CONSUME)` on the session; the spend is written before and after, outside | no |
+| 5 | fallback.py :163-167 / fallback.rs :307-318 | `thread/settings/update` on the session | no |
+| 6 | opentarget.py :215-216 / opentarget.rs :363 | the link opened; `add_open` before and `settle_open` after, outside | no |
+| 7 | usagestop.py `stop_all` :213 and `after_reset` :380 (ipc.py `_request` :336) / usagestop.rs :417, :715 | the stop's or start's one pipe write | no |
+| 8 | steer.py :181 (ipc.py :336) / product/worlds.rs :407 | the steer's pipe write | no |
+| 9 | core's `errand_held` (engine/options.py :254 / car-engine options.rs :365), asked inside the errand guard | core's own reads | no |
+| 10 | submission_guard (store/claims.py :64): headless.py :344, goal.py `_opened` :324-331, markerfree.py :159-166; core's routes.py :161 | the guard's answer read; a session opened and its first request written - no state write. In Rust (car-engine plugrecords.rs :98 `guarded_send`, dispatch.rs :95, routes.rs :239/:271) the guard is entered with `Value::Bool` and the channel or route runs after it is let go | no |
+| 11 | record_guard (store/plugclaims.py :69 / car-store plugclaims.rs :124) | the ledger's `record` with phase "launch" writes the launch through core's connection, on the attached schema - the transaction's own; the channel sends nothing to the state | no (core's own connection) |
+| 12 | the claims (`reserve_detailed` -> `ClaimLedger.claim`, `reserve_record` -> `record`) | every read and write through core's connection; `attach` opens AdvancedState's own connection only while it is not open (`_open`), which is before the first attach (the watcher never closes it: `close` is the hook handler's, another process, hookclaims.py :224, hook/handler.py :113) | no |
+| 13 | the mirror (an advanced `_transaction` whose body calls core's store) | advanced transaction bodies are SQL on the connection they are handed; none calls core | no |
+| 14 | P23 (GF1's seam, car-scheduler `withdraw_reason`) | asked from the watch, outside every store transaction | no (GF2: keep `verify` out of core's transactions) |
+
+### The fix and why
+
+car-store `Store::errand_guard` takes its transaction through `Store::transaction_alone` (session.rs): before `BEGIN IMMEDIATE`,
+while the connection is between transactions, every database ATTACHed to it is let go (`DETACH`, all but main and temp - core
+attaches nothing of its own). The guard's transaction then reserves core's state.sqlite alone, exactly as it did before the
+first claim; the next claim's ledger attaches advanced.sqlite again (`attach` reads `PRAGMA database_list` every time, and
+ATTACH inside the claim's transaction is what the tag's first claim already does). Kept as v0.6.26 has it: the permission is
+read under core's write lock, the start's time is stamped before the request inside the guard, the stamp is taken back when
+the request cannot start, and a Pause that commits first still refuses the start (the guard answers no; nothing is stamped).
+Why here and not in car-adv: the anchor cannot reach core's connection from inside the guard (the guard hands its body a
+`bool`), and writing the stamp through the attached schema would need a new seam through car-policy's `Guards`; moving the
+stamp out of the guard would change the order the brief keeps. One generic step in the one guard that exists only for the
+plug (the standard edition never runs it, and attaches nothing) fixes sites 1 and 2 and any later errand body alike. A file
+that cannot be let go (a statement still reading it) stays attached, as before the fix. No Windows call (D3 untouched).
+
+### Tests, diffs, mutations
+
+Commits: 54616f87c (the failing test and the diff, EQUAL before the fix), 420fe8354 (the sites), b7e282850 (the fix),
+24e03ae79 (site 2's test), 46412668e (the intended entry).
+
+* car-adv `tests/fix72_anchor.rs` (3): before a claim the window starts; after a claim it starts (before the fix: refused
+  `state` after a 10.5 s wait - the report); after a claim and a Pause the guard answers no and nothing begins.
+* car-adv `tests/fix72_carry.rs` (2): `carry_message` inside car-store's real errand guard, before and after a claim -
+  `Ok(true)` at once (with the fix reverse-applied, M1: it fails after the busy wait).
+* car-store `plugclaims::fix72` (1): a plug's own write inside the errand guard lands at once with its file attached;
+  core's other transactions still reserve it.
+* `diffs_advtime_anchor_claim` (run.py `-k AnchorClaimDiff -k Intended`): before any claim and after a claim with a Pause,
+  EQUAL on every answer, call, row and file; after a claim the INTENDED case fix72-anchor-after-claim (reference: no
+  request, nothing journaled; car-adv: `anchor.started`, `anchor.fixed`). Before the fix the same case was EQUAL (both
+  refused it), so the entry would be STALE if the fix went: 4 EQUAL, 1 INTENDED, 0 DIFFER, 0 STALE.
+
+Mutations (scratchpad `car-v0627-fix72-mutate.py`, each alone, restored byte for byte, `git status` clean after):
+
+| | mutation | caught by |
+|---|---|---|
+| M1 | the errand guard on core's plain `transaction` (the fix reverse-applied) | store fix72; fix72_anchor after_a_claim; fix72_carry after_a_claim |
+| M2 | no attached database let go | the same three |
+| M3 | let go only inside a transaction (the autocommit check inverted) | the same three |
+| M4 | the guard permits while paused (`enabled` not read) | fix72_anchor after_a_claim_a_pause_that_commits_first_still_refuses_the_start |
+| M5 | every core transaction lets the plug's file go (the scope) | store fix72 (core's other transactions must still reserve it) |
+
+Gates (this branch's last sources; the PC busy with other seats, so no timing here is a measurement):
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+## advanced/rust   fmt --check rc=0 (after cargo fmt of this seat's files); clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+check_groundwork.py                     rc=0
+check_rebuild.sh (CAR_REBUILD_DIR on D:) rc=0: standard programs the same with and without advanced/, advanced built twice the
+                                        same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k AnchorClaimDiff -k AnchorCodeDiff -k Intended
+                                        7 tests OK; 6 EQUAL, 1 INTENDED (fix72-anchor-after-claim), 0 DIFFER, 0 STALE
+privacy_scan.py on every file the seat added or touched   clean
+```
+
+Not run: `tests/rustdiff/advproxy/ledger.py --run` - the seat touched no advanced proxy file. The Python lanes were not run:
+no Python file of the product changed (only the rustdiff harness, which run.py ran).
+
+### For the integration
+
+* `rust/crates/car-store/src/session.rs` (`transaction_alone`, `detach_attached`) and `plugclaims.rs` (`errand_guard`, its
+  `fix72` test module): standard workspace files; the change is the errand guard's alone, a no-op where nothing is attached.
+* `tests/rustdiff/advtime.py` (REF_ANCHOR `an`: `core`, `claim`, `enabled`), `advanced/rust/crates/car-adv/examples/advtime/
+  anchor_ops.rs` and `main.rs` (the same, and `asked`: a scripted request for the Rust tests), `examples/advportfix/gil.rs`
+  (`plug_with`, the plug on a caller's clock): harness files of S7.2e2 and portfixa, additive.
+* New: `tests/rustdiff/diffs_advtime_anchor_claim.py`, `tests/rustdiff/rediff_fix72.py`, `advanced/rust/crates/car-adv/tests/
+  fix72_anchor.rs`, `fix72_carry.rs`; `tests/rustdiff/intended.json` entry `fix72-anchor-after-claim`.
+* GF2 (beside): an errand of the Goal try that writes AdvancedState inside core's errand guard is covered by this fix; one that
+  writes it inside a LAUNCH guard (submission_guard / record_guard) is not - keep such writes outside the guard (site 10).
+
+### For the beta changelog
+
+The advanced edition's "Start the 5-hour window early" starts the window again after the watcher has recovered a
+conversation (it stopped with "could not start the window now (state)" until the watcher restarted), and the reset message
+carried by a forced stop's own turn is sent after one too (reported by [@godadom](https://github.com/godadom),
+[#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)).
+
+## Seat beta1: a rehearsal of the first beta's integration (branch `car-v0627-beta1`, from `car-v0627-int15b` `38c5aae7d`, 2026-12-02)
+
+A BETA seat: the first beta as the owner scoped it (DECISIONS.md "#72 and the first beta's scope": #70's Goal try, #72, and
+what #71's data needs), merged on a branch of its own beside Integration 16 - never into dev or main, never pushed. The
+beta's contents, its changelog draft, every intended entry for the owner and the steps after the alpha are in
+`outputs/plans/v0627-rust/BETA1-PLAN.md`. Re-diff: each merged seat's own (`rediff_gf2.py`, `rediff_gf3.py`,
+`rediff_goal.py`, `rediff_gf5.py`, `rediff_fix72.py`, all `--reference v0.6.26`), then the families of "The end run" below.
+
+### The merges (each `--no-ff`, both sides kept; after each, a build of both workspaces and the seat's re-diff)
+
+| commit | seat (tip) | what the merge needed | re-diff |
+|---|---|---|---|
+| b1cc699ea | gf2 (d3ac16ffb) - with gf1, gfr, GFR-1 core-wide, seat O3, audit0's rails and O1-O5, fixb's F-fixes, and GF5 (de2ae71d8 is its ancestor) | steer.rs: fixb's F20 refusal (no Codex home -> state_unavailable) kept where no test asker answers, proxy5f3's asker still asked first with None; goal.rs: `GoalHands::send(.., attempt)` and `send_in(.., guard, attempt)`, the try's entry written before the guard is entered (a JSON file, never advanced.sqlite - fix72's site 10); car-bin table.rs both tests; advproxy runtime.py the tree's `errands` | rediff_gf2: 34 OK, 32,762 EQUAL / 192 INTENDED / 0 DIFFER / 0 STALE, car-adv try pass; rediff_gf5: 38 OK, 0 DIFFER |
+| b74950597 | gf3 (9d90ca5e8) | the groundwork only | rediff_gf3: diffs_advsurface failed (below, fixed in 0ac6d9913); GoalTried INTENDED, car-adv surfaces pass |
+| 0ac6d9913 | - | diffs_advsurface on the merged tree: audit0's O4 left power_after_tasks nothing to arm in part 6 (CAR_NO_POWER_ACTION offers no action), so the Rust lane drops that variable (nothing acts there: no watcher runs, car-control never acts); and proxy5d2's measuring asked `sys.modules` for the reference's measure module, which this scenario never imported (KeyError where v0.6.26 refuses "MZ") - `proxy4b2_measure._module` imports it as the reference does on that call | -k diffs_advsurface: 8 OK |
+| b96e0487d | gf4 (83414aac5) | GF4's forwarder of goal_continuation's own `gate` dropped: proxy5h's (ops_proxy5h `code_call`, RustCode SAID) already carries it; the ledger keeps proxy5h's / proxy5a2's GREEN lines and this tree's RUN_WAITS; intended.json HEAD's 21 entries + GF4's 16 | rediff_goal: GoalTryDiff's F10 STALE (below) |
+| 6f448e448 | - | GF4's F10 corpus predates GFR-3n (a damaged file read as empty and replaced): all three scenarios now answer as v0.6.26 but P23 - renamed `..._is_refused_...`, the entry keeps the one case `f10_damaged_file_is_refused_and_kept #7 ask` (reference ValueError, Rust DEFER) | -k goaltry -k ntended -k AdvTurnsContDiff: 9 OK, 191 EQUAL, 137 INTENDED, 0 DIFFER, 0 STALE; goaltry_claim 3, goaltry_world 20 pass |
+| 1af99131e | fix72 (c3c80f1e3) | intended.json + fix72-anchor-after-claim; groundwork | rediff_fix72: 7 OK, 1 INTENDED, store errand guard / anchor / reset message after a claim pass |
+| (none) | gf5 (de2ae71d8) | already up to date (in gf2) | with gf2's |
+
+### The first beta's open items (each a commit with a test that failed before)
+
+* **(a) bc5fcbeed** Diagnostics says a refused tries file. `goaltry::load(file)` is the one rule (no file: empty tries;
+  there but unreadable, too large, a folder, not JSON or out of shape: None) - GoalTries' read and the surfaces both use it;
+  `seam::Edges::goal_tries_refused` (default false: every stand-in world and reference diff unchanged); SystemEdges answers
+  it read only; `Arming::goal_tries_view` adds `"unreadable": true` (no engines) even where no try was ever made. Test
+  `goaltry_surfaces::diagnostics_say_when_the_tries_file_is_there_but_refused` (None before). Not an intended entry: no
+  reference diff's world has the file; named in BETA1-PLAN for the owner.
+* **(b) 50f9f59a0** `reason.channel_not_taken` in 22 languages: car-words `beta.rs` `OWN` (each language in the words its
+  catalog uses for `event.withdraw` and the continuation), `text()` answers the person's language, `UNTRANSLATED` empty; the
+  catalogs in `locales/` stay the tag's. Unit test fails before (English everywhere). **Not shown anywhere yet**: the timeline
+  dialog (gui/DashboardActions.cs) shows each event's code and its new state, never the stored reason - a GUI change for the
+  main session to decide (BETA1-PLAN "Left").
+* **(c) 6bf1ebe28 + b2ca93451** test_advanced_registry's ShippedCatalogTests (2 tests) count `BETA_PAGE_KEYS` (GF3's five
+  `page.tried.*`), every assertion kept; tests/tag_amendments.json names the file, class W-i, new decision `beta-features`
+  (the owner's 2026-12-01 scope + the 2026-11-29 Q1 list). auditleft's `warning.measurement_failed.expired` is not in this
+  tree; if it comes, add it to BETA_PAGE_KEYS's sibling set and re-freeze the digest.
+* **4b28a580c** (found by the ledger run) ledger.py `RUN_INTENDED`: test_advanced_measure's
+  `M2bTests.test_it_sets_the_existing_goal_queues_one_turn_and_records_booleans_only` fails on the proxy lane on its
+  `goal_active_after` alone (checked on the lane) - fixb's F21 (the test's session has no goals database); `--run` counts a
+  named test as intended only where the reference's lane passes and the proxy's fails, and prints the entry.
+
+### The end run
+
+```
+run.py --build --reference v0.6.26 --reference-python bundled -k diffs_advturns -k diffs_advplug -k diffs_advpolicy
+  -k diffs_advstore -k diffs_advmake -k diffs_advsurface -k diffs_advmeasure -k diffs_advcodex -k diffs_advtime
+  -k diffs_advcourier_state -k diffs_advfixb -k RegistryDiff -k diffs_engine -k diffs_store -k watcher -k diffs_audit0
+  -k ntended                     194 tests in 2,735 s; cases through the rails 1,191,570 EQUAL, 443 INTENDED, 0 DIFFER;
+                                 O4Diff ERROR and O5Diff STALE came from this seat's own environment (CAR_NO_REAL_REGISTRY
+                                 and _TOAST set to "1": corefix's stub refuses unless they name a folder / a file) - rerun
+                                 with them naming scratch paths: -k diffs_audit0 -k ntended OK (4 INTENDED, 0 STALE).
+                                 EnginePanicDiff (6) and EnginePoolDiff (3) ERROR in the Python harness (engineproxy's
+                                 `_usage_cache` setter asks `_session` inside OptionsMixin.__init__) - none of those files
+                                 changed since int15b 38c5aae7d; GF2 saw the panics' six at its base too: NOT this seat's
+advproxy/ledger.py --run (bundled 3.14.10) the goal, measure and registry files: 17 of 17 GREEN after 4b28a580c
+                                 (test_advanced_goal 45, goal_set_race 3, goal_verified_resets 5, p16_where 4, registry 65,
+                                 measure 87 with F21 intended, measure_m4/m4b/mal/mauto/mb/mgave/mqo/stage4/v019/v020, measured)
+GUI set (gui_lock.sh, one module at a time; the 28 modules that read AdvancedPage.cs, test_advanced_shots left out):
+                                 10 standard + 18 advanced, all OK (a reboot at 20:17 stopped the run after layout_4; the
+                                 last six were rerun, OK); gui_lock ran each without the lock (screen ledger)
+Python: test_advanced_registry (advanced lane) 65 OK; tests/ modules that read the ledger, intended.json or advsurface
+                                 (test_rust_lanes, test_rustdiff_advproxy_lane/_retired, _private_temp, _refguard,
+                                 _script_command): 51, 1 FAIL - test_rustdiff_script_command names ledger.py's RUN_WAITS
+                                 string "[sys.executable, ..." which int15b 38c5aae7d has too: not this seat's.
+                                 test_tag_amendments: ShapeTests OK; BranchTests names tests/test_hook_launcher.py and
+                                 tests/test_no_console_windows.py (digests changed after the list froze them; so on int15b too)
+```
+
+### Mutations (each alone, restored; `git status` clean after)
+
+| | mutation | caught by |
+|---|---|---|
+| 1 | Diagnostics ignores a refused file (`refused` false) | goaltry_surfaces diagnostics_say_... |
+| 2 | `load` reads a file that is there but unreadable as empty | goaltry unit the_real_file_..., world f10_..., diagnostics_say_... |
+| 3 | SystemEdges never says refused | diagnostics_say_... |
+| 4 | `beta::text` ignores OWN (English everywhere) | car-words a_beta_key_is_in_no_catalog_and_has_its_own_words... |
+| 5 | GF4-f10's remaining entry removed | GoalTryDiff: DIFFER `f10_damaged_file_is_refused_and_kept #7 ask` |
+| 6 | BETA_PAGE_KEYS left out of the compared sets | test_advanced_registry: the two ShippedCatalogTests FAIL |
+| 7 | advsurface's Rust lane keeps CAR_NO_POWER_ACTION (before 0ac6d9913) | diffs_advsurface: part 6 FileNotFoundError |
+| 8 | proxy4b2_measure._module back to `sys.modules[...]` (before 0ac6d9913) | diffs_advsurface: `1.measure` RAISED KeyError |
+
+### Gates
+
+```
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked
+                   --no-fail-fast: 2 FAIL under this seat's environment only - car-platform registry_override and toast_guard
+                   set CAR_NO_REAL_REGISTRY / _TOAST themselves and assume a process started without them; with those two
+                   unset: 1 + 1 passed. Every other test passed.
+## advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: the standard programs the same with and without advanced/, the advanced
+                      built twice the same; profile-path scan: none
+privacy_scan.py on every file this seat added or wrote   clean
+```
+
+### For the integration and the main session
+
+* Merge Integration 16's tip here when it reports (`--no-ff`, both sides); expect conflicts in GROUNDWORK.md, intended.json
+  (merge by id: `ours` + `theirs`' new ids, a shared id must be equal) and the advproxy ledger; then the end run's families.
+* A run's environment: CAR_NO_REAL_REGISTRY must name an absolute folder and CAR_NO_REAL_TOAST a file (corefix's stub
+  refuses "1"), and car-platform's registry_override / toast_guard tests want both unset.
+* Not done here: the timeline showing `reason.channel_not_taken` (GUI); the pictures of the Advanced page's tried line
+  (main session); car-measure's `m2b-try` id and #71's data (GF5's list); the three pre-existing reds named above.
+
 ## Seat coreharness: gate check 2's standard suite on the Rust core, the harness rows (branch `car-v0627-coreharness`, from coreport's step-0 merge `2e5407650`, 2026-12-01)
 
 The four harness rows seat corefix's final run left ("What the final run leaves"), each until its file passes UNEDITED on the
@@ -15107,3 +16336,528 @@ Both reproduced here under an 8.3 TEMP (a long-named scratch folder's short name
   log line names its long folder: one FAIL. setUpClass now resolves the scratch folder. Result: 10/10 in the Python
   lane and on the Rust core, standard and advanced, under the 8.3 TEMP and the usual one; all five ProcessTests ran.
 * car-bin fmt --check and clippy --all-targets -D warnings: rc=0.
+
+## Seat ciopt: rust.yml in about an hour, every check kept (branch `car-v0627-ciopt`, 2026-12-03/04)
+
+Measured on wip/rust-v0627 run 47100024302 (rust.yml, 2 h 03 min wall) beside test.yml 47100017728 (1 h 01 min): rust-build 15 min,
+then rust-proxy ONE job 86 min (the critical path), rust-core 16 parts of 18-58 min (advanced 8: 58, standard 7 and 8: 36, 35; standard
+5 and 6: 18), because the parts were dealt by the PYTHON lanes' seconds and the Rust core makes some files much slower. rebuild (18) and
+package (19) are cold on purpose and stay as they are.
+
+### What changed
+
+* **tests/data/rust_durations.json (new) + tests/rustdiff/rust_deal.py (new)**: a table of Rust seconds in three lanes - `standard`,
+  `advanced` (tests/<file>) and `proxy` (advanced/tests/<file>, both lanes of a file together). Never merged into the Python tables
+  (tests/data/durations.json stays test.yml's). rust_lanes.py's deal (the copy of test_parts it runs) reads the Rust figure, else the
+  Python lane's for a file the Rust table lacks (a proxy file: twice the advanced lane's and 5 s), else the median - test_parts' own
+  `deal`, so same inputs give same parts. Seed: the job logs of run 47100024302 (read-only `gh api .../jobs/<id>/logs`): each core
+  file's seconds are the time from the last log line of the file before it to the last line of its own (644 files per lane; the lane's
+  totals 12117 s standard, 14124 s advanced; a part's sum matches that job's step time, 17.5 min for standard 6). The proxy log printed
+  EVERYTHING at the end (python's block buffering through the pipe), so it has no per-file times: the proxy table starts empty and the
+  deal uses the estimate (218 files: 5189-5630 s against the 86 min measured). Its slowest file by that estimate,
+  test_advanced_matrix_stop_reset.py (980 s on Python, so 1965 s here), may be far off; the first run's seconds correct it.
+* **rust-proxy in four parts** (rust.yml): a matrix `part: [1, 2, 3, 4]`, each part `rust_lanes.py --proxy --part K/4 --reference-python
+  bundled --report .. --seconds ..`: the same ledger.run (a part fails if any of its files differs or errors), artifacts
+  `rust-proxy-<K>` (report, seconds.json, page-standard.json). The real-launcher step (21 s) runs once, in the last part. ledger.run
+  prints each line flushed now (a log carries per-file times) and fills a `seconds` dict.
+* **rust-core in seven parts per edition** (was eight): standard 7 x 28.9 min, advanced 6 x 33.3 and one of 35.8 (test_surface_windows.py
+  alone: 2148 s on Rust in the advanced lane, 1188 s in the standard one - it is the floor of the advanced lane; splitting that file as
+  test_neutral_plug was split would lower it to about 29 min, not done: it is a tag file the release runs unedited).
+* **rust-durations.yml (new)**: durations.yml's twin for rust.yml - `workflow_run` of "rust" on dev, green runs only, never its own
+  refresh (the trailer `Refreshed-by: .github/workflows/rust-durations.yml`), reads `rust-outcomes-*` and `rust-proxy-*` seconds,
+  `rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4` writes the table only on test_parts' REFRESH_FRACTION
+  and REFRESH_SECONDS gain or a stale figure and only when each lane timed 90 % of its files, then commits ONLY the Rust table to dev
+  by compare-and-swap, forward only, and dispatches rust.yml on dev (rust.yml got `workflow_dispatch:`; a push made with the workflow
+  token wakes nothing). Same permissions as durations.yml (top `{}`; read/read, write/write), same pinned actions. Like durations.yml
+  it wakes only once it is on main. The measure job runs on windows-latest (it imports the proxy ledger).
+* Timeouts: rust-core 90 and rust-proxy 90 minutes (were 150 and 120): the longest expected part is 37 minutes.
+
+### Expected times (`python -X utf8 tests/rustdiff/rust_lanes.py --plan [--before] --parts standard=7,advanced=7,proxy=4`; `--before` with 8,8,1)
+
+| | files per lane | before | after |
+|---|---|---|---|
+| rust-core standard | 645 | 8 parts, 20-38 min (as run 18-36) | 7 parts, 28.9 min each, 29.9 with start-up |
+| rust-core advanced | 645 | 8 parts, 19-60 min (as run 22-59) | 7 parts, 33.3 min, one 35.8 (36.8 with start-up) |
+| rust-proxy GREEN | 264 (46 window modules left out, 218 run) + page test once | one job 86 min | 4 parts: 20.2, 20.2, 20.6 (+25 s page) and 32.8 (one file) min |
+| rust.yml, free runners | | 15 + 87 = about 102 min (measured 2 h 03) | 15 + 37 = about 52 min |
+
+Every check still runs exactly once: the same 645 files per core lane (`TheDealTests`), the same 264 GREEN files (union of the four
+parts, none twice), the real-launcher test once. Untouched: rust (fmt/clippy/test/deny), rebuild, package, rust-build.
+
+### What the estimate does not include: the runners are shared
+
+On that run the jobs started late: test.yml's 36 jobs of the same push held the account's concurrent windows runners (the rust-core
+parts started between 12:07 and 12:31, the proxy at 12:29; each started as a test.yml job ended). The plan counts free runners.
+On dev, where both run on every push, rust.yml's parts wait for test.yml's, so its wall is about 52 min plus whatever test.yml still
+holds (it was done by 12:53 in that run). Parts are 19 jobs now (were 18), so this is no worse, but no better: rust.yml in an hour
+needs test.yml not to hold the runners first. Read the job start times beside the part times when comparing.
+
+### Not done, with the reason
+
+* A parallel rust-build (one job per workspace): the log says rust 3.5 min, advanced 5 min, advserve 4.25 min (it recompiles car-adv with
+  another feature set), car-core-stub 1.9 min; two jobs would save about 3 minutes but change the artifact layout (upload-artifact roots
+  at the paths' common ancestor, so each job's files would land elsewhere) - not worth it untested.
+* Caching the reference's bundled Python: its download is seconds (a log line, then the step starts at once). A cargo cache for
+  rust-build: its binaries are what the lanes test, and the cold builds are the point of rebuild and package; no measurement to justify it.
+* `fetch-depth: 0` (30-40 s a job) is needed for the tags the suite reads.
+
+### When a part fails and passes alone
+
+Dealing into new parts changes which files share a process: the core's worker runs a part's files in one interpreter, in the lane's
+order, so a file that leans on an earlier one (the 2026-12-03 case: test_surface_windows swapped the card's DLL loader before the
+card's one-time `_declare()` ran, and test_tray_cards then hit the real CreateWindowExW; fixed in d721fa411) can fail where it
+did not before. Tell it apart: (1) take the failing test's file from the annotation (`rust lane <edition>`), run it alone -
+`python tests/rustdiff/rust_lanes.py --lane <edition> --files tests/test_x.py -v` (one worker, one file); (2) if it passes alone,
+the part's earlier files are the cause: rerun the part's files up to it in order, `--files a.py b.py ... test_x.py` (the worker
+loads them in the order given), halving until the one that makes it fail is found; (3) that is a test-isolation fault (also present
+in the Python lane under another dealing), fixed in the test or its setup, never by moving the file. The proxy cannot have this
+fault: ledger._lane starts a fresh worker for each file and lane, so a proxy part is a list of independent runs; a proxy failure
+that passes alone is the runner's (timing, advserve's pipe), rerun it alone with `rust_lanes.py --proxy` on one file's part or
+`ledger.py --run <file>`.
+The dry run could not run the dealt parts here (no Rust build in this worktree, a release build takes 15 minutes and a part 20-35):
+the parts were checked as dealt (same files once, `test_rust_ci_deal`), not run. The three modules of the 2026-12-03 fault are in
+different parts in the new deal (test_surface_windows: part 1 of both editions, test_tray_cards: standard 3 / advanced 2,
+test_notice_card: part 5 of both).
+
+### For the main session
+
+1. Push car-v0627-ciopt's commits to wip/rust-v0627 (they merge dev d721fa411), let rust.yml run, and compare the job times with the
+   table above: the first run's `rust-outcomes-*` and `rust-proxy-*` seconds.json files are the real figures; if the proxy parts differ
+   much from the estimate, `python tests/rustdiff/rust_lanes.py --refresh-seconds <folder from gh run download> --parts
+   standard=7,advanced=7,proxy=4` (a scratch copy of the tracked table first) shows what rust-durations.yml would write, and the
+   written table is a commit of its own.
+2. Run it while test.yml is not holding the runners if the wall is what is being read.
+3. rust-durations.yml acts only from main (workflow_run); its first real firing is on the dev run after the next promotion.
+4. The seed was read from 47100024302's logs; the second run 47124819326 was still queued when read, its logs are a second sample.
+
+## Seat beta1m: car-v0627-beta1 made the first v0.6.27 beta's candidate (branch `car-v0627-beta1`, from seat beta1's `4f29b1703`, 2026-12-04)
+
+BETA1-PLAN "Steps after the alpha" 1, 3 and 4 on the beta's own branch: origin/dev (Integration 16 and the alpha's fixes) and
+seat ciopt's Rust CI speed-up merged in, the version bumped to 0.6.27-beta with its changelog entry, and the end checks run on
+the merged tree. Not pushed, not tagged, no pictures.
+
+### The merges (each `--no-ff`, both sides kept)
+
+| commit | merged | what the merge needed |
+|---|---|---|
+| e8c8924e4 | origin/dev 97fa85fcf (int16, the alpha's fixes, d721fa411, 97fa85fcf) | tests/rustdiff/run.py: gate check 1's intended report kept, its exit code through dev's `authored()` (the CAR_INTENDED_COLLECT guard); advproxy/proxy4b2_measure.py: both sides imported the reference's measure module when absent - dev's form (importlib at the top), both callers named; tests/tag_amendments.json: decisions `beta-features` (ours) beside dev's `PATCH/LEDGER` and `rust twins` (no key twice); this file: both appended runs of sections |
+| af1d14572 | car-v0627-ciopt 44e4dc1cc | advproxy/ledger.py `run()`: ciopt's per-file seconds and flushed lines (the loop body dedented) with seat beta1's RUN_INTENDED test ids |
+| 6d029a017 | - | intended.json's GF2-release-clears-client-id cites DECISIONS.md "GF2's F2 question answered by the owner (2026-12-03 ~09:30, question tool)" (confirmed 2026-12-04 "복구됨으로 해줘"); behaviour unchanged; diffs_intended `problems()` against the plans folder: none |
+| 8bfc2f93d | origin/dev bf997bb92 (6d1578d03 amendment additions, bf997bb92 test.yml's dealt seconds) | none |
+
+### The bump (12d86a98f)
+
+plugin.json 0.6.27-beta; scripts/release.json `prerelease` ["0.6.27-beta"]; docs/CHANGELOG.md + .ko.md `## v0.6.27-beta` above the
+alpha's (both editions: GFR1, O2, O5, O4 and, under "For contributors", the Rust CI speed-up; advanced: #70 credited to @Kdevaulo,
+#72 to @godadom, O3/F21/F22/F18 measurements, O1, F20/F16/F17 cards; the issues stay open; #71 is data, not in the entry);
+docs/ROADMAP.md + .ko.md: the alpha released, the beta in development with a section of its own; `ko_sync.py --reviewed` both.
+auditleft's Dashboard sentence for no_power_action is not in this tree, so the O4 item says only that no action is offered.
+
+### The checks (every run with CODEX_AUTO_RESUME_CODEX_EXE missing and every CAR_NO_REAL_* guard set; REGISTRY a scratch folder, TOAST a scratch file)
+
+```
+run.py --build --reference v0.6.26 --reference-python bundled, seat beta1's 17 families
+                                 194 tests OK in 7,310 s, exit 0; intended: tests 173 EQUAL, 21 INTENDED, 0 DIFFER; cases through
+                                 the rails 1,192,338 EQUAL, 445 INTENDED, 0 DIFFER, 0 STALE (beta1's EnginePanic/EnginePool
+                                 errors are gone on this tree)
+ledger.py --run (bundled 3.14.10), the goal / measure / registry files
+                                 GREEN 17 of 17; test_advanced_measure's M2b goal_active_after counted as F21 (RUN_INTENDED)
+GUI, the 28 modules that read AdvancedPage.cs (test_advanced_shots left out), gui_lock.sh one at a time
+                                 10 standard + 18 advanced: all OK (gui_lock ran each without the lock: screen ledger)
+doc_checks                       (c) clean; advanced registry lane 65 OK; the gate's 1,180 tests: 9 FAIL - after the fixes the
+                                 non-picture ones (test_release_size, test_release_titles, + the pinning set) 276 OK; left red on
+                                 purpose: test_screenshots 5 and test_install_motion 2 (pictures record 0.6.27-alpha; main session)
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, every one a guard of this run refusing what the test does (CAR_NO_REAL_LAUNCH / _PROCESSES /
+                   _SECRETS / _REGISTRY / _TOAST set): car-control launch_detached 2, car-platform credman 1, detached 1,
+                   inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1 - not rerun without the guards
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0; profile-path scan: none
+test_rust_ci_deal + test_rust_lanes   53, 1 FAIL: TheDealTests.test_no_part_is_longer_than_the_plan_says (proxy): 2682 s > 2400 s
+```
+
+### Left
+
+* test_rust_ci_deal's proxy ceiling: dev's bf997bb92 refreshed test.yml's table and raised the Python advanced lane's figure for
+  advanced/tests/test_advanced_matrix_stop_reset.py from 980.2 to 1308.7 s; the proxy has no Rust figure of its own yet, so its
+  estimate (twice that, plus SPAWN) is 2622 s and part 1 is past the 40-minute plan. It was green on ciopt's tip (980.2). Red on
+  dev too once ciopt is there. A Rust figure from a rust-proxy run (rust-durations.yml) settles it; not hand-written here.
+* Both Python lanes in full were not run locally (BETA1-PLAN step 4: on dev CI).
+* The pictures (main session): every picture's version, the Advanced page's tried line.
+
+## Seat popfix: the installed alpha's popup said "needs your attention" with a grey light while its watcher ran (branch `car-v0627-popfix`, from the first beta's candidate `007093f11`, 2026-12-04)
+
+The owner installed the published v0.6.27-alpha (advanced) over v0.6.26 through the product's own flow. The notification-area
+popup showed the grey still dot, "확인이 필요합니다" (activity.attention), counts 0 / 0 / "—" and the usage line, while the watcher
+ran (supervisor -> supervised child -> courier, all up); the watcher's log had ten "tray popup message failed (KeyError)" lines
+in eleven seconds. Two causes, both real, both fixed; nothing of the real install was read or touched by this seat.
+
+### Cause 1: the watcher's mutex probe was made on the thread that owns the mutex (the grey light and the attention word)
+
+* `car-watcher/src/app.rs` `update_tray` (the watch loop) reads the popup's status through car-control (`surface::Shared::read`
+  -> `Control::get_status` -> `watcher` -> `SystemHost::watcher_running`, `car-control/src/host.rs`), on the thread that took the
+  watcher's named mutex in `watchloop::run` (`World::enter_mutex`). The probe was `Mutex::new(state_dir, 0.0).enter()`:
+  WaitForSingleObject with no wait. A Windows mutex is recursive on its owning thread, so the probe got WAIT_OBJECT_0 and said
+  "not running" (`Some(false)`); car-surface's `watcher_known_running` then gives `activity` "attention" and `light_for` "idle",
+  and `icon_attention` raised the icon while the popup was open.
+* The reference (v0.6.26) read on the popup's own worker thread (ui/popup/messages.py `_request_read`, thread "tray-popup-call"),
+  where the mutex is busy: True. The Dashboard and the MCP panel ask through their own `bridge serve` / MCP processes, so their
+  headers were right; only what the watcher computes in its loop (the popup's field, its `attention`) was wrong.
+* Fix `0826c9f5b`: car-platform `sync::held_elsewhere(name)` makes the same probe on a short thread of its own (a panic there,
+  no home to name the mutex from, is raised again in the caller, as the probe in place raised it); `SystemHost::watcher_running`
+  and `App::watcher_running` use it. `tests/test_rust_deep_threads.py` names it (`9fdfae6c9`): it waits on one named object and
+  holds no document.
+* Red on `007093f11`, green after, each fix's revert red again: car-control `tests/acting.rs`
+  `the_watcher_asking_on_its_own_thread_is_running`; car-watcher `tests/popup_own_thread.rs` (the popup's read and view made
+  on a thread holding a scratch home's watcher mutex over a scratch host whose one real answer is SystemHost's probe: status
+  `watcher_running` true, light not "idle", state not "attention", field `attention` false; and `App::watcher_running` on the
+  holding thread).
+
+### Cause 2: a popup made after the core's snapshot was never given the view (the KeyError lines)
+
+* The core sends the popup's view with every tick's `snapshot` event; `gui/TrayIcon.cs` `Update` handed it only to a popup that
+  already existed, and the icon makes its popup at the first click (`PopupForClick`). That popup's `Show` waited
+  FIRST_READ_WAIT_MS for a read; the TimerFirst WM_TIMER then presented a view it was never given: `View()` was empty and
+  `PopupLayout.Layout`'s `vm["title"]` raised KeyNotFoundException, logged by `PopupMessages.cs` WindowProc's catch as KeyError.
+  Every click again, until the watcher's next tick reached the popup - the ten lines at 15:51:14-25.
+* Reproduced on the built surfaces (HostProbe.cs `popup_first`: a TrayIcon with no window, its popup a real PopupWindow over a
+  message-only window, never shown), the exception kept whole: KeyNotFoundException at Dictionary.get_Item <-
+  PopupLayout.Layout <- PopupWindow.Rebuild <- PopupWindow.Present <- PopupWindow.Handle (WM_TIMER, TimerFirst).
+* Not the day scene (2026-12-04 is no special day, and DayView/SurfaceDays index nothing on an empty view first: the layout's
+  title is the first indexer reached), not the advanced edition's view keys (car-surface `view_model` puts every key the layout
+  indexes, toggle_busy included), not the accessibility hooks (`AccessibleItems` reads with Field).
+* Fix `b8e8066b3`: the icon keeps the last view (`lastPopupView`) and hands it to the popup it makes, so the first click opens at
+  once on the watcher's last read (the reference opened within FIRST_READ_WAIT_MS on its own read); a first read's wait that
+  ends with no view at all (`PopupWindow.HasView`) keeps waiting for the core's first snapshot, which presents it, instead of
+  drawing nothing. `tests/test_host_popup_first_open.py` (2 tests): red on `007093f11` with the stack above; each half's revert
+  red again (TrayIcon: the first click opens nothing; PopupMessages: the wait raises).
+
+### Checks (every CAR_NO_REAL_* guard set, CODEX_AUTO_RESUME_CODEX_EXE at a missing path)
+
+```
+GUI, the 38 modules that read the host's sources (host.sources, HostProbe, TrayIcon/PopupWindow), gui_lock.sh one at a time
+                                 all OK (test_rust_updown 5 skips: its built binaries); nothing put on the screen
+standard lane                    test_rust_deep_threads test_no_console_windows test_single_rules test_rust_windows_languages
+                                 test_structural_invariants test_rust_power_guard: 80 OK
+cargo fmt --check, clippy --all-targets -D warnings (car-platform, car-control, car-watcher): rc=0
+cargo test --locked --no-fail-fast -p car-platform -p car-control -p car-watcher: 11 FAIL, the same guard refusals seat beta1m
+                                 lists (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1,
+                                 toast_guard 1, car-watcher api 1); every other test OK, the three new ones included
+after the reboot (2026-12-05), at c063c2bb2:
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0 (207 passed)
+check_rebuild.sh (CAR_REBUILD_DIR on D:)   rc=0: standard with/without the advanced tree the same bytes, advanced built twice
+                                 the same bytes, profile-path scan none
+run.py --build --reference v0.6.26 -k diffs_surface_popup -k diffs_watcher_loop -k diffs_watcher_launcher
+                                 7 tests OK, exit 0; intended: 7 EQUAL, 0 INTENDED, 0 DIFFER (no INTENDED entry added)
+```
+
+Left: nothing of the seat. The live proof is the owner's (an installed candidate's popup green with its watcher running, and the
+first click opening it at once); the pictures are unchanged (no drawing changed).
+
+
+## Seat relrust: the release run tests the Rust core it ships (from the first beta)
+
+Owner, 2026-12-04 (DECISIONS.md "첫베타"): from v0.6.27's first beta the release run's tests are the Rust ones and gate `build`.
+Until the alpha, release.yml's `test` job ran `scripts/test_parts.py --lane release` in six parts on the Python core, which ships in
+no archive any more; the Rust code was tested only by rust.yml on dev.
+
+### What changed
+
+* `.github/workflows/rust.yml` gains `on: workflow_call` (inputs `release` boolean, `ref` string; output `tested`). Every checkout
+  takes `ref: ${{ inputs.ref }}` (empty outside a call: the push's own commit). The workflow-level concurrency is
+  `rust-${{ inputs.release && 'release-' || '' }}${{ github.ref }}` with `cancel-in-progress: ${{ !inputs.release }}`: a dev push
+  still stands in for an older push, a release's call is group rust-release-<ref> and cancels nothing, and it never shares a group
+  with a dev push (a release dispatched from dev included) nor with release.yml's release-<ref>. New job `release-gate`
+  (ubuntu, `if: <guard> && inputs.release`, needs all six jobs, no status function, so it runs only when all passed) says
+  `tested=true`. Every other job and its guard is unchanged.
+* `.github/workflows/release.yml`: new job `rust` (`uses: ./.github/workflows/rust.yml`, `with: release: true, ref: ${{
+  github.event.inputs.ref || github.ref }}` - the build's own checkout; `permissions: contents: read`; no secrets;
+  `if: github.event.repository.private != true`). `test` now runs `tests/rustdiff/rust_lanes.py --release-rest` in 2 parts: the
+  release lane's files no Rust job runs, on Python, as the lane ran them. `build` `needs: [rust, test]` and builds only on
+  rust success AND `needs.rust.outputs.tested == 'true'` AND test success, or (private copy) both skipped. release.yml's own
+  concurrency (release-<ref>, cancel-in-progress false) and publish are unchanged.
+* `tests/rustdiff/rust_lanes.py`: `--release-rest [--part K/N]`, `--inventory [--markdown]`, `--plan` adds the release's wall;
+  `FILES_STEP`, `REFERENCE_ONLY`, `release_files`, `rust_jobs`, `release_rest`, `inventory`.
+* rust/RELEASE-TESTS.md (inventory), advanced/ko_branch.json (it stays English), CHANGELOG (both) "For contributors:" line,
+  CONTRIBUTING (both) on what the release lane is now.
+
+### The GitHub facts the shape rests on (docs.github.com, read 2026-12-04)
+
+* reusing-workflow-configurations, "github context": "the github context is always associated with the caller workflow" - github.ref
+  is the tag, github.event the push, github.repository the same; so the repository guard of rust.yml's jobs reads the same value.
+* same page, "Supported keywords for jobs that call a reusable workflow": a calling job may use name, uses, with, secrets, strategy,
+  needs, if, concurrency, permissions (no timeout-minutes, no runs-on); "The GITHUB_TOKEN permissions passed from the caller workflow
+  can be only downgraded (not elevated) by the called workflow"; a called workflow uses its caller's name in github.workflow, and a
+  shared concurrency group with cancel-in-progress cancels the caller (so the group names no github.workflow).
+* reuse-workflows, "Calling a reusable workflow": a `./` reference takes the file from the caller's commit; ten levels at most.
+* workflow-syntax, "concurrency": a workflow-level group may use github, inputs and vars; cancel-in-progress may be an expression.
+  "jobs.<job_id>.needs": a failed or skipped need skips the job unless its condition has a status function (the gate's word).
+* Not documented, so made safe either way: whether a called file's own workflow-level concurrency is applied (the group differs
+  from every other run's and cancels nothing in a release), and whether workflow_run fires for a called workflow (rust-durations.yml
+  listens for "rust" on dev pushes or dispatches only; a release run is named "release").
+
+### Inventory (rust/RELEASE-TESTS.md)
+
+Python release lane 923 files (645 tests/, 278 advanced/tests) -> rust-core standard 645, rust-core advanced 645, rust-proxy 218 + 1
+(its real-launcher step), cargo test (the crates' own, no file of the lane); release.yml `test` on Python 59 (46 window modules +
+5 build/repository/picture files = 51 core-independent; 8 reference-only, kept until the main session decides); left out 0.
+
+### Expected wall and runners (`rust_lanes.py --plan`)
+
+rust.yml: rust-build 15 min + longest part 44.7 min (the proxy part holding test_advanced_matrix_stop_reset.py alone, 2622 s
+estimated) = about 60 min; `test` 2 parts about 12 min each beside it; build + publish about 20: about 80 min (was 83-90).
+Jobs: 24 from rust.yml + 2 + build + publish = 28; at most about 22 at once.
+
+### Tests and mutation checks
+
+* New: tests/test_rust_lanes.py ReleaseCallTests (10 tests: the call's inputs and output, every rust.yml job on the tagged
+  commit with the tags, no lane left out of the call, the build waits for rust + its `tested` word + test, a private copy runs
+  neither, no release can be cancelled, the rest is exactly the lane minus what Rust runs, the rest runs as the lane ran it, a
+  failed or empty part fails, the inventory counts every file once). tests/test_release_rust_payload.py gains the build-condition
+  table; test_private_release, test_workflow_privilege (rust.yml in, read-only, no `secrets: inherit`) follow the new jobs.
+* Shape tests that pinned the old release job, each kept as strict on the new shape: test_split_runs (2 parts of the rest;
+  build `needs: [rust, test]`; main-tree stays the release lane in 6 and the rest is a subset of it), test_durations_refresh,
+  test_plugin, test_edition (the lane's suite environments, read in rust_lanes' source). These five are tag files: on
+  tests/tag_amendments.json under the new decision key `first-beta-release` (class S, commit 2cf52fda9, digests). test_split_runs
+  was one of the files restored to the tag at Integration 15; test_tag_amendments now lets a restored file be amended only under a
+  later owner decision it names (AMENDED_AFTER_RESTORING), every other restored file still off the list.
+* 17 mutations of release.yml / rust.yml, every one CAUGHT, each restored: M1 build loses `rust` from needs; M1b build's condition
+  drops `needs.rust.result == 'success'`; M2 the `uses:` of rust.yml removed; M3 `release: true` dropped; M3b the `ref:` input
+  dropped; M3c a checkout of rust.yml loses `ref: ${{ inputs.ref }}`; M3d a Rust job leaves the gate's needs; M4 rust.yml loses
+  `workflow_call`; M4b the `tested` output removed; M5 the private-copy condition on `rust` removed; M5b on `test`; M6
+  release.yml `cancel-in-progress: true`; M6b rust.yml's `cancel-in-progress: true`; M6c rust.yml's group without the release
+  prefix; M7 the build's condition drops `tested == 'true'`; M7b `secrets: inherit` added; M7c rust's `contents: write`. Two more
+  on the amendment list (test_split_runs under another decision; a second restored file amended): both CAUGHT.
+* Runs (all through wait_quiet.sh, the guard environment set): the shape modules (test_split_runs, test_rust_lanes,
+  test_rust_ci_deal, test_tooling_round2, test_rust_release, test_release_rust_payload, test_private_release,
+  test_workflow_privilege, test_plugin, test_edition, test_durations_refresh, test_build_tooling_audit, test_tag_amendments and
+  the other readers of release.yml/rust.yml) green but the known proxy ceiling (test_rust_ci_deal, not touched); YamlShapeTests
+  under py -3.12 (PyYAML) OK; both workflows parse (PyYAML). actionlint is not installed, so not run. No GitHub run.
+
+### Found, not fixed (out of this seat)
+
+* advanced/tests/test_advanced_rust_placement.py `test_every_module_is_on_one_item` fails on this branch: `evidence_o3` (car-adv
+  evidence.rs) is on no item. It is in the release's rest (a core-independent repository file), so as things stand it would stop
+  the first beta's release at `test`. Fix it on dev before the tag.
+
+### What the main session must check on the first beta's release run
+
+1. Before the tag: rust.yml green on dev at the candidate, with the proxy ceiling settled (a Rust figure for
+   test_advanced_matrix_stop_reset.py from rust-durations.yml, or the deal re-planned) and the picture tests' commit in; both
+   would otherwise stop the release's `rust` call exactly as they stop dev. And the evidence_o3 placement above.
+2. Optional dry run: `release.yml` workflow_dispatch with `ref: main` builds and uploads no release (publish needs a tag);
+   it is the first time the Rust lanes run on main's tree (no Korean documents).
+3. On the tag's run: the graph shows `rust / rust`, `rust / rebuild`, `rust / package`, `rust / rust-build`,
+   `rust / rust-core (…)` x14, `rust / rust-proxy (…)` x4, `rust / release-gate`, `test (1)`, `test (2)`, then `build`, then
+   `publish` - 28 jobs. `rust / release-gate` must log `tested=true`; `build` must not start before it.
+4. Watch the cold caches: the tag's ref has no cargo cache of its own (cargo-deny install, clippy and test cold); the `rust` job's
+   60-minute timeout and rust-build's are the ones to watch. The package job now packs under the manifest's version
+   (46c582486): its archives must be named 0.6.27-beta, as release.yml's own build names them.
+5. A public fork's release cannot build: rust.yml's jobs are guarded to this repository, so the gate is skipped and `tested` is
+   empty. That is by design (a private copy builds at once, as before).
+
+### Also on this seat (coordinator's items, 2026-12-04)
+
+* 46c582486: rust.yml's package job passed `--version 0.6.27-alpha` to rust_release.py (both editions), rust_edition_audit.py
+  and rust_legacy_bootstraps.py while the manifest is 0.6.27-beta; each script defaults to .codex-plugin/plugin.json's version
+  (make_release.version()), so the flag is gone. test_rust_lanes `test_rust_yml_packs_under_the_manifests_version_and_names_no_release`
+  fails on a --version on those lines, a script losing its manifest default, or any literal release version (`--version X.Y.Z`,
+  `X.Y.Z-alpha|beta`) in a workflow's code; mutations (a `--version 0.6.27-beta` back on the audit; an env value 0.6.28-alpha)
+  both CAUGHT.
+* 620d5525a: rust.yml run 47272753681 on 9cb1eeb7d failed test_tag_amendments for tests/test_workflow_privilege.py: ciopt's
+  86f21535f (rust-durations.yml in KNOWN) had no entry. The entry now names 1f54de0b6, 86f21535f and 2cf52fda9, its digest
+  computed with the test's own digest() (CRLF read as LF; a plain sha256sum of the CRLF checkout differs).
+  test_tag_amendments + test_rust_lanes: 53 OK in the standard lane and 53 OK in the advanced lane.
+* privacy_scan.py over every file this seat wrote or edited: clean. The inventory regenerated at the end matches
+  rust/RELEASE-TESTS.md row for row (61 rows, 0 differ).
+* doc_checks (2026-12-05, after a reboot killed the first run): 1187 tests, 8 FAIL, none from this seat's change. Six are the
+  pictures (test_screenshots x5, test_install_motion x2 subtests: the manifest still records 0.6.27-alpha; the main session's
+  picture commit). One is test_rustdiff_soak's five-minute self-check (3 of 7 events answered), reproduced alone: it drives the
+  Rust watcher built in rust/target/release (built 2026-12-04 13:59), whose sources this seat does not touch (its diff to
+  9cb1eeb7d holds no Rust, src/ or soak file), so it is not this change's; to check on CI. test_korean, the docs and every
+  other derived module: OK; the names check: OK.
+
+## Seat crtfix: the shipped programs link the C runtime statically (branch `car-v0627-crtfix`, from `a8d06fd60`, 2026-12-05)
+
+The main session found that the release builds import VCRUNTIME140.dll, which only the Visual C++ 2015-2022 redistributable
+brings: the published v0.6.27-alpha may not start on a clean Windows (Windows Sandbox) - the core, the setup program, the MCP
+launcher, the link handler, car-legacy and the host's car_core.dll. v0.6.26's bundled Python carried its own vcruntime140.dll,
+so this was a regression against the reference. Not pushed, no pictures.
+
+### Proof (release builds as rust.yml makes them, `. tools/rustflags.sh release && cargo build --release --locked`)
+
+Every .exe/.dll in both workspaces' target/release, read by `rust_release.imports` (the import and delay-load tables; no
+tool beyond Python). DLLs outside Windows' own set (`rust_release.SYSTEM_DLLS` + the api-ms-win-core-/api-ms-win-crt- API sets):
+
+| program | before (a8d06fd60) | after (+crt-static) |
+|---|---|---|
+| rust: codex-auto-resume.exe, -setup, -link, -mcp, car_core.dll, python.exe, pythonw.exe (and the test programs car-core-stub/-world/-proof, car-fake-codex, car-harness) | vcruntime140.dll (+ 6-8 api-ms-win-crt-* each) | none (no api-ms-win-crt-* either: the UCRT is linked too) |
+| advanced: codex-auto-resume-setup.exe, -measure, -hook | vcruntime140.dll | none |
+| advanced: codex-auto-resume.exe | vcruntime140.dll, ws2_32.dll, winhttp.dll | ws2_32.dll, winhttp.dll (the courier's; allowed for the advanced edition's own programs) |
+| advanced: car_core.dll | vcruntime140.dll, ws2_32.dll | ws2_32.dll (allowed, as above) |
+
+No standard program imports a networking DLL, before or after. No vcruntime140_1.dll or msvcp140.dll anywhere (Rust's
+unwinding uses __CxxFrameHandler3, in vcruntime140.dll). car_core.dll's buffers are allocated and freed by Rust alone
+(`car_free`), so a CRT of its own inside the DLL shares nothing with the C# host.
+
+### The fix
+
+`-C target-feature=+crt-static` in `.cargo/config.toml` (`[target.x86_64-pc-windows-msvc] rustflags`) and in
+`tools/rustflags.sh` (RUSTFLAGS replaces the config's list), the shared files, identical in rust/ and advanced/rust/. Every
+build sources them: rust.yml's checks, package and rust-build jobs, release.yml, test.yml's MCP launcher, make_gui.ps1,
+rust_release.py --build, the edition audit's (e) rebuild, check_rebuild.sh and the rustdiff tools; a bare cargo build takes
+the config. `rust/tools/check_groundwork.py` requires the flag in both. The libsqlite3-sys C code is compiled /MT by cc
+(it reads the target feature); the build links clean.
+
+### The guard
+
+`build/rust_release.py` `refuse_foreign_imports` (in `stage_edition`): every cargo-built program of an archive (RUST_BUILT)
+imports Windows' own DLLs alone - VCRUNTIME*/MSVCP*/MSVCR*/ucrtbased/vccorlib/concrt and any unlisted DLL stop the build,
+delay-loaded ones too - and a networking DLL (`NETWORK_DLLS`: ws2_32, wsock32, mswsock, winhttp, wininet, websocket, dnsapi,
+iphlpapi, httpapi, urlmon, webio) stops every program but the advanced edition's own (its core, setup, car_core.dll, MW's
+helper); car-legacy, the link program and the MCP launcher are the standard workspace's in both archives and may not.
+`tests/test_rust_release.py` `ImportTests`: the reader on a built fixture (`pe_importing`), the refusals on every stand-in, and
+`test_the_built_programs_import_windows_own_dlls_alone`, which reads the real programs where the workspaces are built (rust.yml's
+package job runs test_rust_release after its build). Mutations: the before build (no +crt-static) -> 15 subtests FAIL with
+vcruntime140.dll (7 standard-archive programs, 8 advanced); the advanced core read as a standard program -> ws2_32.dll and
+winhttp.dll found; fixtures with winhttp/ws2_32/wininet/websocket/dnsapi in each standard program -> refused.
+A C# program (the window, the host) is not read: it imports mscoree.dll alone. The hook launcher is not packed yet
+(check_launchers' note) and so not read; it is clean after the fix.
+
+### Sizes (deflated as the archive packs them)
+
+About +49 KiB per small program, +63 KiB car_core.dll, +82 KiB the core (raw: +97 KiB, +124 KiB, +146 KiB). The standard
+binaries with car-legacy and the link program 9.281 -> 9.609 MiB: tests/data/rust_release_budget.json `standard_binaries_mib`
+9.3 -> 9.7 by the file's rule (the next 0.1 above the measure); the advanced extra 6.258 -> 6.311, inside 6.4 (kept).
+
+## Seat compatfix: the Codex compatibility data is refreshed on a Rust installation again (branch `car-v0627-compatfix`, from `car-v0627-beta1` `a8d06fd60`, then beta1 `4f9e7a4f9` merged, 2026-12-05)
+
+v0.6.26 refreshes the compatibility data at two moments (scripts/bootstrap.ps1, "Refreshing the Codex compatibility data"):
+an update check that reached github.com, and the Diagnostics page's refresh button. On the first beta's candidate a Rust
+installation took neither - a regression against the reference (port rule), and the standard core has no network code of its
+own, so the bootstrap's fetch is the standard edition's only way to new data.
+
+### The routes, before and after (a Rust installation, build/rust_release.py's layout)
+
+| route | before (a8d06fd60) | after |
+|---|---|---|
+| update check: the window's Check for updates and the advanced edition's weekly idle check (car-adv `engine/updatecheck.rs`) run `bootstrap.ps1 -CheckOnly`; `Update-CompatibilityData` (bootstrap.ps1, the `compatibility:` line) | `unavailable`, never asked: it required `app\src\codex_auto_resume\controlcli.py`, which no Rust archive carries (and `runtime\python.exe` is car-legacy's stand-in, which refuses the compat-import line) | an installation with the core (`app\bin\codex-auto-resume.exe`, the mark Stop-WatcherBeforeOlder knows a Rust installation by) runs `<core> bridge --home <home> compat-import --file <file> --origin main` - controlcli's own command line, the same answer; one without it takes its Python's controlcli as before. Host named first, time budget, never throwing: unchanged |
+| Diagnostics refresh: gui/DashboardCompat.cs `compat-refresh` -> car-control `compat.rs` `compat_refresh` -> `Host::compat_refresh` | the trait's default on `SystemHost`: NotImplementedError, the window's "failed"; the bootstrap was never started | `SystemHost::compat_refresh` is car-codex's `run_refresh` over the project root's `scripts\bootstrap.ps1 -Compatibility` (System32 PowerShell, no window, CODEX_AUTO_RESUME_PLUGIN_HOME the home), as `compatio.run_refresh`. Where car-platform's network guard (CAR_NO_REAL_NETWORK) is set nothing is started: recorded `network\tpowershell.exe -Compatibility`, answered `unavailable` (a Rust-lane stub's project root holds the real bootstrap, and a test's `run_refresh` patch is Python's) |
+| the advanced edition's own data, `Update-AdvancedCompatibilityData` | worked where reached (Get-Edition reads the archive's stub `__init__.py`; the file moved to `config\compat-advanced.download.json` for car-adv `compatdata.rs`) - not reached from the Diagnostics button | reached by both routes |
+| MCP panel | a read-only view, no refresh (v0.6.26 the same) | unchanged |
+| the bridge's `compat-import` (host.rs `compat_import`) | worked (seat coreport) | unchanged |
+
+car-legacy accepting the old `-c ... compat-import` line instead was compared and not taken: every published bootstrap (v0.6.26's
+included) asks for `controlcli.py` before it starts `python.exe`, and no Rust archive carries one (D9's stubs are only what
+Test-Archive requires), so it would make no route work; it would also keep the refresh hanging on a stand-in. The bootstrap is
+what a Rust installation runs (its own `app\scripts\bootstrap.ps1`), and older updaters still read only the functions they
+already had.
+
+The old host table (seat S5.1b's section "The acting bridge commands", the row `compat_live_view`, `compat_import`,
+`compat_refresh` | **refuse**, which the coordinator's brief called S5.1a's) is history: coreport
+wired the first two, and this seat the third. `checkup`, `checkup_for_bundle` and `rescan_judge` are car-watcher's (checkhost).
+
+### Tests
+
+* tests/test_rust_compat_refresh.py (new, 9): both routes on the BUILT cores of both editions, in scratch homes staged by
+  `rust_release.stage_edition` (window and host stood in by car-legacy's programs), the download stood in (Get-Remote replaced,
+  addresses on 127.0.0.1:1), every CAR_NO_REAL_* guard set. Red on a8d06fd60's binaries and bootstrap: 6 FAIL (update check
+  standard and advanced, refusal, Diagnostics refreshed and refused, the guard); green after. A Python installation (no core)
+  still refreshes and refuses through controlcli (green before and after, as it must be).
+* car-control tests/compat_refresh.rs (new): `SystemHost::compat_refresh` runs the project root's bootstrap with the home, reads
+  `refreshed 9`; under the guard starts nothing and records the line. tests/acting.rs `the_stand_ins_refuse`: compat_refresh is
+  no longer a stand-in - a rootless host answers `incomplete` (or `unavailable` under the guard).
+* Mutations, each failing: bootstrap `$rust = $false` (5 FAIL), `$rust = $true` (both Python-route tests), `--origin file` (the
+  cache's origin), the core looked for elsewhere (5 FAIL); host.rs without the guard (compat_refresh.rs), another project root
+  (compat_refresh.rs).
+
+### Size
+
+run_refresh is linked into codex-auto-resume.exe and car_core.dll now: +0.021 MiB to the standard binaries (a8d06fd60 9.286 ->
+9.307 in a plain release build). On the merged tree (crtfix's static C runtime, budget 9.7): see the check below.
+
+### The checks (on the merged tree ffa635ad3: car-v0627-beta1 4f9e7a4f9 taken in; every cargo test with every CAR_NO_REAL_* guard set, REGISTRY a scratch folder, Codex where nothing is)
+
+```
+release builds (tools/rustflags.sh release), both workspaces          rc=0
+## rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; deny rc=0; test --locked --no-fail-fast:
+                   11 FAIL, exactly the known guard refusals (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
+                   registry_override 1, toast_guard 1, car-watcher api 1); car-control acting and compat_refresh pass
+## advanced/rust   fmt --check rc=0; clippy rc=0; deny rc=0; test --locked --no-fail-fast rc=0
+check_groundwork.py                       OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (scratch on D:)     rc=0; same bytes built twice; profile-path scan: none
+rust_release.py both editions (window and host stood in by car-legacy's pythonw), --check-budget
+                                          standard binaries with car-legacy 9.633 MiB (budget 9.7); advanced over standard
+                                          6.314 (6.4); standard app 1.509 (1.6); advanced app 1.193 more (1.3): inside
+rust_legacy_bootstraps.py --ref v0.6.26   rc=0: both editions taken by all 66, every runtime\python.exe line reaches the core
+standard lane: test_rust_release test_release_rust_payload test_rust_compat_refresh test_tag_amendments   102 OK
+advanced lane: test_rust_compat_refresh, test_compat_bootstrap(_advanced), test_compat_surfaces, test_compat_io,
+               test_update_check, test_edition_bootstrap, test_wire_goldens, test_control                 286 OK
+advanced compat discover (advanced/tests test_*compat*)                                                    18 OK
+```
+
+Before the merge (a8d06fd60 + this seat): the standard lane's bridge, bootstrap, compat, update, rust_install and legacy modules
+(51, 1411 tests) had 2 FAIL - test_tag_amendments on tests/test_workflow_privilege.py's digest (the base's, mended by relrust in
+beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 9.7 holds it above).
+
+### Left
+
+* The docs that name only `controlcli compat-import` (SECURITY, PRIVACY.ko, STANDARDS.ko G5): the main session's, on the beta
+  branch, where another seat rewrote them.
+
+## Seat goaldiag: goal continuation's tries on the Dashboard's Diagnostics page (branch `car-v0627-goaldiag`, from origin/dev `f2d1bef5d`, 2026-12-05, beta.2)
+
+GOAL-FALLBACK-DESIGN section 4 gave Diagnostics an advanced row for the Goal channel's tries; the data was in
+`surfaces::diagnostics` (`goal_tries`, beside `auto_check`) but no catalog had the words and no window drew it (seat accbeta,
+2026-12-04). Owner rule: designs must be used.
+
+### How the "auto_check" model reaches a person (step 1's finding)
+
+`auto_check` is never drawn on the Dashboard: `surfaces::diagnostics` (advanced/rust/crates/car-adv/src/surfaces.rs, the
+`auto_check` insert in `diagnostics`) is asked only by the export, `car-control` `diagnostics.rs` `collect_bundle`
+(`self.plug().surface(Surface::Diagnostics, ..)`, put under the bundle's advanced key). The standard Diagnostics page
+(gui/DashboardPages.cs `DiagnosticsSteps`) has no advanced section and no `partial void` point. The advanced window's
+data route is the status: `surfaces::status` -> the snapshot's `status.advanced.*` -> `SnapshotApplied`
+(advanced/gui/AdvancedPage.cs) -> each part's `...Applied` (AdvancedEarly.cs, AdvancedCourier.cs `FeedApplied`).
+
+Seat GF3's words are not this: at the base `f2d1bef5d` no window source names `goal_tries`; `page.tried.*` are read only by
+advanced/gui/AdvancedPage.cs `TriedLine` (2227-2250, called at 1268 and 2259) - the Advanced features page's statement for
+the Codex in force, one engine, whole sentences - never by Diagnostics. The design's Diagnostics title and row had no key
+under any name, so they are added here; GF3's keys are left as they are (their sentences are the statement's, not a row).
+
+### What changed
+
+* `surfaces::status` carries `goal_tries` (`Arming::goal_tries_view`, the export's own map) only where a try was made or the
+  record is refused; a world that cannot try keeps v0.6.26's status (every golden and reference world).
+* advanced/gui/AdvancedGoalTries.cs (new, in advanced/gui/window.sources): from each snapshot, a card under the compatibility
+  card across Diagnostics' grid - the title once, one line per version (`{engine}: worked .., did not work .., unknown ..;
+  last: {last}, {when}`, `{last}` the catalog's result word, `{when}` `ClockTime` as Diagnostics writes times, every value
+  `Mirror.Embed`ded), the unreadable record's one line, no card and no heading with no try. It joins the page the standard
+  window built (found from `compatOverall`), as FeedApplied joins Right now: no new point in the standard sources, so
+  test_edition_window and edition_audit's checks stay as they were. `Look()` (AdvancedPageAudit.cs) reports `goal_tries`.
+* Words: `page.diagnostics.goal_tries.{title,row,last.worked,last.did_not,last.unknown,unreadable}` in all 22 advanced
+  catalogs (the `page.` prefix is what `advanced-words` hands the window, as GF3 named the design's `tried.*` `page.tried.*`);
+  the `unreadable` line is this seat's (the design has no word for beta1's refused record). Translation basis marked
+  (build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
+  digest and commit 2a7894819).
+* Tests: advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
+  record goes, unreadable, no planted id or conversation words, every language's words and placeholders); car-adv
+  goaltry_surfaces.rs `the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them` (failed before the
+  change) and `every_language_says_the_diagnostics_tries_in_its_own_words`. Mutations, each failing the GUI module: M1 no
+  snapshot hook, M2 card never hidden, M3 did_not said as worked, M4 engine not embedded (RTL), M5 a thread id appended,
+  M6 unreadable unsaid.
+* rustdiff: diffs_advsurface_goaltried says the status's `goal_tries` (beta part) and holds the rest of the status equal;
+  intended.json `goaldiag-status-goal-tries` (DECISIONS "Goal continuation on unmeasured engines", design section 4).
+
+### For the main session
+
+* Pictures: none of the committed pictures' worlds has a try, so the Diagnostics stills do not change; if the owner wants the
+  card in a picture, an Advanced/Diagnostics still with planted tries is the main session's (rule 4).
+* Changelog draft for the beta.2 entry (advanced edition section; b2int writes the entry):
+  - en: "Diagnostics now shows goal continuation's tries: where measurement M2b was never made on a version of Codex, one
+    line per version says how many tries worked, did not work or could not be confirmed, and the last one with when. Only
+    on this computer; no conversation or goal is named. (#70)"
+  - ko: "진단 화면에 목표 이어서 하기의 시도 결과가 나옵니다. M2b 측정을 하지 않은 Codex 버전마다 성공·실패·확인 불가
+    횟수와 마지막 시도 결과, 그 시각을 한 줄로 보여 줍니다. 이 컴퓨터에만 있고 대화나 목표는 나오지 않습니다. (#70)"

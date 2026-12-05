@@ -112,9 +112,11 @@ class AdvDiff(unittest.TestCase):
             answer = advref.ask({"cases": cases[start:start + chunk]})
             actual += answer["results"]
         self.assertEqual(len(actual), len(expected))
+        from rustdiff import intended
         for index, (want, got) in enumerate(zip(expected, actual)):
-            if diffs.encode(want) != diffs.encode(got):
-                self.fail("%s: case %d differs at %s\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, first_difference(want, got), json.dumps(cases[index], ensure_ascii=False)[:300],
-                    json.dumps(want, ensure_ascii=False)[:300], json.dumps(got, ensure_ascii=False)[:300]))
+            # Seat fixb: through the intended differences' rails, each case named by its label and content.
+            intended.held_where_named(
+                self, label, cases[index], want, got, diffs.encode(want) == diffs.encode(got),
+                "%s: case %d differs at %s; case %s" % (label, index, first_difference(want, got),
+                                                         json.dumps(cases[index], ensure_ascii=False)[:300]))
         return {"cases": cases, "results": expected}

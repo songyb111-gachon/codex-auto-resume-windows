@@ -53,6 +53,12 @@ decisions hold in all three (see [Three designs](#three-designs)).
 `src/codex_auto_resume/brand/` and nowhere else — and since v0.6.3, every size, radius and
 duration as well.
 
+From v0.6.27 the shipped programs take these numbers from `rust/crates/car-brand`, the Rust crate that
+replaces that package and `build/make_brand.py` and is held to them value for value
+(`tests/rustdiff/diffs_leaves_brand.py`); the panel's CSS comes from it, and the popup, its menu, the icon's
+frames and the notification card are drawn by the watcher's host in C# (`gui/`). The table below names the
+Python package, which the repository keeps as the reference the crate is held to.
+
 | Surface | How it gets the palette |
 | --- | --- |
 | The Codex panel | `mcp/panel.py` builds its `:root` block at import from `brand.LIGHT` and `brand.DARK`, `brand.css_scale()` - which also writes the check box's colours for each of its states - and `brand.css_elevation()`, which writes the shadow recipes of both themes as CSS. |

@@ -20,6 +20,7 @@ mod pytext_tables;
 pub mod pyval;
 pub mod stack;
 pub mod vocab;
+pub mod vocab_beta;
 pub mod winpath;
 #[rustfmt::skip]
 pub mod vocab_gen;

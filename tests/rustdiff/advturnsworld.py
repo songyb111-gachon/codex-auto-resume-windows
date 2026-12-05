@@ -24,6 +24,11 @@ steer_send's seam (S7.2e1b): `steer` {write: word | "raise", status/started/hold
 ["steer_add", thread, words, client_id] asks for one as the Dashboard does.
 open_to_send's PC (S7.2e1b): `pc` {idle: seconds | null, handler: bool, running: bool | null, link: bool | "raise",
 holds: {thread: bool | null}}; core's records the view hands `records_in` are `scenario["core_records"]`.
+Seat GF4's (#70's Goal try, beta only): `try` {engine: word | null, held: {thread: bool | null} | bool, auto: {m2b: word}}
+switches the Rust side's try on (the reference has no seam for it and ignores it): M2b becomes the route's word over
+`measured` (+ the automatic check's `auto`), `held` is the app's hold, `engine` the Codex in force (default the view's
+"0.155.0"). Steps: ["tries"] (goaltries.json as the home holds it, null where there is none), ["tries_plant", "text" |
+"dir", text] (a file or a folder put where it goes, on both sides). A step may be moved by ["seam", "try", {...}].
 The continuation family's looks (S7.2e1b): `recent` [thread, ...] | "raise"; `between` {thread: n | "raise"}; `plans`
 {thread: [status, ...] | null | "raise"}; `goals` {thread: status | null | "raise"}; `own` {thread: bool | "raise"}
 (core's reader takes it for a conversation it recovers; default true); `children` {parent: [{thread_id, turn_id, status,
@@ -439,5 +444,23 @@ class World:
             return runtime.state.run_owed(args[0], args[1], args[2], args[3], started_at=args[4], ends_by=args[5])
         if op == "retry_settings":
             return [list(pair) for pair in headless.retry_settings(self.clock[0])]
+        if op in ("tries", "tries_plant"):
+            # Seat GF4 (#70's Goal try): config/advanced/goaltries.json as the home holds it - v0.6.26 never writes it, so
+            # it is None here unless a step planted it (the same step on the beta's side) - and the step that plants one.
+            import json as _json
+            from pathlib import Path as _Path
+            folder = _Path(globals()["home"]) / "config" / "advanced"
+            target = folder / "goaltries.json"
+            if op == "tries":
+                try:
+                    return _json.loads(target.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    return None
+            folder.mkdir(parents=True, exist_ok=True)
+            if args[0] == "dir":
+                target.mkdir()
+            else:
+                target.write_bytes(args[1].encode("utf-8"))
+            return None
         raise SystemExit("unknown op %s" % op)
 '''

@@ -196,7 +196,14 @@ pub const ANSWER_WORDS: &[&str] = car_policy::plug::vocab_gen::domain_plug::ANSW
 /// point it was given at.
 pub(crate) fn journal_word(said: &Said, point: Point) -> String {
     match said.text() {
-        Some(word) if ANSWER_WORDS.contains(&word) => word.to_owned(),
+        Some(word)
+            if ANSWER_WORDS.contains(&word)
+                || car_policy::plug::Alternative::BETA
+                    .iter()
+                    .any(|beta| beta.as_str() == word) =>
+        {
+            word.to_owned()
+        }
         _ => point.as_str().to_owned(),
     }
 }
