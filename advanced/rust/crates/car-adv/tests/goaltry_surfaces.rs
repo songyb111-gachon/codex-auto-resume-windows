@@ -788,3 +788,99 @@ fn diagnostics_say_when_the_tries_file_is_there_but_refused() {
     );
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// Seat goaldiag (beta.2; GOAL-FALLBACK-DESIGN 4): the Dashboard's Diagnostics page shows the tries, so the status the
+/// window reads carries the same `goal_tries` Diagnostics' export does - only where a try was made (or the record is
+/// refused), never in a world that cannot try, and content-free: an engine's version, counts, a result word and a time.
+#[test]
+fn the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them() {
+    let base = home("status");
+    let trying = world(Some(ENGINE), true);
+    let shared = runtime(&base, &trying, m2_here());
+    let status = |shared: &Shared| shared.enter(|runtime| car_adv::surfaces::status(runtime).expect("status"));
+    assert_eq!(status(&shared).get("goal_tries"), None, "never tried: no key");
+    *lock(&trying.tries) = vec![
+        Results {
+            engine: OTHER.into(),
+            worked: 0,
+            did_not: 2,
+            unknown: 1,
+            last: Some(Came::DidNot),
+            last_at: Some(T0 - 7200.0),
+        },
+        Results {
+            engine: ENGINE.into(),
+            worked: 3,
+            did_not: 0,
+            unknown: 0,
+            last: Some(Came::Worked),
+            last_at: Some(T0 - 30.25),
+        },
+    ];
+    let shown = status(&shared);
+    let tries = shown.get("goal_tries").expect("tried: the status carries it");
+    assert_eq!(Some(tries), diagnostics(&shared).get("goal_tries"), "the export's record, whole");
+    // F15: nothing but the engine's version, numbers, a result word and a time.
+    let said = car_machine::json::to_string(tries, &car_machine::json::Options::new()).expect("json");
+    for never in ["thread", "goal\"", "queue", "conversation", "key", "pending", "path"] {
+        assert!(!said.contains(never), "{never} in {said}");
+    }
+    let _ = std::fs::remove_dir_all(&base);
+    let other = home("status-cannot");
+    let cannot = world(Some(ENGINE), false);
+    *lock(&cannot.tries) = lock(&trying.tries).clone();
+    assert_eq!(
+        status(&runtime(&other, &cannot, m2_here())).get("goal_tries"),
+        None,
+        "a world that cannot try: v0.6.26's status"
+    );
+    let _ = std::fs::remove_dir_all(&other);
+}
+
+/// The Diagnostics page's words (seat goaldiag): the design's title and row, the three result words `{last}` names and
+/// the line for a record that cannot be read - in every language the edition ships, its own words, the same
+/// placeholders, handed to the window by `advanced-words`.
+const DIAGNOSTICS_KEYS: [(&str, &[&str]); 6] = [
+    ("page.diagnostics.goal_tries.title", &[]),
+    (
+        "page.diagnostics.goal_tries.row",
+        &["{did_not}", "{engine}", "{last}", "{unknown}", "{when}", "{worked}"],
+    ),
+    ("page.diagnostics.goal_tries.last.worked", &[]),
+    ("page.diagnostics.goal_tries.last.did_not", &[]),
+    ("page.diagnostics.goal_tries.last.unknown", &[]),
+    ("page.diagnostics.goal_tries.unreadable", &[]),
+];
+
+#[test]
+fn every_language_says_the_diagnostics_tries_in_its_own_words() {
+    let catalogs = Catalogs::new(locales(), Box::new(|| "en".to_owned()));
+    let english = catalogs.own("en").expect("utf-8").expect("en");
+    assert_eq!(
+        english["page.diagnostics.goal_tries.title"],
+        "Goal continuation tries (M2b not measured)"
+    );
+    assert_eq!(
+        english["page.diagnostics.goal_tries.row"],
+        "{engine}: worked {worked}, did not work {did_not}, unknown {unknown}; last: {last}, {when}"
+    );
+    for locale in car_words::l10n::LOCALES {
+        let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
+        let words = catalogs.words(Some(locale)).expect("utf-8");
+        for (key, wanted) in DIAGNOSTICS_KEYS {
+            let said = own
+                .get(key)
+                .unwrap_or_else(|| panic!("{locale} has no {key}"));
+            assert!(!said.trim().is_empty(), "{locale} {key}");
+            let mut found = car_words::l10n::placeholders(said);
+            found.sort();
+            found.dedup();
+            let found: Vec<String> = found.iter().map(|name| format!("{{{name}}}")).collect();
+            assert_eq!(found, wanted.to_vec(), "{locale} {key}");
+            assert_eq!(words.get(key), Some(said), "{locale}: advanced-words hands {key}");
+            if *locale != "en" {
+                assert_ne!(said, &english[key], "{locale} {key} is English");
+            }
+        }
+    }
+}
