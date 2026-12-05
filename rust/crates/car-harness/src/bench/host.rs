@@ -277,7 +277,7 @@ fn child(me: &Path, calls: usize) -> Result<(u64, u64, Vec<u64>), String> {
     ])
     .with_streams(Stream::Null, Stream::Piped, Stream::Piped);
     let process = SystemStarter
-        .start(&spawn)
+        .start_listed(&spawn)
         .map_err(|why| format!("starting {}: {why}", me.display()))?;
     let pid = process.id();
     let done = process
