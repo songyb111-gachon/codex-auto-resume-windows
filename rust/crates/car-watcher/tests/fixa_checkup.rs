@@ -113,7 +113,7 @@ impl Host for Scratch {
     fn account_codex_home(&self) -> Option<String> {
         None
     }
-    fn app_homes(&self) -> Vec<String> {
+    fn app_homes(&self) -> Vec<car_machine::json::Str> {
         Vec::new()
     }
     fn is_symlink(&self, path: &Path) -> bool {
