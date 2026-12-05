@@ -46,14 +46,17 @@ fn the_handle_count_is_the_same_after_ten_thousand_calls_of_each_wrapper() {
     let home = folder.to_string_lossy().into_owned();
     let tag = format!("car-platform-handles-{own}");
 
+    // Under the Rust lane's process guard (CAR_NO_REAL_PROCESSES) the process wrappers read the stand-in list, which
+    // does not name this process: they answer as for a process that cannot be read, and still open no handle.
+    let processes_real = car_platform::realworld::stand_in_processes().is_none();
     same_count_after("process_identity", CALLS, || {
-        assert!(kernel::process_identity(own).is_ok());
+        assert_eq!(kernel::process_identity(own).is_ok(), processes_real);
     });
     same_count_after("process_identity (error)", CALLS, || {
         assert!(kernel::process_identity(0).is_err());
     });
     same_count_after("process_image", CALLS, || {
-        assert!(kernel::process_image(own).is_some());
+        assert_eq!(kernel::process_image(own).is_some(), processes_real);
     });
     same_count_after("process_context", CALLS, || {
         let _ = kernel::process_context();
