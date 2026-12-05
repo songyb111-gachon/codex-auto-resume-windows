@@ -17,6 +17,7 @@ Python 3.14.10 (`refpython.py`, below).
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
 | soak | `soak.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`rust/GROUNDWORK.md`, "Soak") |
+| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`; Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
 
 ## The entry point
 
