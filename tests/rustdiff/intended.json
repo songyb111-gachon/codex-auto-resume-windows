@@ -52155,6 +52155,36 @@
   "summary": "An error whose tag word has no text names no code of Codex's."
  },
  {
+  "id": "F2-tag-word-with-no-text-turn-rows",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "F2 - a one-key object whose key is a tag word and whose value is no text (`{\"type\": 5}`) names no code of Codex's (`shape`: no code, form not tagged), where v0.6.26 named the key as a tagged code, so `unknown_code` would report `type` and `admits` took it for a plain code (draft FIX, a defect no user relies on)"
+  },
+  "family": "diffs_codex_pure",
+  "test": "PureDiff.test_turn_rows",
+  "cases": {
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 0.0, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 946684800, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   }
+  },
+  "summary": "An error whose tag word has no text names no code of Codex's."
+ },
+ {
   "id": "F5-damaged-originator-skipped",
   "source": {
    "file": "AUDIT-v0628.md",
