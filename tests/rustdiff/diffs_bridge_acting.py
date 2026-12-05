@@ -34,7 +34,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, reference
+from rustdiff import core, nu13, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES, BridgeBase, lines, request
 
@@ -185,7 +185,7 @@ class ActingBase(BridgeBase):
             ran.append((code, out, err, files, aw.state_dump(home), calls, result))
         (code, expected, err, files, state, calls, result), (code2, actual, _, files2, state2, calls2, result2) = ran
         label = label or "a stream"
-        if actual != expected:
+        if actual != expected and not nu13.settle(self, label, expected, actual):
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
             self.fail("%s: the output differs at byte %d (reference exit %d, rust exit %d; reference stderr %r)\n"

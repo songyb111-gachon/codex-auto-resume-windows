@@ -22,7 +22,7 @@ import tempfile
 import time
 
 import released
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 ROOT = core.ROOT
 TESTS = ROOT / "tests"
@@ -284,6 +284,15 @@ class CodexBase(diffs.Base):
         if want.get("open") != got.get("open"):
             self.fail("%s case %d: open differs: reference %s, rust %s" % (
                 label, number, json.dumps(want.get("open")), json.dumps(got.get("open"))))
+        differing = [index for index, (a, b) in enumerate(zip(want["results"], got["results"]))
+                     if diffs.encode(a) != diffs.encode(b)]
+        if differing and len(want["results"]) == len(got["results"]):
+            # every differing call is judged by name, as the intended entries name them (a call is its case's number
+            # and its method); the test fails on the first one no entry names
+            for index in differing:
+                intended.held(self, "%s case %d, call %d (%s)" % (label, number, index, case["ops"][index]["method"]),
+                              want["results"][index], got["results"][index])
+            return
         for index, (a, b) in enumerate(zip(want["results"], got["results"])):
             if diffs.encode(a) != diffs.encode(b):
                 self.fail("%s case %d, call %d (%s %s) differs:\n  reference %s\n  rust      %s" % (

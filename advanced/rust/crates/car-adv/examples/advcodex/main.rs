@@ -118,6 +118,12 @@ fn main() {
         eprintln!("the request is not a JSON object");
         std::process::exit(2);
     };
+    // NU11 (seat nud): the second send route on for a case whose world says `second_route` (the build's SECOND_ROUTE is off
+    // in beta.3); the reference ignores the key. Every Backend this request makes starts with it.
+    car_codex::transport::set_second_route(matches!(
+        request.get("world"),
+        Some(Value::Object(spec)) if matches!(spec.get("second_route"), Some(Value::Bool(true)))
+    ));
     let context = Context {
         world: world::World::new(request.get("world").cloned().unwrap_or(Value::Null)),
         product_version: match request.get("product_version") {

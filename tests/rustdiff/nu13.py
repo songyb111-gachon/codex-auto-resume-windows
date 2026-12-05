@@ -1,0 +1,159 @@
+"""NU13's two wire differences, explained exactly (seat nud; NU11-13-DESIGN 3.2 and 3.4, intended.json
+`NU13-status-local-*` and `NU13-meaning-compatible-*`).
+
+The beta adds to every view of the Codex compatibility (the `compat` block of `status` over the bridge and the MCP
+server, the registry's answers) a `local` object beside `reported` - `{"state", "recovered", "failed", "neither",
+"last_day"}` - and to every catalog eight keys and one extended value (`gen_catalogs.AMENDED`). Streams that carry one
+of them differ from v0.6.26 by those and by nothing else; a stream is as long as a session, so its entry cannot hold both
+sides' bytes. `explain(reference, rust)` takes Rust's text and removes exactly those, as they stand in this checkout's
+22 catalogs (and the tag's value of the extended one); where what is left is the reference's text to the byte the
+difference is explained, and `summary` says what was taken away. Anything else left over is not explained: the caller's own
+failure follows. The pieces are looked for as they are written at every level a stream nests them (plain JSON, JSON in a
+JSON string, JSON in that again) and in both of Python's ASCII spellings, with every separator the streams use.
+
+`settle(test, label, reference, rust)` is the caller's one line: an explained difference goes through `intended.held`
+under `<label> [nu13]` as the entry says, and returns True; anything else returns False.
+"""
+from __future__ import annotations
+
+import itertools
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
+ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
+         "compat.route.queue", "compat.route.app_server", "compat.route.meaning")
+CHANGED = "compat.meaning.COMPATIBLE"
+LEVELS = (3, 2, 1, 0)
+SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
+COLONS = (": ", ":")
+
+_PAIRS: list | None = None
+
+
+def pairs() -> list:
+    """[(this checkout's catalog, the tag's catalog)] of every language."""
+    global _PAIRS
+    if _PAIRS is None:
+        sys.path[:0] = [str(ROOT / "tests")]
+        import released
+        from rustdiff import reference
+        tagged = released.package(reference.TAG) / "codex_auto_resume" / "locales"
+        _PAIRS = []
+        for each in sorted(tagged.glob("*.json")):
+            ours = LOCALES / each.name
+            _PAIRS.append((json.loads(ours.read_text(encoding="utf-8")), json.loads(each.read_text(encoding="utf-8"))))
+    return _PAIRS
+
+
+def spelled(value, level: int, modes) -> str:
+    """`value` as JSON, then as the inside of a JSON string `level` times over; `modes` says per dump (the first, then each
+    wrapping) whether Python wrote it ASCII-only."""
+    text = json.dumps(value, ensure_ascii=modes[0])
+    for each in range(level):
+        text = json.dumps(text, ensure_ascii=modes[each + 1])[1:-1]
+    return text
+
+
+def spellings(value, level: int) -> list:
+    """Every distinct way `value` can stand `level` strings deep."""
+    return sorted({spelled(value, level, modes) for modes in itertools.product((False, True), repeat=level + 1)})
+
+
+def escaped(text: str, level: int) -> str:
+    """`text` as it stands inside `level` nested JSON strings."""
+    for _ in range(level):
+        text = json.dumps(text, ensure_ascii=False)[1:-1]
+    return text
+
+
+def quote(level: int) -> str:
+    return escaped('"', level)
+
+
+def local_pattern(level: int):
+    q = re.escape(quote(level))
+    return re.compile(
+        r"(?:, ?)" + q + "local" + q + r": ?\{" + q + "state" + q + r": ?" + q + r"(unavailable|none_yet|counted)" + q
+        + r", ?" + q + "recovered" + q + r": ?(\d+), ?" + q + "failed" + q + r": ?(\d+), ?" + q + "neither" + q
+        + r": ?(\d+), ?" + q + "last_day" + q + r": ?(null|" + q + r"[0-9-]*" + q + r")\}")
+
+
+def text_of(value) -> str:
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value).decode("utf-8", "surrogateescape")
+    if isinstance(value, str):
+        return value
+    return json.dumps(value, ensure_ascii=False)
+
+
+def explain(reference, rust):
+    """What Rust's text has beyond the reference's, where that is the two differences and nothing else: a summary
+    (`local`: the states of the `local` objects in order, `catalog_entries`: the amended keys taken out,
+    `compatible_sentence`: the extended value put back), else None."""
+    want, got = text_of(reference), text_of(rust)
+    if want == got:
+        return None
+    states = []
+    for level in LEVELS:
+        pattern = local_pattern(level)
+        found = pattern.findall(got)
+        if found:
+            states += [each[0] for each in found]
+            got = pattern.sub("", got)
+    entries = changed = 0
+    for ours, old in pairs():
+        for key in ADDED:
+            value = ours.get(key)
+            if value is None:
+                continue
+            for level in LEVELS:
+                for key_text in spellings(key, level):
+                    for value_text in spellings(value, level):
+                        for colon in COLONS:
+                            piece = key_text + colon + value_text
+                            if piece not in got:
+                                continue
+                            # the longest separator first, or a shorter one would leave the longer one's rest behind
+                            for trailing in sorted(SEPARATORS, key=len, reverse=True):
+                                trailing = escaped(trailing, level)
+                                count = got.count(piece + trailing)
+                                if count:
+                                    got = got.replace(piece + trailing, "")
+                                    entries += count
+                            # the last member of an object: its separator stands before it
+                            for leading in sorted(SEPARATORS, key=len, reverse=True):
+                                for closing in ("}", "\n}", "\r\n}"):
+                                    ending = escaped(closing, level)
+                                    leading_text = escaped(leading, level)
+                                    count = got.count(leading_text + piece + ending)
+                                    if count:
+                                        got = got.replace(leading_text + piece + ending, ending)
+                                        entries += count
+        if CHANGED in ours and CHANGED in old and ours[CHANGED] != old[CHANGED]:
+            for level in LEVELS:
+                for new in spellings(ours[CHANGED], level):
+                    for was in spellings(old[CHANGED], level):
+                        if new in got and was in want:
+                            count = got.count(new)
+                            got = got.replace(new, was)
+                            changed += count
+    if got != want or not (states or entries or changed):
+        return None
+    return {"local": states, "catalog_entries": entries, "compatible_sentence": changed}
+
+
+NOTHING = {"local": [], "catalog_entries": 0, "compatible_sentence": 0}
+
+
+def settle(test, label: str, reference, rust) -> bool:
+    """True where the difference is NU13's and `intended.held` has judged it (it fails the test on a DIFFER)."""
+    made = explain(reference, rust)
+    if made is None:
+        return False
+    from rustdiff import intended
+    intended.held(test, "%s [nu13]" % label, NOTHING, made)
+    return True
