@@ -17935,3 +17935,123 @@ NTB-rc-due-rule-spends amended by id (source the 12-04 heading, the owner's quot
 * Merge: localproof.rs/credits.rs (gate and the try), registry.rs (BETA_REVISIONS, `revised`, `product`), product/mod.rs and
   hook.rs one line each, 22 locales + 21 basis files, AdvancedResets.cs one line, registry.py, test_advanced_registry.py one
   line, tag_amendments.json one entry, intended.json one entry amended, diffs_advnarrow_b.py, GROUNDWORK (this section).
+
+## Seat chainuse: a usage limit after a turn that made progress spends no continuation, in both editions (branch `car-v0627-chainuse`, from `ee8ce831c`, 2026-12-05)
+
+A BETA.2 seat for issue #73 (reported by @Kdevaulo): DECISIONS.md "Issue #73: a usage limit after a turn that made progress
+spends no continuation, in both editions (owner, 2026-12-05)", the owner's word "표준판도 바꾸자". STANDARDS A21 amended.
+
+### As built
+
+* **The rule** lives in the store's claim, the one place both editions and both lanes spend a chain link. Python
+  `src/codex_auto_resume/store/validate.py`: before, `_claim_cost` at line 177 charged `("chain_continuations", 1)` on
+  every claim; now `progress_link(row, parent)` (line 174) and `_claim_cost(row, refund, parent)` (line 185, the link
+  at 191) charge 0 when the record is a usage limit, it has a parent, and its `no_progress_count` and `budget_resets`
+  equal the parent's. `_priced` (line 196) reads the parent in the caller's transaction; claims.py's three sites
+  (reserve_detailed 155, release_claim 214, release_withdrawn 294) call it, so a claim and its refund agree. Rust
+  `rust/crates/car-store/src/validate.rs`: before, `claim_cost(row, refund)` at 277 with `("chain_continuations", 1)`
+  at 280; now `progress_link` at 281 and `claim_cost(row, refund, parent)` at 294 (the link at 299);
+  `rust/crates/car-store/src/claims.rs` `priced` at 64, called at 469, 683, 831.
+* **"Progress" is the no-progress count's own sign.** At birth `inherited()` gives a child its parent's
+  `no_progress_count` unchanged when the failed turn made progress (`failed_turn_progress` true) and one more otherwise;
+  so an equal count is exactly "the turn this record's parent's continuation started made progress". `budget_resets`
+  equal means Give attempts back has not zeroed the child since (a restored child spends again).
+* **Kept as it was:** no schema change; `birth_stop` and `gate_budgets` unchanged, so a chain already at its cap from
+  other failures is born stopped (`retry_budget_exhausted` / `chain_cap`) or refused at the claim (`chain_budget`); the
+  first record of a chain, a usage limit after no progress, and every other kind of failure spend one link; the
+  no-progress budget, cancel, a person joining, de-duplication, the 15-minute pacing, A20's per-conversation daily cap,
+  Give attempts back (3 per task) and chain_time_cap. The advanced edition's Stop-hook claims go through the same
+  `reserve_detailed`; its capacity fallback (`fallback.py`/`fallback.rs`) reads `chain_continuations` only for an
+  overloaded server failure, never a usage limit, so it is unchanged.
+
+### Tests (red on the base, green here)
+
+* `rust/crates/car-store/tests/chainuse.rs` (7): red at the base 2 (the twelve-link chain, the release), green 7;
+  `cargo test -p car-store` whole green.
+* `tests/test_chain_usage_progress.py` (new module, 12: UsageAfterProgressTests 7 through the World engine,
+  ClaimPriceTests 5 on the store): red at the base 3, green 12, in both lanes.
+* Amended (owner word, issue #73): `tests/test_outcomes.py` T18 usage chain now holds its turns to no progress
+  (`progress=False`, `max_no_progress=10`), three sends and chain_cap as before; `tests/test_released_calls.py` AMENDED
+  names it. `tests/tag_amendments.json`: decision "#73", both files class W-i, commit 6afc06e97, their digests
+  (f0572020b). test_tag_amendments 20 OK.
+* Mutations (scratchpad scripts, each alone, the file restored byte for byte): Python on test_chain_usage_progress -
+  M1 progress_link always False (4 fail), M2 budget_resets not compared (1), M3 no_progress_count not compared (2), M4b
+  the usage test dropped in progress_link and `_priced` (4; dropping it in progress_link alone is equivalent: `_priced`
+  reads a parent for a usage limit only), M5 a refund that gives back one whatever the claim spent (1). Rust on
+  tests/chainuse.rs - R1 progress_link always false (2 fail), R2 budget_resets not compared (1), R3 the refund one
+  whatever (1). Diff level: R1 in a release build -> diffs_engine_chainuse STALE on NU73-chain-usage-progress (both
+  sides six sends and chain_cap) and NU73-chain-usage-progress-corpus STALE, run rc 1.
+
+### Diffs
+
+* `tests/rustdiff/diffs_engine_chainuse.py` (new family, ChainUsageProgressDiff): four chains on v0.6.26 (bundled
+  3.14.10) and car-engine. `nu73_usage_after_progress_twelve` - twelve usage limits each after a turn that worked, no
+  cooldown, no daily cap of its own - is INTENDED (v0.6.26: six sends, links [1..6, 6], `retry_budget_exhausted` /
+  `chain_cap`; Rust: thirteen sends, every record at one link, the thirteenth queued). EQUAL and each asserted to reach
+  its stop on both sides: usage after no progress (no-progress budget, three sends), transient after progress (cap 3),
+  transient links to the cap then a usage limit after progress (born at chain_cap, three sends).
+* `diffs_engine.py`: `links_only` - a trace that differs only in `chain_continuations` (the interruptions column and the
+  field of any record a call carries) is held to intended.json as "<scenario>: chain_continuations", each side's
+  column step by step; any other difference is reported as before. `diffs_engine_plug.py` takes the same rail.
+  Reached once each: `o_dispatch_then_usage_child` (corpus) and `pd_o_dispatch_then_usage_child` (with a deferring plug),
+  the child's claim at step 13 one link (v0.6.26: two). The generated walks stayed equal.
+* `diffs_covcases_engine.py`: `same_source` refused any src file differing from the tag (the Rust side's driver loads the
+  checkout's src); `DECIDED` now names the two store files of this decision. Its seven groups ran equal with them.
+* intended.json, one entry per changed family, source the DECISIONS.md #73 heading, the owner's word in each summary:
+  NU73-chain-usage-progress (diffs_engine_chainuse), NU73-chain-usage-progress-corpus (diffs_engine),
+  NU73-chain-usage-progress-plug (diffs_engine_plug). BETA1-PLAN item 69 names all three.
+* First full run (`-k diffs_engine -k diffs_store -k diffs_covcases_engine -k diffs_advhook_claim -k diffs_advturns_runs
+  -k diffs_advstore -k diffs_intended`, 76 tests, 79 min): everything but the three cases above and covcases' src guard
+  was EQUAL (diffs_store, _ledger, _values, the advanced hook claim, turns runs and store families included).
+
+### Docs
+
+GUIDE (bounded recovery), SUPPORT ("A recovery stopped after a few attempts"), FEATURE_MATRIX (the usage-chain row is
+the no-progress one; a new #73 row), STANDARDS A21 ("... and no continuation when the turn it ended had made progress
+(amended by the owner on 2026-12-05)", tests named), each with its Korean twin and `ko_sync.py --reviewed`. EDITIONS
+does not describe the chain cap. No changelog entry; the draft lines:
+
+* EN, Both editions: "A usage limit that ends a turn after the turn made progress no longer counts toward the cap on
+  continuations of one task, so a long task that keeps working until each limit is no longer stopped after six of them; a
+  limit after a turn that did nothing, and every other kind of failure, still count, and the no-progress budget still
+  stops a task that makes none (reported by [@Kdevaulo](https://github.com/Kdevaulo), [#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73))."
+* KO, 두 판 모두: "작업이 진행된 턴을 사용량 한도가 끊은 경우에는 그 이어하기가 한 작업의 이어하기 횟수 한도에 더는 들어가지
+  않아, 한도마다 일을 이어 가는 긴 작업이 여섯 번 뒤에 멈추지 않습니다. 아무것도 하지 못한 턴 뒤의 한도와 다른 모든 실패는
+  그대로 세고, 진행이 없는 작업은 여전히 진행 없음 한도에서 멈춥니다 ([@Kdevaulo](https://github.com/Kdevaulo) 신고, [#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73))."
+
+### Checks (CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard = 1, CAR_NO_POWER_ACTION=1, through wait_quiet)
+
+* rust: fmt, clippy (--all-targets -D warnings), `cargo deny --locked check` rc 0; `cargo test --locked --no-fail-fast`
+  436 passed, 11 failed, 4 ignored - the 11 are the guards' own refusals under `=1` (launch_detached x2, credman,
+  detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api), as every seat since rcnow.
+  `cargo test -p car-store` whole green; tests/chainuse.rs 7 of 7 (and its scratch folders now removed).
+* advanced/rust: fmt, clippy, deny rc 0; test 340 passed, 0 failed, 1 ignored. check_groundwork OK (17 standard crates, 3
+  advanced crates); check_rebuild rc 0 (the four exes the same, no profile path).
+* Re-diffs (run.py --build --reference v0.6.26 --reference-python bundled): the first full run above, then the changed
+  families after the entries - diffs_engine_chainuse, EngineTraceDiff.test_corpus, test_corpus_with_a_deferring_plug,
+  diffs_intended: tests 4 EQUAL, 3 INTENDED, 0 DIFFER; cases 3 EQUAL, 3 INTENDED, 0 DIFFER, 0 STALE (71 entries);
+  diffs_covcases_engine's seven groups ok with DECIDED.
+* Python standard lane: 78 modules (2099 tests) before the diffs - only the two failures below, not this seat's;
+  test_chain_usage_progress, test_store_shape, test_tag_amendments 37 OK after. Advanced lane: test_chain_usage_progress,
+  test_store, test_outcomes.T18ChainTests, test_tag_amendments 118 OK; test_advanced_registry 65 OK.
+* Docs (`doc_checks.sh --base ee8ce831c`): --quick with the derived non-window modules (test_korean, test_plugin,
+  test_promote, test_community_*, test_private_release, test_rust_smoke_archive, test_shipped_readme_links,
+  test_split_runs, test_installer_codex_telemetry, test_released_calls) 360 tests, 1 failure (test_compat_io, below);
+  the window set one module at a time through gui_lock.sh - test_privacy_claims, test_setup.DocsTests, test_brand,
+  test_feature_matrix, test_edition_audit.AllowanceTests, test_gui_decisions, test_surface_properties,
+  test_desktop_shortcut, test_gui_own_values, test_gui_v0623_days, test_install_motion, test_prerelease_offer,
+  test_add_remove, test_release_pages_many all OK; test_privacy_bare_hosts 1 failure (below). Gate 5 (edition audit
+  (c)) clean. privacy_scan clean on every added or changed code file.
+
+### Left (not done here)
+
+* Pre-existing at the base, not this seat's: test_python315_ready flags `tests/rustdiff/diffs_covinst.py:882` (rmtree
+  onerror); test_released_calls' frozen-module check reports `test_compat_io` changed by nu1's 623ef607c without an
+  AMENDED word; test_privacy_bare_hosts names `beta.rs` in advanced/gui/AdvancedTimeline.cs and `compatdata.rs` in
+  scripts/bootstrap.ps1 (CODE_NAMES needs them).
+* Merge: validate.py/claims.py, car-store validate.rs/claims.rs + tests/chainuse.rs, test_chain_usage_progress.py,
+  test_outcomes.py/test_released_calls.py (amended), tag_amendments.json, diffs_engine.py (the chain column masked into
+  a named link difference), diffs_engine_chainuse.py, intended.json, the docs and their twins, scripts/ko_branch.json,
+  this section. Outside the repository: DECISIONS.md's #73 heading and BETA1-PLAN item 69 (both written by this seat).
+* Commits: f95e2216a, 751df88d1, 1072d6fe6, 8da021695, 6afc06e97, f0572020b, 55cde2736, 116aa5bdc, c22ded3a0 and this
+  section's.
