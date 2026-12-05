@@ -73,11 +73,21 @@ fn limits(chain: f64, no_progress: f64) -> Limits {
     }
 }
 
-/// A store in a scratch folder, recovery on.
+/// A scratch folder, removed when dropped.
+struct Scratch(PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A store in a scratch folder, recovery on. `home` is the last field, so the store (and its open database) is
+/// dropped before the folder is removed: Windows will not remove a folder with an open file in it.
 struct Chain {
-    home: PathBuf,
     store: Store,
     limits: Limits,
+    home: Scratch,
 }
 
 impl Chain {
@@ -95,14 +105,14 @@ impl Chain {
         .expect("opens");
         store.set_enabled(true, NOW).unwrap();
         Chain {
-            home,
             store,
             limits,
+            home: Scratch(home),
         }
     }
 
     fn sql(&self, statement: &str, values: &[&dyn rusqlite::ToSql]) {
-        let connection = rusqlite::Connection::open(self.home.join("state.sqlite")).unwrap();
+        let connection = rusqlite::Connection::open(self.home.0.join("state.sqlite")).unwrap();
         connection.execute(statement, values).unwrap();
     }
 
@@ -180,12 +190,6 @@ impl Chain {
             }
         }
         claims
-    }
-}
-
-impl Drop for Chain {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.home);
     }
 }
 
