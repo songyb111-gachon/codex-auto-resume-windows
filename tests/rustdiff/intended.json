@@ -52377,6 +52377,720 @@
   "family": "diffs_codex_pure",
   "test": "PureDiff.test_turn_rows",
   "cases": {
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": \"Failed\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": [], \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1e+308, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"ordinal\": \"Failed\", \"rollout_ordinal\": 1, \"started_at\": null, \"status\": \"failed\", \"thread_id\": 1099511627776, \"turn_id\": \"\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": [1], \"status\": \"failed\", \"thread_id\": 1}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"message\": 5, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"failed\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": \"Failed\", \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"ordinal\": false, \"rollout_ordinal\": \"0a1b2c3d-0001-7000-8000-000000000001\", \"started_at\": 17886...#01f8797f4174": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": []}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 0.0, \"status\": \"failed\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 18446744073709551616, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, ...#a7154367e78e": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"statu...#55038c15ccd2": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "type",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "unrecognised",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"category\": \"server_5xx\", \"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": 86401, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"statu...#d9d6c1df6bb0": {
+    "reference": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "type",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "category": "server_5xx",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "unrecognised",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1788627900.0, \"started_at\": 1180591620717411303424, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": -1, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"ordinal\": 1099511627776, \"rollout_ordinal\": 1788628000.5, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": [], \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": 9223372036854775808, \"turn_id\": \"0a1b2c3d-0001-7000-8000-000000000002\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 0.5, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 0, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"ordinal\": 1788627900.0, \"rollout_ordinal\": \"0a1b2c3d-0001-7000-8000-000000000001\", \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788627900.0, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": \"failed\", \"started_at\": 1788627820, \"status\": 0, \"thread_id\": \"11111111-1111-7111-8111-111111111111\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": \"0a1b2c3d-0001-7000-8000-000000000002\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1788628000.0, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": 0.0, \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_info\": \"serverOverloaded\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"message\": \"stream disconnected\", \"rollout_ordinal\": 178862790...#ec17b1e476aa": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"category\": \"timeout\", \"completed_at\": \"Failed\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"retry_after\": null, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": 1e+308}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"category\": \"x\", \"completed_at\": 1788628349, \"error_info\": 5, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"message\": \"x\", \"ordinal\": 1e+308, \"retry_after\": 86401, \"roll...#398a7254852e": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8...#4e160ef5ac87": {
+    "reference": {
+     "ok": {
+      "admissible": true,
+      "category": "unknown",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "type",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "admissible": true,
+      "category": "unknown",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "unrecognised",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788627820,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1099511627776, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1.5, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": []}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": {}, \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": \"1788628000\", \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": 100.0, \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": false}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 946684800, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"inProgress\", \"turn_id\": 1788628000.0}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788628000.0, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.judge\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788628000.0, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111...#2a5e9f8023f1": {
+    "reference": {
+     "ok": {
+      "admissible": true,
+      "category": "unknown",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": "type",
+       "form": "tagged",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788628000.0,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    },
+    "rust": {
+     "ok": {
+      "admissible": true,
+      "category": "unknown",
+      "completed_at": 1788628349,
+      "interruption_id": "5a34d34fcb4aee435712106a245268b01e0dd7f42c195f9ddcfbebc88c197535",
+      "ordinal": 1,
+      "shape": {
+       "code": null,
+       "form": "unrecognised",
+       "has_message": false,
+       "status": null
+      },
+      "started_at": 1788628000.0,
+      "status": "failed",
+      "thread_id": "11111111-1111-7111-8111-111111111111",
+      "turn_id": "22222222-2222-7222-8222-222222222222"
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"ordinal\": 1788628000.0, \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"Failed\", \"turn_id\": {}}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
+   "turn rows: [\"codex.error_shape\", {\"completed_at\": 1788628349, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 1, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": 1}]": {
+    "reference": {
+     "ok": {
+      "code": "type",
+      "form": "tagged",
+      "has_message": false,
+      "status": null
+     }
+    },
+    "rust": {
+     "ok": {
+      "code": null,
+      "form": "unrecognised",
+      "has_message": false,
+      "status": null
+     }
+    }
+   },
    "turn rows: [\"codex.error_shape\", {\"completed_at\": 0.0, \"error_json\": \"{\\\"codexErrorInfo\\\": {\\\"type\\\": 5}}\", \"rollout_ordinal\": 946684800, \"started_at\": 1788627820, \"status\": \"failed\", \"thread_id\": \"11111111-1111-7111-8111-111111111111\", \"turn_id\": \"22222222-2222-7222-8222-222222222222\"}]": {
     "reference": {
      "ok": {
@@ -52396,7 +53110,7 @@
     }
    }
   },
-  "summary": "An error whose tag word has no text names no code of Codex's."
+  "summary": "An error whose tag word has no text names no code of Codex's, in its shape and in the judgement that carries it."
  },
  {
   "id": "F5-damaged-originator-skipped",
