@@ -25,7 +25,8 @@ and gives the test one class:
 A test's own record is what ran between its result's startTest and stopTest (setUp, the test, tearDown, cleanups), and also
 its class's and module's fixtures (setUpClass/tearDownClass, setUpModule/tearDownModule), which run for it. What a product
 module's body ran while it was imported is kept apart, under `import:<module>`, and is no test's: the first test to import a
-module would otherwise carry its module-level calls. What ran outside any test (a test file's import at discovery, a thread
+module would otherwise carry its module-level calls; so is a module's own `__getattr__` (the import system asks it on
+`from package import submodule`). What ran outside any test (a test file's import at discovery, a thread
 left running between tests) is kept under `import:<test module>` or `outside`.
 
 Cost: PY_START is turned off for good, code object by code object, at the first start of anything that is not the
@@ -189,6 +190,10 @@ class Reach:
             return None                     # a class body: it runs once, as its module is imported
         if "no-python" in self.mutations:
             return None
+        if code.co_qualname in ("__getattr__", "__dir__"):
+            # a module's own __getattr__ is the import system's: `from codex_auto_resume import store` asks it first,
+            # and its AttributeError sends the import on; what it computes when it answers (config.version) is recorded
+            return ("lazy", where[1])
         return ("py", "%s:%s" % (where[1], code.co_qualname))
 
     # --- the events ----------------------------------------------------------------------------------------------------
@@ -207,6 +212,8 @@ class Reach:
                 _add(self._py, data)
             else:
                 _add(self._record(self._outside())["python"], data)
+        elif kind == "lazy":
+            _add(self._record("import:" + data)["python"], data + ":" + code.co_qualname)
         elif kind == "module":
             self.importing.append(data)
             sys.monitoring.set_local_events(self.tool, code, sys.monitoring.events.PY_RETURN)

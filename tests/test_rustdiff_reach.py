@@ -2,8 +2,8 @@
 
 The recorder is run for real - sys.monitoring over a planted product package and a planted route - on planted tests: one that
 only calls a routed entry, one that only runs the product's Python, one that does both, one that touches neither, one whose
-class fixture runs the product's Python, one that only imports a product module whose body calls a function of its own, and
-a skipped one. Each must come out in its class. Then: a Rust program is told by its folder and by its bytes, a Python child
+class fixture runs the product's Python, one that only imports a product module whose body calls a function of its own, one
+that only meets a module's own __getattr__, and a skipped one. Each must come out in its class. Then: a Rust program is told by its folder and by its bytes, a Python child
 that names the product is the product's Python; and without --reach, rust_lanes runs exactly what it ran before (the same
 workers, command lines and environment), while with it the worker's command after `--` is test_parts' own, word for word.
 """
@@ -78,6 +78,10 @@ def work(x):
 
 
 VALUE = helper(3)
+
+
+def __getattr__(name):
+    raise AttributeError(name)
 '''
 OTHER = '''def other():
     return 1
@@ -151,6 +155,9 @@ class RecorderTests(unittest.TestCase):
                 self.assertTrue(True)
 
         class Importing(unittest.TestCase):
+            def test_a_modules_getattr_alone(self):
+                self.assertIsNone(getattr(prod(), "nothing_here", None))
+
             def test_an_import_alone(self):
                 product.pop("module", None)
                 test.load("src/codex_auto_resume", "plantprod.py")
@@ -172,7 +179,7 @@ class RecorderTests(unittest.TestCase):
             outcomes[each.id()] = "skip"
         for each, _ in result.failures + result.errors:
             outcomes[each.id()] = "fail"
-        self.assertEqual(result.testsRun, 7)
+        self.assertEqual(result.testsRun, 8)
         self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
         return outcomes
 
@@ -186,7 +193,7 @@ class RecorderTests(unittest.TestCase):
         self.assertEqual({name: entry["class"] for name, entry in found.items()}, {
             "test_a_routed_entry_only": "RUST", "test_the_products_python_only": "PYTHON", "test_both": "MIXED",
             "test_neither": "CORE-INDEPENDENT", "test_skipped": "SKIPPED", "test_no_call_of_its_own": "PYTHON",
-            "test_an_import_alone": "CORE-INDEPENDENT"})
+            "test_an_import_alone": "CORE-INDEPENDENT", "test_a_modules_getattr_alone": "CORE-INDEPENDENT"})
         self.assertEqual(found["test_a_routed_entry_only"]["rust"], {"stub:bridge status": 1})
         self.assertEqual(found["test_both"]["rust"], {"stub:cli install": 1})
         names = document["functions"]
@@ -197,7 +204,7 @@ class RecorderTests(unittest.TestCase):
         # what a module's body ran as it was imported is no test's
         imported = [key for key in document["unowned"] if key == "import:codex_auto_resume.plantprod"]
         self.assertEqual(imported, ["import:codex_auto_resume.plantprod"])
-        self.assertEqual(document["counts"], {"RUST": 1, "MIXED": 1, "PYTHON": 2, "CORE-INDEPENDENT": 2, "SKIPPED": 1})
+        self.assertEqual(document["counts"], {"RUST": 1, "MIXED": 1, "PYTHON": 2, "CORE-INDEPENDENT": 3, "SKIPPED": 1})
 
     def test_with_no_python_recorded_a_mixed_test_is_rust_and_a_python_one_independent(self):
         # the reach's own fault switch (its mutation check): the verdicts must move
