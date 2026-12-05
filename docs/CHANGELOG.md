@@ -1,5 +1,72 @@
 # Changelog
 
+## v0.6.27-beta.2 — Long tasks past six usage limits, and the advanced edition's unmeasured routes tried with checks
+
+> **Recoveries that go on, routes that check themselves.** This beta lets a long task go on through every usage limit, recovers more of what Codex reports, and lets the advanced edition try what was not measured.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta...v0.6.27-beta.2)
+
+**A pre-release: the third of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: a long task is no longer stopped
+after six usage limits, an error Codex reports that this version does not know is recovered after the reset when the usage shows a
+window spent, Diagnostics names a label Codex uses that this version does not know, and, in the advanced edition, several features try
+on their own, with a check, what was not measured on your version of Codex. It runs on the alpha's Rust core, and like the alpha it is
+not signed. Both editions change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first beta.** All of them install it as they install the first beta, keeping your settings, history,
+armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first beta reads changes shape. The advanced edition keeps what its checks on an
+unmeasured Codex saw in files of its own beside its other files; an earlier version does not read them, and *Install another
+version...* takes you back with everything else kept.
+
+### Both editions
+
+- **A long task is no longer stopped after six usage limits.** A usage limit that ends a turn after the turn made progress no longer
+  counts toward the cap on continuations of one task, so a task that keeps working until each limit goes on; a limit after a turn that
+  did nothing, and every other kind of failure, still count, and a task that makes no progress is still stopped by the no-progress
+  budget (reported by [@Kdevaulo](https://github.com/Kdevaulo),
+  [#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)).
+- **An error Codex reports that this version does not know is recovered as a usage limit when the usage shows a window spent.** The
+  conversation is continued after the reset instead of being left stopped; every error this version knows is handled exactly as
+  before.
+- **A Codex engine signed by the same publisher as your installed Codex app is trusted** even when the name on OpenAI's certificate
+  changes, so recovery no longer stops at "unsupported Codex location"; the exact OpenAI name is still checked first.
+- **Diagnostics names a label Codex gives your conversations that this version does not know** - a kind of conversation or a program
+  name - once, with the word and how many conversations carried it in the last day, and one notice says it once per version of Codex.
+  Those conversations are still not recovered.
+
+### Advanced edition
+
+- **On a version of Codex the advanced compatibility data has not measured, several features try what they need, with a check:**
+  - *Use a reset credit at the limit you pick* spends the first credit itself and checks that the window reset and that exactly one
+    credit was taken; if so, later ones go on their own, and if not, each waits for your click again. As the card says something new,
+    anyone who had it on is asked to turn it on again.
+  - *Several conversations at once* uses the number you chose straight away, and the Codex account card offers *Sign out and sign in
+    with another account...* with a note that it is not measured there; after *Restart Codex* it says so if Codex did not take up the new
+    account.
+  - *Keep a conversation going* keeps the count you chose while the conversation's plan reads with every step understood, and *Tell
+    a parent which of its subagents stopped* sends its follow-up once the same stopped subagent has been seen twice half a minute
+    apart.
+  - *Usage and token analytics* checks what each pass reads and, after two passes in a row whose counts do not hold up, shows lifetime
+    totals until a pass reads them cleanly again.
+  - *Queue messages for later* shows, for *After this turn*, how many such messages were delivered on this PC and how many could not
+    be confirmed, in place of saying it is unproven.
+  - A measurement that failed on another version of Codex no longer holds these back, nor stops goal continuation trying the Goal
+    channel on yours; a failure measured on your version still does.
+- **Compatibility data is no longer renewed on a schedule.** A download that has expired is kept as old data in place of being
+  refused: its "does not work" verdicts still count for the version of Codex they name, its "works" verdicts lapse so that what this
+  PC has seen decides, and Diagnostics labels it old.
+- **A feature you turned on stays on when Codex is updated,** as long as the automatic check of the new version finds nothing wrong
+  with what it relies on; the Advanced page says it stayed on, and turning it on again confirms the new version. One turned on over a
+  warning you confirmed for the old version still turns off when the new one trips a warning, and now names that warning instead of
+  "Codex changed".
+- **The timeline of a recovery says, in your language, why a Goal try's continuation was taken back** - Codex did not take it in
+  time, so the ordinary continuation is sent once nothing ran; it showed only the line's code and state.
+
 ## v0.6.27-beta — The advanced edition's Goal channel tried where it was not measured, the 5-hour window started again after a recovery, and the audit's fixes
 
 > **What is finished, on the Rust core.** This beta adds to the alpha only what is finished: the advanced edition's Goal try where M2b was not measured, the 5-hour window after a recovery, and the audit's fixes.
