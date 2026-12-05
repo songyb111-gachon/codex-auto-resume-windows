@@ -16806,3 +16806,58 @@ beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 
 
 * The docs that name only `controlcli compat-import` (SECURITY, PRIVACY.ko, STANDARDS.ko G5): the main session's, on the beta
   branch, where another seat rewrote them.
+
+## Seat goaldiag: goal continuation's tries on the Dashboard's Diagnostics page (branch `car-v0627-goaldiag`, from origin/dev `f2d1bef5d`, 2026-12-05, beta.2)
+
+GOAL-FALLBACK-DESIGN section 4 gave Diagnostics an advanced row for the Goal channel's tries; the data was in
+`surfaces::diagnostics` (`goal_tries`, beside `auto_check`) but no catalog had the words and no window drew it (seat accbeta,
+2026-12-04). Owner rule: designs must be used.
+
+### How the "auto_check" model reaches a person (step 1's finding)
+
+`auto_check` is never drawn on the Dashboard: `surfaces::diagnostics` (advanced/rust/crates/car-adv/src/surfaces.rs, the
+`auto_check` insert in `diagnostics`) is asked only by the export, `car-control` `diagnostics.rs` `collect_bundle`
+(`self.plug().surface(Surface::Diagnostics, ..)`, put under the bundle's advanced key). The standard Diagnostics page
+(gui/DashboardPages.cs `DiagnosticsSteps`) has no advanced section and no `partial void` point. The advanced window's
+data route is the status: `surfaces::status` -> the snapshot's `status.advanced.*` -> `SnapshotApplied`
+(advanced/gui/AdvancedPage.cs) -> each part's `...Applied` (AdvancedEarly.cs, AdvancedCourier.cs `FeedApplied`).
+
+Seat GF3's words are not this: at the base `f2d1bef5d` no window source names `goal_tries`; `page.tried.*` are read only by
+advanced/gui/AdvancedPage.cs `TriedLine` (2227-2250, called at 1268 and 2259) - the Advanced features page's statement for
+the Codex in force, one engine, whole sentences - never by Diagnostics. The design's Diagnostics title and row had no key
+under any name, so they are added here; GF3's keys are left as they are (their sentences are the statement's, not a row).
+
+### What changed
+
+* `surfaces::status` carries `goal_tries` (`Arming::goal_tries_view`, the export's own map) only where a try was made or the
+  record is refused; a world that cannot try keeps v0.6.26's status (every golden and reference world).
+* advanced/gui/AdvancedGoalTries.cs (new, in advanced/gui/window.sources): from each snapshot, a card under the compatibility
+  card across Diagnostics' grid - the title once, one line per version (`{engine}: worked .., did not work .., unknown ..;
+  last: {last}, {when}`, `{last}` the catalog's result word, `{when}` `ClockTime` as Diagnostics writes times, every value
+  `Mirror.Embed`ded), the unreadable record's one line, no card and no heading with no try. It joins the page the standard
+  window built (found from `compatOverall`), as FeedApplied joins Right now: no new point in the standard sources, so
+  test_edition_window and edition_audit's checks stay as they were. `Look()` (AdvancedPageAudit.cs) reports `goal_tries`.
+* Words: `page.diagnostics.goal_tries.{title,row,last.worked,last.did_not,last.unknown,unreadable}` in all 22 advanced
+  catalogs (the `page.` prefix is what `advanced-words` hands the window, as GF3 named the design's `tried.*` `page.tried.*`);
+  the `unreadable` line is this seat's (the design has no word for beta1's refused record). Translation basis marked
+  (build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
+  digest and commit 2a7894819).
+* Tests: advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
+  record goes, unreadable, no planted id or conversation words, every language's words and placeholders); car-adv
+  goaltry_surfaces.rs `the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them` (failed before the
+  change) and `every_language_says_the_diagnostics_tries_in_its_own_words`. Mutations, each failing the GUI module: M1 no
+  snapshot hook, M2 card never hidden, M3 did_not said as worked, M4 engine not embedded (RTL), M5 a thread id appended,
+  M6 unreadable unsaid.
+* rustdiff: diffs_advsurface_goaltried says the status's `goal_tries` (beta part) and holds the rest of the status equal;
+  intended.json `goaldiag-status-goal-tries` (DECISIONS "Goal continuation on unmeasured engines", design section 4).
+
+### For the main session
+
+* Pictures: none of the committed pictures' worlds has a try, so the Diagnostics stills do not change; if the owner wants the
+  card in a picture, an Advanced/Diagnostics still with planted tries is the main session's (rule 4).
+* Changelog draft for the beta.2 entry (advanced edition section; b2int writes the entry):
+  - en: "Diagnostics now shows goal continuation's tries: where measurement M2b was never made on a version of Codex, one
+    line per version says how many tries worked, did not work or could not be confirmed, and the last one with when. Only
+    on this computer; no conversation or goal is named. (#70)"
+  - ko: "진단 화면에 목표 이어서 하기의 시도 결과가 나옵니다. M2b 측정을 하지 않은 Codex 버전마다 성공·실패·확인 불가
+    횟수와 마지막 시도 결과, 그 시각을 한 줄로 보여 줍니다. 이 컴퓨터에만 있고 대화나 목표는 나오지 않습니다. (#70)"
