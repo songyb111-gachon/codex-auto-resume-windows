@@ -916,7 +916,7 @@ mod tests {
                     car_platform::spawn::Stream::Null,
                 );
         let mut helper = car_platform::spawn::SystemStarter
-            .start_guarded(&started, cfg!(test))
+            .start_listed_guarded(&started, cfg!(test))
             .expect("a helper that reads and never answers");
         let (ended, answers) = sync_channel::<Map>(1);
         drop(ended);
