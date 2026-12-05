@@ -419,6 +419,17 @@ def session_run(exe, measurement, capability, config, steps):
                 out.append({"ok": session.submit(step[1], step[2])})
             elif step[0] == "receive":
                 out.append({"ok": session.receive(step[1], step[2], step[3], seconds=step[4])})
+            elif step[0] == "timed":
+                # seat fixb, the audit's F6: a submit and its receive, and whether the receive waited its time out
+                import time as _time
+                sequence = session.submit(step[1], step[2])
+                started = _time.monotonic()
+                try:
+                    found = {"ok": session.receive(step[1], sequence, step[2], seconds=step[3])}
+                except Exception as error:
+                    found = session_error(error)
+                found["waited"] = "its time" if _time.monotonic() - started >= step[3] / 2 else "no time"
+                out.append(found)
             elif step[0] == "submitted":
                 pending.append(protocol_.submitted(session, step[1], step[2]))
                 out.append({"ok": len(pending) - 1})

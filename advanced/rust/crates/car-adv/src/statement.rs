@@ -94,17 +94,19 @@ impl Catalogs {
         &self.directory
     }
 
-    /// `own(locale)`: one language's own entries, exactly as its file has them. The outer error is what the tag lets
-    /// through: a file that is not UTF-8 raises `UnicodeDecodeError` out of `Path.read_text`, which `read_catalog` does not
-    /// catch (it catches `OSError` only), and no caller in `statement.py` catches it either. The inner one is `CatalogError`.
+    /// `own(locale)`: one language's own entries, exactly as its file has them, or `CatalogError` - a file that is not
+    /// UTF-8 among them (the audit's F7; the tag let `UnicodeDecodeError` out). The outer error is no longer reached.
     pub fn own(&self, locale: &str) -> Result<Result<Catalog, CatalogError>, Undecodable> {
         let name = format!("{locale}.json");
         let raw = match std::fs::read(self.directory.join(&name)) {
             Ok(raw) => raw,
             Err(error) => return Ok(Err(CatalogError(format!("{name} is unreadable ({error})")))),
         };
+        // The audit's F7 (seat fixb): a file that is not UTF-8 is a catalog that cannot be read (CatalogError: English
+        // stands in), as an unreadable one is; the tag let UnicodeDecodeError out of every caller (arming, the statement,
+        // the wrap-up words, the courier's lines).
         if std::str::from_utf8(&raw).is_err() {
-            return Err(Undecodable);
+            return Ok(Err(CatalogError(format!("{name} is not UTF-8"))));
         }
         Ok(l10n::read_catalog(&name, &raw))
     }

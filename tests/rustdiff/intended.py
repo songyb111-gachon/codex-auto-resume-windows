@@ -20,7 +20,7 @@ An entry (one object of the list in intended.json):
      "source": {"file": "AUDIT-v0628.md", "text": "..."},    # the owner's word, quoted as the file has it
      "family": "diffs_cli",                                   # the diff module (tests/rustdiff/<family>.py)
      "test": "SetupDiff.test_every_command",                  # Class.method in that module
-     "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},
+     "cases": {"<case name>": {"reference": <value>, "rust": <value>}, ...},   # a large value as {"$sha256": ...}
      "summary": "one sentence: what differs, as a person notices it"}
 
 Values are compared as JSON (a tuple is a list); a case name is what the diff hands `held` (README.md, "Intended
@@ -76,6 +76,19 @@ def entry_for(family: str, test: str, case: str, entries=None):
     return None
 
 
+def digest(value) -> dict:
+    """A large answer as an entry may hold it (seat fixb): `{"$sha256": <hex>}` of its JSON, keys sorted, ASCII."""
+    text = json.dumps(_json(value), sort_keys=True, ensure_ascii=True)
+    return {"$sha256": hashlib.sha256(text.encode("ascii")).hexdigest()}
+
+
+def _matches(found, allowed) -> bool:
+    """Whether an answer is what an entry allows: equal, or, where the entry holds a digest, of that digest."""
+    if isinstance(allowed, dict) and set(allowed) == {"$sha256"}:
+        return digest(found) == allowed
+    return found == _json(allowed)
+
+
 def verdict(entry, case: str, reference, rust) -> tuple[str, str]:
     """(EQUAL | INTENDED | DIFFER | STALE, why) for one case."""
     reference, rust = _json(reference), _json(rust)
@@ -87,10 +100,10 @@ def verdict(entry, case: str, reference, rust) -> tuple[str, str]:
     if reference == rust:
         return "STALE", "entry %s names this case, but both sides answer the same (%s)" % (
             entry["id"], json.dumps(rust)[:300])
-    if reference != _json(allowed.get("reference")):
+    if not _matches(reference, allowed.get("reference")):
         return "DIFFER", "entry %s: the reference no longer answers what the entry says (it said %s)" % (
             entry["id"], json.dumps(reference)[:300])
-    if rust != _json(allowed.get("rust")):
+    if not _matches(rust, allowed.get("rust")):
         return "DIFFER", "entry %s: Rust drifted from the entry's allowed answer (it said %s)" % (
             entry["id"], json.dumps(rust)[:300])
     return "INTENDED", entry["id"]
