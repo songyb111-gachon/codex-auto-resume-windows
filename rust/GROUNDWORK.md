@@ -18918,3 +18918,120 @@ checkout's path out of the build (`CARGO_MANIFEST_DIR`: the rebuild check would 
 * `bench host` and `baseline_host.py` need `car_core.dll`; the first needs nothing else, the second the C# compiler (the host and the
   stand-ins are compiled each run into the scratch tree).
 * The reference tag is `v0.6.26` in these tools; `reference.TAG` is still the stand-in `v0.6.26-beta.2` for the diffs.
+
+## Seat R1: car-machine's restructure (branch `car-v0627-r1`, from `c1344341e` (Integration 15 part 1 + corefix + GF1) and R0 `a778a94cb`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 2 "car-machine", 3.3 "car-machine (R1)", 4 "R1"): the structure changes, the behaviour does not.
+Merged only after the v0.6.27-alpha. Product code changed: car-machine `src/**` only (plus car-harness `leaves/machine.rs` and a
+new `bench/json.rs`); no other crate's `src/` is touched.
+
+### Steps (one commit each)
+
+| Step | Commit | What moved where |
+|---|---|---|
+| 0 | `9d4971ad5`, `76fa83c32` | R0's rails merged (GROUNDWORK conflict: both sections kept). R0's ratchet was red at the base: corefix and GF1 had added `car-engine Py<` 313->314, `car-platform unsafe` 310->311, `car-scheduler Py<` 33->34 after R0's count, so the PROVISIONAL baseline is rewritten at `c1344341e` (`ratchet --write-baseline --base c1344341e`); the main session writes it again at the alpha |
+| A | `465d964cc` | `json/value.rs`: `Value`'s `Clone` and `PartialEq` walk with a list (the derived answers kept: an object equal in any key order, a float as f64); `Str(Cow<'static, [u8]>)` with `Str::lit` / `Value::lit` (`const`, no allocation, equal/ordered/hashed/written as `Str::new`); `json::dispose` (an iterative drop); `json::NULL` (a `static` Null); `Value::into_array/into_object/into_text` |
+| B | `f94bcf81f`, `6b3a7d6e8` | `json/read.rs`: a serde visitor reads straight into `Value` (D5: serde still reads) instead of serde_json's tree plus a conversion. Numbers still arrive through serde_json's `arbitrary_precision` key and are checked as serde_json's own `Value` checks them (`NumberFromString`'s words); an int past the digit limit is kept while reading and refused over the finished value, in the order the conversion met it (a key given twice: first place, last value). `serde` becomes a direct dependency of car-machine (already locked, serde_json's) |
+| C | `e10971941`, `08a9a7a66`, `86d616cda` | `domain/states.rs`: `RecordState` (the generated enum) gains `is_waiting/is_claimed/is_in_flight/is_observing/is_outcome/is_exhausted/is_terminal/is_v2/possibly_sent/is_watched`, `may_move_to` (PLAIN_MOVES as a match over every state), `may_be_queued(owns_queue_row)` and `plain_move(old, new)`, all `const fn`; the `Value` functions `may_be_queued` / `plain_move_allowed` now decode and ask the typed core. `domain/newtypes.rs`: `ThreadId`, `InterruptionId`, `TurnId`, `HomeKey` (a `Str` each), `Pid(u32)`, `UnixSeconds(f64)`. `lax.rs`: `Lax<T>` (`Typed` / `Odd(Value)`, `to_value` gives the read value back, `require(|_| Fault::of(..))`), `Decode` for bool, i64, f64, `Number` (int or float, not bool), `Str`, `String`, `RecordState` and the ids; `Fault { class, message }` (`of`, `from_class`, `class()`, `message()`, `Display` as Python's last traceback line). A variant per class first spelled `TypeError` six more times and `Raised` four and R0's ratchet stopped the gates (`08a9a7a66` makes it one struct; car-machine stays at TypeError 12, Raised 4, Py< 42, unsafe 0). car-harness `leaves/machine.rs`: a `facade` module answers the reference's argument kinds for `states.may_be_queued` and `states.plain_move_allowed` and then calls the typed core |
+| D | `5d6cb240d`, `934ce803b` | car-harness `bench json`: read / write per MiB, clone, keys by `Str::new` and `Str::lit`, allocations per row; the reader before R1 kept beside the new one (`read_tree`). Then `934ce803b`: R0's tick bench showed +306 allocations per tick after step A (each `==` and clone of a container allocated its work list); `Clone` and `==` now recurse with exact capacities for the first 256 levels (`STACK_LEVELS`, about 50 KB of stack) and use the list only below |
+
+### Not done, and why
+
+* **`impl Drop for Value`** (the design's iterative drop). A `Drop` impl on `Value` ends Rust's constant promotion of
+  `&Value::Null` (487 lines in 12 crates keep such a reference past their statement: `map.get(k).unwrap_or(&Value::Null)`) and
+  forbids moving a field out by a pattern (E0509: 8 sites in car-config, car-words, car-platform and car-machine's tests, more behind
+  them). Measured by adding the impl and `cargo check --workspace`. So R1 gives `json::dispose` (the same iterative drop, called
+  by hand), `json::NULL` and `Value::into_*`; **each later seat (R3-R8) replaces `&Value::Null` with `&json::NULL` and by-value
+  `Value::Object(m) = v` patterns with `into_object()` in its crates, and R9 adds `impl Drop for Value` (the body of `dispose`) when
+  `cargo check` of both workspaces is clean with it.** Until then `stack::run_deep` stays where it is: a deep value still drops
+  recursively wherever it is not given to `dispose`.
+* **The 52 `&[&str]` lists as generated enums** and the `Node` tree: the generator (`tests/rustdiff/gen_vocab.py`) is a harness
+  file other seats own; R1 typed the one group that matters (`domain_states` over `RecordState`) by hand, held to the generated
+  tables by a test, so the words cannot drift. The other lists stay strings until a seat owns the generator.
+* **`pyval`'s argument-kind checks moved out, `Raised` out of `caught.rs`**: their callers are in every crate (`Raised` in 1,080
+  lines, `Py<` in about 1,040). R1 adds the typed APIs (`Fault`, `Lax`, typed states) and the facade pattern; the callers' seats
+  move to them, and R8/R9 remove `Raised`.
+* **`#[deprecated]` on the shims**: under `clippy -D warnings` a deprecated item needs an `#[allow(deprecated)]` at each call site
+  (25 for the two states shims alone) in crates other seats are editing now. The shims are marked in their docs instead
+  (`domain/states.rs` header). Shims left for R9: `domain::states::{may_be_queued, plain_move_allowed, still_followed, epoch,
+  waiting_state, ended_by_boot}` (Value in, Py out), every `pyval` function, `caught::Raised`, `json::dispose` (becomes the
+  `Drop` body).
+
+### Properties (RUSTIFY-DESIGN 3.3, car-machine row)
+
+`tests/vocab_roundtrip.rs` (`parse(as_str(s)) == s` for every member of all 75 generated enums, `ALL` equal to the tag's
+`EnumDef` words in order, no word twice, no near miss parses; the count fails when a new enum is not listed);
+`domain::states::tests` (each typed group equal to its generated table; `may_move_to` equal to `PLAIN_MOVES` for all 27 x 27
+pairs; the `Value` shims equal to the typed core for every pair and both queue ids; 135 allowed moves); `tests/lax_types.rs`
+(`Lax::<T>::decode(v).to_value()` bit-identical to `v` for 13 kinds over the whole built float corpus and 5,000 generated values;
+`Typed` exactly for the right kind; `Fault` through `Raised` and `caught::class_of` for 14 classes); `tests/value_model.rs`
+(clone keeps every corpus value identical and its writer bytes; `==` equal to the derived rule over 16,000 pairs incl. reversed
+objects and NaN; 1,000,000 levels of lists, objects and both alternating cloned, compared and `dispose`d on a 1 MiB thread;
+`Str::lit` = `Str::new` in equality, order, hash, length and writer bytes under four writer options); `tests/reader_direct.rs`
+(the new reader word for word equal to the old one over 4,000 corpus values written five ways and 50 edges); the
+`compile_fail` doctest in `domain/newtypes.rs`. Shared corpus: `tests/support/value_corpus.rs` (seeded).
+
+### Mutations (scratchpad `car-v0627-r1-mutate.py` + `-mutations.json`: each alone, its test, restored byte for byte)
+
+All restored byte for byte, the tree as before after each set. **Caught (36)**: value - `==` passing a missing key (on the stack and in
+the list), `==` without the length check (both), clone losing a float's sign, clone reversing an object's keys, `STACK_LEVELS`
+unbounded (and, before it, clone recursive again / `dispose` as a plain drop: the 1 MiB thread overflows), `Str::lit` with half the
+bytes, `into_object` giving an empty map; reader - a long int refused eagerly, the long-int walk in the wrong order, trailing text
+ignored, a repeated key keeping its first value, the number key not checked as a number, an int's sign lost; typed - `is_waiting`
+without WaitingRetry, Submitting allowed to move to Recovered, staying not allowed, the queue row ignored, `Lax<bool>` taking an int,
+`Lax<f64>` taking an int, a Fault losing its class (the enum version), Fault's text without the colon, `InterruptionId` an alias of
+`ThreadId` (the compile_fail doctest), the generated `parse` case-blind, `Pid` truncating past u32. **Not caught, equivalent (2)**:
+an upper-case `E` no longer read as a float (no literal reaches the reader with one: the old reader's check was the same; replaced by
+the int-sign mutation), `Pid` through `as_i64` (the same answers; replaced by the truncation).Facade (through `run.py -k diffs_leaves_domain`, where the
+states leaves live: all 27 x 27 moves and the odd kinds): the facade skipping the hashing check, and the facade not letting equal
+values stay first - both FAILED against v0.6.26. (Run first against `diffs_leaves_machine`, which holds no states case: not caught
+there, which is how the right family was found.)
+
+### Numbers (loaded PC: the parity integration ran beside; not measurements)
+
+R0's `bench tick --records 100 --samples 20` (release; R0's fixtures made by `bench_reference.py fixtures` into the scratchpad;
+the 60 s budget ended each run at 9-13 samples): before (`76fa83c32`, built from `git archive` on D:) p50 6,531 ms, 432,785
+allocations per tick; after step A as first written 433,091 (+306: each `==` and clone of a container allocated its work list);
+after `934ce803b` p50 4,620 ms, **432,785** (equal to before; the times move by the load). `bench json` (release, 2,000 rows, 1.24 MiB):
+read 30.4 ms/MiB and 63 allocations per row against the old reader's 37.7 and 77.8; write 15.4; clone 13.3 ms and 34 per row; a row
+built with `Str::lit` keys 19 allocations against 41 with `Str::new`. Ratchet: car-machine TypeError 12, Raised 4, Py< 42, unsafe 0
+(the base's), every crate inside the baseline.
+
+### Checks
+
+At `934ce803b` (scratchpad `car-v0627-r1-chain.sh`, `CARGO_BUILD_JOBS` 4 from the worktree's config):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD  rc=0: standard with/without advanced/ 12 programs the same (car_core.dll ba7dc558..., codex-auto-resume.exe 298fb807...),
+                advanced twice 5 the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k diffs_leaves_machine -k diffs_leaves_domain -k diffs_leaves_floats
+  -k diffs_nesting_314 -k diffs_deep_threads -k diffs_unicode16 -k diffs_settings_values -k diffs_settings_files -k diffs_store_values
+  -k diffs_codex_appserver_lines -k diffs_codex_compat_registry -k diffs_codex_compat_io -k diffs_review4 -k diffs_config_text
+  -k diffs_leaves_config -k diffs_leaves_codex     Ran 57 in 1,612 s, OK; 57 EQUAL, 0 INTENDED, 0 DIFFER
+car-harness ratchet   every crate inside the baseline
+```
+
+Not run here, named so nobody takes them as run: the whole `run.py --build` (the families not listed; car-machine reaches all of them,
+and the integration's full run covers them), the scenario proxy (456) and the advanced proxy lanes (`advproxy/ledger.py --run`), the
+Python suites (no Python file changed). The re-diff command is the `run.py` line above (R1 changed no Python and no tag-facing scope
+file, so there is no `rediff_r1.py`).
+
+### For the integration
+
+Files another seat may also touch: `rust/crates/car-machine/Cargo.toml` (serde), `rust/Cargo.lock` and `advanced/rust/Cargo.lock`
+(car-machine's new `serde` line), `rust/crates/car-harness/src/bench/mod.rs` (one line: `json`), `rust/crates/car-harness/src/leaves/machine.rs`
+(the facade), `rust/crates/car-harness/tests/data/emulation_baseline.json` (rewritten at `c1344341e`), this file. New files only
+otherwise. The scratch gate script unsets `CAR_NO_REAL_REGISTRY`, `CAR_NO_REAL_TOAST` and `CAR_NO_REAL_IPC` for `cargo test`:
+car-platform's `registry_override` and `toast_guard` assert they start unset (with them set, those two fail; not a code fault).
+
+### For later seats
+
+* Use `Str::lit` / `Value::lit` for every key and word a crate spells (bench json: 19 allocations per row instead of 41).
+* Replace `&Value::Null` kept past a statement with `&json::NULL`, and by-value field patterns on `Value` with `into_*`, so R9 can add
+  the `Drop`.
+* Read outside fields as `Lax<T>`; raise with `require(|_| Fault::of(class, text))` where the reference raises.
+* Take `RecordState` instead of a state `&Value`; ask `may_move_to` / the groups; the store's columns decode with `Lax<RecordState>`.
+* Put an argument-kind emulation a leaf diff needs into car-harness's facade (`leaves/machine.rs` `mod facade` is the model).

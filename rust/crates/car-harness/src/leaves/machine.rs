@@ -10,6 +10,38 @@ use car_machine::vocab;
 
 use super::Args;
 
+/// The facade (RUSTIFY-DESIGN Q1 (a), seat R1): what the reference answers for a Python value of any kind, decided
+/// here, before the typed core in car-machine is asked. car-machine's own `Value` shims answer the same for its untyped
+/// callers until their seats move them; this is where the emulation stays once those shims go (R9).
+mod facade {
+    use car_machine::domain::states::{RecordState, plain_move};
+    use car_machine::json::Value;
+    use car_machine::pyval::{self, Py};
+
+    /// `state in a_frozenset`: an unhashable value raises; anything but one of the 27 words is no state.
+    fn state(value: &Value) -> Py<Option<RecordState>> {
+        pyval::hashable(value)?;
+        Ok(pyval::text(value).and_then(RecordState::parse))
+    }
+
+    pub fn may_be_queued(state_value: &Value, queue_id: &Value) -> Py<bool> {
+        let owns_queue_row = !matches!(queue_id, Value::Null);
+        Ok(state(state_value)?.is_some_and(|each| each.may_be_queued(owns_queue_row)))
+    }
+
+    /// `old == new` first (any kinds), then hashing, then the typed move.
+    pub fn plain_move_allowed(old: &Value, new: &Value) -> Py<bool> {
+        if pyval::eq(old, new) {
+            return Ok(true);
+        }
+        let (from, to) = (state(old)?, state(new)?);
+        Ok(match (from, to) {
+            (Some(from), Some(to)) => plain_move(from, to),
+            _ => false,
+        })
+    }
+}
+
 fn text(found: Option<String>) -> Value {
     found.map_or(Value::Null, Value::from)
 }
@@ -108,12 +140,12 @@ pub fn case(name: &str, a: &Args) -> Option<Py<Value>> {
         "ids.is_delivery_proof" => Ok(Value::Bool(ids::is_delivery_proof(a.get(0)))),
         "skips.kind" => Ok(Value::from(skips::kind(a.get(0)))),
         // states
-        "states.may_be_queued" => states::may_be_queued(a.get(0), a.get(1)).map(Value::Bool),
+        "states.may_be_queued" => facade::may_be_queued(a.get(0), a.get(1)).map(Value::Bool),
         "states.still_followed" => {
             states::still_followed(a.get(0), a.get(1), a.get(2)).map(Value::Bool)
         }
         "states.plain_move_allowed" => {
-            states::plain_move_allowed(a.get(0), a.get(1)).map(Value::Bool)
+            facade::plain_move_allowed(a.get(0), a.get(1)).map(Value::Bool)
         }
         "states.epoch" => (|| {
             states::epoch(a.get(0), a.int(1)?, a.int(2)?, a.flag(3), a.flag(4)).map(Value::Bool)

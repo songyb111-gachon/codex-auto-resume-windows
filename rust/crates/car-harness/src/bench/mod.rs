@@ -21,6 +21,7 @@
 
 pub mod alloc;
 pub mod host;
+pub mod json;
 pub mod tick;
 
 use std::path::Path;
@@ -244,9 +245,10 @@ pub fn run(arguments: &[String]) -> i32 {
     let outcome = match arguments.first().map(String::as_str) {
         Some("tick") => tick::run(rest).map(|rows| finish(rest, &rows)),
         Some("host") => host::run(rest).map(|rows| finish(rest, &rows)),
+        Some("json") => json::run(rest).map(|rows| finish(rest, &rows)),
         Some("host-once") => host::once(rest),
         Some("stats") => stats(rest),
-        _ => Err("usage: car-harness bench tick|host|stats ...".to_owned()),
+        _ => Err("usage: car-harness bench tick|host|json|stats ...".to_owned()),
     };
     match outcome {
         Ok(code) => code,
