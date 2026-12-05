@@ -1195,6 +1195,7 @@
   "warning.incompatible": "A kompatibilitási adatok szerint az, amire támaszkodik, nem működik a Codex ezen verziójával.",
   "warning.local_check_failed": "Egy ellenőrzés ezen a számítógépen azt találta, hogy a Codex ezen verziójából hiányzik az, amire támaszkodik.",
   "warning.measurement_failed": "Annak mérése, amire támaszkodik, sikertelen volt. Lehet, hogy nem működik az Ön Codexével.",
+  "warning.measurement_failed.expired": "Annak mérése, amire támaszkodik, sikertelen volt a Codex ezen verzióján. Az ezt állító kompatibilitási adatok lejártak, és újabb adatok még nem váltották fel őket. Lehet, hogy nem működik az Ön Codexével.",
   "warning.note": "Ezek egyike sem akadályozza meg a bekapcsolást. A bekapcsolással megerősíti, hogy elolvasta őket, és ha később új probléma jelentkezik, magától kikapcsol.",
   "warning.title": "Figyelmeztetések",
   "warning.unmeasured": "Azt, amire támaszkodik, még nem mérték a Codex ezen verziójával.",

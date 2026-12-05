@@ -631,9 +631,47 @@
    "watcher-running [empty] {\"watcher_running\": false}": {
     "reference": 2,
     "rust": 1
+   },
+   "a stopped watcher plus a failed pick (installed)": {
+    "reference": {
+     "setup": [
+      "setup",
+      "--keep-state"
+     ],
+     "stopped": null,
+     "watcher_started": true
+    },
+    "rust": {
+     "setup": [
+      "setup",
+      "--keep-state",
+      "--watcher-was-stopped"
+     ],
+     "stopped": true,
+     "watcher_started": false
+    }
+   },
+   "a stopped watcher plus a failed pick (not installed)": {
+    "reference": {
+     "setup": [
+      "setup",
+      "--keep-state"
+     ],
+     "stopped": null,
+     "watcher_started": false
+    },
+    "rust": {
+     "setup": [
+      "setup",
+      "--keep-state",
+      "--watcher-was-stopped"
+     ],
+     "stopped": true,
+     "watcher_started": false
+    }
    }
   },
-  "summary": "watcher-running ends with 1 when no watcher holds the mutex; v0.6.26 ended with 2."
+  "summary": "watcher-running ends with 1 when no watcher holds the mutex (v0.6.26 ended with 2), so v0.6.26's own bootstrap after a failed pick passes --watcher-was-stopped and no longer starts a watcher the person had stopped."
  },
  {
   "id": "O2-watcher-running-not-running-legacy",
@@ -54410,5 +54448,105 @@
    }
   },
   "summary": "A rate-limit snapshot with a number no float can hold leaves a conversation with the unknown reset hint."
+ },
+ {
+  "id": "O4-power-action-line-words",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-01, auditleft 33434e951: O4 - the bridge's strings carry power.unavailable.no_power_action"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "word en power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Nothing is offered: CAR_NO_POWER_ACTION is set for this program, so it never puts this PC to sleep or shuts it down."
+   },
+   "word ko power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "쓸 수 있는 동작이 없습니다. 이 프로그램에 CAR_NO_POWER_ACTION이 설정되어 있어, 이 PC를 절전시키거나 종료하는 일이 없습니다."
+   },
+   "word ja power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "選べる動作がありません。このプログラムには CAR_NO_POWER_ACTION が設定されているため、この PC をスリープさせたりシャットダウンしたりすることはありません。"
+   },
+   "word zh-CN power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "没有可选的操作：已为此程序设置 CAR_NO_POWER_ACTION，因此它绝不会让此电脑睡眠或关机。"
+   },
+   "word zh-TW power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "沒有可選的動作：已為此程式設定 CAR_NO_POWER_ACTION，因此它絕不會讓這台電腦睡眠或關機。"
+   },
+   "word es power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "No se ofrece nada: CAR_NO_POWER_ACTION está definida para este programa, así que nunca suspende ni apaga este PC."
+   },
+   "word de power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Nichts wird angeboten: Für dieses Programm ist CAR_NO_POWER_ACTION gesetzt, daher versetzt es diesen PC nie in den Energiesparmodus und fährt ihn nie herunter."
+   },
+   "word fr power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Rien n'est proposé : CAR_NO_POWER_ACTION est défini pour ce programme, il ne met donc jamais ce PC en veille et ne l'arrête jamais."
+   },
+   "word pt-BR power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Nada é oferecido: CAR_NO_POWER_ACTION está definida para este programa, então ele nunca suspende nem desliga este PC."
+   },
+   "word ru power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Ничего не доступно: для этой программы задана переменная CAR_NO_POWER_ACTION, поэтому она никогда не переводит этот компьютер в сон и не завершает его работу."
+   },
+   "word it power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Non è disponibile nulla: CAR_NO_POWER_ACTION è impostata per questo programma, quindi non sospende né arresta mai questo PC."
+   },
+   "word tr power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Hiçbir şey sunulmuyor: Bu program için CAR_NO_POWER_ACTION ayarlı, bu yüzden bu bilgisayarı asla uyutmaz veya kapatmaz."
+   },
+   "word pl power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Nic nie jest dostępne: dla tego programu ustawiono CAR_NO_POWER_ACTION, więc nigdy nie usypia ani nie zamyka tego komputera."
+   },
+   "word uk power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Нічого не доступно: для цієї програми задано змінну CAR_NO_POWER_ACTION, тому вона ніколи не переводить цей ПК у сон і не завершує його роботу."
+   },
+   "word vi power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Không có lựa chọn nào: CAR_NO_POWER_ACTION đã được đặt cho chương trình này, nên nó không bao giờ đưa PC này vào chế độ ngủ hoặc tắt máy."
+   },
+   "word id power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Tidak ada yang ditawarkan: CAR_NO_POWER_ACTION disetel untuk program ini, jadi program ini tidak pernah menidurkan atau mematikan PC ini."
+   },
+   "word ar power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "لا شيء معروض: المتغير CAR_NO_POWER_ACTION مضبوط لهذا البرنامج، لذا لا يُدخل هذا الكمبيوتر في السكون ولا يوقف تشغيله أبدًا."
+   },
+   "word he power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "שום דבר לא מוצע: CAR_NO_POWER_ACTION מוגדר לתוכנה הזו, ולכן היא אף פעם לא מעבירה את המחשב הזה לשינה ולא מכבה אותו."
+   },
+   "word fa power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "گزینه‌ای در دسترس نیست: CAR_NO_POWER_ACTION برای این برنامه تنظیم شده است، پس هرگز این رایانه را نمی‌خواباند یا خاموش نمی‌کند."
+   },
+   "word cs power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Nic se nenabízí: pro tento program je nastavena proměnná CAR_NO_POWER_ACTION, takže tento počítač nikdy neuspí ani nevypne."
+   },
+   "word hu power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "Semmi sem választható: ennél a programnál be van állítva a CAR_NO_POWER_ACTION, ezért soha nem helyezi alvó állapotba és nem állítja le ezt a számítógépet."
+   },
+   "word th power.unavailable.no_power_action": {
+    "reference": null,
+    "rust": "ไม่มีตัวเลือกใด: มีการตั้งค่า CAR_NO_POWER_ACTION ไว้สำหรับโปรแกรมนี้ จึงจะไม่สั่งให้พีซีเครื่องนี้สลีปหรือปิดเครื่องเลย"
+   }
+  },
+  "summary": "The Dashboard's strings carry one line more in every language, which its power card says while CAR_NO_POWER_ACTION is set; every other word is v0.6.26's."
  }
 ]

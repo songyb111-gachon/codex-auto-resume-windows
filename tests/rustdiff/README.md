@@ -669,3 +669,10 @@ case is named by `intended.case_name(label, case)` (its first 200 characters and
 says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
 The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
 with every family a fix touched and the Rust tests that hold each group.
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is an entry whose cases are
+named `word <locale> <key>`, reference null, Rust the sentence; its own diff (diffs_auditleft `O4WordsDiff`) asks `strings`
+in all 22 languages and judges each through `held`, and every other stream of `BridgeBase.same` takes out exactly
+`, "<key>": <that sentence>` (`intended.without_added_words`) before comparing, so a sentence that drifts from its entry,
+or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
+edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
+exactly the entry's bytes.

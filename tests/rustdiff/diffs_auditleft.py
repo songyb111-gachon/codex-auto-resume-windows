@@ -1,0 +1,70 @@
+"""Seat auditleft: what seat audit0 left of the owner's audit answers O4, O1 and O2 (DECISIONS.md "Audit draft answers and
+the private release run"), each shown on both sides as an INTENDED case of intended.json.
+
+* O4WordsDiff - the bridge's `strings` in every shipped language: Rust's catalog is v0.6.26's with one key more,
+  `power.unavailable.no_power_action` (the Dashboard's line while CAR_NO_POWER_ACTION is set), laid in right after
+  `power.unavailable.privilege`; each language's sentence is a case `word <locale> <key>` (reference null) and is the
+  sentence the Python's catalog of this tree has; everything else of the answer - every other key, its order, the bytes
+  - is the reference's. Every other bridge stream takes exactly those bytes out (intended.without_added_words).
+
+Run by run.py; never by the lanes' discovery.
+"""
+from __future__ import annotations
+
+import json
+
+from rustdiff import bridgeworld as bw
+from rustdiff import core, intended
+from rustdiff.diffs import RECORD
+from rustdiff.diffs_bridge import BridgeBase, lines, request
+
+ROOT = core.ROOT
+LOCALES = ("en", "ko", "ja", "zh-CN", "zh-TW", "es", "de", "fr", "pt-BR", "ru", "it", "tr", "pl", "uk", "vi", "id", "ar",
+           "he", "fa", "cs", "hu", "th")
+O4_KEY = "power.unavailable.no_power_action"
+
+
+def this_trees_catalog(locale: str) -> dict:
+    """The Python's catalog of this tree (src/codex_auto_resume/locales), which the Rust words must say the same as."""
+    return json.loads((ROOT / "src" / "codex_auto_resume" / "locales" / (locale + ".json")).read_text(encoding="utf-8"))
+
+
+class O4WordsDiff(BridgeBase):
+    def ask(self, locale: str):
+        """`strings` asked of both sides in `locale`: (reference bytes, Rust bytes)."""
+        out = []
+        world = {"environ": {"CODEX_AUTO_RESUME_LANG": locale}}
+        for side in ("reference", "rust"):
+            target = self.workspace("golden")
+            asked_world = bw.world_for(target, **world)
+            stream = lines(request("strings", ident=1))
+            if side == "reference":
+                code, said, stderr = bw.ask_reference(target / "home", asked_world, stdin=stream)
+            else:
+                code, said = bw.ask_rust(self.harness, target / "home", asked_world, stdin=stream)
+                stderr = b""
+            self.assertEqual(code, 0, "%s %s: %r" % (side, locale, stderr[-600:]))
+            out.append(said)
+        return out
+
+    def test_the_strings_answer_in_every_language(self):
+        for locale in LOCALES:
+            with self.subTest(locale=locale):
+                expected, actual = self.ask(locale)
+                theirs = json.loads(expected.decode("utf-8"))["reply"]
+                mine = json.loads(actual.decode("utf-8"))["reply"]
+                self.assertEqual(theirs.get("language"), locale)
+                self.assertEqual(mine.get("language"), locale)
+                said = mine["strings"].get(O4_KEY)
+                found = intended.held(self, "word %s %s" % (locale, O4_KEY), theirs["strings"].get(O4_KEY), said)
+                self.assertEqual(found, "INTENDED")
+                self.assertEqual(said, this_trees_catalog(locale)[O4_KEY], "the Python's catalog says the same")
+                keys = list(mine["strings"])
+                self.assertEqual(keys[keys.index(O4_KEY) - 1], "power.unavailable.privilege", "right after it")
+                # Every other key, in order, and the bytes, are the reference's.
+                rest = {key: value for key, value in mine["strings"].items() if key != O4_KEY}
+                self.assertEqual(list(rest.items()), list(theirs["strings"].items()))
+                self.assertEqual(intended.without_added_words(actual), expected)
+        RECORD.append("auditleft O4: the strings answer in %d languages is v0.6.26's with the turned-off line laid in"
+                      % len(LOCALES))
+

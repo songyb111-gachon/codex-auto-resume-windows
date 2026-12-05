@@ -25,6 +25,12 @@ An entry (one object of the list in intended.json):
 
 Values are compared as JSON (a tuple is a list); a case name is what the diff hands `held` (README.md, "Intended
 differences").
+
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is a case named
+`word <locale> <key>` whose reference is null (v0.6.26's catalog has no such key) and whose Rust answer is the sentence.
+Its own diff (diffs_auditleft `O4WordsDiff`) judges it in every language through `held`; every other stream of the bridge
+families takes exactly that `, "<key>": <sentence>` out of Rust's bytes before comparing (`without_added_words`), so any
+other difference there - and a sentence that drifted from its entry - still fails.
 """
 from __future__ import annotations
 
@@ -76,6 +82,28 @@ def reordered(reference, rust) -> bool:
     """Whether two answers hold the same values with their keys in another order: `held` compares as sorted JSON, and a
     family whose diff is byte for byte (keys in order) must not read such a case as EQUAL."""
     return _json(reference) == _json(rust) and json.dumps(reference, default=_bytes) != json.dumps(rust, default=_bytes)
+WORD = "word "
+
+
+def added_words(entries=None) -> list[tuple[str, str, str]]:
+    """(locale, key, sentence) of every `word <locale> <key>` case whose reference is null."""
+    found = []
+    for entry in entries if entries is not None else load():
+        for case, sides in (entry.get("cases") or {}).items():
+            if case.startswith(WORD) and isinstance(sides, dict) and sides.get("reference") is None:
+                locale, _, key = case[len(WORD):].partition(" ")
+                if key and isinstance(sides.get("rust"), str):
+                    found.append((locale, key, sides["rust"]))
+    return found
+
+
+def without_added_words(data: bytes, entries=None) -> bytes:
+    """`data` (a stream of the bridge's JSON lines) with each added word taken out where it stands exactly as its entry
+    allows: `, "<key>": <the sentence as the wire writes it>`. Nothing else is touched."""
+    for _locale, key, sentence in added_words(entries):
+        data = data.replace((", %s: %s" % (json.dumps(key), json.dumps(sentence, ensure_ascii=False))).encode("utf-8"),
+                            b"")
+    return data
 
 
 def test_name(test) -> tuple[str, str]:

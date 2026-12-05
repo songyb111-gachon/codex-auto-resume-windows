@@ -1195,6 +1195,7 @@
   "warning.incompatible": "Theo dữ liệu tương thích, phần mà nó dựa vào không hoạt động với phiên bản Codex này.",
   "warning.local_check_failed": "Một kiểm tra trên máy tính này cho thấy phiên bản Codex này thiếu phần mà nó dựa vào.",
   "warning.measurement_failed": "Phép đo phần mà nó dựa vào đã thất bại. Nó có thể không hoạt động với Codex của bạn.",
+  "warning.measurement_failed.expired": "Phép đo phần mà nó dựa vào đã thất bại trên phiên bản Codex này. Dữ liệu tương thích cho biết điều đó đã hết hạn và chưa có dữ liệu mới hơn thay thế. Nó có thể không hoạt động với Codex của bạn.",
   "warning.note": "Không cảnh báo nào ngăn bạn bật nó. Bật nó nghĩa là bạn xác nhận đã đọc các cảnh báo này; nếu sau này xuất hiện vấn đề mới, nó sẽ tự tắt.",
   "warning.title": "Cảnh báo",
   "warning.unmeasured": "Phần mà nó dựa vào chưa được đo với phiên bản Codex này.",

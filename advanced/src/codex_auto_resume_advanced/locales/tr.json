@@ -1195,6 +1195,7 @@
   "warning.incompatible": "Uyumluluk verilerine göre dayandığı şey Codex'in bu sürümüyle çalışmıyor.",
   "warning.local_check_failed": "Bu bilgisayardaki bir denetim, Codex'in bu sürümünde dayandığı şeyin bulunmadığını gördü.",
   "warning.measurement_failed": "Dayandığı şeyin ölçümü başarısız oldu. Codex'inizde çalışmayabilir.",
+  "warning.measurement_failed.expired": "Dayandığı şeyin ölçümü Codex'in bu sürümünde başarısız oldu. Bunu söyleyen uyumluluk verilerinin süresi doldu ve henüz daha yeni veriler onların yerini almadı. Codex'inizde çalışmayabilir.",
   "warning.note": "Bunların hiçbiri onu açmanızı engellemez. Açmak, bunları okuduğunuzu onaylar; daha sonra yeni bir sorun çıkarsa kendiliğinden kapanır.",
   "warning.title": "Uyarılar",
   "warning.unmeasured": "Dayandığı şey Codex'in bu sürümünde ölçülmedi.",

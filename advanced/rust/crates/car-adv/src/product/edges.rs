@@ -136,6 +136,20 @@ impl Edges for SystemEdges {
         )
     }
 
+    fn lapsed_fails(&self, engine: Option<&str>) -> Vec<Measurement> {
+        // The product's own adoption (keep_old), as table_for above: the fails the arming table it reads keeps.
+        let version = self.version();
+        crate::compatdata::table_and_lapsed_beta(
+            Some(Path::new(&self.paths.state_dir)),
+            engine,
+            &crate::measured::table(),
+            super::now(),
+            crate::compatdata::this_product(&version),
+            true,
+        )
+        .1
+    }
+
     fn checked_for(
         &self,
         engine: Option<&str>,
