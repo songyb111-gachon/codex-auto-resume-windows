@@ -33,7 +33,7 @@ from codex_auto_resume_advanced import statement  # noqa: E402
 KEY = "page.diagnostics.goal_tries."
 ENGINES = ("codex-cli 0.167.0-alpha.3.2", "codex-cli 0.168.0-alpha.2", "codex-cli 0.169.0-alpha.1")
 # Planted beside the record's own fields, as a status that carried more than it should would: none may reach a line.
-SECRETS = {"thread_id": "019a0000-aaaa-7bbb-8ccc-0123456789ab", "goal": "goal-0123456789abcdef",
+SECRETS = {"thread_id": "deadbeef-aaaa-7bbb-8ccc-0123456789ab", "goal": "goal-0123456789abcdef",
            "queue_id": "queue-fedcba9876543210", "key": "c0ffee00c0ffee00c0ffee00c0ffee00",
            "conversation": "Please refactor the billing module", "path": "C:\\Users\\ExampleUser\\.codex"}
 TRIES = {"window_seconds": 150, "engines": [

@@ -59,7 +59,7 @@ namespace CodexAutoResume
                     .Replace("{did_not}", Mirror.Embed(Whole(Get(engine, "did_not")).ToString(CultureInfo.CurrentCulture)))
                     .Replace("{unknown}", Mirror.Embed(Whole(Get(engine, "unknown")).ToString(CultureInfo.CurrentCulture)))
                     .Replace("{last}", Mirror.Embed(last))
-                    .Replace("{when}", Mirror.Embed(at > 0 ? ClockTime(at) : "-")));
+                    .Replace("{when}", at > 0 ? Mirror.Embed(ClockTime(at)) : "-"));
             }
             return lines;
         }
