@@ -44,8 +44,8 @@
       "commits": [
         "6bf1ebe28"
       ],
-      "sha256": "a5b0620a5c0cbd33fe93b86e60dda08b8e2ae6e02d0aeaf38b5d02f2cf0b28bc",
-      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys (BETA_PAGE_KEYS), every other assertion unchanged"
+      "sha256": "5586b387c4e4c1b4a64dc245d82beffcf134a8ab739aa251ff32df03285782fe",
+      "keeps": "every test is the tag's; ShippedCatalogTests' two exact-key-set tests compare the catalogs with the tag's keys plus #70's five page.tried keys and (beta.2, seat goaldiag) its six page.diagnostics.goal_tries keys (BETA_PAGE_KEYS), every other assertion unchanged"
     },
     "advanced/tests/test_advanced_window_anchor_state.py": {
       "class": "W-i",
