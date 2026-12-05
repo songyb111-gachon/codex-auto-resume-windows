@@ -6,7 +6,7 @@
 // (BuildTimeline), a closed vocabulary for logs and tools. One reason is a person's to read: Goal continuation, tried where
 // M2b was not measured (#70), takes its continuation back when Codex did not take it in time (the journal's `withdraw`, its
 // reason `channel_not_taken`), and the ordinary continuation is sent once nothing ran. That line says so in its Detail cell,
-// in the person's language, in the sentence core's words keep for the same reason (car-words, beta.rs), carried to this
+// in the person's language, in the sentence core's words keep for the same reason (car-words, its beta module), carried to this
 // window by advanced-words as `page.timeline.channel_not_taken`.
 //
 // Every other line - and the standard window, which never writes this reason and has no body for the point - is as it was.

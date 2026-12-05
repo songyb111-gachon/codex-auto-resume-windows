@@ -1926,7 +1926,7 @@ function Update-AdvancedCompatibilityData {
         more and prints nothing more. The body is never parsed here: it lands in a temporary folder and is moved, unread, to
         config\compat-advanced.download.json, which the advanced edition judges whole at its next read: it adopts
         one that is valid, unexpired and newer than what it has (compatdata.py), and - since the no-upkeep plan's NU7
-        (the Rust core's compatdata.rs) - keeps one that is valid and newer but expired as an 'old' label while what
+        (the Rust core's compatdata module) - keeps one that is valid and newer but expired as an 'old' label while what
         it has is not fresh: its FAILs still narrow on the Codex in force and its PASSes lapse. Anything else is
         removed there.
 
