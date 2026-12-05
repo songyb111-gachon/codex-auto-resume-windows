@@ -35,12 +35,13 @@ reads, not a sentence; those are listed once per file, not per occurrence.
 | C9 | rust/crates/car-watcher/src/launcher.rs:336 (launcher.log) | "no pythonw.exe to run a supervised watcher under; running it here" | the Rust launcher's child is the host's image, not an interpreter | "no watcher program to start a supervised watcher with; running it here" | 77b85bb2b |
 | C10 | rust/crates/car-watcher/src/launcher.rs:458 (launcher.log) | "the state is newer than this engine, and there is no pythonw.exe to start the installed copy under; not starting again" | as C9 | "... there is no watcher program to start the installed copy with; not starting again" | 77b85bb2b |
 | C11 | rust/crates/car-bin/src/cli.rs:1259 (`doctor`, `status`) | "autostart : registered, but its interpreter is missing" / "its launcher is missing" | for a Rust sign-in value (`CodexAutoResume.exe --home <home> run`) the first word is the host program and the second the home folder | `autostart_missing`: for a value whose program is `CodexAutoResume.exe`, "its program" / "its home folder"; any other value (a Python version's) keeps the reference's words | 77b85bb2b |
+| C12 | car-words' copies of the standard catalogs, `msg.not_installed_hint` (22 languages; shown by car-bin setup.rs `cmd_setup` on a home with no installation) | "Nothing else is needed first: no Python, no administrator rights and no manual download." (A1: true of the Rust build, kept as it stood) | not untrue, but a leftover of the Python era; the owner, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응") | each language's sentence without its Python clause and with the list joiner mended ("Nothing else is needed first: no administrator rights and no manual download."); src/ keeps the tag's sentence as the reference, so `tests/rustdiff/gen_catalogs.py` (NOPY) writes the copies and the difference is the intended entry nopy-not-installed-hint | 55388e417 |
 
 ## True as it stands (A)
 
 | # | file:line | text | why |
 |---|---|---|---|
-| A1 | standard catalogs `msg.not_installed_hint` (22, and car-words' copies) | "Nothing else is needed first: no Python, no administrator rights and no manual download." | true |
+| A1 | (moved to C12: the owner asked for it gone, 2026-12-06) | | |
 | A2 | standard catalogs `msg.not_installed` | "The Windows runtime is not installed yet..." | "runtime" is the installed product, not an interpreter |
 | A3 | rust/crates/car-control/src/host.rs:793 | "no pythonw.exe beside {name}: nothing is registered or started with a console interpreter, which would open a window" | `python_launcher`'s refusal, reached only where a Python version's launcher (watcher-launcher.py or auto_resume.py) stands and the host does not; that launcher is what needs pythonw.exe |
 | A4 | rust/crates/car-bin/src/cli.rs (`autostart_missing`) | "its interpreter" / "its launcher" | said only for a value that is not the Rust host's - a Python version's, where they are true (diffs_cli holds them to v0.6.26) |
@@ -82,8 +83,9 @@ compares the advanced-list with v0.6.26's through the intended rails (entry pywo
 |---|---|---|---|
 | pyword-launcher-no-program | diffs_watcher_launcher / LauncherDiff.test_launcher | "supervised, no program: files", "newer state, no program: files" | launcher.log says "no watcher program to start ... with" where v0.6.26 said "no pythonw.exe to ... under" |
 | pyword-no-python-choice | test_rust_updown / UpAndDown.test_the_advanced_edition_goes_up_repairs_and_comes_back_keeping_everything | "advanced-list: the capabilities listed" | the advanced-list's ids without python_choice, where v0.6.26 listed it last on an installation |
+| nopy-not-installed-hint | diffs_leaves_words / CatalogsDiff.test_not_installed_hint | `msg.not_installed_hint` in each of the 22 languages | the first-run hint without its Python clause where v0.6.26 had it; owner 2026-12-06 ("응"); the bridge's `strings`, `setup`'s output and the catalogs' formats read the reference through this entry (tests/rustdiff/nopy.py) |
 
-Both rest on the DECISIONS.md heading "The product's words say what is true of the Rust build (owner, 2026-12-05)".
+All rest on the DECISIONS.md heading "The product's words say what is true of the Rust build (owner, 2026-12-05)".
 
 ## Pictures that change (the main session's)
 

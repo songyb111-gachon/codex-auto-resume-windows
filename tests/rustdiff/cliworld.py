@@ -21,7 +21,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, gen_cli, reference
+from rustdiff import core, gen_cli, nopy, reference
 
 HOOK = r'''
 if mode in ("cli", "dispatch"):
@@ -278,7 +278,7 @@ def run_reference(home: Path, world: dict, argv, *, mode="dispatch", stdin: byte
                  if (folder / "calls.json").is_file() else None)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    return done.returncode, done.stdout, done.stderr, calls
+    return done.returncode, nopy.approve(done.stdout, "cli"), done.stderr, calls
 
 
 def run_rust(harness: core.Harness, home: Path, world: dict, argv, *, mode="dispatch", stdin: bytes = b"", tag=None,

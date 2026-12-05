@@ -1,7 +1,9 @@
 """S1.1, car-words: the 22 catalogs, the language choice, the direction marks and the usage sentences.
 
 * CatalogsDiff - what Rust embeds is the tag's catalog, text for text, for each of the 22 languages; `catalog()` (English
-  under the locale's own entries, in the order a dict keeps) and `messages()` are the tag's, key for key.
+  under the locale's own entries, in the order a dict keeps) and `messages()` are the tag's, key for key - but for the one
+  sentence nopy amends (`msg.not_installed_hint` without its Python clause, the entry `nopy-not-installed-hint`: tests/rustdiff/nopy.py;
+  `test_not_installed_hint` holds that key through the entry's rails).
 * FormatDiff - l10n's formatting of every key in all 22 languages with the placeholders filled (and with the
   placeholders filled by values that carry another placeholder, which the sequential `str.replace` of `fill` treats in
   its own order, and with nothing supplied).
@@ -15,7 +17,7 @@ from __future__ import annotations
 
 import json
 
-from rustdiff import core, reference
+from rustdiff import core, intended, nopy, reference
 from rustdiff.leaves import Leaves
 
 RECORD: list[str] = []
@@ -40,6 +42,27 @@ finish(cases, ops)
                    if case[0] == "words.catalog" and "ok" in result)
         RECORD.append("catalogs: the 22 embedded files equal the tag's text for text; catalog() and messages() equal key for "
                       "key and in order (%d entries)" % keys)
+
+    def test_not_installed_hint(self):
+        """nopy (owner, 2026-12-06): the first-run hint is the one text of the 22 catalogs in which Rust differs from the tag -
+        each language's sentence lacks the Python clause. The reference's raw sentences (not read through nopy.approve) and
+        Rust's go through the entry `nopy-not-installed-hint`: a drift on either side, or a language whose two sentences
+        agree, fails here. Every other key of every catalog stays the tag's, text for text (test_catalogs, FormatDiff)."""
+        script = r'''
+from codex_auto_resume import l10n
+cases = [["words.text", "msg.not_installed_hint", locale, {}] for locale in l10n.LOCALES]
+finish(cases, {"words.text": lambda key, locale, fields: l10n.text(key, locale, **fields)})
+'''
+        cases, expected, actual = self.answers(script, label="hint", approved=False)
+        self.assertEqual(sorted(case[2] for case in cases), sorted(nopy.sentences()))
+        for case, want, got in zip(cases, expected, actual):
+            locale = case[2]
+            self.assertEqual(sorted(want), ["ok"], "%s: the reference gave %r" % (locale, want))
+            self.assertEqual(sorted(got), ["ok"], "%s: Rust gave %r" % (locale, got))
+            self.assertNotIn("python", got["ok"].lower(), "%s: Rust's hint names Python" % locale)
+            intended.held(self, nopy.case_name(locale), want["ok"], got["ok"])
+        RECORD.append("hint: msg.not_installed_hint in the %d languages is the entry %s's, the tag's sentence on one side and "
+                      "the same without its Python clause on the other" % (len(cases), nopy.ENTRY))
 
 
 class FormatDiff(Leaves):
