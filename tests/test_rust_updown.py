@@ -61,6 +61,7 @@ if _TESTS not in sys.path:
     sys.path.insert(0, _TESTS)
 
 import released  # noqa: E402
+from rustdiff import intended  # noqa: E402
 import test_rust_install as proofs  # noqa: E402
 
 REFERENCE = proofs.REFERENCE
@@ -432,7 +433,26 @@ class UpAndDown(unittest.TestCase):
     def assert_reads(self, edition: str, side: str, expected: dict, when: str) -> None:
         found = reading(self.scratch, edition, side, self.scratch.home)
         for name in expected:
+            if name == "advanced-list" and side == "rust":
+                self.assert_listing(found[name], expected[name], when)
+                continue
             self.assertEqual(found[name], expected[name], "%s: %s reads %s otherwise" % (when, side, name))
+
+    def assert_listing(self, found: dict, expected: dict, when: str) -> None:
+        """The Rust core's advanced-list against v0.6.26's: the same rows, but python_choice. v0.6.26 offered it on an
+        installation (its bundled Python beside app); the Rust build ships no Python - runtime\\python.exe is
+        car-legacy's stand-in - so it keeps the definition and is never offered (P7 Q1 (a); intended entry
+        pyword-no-python-choice, DECISIONS.md "The product's words say what is true of the Rust build")."""
+        def ids(reply):
+            return [each["id"] for each in reply["result"]["capabilities"]]
+
+        def without(reply):
+            result = dict(reply["result"], capabilities=[each for each in reply["result"]["capabilities"]
+                                                         if each["id"] != "python_choice"])
+            return dict(reply, result=result)
+
+        intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
+        self.assertEqual(without(found), without(expected), "%s: rust reads advanced-list otherwise" % when)
 
     # ---------------------------------------------------------------- the watchers, on a copy
     def rust_watcher_starts(self, edition: str) -> None:
