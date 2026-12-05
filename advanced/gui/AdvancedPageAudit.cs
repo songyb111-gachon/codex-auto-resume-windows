@@ -1685,6 +1685,8 @@ namespace CodexAutoResume
                     cards.Add(texts);
                 }
             look["cards"] = cards;
+            // v0.6.27 beta.2 (#70): Diagnostics' goal-tries card - its title and lines - or null with none shown.
+            look["goal_tries"] = GoalTriesLook();
             var buttons = new Dictionary<string, object>();
             if (advancedOn != null)
             {

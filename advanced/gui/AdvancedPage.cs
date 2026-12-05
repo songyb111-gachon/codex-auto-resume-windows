@@ -187,6 +187,8 @@ namespace CodexAutoResume
             FleetApplied(reply);
             // early_reset's line on Pending, while the status carries it (AdvancedEarly.cs, v0.6.19 #50).
             EarlyApplied(reply);
+            // v0.6.27 beta.2 (#70): goal continuation's tries on Diagnostics, while the status carries them (AdvancedGoalTries.cs).
+            GoalTriesApplied(reply);
             // The reset window_anchor's last start fixed, for its card (AdvancedAnchor.cs, v0.6.20).
             AnchorApplied(reply);
             // The reset rules waiting, read again when the status's counts of them change (AdvancedResets.cs).
