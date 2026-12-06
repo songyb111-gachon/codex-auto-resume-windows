@@ -222,17 +222,17 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"secrets\.([A-Za-z0-9_]+)", self.source)), {"GITHUB_TOKEN"})
         self.assertEqual(set(re.findall(r"\bvars\.([A-Za-z0-9_]+)", self.source)), {"ATTEST_PRIVATE"})
         # And every action is GitHub's own, so a repository that allows only those runs it.
-        # The one other is this repository's own rust.yml, called as the release's test gate (seat relrust), whose actions
-        # are GitHub's own too.
+        # The others are this repository's own rust.yml, called as the release's test gate (seat relrust), and
+        # rustdiff.yml, the diff families' call (seat diffci), whose actions are GitHub's own too.
         for used in re.findall(r"uses: (\S+)", self.source):
-            if used == "./.github/workflows/rust.yml":
-                for inner in re.findall(r"uses: (\S+)", _text("rust.yml")):
+            if used in ("./.github/workflows/rust.yml", "./.github/workflows/rustdiff.yml"):
+                for inner in re.findall(r"uses: (\S+)", _text(used.rsplit("/", 1)[1])):
                     self.assertTrue(inner.startswith("actions/"), inner)
                 continue
             self.assertTrue(used.startswith("actions/"), used)
 
     def test_no_job_but_the_publish_job_has_a_token_that_writes(self):
-        for name in ("rust", "test", "build"):
+        for name in ("rust", "test", "rustdiff", "build"):
             with self.subTest(job=name):
                 self.assertIn("    permissions:\n      contents: read\n", self.jobs[name])
                 self.assertNotRegex(self.jobs[name], r"(?m)^\s+[a-z-]+: write\s*$")
@@ -274,7 +274,7 @@ class ReleaseWorkflowNamesNoRepositoryTests(unittest.TestCase):
 
 class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "python-lanes.yml",
-               "rerun-once.yml", "rust-durations.yml", "rust.yml", "sync-ko.yml"]
+               "rerun-once.yml", "rust-durations.yml", "rust.yml", "rustdiff.yml", "sync-ko.yml"]
     # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
     # the tag's edited tests", Q5: the main session disables it with gh when that repository is made). Until the Rust gate
     # (seat gate, v0.6.27-beta.3) that kept the file in v0.6.26's shape for the tag's tests/test_split_runs.py.

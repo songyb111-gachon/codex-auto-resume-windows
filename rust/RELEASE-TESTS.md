@@ -15,6 +15,48 @@ in the tree only as the diff reference, and the release run tests what it ships:
   tested before goes untested.
 - `build` starts only when `rust` succeeded with `tested == 'true'` and every part of `test` passed; in a private copy
   of the repository neither runs and it builds at once, as before.
+- `rustdiff` calls `.github/workflows/rustdiff.yml` (seat diffci), every rustdiff family against v0.6.26, beside the
+  others; `publish` waits for `build` and for it (`tested == 'true'`), so gate check 1 holds at every release. The
+  section "The rustdiff families" below says what it runs.
+
+## The rustdiff families (seat diffci; the owner's T6 of 2026-12-06)
+
+`tests/rustdiff/run.py` runs every diff family - one input through the v0.6.26 reference (its own source from the tag, on
+the bundled Python 3.14.10) and through the Rust build, the answers held equal or to an intended entry - and the final's
+gate check 1 is "every rustdiff diff equal". Until this seat no workflow ran it. `.github/workflows/rustdiff.yml` does:
+
+- **when**: weekly on dev (Wednesday 17:00 UTC, Thursday 02:00 KST; python-lanes.yml keeps Sunday 02:00 KST; the schedule
+  runs main's copy of the file, so every job checks out `dev`), by hand (`gh workflow run rustdiff.yml --ref <branch>`),
+  and in every release run (`workflow_call` from release.yml's `rustdiff` job, on the release's ref).
+- **build** (one job, about 30 minutes): both workspaces' release builds with the checked flags, as rust.yml's rust-build,
+  and every program the harness would otherwise build on demand - car-adv's fifteen examples, the advanced lane's
+  car-core-stub and car-platform's debug probe - kept as the `rustdiff-build` artifact. tests/test_rust_diff_ci.py holds
+  the list to the harness's own.
+- **diff** (8 parts): `run.py --reference v0.6.26 --part K/8 --annotate --report ... --seconds ...`. A family (`diffs`,
+  every `diffs_*.py`, every `*_diffs.py`; 136 today) goes whole to one part, dealt by scripts/test_parts.py's `deal`
+  over `tests/data/rustdiff_durations.json`; a family that table lacks weighs its test count at the measured seconds per
+  test (35 s a test until the table has figures: the alpha's whole run, 574 tests in 20,085 s; about 45 minutes a part). Each
+  part keeps `rustdiff-part-K` (every outcome, each differing case with its family and error, the seconds); a differing
+  case is an error annotation `rustdiff <family>` naming the case. `run.py --list-parts 8` prints the deal and runs
+  nothing; `run.py --refresh-seconds <the parts' seconds files>` writes the table.
+- **live-wmi** (one job): `run.py -k MwLiveTests --no-skips` with `CODEX_AR_LIVE_WMI=1` on that one step - the only case
+  that needs it, the held ledger's holder of test_advanced_measure's live WMI test - which fails where the case skips.
+- **guards**: every real-world guard car-platform knows is set for every job (`CAR_NO_POWER_ACTION`, `CAR_NO_REAL_ENGINE`,
+  `_POWER`, `_LAUNCH`, `_PROCESSES`, `_SECRETS`, `_NETWORK`, `_IPC` in the workflow's env; `_REGISTRY` and `_TOAST` under
+  each job's runner.temp before any diff). No job or step lifts one. Six classes whose subject is the act a guard refuses
+  (SpawnDiff and OpenerDiff a program started, ToastDiff a toast, PortFixAGhDiff gh, LiveQuestions the live process table,
+  MwLiveTests the WMI helper) only differ under it - the alpha's whole run with every guard set had exactly those red, and
+  green without - so on CI only (GITHUB_ACTIONS) run.py's `UNGUARDED` runs each after the rest with that one guard out of
+  the environment and puts it back; on a person's PC nothing is lifted. `CODEX_AUTO_RESUME_CODEX_EXE` is the harness's,
+  as in rust.yml: refguard.py puts it where no codex.exe is.
+- **release-gate**: in a release's call only, `tested=true` once build, every part and the live job passed.
+
+Least privilege: `contents: read` at the top and nothing else, no secret, no token kept; concurrency
+`rustdiff-[release-]<ref>`, never cancelled; 90 minutes a job at most (the live job 30, the gate 5). Wall time: rustdiff's
+build and its longest part, about 30 + 45 minutes by the estimate, run beside rust.yml (about 60 minutes) and `build`
+(about 15 after it), and only `publish` waits for both, so the release run grows by about 0-15 minutes while the estimate
+holds; the first run's seconds (`--refresh-seconds`) make the deal a measured one. It starts 11 more jobs (build, eight
+parts, the live job, the gate).
 
 ## On dev, main and pull requests (from v0.6.27-beta.3)
 

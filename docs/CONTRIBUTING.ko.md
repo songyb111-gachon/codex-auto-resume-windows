@@ -69,6 +69,12 @@ CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `mai
 돌립니다. fork에서 온 풀 리퀘스트도 이 모두를 읽기 전용 토큰으로, 비밀값 없이, 캐시를 쓰지 않고 돌립니다. `rust.yml`은
 Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
+diff 묶음(`tests/rustdiff/run.py`. 입력마다 마지막 Python 릴리스인 v0.6.26과 Rust 빌드에 똑같이 넣어 보고 두 답이 같은지
+확인합니다)은 `.github/workflows/rustdiff.yml`이 돌립니다. `dev`에서 매주 목요일 02:00(한국 시간, UTC로는 수요일
+17:00)과 손으로 실행할 때마다 돌고, 모든 릴리스 실행에서도 돌며, 릴리스의 게시 작업은 그 결과를 기다립니다.
+`python -X utf8 tests/rustdiff/run.py --list-parts 8`은 묶음을 CI의 여덟 부분에 어떻게 나누는지 보여 주고, `--part 1/8`은
+그중 한 부분을 돌립니다.
+
 이 테스트 모음은 가짜 객체와 임시 디렉터리를 씁니다. ChatGPT 앱에 절대 접속하지 않고, Codex 대화에 메시지를
 절대 보내지 않으며, 실제 레지스트리에 절대 쓰지 않습니다. 실제 환경을 읽기 전용으로 확인하는 검사는
 Windows에서 `CODEX_AR_LIVE=1`을 설정하지 않는 한 건너뜁니다.

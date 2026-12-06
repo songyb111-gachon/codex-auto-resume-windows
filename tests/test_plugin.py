@@ -835,7 +835,10 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.text)
         self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest", self.text)
         self.assertIn("\n    needs: [rust, test]\n", self.text[self.text.index("\n  build:"):])
-        self.assertIn("\n    needs: build\n", self.text[self.text.index("\n  publish:"):])
+        # And the rustdiff families against v0.6.26 (`rustdiff`, rustdiff.yml called; seat diffci): publish waits for the
+        # build and for them.
+        self.assertIn("    uses: ./.github/workflows/rustdiff.yml\n", self.text)
+        self.assertIn("\n    needs: [build, rustdiff]\n", self.text[self.text.index("\n  publish:"):])
 
     def test_it_refuses_a_tag_that_disagrees_with_the_manifest(self):
         self.assertIn("does not match plugin.json version", self.text)

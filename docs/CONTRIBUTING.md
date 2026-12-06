@@ -79,6 +79,12 @@ core only the release lane's files no Rust job runs (`rust/RELEASE-TESTS.md`), o
 tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
 secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
 
+The diff families (`tests/rustdiff/run.py`, which runs each input through the last Python release,
+v0.6.26, and through the Rust build and holds the answers equal) run in `.github/workflows/rustdiff.yml`:
+on `dev` every week, Thursday 02:00 KST (Wednesday 17:00 UTC), whenever it is dispatched, and in every
+release run, whose publish job waits for them. `python -X utf8 tests/rustdiff/run.py --list-parts 8`
+shows how the families are dealt into CI's eight parts, and `--part 1/8` runs one of them.
+
 The suite uses fakes and temporary directories. It never contacts the ChatGPT app, never
 sends a message to a Codex conversation, and never writes to your real registry. The live
 read-only checks stay skipped unless you set `CODEX_AR_LIVE=1` on Windows.
