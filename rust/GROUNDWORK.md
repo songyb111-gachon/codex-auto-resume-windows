@@ -17350,3 +17350,56 @@ writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change
 * plans/v0627-rust/crate-map.md (outside the repository) still draws car-engine -> car-codex: the main session's to redraw.
 * The scan still finds a send by where a call sits and a caller by its name (seat ruststruct's "What it cannot see"): a send
   through a function pointer, or two functions of one name, can hide a path.
+
+## Seat diffci: the rustdiff families on CI, weekly and before every release (branch `car-v0627-diffci`, from `ad76b67e6`, 2026-12-07)
+
+The owner's T6 of 2026-12-06: the differential families under tests/rustdiff ran only on this PC. They now run on CI against
+the v0.6.26 tag, weekly on dev and inside every release run, and a release cannot publish unless they pass.
+
+### What changed
+
+* tests/rustdiff/run.py: `--part K/N` deals the 136 families with scripts/test_parts.py's own `deal` (longest first) by the
+  seconds in tests/data/rustdiff_durations.json; a family with no figure weighs its `def test` count times the measured
+  median rate, or 35 s a test while nothing is measured (the alpha's whole run: 574 tests in 20,085 s). `--list-parts N`
+  prints the deal; `--seconds FILE` writes each family's seconds and `--refresh-seconds FILE...` merges the parts' files into
+  the table, dropping families that are gone. `--report FILE` writes the outcomes and every differing family and case;
+  `--annotate` makes each a GitHub `::error` line naming family and case; `--no-skips` fails a run that took no test or
+  skipped one. Without these options a local run is what it was.
+* UNGUARDED (run.py): the alpha's whole run with every lane guard set (above) failed six cases in five classes - SpawnDiff,
+  OpenerDiff (two), ToastDiff, PortFixAGhDiff and LiveQuestions - each because one guard refuses what the case compares (a
+  launch, a toast, the network, the process list); MwLiveTests is the sixth class, since its Rust side starts a program and
+  spawn.rs refuses start_detached under CAR_NO_REAL_LAUNCH. On CI only (GITHUB_ACTIONS=true) each of these classes
+  runs in its own share with that one guard lifted and put back after; ENGINE and POWER are never lifted, and a local run
+  keeps every guard on every case. The workflow itself sets every guard job-wide and lifts none.
+* .github/workflows/rustdiff.yml: weekly Wednesday 17:00 UTC (Thursday 02:00 KST, not python-lanes' Sunday) on dev,
+  workflow_dispatch and workflow_call (inputs release, ref; output tested). Jobs: `build` (both workspaces and every example
+  the harness runs, once, handed on as an artifact), `diff` (eight parts, fail-fast off), `live-wmi` (the one step with
+  CODEX_AR_LIVE_WMI=1: `run.py -k MwLiveTests --no-skips`), and `release-gate` (only when called with release, needs all
+  three, sets tested=true). contents: read, no secret, persist-credentials false, a concurrency group that never cancels,
+  timeout-minutes on every job, Python 3.14.10. CODEX_AUTO_RESUME_CODEX_EXE is left to refguard.environment(), as in rust.yml.
+* release.yml: a `rustdiff` job calls it (contents: read, release: true, the release's ref); `publish` needs
+  [build, rustdiff] and runs only when rustdiff succeeded and its gate said tested (or, on a private copy, was skipped).
+* Tests: tests/test_rust_diff_ci.py (32); test_workflow_privilege and test_plugin (tag tests, in tag_amendments.json under
+  tests-rust-centred, commit e37289382), test_private_release, test_release_rust_payload and test_rust_lanes.
+
+### Proof
+
+* 13 modules (test_rust_diff_ci, test_workflow_privilege, test_plugin, test_release_rust_payload, test_rust_lanes,
+  test_private_release, test_split_runs, test_tag_amendments, test_rust_ci_deal, test_durations_refresh,
+  test_build_tooling_audit, test_python_support, test_edition): 531 tests OK, 1 skipped.
+* 31 mutations of rustdiff.yml, release.yml and run.py (another weekday, a push trigger, the weekly run on main, contents:
+  write, cancel-in-progress, a guard dropped or lifted, the WMI variable on a second step, --no-skips dropped, a live
+  pattern that takes nothing, publish needing only the build or not the gate's word, release: false, the gate not waiting
+  for the live job, seven parts, a family dealt nowhere, an example not built, a job without a limit or guard, another
+  Python, the engine path set job-wide, a skip taken, an annotation without its family, a refresh keeping a gone family,
+  guards lifted off CI, ENGINE lifted, a guard not put back, an UNGUARDED class that is not there): all 31 red.
+* One family through the parts on this PC with every guard set and the engine path missing: `run.py --reference v0.6.26
+  --part 3/8 -k rustdiff.diffs.` - 4 tests in 18 s, 4 EQUAL, report and seconds files written.
+
+### Left
+
+* tests/data/rustdiff_durations.json does not exist yet: the first dispatch deals by test count (about 44 minutes a part
+  by the estimate; a part over 90 minutes would be cut). Its parts' `rustdiff-part-N` artifacts feed
+  `run.py --refresh-seconds` for the next deal.
+* Whether UNGUARDED's six classes are all and only those that need it on GitHub's runner is shown by the first run.
+* The weekly schedule fires only once rustdiff.yml is on main (a schedule runs the default branch's copy).
