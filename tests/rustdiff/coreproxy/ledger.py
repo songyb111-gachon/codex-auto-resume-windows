@@ -58,7 +58,7 @@ table = _load("rustdiff_coreproxy_table", HERE / "table.py")
 # carry (it replaces the store's connection, or patches the reference's sqlite3 module); "differ": a real difference of
 # the Rust core, for the main session (file:line of the Python side, both answers).
 DIFFERS: dict = {
-    # seat coreproxy-store (run 2026-12-06, standard edition, Python 3.13.15)
+    # seat coreproxy-store (run 2026-12-06, standard and advanced editions, Python 3.13.15: the same ids)
     "test_store.CrashInjectionTests.test_T19_register_with_a_parent_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
     "test_store.CrashInjectionTests.test_T19_reserve_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
     "test_store.MigrationTests.test_T19_T37_a_crash_during_migration_leaves_the_old_schema_or_the_new": (
