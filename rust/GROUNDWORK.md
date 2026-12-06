@@ -18024,3 +18024,33 @@ an entry fixes the number of objects/keys per case. Hooked at `diffs_bridge`, `d
   `cargo test --workspace --no-fail-fast` with every `CAR_NO_REAL_*` guard set: `advanced/rust` 323 passed, 0 failed; `rust/` 447 passed, 11 failed
   - the 11 known guard-refusal tests of car-control, car-platform and car-watcher (launch_detached 2, credman 1, detached 1, inherit 2, listed 2,
   registry_override 1, toast_guard 1, api 1), none in car-harness. `check_groundwork`: OK (17 standard crates, 3 advanced crates).
+
+## Seat advtemp: the temporary folder chosen as Python's `gettempdir` does (branch `car-v0627-advtemp`, from `818e7dd24`, 2026-12-06)
+
+AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no intended entry: the case is EQUAL.
+
+* Where it is: the audit named `autocheck.rs` `mkdtemp` and `product/measuring.rs` `gettempdir`; on this line `autocheck::mkdtemp` is car-codex's
+  (`schema::mkdtemp`, NU11 moved it), and car-codex cannot call car-adv, so the one helper lives in car-codex `schema.rs` and car-adv's two sites reach it:
+  `autocheck::mkdtemp` (re-export, as before) and `product::measuring::gettempdir` (now `pub use car_codex::schema::gettempdir`, an `io::Result`).
+  The standard core's schema scratch folder (`ask_schema`) is the same `mkdtemp`, so it follows Python too. `car-platform` is untouched.
+* The helper: `tempdir_candidates(var, cwd)` is Python's `_candidate_tempdir_list` for Windows: TMPDIR, TEMP, TMP (an empty one skipped), then
+  `expanduser(r"~\AppData\Local\Temp")` (USERPROFILE, else HOMEDRIVE + HOMEPATH, else the text as written), `expandvars(r"%SYSTEMROOT%\Temp")`
+  (as written where SYSTEMROOT is unset), `c:	emp`, `c:	mp`, `	emp`, `	mp`, and the working folder (`.` where there is none).
+  `gettempdir_in(var, cwd)` probes each in that order (made absolute and normalised like `os.path.abspath`, `.` as it is): a file made new with
+  `create_new`, 4 bytes written, removed; a taken name, or a refusal on a folder that exists, is tried again with another name (up to 10,000, Python's
+  `TMP_MAX`), any other failure ends the folder; none usable is `NotFound`. `gettempdir()` calls it on the process's variables and remembers the first
+  answer in a `OnceLock` (a failure is not remembered, as Python raises each time). `mkdtemp` makes its folder under `gettempdir()?`.
+  Only `std::fs` and `std::path::absolute` are used: no Windows call was added.
+* The measuring hand `m4_hook_note` treats "no usable temporary folder" as Python does (`FileNotFoundError` is an `OSError`: no notes).
+* Tests: car-codex `schema::tests` (written failing first, commit `a825d94c0`: 4 of its 5 new tests red; then green): a missing TEMP with a writable TMP gives TMP;
+  the order and the skipped empty or file; no variables gives the profile's `AppData\Local\Temp` (USERPROFILE, HOMEDRIVE+HOMEPATH) then
+  `%SYSTEMROOT%\Temp`; the candidate list; `abspath`'s trailing separator and `..`; the remembered answer. The tests hand the environment as a table
+  (`Vars`), so no test changes the process's variables, and every folder is under the scratch temp. `nu11_route` T1 asks the temporary folder as
+  `gettempdir` names it (it used `std::env::temp_dir`, which prefers TMP over TEMP).
+* rustdiff: `diffs_advcodex_autocheck.AutocheckDiff.test_the_temporary_folder`: `ac.tempdir` and `ac.mkdtemp_in` (the folder `mkdtemp` makes its
+  folder in) over 14 environments, each a process on each side with the variables set by the case (`advcodex.ask_*(..., changes)`); SYSTEMROOT
+  and USERPROFILE point into the scratch tree, so neither side probes a real system folder. The family `-k advcodex -k advmeasure -k advmw
+  -k Autocheck` (73 tests, 1 skipped): tests 68 EQUAL, 4 INTENDED, 0 DIFFER; cases through the rails 1160496 EQUAL, 70 INTENDED, 0 DIFFER, 0 STALE.
+* For W2 (advgil) and W3 (advhost), same crate: the car-adv files changed here are `product/measuring.rs` (the old `gettempdir` fn is gone, its one caller is `m4_hook_note`) and `examples/advcodex/ops_check.rs` (two ops). Neither
+  touches `runtime/mod.rs`, `courier/api.rs` or `codex/session.rs`.
+

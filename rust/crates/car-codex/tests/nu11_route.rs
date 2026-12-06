@@ -430,7 +430,11 @@ fn t1_schema(c: &mut Checks) {
         .into_iter()
         .filter(|line| line.contains("generate-json-schema"))
         .collect();
-    let temp = std::env::temp_dir().to_string_lossy().to_lowercase();
+    // The folder Python's `gettempdir` names (TMPDIR, TEMP, TMP...), which the scratch home is made under.
+    let temp = car_codex::schema::gettempdir()
+        .unwrap_or_else(|_| std::env::temp_dir())
+        .to_string_lossy()
+        .to_lowercase();
     let home = world.home.to_string_lossy().to_lowercase();
     let scratch_home = runs.first().and_then(|line| {
         let value = loads(line.strip_prefix("run ")?).ok()?;
