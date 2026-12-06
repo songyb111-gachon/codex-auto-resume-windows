@@ -7,7 +7,7 @@
 //! #65). The child always has `CREATE_NO_WINDOW` (`spawn`).
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::spawn::{Spawn, SpawnError, Starter, Stream};
@@ -48,12 +48,19 @@ pub fn executable() -> Option<PathBuf> {
     let root = std::env::var("SystemRoot")
         .ok()
         .filter(|value| !value.is_empty())?;
-    let path = PathBuf::from(root)
+    let path = under(root);
+    path.is_file().then_some(path)
+}
+
+/// Windows PowerShell 5.1 under the Windows folder `root`: the one place its path is spelled (STANDARDS F6). Each
+/// caller names the folder as its reference read it (this module's [`executable`], the Apps entry's uninstall command,
+/// the setup program, the compatibility refresh); none looks on PATH.
+pub fn under(root: impl AsRef<Path>) -> PathBuf {
+    root.as_ref()
         .join("System32")
         .join("WindowsPowerShell")
         .join("v1.0")
-        .join("powershell.exe");
-    path.is_file().then_some(path)
+        .join("powershell.exe")
 }
 
 /// The child's environment: ours, minus every argument variable a parent set, plus one variable per value.
@@ -90,15 +97,58 @@ pub fn reference(name: &str) -> Result<String, PowerShellError> {
     Ok(format!("$env:{PREFIX}{name}"))
 }
 
+/// What a PowerShell line runs, after its switches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Run<'a> {
+    /// A constant script, whole, as the one argument after `-Command` (values travel in the environment).
+    Command(&'a str),
+    /// A script file this product ships, by its path, and that script's own arguments: `-ExecutionPolicy Bypass -File
+    /// <path> <arguments>`.
+    File(&'a str, &'a [&'a str]),
+}
+
+/// The switches a line has besides `-NoProfile`, which every line has: each where its caller's reference had it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Switches {
+    /// `-NoLogo`.
+    pub no_logo: bool,
+    /// `-NonInteractive`.
+    pub non_interactive: bool,
+}
+
+/// Every PowerShell command line the product builds - the one builder (STANDARDS F6): `shell` by its full path, then
+/// `-NoLogo` where asked, `-NoProfile`, `-NonInteractive` where asked, and what it runs. The script, or the script
+/// file's path, goes on as one argument, untouched; nothing here is ever encoded (issue #65).
+pub fn argv(shell: &str, switches: Switches, run: Run<'_>) -> Vec<String> {
+    let mut line = vec![shell.to_owned()];
+    if switches.no_logo {
+        line.push("-NoLogo".to_owned());
+    }
+    line.push("-NoProfile".to_owned());
+    if switches.non_interactive {
+        line.push("-NonInteractive".to_owned());
+    }
+    match run {
+        Run::Command(script) => {
+            line.push("-Command".to_owned());
+            line.push(script.to_owned());
+        }
+        Run::File(path, arguments) => {
+            line.extend(["-ExecutionPolicy", "Bypass", "-File"].map(str::to_owned));
+            line.push(path.to_owned());
+            line.extend(arguments.iter().map(|each| (*each).to_owned()));
+        }
+    }
+    line
+}
+
 /// The argv that runs the constant `script`: the script whole, as the one argument after `-Command`.
 pub fn script_argv(shell: &str, script: &str) -> Vec<String> {
-    vec![
-        shell.to_string(),
-        "-NoProfile".into(),
-        "-NonInteractive".into(),
-        "-Command".into(),
-        script.to_string(),
-    ]
+    let switches = Switches {
+        no_logo: false,
+        non_interactive: true,
+    };
+    argv(shell, switches, Run::Command(script))
 }
 
 /// What `run` can fail with.
