@@ -37,12 +37,13 @@ def show_power() -> str:
 
 
 def beta_words() -> dict:
-    """beta.rs's sentences of KEY, by locale, as the Rust source writes them."""
+    """beta.rs's sentences of KEY, by locale, as the Rust source writes them (a pair on one line, or on three where
+    rustfmt breaks a long one)."""
     source = BETA.read_text(encoding="utf-8")
     start = source.index('key: "%s"' % KEY)
     block = source[start:source.index("],", start)]
-    return {locale: json.loads('"%s"' % text) for locale, text in re.findall(r'\("([A-Za-z-]+)", "((?:[^"\\]|\\.)*)"\)',
-                                                                               block)}
+    pair = r'\(\s*"([A-Za-z-]+)",\s*"((?:[^"\\]|\\.)*)",?\s*\)'
+    return {locale: json.loads('"%s"' % text) for locale, text in re.findall(pair, block)}
 
 
 class SourceTests(unittest.TestCase):
