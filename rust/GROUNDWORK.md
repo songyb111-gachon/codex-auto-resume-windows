@@ -17051,7 +17051,7 @@ Stage 2, seat 3a of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.
   `store.py` - seat 3a's forwarder; `ledger.py` - `--run` (both lanes, test by test) and `--faults` (the mutation kills);
   `CORE-LEDGER` - the rows (file, edition, held, differ, seat, forwards), only growing.
 * `tests/rustdiff/shim.py`: ONE hook - `core(name)` (table.py's MODULES, read alone) in the finder, `core_proxy().patch` as the
-  module loads; `CODEX_AR_COREPROXY=0` leaves the core's modules the reference's (the before of a reach, or to tell sides).
+  module loads, OPT-IN since 3a2: only `CODEX_AR_COREPROXY=1` forwards (see "3a2: opt-in" below).
   Also `install()` iterates a copy of sys.modules (reading the table loads a module).
 * `rust/crates/car-harness/src/coreproxy_store.rs` + lib.rs `coreproxy` (the area dispatch) and `coreproxy_line` (the line read
   as `json.loads` reads it: NaN and the infinities the store's checks are handed); main.rs asks `coreproxy_line` first (one
@@ -17095,7 +17095,7 @@ test_version_picker_readable reached no forward (0 calls): no row.
 * 13 limits of the proxy: a test that replaces `store._connection` or patches `store.sqlite3.connect` (3, test_store), and a
   plug with its own `claim_ledger` (2 test_store ResendClaimTests, 8 test_launch_pool): P11 over the proxy is the next step.
 
-### Reach before/after (rust_lanes.py --reach, CODEX_AR_COREPROXY=0 then 1)
+### Reach before/after (rust_lanes.py --reach, the proxy off then on)
 
 test_store_guards 19 PYTHON -> 19 RUST; test_store 76 RUST / 5 MIXED / 11 CORE-IND. (of 92 ids with subtests);
 test_control_v3 21 PYTHON -> 20 MIXED / 1 PYTHON (its config/settings Python is seat 3c's; tests running store Python 20 ->
@@ -17126,6 +17126,18 @@ which the proxy does not read): its 3 kills are refusal tests.
 coreproxy/__init__.py's docstring is the how-to: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)` and a FAULT
 switch; ONE arm in lib.rs `coreproxy`; `coreproxy/<area>.py` forwarding through `PIPE.request("coreproxy.<area>.<op>")`; a row
 in table.py MODULES and the area in AREAS; `ledger.py --run` and `--faults`, then the rows into CORE-LEDGER and the floors.
+
+### 3a2: opt-in (dev 192e56166 set seat 3a aside)
+
+shim.py's `core()` defaulted CODEX_AR_COREPROXY to on, so under CODEX_AR_CORE=rust every rust-core and rust-proxy lane ran
+the store through the proxy - the files CORE-LEDGER lists as DIFFER or proxy limits, and files it never proved (dev runs
+47640910416/47640910421: test_store, test_state_readable_from, test_core_audit_minors, test_neutral_plug_3, rust-proxy
+parts 2-4). Now the proxy is OPT-IN: `core()` forwards only where `CODEX_AR_COREPROXY == "1"`; unset or anything else
+leaves the core's modules the reference's, the lanes as they were before the proxy. coreproxy/ledger.py's Rust lanes set
+it themselves (the reference lane leaves it unset). Its reference lane on another interpreter starts test_parts' worker
+with `guard=False`, as advproxy/ledger.py does (a test lane: tests/ bring no_real_codex.py and their stand-ins), and
+tests/test_rustdiff_refguard.py names both files. Dev's setting-aside is merged here as seen (`-s ours`), so dev's
+re-merge brings 3a and 3a2 back whole.
 
 ## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
 

@@ -27,7 +27,7 @@ PROXY = ROOT / "tests" / "rustdiff" / "coreproxy"
 HARNESS = ROOT / "rust" / "crates" / "car-harness" / "src"
 # Raised with each row a seat proves; never lowered (a row leaves only with its forward).
 FLOOR_ROWS = 15
-FLOOR_HELD = 329
+FLOOR_HELD = 339
 
 
 def _load(name: str, path: Path):
