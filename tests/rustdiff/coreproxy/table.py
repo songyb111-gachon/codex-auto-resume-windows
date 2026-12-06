@@ -20,7 +20,7 @@ class Row(NamedTuple):
 
 
 # area -> the car-harness module that serves it (rust/crates/car-harness/src/coreproxy_<area>.rs)
-AREAS = {"store": "coreproxy_store.rs"}
+AREAS = {"store": "coreproxy_store.rs", "codex": "coreproxy_codex.rs"}
 
 MODULES = {
     "codex_auto_resume.store": Row(
@@ -44,5 +44,73 @@ MODULES = {
         },
         note="seat coreproxy-store: every method car-store answers (store.py FORWARDED) is car-store's over a session of "
              "car-harness coreproxy_store.rs; the validators, columns and constants are the reference's data",
+    ),
+    # seat cpcodex (3b): Codex's own files read by car-codex, a failure classified by car-policy
+    "codex_auto_resume.codex.chains": Row(
+        "cpcodex",
+        forwards={"ChainMemory": "codex.ChainMemory"},
+        waits={
+            "memory": "the factory of the process's memories, one per file (a dict of objects): each it makes is "
+                      "car-codex's (ChainMemory forwarded)",
+            "ChainMemory._load": "a private helper a test reaches into: the reference's, on the Python object's own "
+                                 "fields, which the proxy leaves empty",
+        },
+        note="seat cpcodex: `get` and `extend` are car-codex's ChainMemory over car-harness coreproxy_codex.rs",
+    ),
+    "codex_auto_resume.codex.labels": Row(
+        "cpcodex",
+        forwards={"_label": "codex.label"},
+        waits={"MAX_LABEL_CHARS": "a constant: the reference's data"},
+    ),
+    "codex_auto_resume.codex.values": Row(
+        "cpcodex",
+        forwards={"normalize": "codex.normalize", "epoch": "codex.epoch", "_json": "codex.json_value",
+                  "_turn_status": "codex.turn_status", "error_shape": "codex.error_shape"},
+        waits={
+            "taken_thread_source": "no test file of the seat calls it alone (car-harness has `codex.taken_thread_source`; "
+                                   "its forwarder waits)",
+            "KNOWN_STATUSES": "a constant: the reference's data",
+        },
+    ),
+    "codex_auto_resume.codex.payload": Row(
+        "cpcodex",
+        forwards={"detect": "codex.detect", "admissible": "codex.admissible", "_choose_reset": "codex.choose_reset",
+                  "_queue_has_marker": "codex.queue_has_marker"},
+        waits={
+            "judge": "takes a needs-you set and two flags; called by the reader (forwarded) and by no test alone",
+            "later_turn": "called by the reader (forwarded) alone",
+            "marker_row": "called by the reader (forwarded) alone",
+            "_content_has_marker": "a private helper of `_queue_has_marker` (forwarded)",
+            "_item_is_ours": "a private helper of the reader (forwarded)",
+            "_needing": "a private helper of `admissible` (forwarded)",
+        },
+    ),
+    "codex_auto_resume.codex": Row(
+        "cpcodex",
+        forwards={"LocalSource": "codex.LocalSource"},
+        waits={
+            "LocalSource._db": "a private helper a test reaches into (a context manager over one read-only connection): "
+                               "the reference's, on the same files",
+            "LocalSource._connect": "a private helper: the reference's",
+            "LocalSource._composed": "a private helper of `_eligibility` (forwarded): the reference's",
+            "LocalSource._schema_ok": "a private helper of `resolve` (forwarded): the reference's",
+            "LocalSource._no_conversation": "a private helper of `resolve` (forwarded): the reference's",
+            "LocalSource._latest_row": "a private helper of the readers (forwarded): the reference's",
+        },
+        note="seat cpcodex: every reader car-harness codex.rs `run` answers (codex.py READERS) is car-codex's "
+             "LocalSource over car-harness coreproxy_codex.rs; the plug sets cross with each call",
+    ),
+    "codex_auto_resume.failures": Row(
+        "cpcodex",
+        forwards={name: "classify." + name for name in (
+            "classify", "shape", "retry_after", "wait_seconds", "is_recoverable", "decision_tag", "unknown_code",
+            "admits", "takes", "readmits", "reset_verified", "reset_carried")},
+        waits={
+            "_status_category": "a private helper of `classify` (forwarded)",
+            "_tag_and_status": "a private helper of `classify` and `shape` (forwarded)",
+            "_plain_code": "a private helper of `admits` (forwarded)",
+            "CODES": "the reference's data (constants, sets and patterns)",
+        },
+        note="seat cpcodex: car-policy's classifier (car-harness classify.rs `case`)",
     ),
 }

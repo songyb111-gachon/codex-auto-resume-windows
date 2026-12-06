@@ -9,6 +9,7 @@ pub mod bridge;
 pub mod classify;
 pub mod cli;
 pub mod codex;
+pub mod coreproxy_codex;
 pub mod coreproxy_store;
 pub mod covhost;
 pub mod defaults;
@@ -60,6 +61,7 @@ pub fn coreproxy(call: &str, request: &Map) -> Value {
         .and_then(|rest| rest.split_once('.'))
     {
         Some(("store", op)) => coreproxy_store::answer(op, request),
+        Some(("codex", op)) => coreproxy_codex::answer(op, request),
         _ => rejected("this call is not ported", NOT_PORTED),
     }
 }

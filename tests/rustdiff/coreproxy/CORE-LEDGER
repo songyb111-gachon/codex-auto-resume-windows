@@ -18,3 +18,5 @@ test_schema_golden.py	standard	7	0	coreproxy-store	codex_auto_resume.store.Store
 test_still_usage.py	standard	4	0	coreproxy-store	codex_auto_resume.store.Store
 test_store.py	standard	75	6	coreproxy-store	codex_auto_resume.store.Store
 test_store_guards.py	standard	19	0	coreproxy-store	codex_auto_resume.store.Store
+test_failures.py	standard	35	0	cpcodex	codex_auto_resume.failures.classify,codex_auto_resume.failures.shape,codex_auto_resume.failures.admits,codex_auto_resume.failures.takes,codex_auto_resume.failures.readmits,codex_auto_resume.failures.is_recoverable,codex_auto_resume.codex.LocalSource,codex_auto_resume.codex.payload.detect,codex_auto_resume.codex.values.error_shape,codex_auto_resume.codex.labels._label
+test_source.py	standard	77	1	cpcodex	codex_auto_resume.codex.LocalSource,codex_auto_resume.codex.chains.ChainMemory,codex_auto_resume.codex.payload.detect,codex_auto_resume.codex.values.normalize,codex_auto_resume.codex.payload._choose_reset

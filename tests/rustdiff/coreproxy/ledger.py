@@ -80,6 +80,11 @@ DIFFERS: dict = {
     "test_launch_pool.PoolTests.test_one_conversation_never_has_two_in_flight": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
     "test_launch_pool.PoolTests.test_the_tick_returns_only_after_every_receipt_is_settled": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
     "test_launch_pool.PoolTests.test_two_conversations_receipts_are_waited_for_at_once": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    # seat cpcodex (run 2026-12-06, standard edition, Python 3.13.15)
+    "test_source.LocalSourceTests.test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_be_stated_is_unknown": (
+        "limit", "patches the reference's `Path.stat` to raise PermissionError for the rollout (tests/test_source.py:764): "
+                 "car-codex states the file with Rust's own std::fs, which the patch does not reach, so `activity` reads "
+                 "it and answers history True, not the None of a file that cannot be stated"),
 }
 
 
@@ -220,6 +225,28 @@ def run(files, edition: str, python: str | None, out: dict) -> int:
     return worst
 
 
+# A counted call of another area than the store's, by the name its fault switch answers to (car-harness
+# coreproxy_<area>.rs): "coreproxy.<area>.<op> <method>" is "<area>.<op>.<method>"; an area's opening of another object
+# is its `open`; what only makes or lets go of a handle has no fault.
+FAULT_ALIASES = {"codex.elsewhere": "codex.open"}
+NO_FAULT = {"codex.chains_open", "codex.drop"}
+
+
+def fault_name(call: str):
+    """The fault switch's name for a counted call (`Pipe.request`'s count key), or None."""
+    if call.startswith("coreproxy.store.call "):
+        return call.split(" ", 1)[1]
+    if call == "coreproxy.store.open":
+        return "open"
+    if not call.startswith("coreproxy.") or call.startswith("coreproxy.store."):
+        return None
+    head, _, method = call[len("coreproxy."):].partition(" ")
+    if head in NO_FAULT:
+        return None
+    head = FAULT_ALIASES.get(head, head)
+    return head + "." + method if method else head
+
+
 def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
     """Each method's fault on the Rust lane of the files that call it, the quickest first, until one file's tests die:
     the ids it killed (passed without the fault, not with it). A method no file kills is NOT KILLED (not counted held)."""
@@ -232,10 +259,9 @@ def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
             cost[name] = time.perf_counter() - started
             base[name] = got
             for call in calls:
-                if call.startswith("coreproxy.store.call "):
-                    used.setdefault(call.split(" ", 1)[1], set()).add(name)
-                elif call == "coreproxy.store.open":
-                    used.setdefault("open", set()).add(name)
+                named = fault_name(call)
+                if named:
+                    used.setdefault(named, set()).add(name)
         for method in (methods or sorted(used)):
             killed, tried = [], []
             for name in sorted(used.get(method, ()), key=lambda each: cost[each]):
