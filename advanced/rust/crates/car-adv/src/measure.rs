@@ -1351,8 +1351,31 @@ fn ordinary_continuation(ctx: &mut Context<'_>, session: &mut dyn MeasureSession
     }
 }
 
+/// The plug m2b-try hands car-engine's dispatch (A1: the try's send is handed on by `Engine::dispatch_measurement`, as
+/// every send is by a dispatch entry): the Goal capability alone, asked at P5 as the advanced runtime asks an armed one -
+/// the channel it names, DEFER for anything else it answers, and a failure for a hook that raised (core's guard then
+/// answers DEFER, as the probe's own `let Ok(Said::Channel(..))` did before seat a1b17).
+struct TriedPlug(Arc<Mutex<crate::engine::goal::GoalContinuation>>);
+
+impl car_policy::plug::Plug for TriedPlug {
+    fn sender(&self, record: &Value) -> car_policy::plug::Hook<Box<dyn car_policy::plug::Channel>> {
+        use crate::capabilities::{Code, Said};
+        use car_policy::plug::{Answer, HookFailed};
+        match self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .sender(record)
+        {
+            Ok(Said::Channel(channel)) => Ok(Answer::Is(channel)),
+            Ok(_) => Ok(Answer::Defer),
+            Err(_) => Err(HookFailed),
+        }
+    }
+}
+
 fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
-    use crate::capabilities::{Code, Said};
+    use crate::capabilities::Code;
     use crate::engine::goal::GoalContinuation;
     use crate::engine::goaltry::{GoalTries, MemoryFile, key_of};
     let Some(shared) = ctx
@@ -1390,10 +1413,30 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             car_config::Os::here(false, Arc::new(NoLinks)),
         )
         .map_err(|class| Raised::Other(class.into()))?;
-        let mut code = GoalContinuation::new(paths, held.world(shared, home, os));
+        // The capability is the plug's (asked at P5 by the engine's dispatch) and the probe's (P14 and P23 after it).
+        let goal = Arc::new(Mutex::new(GoalContinuation::new(
+            paths,
+            held.world(shared, home, os),
+        )));
+        let plug = car_policy::plug::Guarded::new(Box::new(TriedPlug(Arc::clone(&goal))));
+        let code = || goal.lock().unwrap_or_else(PoisonError::into_inner);
         let entry_key = key_of(&interruption);
         let waiting = try_record(ctx, &interruption, "waiting", vec![]);
-        let Ok(Said::Channel(channel)) = code.sender(&waiting) else {
+        let probe = ctx.probe_thread.clone();
+        let mut sent_at = None;
+        let told = car_engine::Engine::dispatch_measurement(
+            &plug,
+            &waiting,
+            &probe,
+            &Str::new(M2B_PROMPT),
+            Some(SAMPLE_M2B_TRY_CLIENT_ID),
+            &mut || {
+                let now = ctx.world.time();
+                held.set_clock(now);
+                sent_at = Some(now);
+            },
+        );
+        let (Some(told), Some(sent_at)) = (told, sent_at) else {
             return blocked(
                 "the goal is not paused, so no try was made; pause the throwaway conversation's goal in the Codex app, then run m2b-try again",
                 observed(vec![
@@ -1403,13 +1446,6 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                 ]),
             );
         };
-        let sent_at = ctx.world.time();
-        held.set_clock(sent_at);
-        let told = channel.send(
-            &ctx.probe_thread.clone(),
-            &Str::new(M2B_PROMPT),
-            Some(SAMPLE_M2B_TRY_CLIENT_ID),
-        );
         let accepted = is_str_eq(get(&told, "outcome"), "accepted");
         let tried = held.tries.entry(&entry_key, sent_at).is_some();
         let set_active = if accepted {
@@ -1434,7 +1470,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
             );
         }
         let queue_id = get(&told, "queue_id").cloned().unwrap_or(Value::Null);
-        let watched = watch_try(ctx, session, &mut code, &held, &interruption, sent_at)?;
+        let watched = watch_try(ctx, session, &mut *code(), &held, &interruption, sent_at)?;
         let mut withdrawal = TakeBack {
             deletes: 0,
             confirmed: false,
@@ -1443,7 +1479,7 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
         let queued = try_record(ctx, &interruption, "queued", vec![]);
         match watched {
             Watched::Taken(_) => {
-                let _ = code.moved(&queued, "turn_started");
+                let _ = code().moved(&queued, "turn_started");
             }
             Watched::TakenBack(_) => {
                 withdrawal = take_back(ctx, session, &queue_id)?;
@@ -1459,14 +1495,14 @@ fn m2b_try(ctx: &mut Context<'_>) -> Res<Found> {
                             text(car_machine::vocab_beta::CHANNEL_NOT_TAKEN),
                         )],
                     );
-                    let _ = code.moved(&released, "waiting");
+                    let _ = code().moved(&released, "waiting");
                     ordinary = Some(ordinary_continuation(ctx, session)?);
                 } else {
-                    let _ = code.moved(&queued, "submission_unknown");
+                    let _ = code().moved(&queued, "submission_unknown");
                 }
             }
             Watched::Undecided => {
-                let _ = code.moved(&queued, "submission_unknown");
+                let _ = code().moved(&queued, "submission_unknown");
             }
         }
         let after = goal_status(&session.call("thread/goal/get", Some(thread(ctx)))?);

@@ -9,7 +9,6 @@ publish = false
 workspace = true
 
 [dependencies]
-car-codex = { path = "../car-codex" }
 car-machine = { path = "../car-machine" }
 car-policy = { path = "../car-policy" }
 car-scheduler = { path = "../car-scheduler" }
