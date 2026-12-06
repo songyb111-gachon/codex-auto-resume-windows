@@ -597,10 +597,11 @@
         "1f54de0b6",
         "86f21535f",
         "2cf52fda9",
-        "68f499ad4"
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "f58e6e2e5fa222ca580718e4ccc46b2b9ec8e870bdb773344b033cbb5b3eb4ab",
-      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request"
+      "sha256": "a4b33ca26a066fbd33d8efa97ab0b8351158bdfa0ba48c5c2d88b48f8641decc",
+      "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run"
     },
     "tests/test_notice_card.py": {
       "class": "A",
@@ -626,20 +627,22 @@
       "commits": [
         "2cf52fda9",
         "93a38d8d4",
-        "68f499ad4"
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "83bdcbd34ddb234efcdc42d70eb0b1dbff02f9f366f97093acd1ebb90211adae",
-      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first"
+      "sha256": "01ef1b7c022b22afe287139fb1032b2c0195869f2c9c3e86f3d186e8b0f5fb69",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding); from the switch (B) the parts, seconds, names and main-tree checks read test.yml's rest (both trees, the main half stripped as a promotion does), a dev run is at most 40 jobs with rust.yml's, and the Korean sync's splitter runs the Rust lane first; and (commit C, 2026-12-07) the refresh's part counts are read past the share argument"
     },
     "tests/test_durations_refresh.py": {
       "class": "S",
       "decision": "tests-rust-centred",
       "commits": [
         "2cf52fda9",
-        "68f499ad4"
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "0b7c6a10fa0df5cd8b129f4c0de07002dc68bab2bfb326e046463c925069074b",
-      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts"
+      "sha256": "19674aed3aef4f87bd200ca963a70a8c985dfe22476b6a7c341932fe94762540",
+      "keeps": "every tag check of durations.yml; the release lane's part count is main-tree's alone, and release.yml's test job deals its rest by the same release table (rust_lanes.py), running no test_parts lane of its own (the commits before 68f499ad4 under first-beta-release); from the switch (B) the only seconds a tests run keeps are the rest's, the release lane weighed at release.yml's count (2), standard and advanced at their last counts; and (commit C, 2026-12-07) durations.yml also wakes on the weekly python lanes run, takes a tests run's --python-share beside the rest's seconds and never a Rust folder, weighs the weekly run though dev moved or its head is a refresh, and writes it over a moved dev only where the table is unchanged"
     },
     "tests/test_plugin.py": {
       "class": "S",
@@ -701,19 +704,21 @@
       "decision": "tests-rust-centred",
       "commits": [
         "93a38d8d4",
-        "68f499ad4"
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "sha256": "b900e071c96b4e7b16659764d04f59084cd7c4ea280b1dc0082446d312ac17c4",
-      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build"
+      "sha256": "41de9c584f975a6ad9b2b5722ad69ca200e60410cea5bd1fade494f99b905278",
+      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone; from the switch (B): nothing tested is below the floor, check-latest wherever a line is named (the tooling job), 3.14.10 pinned in test.yml's rest and rust.yml's suites, release.yml and sync-ko.yml at the release build; and (commit C, 2026-12-07) python-lanes.yml pins the bundled patch and never asks for the newest"
     },
     "tests/test_build_tooling_audit.py": {
       "class": "S",
       "decision": "tests-rust-centred",
       "commits": [
-        "68f499ad4"
+        "68f499ad4",
+        "3deb42a69"
       ],
-      "keeps": "every tag check; from the switch (B) the time limits are test.yml's rest (150) and tooling (30) and sync-ko's fetch (15) where the Python test and main-tree jobs were, and the durations comment names the counts the refresh passes",
-      "sha256": "858f80f198e1c1bba221206c60da17b343ae82e43666081e15e38728d792d545"
+      "keeps": "every tag check; from the switch (B) the time limits are test.yml's rest (150) and tooling (30) and sync-ko's fetch (15) where the Python test and main-tree jobs were, and the durations comment names the counts the refresh passes; and (commit C, the owner's 2026-12-07 answer) python-lanes.yml's lanes 150 and start 5",
+      "sha256": "9ed8cc5731413ce6fe0b77030e8a714d8baec5ef3c389dc16115bd87db084052"
     }
   },
   "restored": {},
