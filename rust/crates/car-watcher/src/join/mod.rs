@@ -1,12 +1,14 @@
 //! The engine join (P6 step 2, seat S6.2b2): `App.backend()`, `App.engine()`, `engine_moved`, `_served_elsewhere`,
 //! `engine_state`, `_compatibility_tick`, `_layout_look`, `home_backend`, `home_engine` and `_recovery_facts` over
-//! car-engine, car-codex's discovery, transport, Compatibility Registry evaluator and layout watch.
+//! car-engine, car-codex's discovery, transport, Compatibility Registry evaluator and layout watch. [`codex`] holds the
+//! engine's adapters over car-codex (its `Source` and `Backend`), which car-engine itself does not name (B17).
 //!
 //! [`Joined`] is the product's [`crate::app::EngineMaker`]; App binds it once ([`Bound`]: the paths, the Codex home,
 //! the host, the one log, the home lock, the notifier) and asks it for each engine with the loop's own store
 //! ([`store::EngineStore`] over the same `Rc<Store>`, as the reference hands the engine the loop's `Store`) and the
 //! process's one plug (`Arc<Guarded>`, as the reference hands every part the same plug object).
 
+pub mod codex;
 pub mod engine;
 pub mod maker;
 pub mod store;

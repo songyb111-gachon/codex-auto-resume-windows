@@ -20,6 +20,7 @@ So there are two kinds of test here:
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -283,6 +284,21 @@ class CatalogTests(unittest.TestCase):
                          "in the middle of a Korean card")
 
 
+def served_by_the_core(language, catalog):
+    """What the product's core serves of the reference's `catalog` (amended for the Rust core: tests/tag_amendments.json,
+    class W-i, decision nopy). On the Python core it is the catalog as it is. On the Rust core (CODEX_AR_CORE=rust) the one
+    sentence the owner changed on 2026-12-06 - `msg.not_installed_hint` without its Python clause, tests/rustdiff/intended.json's
+    entry nopy-not-installed-hint - is the entry's, where the reference still holds the tag's; every other key stays the
+    reference's, so a catalog that differs in any other key still fails the comparison."""
+    if os.environ.get("CODEX_AR_CORE") != "rust":
+        return catalog
+    entries = json.loads((Path(__file__).resolve().parent / "rustdiff" / "intended.json").read_text(encoding="utf-8"))
+    sides = next(entry for entry in entries if entry["id"] == "nopy-not-installed-hint")["cases"][
+        "msg.not_installed_hint " + language]
+    key = "msg.not_installed_hint"
+    return dict(catalog, **{key: sides["rust"]}) if catalog.get(key) == sides["reference"] else catalog
+
+
 class ReachTests(unittest.TestCase):
     """The same decision, at every surface."""
 
@@ -315,7 +331,7 @@ class ReachTests(unittest.TestCase):
 
                 expected = interface.STRINGS[language]
                 self.assertEqual(surfaces["window_language"], language)
-                self.assertEqual(surfaces["window_strings"], expected,
+                self.assertEqual(surfaces["window_strings"], served_by_the_core(language, expected),
                                  "the standalone window is served a different catalog")
                 self.assertEqual(surfaces["catalog"], expected)
                 # The panel carries its strings in the page, so the page must contain a

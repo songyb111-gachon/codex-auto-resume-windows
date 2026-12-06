@@ -8,7 +8,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
-use car_engine::transport::Transport;
 use car_engine::{Engine, Given};
 use car_machine::json::{Map, Value};
 use car_policy::plug::Guarded;
@@ -16,6 +15,7 @@ use car_policy::settings::managed::Managed;
 use car_store::Store;
 
 use super::Bound;
+use super::codex::{CodexSource, Transport};
 use super::engine::{Driven, Words};
 use super::store::EngineStore;
 use crate::app::EngineMaker;
@@ -472,7 +472,7 @@ impl EngineMaker for Joined {
         )?;
         let mut engine = Engine::new(
             Box::new(EngineStore(Rc::clone(store), None)),
-            Box::new(car_engine::seam::Codex(source)),
+            Box::new(CodexSource(source)),
             Box::new(backend),
             given,
         );
@@ -623,7 +623,7 @@ impl EngineMaker for Joined {
         )?;
         let mut engine = Engine::new(
             Box::new(EngineStore(Rc::clone(store), None)),
-            Box::new(car_engine::seam::Codex(source)),
+            Box::new(CodexSource(source)),
             Box::new(backend),
             given,
         );

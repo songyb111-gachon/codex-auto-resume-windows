@@ -39,6 +39,7 @@ pub mod host;
 pub mod impossible;
 pub mod kinds;
 pub mod launches;
+pub mod measurement;
 pub mod notices;
 pub mod options;
 pub mod outcome;
@@ -51,7 +52,6 @@ pub mod routes;
 pub mod seam;
 pub mod storeview;
 pub mod tosession;
-pub mod transport;
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};

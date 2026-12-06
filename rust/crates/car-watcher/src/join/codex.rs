@@ -1,9 +1,13 @@
-//! The engine's [`Backend`] over S3.3's `codex/transport.py` `Backend` (car-codex `transport::Backend`), Integration 6.
+//! car-engine's adapters over car-codex (B17, seat a1b17): the engine reaches Codex only through the traits of its
+//! seam (`car_engine::seam`'s `Source` and `Backend`), and they are implemented here, where the watcher wires the engine,
+//! over car-codex's reader ([`CodexSource`] over `LocalSource`) and its `codex queue` backend ([`Transport`] over
+//! `transport::Backend`). They were car-engine's `seam::Codex` and `transport::Transport` until seat a1b17 moved them
+//! unchanged: car-engine depends on no crate that reads Codex.
 //!
-//! The engine reads its backend as the reference does: a method for each call, and `getattr(backend, name, default)`
-//! for the attributes a later version added. car-codex's `Backend` has every one, so each answer is its own: a value
-//! where Python reads a value, `None` where its attribute is still unset. Its calls take `&mut self` (they keep what
-//! they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
+//! The backend: the engine reads it as the reference does - a method for each call, and `getattr(backend, name,
+//! default)` for the attributes a later version added. car-codex's `Backend` has every one, so each answer is its own:
+//! a value where Python reads a value, `None` where its attribute is still unset. Its calls take `&mut self` (they keep
+//! what they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
 //! lock - held for one call, and for a send only while it is checked and started (car-codex `send_shared`): never while
 //! its receipt is waited for.
 //!
@@ -15,13 +19,164 @@
 //! one `Popen` (`with launch_guard as permitted:`). The engine's [`LaunchGuard`] runs a body inside the store's write
 //! lock, so the send is car-codex's `send_within`, whose scope is that guard: the process is started inside the body.
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use car_codex::source::LocalSource;
 use car_codex::transport::{Backend as Codex, Raised};
+use car_engine::seam::{Backend, LaunchGuard, Source, WorkerSend};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
 
-use crate::seam::{Backend, LaunchGuard, WorkerSend};
+fn codex<T>(found: car_codex::errors::Result<T>) -> Py<T> {
+    found.map_err(|error| error.class())
+}
+
+fn set(words: &[&str]) -> BTreeSet<String> {
+    words.iter().map(|word| (*word).to_owned()).collect()
+}
+
+/// car-codex's reader as the engine holds it (a type of this crate, so both traits may be implemented for it).
+pub struct CodexSource(pub LocalSource);
+
+impl car_scheduler::Source for CodexSource {
+    fn marker_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
+        codex(LocalSource::marker_rows(&self.0, thread_id, marker))
+    }
+    fn queued_rows(&self, thread_id: &str, marker: &str) -> Py<Vec<Map>> {
+        codex(LocalSource::queued_rows(&self.0, thread_id, marker))
+    }
+    fn queue_row(&self, thread_id: &str, queue_id: &str, marker: &str) -> Py<Map> {
+        codex(LocalSource::queue_row(&self.0, thread_id, queue_id, marker))
+    }
+    fn later_turns(&self, thread_id: &str, after_ordinal: &Value, marker: &str) -> Py<Vec<Map>> {
+        codex(LocalSource::later_turns(
+            &self.0,
+            thread_id,
+            after_ordinal,
+            marker,
+        ))
+    }
+    fn foreign_queued(&self, thread_id: &str, marker: &str) -> Py<i64> {
+        codex(LocalSource::foreign_queued(&self.0, thread_id, marker))
+    }
+}
+
+impl Source for CodexSource {
+    fn latest(&self, thread_id: &str) -> Py<Option<Map>> {
+        codex(LocalSource::latest(&self.0, thread_id))
+    }
+    fn progress(&self, thread_id: &str, after_ordinal: &Value) -> Py<Map> {
+        codex(LocalSource::progress(&self.0, thread_id, after_ordinal))
+    }
+    fn latest_failures(
+        &self,
+        since: f64,
+        needs_you: &[&str],
+        admissible: bool,
+        shapes: bool,
+    ) -> Py<Vec<Map>> {
+        codex(LocalSource::latest_failures(
+            &self.0,
+            &Value::Float(since),
+            &set(needs_you),
+            admissible,
+            shapes,
+        ))
+    }
+    fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        codex(LocalSource::passed_over(
+            &self.0,
+            &Value::Float(since),
+            &Value::Float(before),
+            false,
+            known,
+            None,
+            None,
+        ))
+    }
+    fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
+        codex(LocalSource::reset_hint(&self.0, thread_id, turn_id))
+    }
+    fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
+        codex(LocalSource::turn_markers(
+            &self.0, thread_id, turn_id, markers,
+        ))
+    }
+    fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>> {
+        codex(LocalSource::turn_progress(&self.0, thread_id, turn_id))
+    }
+    fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map> {
+        codex(LocalSource::turn_observation(
+            &self.0, thread_id, turn_id, marker,
+        ))
+    }
+    fn marker_presence(&self, thread_id: &str, marker: &str) -> Py<Map> {
+        codex(LocalSource::marker_presence(&self.0, thread_id, marker))
+    }
+    fn projection(&self, thread_id: &str) -> Py<Map> {
+        codex(LocalSource::projection(&self.0, thread_id))
+    }
+    fn project_key(&self, thread_id: &str) -> Py<Option<String>> {
+        codex(LocalSource::project_key(&self.0, thread_id))
+    }
+    fn task_facts(&self, thread_id: &str, fingerprint: bool, tokens: bool) -> Py<Map> {
+        codex(LocalSource::task_facts(
+            &self.0,
+            thread_id,
+            fingerprint,
+            tokens,
+        ))
+    }
+    fn stalled_turns(&self, since: f64, quiet_seconds: f64, now: f64) -> Py<Vec<Map>> {
+        codex(LocalSource::stalled_turns(
+            &self.0,
+            &Value::Float(since),
+            &Value::Float(quiet_seconds),
+            &Value::Float(now),
+        ))
+    }
+    fn activity(&self, threads: &[String], now: f64, booted: &Value) -> Py<Map> {
+        codex(LocalSource::activity(
+            &self.0,
+            threads,
+            &Value::Float(now),
+            &Value::Float(3600.0),
+            booted,
+        ))
+    }
+    fn newer_than_engine(
+        &self,
+        thread_id: &str,
+        kinds: &BTreeSet<String>,
+        engine_version: &Value,
+    ) -> Py<bool> {
+        codex(LocalSource::newer_than_engine(
+            &self.0,
+            thread_id,
+            kinds,
+            engine_version,
+        ))
+    }
+    fn taken(
+        &self,
+        thread_id: &str,
+        kinds: &BTreeSet<String>,
+        widened: &BTreeSet<String>,
+    ) -> Py<bool> {
+        codex(LocalSource::taken(&self.0, thread_id, kinds, Some(widened)))
+    }
+    fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
+        self.0.session_kinds = kinds.clone();
+        self.0.widened = widened.clone();
+    }
+    fn detect(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::detect(row)
+    }
+    fn admissible(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::admissible(row)
+    }
+}
 
 /// car-codex's backend as the engine holds it: shared with the sends its P12 workers make.
 pub struct Transport(pub Arc<Mutex<Codex>>);
