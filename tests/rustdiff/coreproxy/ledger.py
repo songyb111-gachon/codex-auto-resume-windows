@@ -91,6 +91,15 @@ DIFFERS: dict = {
         "limit", "patches the reference's `values.OWN_THREAD_SOURCES` to {'user'} (tests/test_checkup.py:82): car-codex's "
                  "eligibility reads its own `OWN_THREAD_SOURCES` (rust/crates/car-codex/src/values.rs:19), which the patch "
                  "does not reach, so the chatgpt_handoff conversation is still brought, not skipped as another kind"),
+    # seat coreproxy-platform (run 2026-12-06, standard edition, Python 3.13)
+    "test_power_action.DocumentTests.test_anything_else_is_refused": (
+        "limit", "hands read_document an arming whose `carried` is a tuple (tests/test_power_action.py:123): the "
+                 "reference refuses it (src/codex_auto_resume/poweraction.py:164, `isinstance(carried, list)`), but JSON "
+                 "has no tuple, so car-policy reads a list and accepts the document - a file the watcher reads is JSON "
+                 "and never holds a tuple"),
+    "test_tray_cards.AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast": (
+        "limit", "patches the reference's private `notify._local_time` (tests/test_tray_cards.py:100) to build its "
+                 "expected notice: the forwarded content's time is car-surface's own clock, which the patch cannot reach"),
 }
 
 
@@ -208,6 +217,50 @@ KILLS = {
     'codex.fn.failures.shape': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
     'codex.fn.failures.takes': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
     'codex.open': ['test_failures.IdentitySourceTests.test_a_multiline_name_is_dropped_rather_than_shown', 'test_failures.IdentitySourceTests.test_an_unknown_thread_yields_no_labels'],
+    # seat coreproxy-platform (2026-12-06, 19 of its ledger files): a module function's forward, named module.function.
+    # NOT KILLED (not counted held): poweraction.newest and notify.headline (called only inside car-policy's and
+    # car-surface's own answers, never from Python here), notify.objection_content and restart_gave_up_content (no
+    # ledger file calls them), objection_message, needs_you_label and needs_you_message (their files never look at
+    # the words). held_message: killed in test_ladder_and_guards alone (--faults ... --methods notify.held_message).
+    'notify.after_sleep_content': ['test_open_codex_click.ElseTests.test_a_notice_about_no_conversation_keeps_its_page'],
+    'notify.attempt_failed_content': ['test_open_codex_click.ElseTests.test_an_edition_that_does_not_ask_leaves_every_notice_as_it_was', 'test_open_codex_click.ElseTests.test_every_notice_about_a_conversation_goes_to_codex_and_none_gains_a_button'],
+    'notify.cancelled_content': ['test_notifier_show_lookup.ShowLookupTests.test_a_show_passed_in_is_still_the_one_used', 'test_notifier_show_lookup.ShowLookupTests.test_complete_raises_the_history_copy_and_the_toast_through_the_patched_show_content'],
+    'notify.memory_content': ['test_notice_click.AppTests.test_every_notice_is_built_with_the_destination_its_settings_give', 'test_notice_click.DestinationTests.test_a_notice_with_an_open_button_is_about_that_button_s_page'],
+    'notify.held_message': ['test_ladder_and_guards.NoticeTests.test_a_guards_hold_is_said_as_what_it_found'],
+    'notify.near_limit_content': ['test_rtl_values_kept.NoticeTests.test_times_and_a_version_are_kept_in_a_right_to_left_notice'],
+    'notify.needs_you_content': ['test_notice_click.DestinationTests.test_a_notice_with_an_open_button_is_about_that_button_s_page'],
+    'notify.not_resumed_content': ['test_not_resumed_notice.BornStoppedEndToEndTests.test_the_child_of_a_handed_over_turn_is_announced_with_the_hand_over_words', 'test_not_resumed_notice.NotResumedWordsTests.test_a_child_of_a_conversation_the_person_took_over_says_so'],
+    'notify.not_resumed_message': ['test_not_resumed_notice.NotResumedWordsTests.test_a_child_of_a_conversation_the_person_took_over_says_so'],
+    'notify.power_content': ['test_power_action_tasks.NoticeWordsTests.test_the_countdown_and_not_met_notices_say_they_are_for_the_tasks'],
+    'notify.power_grace_content': ['test_notify.PowerStopUriTests.test_the_countdowns_toast_carries_the_stop_and_the_dashboard'],
+    'notify.resumed_content': ['test_open_codex_click.CardTests.test_a_resumed_card_has_no_button_and_its_face_opens_codex', 'test_open_codex_click.CardTests.test_its_words_are_the_notice_s_own'],
+    'notify.scheduled_content': ['test_rtl_values_kept.NoticeTests.test_times_and_a_version_are_kept_in_a_right_to_left_notice'],
+    'notify.slept_for': ['test_power.NoticeTests.test_how_long_it_slept_is_said_in_hours_and_minutes'],
+    'notify.starting_content': ['test_open_codex_click.ElseTests.test_an_edition_that_does_not_ask_leaves_every_notice_as_it_was', 'test_open_codex_click.ElseTests.test_every_notice_about_a_conversation_goes_to_codex_and_none_gains_a_button'],
+    'notify.stopped_content': ['test_open_codex_click.ElseTests.test_an_edition_that_does_not_ask_leaves_every_notice_as_it_was', 'test_open_codex_click.ElseTests.test_every_notice_about_a_conversation_goes_to_codex_and_none_gains_a_button'],
+    'notify.update_offered_content': ['test_rtl_values_kept.NoticeTests.test_in_english_nothing_is_added', 'test_rtl_values_kept.NoticeTests.test_times_and_a_version_are_kept_in_a_right_to_left_notice'],
+    'power.asleep': ['test_power.PolicyTests.test_a_sleep_is_what_the_wall_clock_moved_beyond_the_time_awake', 'test_power.WakingTests.test_a_sleep_the_engine_could_not_be_told_of_is_seen_again'],
+    'power.awake_cap': ['test_own_values.ReaderTests.test_keeping_awake_for_a_time_of_its_own_or_without_a_limit'],
+    'power.fell_due': ['test_power.PolicyTests.test_only_what_fell_due_inside_the_gap_counts'],
+    'power.keep_awake': ['test_power.LoopTests.test_a_store_that_cannot_be_read_lets_go', 'test_power.LoopTests.test_at_the_defaults_the_store_is_not_read_again'],
+    'power.listens': ['test_power.PolicyTests.test_at_the_defaults_nothing_is_asked_of_windows', 'test_power.PolicyTests.test_thresholds_and_caps_are_the_times_they_name'],
+    'power.sleep_threshold': ['test_own_values.ReaderTests.test_a_ceiling_a_sleep_a_stall_memory_and_tokens_of_the_persons_own'],
+    'power.waiting': ['test_power.PolicyTests.test_what_waits_for_a_pc_kept_awake', 'test_power.WakingTests.test_kept_awake_only_while_a_task_waits_and_let_go_when_none_does'],
+    'power.waits_for_network': ['test_power.PolicyTests.test_at_the_defaults_nothing_is_asked_of_windows'],
+    'power.wants_awake': ['test_power.LoopTests.test_a_store_that_cannot_be_read_lets_go', 'test_power.PolicyTests.test_on_mains_only_is_honoured'],
+    'poweraction.blank': ['test_power_action_tasks.ArmTests.test_a_plug_that_answers_arms_a_once_carrying_nothing', 'test_power_action_tasks.ArmTests.test_a_standard_arming_is_written_as_before'],
+    'poweraction.choice_problem': ['test_power_action_tasks.ArmTests.test_a_plug_that_answers_arms_a_once_carrying_nothing', 'test_power_action_tasks.ArmTests.test_a_standard_arming_is_written_as_before'],
+    'poweraction.classify': ['test_power_action.ClassTests.test_a_child_born_stopped_is_classed_by_its_own_state_never_its_parent_s', 'test_power_action.ClassTests.test_every_stop_has_a_class_and_nothing_unfinished_has_one'],
+    'poweraction.countdown_holds': ['test_power_action_tasks.WatcherTests.test_condition_seven_the_countdown_runs_out_and_acts_once'],
+    'poweraction.decide': ['test_power_action_tasks.DecideTests.test_a_recovery_open_anywhere_waits_first', 'test_power_action_tasks.DecideTests.test_a_task_still_running_waits'],
+    'poweraction.for_tasks': ['test_power_action_tasks.WatcherTests.test_a_stop_during_the_countdown_ends_that_batch_skipped', 'test_power_action_tasks.WatcherTests.test_a_tasks_arming_asks_the_plug_with_its_nonce_and_times_only'],
+    'poweraction.is_member': ['test_power_action.BatchTests.test_members_are_the_carried_and_every_usage_limit_detected_since'],
+    'poweraction.is_open': ['test_power_action.BatchTests.test_open_is_every_state_that_is_not_a_stop_and_one_this_does_not_know'],
+    'poweraction.judge_activity': ['test_power_action_tasks.WatcherTests.test_a_stop_during_the_countdown_ends_that_batch_skipped', 'test_power_action_tasks.WatcherTests.test_a_tasks_arming_asks_the_plug_with_its_nonce_and_times_only'],
+    'poweraction.judge_presence': ['test_power_action_tasks.WatcherTests.test_a_stop_during_the_countdown_ends_that_batch_skipped', 'test_power_action_tasks.WatcherTests.test_a_tasks_arming_asks_the_plug_with_its_nonce_and_times_only'],
+    'poweraction.met': ['test_power_action.ClassTests.test_each_policy'],
+    'poweraction.read_document': ['test_tray.PowerMenuTests.test_choosing_it_turns_it_off_as_the_icon', 'test_tray.PowerMenuTests.test_the_item_is_there_only_while_armed'],
+    'poweraction.view': ['test_tray.PowerMenuTests.test_the_item_is_there_only_while_armed', 'test_tray.PowerMenuTests.test_the_item_speaks_the_language_stored'],
 }
 
 # Seat coreproxy-settings: its own DIFFERS and kills, in the file beside this one (merged here, so `--run` explains them).
@@ -314,7 +367,7 @@ FAULT_ALIASES = {"codex.elsewhere": "codex.open"}
 NO_FAULT = {"codex.chains_open", "codex.drop"}
 # The areas whose one op `call` carries the forwarded function's own name (`config.paths`, `poweraction.decide`): the switch
 # is that name alone (coreproxy_settings.rs and coreproxy_platform.rs `faulted`).
-NAMED_CALLS = {"coreproxy.settings.call"}
+NAMED_CALLS = {"coreproxy.settings.call", "coreproxy.platform.call"}
 
 
 def fault_name(call: str) -> str | None:

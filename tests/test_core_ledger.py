@@ -92,10 +92,14 @@ class LedgerRowTests(unittest.TestCase):
         _package()
         store = importlib.import_module("rustdiff_coreproxy.store")
         files = {row["file"][:-3] for row in self.rows}
-        # the store's switches (coreproxy_store.rs `faulted`: its methods, guards, LegacyStore's and the downgrade), and
-        # another area's, named by its own module (`FAULTS`: codex.py, classify.py)
+        # the store's switches (coreproxy_store.rs `faulted`: its methods, guards, LegacyStore's and the downgrade),
+        # another area's named by its own module (`FAULTS`: codex.py, classify.py, compat.py), and the platform's and the
+        # toasts' named module.function (platform.py, surface.py `FORWARDED`); the settings seat's are SETTINGS_KILLS
+        # (test_core_ledger_settings.py)
+        platform = importlib.import_module("rustdiff_coreproxy.platform")
+        surface = importlib.import_module("rustdiff_coreproxy.surface")
         switches = {*store.FORWARDED, *store.GUARDS, "open", "downgrade_state",
-                    *("LegacyStore." + name for name in store.LEGACY)}
+                    *("LegacyStore." + name for name in store.LEGACY), *platform.FORWARDED, *surface.FORWARDED}
         for row in self.table.MODULES.values():
             for target in row.forwards.values():
                 area = importlib.import_module("rustdiff_coreproxy." + target.rpartition(".")[0])
@@ -155,7 +159,7 @@ class TableTests(unittest.TestCase):
 
     def test_waits_name_only_what_the_reference_has(self):
         for module, row in self.table.MODULES.items():
-            reference = importlib.import_module(module)
+            reference = importlib.import_module(module)     # each row's own module (seat coreproxy-platform)
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):
