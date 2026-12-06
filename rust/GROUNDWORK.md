@@ -17025,3 +17025,15 @@ the product's Python runs hot, nothing where it does not (the Rust lanes' time i
   there. `rust_lanes.run_lane/run_files/run_proxy` take a last `reach` argument (default None).
 * Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
   reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
+
+### Follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
+
+`test_locale.ReachTests.test_one_language_reaches_all_four` compares the bridge's `strings` (served by the Rust core: car-words,
+the new hint) with `interface.STRINGS` (the reference's catalog, the tag's hint); the Python lanes were green. A shim overlay
+of the reference's `l10n._read` was tried and dropped: it turned test_l10n's file-vs-`_read` comparison and wire goldens'
+`bridge/strings.json` red on the Rust lane, because those read the same Python catalog. The mechanism is the one earlier text
+decisions use, a tag amendment (tests/tag_amendments.json, class W-i, decision `nopy`, commit 24b16e7a6): `test_locale.py` gains
+`served_by_the_core`, which on the Rust core (CODEX_AR_CORE=rust) puts the entry's sentence over `msg.not_installed_hint` where
+the reference still holds the tag's and leaves every other key as the reference has it; the Python core is unchanged. Proof:
+the Rust lane red without it, green with it; with one other key changed in src/'s en.json (a scratch edit, undone) it is red
+again, so the comparison still catches any other difference.
