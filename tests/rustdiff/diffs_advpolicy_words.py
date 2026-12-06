@@ -492,11 +492,20 @@ class RegistryDiff(AdvDiff):
                          len(done["cases"])))
 
 
+def _catalog_named(case):
+    """A statement case as the intended rails name it: each catalog folder by its own name (`locales`, `drop`,
+    `undecodable_layer`, ...), which the digest's `<path>` would otherwise make one name for all twelve copies, so an
+    equal case of the tag's catalogs and a damaged copy's differing one shared an entry's name (amerge, 2026-12-05)."""
+    return [("<catalogs>/" + Path(each).name) if isinstance(each, str) and len(each) > 2 and each[1:3] in (":\\", ":/")
+            else each for each in case]
+
+
 class StatementDiff(AdvDiff):
     def test_statement(self):
         scratch = Path(self.reference_scratch) / "catalogs"
         scratch.mkdir()
-        done = self.family(STATEMENT, str(advref.locales()), str(scratch), label="statement", expect_ops=1400)
+        done = self.family(STATEMENT, str(advref.locales()), str(scratch), label="statement", expect_ops=1400,
+                           name=_catalog_named)
         statements = sum(1 for case in done["cases"] if case[0] == "statement.statement")
         RECORD.append("advpolicy statement: %d cases equal over the tag's own catalogs (22 languages) and 12 damaged copies (3 of them not UTF-8); "
                       "%d statements, every definition in six languages" % (len(done["cases"]), statements))

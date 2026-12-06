@@ -42,6 +42,12 @@ pub fn wall_clock() -> f64 {
 pub trait Links: Send + Sync {
     /// `Path(path).is_symlink()`.
     fn is_symlink(&self, path: &Path) -> bool;
+    /// Whether `path` is a symbolic link or a junction (any name-surrogate reparse point), which the store refuses for
+    /// its state folder, F1 (AUDIT-v0628), where the reference asked `is_symlink()` alone. A probe that cannot tell a
+    /// junction from a folder answers as `is_symlink` does.
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        self.is_symlink(path)
+    }
     /// `(os.stat(path).st_dev, os.stat(path).st_ino)`, as `os.path.samefile` compares two files (P11's ATTACH,
     /// `store/ledger.py` `_same_file`): None where `stat` raises OSError, and so where nothing is wired in.
     fn file_identity(&self, _path: &Path) -> Option<(u32, u64)> {
@@ -125,7 +131,9 @@ impl Store {
     }
 
     fn opening(&mut self, migrate_allowed: bool, check: bool) -> Result<()> {
-        if self.links.is_symlink(&self.state_dir) || self.links.is_symlink(&self.path) {
+        // F1 (AUDIT-v0628): a junction is refused as a symbolic link is (the reference's `is_symlink()` let it pass).
+        if self.links.is_name_surrogate(&self.state_dir) || self.links.is_name_surrogate(&self.path)
+        {
             return Err(Error::store("State paths must not be symbolic links"));
         }
         if std::fs::create_dir_all(&self.state_dir).is_err() || !self.state_dir.is_dir() {

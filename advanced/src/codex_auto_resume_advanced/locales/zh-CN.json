@@ -1201,6 +1201,7 @@
   "warning.incompatible": "兼容性数据表明，它所依赖的部分在此版本的 Codex 上无法工作。",
   "warning.local_check_failed": "这台电脑上的检查发现，此版本的 Codex 缺少它所依赖的部分。",
   "warning.measurement_failed": "对它所依赖部分的测量失败了。它在你的 Codex 上可能无法工作。",
+  "warning.measurement_failed.expired": "在此版本的 Codex 上，对它所依赖部分的测量失败了。表明这一点的兼容性数据已过期，且尚未被更新的数据取代。它在你的 Codex 上可能无法工作。",
   "warning.note": "这些警告不会阻止你开启它。开启即表示你已读过这些警告；如果之后出现新问题，它会自动关闭。",
   "warning.title": "警告",
   "warning.unmeasured": "它所依赖的部分尚未在此版本的 Codex 上测量过。",

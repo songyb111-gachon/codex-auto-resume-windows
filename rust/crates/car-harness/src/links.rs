@@ -13,6 +13,9 @@ impl car_store::session::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
     }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
+    }
     fn file_identity(&self, path: &Path) -> Option<(u32, u64)> {
         car_platform::files::file_identity(path)
     }
@@ -21,6 +24,9 @@ impl car_store::session::Links for Probe {
 impl car_config::Links for Probe {
     fn is_symlink(&self, path: &Path) -> bool {
         car_platform::links::is_symlink(path)
+    }
+    fn is_name_surrogate(&self, path: &Path) -> bool {
+        car_platform::links::is_name_surrogate(path)
     }
     fn find_first_file(&self, path: &str) -> Result<String, i32> {
         car_platform::paths::find_first_file(path)

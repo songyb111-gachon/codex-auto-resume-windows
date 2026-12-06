@@ -30,6 +30,9 @@ pub const NOT_LOADED_KEY: &str = "edition.not_loaded";
 pub const SUMMARY_KEY: &str = "edition.summary";
 pub const WARNING_TITLE_KEY: &str = "warning.title";
 pub const WARNING_NOTE_KEY: &str = "warning.note";
+/// O1's words (v0.6.27 betas): the "measurement failed" warning's text where only expired compatibility data that no newer
+/// data has replaced says the measurement failed (`arming::say_expired_fails`).
+pub const EXPIRED_FAIL_KEY: &str = "warning.measurement_failed.expired";
 pub const PAGE_PREFIX: &str = "page.";
 pub const NAME_PREFIX: &str = "name.";
 pub const RESETS_PREFIX: &str = "page.resets.";
@@ -94,17 +97,19 @@ impl Catalogs {
         &self.directory
     }
 
-    /// `own(locale)`: one language's own entries, exactly as its file has them. The outer error is what the tag lets
-    /// through: a file that is not UTF-8 raises `UnicodeDecodeError` out of `Path.read_text`, which `read_catalog` does not
-    /// catch (it catches `OSError` only), and no caller in `statement.py` catches it either. The inner one is `CatalogError`.
+    /// `own(locale)`: one language's own entries, exactly as its file has them, or `CatalogError` - a file that is not
+    /// UTF-8 among them (the audit's F7; the tag let `UnicodeDecodeError` out). The outer error is no longer reached.
     pub fn own(&self, locale: &str) -> Result<Result<Catalog, CatalogError>, Undecodable> {
         let name = format!("{locale}.json");
         let raw = match std::fs::read(self.directory.join(&name)) {
             Ok(raw) => raw,
             Err(error) => return Ok(Err(CatalogError(format!("{name} is unreadable ({error})")))),
         };
+        // The audit's F7 (seat fixb): a file that is not UTF-8 is a catalog that cannot be read (CatalogError: English
+        // stands in), as an unreadable one is; the tag let UnicodeDecodeError out of every caller (arming, the statement,
+        // the wrap-up words, the courier's lines).
         if std::str::from_utf8(&raw).is_err() {
-            return Err(Undecodable);
+            return Ok(Err(CatalogError(format!("{name} is not UTF-8"))));
         }
         Ok(l10n::read_catalog(&name, &raw))
     }

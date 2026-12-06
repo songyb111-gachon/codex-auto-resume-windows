@@ -316,17 +316,17 @@ fn k_verified_outcomes_open_a_route_one_contradiction_or_unknown_closes_it_and_k
 #[test]
 fn the_file_round_trips_and_keeps_no_token() {
     let (file, proof) = shared();
-    let attempt = "019a-conversation-0001 continue with the plan";
-    assert!(proof.begin(attempt, Route::ResetCreditAutoSpend, ENGINE, T0));
+    let said = "019a-conversation-0001 continue with the plan";
+    assert!(proof.begin(said, Route::ResetCreditAutoSpend, ENGINE, T0));
     assert_eq!(proof.in_flight(T0), 1);
-    // The same token twice is refused (one attempt per token).
-    assert!(!proof.begin(attempt, Route::ResetCreditAutoSpend, ENGINE, T0));
+    // The same token twice is refused (one attempt per token): `said` is the token, a conversation and its words.
+    assert!(!proof.begin(said, Route::ResetCreditAutoSpend, ENGINE, T0));
     let text = text_of_file(&file);
     assert!(!text.contains("019a") && !text.contains("plan"), "{text}");
-    assert!(text.contains(&key_of(attempt)));
-    assert!(proof.settle(attempt, Outcome::Verified, T0 + 30.0));
+    assert!(text.contains(&key_of(said)));
+    assert!(proof.settle(said, Outcome::Verified, T0 + 30.0));
     assert!(
-        !proof.settle(attempt, Outcome::Verified, T0 + 31.0),
+        !proof.settle(said, Outcome::Verified, T0 + 31.0),
         "settled once"
     );
     assert_eq!(proof.in_flight(T0 + 31.0), 0);

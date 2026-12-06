@@ -34,7 +34,7 @@ import tempfile
 
 from rustdiff import actworld as aw
 from rustdiff import bridgeworld as bw
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import TEMPLATES, BridgeBase, lines, request
 
@@ -155,7 +155,7 @@ class ActingBase(BridgeBase):
         return super().template(kind)
 
     def run_both(self, kind, *, requests=None, world=None, tune=None, label="", mode="serve", argv=(),
-                 method=None, args=(), stdin=None):
+                 method=None, args=(), stdin=None, held=False):
         """Both sides on fresh copies at one path; everything compared. Returns the reference's output."""
         ran = []
         for side in ("reference", "rust"):
@@ -197,6 +197,10 @@ class ActingBase(BridgeBase):
         # Compared without unittest's difflib, which takes hours over a list of a thousand calls.
         for what, mine, theirs in (("the method's answer", result2, result), ("the files written", files2, files),
                                    ("the state written", state2, state), ("the Host calls", calls2, calls)):
+            if held and what == "the method's answer":
+                # A case an intended entry may name (intended.json, fixa F10): equal, or the entry's two answers.
+                intended.held(self, label, theirs, mine)
+                continue
             if mine != theirs:
                 self.fail("%s: %s differ at %s (reference stderr %r)" % (label, what, first_difference(theirs, mine),
                                                                        err[-600:]))
@@ -854,9 +858,18 @@ JOBS = [{"in_job": True, "kill_on_close": True, "breakaway_ok": False, "silent_b
 
 
 class ControlCallDiff(ActingBase):
-    def call(self, method, args=(), *, world=None, tune=None, label=""):
+    def call(self, method, args=(), *, world=None, tune=None, label="", held=False):
         return self.run_both("acts", method=method, args=args, world=world, tune=tune,
-                             label=label or "%s%r" % (method, tuple(args)))
+                             label=label or "%s%r" % (method, tuple(args)), held=held)
+
+    def test_a_cancel_whose_record_is_gone(self):
+        # F10 (AUDIT-v0628): the row the cancel cancelled is deleted before the read after it (the world's
+        # `gone_after_cancel`), so that read finds none: v0.6.26 raises a TypeError (the generic refusal), Rust answers
+        # that no such interruption exists.
+        self.call("cancel_interruption", [BACKOFF, "gui"], world={"gone_after_cancel": True}, held=True,
+                  label="cancel_interruption: the record is gone after the cancel")
+        self.call("cancel_interruption", [BACKOFF, "gui"], held=True,
+                  label="cancel_interruption: the record stays")
 
     def test_start_for_codex(self):
         launcher = write_file("home/watcher-launcher.py", "")

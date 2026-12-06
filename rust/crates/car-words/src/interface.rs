@@ -30,7 +30,11 @@ pub fn language(environ: Environ, windows: &dyn Fn() -> Vec<String>) -> &'static
     resolve(None, environ, windows)
 }
 
-/// `catalog(environ)`: the strings for the language this machine resolves to.
+/// `catalog(environ)`: the strings for the language this machine resolves to, with the beta's translated words laid in
+/// (`beta::lay_in`; from the v0.6.27 betas, an intended difference).
 pub fn catalog(environ: Environ, windows: &dyn Fn() -> Vec<String>) -> Catalog {
-    l10n::catalog(language(environ, windows))
+    let locale = language(environ, windows);
+    let mut found = l10n::catalog(locale);
+    crate::beta::lay_in(locale, &mut found);
+    found
 }

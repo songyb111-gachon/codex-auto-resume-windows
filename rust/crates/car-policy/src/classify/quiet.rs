@@ -125,7 +125,16 @@ pub fn postponement_problem(
     now: &Value,
     not_before: &Value,
 ) -> Py<Option<&'static str>> {
-    if !matches!(until, Value::Int(_) | Value::Float(_)) || !pyval::is_finite(until)? {
+    // F3 (AUDIT-v0628): an int a float cannot hold is no time either - `invalid_time`, where v0.6.26's `math.isfinite`
+    // raised OverflowError out of the call, so a postpone with such a time ended in an error and not a refusal.
+    if !matches!(until, Value::Int(_) | Value::Float(_)) {
+        return Ok(Some("invalid_time"));
+    }
+    let finite = match pyval::is_finite(until) {
+        Err("OverflowError") => false,
+        other => other?,
+    };
+    if !finite {
         return Ok(Some("invalid_time"));
     }
     if pyval::less_or_equal(until, now)?

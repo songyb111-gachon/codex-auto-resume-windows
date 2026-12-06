@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 
-from rustdiff import core, diffs, reference
+from rustdiff import core, diffs, intended, reference
 
 PRELUDE = r'''
 import json, os, random, sys, tempfile, shutil, stat, ctypes
@@ -143,7 +143,8 @@ class Family(diffs.Base):
             if judge is not None and judge(index, cases[index], want, got):
                 continue
             if not same(want, got):
-                self.fail("%s: case %d differs\n  case      %s\n  reference %s\n  rust      %s" % (
-                    label, index, json.dumps(cases[index], ensure_ascii=True)[:900],
-                    json.dumps(want, ensure_ascii=True)[:900], json.dumps(got, ensure_ascii=True)[:900]))
+                # A difference fails unless an entry of intended.json names this case (its name is "<label>: <the case
+                # as JSON>") and both answers (intended.held says both on a failure); other key order is a failure.
+                self.assertFalse(intended.reordered(want, got), "%s: case %d: the keys are in another order" % (label, index))
+                intended.held(self, intended.case_name(label, cases[index], True), want, got)
         return {"cases": cases, "results": expected}

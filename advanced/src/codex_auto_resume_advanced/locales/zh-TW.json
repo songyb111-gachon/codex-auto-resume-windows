@@ -1201,6 +1201,7 @@
   "warning.incompatible": "相容性資料顯示，它所依賴的部分在此版本的 Codex 上無法運作。",
   "warning.local_check_failed": "這台電腦上的檢查發現，此版本的 Codex 缺少它所依賴的部分。",
   "warning.measurement_failed": "對它所依賴部分的測量失敗了。它在您的 Codex 上可能無法運作。",
+  "warning.measurement_failed.expired": "在此版本的 Codex 上，對它所依賴部分的測量失敗了。顯示這一點的相容性資料已過期，且尚未被更新的資料取代。它在您的 Codex 上可能無法運作。",
   "warning.note": "這些警告不會阻止您開啟它。開啟即表示您已讀過這些警告；如果之後出現新問題，它會自動關閉。",
   "warning.title": "警告",
   "warning.unmeasured": "它所依賴的部分尚未在此版本的 Codex 上測量過。",

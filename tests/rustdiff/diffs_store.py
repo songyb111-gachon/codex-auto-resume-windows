@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -43,7 +44,7 @@ import unittest
 import urllib.parse
 
 import released
-from rustdiff import core, reference
+from rustdiff import core, intended, reference
 from rustdiff.diffs import RECORD, Base, encode, tagged
 
 ROOT = core.ROOT
@@ -305,6 +306,11 @@ class StoreBase(Base):
         return value, reply["reply"]["value"]
 
     def report_difference(self, label, theirs, mine):
+        # A case an entry of intended.json names is judged by it (fixa F1); any other difference is reported as ever.
+        family, name = intended.test_name(self)
+        if intended.entry_for(family, name, label) is not None or os.environ.get(intended.COLLECT):
+            intended.held(self, label, theirs, mine)
+            return
         if isinstance(theirs, dict) and isinstance(mine, dict) and "results" in theirs and "results" in mine:
             for name in ("open", "migrated_from"):
                 if theirs.get(name) != mine.get(name):
@@ -369,6 +375,7 @@ MACHINE_OWNED = {"STATES", "WAITING", "CLAIMED", "IN_FLIGHT", "OBSERVING", "OUTC
                  "WATCHER_ENDS"}
 VOCAB_SOURCES = r'''
 import json
+import os
 from codex_auto_resume import failures, ladder, machine, needsyou
 from codex_auto_resume.domain import usage
 from codex_auto_resume.domain.vocabulary import EngineState, WatcherEnd
@@ -999,13 +1006,22 @@ class JunctionDiff(StoreBase):
                op("ask_usage_check", key(0), N + 1), op("usage_checks_asked", N + 1), op("usage_check_taken", key(0)),
                op("ask_early_check", N + 2), op("early_check_asked", N + 3), op("all_records")]
         self.ops = ops
+        # The state is made in the target folders as plain folders (equal on both sides); the junctions to them are
+        # made after, and what is asked through a junction is the legacy and downgrade reads (is_symlink alone), then
+        # the one open that F1 (AUDIT-v0628, fixa) changes: a state folder that is a junction is refused as a link by
+        # Rust, where the reference's `Path.is_symlink()` let it open.
+        targets = {side: self.scratch / ("target-" + side) for side in ("ref", "rust")}
+        answer, _ = self.both("script", (targets["ref"], targets["rust"]), label="a plain home", open={"clock": CLOCK},
+                              ops=ops)
+        self.assertIsNone(answer["open"], answer["open"])
+        self.same_files(targets["ref"], targets["rust"], "a plain home")
         homes = {}
         for side in ("ref", "rust"):
-            target = self.scratch / ("target-" + side)
-            junction(self.scratch / ("home-" + side), target)
-            homes[side] = (self.scratch / ("home-" + side), target)
+            junction(self.scratch / ("home-" + side), targets[side])
+            homes[side] = (self.scratch / ("home-" + side), targets[side])
+        self.ops = [op("all_records")]
         answer, _ = self.both("script", (homes["ref"][0], homes["rust"][0]), label="a junction home",
-                              open={"clock": CLOCK}, ops=ops)
+                              open={"clock": CLOCK}, ops=self.ops)
         self.assertIsNone(answer["open"], answer["open"])
         self.same_files(homes["ref"][1], homes["rust"][1], "a junction home")
         self.both("legacy", (homes["ref"][0], homes["rust"][0]), label="a junction home, legacy", ops=[op("settings")])

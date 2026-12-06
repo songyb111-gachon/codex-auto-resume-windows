@@ -84,6 +84,7 @@ dependencies = [
  "car-config",
  "car-control",
  "car-engine",
+ "car-host",
  "car-machine",
  "car-platform",
  "car-policy",
@@ -120,6 +121,7 @@ name = "car-machine"
 version = "0.0.0"
 dependencies = [
  "indexmap",
+ "serde",
  "serde_json",
 ]
 

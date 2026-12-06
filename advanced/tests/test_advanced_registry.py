@@ -949,6 +949,11 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
                   "page.queue.local", "page.account.unmeasured", "page.account.restart.result.not_followed",
                   "page.timeline.channel_not_taken"}
 
+# The warning key an owner-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
+# only expired compatibility data keeps (the owner's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
+# set the first test below compares, not the page's words (a warning is not one of them).
+BETA_WARNING_KEYS = {"warning.measurement_failed.expired"}
+
 
 class ShippedCatalogTests(unittest.TestCase):
     """The words this edition ships now: held to core's catalog rules by core's reader."""
@@ -967,7 +972,7 @@ class ShippedCatalogTests(unittest.TestCase):
                          | set(statement.EDITION_KEYS)
                          | {statement.title_key(field) for field in statement.FIELDS}
                          | {"state.off", "state.shadow", "state.armed"}
-                         | set(statement.WARNING_KEYS)
+                         | set(statement.WARNING_KEYS) | BETA_WARNING_KEYS
                          | set(statement.PAGE_KEYS) | BETA_PAGE_KEYS
                          | set(statement.CONTINUATION_KEYS)
                          | {statement.name_key(definition.id) for definition in registry.DEFINITIONS + STATED_WAITING}

@@ -5,7 +5,6 @@
 //! The label is the caller's (the advanced edition's `ENTROPY`): this crate names nothing of that edition. No test reads
 //! a blob anyone else made: the one test seals random bytes it made itself, in memory, and opens them again.
 
-use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::Security::Cryptography::{
     CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
 };
@@ -38,13 +37,12 @@ fn taken(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
     if out.pbData.is_null() {
         return Vec::new();
     }
-    // SAFETY: Windows handed back `cbData` bytes at `pbData`, allocated with LocalAlloc; copied, then freed once.
-    let data = unsafe { std::slice::from_raw_parts(out.pbData, out.cbData as usize) }.to_vec();
-    // SAFETY: `pbData` is the LocalAlloc'd buffer of this call's answer, freed once here and never read again.
+    // SAFETY: Windows handed back `cbData` bytes at `pbData`, allocated with LocalAlloc: owned (freed once when the
+    // block ends) and copied before it goes.
     unsafe {
-        let _ = LocalFree(Some(HLOCAL(out.pbData.cast())));
+        let _answer = crate::win::Local::new(out.pbData.cast());
+        std::slice::from_raw_parts(out.pbData, out.cbData as usize).to_vec()
     }
-    data
 }
 
 fn refused(error: &windows::core::Error, name: &'static str) -> DpapiError {

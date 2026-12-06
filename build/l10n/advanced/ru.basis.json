@@ -1243,6 +1243,7 @@
   "warning.incompatible": "37d3da051fb82e26",
   "warning.local_check_failed": "9086d90de3cc8d69",
   "warning.measurement_failed": "59a56aaf3132246b",
+  "warning.measurement_failed.expired": "9f23532b9d8376e2",
   "warning.note": "a620a65e12b5d369",
   "warning.title": "0e04cd10f9afd7e5",
   "warning.unmeasured": "886a72f2b65271c3"

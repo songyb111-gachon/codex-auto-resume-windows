@@ -97,8 +97,6 @@ NOT_SCENARIOS = {
                                        "releases' stores and engines on it in processes of their own",
     "test_app_server_unmatched": "drives the engine through the real transport over a process list of its own, for #58's "
                                  "follow-up, the app open and no server matched: a reason v0.6.10 never wrote",
-    "test_chain_usage_progress": "drives the engine only to end a turn that made progress at a usage limit (#73, "
-                                 "v0.6.27-beta.2, STANDARDS A21 amended on 2026-12-05): a chain rule v0.6.10 never had",
     "test_retry_now_usage": "asks the engine for the usage reading a person's Retry now requests (v0.6.19-beta.2), "
                             "which no scenario requests - their engines read usage only when a recovery is due",
     "test_retry_now_usage_review": "test_retry_now_usage's review proofs (v0.6.19-beta.2), the same requests",

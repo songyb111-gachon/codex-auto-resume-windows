@@ -255,6 +255,13 @@ pub fn decision_tag(code: &Value) -> bool {
         .any(|fragment| text::contains(&lowered, fragment))
 }
 
+/// Whether `_tag_and_status` took the variant name from the KEY of a one-key object (serde's externally tagged form)
+/// and not from a tag word's text value.
+fn named_by_its_key(info: &Value) -> bool {
+    matches!(info, Value::Object(map) if map.len() == 1
+        && !TAG_KEYS.iter().any(|key| matches!(map.get(*key), Some(Value::Str(value)) if !value.is_empty())))
+}
+
 /// `shape(error_info, message)`: `{code, status, form, has_message}`.
 pub fn shape(info: &Value, message: &Value) -> Value {
     let has_message = matches!(message, Value::Str(text) if text::has_non_space(text));
@@ -263,6 +270,16 @@ pub fn shape(info: &Value, message: &Value) -> Value {
     if tag
         .as_ref()
         .is_some_and(|tag| tag.as_str().is_some_and(|tag| STATUS_KEYS.contains(&tag)))
+    {
+        tag = None;
+    }
+    // F2 (AUDIT-v0628): a one-key object whose key is a tag word ("type": 5) has no variant name - the tag word is its
+    // field, and the value is no text - so it names no code of Codex's. v0.6.26 read the key as the variant and
+    // `unknown_code` would have reported `type` as a code this version does not know (a false B9 report).
+    if named_by_its_key(info)
+        && tag
+            .as_ref()
+            .is_some_and(|tag| tag.as_str().is_some_and(|tag| TAG_KEYS.contains(&tag)))
     {
         tag = None;
     }

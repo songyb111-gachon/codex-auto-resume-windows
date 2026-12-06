@@ -504,7 +504,10 @@ impl LocalSource {
             // Transient (AV scanner, sharing violation) vs a genuinely ineligible thread.
             Err(Error::Os) if strict => Err(Error::unavailable()),
             Err(Error::Os) => Ok(not(skips_other_kind(), Some("file".to_owned()))),
-            Err(Error::Python("ValueError" | "UnicodeError")) => {
+            // F5 (AUDIT-v0628): a first line whose `originator` is a list or a dict (the `TypeError` of looking it up in a
+            // set) skips that one rollout as an unreadable file is skipped - v0.6.26 let it out of the call, so one
+            // damaged line stopped the read of every conversation in that tick.
+            Err(Error::Python("ValueError" | "UnicodeError" | "TypeError")) => {
                 Ok(not(skips_other_kind(), Some("file".to_owned())))
             }
             other => other,
@@ -1410,6 +1413,8 @@ impl LocalSource {
         let (Some(row), Some(held), true) = (&row, held, usage) else {
             return Ok(unknown_reset());
         };
+        // F5 (AUDIT-v0628): a rate-limit snapshot no reset time can be read from (a 400-digit `resets_at`) is no hint
+        // - v0.6.26 let its OverflowError out of the call, so the one conversation's hint ended the tick's read.
         let scan = if unknown_tag {
             rollout::failure_scan
         } else {
@@ -1420,7 +1425,8 @@ impl LocalSource {
             &row.value("rollout_end_byte_offset"),
             turn_id,
             &row.value("completed_at"),
-        )?)
+        )
+        .unwrap_or_else(|_| unknown_reset()))
     }
 
     // ------------------------------------------------------------------------------------------------------
@@ -1602,25 +1608,7 @@ impl LocalSource {
                 .ok_or(Error::Python("ValueError"))?;
             placed.push(rollout::placed(&row.dict(), &Value::from(thread_id), index));
         }
-        // `sorted(placed, key=rollout_ordinal)`: numbers sort, a list holding any other pair of values does not.
-        let mut failure: Option<&'static str> = None;
-        placed.sort_by(|a, b| {
-            let (x, y) = (
-                a.get("rollout_ordinal").unwrap_or(&Value::Null),
-                b.get("rollout_ordinal").unwrap_or(&Value::Null),
-            );
-            match pyval::order(x, y) {
-                Ok(Some(order)) => order,
-                Ok(None) => std::cmp::Ordering::Equal,
-                Err(class) => {
-                    failure = Some(class);
-                    std::cmp::Ordering::Equal
-                }
-            }
-        });
-        if let Some(class) = failure {
-            return Err(Error::Python(class));
-        }
+        sort_by_ordinal(&mut placed)?;
         placed.iter().map(|row| Ok(later_turn(row)?)).collect()
     }
 
@@ -2166,6 +2154,37 @@ impl LocalSource {
     }
 }
 
+/// `sorted(placed, key=lambda row: row["rollout_ordinal"])`: numbers sort, a list holding any other pair of values does
+/// not (the class Python raises). F5 (AUDIT-v0628): a turn with no ordinal (a NULL) comes last, in the order it was read -
+/// v0.6.26's `sorted` raised a TypeError over one among two or more, out of `later_turns`.
+fn sort_by_ordinal(placed: &mut [Map]) -> Result<()> {
+    let mut failure: Option<&'static str> = None;
+    placed.sort_by(|a, b| {
+        let (x, y) = (
+            a.get("rollout_ordinal").unwrap_or(&Value::Null),
+            b.get("rollout_ordinal").unwrap_or(&Value::Null),
+        );
+        match (x, y) {
+            (Value::Null, Value::Null) => return std::cmp::Ordering::Equal,
+            (Value::Null, _) => return std::cmp::Ordering::Greater,
+            (_, Value::Null) => return std::cmp::Ordering::Less,
+            _ => {}
+        }
+        match pyval::order(x, y) {
+            Ok(Some(order)) => order,
+            Ok(None) => std::cmp::Ordering::Equal,
+            Err(class) => {
+                failure = Some(class);
+                std::cmp::Ordering::Equal
+            }
+        }
+    });
+    match failure {
+        Some(class) => Err(Error::Python(class)),
+        None => Ok(()),
+    }
+}
+
 fn skips_unknown() -> &'static str {
     car_machine::vocab_gen::domain_skips::UNKNOWN_CONVERSATION
 }
@@ -2193,4 +2212,48 @@ fn skips_not_recovered() -> &'static str {
 /// Whether a kind of Codex's database exists in `DB_KINDS` (the three).
 pub fn kinds() -> impl Iterator<Item = &'static str> {
     DB_KINDS.iter().map(|each| each.name)
+}
+
+#[cfg(test)]
+mod fixa_tests {
+    use super::*;
+
+    fn turn(name: &str, ordinal: Value) -> Map {
+        let mut row = Map::new();
+        row.insert(Str::from("turn_id"), Value::from(name));
+        row.insert(Str::from("rollout_ordinal"), ordinal);
+        row
+    }
+
+    fn names(rows: &[Map]) -> Vec<String> {
+        rows.iter()
+            .map(|row| match row.get("turn_id") {
+                Some(Value::Str(text)) => text.as_str().unwrap_or_default().to_owned(),
+                other => panic!("no id: {other:?}"),
+            })
+            .collect()
+    }
+
+    /// F5 (AUDIT-v0628): a turn with no ordinal among two or more comes last, in the order read.
+    #[test]
+    fn a_turn_with_no_ordinal_comes_last() {
+        let mut rows = vec![
+            turn("none-1", Value::Null),
+            turn("nine", Value::from(9i64)),
+            turn("seven", Value::from(7i64)),
+            turn("none-2", Value::Null),
+        ];
+        sort_by_ordinal(&mut rows).expect("a sorted list, not an exception");
+        assert_eq!(names(&rows), ["seven", "nine", "none-1", "none-2"]);
+    }
+
+    /// A list holding any other pair that cannot be compared still raises the class Python raises.
+    #[test]
+    fn values_that_cannot_be_compared_still_raise() {
+        let mut rows = vec![
+            turn("text", Value::from("5")),
+            turn("number", Value::from(7i64)),
+        ];
+        assert_eq!(sort_by_ordinal(&mut rows), Err(Error::Python("TypeError")));
+    }
 }

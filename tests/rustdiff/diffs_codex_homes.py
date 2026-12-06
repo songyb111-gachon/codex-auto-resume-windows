@@ -32,14 +32,14 @@ def uid(number: int) -> str:
 
 
 class HomeDiff(CodexBase):
-    def run_homes(self, label: str, homes: list, **keywords):
+    def run_homes(self, label: str, homes: list, chunk: int = 40, **keywords):
         cases = []
         for entry in homes:
             home, extra = entry if isinstance(entry, tuple) else (entry, {})
             case = {"home": str(home.root), "ops": battery(home, **keywords)}
             case.update(extra)
             cases.append(case)
-        count, calls = self.script(cases, label)
+        count, calls = self.script(cases, label, chunk=chunk)
         TOTAL["homes"] += count
         TOTAL["calls"] += calls
         RECORD.append("homes %s: %d homes, %d calls equal" % (label, count, calls))
@@ -262,8 +262,6 @@ class HomeDiff(CodexBase):
             "ide-cli-source": ("vscode", "user", {"originator": "codex_vscode", "source": "cli"}),
             "unknown-originator": ("vscode", "user", {"originator": "Something Else", "source": "vscode"}),
             "long-originator": ("vscode", "user", {"originator": "o" * 65, "source": "vscode"}),
-            "originator-list": ("vscode", "user", {"originator": ["a"], "source": "vscode"}),
-            "originator-dict": ("vscode", "user", {"originator": {"a": 1}, "source": "vscode"}),
             "originator-number": ("vscode", "user", {"originator": 5, "source": "vscode"}),
             "source-list": ("vscode", "user", {"originator": "Codex Desktop", "source": ["vscode"]}),
             "thread-source-differs": ("vscode", "user", {"originator": "Codex Desktop", "source": "vscode", "thread_source": "other"}),
@@ -294,6 +292,25 @@ class HomeDiff(CodexBase):
         home.thread(uid(2602), first={"type": "session_meta", "payload": {"id": 5, "originator": "Codex Desktop",
                                                                          "source": "vscode", "thread_source": "user"}})
         self.run_homes("eligibility first lines", [home], light=True)
+
+    def test_eligibility_damaged_originators(self):
+        # F5 (AUDIT-v0628, fixa): a first line whose `originator` is a list or a dict. The reference's TypeError leaves
+        # every call that reads the conversation, and so every call that reads them all (`latest_failures`, `passed_over`,
+        # ...) - one damaged line stops the read of every conversation; Rust skips that one rollout and reads the rest.
+        home = self.home("damaged-originators")
+        variants = {
+            "good": {"originator": "Codex Desktop", "source": "vscode"},
+            "originator-list": {"originator": ["a"], "source": "vscode"},
+            "originator-dict": {"originator": {"a": 1}, "source": "vscode"},
+            "good again": {"originator": "Codex Desktop", "source": "vscode"},
+        }
+        for number, payload in enumerate(variants.values()):
+            thread_id = uid(2100 + number)
+            body = dict({"id": thread_id, "thread_source": "user"}, **payload)
+            home.thread(thread_id, source="vscode", thread_source="user", first={"type": "session_meta", "payload": body})
+            home.turn(thread_id, uid(3100 + number), status="failed", ordinal=5,
+                      error_json=json.dumps({"codexErrorInfo": "serverOverloaded"}))
+        self.run_homes("damaged originators", [home], light=True)
 
     # ------------------------------------------------------------------------------- rollout file variants
     def test_rollout_first_lines(self):
@@ -835,7 +852,8 @@ class HomeDiff(CodexBase):
                         home.item(thread_id, turn_id, "work-%d-%d-%d" % (number, index, turn_number), rng.choice(["agentMessage", "commandExecution", "reasoning", "contextCompaction", "fileChange", "weird", None, 5]),
                                   {"type": "x"}, created=rng.choice([None, 1788628000000, 5, "x", 1.5e12]))
             homes.append(home)
-        self.run_homes("odd rows", homes, light=True)
+        # One home to a reference process: the six together outlast the reference's 5 minutes on a loaded PC.
+        self.run_homes("odd rows", homes, chunk=1, light=True)
         # and the whole battery on the first few turns of one
         self.run_homes("odd rows (full)", homes[:1], markers=[uid(1), "cid"])
 

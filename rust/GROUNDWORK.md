@@ -2145,6 +2145,17 @@ Mutation checks (a rule broken in car-adv, the example rebuilt, the named diff r
 * The real home mutex, the job object around gh, `Hands.live`, the plug-side `StopHook`, and the hook launcher binary are seams (above), not diffed: each needs Windows state or the plug of S7.2a.
 * The tag's own default `find_gh` and `inuse.home` (the process's PATH and Codex home) are the cases' to name; the diffs name them.
 
+### Guards (the main session's safety message of 2026-12-01, after a stub core wrote the real protocol handler)
+
+Every program these tools start carries seat corefix's variables over the scratch tree: `CAR_NO_REAL_REGISTRY` (a private hive folder),
+`CAR_NO_REAL_TOAST`, `CAR_NO_REAL_IPC`, `CODEX_AUTO_RESUME_DESKTOP`, with `CAR_NO_REAL_ENGINE` and a scratch Codex home, profile and
+application data as before: `baseline_common.guards` (the CLI's Rust runs and the Python reference's `status`/MCP runs), `GuardedWorld`
+(soak's `World` for the host and memory tools), `bench_reference.environment` (the reference's ticks) and `bench/host.rs` `scratch()`
+(the `host-once` child). The variables are only effective where car-platform reads them - seat corefix's `car-v0627-corefix`, not merged
+into this branch (a product crate's `src/` is not this seat's); on this branch they do nothing and the tools rely on what they
+start: the `run` role, `bridge status` and `mcp` (reads only; no `setup`, `startup`, `activate` or link registration is ever started).
+Nothing real was changed by any smoke run; `test_no_program_of_ours_can_reach_this_pcs_registry_toast_or_desktop_pipe` holds each place.
+
 ### For later seats
 
 * S7.2a: implement `report::seam::Runtime` over the real `Arming` and `AdvancedState`; `Flow::new(paths, Config)` is `report.make(paths)`; `StopHook` calls `hookclaims::blocked_at` (P3) and `hookplugin::follow_real` (P8).
@@ -18828,3 +18839,799 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
   a test module. About 20 s of its own.
 * A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
   `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.
+
+## Seat fixa: stage 2 (the audit), the FIX groups of the standard crates (branch `car-v0627-fixa`, from audit0 `579c43e6a` with corefix `9baeaf413` merged in, 2026-12-01)
+
+A BETA seat (stages 2-4, merged only after the v0.6.27-alpha). One commit per group (`git log car-v0627-audit0..car-v0627-fixa`),
+after the merge of corefix and one commit for the rails. Corefix's guard (`CAR_NO_REAL_REGISTRY`, `CAR_NO_REAL_TOAST`,
+`CAR_NO_REAL_IPC`) is in the branch before any run; the merge needed `HKEY_CURRENT_USER` and `HKEY_LOCAL_MACHINE` named in
+car-platform's `private_for_this_process` (seat fixb repaired it the same way: one line each, git takes either).
+Each group below says what the reference does (read at `v0.6.26`), whether the defect stood on Rust, the fix, the Rust test that
+fails without it, the case that shows the reference's old answer and Rust's new one (an INTENDED entry of
+`tests/rustdiff/intended.json`, its source a line of AUDIT-v0628.md under "Intended differences the owner accepted") and the
+mutation that broke it. Re-diff: `python -X utf8 tests/rustdiff/rediff_fixa.py --reference v0.6.26` (`--no-build` on built binaries).
+
+### The rails (tests/rustdiff)
+`intended.py` gains `case_name(label, case)` (a long case is named by its first 200 characters and a digest), `reordered(a, b)`
+(the same values with their keys in another order: still a failure in the families that compare key order) and, for authoring only,
+`CAR_INTENDED_COLLECT=<file>`: a DIFFER case with no entry is written to the file as a JSON line (family, test, case, both answers)
+instead of failing, to be copied into an entry (README "Intended differences" says so). Routed through `held` now:
+`leaves.Leaves.family`, `settingsdiff.Family.family`, `codexdiff.CodexBase.report` (every call that differs),
+`appserverdiff.AppBase.script` (every operation that differs), `diffs_leaves_config.ConfigBase.pair`,
+`diffs_store.StoreBase.report_difference` (only where an entry names the case; else the old detailed report), and the cases named
+below of diffs_watcher_loop, diffs_watcher_launcher and diffs_bridge_acting. Every other comparison still asserts equality.
+
+### F1 (O) - a junction at `config/`, `logs/` or the state folder
+Reference `config.py` `Paths.ensure()` and `store/session.py` ask `is_symlink()` alone: a junction whose target is inside the home
+was created into, marked and used. Rust did the same (Integration 2). Fix: car-platform `links::is_name_surrogate` (the reparse
+tag's name-surrogate bit: symbolic links and junctions, not cloud placeholders); `car_config::Links::is_name_surrogate` and
+`car_store::session::Links::is_name_surrogate` (default `is_symlink`: a probe that cannot read a tag answers as before); `ensure()`
+and `Store::opening` ask it; the three product probes (car-control, car-watcher, the harness) answer with the real call. Left as
+the reference has them: the home itself, `owns()`, `claim_home()`, the legacy and downgrade reads, the usage-checks folder.
+Tests: car-config `ensure_refuses_a_junction_at_config_or_logs`, car-store `a_state_folder_that_is_a_junction_is_refused`,
+car-platform `a_junction_is_a_name_surrogate_and_a_plain_folder_is_not`, car-control (review_bridge)
+`a_junction_at_config_is_refused_by_ensure_and_by_the_store` (a real `mklink /J`). Entries: `F1-ensure-junction-at-config`
+(diffs_leaves_config OwnedDiff: the `junction in` home, the tag's ensure None, Rust a ConfigError) and
+`F1-store-junction-state-folder` (diffs_store JunctionDiff: the state is made in plain folders first; the junction open is the one
+case; the legacy and downgrade reads through the junction stay equal). Mutation: `ensure()` asks `is_symlink` again: the
+car-config test fails. car-adv's `PlatformLinks` (engine/supervise.rs, fleet and analytics reads) keeps the default: fixb's tree,
+and no `ensure()`.
+
+### F2 (O) - a one-key object whose key is a tag word and whose value is no text
+`failures._tag_and_status` takes serde's externally tagged form `{"type": 5}` as the variant `type` with status 5, so `shape` named
+`type` as a tagged code (`unknown_code` would report it; `admits` took it for a plain code). Rust did the same. Fix (car-policy
+`classify/failures.rs` `shape`): a tag that came from the KEY of a one-key object, and is itself a tag word, is no tag
+(`named_by_its_key`); `{"type": "type"}` (a tag word as the text) stays a code; `classify` is unchanged (the same category either
+way). Tests: car-policy `fixa_shape` (4 inputs not tagged and no `unknown_code`; 4 tagged forms unchanged). Entry
+`F2-tag-word-with-no-text` (diffs_classify_failures GeneratedDiff: 74 `failures.shape` cases, `{"type": N}`, `{"type": ""}`,
+`{"type": {"httpStatusCode": N}}`...: the reference tagged `type`, Rust says unrecognised or status only). Mutation: the new check
+disabled by `if false &&`: `fixa_shape` fails.
+
+### F3 (O) - a postponement time no float can hold
+`quiet.postponement_problem` raised OverflowError (from `math.isfinite`) for an int past a float, so a postpone with such a time
+ended in an error. Rust did too. Fix (car-policy `classify/quiet.rs`): the OverflowError of `is_finite` on an int `until` is
+`invalid_time`; a text or a NaN is refused as before; `now` and `not_before` raise as before. Test: car-policy `fixa_postpone`.
+Entry `F3-postpone-huge-time` (diffs_classify_policy QuietDiff: `10**400` and `-10**400` against every `now` and `not_before`: 30
+cases, reference OverflowError, Rust `invalid_time`). Mutation: the OverflowError arm removed: `fixa_postpone` fails.
+
+### F4 (O) - JSON nested past the depth in settings.json, status.json, failure-seen.json
+Reference: a RecursionError out of `settings.read` (so `load` raises and the watcher cannot start), out of `statusfile._ours`
+(`write`, `remove`) and out of `_seen_file` (`status` answers the generic refusal every second). Rust did the same
+(`Raised("RecursionError")`). Fix: `settings::read` answers `Unreadable{RecursionError, not transient}` (so `load` gives the
+defaults, and `kept` refuses a save over it as for any unreadable file); `statusfile::ours` is false; `_seen_file` reads it as
+invalid. Only the settings file is reachable: status.json is read up to 16 KiB and failure-seen.json up to 4 KiB, below 3.14.10's
+list depth of 16,917, so those two arms have neither a case nor a test (the change only removes an arm that cannot run: stated, not
+hidden). Test: car-policy `fixa_settings` (20,000 nested lists: `read` Unreadable, `load` the defaults). Entry
+`F4-settings-nested-too-deep` (diffs_settings_files: the 20,000-deep file, 2 cases, `read` and `load`; `update` and `save` already
+answer alike). Mutation: the arm restored to `Raised`: `fixa_settings` fails.
+
+### F5 (O) - one damaged line stops the read of every conversation
+Reference: `_eligibility` raises TypeError for an `originator` that is a list or a dict, `reset_hint` raises OverflowError for a
+400-digit `used_percent` (`reset_scan` calls `_choose_reset` outside its `try`), `later_turns` raises TypeError sorting a NULL
+ordinal among two or more; each leaves the tick. Rust did the same. Fix (car-codex `source.rs`): the TypeError of the first line is
+the file skip (`other_kind`, `file`) as a ValueError is, strict or not; `reset_hint` answers the unknown hint; `sort_by_ordinal`
+puts a NULL ordinal last in the order read (other uncomparable pairs still raise their class). Tests: car-codex `readers`
+`a_rollout_whose_originator_is_a_list_is_skipped_not_raised` and `a_reset_scan_over_a_huge_number_answers_the_unknown_hint`, and
+`source::fixa_tests` (the sort). Entries: `F5-damaged-originator-skipped` (diffs_codex_homes `test_eligibility_damaged_originators`,
+a home of two good conversations and two damaged: 121 calls where the reference raises and Rust answers, the good ones read) and
+`F5-reset-hint-huge-number` (`test_reset_hints_and_rescan`, 2 cases). The NULL ordinal has no case in a diff: `later_turns` sorts
+only turns of a split chain (the SQL `rollout_ordinal > ?` leaves a NULL out of the own id) and no existing fixture of a chain has
+one: Rust test only (stated, not hidden). The old `originator-list` and `originator-dict` variants moved from
+`test_eligibility_first_lines` to the new test: in one home they made every whole-home call differ. `test_odd_rows` runs one home
+to a reference process now (six together outlast the reference's 300 s on a loaded PC). Mutations (each alone): the `TypeError` arm
+removed, the `unwrap_or_else` made `?`, the Null-last arm removed: each fails its test.
+
+### F6 (U) - a helper that exited or sent a line nested too deep
+`Protocol._call` waited `responses.get(timeout)` its whole 25 s although the reader had ended, for every later call too. Rust
+slept the rest on purpose. Fix (car-codex `appserver.rs`): a disconnected reader answers `protocol_unavailable` at once (a real
+timeout stays 25 s). Test: `appserver::tests::a_call_after_the_reader_ended_answers_at_once` (two calls on a reader that has ended,
+under 5 s; before, 50 s). Entry `F6-protocol-reader-ended` (diffs_codex_appserver_transport `test_usage_and_delete`: the helper
+that exits at once, the wait bucket "call wait" against "none", the same usage answer). Mutation: the 25 s sleep put back: the test
+fails. The advanced half (AUDIT :175, `Session.receive`) is car-adv's: not touched.
+
+### F9 (U) - a BEL byte in the installer script
+`build/install/install.ps1` carries 0x07 where a comment was meant to say `app` backslash `app.old-<stamp>`; the Rust installer
+(build/rust_install/install.ps1) now says it. Tests: `tests/test_rust_install_bytes.py` (no control byte but TAB, CR, LF in any
+script of the Rust payload; the comment as meant). Entry `F9-installer-script-no-bel` (diffs_fixa: the tag's control bytes `[7]`,
+Rust's `[]`). The functions test of test_rust_install compares functions only (the byte is outside every function); rediff_package's
+DERIVED_FROM is the reference's hash: both unaffected. Mutation: the BEL put back: the Python test fails.
+
+### F10 (U) - a cancel whose record is gone before the read after it
+`control.cancel_interruption` reads the record back after the cancel; gone, `record["thread_id"]` raised TypeError: the generic
+refusal for a cancel that had worked. Fix (car-control `actions.rs`): the refusal for an interruption that does not exist
+(`no_such_interruption`). Seam: `Host::after_cancel(state_dir, key)` (default: nothing), called between the cancel and the read,
+so a test host can make the race (the harness world flag `gone_after_cancel`; the Python reference world is patched the same way
+in `actworld.py`). Test: review_bridge `a_record_gone_after_the_cancel_is_answered_as_no_such_interruption`. Entry
+`F10-cancel-record-gone` (diffs_bridge_acting ControlCallDiff: reference `raised TypeError`, Rust the refusal). Mutation: the
+TypeError restored: the test fails. (A trigger in the state file cannot make the race: the store refuses a state with objects it
+does not know.)
+
+### F13 (O) - `config` is a file
+Reference: `Paths.ensure()`'s `mkdir` raises FileExistsError, which no CLI `except` catches: a traceback, exit 1. Rust's CLI
+already catches the OS error (`App::new`'s `ensure().map_err(CliError)`): `error: <the OS's words>`, exit 1. The draft's "exit
+code 2" is what neither does. So no code change; the difference is now an entry: `F13-config-is-a-file-error-line` (diffs_fixa_cli:
+stderr "traceback" against "error line", exit 1 both), and the diff asserts Rust's answer. Not changed on purpose: car-config's
+`EnsureError::Os` (car-adv's creating open reads it as `StateError`, as the tag does).
+
+### F14 (U) - launcher.log names a pythonw.exe
+`NO_HOST_SUPERVISED` and `NO_HOST_NEWER` (car-watcher `launcher.rs`) say "no CodexAutoResume.exe to run a supervised watcher
+under; running it here" and "the state is newer than this engine, and there is no CodexAutoResume.exe to start the installed copy
+with; not starting again" (the draft named `codex-auto-resume.exe`; the program the launcher starts is the host,
+CodexAutoResume.exe, `child_program`). Test: `launcher::tests::the_launcher_log_names_no_python_where_the_host_has_no_program`.
+Entry `F14-launcher-log-words` (diffs_watcher_launcher: "supervised, no program" and "newer state, no program"). Mutation: the
+first constant back to pythonw: the test fails. The Python test_launcher_log_lines reads scripts/watcher_launcher.py, frozen:
+unchanged.
+
+### F15 (U) - a memory warning silenced by one failed notice
+`Health.over` set `warned` before the notice. Fix (car-watcher `health.rs`): after it. Test:
+`health::tests::a_warning_whose_notice_failed_is_said_again_until_it_went_out`. Entry `F15-memory-warning-said-again`
+(diffs_watcher_loop: scenario "memory guard warns, its notice fails once"; the harness world gets a `notices` script key whose
+raise makes the world's notice fail). Mutation: `warned = true` before the notice: the test fails.
+
+### F19 (O) - one refused named home ends the whole check-up
+`checkup.sources_for` built every named home's `LocalSource` outside a `try`; Rescan skips that entry. Fix (car-watcher
+`checkup.rs`): the same skip, its number left unused. Test: `tests/fixa_checkup.rs` (a host whose OS refuses a path: the check-up
+still reads the default home and the good named one). No rustdiff entry: no input makes the reference's `LocalSource.__init__`
+raise (`Path.resolve()` does not on 3.14.10), so no case reaches it on either side; the AUDIT line stands for the owner.
+Mutation: the `?` put back: the test fails.
+
+### Left in car-adv (fixb owns it)
+- **F7** (a catalog or config that is not UTF-8): all three places are car-adv's: `statement::Undecodable` (arming, the statement),
+  the wrap-up words' catalog read, `codex::authfile::usable`. The defect stands on Rust. Not edited.
+- **F11** (`waketimer.allowed` leaks the scheme): car-adv `win/waketimer.rs` `read_allowed` (`scheme.filter(|_| code == 0) else {
+  return Ok(false) }`: a non-zero code with a scheme pointer is never freed). car-platform holds only the traits. Not edited.
+- F6's advanced half (AUDIT :175).
+
+### Seams and what later seats need
+- `Links::is_name_surrogate` (car-config, car-store): a probe that does not override it answers as `is_symlink` does.
+- `Host::after_cancel` (car-control): the product does nothing; only a test host acts.
+- Gate check 1: the INTENDED entries of this seat are F1 (2), F2, F3, F4, F5 (2), F6, F9, F10, F13, F14, F15.
+- fixb's car-platform registry one-liner equals this branch's (take either).
+
+### For the beta changelog
+- F1: A state or log folder that is a junction is refused, as a symbolic link is.
+- F2: A Codex error whose tag has no text is no longer reported as an unknown code called `type`.
+- F3: A postpone with an absurdly large time is refused with its own code instead of failing.
+- F4: A settings file nested absurdly deep is treated as unreadable (the defaults stand) and no longer stops the watcher from starting.
+- F5: One damaged conversation file no longer stops every other conversation from being read in that tick.
+- F6: A Codex helper that exits at once no longer makes every usage read wait 25 seconds.
+- F14: launcher.log says CodexAutoResume.exe, no longer pythonw.exe, where the host has no program to start.
+- F15: The memory warning is not lost to one failed notification.
+- F19: One refused Codex home no longer ends the whole check-up.
+- F9, F10, F13: none a person notices (an installer comment, a vanished record during a cancel, a home whose config is a file).
+
+### Mutations and gates (2026-12-01)
+- One mutation per group, each alone and restored, all caught by the test or diff named above: F1 (`ensure()` asks `is_symlink`),
+  F2 (the new check off), F3 (the OverflowError arm removed), F4 (`Raised` again), F5 (three: the TypeError arm, the
+  `unwrap_or_else`, the Null-last arm), F6 (the 25 s sleep back), F9 (the BEL back), F10 (the TypeError back), F13 (the CLI's
+  `ensure()` made to panic: F13Diff fails against its entry), F14 (the first constant back to pythonw), F15 (`warned` before the
+  notice), F19 (the `?` back). A restored file is touched afterwards: cargo compares mtimes and a file moved back from its
+  backup keeps the older one, so the mutated binary would stay in place.
+- run.py (bundled 3.14.10, tag v0.6.26) over the families a fix touched: 23 tests, `10 EQUAL, 13 INTENDED, 0 DIFFER`; cases
+  `60 EQUAL, 261 INTENDED, 0 DIFFER, 0 STALE`; each of this seat's 13 entries INTENDED; `-k Intended` (the 19 entries' shape): OK.
+  `test_odd_rows`, `test_rollout_first_lines`, `test_splits` and `JunctionDiff` were run on their own (0 DIFFER). Not rerun whole,
+  for the load of the PC: the rest of diffs_bridge_acting, diffs_store, diffs_codex_homes and diffs_codex_appserver_transport
+  (the first full pass over them was stopped at 54 of 88 tests, 0 unexplained DIFFER among those; their only change is the
+  held route).
+- Gates, both workspaces: `cargo fmt --check`, `cargo clippy --locked --all-targets -D warnings`, `cargo test --locked
+  --no-fail-fast`, `cargo deny --locked check` all rc=0 (rust and advanced/rust); `check_groundwork.py` OK (17 standard crates,
+  3 advanced); `check_rebuild.sh` rc=0 (advanced built twice, every program the same; no profile path in any binary).
+
+## Seat auditleft: what audit0 left of the owner's answers O4, O1 and O2 (branch `car-v0627-auditleft`, from GF1 `c1344341e` + audit0 `579c43e6a` merged as `d6711d1ca`, 2026-12-01)
+
+A BETA seat (merged only after the v0.6.27-alpha). The base did not hold audit0's fixes (only its rails, 9a7c0a6ea):
+`d6711d1ca` merges `car-v0627-audit0` first (intended.json: GF1's entry kept beside audit0's).
+
+1. **O4, the C# part** (`33434e951`). Before: gui/SettingsPower.cs `ShowPower` sent `no_power_action` to
+   `PowerUnavailableLine`, which said the sleep or hibernate sentence (or the privilege one). After: it is said once for all
+   three, as `no_privilege` is (nothing offered, rows and switch greyed, the card itself not), with the key
+   `power.unavailable.no_power_action`. The key is in all 22 Python catalogs (right after `power.unavailable.privilege`;
+   21 bases in build/l10n) and in car-words `beta::TRANSLATED` (22 languages, each its own words), which
+   `interface::catalog` - the bridge's `strings`, the Dashboard's words - lays in after the same key (`beta::lay_in`);
+   `l10n::catalog` stays the tag's copy (panel, watcher surfaces, popup unchanged). tests/golden/bridge/strings.json
+   regenerated for the key (deliberate). Test: tests/test_gui_power_turned_off.py (source, words - Rust's sentences equal the
+   Python catalogs' - and the built window in en and ko, never shown): 6 FAIL with the C# reverse-applied, 6 OK after.
+   Built: make_gui.ps1 standard and `-Edition advanced` rc=0. GUI modules, one at a time through gui_lock.sh:
+   test_gui_power_action 47 OK, test_gui_v0614_hang 8 OK, test_gui_v0624_question_words 2 OK, test_gui_power_turned_off
+   6 OK. Standard: test_l10n test_korean test_unread_keys_removed test_vocabulary test_consumer_fields test_guiscan
+   test_rtl_values_kept test_wire_goldens 136 OK (1 skip). Not done: WindowAudit's power states stay the tag's 10
+   (test_gui_power_action pins `2 * (3 * 3 + 1)`), so the layout audit does not lay this line out.
+2. **O1, the words** (`265750217`). Before: an expired document's kept FAIL (audit0) showed the plain
+   `warning.measurement_failed`. After: `compatdata::table_and_lapsed` (table_for's table and the measurements whose FAIL
+   only the expired document keeps), `Edges::lapsed_fails` (default none; SystemEdges asks it), and `Arming::statement` ->
+   `say_expired_fails`: where every FAIL behind the warning is such a one, its text is
+   `warning.measurement_failed.expired` (all 22 advanced catalogs + bases); the id stays `measurement_failed` (confirmed
+   warnings and trips unchanged). Rust tests: compatdata o1_tests `the_fails_only_an_expired_document_keeps_are_named`,
+   arming `o1_words_tests`. test_advanced_compat_data through the proxy: GREEN (18 tests) - no amendment needed.
+   Seam for GF3: AdvancedPage.cs needs nothing (it shows the statement's text).
+3. **O2, the case** (`287d6894c`): diffs_cli SetupDiff `failed_pick` lifts v0.6.26's Test-CurrentWatcherStopped and
+   Start-CurrentWatcher from the tag's scripts/bootstrap.ps1 and feeds each side's own `watcher-running` code, then runs
+   each side's setup with the words chosen. Installed: v0.6.26 `setup --keep-state`, a watcher started; Rust
+   `--watcher-was-stopped`, none. Not installed: words differ, neither starts. Both cases joined audit0's O2 entry.
+4. **Rails** (`3f118164a`): intended.py `added_words`/`without_added_words` (case `word <locale> <key>`, reference null);
+   diffs_auditleft `O4WordsDiff` judges the word in all 22 languages and holds every other key, the order and the bytes;
+   `BridgeBase.same` takes out only the entry's exact bytes. Entry `O4-power-action-line-words` (22 cases). README says how.
+   Results: `run.py -k O4WordsDiff -k SetupDiff -k Intended -k diffs_audit0 -k diffs_bridge.`: 14 tests OK, cases 65 EQUAL
+   40 INTENDED 0 DIFFER 0 STALE; `-k diffs_bridge_commands -k Intended -k diffs_leaves_words`: 34 OK.
+5. **Mutations** (each alone, restored): C# reverse-applied (test_gui_power_turned_off 6 FAIL); O1 `all` -> `any` in
+   say_expired_fails (o1_words_tests FAIL); intended.json ko sentence changed (O4WordsDiff DIFFER: drift); O2 installed
+   `watcher_started` true (SetupDiff DIFFER: drift).
+6. Re-diff: `python -X utf8 tests/rustdiff/rediff_auditleft.py --reference v0.6.26`.
+
+### For the beta changelog
+- O4: While CAR_NO_POWER_ACTION is set, the Dashboard's power card says in one line, in your language, that nothing is
+  offered because the variable is set for this program.
+- O1: An advanced capability's "a measurement failed" warning now says when that verdict comes only from compatibility
+  data that has expired and that no newer data has replaced yet.
+
+## Seat R0: the restructure's baseline tools and rails (branch `car-v0627-r0`, from Integration 15 part 1 `710599294`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 3.3 "Baseline (R0)", 4 "R0", 5): merged only after the v0.6.27-alpha, touching no product crate's
+`src/`. What it adds is new files, plus the wiring of car-harness (one dependency edge, two subcommands, a counting allocator) and
+the one line of `rust/tools/check_groundwork.py` that lets the harness name car-host. **Nothing here is a baseline**: the PC was
+loaded (the parity integration's long checks), every tool ran once in a short smoke mode against dev builds to prove it works, and
+those numbers are not recorded as results. Section "To take the baselines" is the exact list the main session runs on a quiet PC.
+
+### What is built
+
+| Piece | Where | What it does |
+|---|---|---|
+| `car-harness bench tick` | `rust/crates/car-harness/src/bench/{mod,tick,alloc}.rs` | `Engine::tick` of car-engine over a COPY of each fixture (10/100/1,000 waiting records), at the fixture's clock; `--samples` (200), `--warmup` (20), `--budget` seconds per size (60: after three samples a slow size stops); p50/p90/p99/min/max/mean in ms, nearest-rank (`ceil(p/100*n)`); then 5 ticks with the counting allocator on: allocations and bytes per tick; the stand-in backend's questions per tick; the waiting records after. A send fails the run (the records wait for a reset an hour away). `--json FILE` writes `car-bench/1` |
+| `car-harness bench host` | `src/bench/host.rs` | R children of `bench host-once`, each a process that hosts one watcher as the C# host does: a scratch installation (every home variable inside it, a Codex home of its own, no codex.exe where the engine looks, `CAR_NO_REAL_ENGINE=1` and the power-action guard), `car_core`'s six exports in-process (car-host is a dependency of the harness now), `tray_started` and `closed` answered as the surfaces would. Rows: `surfaces` (car_start to the `surfaces` event), `start` (car_start to the first `snapshot`: the core's share of a host start), `bridge` (`get_status` through `car_bridge`, 200 calls after 20 warm-up, pooled over the runs). The parent removes each child's scratch folder after the child ends (its watcher held files until then) |
+| counting allocator | `src/bench/alloc.rs`, registered in `src/main.rs` only | `GlobalAlloc` over `System`: counts allocations (a `realloc` is one, of its new size) and bytes while `start()`..`stop()`; one relaxed load per allocation otherwise. In no shipped crate; car-harness is not in any archive and `check_rebuild` builds it like the rest |
+| `bench stats` | `src/bench/mod.rs` | the row of a list of nanoseconds, so the tests can hold the Rust and the Python percentile rules to each other |
+| the reference's side | `tests/rustdiff/bench_reference.py` | `fixtures` (the reference makes `records-N/`: the tag's own `tests/codexsim.py` Codex home with N conversations each failed on a usage limit whose reset is an hour away, and one tick that records them WAITING), `tick` (v0.6.26's `Engine.tick` on a copy of each, on the bundled 3.14.10 behind refguard, TZ=UTC0, the same stand-in answers, the same warm-up, budget and row), `compare REF.json RUST.json` (row by row, with the ratio), `smoke`. Reference default `v0.6.26` (not `reference.TAG`, still `v0.6.26-beta.2`) |
+| the ratchet | `src/ratchet.rs`, `tests/ratchet.rs`, `tests/data/emulation_baseline.json` | see below |
+| host start | `tests/rustdiff/baseline_host.py` | soak.py's scratch `World` (stand-in app and engine, every surface off); N cold starts after a warm-up; from just before the process is created to the log's NEW "watcher started" line (polled every 5 ms from the size the log had) and to the first heartbeat (`watcher_status`, polled every 20 ms; the host emits the first `snapshot` at that tick, which nothing outside shows). Rust: the C# host + `car_core.dll`; Python: v0.6.26's watcher on the bundled runtime |
+| command line | `tests/rustdiff/baseline_cli.py` | `bridge --home H status` round trip (checks `"ok": true`) and the MCP server's first reply to one `initialize` line, N runs, median and p90. Python: `controlcli.main` / `mcpserver.main` through `reference.command` (refguard's boot is in every Python number; the `boot` row is that floor) |
+| memory | `tests/rustdiff/baseline_memory.py` | the watcher's PrivateUsage, working set, handles, threads and CPU seconds from `soak.sample_process` (ctypes on the one pid the script started), `--first` (10 s) after "watcher started" and every `--sample-seconds` until `--after` (default 3,600); the table prints the first, the last and one in ten, the JSON all |
+| sizes | `tests/rustdiff/baseline_sizes.py` | `binaries` (raw bytes of `car_core.dll` and `codex-auto-resume.exe`, both editions), `archives` (the four release files by name, with their sidecar digests), `build-tag` (v0.6.26's own files OFFLINE: `git archive` of the tag into a scratch folder, the runtime zip from a build/cache checked by its sha256, the build's proxy a dead local address, the tag's `make_gui.ps1` and `make_release.py`; says how they stand to the pin in `scripts/release.json` and, with `--compare-dist`, to a folder), `build-alpha` (the release workflow's sequence for this tree), `report` (v0.6.26 -> alpha, with the stage-3 goals) |
+| tests | `tests/test_rust_baseline_tools.py` (36), `car-harness` `tests/ratchet.rs` (13), `tests/bench_alloc.rs` (4), `bench::tests` (4) | the statistics against the Rust side's, the size reader, the marks on stand-ins, the safety rails, one fixture ticked by both sides; the ratchet in scratch workspaces |
+
+Smoke (dev builds, loaded PC; numbers are not results): `bench_reference.py fixtures`/`tick` on 10 records (reference p50 about 1 s: 130
+SQLite opens per tick); `bench tick` on the same fixture (debug build: p50 2.5 s, 44,625 allocations and 3.6 MB per tick, 10
+waiting, 0 backend questions, equal to the reference's 10 waiting and 0 questions); `bench host --runs 2` (debug: surfaces 180 ms,
+start 324 ms, bridge p50 1.4 ms); `baseline_cli.py` both engines (3 runs); `baseline_host.py` both engines (2 starts: Rust started
+0.2 s, heartbeat 1.0 s; Python 1.7 s and 2.4 s); `baseline_memory.py` both engines (25 s: Rust host debug 14.4 MiB private, Python
+28.9 MiB); `baseline_sizes.py archives` on plans/v0626-candidate-3 (12.27/12.81/14.35/14.89 MiB, the design's figures) and `build-tag
+--edition standard` (offline, 12,871,298-byte zip against the candidate's 12,870,080: the window's C# compiled by this PC's csc
+differs; its digest is not the pin's, as expected).
+
+### The ratchet (`car-harness ratchet`, `tests/ratchet.rs`)
+
+Per shipped crate of both workspaces (16 standard, 3 advanced; car-harness is not shipped), the LINES of `src/` that spell
+`TypeError`, `Raised`, `Py<` or `unsafe` at identifier boundaries (`unsafe_code` and `RaisedAgain` are not them), one count per line
+per word, comment-only lines (`//`, `///`, `//!`) counting for nothing, only `src/` (tests, examples, benches and `build.rs` are not
+what ships). The design's grep numbers are therefore a few percent higher. The baseline,
+`rust/crates/car-harness/tests/data/emulation_baseline.json`, is **PROVISIONAL at `710599294`** and is written only by
+
+```
+cd rust && cargo run --locked -p car-harness -- ratchet --write-baseline --base <the alpha's commit> --status ALPHA
+```
+
+(no flag: the counts and the comparison, exit 1 when a count grew, a crate is not in the baseline, or a crate in the baseline is
+gone; `--root` names the `rust/` folder, else it is found from the working directory upward - never from the build: a program
+that read `CARGO_MANIFEST_DIR` would carry the checkout's path, and the test `the_program_names_no_source_path_of_the_checkout`
+holds that). A count may fall without a rewrite. Counts at `710599294` (TypeError, Raised, Py<, unsafe):
+
+```
+standard  car-bin 3 28 0 0 | car-brand 0 1 100 2 | car-codex 13 10 38 0 | car-config 0 0 3 0 | car-control 6 101 10 0 | car-engine 19 3 313 0
+          car-host 0 0 0 53 | car-legacy 0 0 0 0 | car-machine 12 4 42 0 | car-platform 0 2 2 310 | car-policy 18 16 83 0 | car-scheduler 6 0 33 0
+          car-store 2 0 1 6 | car-surface 12 44 123 0 | car-watcher 10 84 88 3 | car-words 5 0 7 0
+advanced  car-adv 73 820 66 11 | car-adv-bin 0 0 0 0 | car-adv-host 0 0 0 3
+```
+
+It reads the advanced workspace where it stands beside the standard one and, without it (the rebuild check deletes it), compares
+the standard crates only. check_groundwork's rule that the standard workspace never spells the other edition's folder holds: the
+path is joined from its parts in `ratchet.rs`, and the baseline is a `.json` (not scanned).
+
+### To take the baselines (the main session, on a quiet PC)
+
+Not now: the PC is loaded and a baseline taken on it is a wrong number that stays. Everything below runs from the worktree at the
+commit being measured, through `quiet.sh` (the GUI lock, so no other window test runs beside it), one tool at a time, after
+`Get-PSDrive C` shows room. `R=<outputs>`, `W=$R/<the worktree>`, `B=$R/plans/v0627-rust/baseline` (outside the repository: the
+JSON of each tool and a `BASELINE.md` the main session writes from the tables; RUSTIFY-DESIGN section 5's "to take" cells are
+filled from it; the fixtures stay in `$B/fixtures`), `Q="bash $R/plans/proof/quiet.sh"`.
+
+```
+# 0. untimed: the builds of the commit measured (a release harness, core and host; the windows and the host)
+cd $W/rust          && . tools/rustflags.sh release && cargo build --release --locked
+cd $W/advanced/rust && . tools/rustflags.sh release && cargo build --release --locked
+cd $W && powershell -NoProfile -File build/make_gui.ps1 && powershell -NoProfile -File build/make_gui.ps1 -Edition advanced
+mkdir -p $B/fixtures $B/v0626 $B/alpha
+
+# 1. v0.6.26 (the reference: the tag on the bundled 3.14.10, behind refguard)
+cd $W
+python -X utf8 tests/rustdiff/bench_reference.py fixtures --out $B/fixtures                       # once; the reference makes them
+$Q python -X utf8 tests/rustdiff/bench_reference.py tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/v0626/tick.json
+$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine python --runs 20 --json $B/v0626/host.json
+$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine python --runs 50 --json $B/v0626/cli.json
+$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine python --after 3600 --json $B/v0626/memory.json
+python -X utf8 tests/rustdiff/baseline_sizes.py build-tag --tag v0.6.26 --out $B/v0626/dist --compare-dist $R/plans/v0626-candidate-3
+$Q python -X utf8 tests/rustdiff/soak.py --engine python --hours 24 --report-dir $B/v0626/soak     # the 24 h rows (memory slope, CPU)
+
+# 2. the alpha (this tree at its commit)
+$Q rust/target/release/car-harness.exe bench tick --fixtures $B/fixtures --samples 200 --warmup 20 --budget 120 --json $B/alpha/tick.json
+$Q rust/target/release/car-harness.exe bench host --runs 20 --bridge-calls 200 --json $B/alpha/core.json
+$Q python -X utf8 tests/rustdiff/baseline_host.py   --engine rust --runs 20 --core-dir rust/target/release --json $B/alpha/host.json
+$Q python -X utf8 tests/rustdiff/baseline_cli.py    --engine rust --exe rust/target/release/codex-auto-resume.exe --runs 50 --json $B/alpha/cli.json
+$Q python -X utf8 tests/rustdiff/baseline_memory.py --engine rust --after 3600 --core-dir rust/target/release --json $B/alpha/memory.json
+python -X utf8 tests/rustdiff/baseline_sizes.py build-alpha --out $B/alpha/dist                    # make_gui.ps1 is already built; --build rebuilds both workspaces
+python -X utf8 tests/rustdiff/baseline_sizes.py binaries
+python -X utf8 tests/rustdiff/baseline_sizes.py report --v0626 $B/v0626/dist --alpha $B/alpha/dist --json $B/sizes.json
+$Q python -X utf8 tests/rustdiff/soak.py --engine rust --hours 24 --report-dir $B/alpha/soak
+
+# 3. side by side
+python -X utf8 tests/rustdiff/bench_reference.py compare $B/v0626/tick.json $B/alpha/tick.json
+```
+
+Where each of RUSTIFY-DESIGN section 5's rows comes from: host start = `host.json` (`started`, `heartbeat`) and the core's share
+`core.json` (`start`); command line = `cli.json` (`bridge`, `mcp`; the Python `boot` row is the guard's floor); memory after
+start and after 1 h = `memory.json` (the first and last sample); memory and CPU over 24 h = the soak's reports (`samples`: private,
+handles, threads, `cpu_seconds`; its slope is reported in bytes per day); tick latency and allocations per tick = `tick.json` (the
+alpha's `allocs`; the reference has none: CPython has no counting allocator); archive and binary sizes = `sizes.json`; the build
+row is not built (not a gate). A debug build, a PC with another test running, fewer than 20 / 50 runs, or a `samples` below the
+asked number (the budget ended a size early: it says so in the row) is not a baseline. After the stage-3 seats the same commands
+run again with `$B/after/`. The R seats' own done-checks use `bench tick` at a size or two and `ratchet`.
+
+Not built, on purpose: wake-ups per idle minute (RUSTIFY-DESIGN 5, CPU row) needs a thread-context-switch reading, a Windows call
+that belongs in car-platform (D3) and so in seat R2; the soak already gives CPU seconds. The build row (clean build time and `target/`
+size) is not scripted: it is a stopwatch and `du` on the day.
+
+### Mutation checks (scratchpad `car-v0627-r0-mutate.py`, `-built.py`: each alone, one test run, restored byte for byte, tree clean)
+
+All 23 failed the test named: the ratchet (growth by one allowed; a crate in the baseline and gone not found; car-harness counted
+as shipped; the boundary after a word dropped; a new crate missing from the list passes; comment-only lines counted; the checkout's path
+read out of the build) in `ratchet`; the counting allocator (counts while not counting; `realloc` not counted) in `bench_alloc`; the
+nearest rank rounding down in Rust (`bench::tests`) and in `bench_reference` and `baseline_common`; the row losing p90; the Rust
+side's p90 computed as the median (the Python test against the built harness); the waiting records not counted (the tick parity
+test); advanced archives taken for standard; a goal exactly met counted as missed; the tag's build reaching the network; an old log line
+taken as a start; any process's heartbeat taken as this one's; the scratch PC leaving the real engine on; the bridge's answer not checked;
+the Python side skipping refguard.
+
+### Checks (`CARGO_BUILD_JOBS=4`; rustc 1.100.0; code at `a8e2ed163`, then docs)
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt --check rc=0; clippy rc=0; test --locked --no-fail-fast rc=0; cargo deny rc=0 (nothing of advanced/ changed; the ratchet reads it)
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD (a74aa48fa, CAR_REBUILD_DIR on D:, 4 jobs) rc=0   standard with/without advanced/: 12 programs the same (car-harness.exe
+                7d1cad8c..., car_core.dll 50185d0f..., codex-auto-resume.exe d15021a1...); advanced twice: 5 the same; profile-path scan: none
+                (the harness's later commit 4681a2302 only adds four set_var lines to bench/host.rs and was not rebuilt there)
+python (wait_quiet.sh)  test_no_console_windows test_repo_hygiene test_listing_scan test_privacy_bare_hosts test_privacy_claims test_split_runs
+                test_durations_refresh test_rustdiff_private_temp test_rustdiff_refguard test_rustdiff_soak test_rustdiff_script_command
+                test_rust_power_guard test_tooling_round2 test_build_tooling_audit test_rust_baseline_tools: Ran 284, OK (skipped=1:
+                test_split_runs' own `not here`; nothing of this seat's is skipped where the harness is built)
+```
+
+The gate chain's first standard run failed twice on this seat's own work, both found by the gates and fixed before the last run: clippy's
+`type_complexity` on `bench::tick::engine_of` (a `Ticking` struct now) and car-platform's `golden::only_the_starter_makes_a_command`,
+which found a `Command::new` in `bench/host.rs` (the children now start through car-platform's `SystemStarter`, the one place a process
+is made). The whole standard chain was then run again from fmt. Two earlier slips, caught by the seat's own tests: a ratchet that read its
+checkout's path out of the build (`CARGO_MANIFEST_DIR`: the rebuild check would have found the path in a release `car-harness.exe`), and
+`bench host` leaving each child's scratch installation behind (its watcher held files until the process ended).
+
+### For later seats
+
+* Each R seat's done-check runs `car-harness bench tick --fixtures $B/fixtures --records 100 --samples 20` (a release build) and
+  `car-harness ratchet`; a seat that removes emulation lowers a count and may leave the baseline as it is, and R9 rewrites it
+  with `--write-baseline` when crates are split (the test names every crate that is not in the file).
+* A fixture built once is the same for every side and every seat: do not rebuild it between measurements (`fixtures` keeps a
+  whole one).
+* `bench host` and `baseline_host.py` need `car_core.dll`; the first needs nothing else, the second the C# compiler (the host and the
+  stand-ins are compiled each run into the scratch tree).
+* The reference tag is `v0.6.26` in these tools; `reference.TAG` is still the stand-in `v0.6.26-beta.2` for the diffs.
+
+## Seat R1: car-machine's restructure (branch `car-v0627-r1`, from `c1344341e` (Integration 15 part 1 + corefix + GF1) and R0 `a778a94cb`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 2 "car-machine", 3.3 "car-machine (R1)", 4 "R1"): the structure changes, the behaviour does not.
+Merged only after the v0.6.27-alpha. Product code changed: car-machine `src/**` only (plus car-harness `leaves/machine.rs` and a
+new `bench/json.rs`); no other crate's `src/` is touched.
+
+### Steps (one commit each)
+
+| Step | Commit | What moved where |
+|---|---|---|
+| 0 | `9d4971ad5`, `76fa83c32` | R0's rails merged (GROUNDWORK conflict: both sections kept). R0's ratchet was red at the base: corefix and GF1 had added `car-engine Py<` 313->314, `car-platform unsafe` 310->311, `car-scheduler Py<` 33->34 after R0's count, so the PROVISIONAL baseline is rewritten at `c1344341e` (`ratchet --write-baseline --base c1344341e`); the main session writes it again at the alpha |
+| A | `465d964cc` | `json/value.rs`: `Value`'s `Clone` and `PartialEq` walk with a list (the derived answers kept: an object equal in any key order, a float as f64); `Str(Cow<'static, [u8]>)` with `Str::lit` / `Value::lit` (`const`, no allocation, equal/ordered/hashed/written as `Str::new`); `json::dispose` (an iterative drop); `json::NULL` (a `static` Null); `Value::into_array/into_object/into_text` |
+| B | `f94bcf81f`, `6b3a7d6e8` | `json/read.rs`: a serde visitor reads straight into `Value` (D5: serde still reads) instead of serde_json's tree plus a conversion. Numbers still arrive through serde_json's `arbitrary_precision` key and are checked as serde_json's own `Value` checks them (`NumberFromString`'s words); an int past the digit limit is kept while reading and refused over the finished value, in the order the conversion met it (a key given twice: first place, last value). `serde` becomes a direct dependency of car-machine (already locked, serde_json's) |
+| C | `e10971941`, `08a9a7a66`, `86d616cda` | `domain/states.rs`: `RecordState` (the generated enum) gains `is_waiting/is_claimed/is_in_flight/is_observing/is_outcome/is_exhausted/is_terminal/is_v2/possibly_sent/is_watched`, `may_move_to` (PLAIN_MOVES as a match over every state), `may_be_queued(owns_queue_row)` and `plain_move(old, new)`, all `const fn`; the `Value` functions `may_be_queued` / `plain_move_allowed` now decode and ask the typed core. `domain/newtypes.rs`: `ThreadId`, `InterruptionId`, `TurnId`, `HomeKey` (a `Str` each), `Pid(u32)`, `UnixSeconds(f64)`. `lax.rs`: `Lax<T>` (`Typed` / `Odd(Value)`, `to_value` gives the read value back, `require(|_| Fault::of(..))`), `Decode` for bool, i64, f64, `Number` (int or float, not bool), `Str`, `String`, `RecordState` and the ids; `Fault { class, message }` (`of`, `from_class`, `class()`, `message()`, `Display` as Python's last traceback line). A variant per class first spelled `TypeError` six more times and `Raised` four and R0's ratchet stopped the gates (`08a9a7a66` makes it one struct; car-machine stays at TypeError 12, Raised 4, Py< 42, unsafe 0). car-harness `leaves/machine.rs`: a `facade` module answers the reference's argument kinds for `states.may_be_queued` and `states.plain_move_allowed` and then calls the typed core |
+| D | `5d6cb240d`, `934ce803b` | car-harness `bench json`: read / write per MiB, clone, keys by `Str::new` and `Str::lit`, allocations per row; the reader before R1 kept beside the new one (`read_tree`). Then `934ce803b`: R0's tick bench showed +306 allocations per tick after step A (each `==` and clone of a container allocated its work list); `Clone` and `==` now recurse with exact capacities for the first 256 levels (`STACK_LEVELS`, about 50 KB of stack) and use the list only below |
+
+### Not done, and why
+
+* **`impl Drop for Value`** (the design's iterative drop). A `Drop` impl on `Value` ends Rust's constant promotion of
+  `&Value::Null` (487 lines in 12 crates keep such a reference past their statement: `map.get(k).unwrap_or(&Value::Null)`) and
+  forbids moving a field out by a pattern (E0509: 8 sites in car-config, car-words, car-platform and car-machine's tests, more behind
+  them). Measured by adding the impl and `cargo check --workspace`. So R1 gives `json::dispose` (the same iterative drop, called
+  by hand), `json::NULL` and `Value::into_*`; **each later seat (R3-R8) replaces `&Value::Null` with `&json::NULL` and by-value
+  `Value::Object(m) = v` patterns with `into_object()` in its crates, and R9 adds `impl Drop for Value` (the body of `dispose`) when
+  `cargo check` of both workspaces is clean with it.** Until then `stack::run_deep` stays where it is: a deep value still drops
+  recursively wherever it is not given to `dispose`.
+* **The 52 `&[&str]` lists as generated enums** and the `Node` tree: the generator (`tests/rustdiff/gen_vocab.py`) is a harness
+  file other seats own; R1 typed the one group that matters (`domain_states` over `RecordState`) by hand, held to the generated
+  tables by a test, so the words cannot drift. The other lists stay strings until a seat owns the generator.
+* **`pyval`'s argument-kind checks moved out, `Raised` out of `caught.rs`**: their callers are in every crate (`Raised` in 1,080
+  lines, `Py<` in about 1,040). R1 adds the typed APIs (`Fault`, `Lax`, typed states) and the facade pattern; the callers' seats
+  move to them, and R8/R9 remove `Raised`.
+* **`#[deprecated]` on the shims**: under `clippy -D warnings` a deprecated item needs an `#[allow(deprecated)]` at each call site
+  (25 for the two states shims alone) in crates other seats are editing now. The shims are marked in their docs instead
+  (`domain/states.rs` header). Shims left for R9: `domain::states::{may_be_queued, plain_move_allowed, still_followed, epoch,
+  waiting_state, ended_by_boot}` (Value in, Py out), every `pyval` function, `caught::Raised`, `json::dispose` (becomes the
+  `Drop` body).
+
+### Properties (RUSTIFY-DESIGN 3.3, car-machine row)
+
+`tests/vocab_roundtrip.rs` (`parse(as_str(s)) == s` for every member of all 75 generated enums, `ALL` equal to the tag's
+`EnumDef` words in order, no word twice, no near miss parses; the count fails when a new enum is not listed);
+`domain::states::tests` (each typed group equal to its generated table; `may_move_to` equal to `PLAIN_MOVES` for all 27 x 27
+pairs; the `Value` shims equal to the typed core for every pair and both queue ids; 135 allowed moves); `tests/lax_types.rs`
+(`Lax::<T>::decode(v).to_value()` bit-identical to `v` for 13 kinds over the whole built float corpus and 5,000 generated values;
+`Typed` exactly for the right kind; `Fault` through `Raised` and `caught::class_of` for 14 classes); `tests/value_model.rs`
+(clone keeps every corpus value identical and its writer bytes; `==` equal to the derived rule over 16,000 pairs incl. reversed
+objects and NaN; 1,000,000 levels of lists, objects and both alternating cloned, compared and `dispose`d on a 1 MiB thread;
+`Str::lit` = `Str::new` in equality, order, hash, length and writer bytes under four writer options); `tests/reader_direct.rs`
+(the new reader word for word equal to the old one over 4,000 corpus values written five ways and 50 edges); the
+`compile_fail` doctest in `domain/newtypes.rs`. Shared corpus: `tests/support/value_corpus.rs` (seeded).
+
+### Mutations (scratchpad `car-v0627-r1-mutate.py` + `-mutations.json`: each alone, its test, restored byte for byte)
+
+All restored byte for byte, the tree as before after each set. **Caught (36)**: value - `==` passing a missing key (on the stack and in
+the list), `==` without the length check (both), clone losing a float's sign, clone reversing an object's keys, `STACK_LEVELS`
+unbounded (and, before it, clone recursive again / `dispose` as a plain drop: the 1 MiB thread overflows), `Str::lit` with half the
+bytes, `into_object` giving an empty map; reader - a long int refused eagerly, the long-int walk in the wrong order, trailing text
+ignored, a repeated key keeping its first value, the number key not checked as a number, an int's sign lost; typed - `is_waiting`
+without WaitingRetry, Submitting allowed to move to Recovered, staying not allowed, the queue row ignored, `Lax<bool>` taking an int,
+`Lax<f64>` taking an int, a Fault losing its class (the enum version), Fault's text without the colon, `InterruptionId` an alias of
+`ThreadId` (the compile_fail doctest), the generated `parse` case-blind, `Pid` truncating past u32. **Not caught, equivalent (2)**:
+an upper-case `E` no longer read as a float (no literal reaches the reader with one: the old reader's check was the same; replaced by
+the int-sign mutation), `Pid` through `as_i64` (the same answers; replaced by the truncation).Facade (through `run.py -k diffs_leaves_domain`, where the
+states leaves live: all 27 x 27 moves and the odd kinds): the facade skipping the hashing check, and the facade not letting equal
+values stay first - both FAILED against v0.6.26. (Run first against `diffs_leaves_machine`, which holds no states case: not caught
+there, which is how the right family was found.)
+
+### Numbers (loaded PC: the parity integration ran beside; not measurements)
+
+R0's `bench tick --records 100 --samples 20` (release; R0's fixtures made by `bench_reference.py fixtures` into the scratchpad;
+the 60 s budget ended each run at 9-13 samples): before (`76fa83c32`, built from `git archive` on D:) p50 6,531 ms, 432,785
+allocations per tick; after step A as first written 433,091 (+306: each `==` and clone of a container allocated its work list);
+after `934ce803b` p50 4,620 ms, **432,785** (equal to before; the times move by the load). `bench json` (release, 2,000 rows, 1.24 MiB):
+read 30.4 ms/MiB and 63 allocations per row against the old reader's 37.7 and 77.8; write 15.4; clone 13.3 ms and 34 per row; a row
+built with `Str::lit` keys 19 allocations against 41 with `Str::new`. Ratchet: car-machine TypeError 12, Raised 4, Py< 42, unsafe 0
+(the base's), every crate inside the baseline.
+
+### Checks
+
+At `934ce803b` (scratchpad `car-v0627-r1-chain.sh`, `CARGO_BUILD_JOBS` 4 from the worktree's config):
+
+```
+rust            fmt --check rc=0; clippy --locked --all-targets -D warnings rc=0; test --locked --no-fail-fast rc=0; cargo deny --locked check rc=0
+advanced/rust   fmt rc=0; clippy rc=0; test rc=0; cargo deny rc=0
+check_groundwork.py   OK (17 standard crates, 3 advanced crates)
+check_rebuild.sh HEAD  rc=0: standard with/without advanced/ 12 programs the same (car_core.dll ba7dc558..., codex-auto-resume.exe 298fb807...),
+                advanced twice 5 the same; profile-path scan: none
+run.py --build --reference v0.6.26 --reference-python bundled -k diffs_leaves_machine -k diffs_leaves_domain -k diffs_leaves_floats
+  -k diffs_nesting_314 -k diffs_deep_threads -k diffs_unicode16 -k diffs_settings_values -k diffs_settings_files -k diffs_store_values
+  -k diffs_codex_appserver_lines -k diffs_codex_compat_registry -k diffs_codex_compat_io -k diffs_review4 -k diffs_config_text
+  -k diffs_leaves_config -k diffs_leaves_codex     Ran 57 in 1,612 s, OK; 57 EQUAL, 0 INTENDED, 0 DIFFER
+car-harness ratchet   every crate inside the baseline
+```
+
+Not run here, named so nobody takes them as run: the whole `run.py --build` (the families not listed; car-machine reaches all of them,
+and the integration's full run covers them), the scenario proxy (456) and the advanced proxy lanes (`advproxy/ledger.py --run`), the
+Python suites (no Python file changed). The re-diff command is the `run.py` line above (R1 changed no Python and no tag-facing scope
+file, so there is no `rediff_r1.py`).
+
+### For the integration
+
+Files another seat may also touch: `rust/crates/car-machine/Cargo.toml` (serde), `rust/Cargo.lock` and `advanced/rust/Cargo.lock`
+(car-machine's new `serde` line), `rust/crates/car-harness/src/bench/mod.rs` (one line: `json`), `rust/crates/car-harness/src/leaves/machine.rs`
+(the facade), `rust/crates/car-harness/tests/data/emulation_baseline.json` (rewritten at `c1344341e`), this file. New files only
+otherwise. The scratch gate script unsets `CAR_NO_REAL_REGISTRY`, `CAR_NO_REAL_TOAST` and `CAR_NO_REAL_IPC` for `cargo test`:
+car-platform's `registry_override` and `toast_guard` assert they start unset (with them set, those two fail; not a code fault).
+
+### For later seats
+
+* Use `Str::lit` / `Value::lit` for every key and word a crate spells (bench json: 19 allocations per row instead of 41).
+* Replace `&Value::Null` kept past a statement with `&json::NULL`, and by-value field patterns on `Value` with `into_*`, so R9 can add
+  the `Drop`.
+* Read outside fields as `Lax<T>`; raise with `require(|_| Fault::of(class, text))` where the reference raises.
+* Take `RecordState` instead of a state `&Value`; ask `may_move_to` / the groups; the store's columns decode with `Lax<RecordState>`.
+* Put an argument-kind emulation a leaf diff needs into car-harness's facade (`leaves/machine.rs` `mod facade` is the model).
+## Seat R2: car-platform the Rust way - owned handles, safe calls, blocking waits (branch `car-v0627-r2`, from coreport2 `88c10ed11`, 2026-12-01)
+
+A BETA seat (RUSTIFY-DESIGN 2 "car-platform", 3.3 "car-platform (R2)", 4 "R2"; stage 3, merged only after the
+v0.6.27-alpha). The rule of stage 3: the structure changes, the behaviour does not.
+
+### Step 0 (one commit each)
+* `eb091c9bd` merge of car-v0627-fixa `cbd1e86c2`, `e2c5a54b2` merge of car-v0627-r0 `a778a94cb` (GROUNDWORK: both sides
+  kept). Their own tests on the merge: rust and advanced/rust fmt, clippy -D warnings, test --no-fail-fast, deny rc=0
+  (but R0's ratchet, below); check_groundwork OK; R0's `tests/test_rust_baseline_tools.py` 37 OK;
+  `rediff_fixa.py --reference v0.6.26 --no-build`: every cargo group pass, F9 bytes pass, its run.py set 92 tests with
+  2 ERRORs only - `diffs_codex_homes` `test_database_files` and `test_schema_variants`, the REFERENCE's
+  `subprocess.run(..., timeout=300)` running out on the loaded PC (77 EQUAL, 13 INTENDED); platform diffs 27/27 EQUAL.
+* `03c402fd3` the ratchet's provisional baseline rewritten at this base (`ratchet --write-baseline --base e2c5a54b2`,
+  car-platform's count put back to the base's 311 by hand: the writer had counted this seat's then-untracked
+  `win.rs`). corefix, coreport, coreport2 and fixa had raised car-bin Raised 28 -> 42, car-codex TypeError 13 -> 15,
+  car-control Raised 101 -> 104, car-platform unsafe 310 -> 311 past R0's `710599294` baseline, so the ratchet was red
+  on the base. **For the integration:** R1 rewrote the same file at its own base; the integrated tree needs one
+  rewrite at its own commit (R9 or the integration), not either seat's.
+
+### What moved where (`cb0cc61db`)
+* New `src/win.rs`: `Handle` (std's `OwnedHandle`: Send + Sync, closed once on drop; `Handle::leak` where the
+  reference keeps a handle open), `Local` (memory a call `LocalAlloc`ed for us; `LocalFree` on drop; `unsafe fn new`),
+  `CURRENT_PROCESS` / `CURRENT_PROCESS_TOKEN` (pseudo handles as constants, no call), and the calls more than one
+  module made, each one safe function answering as the call answers: `wait`, `last_error`, `open_process`,
+  `open_process_raw`, `process_times`/`process_created`, `terminate`, `close_raw` (the advanced ctypes-shaped seams
+  only), `create_event` (with ERROR_ALREADY_EXISTS read at once), `open_event`, `set_event`, `reset_event`,
+  `create_mutex`, `release_mutex`, `open_mutex`, `token_of`, `token_information` (words kept alive for the SIDs in
+  them), `token_bytes`, `sid_at`, `le_bytes`, `create_job`, `set_job_limits`, `assign_to_job`, `resume_process`,
+  `set_timer`, `cancel_timer`, `unbiased_interrupt_time`, `power_capabilities`, `power_status`, and the property
+  readings `handle_count`, `thread_cycles`.
+* Every manual `CloseHandle`/`LocalFree` of the crate is now a drop (kernel, sync, ipc_pipe, powerdown, job,
+  homelock, files, links, paths, restart, acl, cmdline, dpapi, spawn's two `CreateProcessW` starts, wake's scheme);
+  `files::open_attributes`/`files::information` are the one CreateFileW + GetFileInformationByHandle that
+  `file_identity`, `homelock::folder_identity` and `links::reparse_tag` share; `restart::start_session`/`end_session`
+  serve `inventory` too; `GetCurrentProcessId` is `std::process::id()`.
+* Each remaining unsafe block is one function's calls with one SAFETY note (package_roots, toolhelp, integrity_rid,
+  owner_sid, sid_text, the WinRT reads, the overlapped pipe I/O, the attribute-list start, ...).
+* `kernel::HostState` (Inside/Outside/Unknown, `as_str`, `parse`, `ALL`); `HostVerdict` is built from it and has
+  `host_state()`. `INSIDE`/`OUTSIDE`/`UNKNOWN` are `HostState::X.as_str()`.
+* `kernel::refuse_if_squatted(Handle, existed) -> Result<Handle, Squatted>` (no outside caller; was `HANDLE`): a
+  squatted object is closed; an unreadable label gives the handle back, and `sync` leaks it as the reference does
+  (AUDIT-v0628, R2 kept). `sync::Mutex`/`StopEvent`/`WakeEvent`/`DemoEvent`/`KeptMutex` hold `Handle`s
+  (`KeptMutex` no longer closes a squatted mutex twice: an audit FIX, AUDIT-v0628 under "Intended differences the
+  owner accepted", "2026-12-01, r2 cb0cc61db: KeptMutex closes a squatted mutex once"; commit `2ea641657` adds its
+  test and diff, below).
+* `ipc_pipe::Pipe` holds two `Handle`s (event, then pipe: `close()`'s order is the fields' drop order) and lost its
+  `unsafe impl Send`; `server_trusted` keeps the token buffers alive while their SIDs are read (AUDIT-v0628, R2
+  Rust-only defect).
+* `spawn::wait_child(child, timeout)`: a wait on the child's process handle (rounded up to whole ms; INFINITE past
+  u32), used by `Starter::run` in place of `try_wait` + 10 ms sleep; the answers are the loop's (code, -1 for none,
+  timeout -> kill + wait + `Timeout`). `Detached::{try_wait, wait, kill}` use `win`.
+* `spawn::take_from_environment(name)`: `os.environ.pop` - the value, and the variable removed from the process
+  environment. car-watcher `api.rs` `SystemLauncher::take_env` calls it (its `unsafe { remove_var }` gone).
+  `Command::env_remove` alone (RUSTIFY-DESIGN 1.4) would not be equal: the watcher runs in the launcher's own process
+  and its children (Codex's app-server, a relaunch, the advanced switch) take `vars_os()` snapshots as their
+  environment, so the mark must leave the process environment, as `os.environ.pop` makes it leave Python's.
+* Not done: the `tls` feature for `schannel` (needs car-adv's Cargo.toml, outside R2's row: R9's), `wait_thread`
+  (no car-platform caller; R5/R7 own the thread loops), a typed `HostVerdict.state` field (car-control and the probe
+  read the word: R9 may flip it).
+
+### Shims for R9 (not `#[deprecated]`, as R1's: an allow in other seats' files would be needed under -D warnings)
+`kernel::INSIDE`/`OUTSIDE`/`UNKNOWN` and `HostVerdict.state` (the word); `measurehands::Handle = isize` and its raw
+functions, `wake::{TimerKernel, EventKernel}` and `restart::Kernel` raw-handle seams (the advanced edition's
+ctypes-shaped call logs depend on them: they move to `win::Handle` only with car-adv, R8/R9).
+
+### Numbers
+* Unsafe lines (R0's ratchet rule) in car-platform: **311 -> 166**; car-watcher 3 -> 2. See "For the owner" below.
+* R0's bench (`car-harness bench tick --records 10,100 --samples 20`, release, the PC loaded - not measurements):
+  before p50 943.6 / 5047.7 ms, 42,785 / 412,985 allocations per tick; after (`cb0cc61db`, same fixtures, same flags) p50 312.1 / 2885.9 ms, p99 451.8 / 3961.9 ms, 42,785 / 412,985
+  allocations per tick - the same allocations (R2 touches no tick code); the time halved only because the PC was less
+  loaded at 01:00 than at 20:00, so no regression past the ratchet and no gain claimed.
+* Waits (tests/waits.rs, debug, loaded PC): a child's end seen 4.4-15.0 ms after it (median 10.1 ms of 5); a 10 s
+  idle wait on a child costs this thread 60,499 cycles and no wake-up, the old 10 ms poll 109,409,786 cycles and 766
+  wake-ups in the same 10 s (4,596 a minute).
+* Handle count (tests/handles.rs): unchanged after 10,000 calls of each of 26 wrappers (1,000 for the two Toolhelp
+  ones, 1,000 for the busy-mutex error path), success and error paths.
+
+### Tests added
+`tests/handles.rs` (one test, so nothing else opens handles while the count is read; each call warmed up 100 times
+first), `tests/waits.rs` (starts this test binary itself as the child, through the one starter; like inherit.rs it
+runs WITHOUT `CAR_NO_REAL_LAUNCH` and skips, saying so, where it is set - guardfix's guard in every starter will make
+that the case for the guarded gate run too), `spawn::tests` (the environment removal), `win::tests`, `tests/squatted.rs` (the audit FIX: a Low-labelled mutex of
+the test's own stands in for a squatter; `KeptMutex` and `sync::Mutex` refuse it and close their handle, count held over
+1,000 takes). `tests/rustdiff/diffs_r2.py` `KeptMutexDiff` (probe op `kept_mutex_squatted`): the reference's
+`ReportMutex.take()` and `KeptMutex::take` on the same kind of squat both answer busy - EQUAL. The reference's second
+close shows in no answer: `CloseHandle` of a value already closed fails silently outside a debugger, and strict handle
+checks (ProcessStrictHandleCheckPolicy) do not cover it - R2 put the second close back into KeptMutex under that policy
+and the test still passed - so there is no rustdiff case for it and no intended.json entry (the rails' entries need a
+case whose two answers differ).
+
+### Mutations
+Script `car-v0627-r2-mutate.py` (scratchpad; each break alone, its test, the file restored by `git checkout`): M1 Handle leaks
+(tests/handles), M2 Local owns nothing (handles: parse_command), M3 HostState::Inside spelled unknown (golden), M4 wait_child
+takes a timeout for an end (waits), M5 wait_child polls every 0.2 ms (waits: cycles), M6 the mark stays in the environment
+(spawn::tests), M7 process_times answers creation as exit (waits), M8 KeptMutex keeps no handle (kept_tests): **all 8
+CAUGHT** (exit 101 each), tree clean after. By hand at `2ea641657`: M9 the refused squatted handle leaked instead of closed
+(`kernel::refuse_if_squatted`): CAUGHT by tests/squatted.rs; M9b the reference's second close put back into KeptMutex:
+NOT caught, and cannot be (above) - the reason there is no intended entry.
+
+### Gates
+At `cb0cc61db` (step1 log): rust and advanced/rust fmt --check, clippy --locked --all-targets -D warnings, test --locked
+--no-fail-fast (car-platform guarded; inherit + waits without CAR_NO_REAL_LAUNCH), cargo deny: all rc=0; check_groundwork OK;
+ratchet rc=0. Python (wait_quiet): test_rustdiff_script_command, _refguard, _private_temp, test_no_console_windows,
+test_repo_hygiene, test_privacy_claims: 69 run, 1 FAIL that is the base's (refguard's DISCOVERY_SUBJECTS does not name
+coreport's diffs_coreport.py / diffs_coreport2.py). Diff families (`-k platform_ coreport corefix codex_homes
+watcher_launcher stdfix_launcher`, release build of `cb0cc61db`, the reference on the bundled 3.14.10): 70 tests, 66 EQUAL,
+3 INTENDED, 1 DIFFER - `diffs_coreport2` `RunConsoleDiff.test_run_once_mirrors_its_log_unless_quiet` (both subtests),
+the same with coreport2's own `rediff_coreport2.py` environment: the Rust log has O4's line "power action turned off:
+CAR_NO_POWER_ACTION is set ..." (audit0's accepted intended difference, merged here with fixa in step 0), which the test
+compares with a plain assertEqual where the rails' `held` would allow it. Not R2's (no log line comes from car-platform);
+see "For the integration". `diffs_codex_homes` passed this time (step 0's two reference timeouts were load).
+check_rebuild at `cb0cc61db` (CAR_REBUILD_DIR on D:): rc=0. After `2ea641657` (tests, the probe op, `Starter::run`'s
+remainder wait): car-platform fmt, clippy -D warnings, every car-platform test (guarded and unguarded) green;
+`-k platform_ -k diffs_r2` (debug probe rebuilt): 28 tests, 28 EQUAL, 0 DIFFER.
+
+### For the owner: the unsafe-lines goal (<= 80) is missed at 166
+Per module (R0's rule): win 31, presence 15, registry 10, kernel 8, ipc_pipe 6; typeface, spawn, restart, powerdown,
+power, paths, handover, acl 5 each; winhttp, wake, network, credman 4; shortcut, realengine, ownprocess, measurehands,
+localclock, files, dpapi, authenticode 3; widepath, registry_reads, links, inventory, homelock, console 2; sync, random,
+languages, cmdline 1. Each line left is one of: a safe function around one distinct Windows call (win's 31: every call
+two or more modules made, written once); one function's block of calls under one SAFETY note; an `unsafe extern`
+declaration or a callback Windows calls (handover, power, presence's vtable types, authenticode's wintrust imports); or
+an `unsafe fn`'s contract (`win::Local::new`, presence's `method`). Getting to 80 would mean putting unrelated wrappers
+into one block (all of the registry's 10 methods, every WinRT read, the advanced seams' one-call trait methods each a
+separate method by design) - the count falls and nothing is safer, every SAFETY note gets vaguer. Two real ways down
+remain, both other seats' work: the advanced raw-handle seams (`wake`, `restart::Kernel`, `measurehands`) onto
+`win::Handle` when car-adv moves (R8/R9, about 10 lines), and presence's hand-made vtable calls onto the `windows`
+crate's typed WinRT projection (a new `windows` feature and its code size, about 10 lines). The ratchet now holds 166.
+### For the integration (files another seat may also touch)
+* `rust/crates/car-platform/src/spawn.rs` - **guardfix** (CAR_NO_REAL_LAUNCH in every starter, coordinator
+  2026-12-01): R2 changed the bodies of `start_inheriting_nothing` (handle closes), `start_detached` (one unsafe block
+  from the NUL open to the attribute list's delete, owned duplicates) and `Starter::run` (wait_child), added
+  `wait_child`/`take_from_environment` and `Detached`'s waits; the guards and their order at the top of each start are
+  untouched. Every start still goes through `SystemStarter` (one place for the guard).
+* `rust/crates/car-platform/src/registry.rs` (corefix's private hives): only `WinRegistry::query_value`'s two reads
+  became one block.
+* `rust/crates/car-platform/src/powerdown.rs`, `handover.rs` (coreport2's guards): bodies only; `act`'s and
+  `hand_over`'s guard lines untouched.
+* `rust/crates/car-watcher/src/api.rs` (`take_env`, R7's crate later).
+* `rust/crates/car-harness/tests/data/emulation_baseline.json` (R1 too).
+* `rust/GROUNDWORK.md` (this section).
+* Base reds that are not R2's, left for the integration: `tests/test_rustdiff_refguard.py`
+  `test_only_the_listed_discovery_subjects_run_discovery_or_leave_the_engine_path_unset` (refguard.DISCOVERY_SUBJECTS
+  does not name `diffs_coreport.py` / `diffs_coreport2.py`), and `diffs_coreport2` `RunConsoleDiff` against O4's intended
+  log line once fixa (audit0) and coreport2 meet (route its log comparison through `intended.held`, or the O4 entry
+  covers that family too).
+* `tests/rustdiff/diffs_r2.py`, `rust/crates/car-platform/examples/probe.rs` (op `kept_mutex_squatted`),
+  `rust/crates/car-platform/tests/squatted.rs`.
+* Re-diff: `python -X utf8 tests/rustdiff/rediff_r2.py --reference v0.6.26` (the car-platform sources and the
+  reference's `win/` files changed since the tag, then the platform and coreport families and car-platform's tests).
+
+## Seat devmerge: the Rust line into dev, rehearsed for the public alpha (branch `car-v0627-devmerge`, from origin/dev `312076155`, 2026-12-01)
+
+A rehearsal of what the owner decided on 2026-12-01 ("dev·main에 먼저": at the v0.6.27-alpha the Rust line is merged into
+dev, promoted to main, tagged there and published by the public release.yml). Nothing was pushed, tagged or promoted;
+promote.py was never run. The real merge happens at the alpha from a newer Rust tip; the order for it is
+`outputs/plans/v0627-rust/ALPHA-RELEASE-PLAN.md` (outside the repository), the changelog draft
+`outputs/plans/v0627-rust/CHANGELOG-alpha-draft.md`.
+
+| Commit | What |
+|---|---|
+| `f226c19cb` | `git merge --no-ff car-v0627-int15` (`a2843371a`): one conflict, `tests/data/durations.json`, resolved key by key three-way - dev's timings (the newer CI run), the six D8-retired `test_advanced_python_*` files dropped from `seconds` and the advanced and release tables, dev's `about`; `scripts/ko_branch.json` merged by itself (the Rust side's `tests/rustdiff/README.md` in `intentionally_english`, FEATURE_MATRIX's new digest). No Rust file differs from `a2843371a`. |
+| `360cc02b1` | `grep.exe.stackdump` (an MSYS crash dump, committed at the root by `dfd87a057` on 2026-11-24, as once before on 2026-09-21 and removed the next day) deleted; `.gitignore` ignores `*.stackdump`. On main it would have been an entry of its own in the repository's root listing. |
+| `464349fbd` | `rust.yml` runs on `dev` pushes too: the `tests` lanes build no Rust and test_rust_install's proofs skip there, so without it dev's CI would never build, test or pack the Rust core the alpha ships. Four more jobs on a dev push (two `rust`, `rebuild`, `package`); main is left out (it only takes commits dev proved). |
+
+### Checks on the merged tree (CODEX_AUTO_RESUME_CODEX_EXE missing, CAR_NO_REAL_ENGINE/POWER/LAUNCH=1)
+
+* test_korean test_repo_hygiene test_listing_scan test_privacy_claims test_private_release test_workflow_privilege
+  test_release_rust_payload test_split_runs (after `464349fbd`): Ran 211, OK (2 skipped).
+* doc_checks' plan: view dev, 1218 files changed since dev, no stale translation, no English document without its twin, no
+  untracked document, README 242 lines (main's 242). Its full test list (36 modules) was run in pieces: the run itself
+  passed its first 415 tests (test_korean ... test_community_credit, 4 skips) and was stopped to free the GUI lock; the
+  rest as 14 modules through wait_quiet (Ran 474: FAILED 3 = test_install_motion MadeTests [install-en], [install-ko]
+  and test_screenshots ManifestTests, the stale pictures the tip's CI shows too; 2 skipped) and 7 window modules one at
+  a time through gui_lock.sh (test_gui_v0623_days 59, test_desktop_shortcut 53, test_gui_advanced_reconnect 7,
+  test_edition_build 20, test_guiscan 12, test_setup 35, test_installer_window 53: all OK).
+* test_edition_audit.AllowanceTests is slow here (over an hour on this loaded PC; the audit's inventory is 2054 names on
+  dev and on the merged tree alike) - it passed inside the doc run's first part.
+* The promotion, emulated in a scratch worktree (origin/main `b919fb759` + `git merge --no-ff` + `git rm` of every
+  `*.ko.md`; promote.py itself never run): clean, and the result differs from this branch by exactly the 18 `*.ko.md`.
+* three_views on `abd785264` (a copy reading the module list from this worktree: 78 doc-reading modules, the two window
+  modules above left to gui_lock.sh; main and ko first): `== main: FAILED (failures=10, skipped=23)`, `== ko: FAILED
+  (failures=10, skipped=57)`, the same ten in both - nine stale-picture subtests (test_install_motion, test_motion_fidelity,
+  test_screenshots) and test_cli DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version, which reads
+  "Configured codex.exe does not exist": the run's own CODEX_AUTO_RESUME_CODEX_EXE (a missing path, the brief's guard) is
+  read by `discover_codex_exe(None, ...)` before discovery - a harness artifact, not the merge (test_cli is dev's, unchanged).
+  No Korean-source or generated-ko failure. The dev view was stopped after ko (each view took about 3 h on this loaded
+  PC); dev's own CI runs that view.
+* Rust: no file under rust/ or advanced/rust/ differs from `a2843371a`, whose rust run 46481519807 was 4/4 green; the
+  cargo gates were not run again. `python -X utf8 rust/tools/check_groundwork.py`: OK (17 standard crates, 3 advanced).
+
+### For the real merge (the alpha's integration)
+
+* Re-run this seat's steps on the alpha's Rust tip: the durations conflict will recur on every dev durations-bot commit;
+  resolve it the same way (the script is in ALPHA-RELEASE-PLAN section 1 B.2).
+* `360cc02b1` and `464349fbd` can be cherry-picked onto car-v0627-rust before Integration 16, so the real merge needs none.
+* rust.yml's `package` job still names `--version 0.6.27-alpha` three times: the first beta's bump changes them (or makes
+  the job read plugin.json).
+* verify_release.sh (car-release's script) runs `build/edition_audit.py`, the Python audit, and `--smoke` runs
+  `build/smoke_archive.py`, which drives the archive's own `runtime/python.exe` - car-legacy in a Rust archive. Neither
+  knows a Rust archive yet: see ALPHA-RELEASE-PLAN "still open".
+
+## Integration amerge: the stranded seats into the beta.2 line (branch `car-v0627-amerge`, from the beta.2 line `50816756e`, 2026-12-05/06)
+
+Six finished seats that no release line held (fixb, fixa, auditleft, r0, r1, r2) merged with `git merge --no-ff`, in that
+order, each gated before the next (cargo fmt/clippy -D warnings/test/deny in both workspaces, and the rustdiff families of
+the files in conflict on v0.6.26 + bundled 3.14.10); then the ratchet's baseline once, devmerge's missing GROUNDWORK, the
+beta.2 changelog addition and the end checks. Nothing pushed.
+
+### The merges and their conflicts
+
+| Commit | Seat | Conflicts and how they were resolved |
+|---|---|---|
+| `c1b20728d` | fixb (`cd3e35f46`) | intended.json by id (+F11-scheme-freed, F6-advanced-reader-ended, F7-not-utf8-config, F7-not-utf8-catalog); advcodex.py keeps the line's rail |
+| `161077085` | fixa (`cbd1e86c2`) | intended.json by id (+12 entries; fixa's F14-launcher-log-words dropped: pyword-launcher-no-program holds that line and its words stay pyword's); launcher.rs and diffs_watcher_launcher.py the line's (F14 words); car-codex source.rs the line's scan choice plus F5's `unwrap_or_else(unknown_reset)`; car-config paths.rs both tests; car-harness watcher.rs and diffs_watcher_loop.py both "sweeps" and "notices" |
+| `d63aaf96a`, `7f29cb9ec` | (fixa's tests) | F6's appserver test starts through `start_listed_guarded`; fixa_checkup's `app_homes` answers `Vec<Str>` as the line's Host |
+| `3419364d1`, `86cc229e9` | (rails) | advdiff `family(name=...)`: StatementDiff names each catalog copy's case by its folder (`<catalogs>/name`), so F7-not-utf8-catalog's 238 cases no longer share one scrubbed name (was STALE); +F2-tag-word-with-no-text-turn-rows |
+| `6bd2e03f4` | auditleft (`9ce652709`) | car-words beta.rs: one header for both word kinds, TRANSLATED read before EN/OWN; car-adv compatdata.rs `table_and_lapsed_beta(.., keep_old)` under the old names; product/edges.rs keeps engine_checked and compat_data_old; arming.rs every test module; intended by id (+O4-power-action-line-words; O3-m2b-prerequisites keeps the line's 34 cases; O2-watcher-running-not-running takes auditleft's 2 cases and summary); 22 locales, equal keys both sides; GROUNDWORK adds auditleft's section only |
+| `6851269c9` | (rails) | F7 reaches the line's arming scenarios (F7-not-utf8-catalog-arming-a, -b, -real) and F4 the bridge's damaged settings (F4-settings-nested-too-deep-bridge); diffs_bridge.py judges a bridge stream through `intended.held` where an entry names it |
+| `e644daf4a`, `ed183f252` | r0 (`a778a94cb`) | GROUNDWORK both; the bench host starts through `start_listed` |
+| `090abee5b` | r1 (`0715ee534`) | none beyond GROUNDWORK; serde is a direct car-machine dependency (already locked) |
+| `3c148c7a4` | r2 (`1126054a1`) | authenticode: R2's, the signer read through `read()`; sync: both imports; kernel: the line's stand-in-process guards in front of R2's bodies, the staged package origin inside R2's one block; ipc_pipe: R2's open_pipe/overlapped_io, the line's open/open_with (proxy5d's caller check) written over open_pipe, `unsafe impl Send for Pipe` kept (win::Handle is not Send); spawn: the line's guards and start_listed, R2's wait_child, take_from_environment, blocking wait loop and tests; **R2's one-block `start_detached` is not taken** (the line's create_listed version stands); tests/waits.rs starts through start_listed and holds a `spawn::Child`; emulation_baseline.json rewritten below; GROUNDWORK both |
+| `ee3f1cb53` | ratchet | `car-harness ratchet --write-baseline --base 3c148c7a4 --status PROVISIONAL`, once, for the merged tree; car-platform unsafe 311 -> 213 (R2 alone 166: the line's listed child and guards are the difference) |
+| `ba2e4b253` | (R2's test) | handles.rs: under CAR_NO_REAL_PROCESSES the process wrappers read the stand-in list, so process_identity/process_image of this process answer as unreadable; the handle count is still checked |
+| `fe77268ad`, `244495a3f` | devmerge | cherry-picks `-x` of abd785264 and 9832dc701 (its own GROUNDWORK section, which relsmoke's section cites) |
+
+`a7017b166` adds the beta.2 changelog entry's lines for the merged seats in English and Korean (`ko_sync.py --reviewed`).
+
+devmerge's other non-equivalent commits are on the line already: 3b6e4f448 (the edition audit's (f)), 2c28d8b82 (the
+workflows name the public repo; since reworded), 6148682e1 (relsmoke's section and its `cores` test change).
+
+### New intended entries (22, every one citing AUDIT-v0628.md)
+
+F1-ensure-junction-at-config, F1-store-junction-state-folder, F2-tag-word-with-no-text, F2-tag-word-with-no-text-turn-rows,
+F3-postpone-huge-time, F4-settings-nested-too-deep, F4-settings-nested-too-deep-bridge, F5-damaged-originator-skipped,
+F5-reset-hint-huge-number, F6-protocol-reader-ended, F6-advanced-reader-ended, F7-not-utf8-catalog,
+F7-not-utf8-catalog-arming-a, F7-not-utf8-catalog-arming-b, F7-not-utf8-catalog-arming-real, F7-not-utf8-config,
+F9-installer-script-no-bel, F10-cancel-record-gone, F11-scheme-freed, F13-config-is-a-file-error-line,
+F15-memory-warning-said-again, O4-power-action-line-words.
+
+### After the merges: the reds fixed (the line's own and the merges')
+
+| Commit | What |
+|---|---|
+| `d8d74493a` | F2-tag-word-with-no-text-turn-rows holds all 36 collected cases (it held the first); diffs_covcases_engine DECIDED names the 22 `src/codex_auto_resume/locales/<lang>.json` (O4, owner 2026-11-28: the power card's no_power_action line) |
+| `d0500fd24` | test_advanced_registry's shipped-catalog test knows O1's `warning.measurement_failed.expired` (BETA_WARNING_KEYS) |
+| `773a10f6b` | tag_amendments: the registry entry's commit and digest; decision `audit-O` (owner 2026-11-28, O1-O5 as recommended) and `tests/golden/bridge/strings.json` (W-i, 33434e951), which auditleft's O4 regenerated |
+| `9a63fdcbc` | test_listing_scan (red since 418b1b710): localproof's round-trip test names its sample conversation `said`, not `token` |
+| `42c3c27b0` | test_dated_fixtures (red since 4a1d306a3): test_rust_compat_refresh's document expires in 2099; test_neutral_plug (red since f95e2216a, #73): test_chain_usage_progress takes USAGE_ERROR through test_outcomes, so it names no codexsim and stays off the frozen list; test_python315_encoding: five text calls name their encoding (covmeasure, diffs_covadv, diffs_covcases_engine, test_rust_baseline_tools) |
+| `8f310257a` | test_gui_power_turned_off (merges): its beta.rs pattern reads the pairs rustfmt breaks over three lines, so it finds all 22 languages of auditleft's O4 words |
+| `dba04b875` | test_pyword_scan (merges): the car-words-are-the-Python's-copies test leaves out beta.rs's TRANSLATED keys (auditleft), which the Python catalogs carry and car-words' copies of the v0.6.26 tag do not; every other key is still compared exactly |
+| `f83de8fea` | test_window_core (merges): the untouched-wire test compares tests/test_consumer_fields.py with NU5's `5b583edb0` and tests/golden/bridge with O4's `33434e951`, both on the line, instead of the tag |
+
+### End checks (HEAD before this section: `f83de8fea`)
+
+- **Full diff tally** (`run.py --build --reference v0.6.26 --reference-python bundled`, all guards set): tests 572 EQUAL, 64
+  INTENDED, 14 DIFFER; cases 1202073 EQUAL, 1335 INTENDED, 1 DIFFER, 0 STALE. Eight DIFFER were the merges' own (F2's
+  turn rows, covcases_engine x7) and are fixed by `d8d74493a` (their rerun: 32 OK, 0 DIFFER, 0 STALE). The six left are
+  the guard environment's, red the same way on every seat that runs with all nine CAR_NO_REAL_* set and green as CI runs
+  them (ENGINE/POWER only): SpawnDiff (no standard handle), OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions.
+  intended.json: 96 entries, every one citing its decision.
+- **ledger --run**: 217 of 218 GREEN; test_advanced_registry red on O1's key, fixed in `d0500fd24` (green alone).
+- **check_groundwork** rc 0; **check_rebuild** rc 0 (every program the same bytes twice, no profile path in any).
+- **ratchet**: rc 0 against the baseline written at `3c148c7a4`.
+- **Suites** (scripts/test_parts.py's worker with each lane's environment, plain files 40 at a time behind wait_quiet,
+  window files in batches behind gui_lock, test_gui_v066_dialog never): standard 657 files, 9676 tests, 58 failures
+  and 7 errors; advanced 674 files, 9202 tests, 43 failures - every one in the table below. Not run here: the advanced
+  lane's 262 window files under tests/ (the standard lane ran the same files): their first batch of 106 ran three hours
+  and was stopped by gui_lock's 10800 s limit before it reported (two failures printed, not named), so the rest were
+  left to CI's advanced lane.
+- **doc_checks** (base `50816756e`): rc 1, every red already named: its test gate (1129 tests) failed 13 and errored 1 - the stale pictures
+  (test_screenshots x5, test_install_motion x2), the line's appmodel import and the size budget (test_rust_release x5),
+  the soak guard red, and one soak stand-in copy refused by a file another process held (green in the suite run); no
+  stale translation, no English document without its twin; gate 5 (edition_audit (c)) clean.
+
+| Red | Lanes | Class |
+|---|---|---|
+| test_codex_layouts.test_every_layout x12, test_cli DiscoveryTests x1 | both | guard: CODEX_AUTO_RESUME_CODEX_EXE names a missing file |
+| test_rustdiff_soak five-minute self-check (records waiting_for_app) | both | guard: under CAR_NO_REAL_PROCESSES the watcher reads the stand-in list, so the scratch app is never seen |
+| test_motion_fidelity x6 (readme, card, popup; en/ko) | both | stale pictures (expected; not regenerated) |
+| test_rust_ci_deal every-file figure (8 lacking, 5 allowed) | both | line + merges: 5 files lack a Rust figure on the base, the merges add test_gui_power_turned_off, test_rust_baseline_tools, test_rust_install_bytes; the table is refreshed only from a rust.yml run's seconds |
+| test_rust_release ImportTests x4 (codex-auto-resume.exe, car_core.dll; both editions) and test_rust_compat_refresh x6 (stage refused) | both | line: car-platform's GetStagedPackageOrigin (0380e7485, #58's package trust) imports api-ms-win-appmodel-runtime-l1-1-1.dll, which refuse_foreign_imports (138e3ef00, crtfix) does not count as Windows' own; red on the base, seen once release builds exist |
+| test_rust_release BudgetTests: advanced binaries 6728192 bytes over standard, budget 6.4 MiB | both | merges: 17 KiB over; the merged seats' advanced code (F6/F7/F11, O1) |
+| test_screenshots x5, test_install_motion x3 | standard | stale pictures (expected; not regenerated) |
+| test_advanced_shots MadeTests x16 (and the test itself) | advanced | stale pictures: the Advanced-page stills' inputs moved with the merged seats' catalog words; build/advanced_shots.py remakes them |
+| test_gui_power_turned_off x1, test_pyword_scan x23, test_window_core x1 | standard | merges: fixed by `8f310257a`, `dba04b875`, `f83de8fea`; rerun with the five plain fixes (test_dated_fixtures, test_listing_scan, test_neutral_plug, test_python315_encoding, test_tag_amendments): 74 tests, OK |
+
+### Left for later seats
+
+- The appmodel import: either SYSTEM_API_SETS takes `api-ms-win-appmodel-runtime-` (an API set every Windows 10 has) or
+  kernel.rs resolves GetStagedPackageOrigin at run time; the release run refuses the archive until one is chosen.
+- The advanced size budget (6.4 MiB extra): raise it with a reason, or find the 17 KiB.
+- rust_durations.json: refresh from the first rust.yml run of the merged line (`--refresh-seconds`).
+- R2's one-block `start_detached` was not taken (the line's create_listed version stands); car-platform's unsafe count is
+  213 against R2's goal of 80 (R2 alone had 166): the line's listed child and its guards are the difference.
+- One advanced unit test was flaky once in the gates (ntc_tests `the_check_changes_nothing_the_reader_keeps`, red in g2,
+  green in g3 and after).

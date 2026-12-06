@@ -7,11 +7,11 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use car_machine::compat::{LoadsError, loads};
+use car_machine::compat::loads;
 use car_machine::json::{Map, Options, Str, Value, to_string};
 use car_store::value::get;
 
-use crate::error::{Failure, Res};
+use crate::error::Res;
 use crate::host::Host;
 use crate::layer::{Control, State};
 
@@ -191,9 +191,9 @@ impl Control {
                         value = map.get("seen_at").and_then(number);
                     }
                     Ok(_) => {}
-                    Err(LoadsError::Recursion) => {
-                        return Err(Failure::Other("RecursionError".into()));
-                    }
+                    // F4 (AUDIT-v0628): a file nested past the JSON depth is invalid, as any other that is not a
+                    // time - v0.6.26 let a RecursionError out, so `status` answered the generic refusal every second
+                    // until the file was replaced.
                     Err(_) => {}
                 }
             }

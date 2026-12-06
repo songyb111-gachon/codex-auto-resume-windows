@@ -17,6 +17,7 @@ Python 3.14.10 (`refpython.py`, below).
 | scenario proxy | `engineproxy.py` | `CODEX_AR_CORE=rust`: the `Engine` the frozen modules build, as car-engine (S4.2) |
 | entry point | `run.py` | the one command CI and a person run |
 | soak | `soak.py`, `SoakWorld.cs`, `rediff_soak.py` | gate check 6 (`DECISIONS.md`): a watcher (`--engine rust` or `python`) on a scratch home beside a stand-in Codex for `--hours`, a scripted day of events, its private commit sampled every minute, a verdict; not a diff, so `run.py` never runs it (`rust/GROUNDWORK.md`, "Soak") |
+| baseline | `bench_reference.py`, `baseline_host.py`, `baseline_cli.py`, `baseline_memory.py`, `baseline_sizes.py`, `baseline_common.py`; Rust side `car-harness bench` and `ratchet` | seat R0 (RUSTIFY-DESIGN 3.3 and 5): the numbers stage 4 compares - `Engine.tick` at 10/100/1,000 waiting records (the reference's and car-engine's, the same fixtures and row), host start, the command line's start, private memory, file sizes (v0.6.26's built offline from the tag); each prints a table and, with `--json`, writes it; not diffs, so `run.py` never runs them (`rust/GROUNDWORK.md`, "Seat R0" holds the commands for a quiet PC) |
 
 ## The entry point
 
@@ -662,3 +663,17 @@ else equal. `CAR_NUB_DUMP=<file>` writes both answers of every case. The re-diff
   same with the tag's `Store`. The claim's answer, what the ledger was told, each statement's rows or exception class,
   the errand guard's permission and its `held` asked, and both state files and the ledger's own file are held EQUAL.
 * The re-diff: `python -X utf8 tests/rustdiff/rediff_nu_c.py --reference v0.6.26`.
+Authoring aids (seat fixa): `CAR_INTENDED_COLLECT=<file>` makes a DIFFER case that no entry names (and a difference the
+leaves, settings, codex, app-server, config and store families report) be written to the file as one JSON line - family, test,
+case, both answers - instead of failing, so every case of an entry can be copied from one run; never set it on CI. A long
+case is named by `intended.case_name(label, case)` (its first 200 characters and a digest), and `intended.reordered(a, b)`
+says two answers hold the same values with their keys in another order, which the byte-for-byte families still fail on.
+The seat's own diffs are `diffs_fixa.py` (F9) and `diffs_fixa_cli.py` (F13); `rediff_fixa.py --reference v0.6.26` runs them
+with every family a fix touched and the Rust tests that hold each group.
+A word a beta lays into the bridge's `strings` (car-words `beta::TRANSLATED`, seat auditleft) is an entry whose cases are
+named `word <locale> <key>`, reference null, Rust the sentence; its own diff (diffs_auditleft `O4WordsDiff`) asks `strings`
+in all 22 languages and judges each through `held`, and every other stream of `BridgeBase.same` takes out exactly
+`, "<key>": <that sentence>` (`intended.without_added_words`) before comparing, so a sentence that drifts from its entry,
+or any other difference, still fails. A beta word in a catalog the reference also reads (core's or the advanced
+edition's, as GF3's) needs the same: an entry, a diff that judges it, and the families that compare that catalog taking out
+exactly the entry's bytes.

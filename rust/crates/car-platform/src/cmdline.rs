@@ -5,7 +5,6 @@
 //! before a quote its own way). A value the product registers - the sign-in Run value, a protocol handler, a
 //! shortcut's arguments, an uninstall string - is compared by its text, so it is made by these.
 
-use windows::Win32::Foundation::{HLOCAL, LocalFree};
 use windows::Win32::UI::Shell::CommandLineToArgvW;
 use windows::core::PCWSTR;
 
@@ -91,26 +90,20 @@ pub fn resolved(path: &str) -> String {
 pub fn parse_command(command: &str) -> Vec<String> {
     let text = wide(command);
     let mut count = 0i32;
-    // SAFETY: `text` is NUL-terminated and outlives the call; the array is freed with LocalFree below.
-    let pointer = unsafe { CommandLineToArgvW(PCWSTR(text.as_ptr()), &mut count) };
-    if pointer.is_null() {
-        return Vec::new();
-    }
-    let mut found = Vec::with_capacity(count.max(0) as usize);
-    for index in 0..count.max(0) as usize {
-        // SAFETY: the API returned `count` NUL-terminated strings.
-        let item = unsafe { *pointer.add(index) };
-        let length = (0..)
-            .take_while(|&offset| unsafe { *item.0.add(offset) } != 0)
-            .count();
-        // SAFETY: `length` units were just read from the string.
-        found.push(from_wide(unsafe {
-            std::slice::from_raw_parts(item.0, length)
-        }));
-    }
-    // SAFETY: the one block CommandLineToArgvW allocated.
+    let mut found = Vec::new();
+    // SAFETY: `text` is NUL-terminated and outlives the call; the array the call allocates is owned (freed once with
+    // LocalFree when the block ends) and holds `count` NUL-terminated strings, each read up to its NUL.
     unsafe {
-        let _ = LocalFree(Some(HLOCAL(pointer as *mut _)));
+        let pointer = CommandLineToArgvW(PCWSTR(text.as_ptr()), &mut count);
+        let Some(_array) = crate::win::Local::new(pointer.cast()) else {
+            return found;
+        };
+        found.reserve(count.max(0) as usize);
+        for index in 0..count.max(0) as usize {
+            let item = *pointer.add(index);
+            let length = (0..).take_while(|&offset| *item.0.add(offset) != 0).count();
+            found.push(from_wide(std::slice::from_raw_parts(item.0, length)));
+        }
     }
     found
 }

@@ -38,9 +38,27 @@ version...* takes you back with everything else kept.
 - **Diagnostics names a label Codex gives your conversations that this version does not know** - a kind of conversation or a program
   name - once, with the word and how many conversations carried it in the last day, and one notice says it once per version of Codex.
   Those conversations are still not recovered.
+- **One damaged file no longer stops the rest.** A conversation file with a damaged first line, a number too large to read or a
+  turn without its number no longer stops every other conversation from being read in that check; a settings file nested
+  absurdly deep is read as unreadable, so the defaults stand and the watcher still starts; and a Codex home that cannot be read
+  no longer ends the check of the others, as *Rescan* already did.
+- **A Codex helper that exits at once no longer makes every usage read wait 25 seconds.** The read is answered at once that the
+  helper is not available, on that call and every later one; a helper that is only slow is still waited for.
+- **A Codex error whose tag has no text is no longer reported as an unknown code called "type".**
+- **A state or log folder that is a junction is refused, as a symbolic link is,** so nothing is written through it into another
+  folder.
+- **A postponement whose time is absurdly large is refused with its own reason** in place of failing the check.
+- **The memory warning is no longer lost to one failed notification;** it is given again at the next look until one has gone out.
+- **While `CAR_NO_POWER_ACTION` is set, the Dashboard's power card says so in one line, in your language:** nothing is offered,
+  because the variable is set for this program.
 - **What the product says before it is installed names no Python.** The hint shown before setup has run says, in every
   language, that nothing else is needed first - no administrator rights and no manual download - where it also said no Python;
   the README and the guide say "Nothing to install first".
+- **Under the hood.** A record removed while it is being cancelled is answered as no such interruption; the command line over a
+  Codex home whose config is a file ends with an error line; and the Rust installer script carries no stray control byte. The
+  core's Windows code now owns every handle it opens, reaches the system through checked wrappers and waits for a process without
+  polling; its JSON values and the states and ids it reads are typed; and new tools measure start-up time, sizes and allocations
+  and count the places that still copy Python's shape, a count that may only fall. None of this changes what the program does.
 
 ### Advanced edition
 
@@ -69,6 +87,15 @@ version...* takes you back with everything else kept.
   "Codex changed".
 - **The timeline of a recovery says, in your language, why a Goal try's continuation was taken back** - Codex did not take it in
   time, so the ordinary continuation is sent once nothing ran; it showed only the line's code and state.
+- **An advanced feature's "a measurement failed" warning says when that verdict comes only from expired compatibility data** that
+  no newer data has replaced yet.
+- **The advanced edition's own session with Codex's helper also answers at once when the helper has ended,** in place of waiting
+  its whole time on that call and every later one.
+- **A translation file of the advanced features, or a Codex sign-in file, that is not UTF-8 is read as one that cannot be read:**
+  English stands in for the translation and arming goes on, and an account switch is refused with its reason, where the read
+  failed.
+- **Under the hood.** The check of Windows' *Allow wake timers* value frees what Windows handed back when its read of the power plan
+  fails.
 
 ## v0.6.27-beta — The advanced edition's Goal channel tried where it was not measured, the 5-hour window started again after a recovery, and the audit's fixes
 
