@@ -624,8 +624,8 @@
         "2cf52fda9",
         "93a38d8d4"
       ],
-      "sha256": "e7527237ebe44c13e887031fd1f93e16b509bf3985fc22a351062e9f854ae3e1",
-      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding)"
+      "sha256": "797a0ad7bfe05420819db234f7de5f64fccfdb9c2b7b3b8e68a9780f56dee639",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding; a skipped subtest or setUpClass held only by its whole test or class passing, a ledger holder only once reviewed, and tests/held_ledger.json naming what each skip names)"
     },
     "tests/test_durations_refresh.py": {
       "class": "S",

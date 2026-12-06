@@ -389,10 +389,11 @@ jobs:
           PARTS: "4"
           # The reach of the proxy's Rust lane, test by test (tests/rustdiff/reach.py; rust_lanes.py's --reach).
           CODEX_AR_REACH: ${{ runner.temp }}/reach-proxy.json
-          # What test.yml's advanced lane opted its suite into (seat gate): the one live WMI test (throwaway pythonw
-          # processes in a job of the test's own, killed when it ends) and the app-server schema the refusal table is held
-          # to (advanced/tests/test_advanced_measure.py), so they run here, on both lanes, rather than skip.
-          CODEX_AR_LIVE_WMI: "1"
+          # What test.yml's advanced lane opted its suite into (seat gate): the app-server schema the refusal table is held
+          # to (advanced/tests/test_advanced_measure.py), so it runs here, on both lanes, rather than skip. Not its live
+          # WMI test (CODEX_AR_LIVE_WMI): the proxy forwards wmi_escape.probe to car-adv, which makes no job or process
+          # there (tests/rustdiff/advproxy/proxy5d_wmi.py), so on Rust it can only fail (run 47680504022). It skips on
+          # both lanes, as before; tests/held_ledger.json names what holds it.
           CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --seconds "$env:RUNNER_TEMP\seconds.json" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher
@@ -517,7 +518,6 @@ jobs:
           CODEX_AR_TREE: main
           PART: ${{ matrix.part }}
           PARTS: "4"
-          CODEX_AR_LIVE_WMI: "1"
           CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --outcomes "$env:RUNNER_TEMP\proxy-outcomes.json"
       - name: The advanced window test that reads the real MCP launcher, on main's tree
