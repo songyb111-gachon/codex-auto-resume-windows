@@ -17243,3 +17243,73 @@ writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change
 * plans/v0627-rust/crate-map.md (outside the repository) still draws car-engine -> car-codex: the main session's to redraw.
 * The scan still finds a send by where a call sits and a caller by its name (seat ruststruct's "What it cannot see"): a send
   through a function pointer, or two functions of one name, can hide a path.
+
+## Seat heldfix: the held ledger's NOT HELD twins run what their Python tests check (branch `car-v0627-heldfix`, from car-v0627-heldrev `0f5c1a69f`, 2026-12-07)
+
+Seat heldrev reproduced the 44 twins of tests/held_ledger.json and found 20 NOT HELD: weaker, on another input, or a
+scan of source text. This seat made the 19 that are not the WMI one run what their Python tests check, on the same input
+or the nearest one the Rust core can be given, through the crates' own seams; what the Rust core cannot have is left out
+and named a RETIRED candidate, never faked.
+
+### What changed
+
+* Product: one behaviour, the port rule's - car-bin `roles::mcp` starts its start-for-Codex on a thread named
+  `start-for-codex`, as the reference names it (`car_machine::stack::try_spawn_deep`; a thread that cannot be had
+  closes the channel, as before). car-platform `WinRegistry::value_names` (RegEnumValueW) reads back every value name of
+  a key, for twins that count what the Run key holds - in its own `registry_names.rs`, since registry.rs is pinned at
+  741 lines (I15; its `handle` and `failure` became `pub(crate)`).
+* Twins that now run the code: car-control `twin_control_dashboard.rs` (a history car-store's validator refuses - a
+  record's thread id, a conversation's tier - costs neither the status, the pending list nor the week),
+  `twin_utf8_streams.rs` (a lone "\r" ends an MCP line, as universal newlines do); car-bin `twin_cli.rs` (exactly one
+  Run value), `twin_edition_from.rs` (the standard edition's NULL told `edition_changed(advanced)` once),
+  `twin_installed_home.rs` (`roles::bridge` and `roles::mcp` run from an installed project root and from a checkout:
+  the state each opens), `twin_start_with_codex.rs` (the thread's name; the finished server waits the grace at most; one
+  start, logged at the resolved home, only for an installation), new `twin_doctor_elsewhere.rs` (doctor and status on
+  tests/twin_machine's host and outside, the pairing's answer stood in for - knobs `paired` and `history` added to its
+  Recording); car-watcher new `twin_pairing_again.rs` (`pairing_of`'s steps: look again on the engine the app serves
+  from only where the engine moved and discovery answers).
+* rustdiff (the reference harness, against v0.6.26): diffs_store `DowngradedUnderTheLockDiff` (a record in every state
+  converted to 3, the cancel's `thread_of` + `cancel_thread` and the pause's `set_enabled` through LegacyStore on both
+  stores, the same file, then v0.6.10's own Store - tests/released.py, test_downgrade._TAGGED_STORE - opens car-store's
+  file: not refused, schema 3, every record); diffs_engine `test_continuation_text_fallback` (a budget of NaN makes the
+  continuation's words fail on both cores - `int(nan)` - while the budget's comparison lets the record through: one send
+  of the standard words, `continuation_text_fallback` logged; enginerun tags a NaN option for car-harness's line);
+  diffs_engine_plug `test_null_is_never_told` (due -> recovered with NULL and with a plug wanting P14: the plug told the
+  moves, no question reaching a plug with NULL); diffs_coreport2 PairingDiff (the Rust doctor's exit 1 and lines fed to
+  build/rust_install/install.ps1's closing block: the "[!]" warning, the problem named in the last word - in
+  `test_the_app_serving_an_unsigned_engine_of_its_package`).
+* tests/held_ledger.json: `by` names the new holders (first paths unchanged, so no Python skip line moved; no
+  `reviewed` - a separate reviewer reproduces them).
+
+### Proof
+
+* Every new or changed twin failed with the change it guards reverted: the Overview's Other failure propagated, the
+  week read as the history, the MCP reader's "\r" translation dropped; a second Run value; NULL told nothing; the
+  installed home dropped from the bridge, from the MCP server; the thread unnamed, the grace unbounded, a checkout
+  started, another home logged; the doctor's ELSEWHERE line, the status's, unmatched not a failure; pairing never looking
+  again, a refused discovery looked at anyway; LegacyStore's cancel leaving the conversation on (car-store, release
+  harness rebuilt): DowngradedUnderTheLockDiff differs at op 5; car-policy (harness rebuilt) the words' attempt count
+  not failing on NaN: test_continuation_text_fallback differs, no `continuation_text_fallback` logged; `Guarded::moved`
+  not handing the move to the plug: test_null_is_never_told differs, the plug's P14 question missing. The Rust installer's block not
+  warning on a failed doctor: PairingDiff's unsigned-engine case fails on the missing "[!]" line.
+* Gates, on the tree with dev's seat a1b17 merged (`c86fba6a9`), every CAR_NO_REAL_* guard set, TEMP on D:: `cargo fmt
+  --check`, `cargo clippy --locked --all-targets -D warnings` (car-control, car-platform, car-bin, car-watcher,
+  car-engine) rc=0; `cargo test --locked --no-fail-fast` of the same five: 11 FAIL, exactly the known guard refusals
+  (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1),
+  every other test OK; release build, then rustdiff against v0.6.26 (`-k DowngradedUnderTheLock -k
+  test_continuation_text_fallback -k test_null_is_never_told -k PairingDiff -k DowngradeDiff -k LegacyDiff`): 13 EQUAL,
+  0 DIFFER; `check_groundwork.py` OK; test_split_runs, test_tag_amendments, test_rust_structure UNITTEST; privacy_scan
+  clean on every changed file. No Python skip line moved (every first path kept), so tests/tag_amendments.json is
+  untouched.
+
+### What is left
+
+* RETIRED candidates (the owner's): test_continuation `test_the_text_is_decided_before_anything_is_claimed` - the
+  fallback build (the category's standard words, default language and style) cannot fail for any category the store
+  accepts, so no input reaches the both-fail path without a patch; test_single_rules Utf8Tests, its refusal part - no
+  Rust stream lacks or refuses `reconfigure`, and the Rust core sets no console code page whose failure could stand in;
+  test_plug_points `test_null_is_never_told`, its "NULL's Guarded never entered" part - NULL's hooks are the trait's
+  no-op defaults, so entering it has no effect to observe.
+* Discovery's own choice among engines (test_another_official_build_in_bin_is_found_by_discovery_itself) runs on the
+  real Platform with no seam; the twins stand in for the engine found.
+* The rustdiff cases run where run.py runs (no CI job yet - seat diffci's).

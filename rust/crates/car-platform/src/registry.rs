@@ -390,7 +390,7 @@ pub struct WinRegistry {
     next: RefCell<u64>,
 }
 
-fn failure(code: WIN32_ERROR) -> RegError {
+pub(crate) fn failure(code: WIN32_ERROR) -> RegError {
     if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
         RegError::NotFound
     } else {
@@ -437,45 +437,8 @@ impl WinRegistry {
         KeyId(*next)
     }
 
-    fn handle(&self, key: KeyId) -> HKEY {
+    pub(crate) fn handle(&self, key: KeyId) -> HKEY {
         self.open.borrow().get(&key.0).copied().unwrap_or_default()
-    }
-
-    /// The names of every value of the key at `path` (`winreg.EnumValue` until no more), in the order Windows gives
-    /// them: what a key holds, read back whole (the Rust twins ask how many values the Run key holds, as the tag tests
-    /// asked their FakeWinreg). No product code reads it.
-    pub fn value_names(&self, root: Root, path: &str) -> Result<Vec<String>, RegError> {
-        use windows::Win32::Foundation::ERROR_NO_MORE_ITEMS;
-        use windows::Win32::System::Registry::RegEnumValueW;
-        let key = Open::read(self, root, path, KEY_READ)?;
-        let handle = self.handle(key.id);
-        let mut names = Vec::new();
-        for index in 0u32.. {
-            // A value name is at most 16,383 characters.
-            let mut name = vec![0u16; 16_384];
-            let mut length = u32::try_from(name.len()).unwrap_or(u32::MAX);
-            // SAFETY: `name` holds `length` characters; no data or type is asked.
-            let code = unsafe {
-                RegEnumValueW(
-                    handle,
-                    index,
-                    Some(windows::core::PWSTR(name.as_mut_ptr())),
-                    &mut length,
-                    None,
-                    None,
-                    None,
-                    None,
-                )
-            };
-            if code == ERROR_NO_MORE_ITEMS {
-                break;
-            }
-            if code != ERROR_SUCCESS {
-                return Err(failure(code));
-            }
-            names.push(String::from_utf16_lossy(&name[..length as usize]));
-        }
-        Ok(names)
     }
 }
 

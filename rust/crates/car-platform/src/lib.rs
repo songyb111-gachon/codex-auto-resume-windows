@@ -58,6 +58,7 @@ pub mod random;
 pub mod realengine;
 pub mod realworld;
 pub mod registry;
+pub mod registry_names;
 pub mod registry_reads;
 pub mod restart;
 pub mod shortcut;
