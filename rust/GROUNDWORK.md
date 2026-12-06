@@ -17025,3 +17025,75 @@ the product's Python runs hot, nothing where it does not (the Rust lanes' time i
   there. `rust_lanes.run_lane/run_files/run_proxy` take a last `reach` argument (default None).
 * Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
   reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
+
+## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
+
+TESTS-RUST-DESIGN seat 4, the owner's T5 ("예", 2026-12-06): `tests/test_rust_structure.py` is the Rust twin of the Python structure
+tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both languages; the Python tests stay while `src/` does).
+
+### What it is
+
+* `tests/rustscan.py` (no test of its own; the twin of srcscan.py): Python standard library only, no cargo. Manifests are read
+  with `tomllib`; sources are tokenised (comments, plain/raw/byte strings, characters, lifetimes, identifiers) and every item
+  marked `#[cfg(test)]` or `#[test]` is cut out, so a scan sees what ships: `src/` of every crate of `rust/` and
+  `advanced/rust/` (the dev harness `car-harness` is held out of every product scan and proved depended on by no crate).
+  Every listing raises when it finds nothing, so a renamed crate or file fails loudly.
+* `tests/test_rust_structure.py`: each rule is one function over a `Tree` (`a1_findings` ... `i15_findings`) returning findings;
+  one test class per rule asks it of the checkout and wants none. `ShownToFail` asks the same functions of the checkout with ONE
+  file changed in memory (`Tree(root, overrides=...)`, no copy, nothing written) and wants the finding that change must cause.
+  Tables of what is allowed (send sites, argv functions, PowerShell lines, the decided crate graph, layer ranks, python(w).exe
+  names) are written in the test with a reason each, and an entry that matches nothing fails like a new site does.
+
+### What each class holds on Rust
+
+* A1 `OneSenderTests`: a call of `send`, `send_within`, `send_shared` or `worker_send` whose first two arguments name a thread
+  exists only at the nine listed sites of car-engine (Engine::dispatch, dispatch_record, guarded_send and the engine's seam
+  delegations) and, in the advanced workspace, the Goal channel and measure.rs's m2b_try; functions named `send` that take a
+  thread are defined only in listed files; the plug is asked for its sender only where listed; Engine::dispatch binds `sender`
+  once, from `self.plug.sender(..)`; from car-control, car-surface and everything below them the crate graph reaches neither
+  car-engine nor car-adv*; only car-watcher, car-adv and the harness depend on car-engine; `turn/start`, `turn/steer`,
+  `thread/resume`, `thread/queue/add|list` are spelled nowhere in core and in the advanced edition only in car-adv's Codex
+  client, headless run, restore and measurements; `inject_items` and `thread/start` nowhere.
+* A2 `OneSendChannelTests`: `"queue"` as an argument beside an option exists only in `Backend::send_argv` and
+  `Backend::queue_interface_ok`; `--message` as an argument only there and in car-policy's length check; the one function that
+  builds the send's argv and starts a process is `Backend::send_start`, reached only from `send`, `send_within` and
+  `send_shared`; no shell word in them; the App Server's allowlist is exactly initialize / account/rateLimits/read /
+  thread/queue/delete, and `thread/queue/delete` is spelled only at the three places listed.
+* A3 `ExactConversationTests`: `--last` is spelled only in car-bin's refusal; `send_preflight` checks `canonical_uuid` before it
+  builds the argv and every entry asks it before `send_start`; `delete_queue` checks both ids before it opens the server; the
+  argv spells only queue / --thread / --message={prompt} / --remote / unix://.
+* B17 `LayerTests`: the crate graph of both workspaces equals the tables written in the test (STANDARD_GRAPH, ADVANCED_GRAPH),
+  every edge goes strictly down the RANK table, no standard crate names car-adv*, nothing depends on car-harness, car-engine has
+  no dependency on rusqlite, car-store, car-platform or a Windows crate and names none of them, `unsafe` or `std::process` in its
+  source, car-engine names car_codex only in its three adapters, car-surface and car-bin have no car-codex dependency, car-machine
+  depends on exactly indexmap and serde_json and names no car_ crate, no crate but car-platform depends on `windows`, and
+  only car-platform's spawn.rs makes a process.
+* F6 `OnePowerShellPlaceTests`: only spawn.rs calls CreateProcessW / ShellExecute / Command::new; `-Command` is spelled only in
+  pwsh.rs `script_argv`, no encoded command anywhere, `pwsh::run` is called from four listed sites, and every place that builds a
+  `-NoProfile` command line or the `System32\WindowsPowerShell` path is in a table.
+* F13 `NoInterpreterTests`: no interpreter-embedding crate (pyo3, rustpython, mlua, rhai, v8 ...) in any manifest or either
+  Cargo.lock; only car-legacy builds `python`/`pythonw`; python(w).exe is named only at five listed places, none of which starts a
+  process; car-legacy's one starting function is `run`, a `Plan` is made only by `plan()` (from `line_for` over ACCEPTED) and
+  `entry()` plans before it runs.
+* I15 `SafetyScansAndSizesTests`: golden.rs's one scanner still reads every crate's `src` and `examples` for
+  Command::new / CreateProcessW / ShellExecute; check_groundwork.py's two edge tables equal this test's and a workflow runs it; no
+  cycle; tests/data/rust_release_budget.json has its four sizes and build/rust_release.py and release.yml still run
+  `--check-budget`. The rule says the Rust crates have no module ceiling, so there is none (91 of 584 source files are over the
+  Python budget of 700 lines, with their inline tests): the Rust size limit is the archives' budget, and that is what is held.
+
+### What it cannot see
+
+* Where a value came from: a send site is found by where a call sits, not by what reaches it (a function that receives a Backend
+  and calls `.send(thread, ..)` is a site, found; a send written through a macro or a function pointer is not). `pwsh::run`'s
+  script argument is not traced to a constant: the four call sites are pinned, a fifth fails until a person has read it.
+* The C# programs (the popup, card and panel windows are C#); the second half of F13 (a system Python never sets up a second
+  installation); what a cargo feature turns on; a crate that is not a workspace member.
+* `#[cfg(test)]`-only code is cut, so a send in a test module is invisible by design.
+
+### For the main session and the other seats
+
+* CI: `scripts/test_parts.py` discovers `tests/test*.py` itself and deals a file it has no seconds for as the median of the
+  measured ones, so the new file runs in every standard, advanced and release part with no line added; `tests/rustscan.py` is not
+  a test module. About 20 s of its own.
+* A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
+  `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.
