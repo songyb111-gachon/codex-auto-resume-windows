@@ -92,9 +92,10 @@ pub static __imp_ExitProcess: unsafe extern "system" fn(u32) -> ! = exit_with_pr
 
 
 def tools() -> Path:
-    sysroot = subprocess.run(["rustc", "--print", "sysroot"], cwd=STD, capture_output=True, text=True, check=True,
-                             creationflags=NO_WINDOW).stdout.strip()
-    host = re.search(r"host: (\S+)", subprocess.run(["rustc", "-vV"], cwd=STD, capture_output=True, text=True, check=True,
+    sysroot = subprocess.run(["rustc", "--print", "sysroot"], cwd=STD, capture_output=True, text=True, encoding="locale",
+                             errors="replace", check=True, creationflags=NO_WINDOW).stdout.strip()
+    host = re.search(r"host: (\S+)", subprocess.run(["rustc", "-vV"], cwd=STD, capture_output=True, text=True,
+                                                     encoding="locale", errors="replace", check=True,
                                                      creationflags=NO_WINDOW).stdout).group(1)
     return Path(sysroot) / "lib" / "rustlib" / host / "bin"
 
