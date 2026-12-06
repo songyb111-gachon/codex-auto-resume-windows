@@ -49,7 +49,7 @@ them, re-surveyed on 2026-09-12, saying what each does better than this one.
 
 ## Install
 
-**Windows 10/11. No Python needed. No administrator rights.**
+**Windows 10/11. Nothing to install first. No administrator rights.**
 
 ### With the setup program (recommended)
 
