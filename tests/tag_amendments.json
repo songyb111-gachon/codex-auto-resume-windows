@@ -18,7 +18,8 @@
     "first-beta-release": "owner 2026-12-04 (DECISIONS.md '첫베타'): from the v0.6.27 first beta the release run's tests are rust.yml's jobs, called by release.yml, and the release lane's files no Rust job runs (rust_lanes.py --release-rest); a tag test that pins release.yml's Python test job reads the new shape, every assertion on what gates the build kept or made stricter",
     "pyword": "owner 2026-12-05, verbatim \"설치 프로그램 로그 같은거도 다 수정했어? 파이썬 빠지고 러스트로 바뀐거에 맞추어서\" and \"apng 설치 장면에 파이썬 언급이 있길래\" (seat pyword, rust/PYWORD-AUDIT.md): what the Rust build shows or prints for a person names no Python it does not have - the Rust installer's line after the copy is '[ok] The program files are in place', the setup window's bar reads it beside the '[ok] Bundled Python' line an earlier version's own installer prints, and the install motion's scripted run is the Rust installer's; a tag test that reads the Python installer's lines reads the Rust installer's too, every assertion kept",
     "pill": "owner 2026-12-05, verbatim \"앱 내 버전 표기에는 알파랑 베타 쓰는거 빼자\" and \"알약에서만 빼줘\" (seat pill): the version's pill at the tabs' end shows the number without its pre-release part (0.6.27 for 0.6.27-beta), and only the pill - Diagnostics' Version row, the tray, setup, the picker and the logs keep the full version; a tag test that pins the pill's source or reads the pill's text reads the number cut at its pre-release part, every other assertion kept",
-    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged"
+    "rtl-wrap": "the first beta ships the finished beta features (owner 2026-12-01 and 2026-12-04, DECISIONS.md '#72 and the first beta's scope'); their Advanced-page words wrapped one line taller read right to left than left to right (test_advanced_page_mirrored, a tag test, red on dev CI 47399780528: Windows' right-to-left wrapping counts the space a line ends at), so the window breaks text read right to left, or in a language written right to left, into its lines itself, as it breaks Korean (seat mirrorfix, gui/SoftTheme.cs Soft.BreaksItself); a tag test that pins the old wrapping source reads the new one, and the remembered-measure test compares with Label every case the cache still serves and holds that the right-to-left cases, and only those, break their own lines and never ask Label - main session 2026-12-05 while the owner was away, listed for the owner's look before the beta is tagged",
+    "tests-rust-centred": "owner 2026-12-06 (DECISIONS.md 'Tests Rust-centred', T1/T2/T7/T10; seat gate, v0.6.27-beta.3): test.yml, the README badge's workflow, becomes the Rust gate - it calls rust.yml (the suite on the Rust core in each edition's lane, the advanced proxy, and on main's tree too), runs the release lane's files no Rust job runs on both trees and one tooling job on the newest Python - and the Python-core lanes leave CI once `scripts/test_parts.py --held` proves every test id they ran is held; a tag test that pins test.yml's or python_support.json's shape reads the new shape, every assertion on what gates a merge kept or made stricter (it continues first-beta-release, 2026-12-04)"
   },
   "classes": {
     "W-i": "the input or anchor follows an owner-decided interface change; every behavioural assertion is kept",
@@ -618,12 +619,13 @@
     },
     "tests/test_split_runs.py": {
       "class": "S",
-      "decision": "first-beta-release",
+      "decision": "tests-rust-centred",
       "commits": [
-        "2cf52fda9"
+        "2cf52fda9",
+        "93a38d8d4"
       ],
-      "sha256": "419709f093954ec9d6f356c8917eeb959026d377bad28992d958692450de5c0d",
-      "keeps": "every tag check of the runner and test.yml; release.yml's test job is the rest in 2 parts (was the release lane in 6), its build needs [rust, test] and runs neither test_parts nor rust_lanes; main-tree stays the release lane in 6 parts on the release's Python, and the release's rest is a subset of that lane"
+      "sha256": "e7527237ebe44c13e887031fd1f93e16b509bf3985fc22a351062e9f854ae3e1",
+      "keeps": "every tag check of the runner, release.yml and sync-ko.yml; release.yml's test job is the rest in 2 parts, its build needs [rust, test]; test.yml keeps every part's outcomes apart from its seconds, its rest's seconds reach the release lane's table, and HeldTests hold --held (every old test id held with its edition on its tree, or a finding)"
     },
     "tests/test_durations_refresh.py": {
       "class": "S",
@@ -687,6 +689,15 @@
       ],
       "sha256": "c32601076595b9d4ab4c7dc0eeff90961d2785b37d744ea1a4c18584e19aab80",
       "keeps": "every tag check: each remembered answer equals a fresh Label's for every case the cache serves, a label asked twice answers alike, the asked-once and bounded tests; the right-to-left 'reading' cases are counted apart and a new test holds they are exactly that variant and never reach Label (stricter)"
+    },
+    "tests/test_python_support.py": {
+      "class": "S",
+      "decision": "tests-rust-centred",
+      "commits": [
+        "93a38d8d4"
+      ],
+      "sha256": "788b82ccb8e5ba94622574a9443adafc28f0370bb389348581c0debcd3c2b1e4",
+      "keeps": "every policy, document and release check is the tag's; test.yml asks for the newest Python in the test job and the tooling job only, and pins the bundled patch in the main-tree and rest jobs only, each job read alone"
     }
   },
   "restored": {},
