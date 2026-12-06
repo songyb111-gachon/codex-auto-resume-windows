@@ -560,24 +560,17 @@ def a3_findings(tree: Tree) -> list[str]:
 # ---------------------------------------------------------------------------------------------------------------------
 # F6: the processes the product starts.
 # ---------------------------------------------------------------------------------------------------------------------
-# PowerShell command lines. F6: "PowerShell by its full path with constant scripts". The one that takes a script as text is
-# car-platform's pwsh.rs (script_argv, `-Command <constant>`, values in the environment); the others run a script this
-# product ships, by `-File <path>`, and take nothing in a command. Where the Rust core has more than one place that builds
-# such a line, the table says which: the rule's text does not forbid them (the setup program's installer and bootstrap are
-# named in it), the design's "one builder" is NOT met - see the return of seat ruststruct. The table only shrinks.
-POWERSHELL_LINES = {
-    "car-platform pwsh.rs script_argv": "the inline-script builder: -NoProfile -NonInteractive -Command <constant script>",
-    "car-platform addremove.rs uninstall_command": "-File of the uninstall script (Apps entry)",
-    "car-bin lib.rs setup": "-File install\\install.ps1 (the setup program's handover, F6 text)",
-    "car-codex compat/evaluator.rs run_refresh": "-File scripts\\bootstrap.ps1 -Compatibility (the registry refresh)",
-    "car-adv engine/updatecheck.rs run_check_with": "-File scripts\\bootstrap.ps1 -CheckOnly (the advanced update look)",
-}
-POWERSHELL_PATHS = {
-    "car-platform pwsh.rs executable": "pwsh::executable, the one the scripts run with",
-    "car-platform addremove.rs powershell_under": "the uninstall line's own copy (car-platform)",
-    "car-bin lib.rs powershell": "the setup program's own SystemRoot lookup",
-    "car-codex compat/evaluator.rs run_refresh": "the refresh's own lookup, from the environment it is handed",
-}
+# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once (seat f6one, the owner's
+# word "fix the code", 2026-12-07): car-platform's pwsh.rs has ONE builder of every PowerShell command line, `argv` (the
+# `-Command <constant>` line, values in the environment, and the `-File <script this product ships>` lines of the Apps
+# entry's uninstall, the setup program's handover, the compatibility refresh and the advanced update check), and ONE
+# place PowerShell's path is spelled, `under` (Windows PowerShell 5.1 under a Windows folder; each caller names its folder
+# as its reference read it, none looks on PATH). A switch of a PowerShell line, or the path, spelled anywhere else is a
+# second builder or a second lookup.
+POWERSHELL_BUILDER = "car-platform pwsh.rs argv"
+POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
+POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
+POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
 PWSH_RUN_CALLS = {"car-platform shortcut.rs run_script", "car-surface seam.rs SystemPowerShell::run",
                   "car-adv control/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
 
@@ -593,40 +586,45 @@ def f6_findings(tree: Tree) -> list[str]:
         found.append("car-platform's spawn.rs no longer calls CreateProcessW")
     lines, paths, runs, encoded = set(), set(), set(), []
     for workspace in (STD, ADV):
-        for crate, rel, src in tree.product(workspace, containing=re.compile(r"NoProfile|WindowsPowerShell|Encoded|pwsh")):
+        for crate, rel, src in tree.product(workspace, containing=re.compile(r"-No|-ExecutionPolicy|-File|-Command|-[eE]|"
+                                                                             r"(?i:powershell)|Encoded|pwsh")):
             if crate in DEV_ONLY:
                 continue
             for i, text, q in src.strings():
-                if text == "-NoProfile":
-                    lines.add(where(crate, rel, q))
-                if text == "WindowsPowerShell":
-                    paths.add(where(crate, rel, q))
+                site = where(crate, rel, q)
+                if text in POWERSHELL_SWITCHES:
+                    lines.add(site)
+                    if site != POWERSHELL_BUILDER:
+                        found.append("a PowerShell command line is built at %s (it spells %s): F6 has one builder, %s - "
+                                     "call car_platform::pwsh::argv" % (site, text, POWERSHELL_BUILDER))
+                if text.lower() in POWERSHELL_PATH_WORDS:
+                    paths.add(site)
+                    if site != POWERSHELL_LOOKUP:
+                        found.append("the PowerShell path is spelled at %s (%s): F6 has one lookup, %s - call "
+                                     "car_platform::pwsh::under" % (site, text, POWERSHELL_LOOKUP))
                 if text.lower().startswith(("-enc", "-ec", "-e ")) or text.lower() in ("-e", "-ec") or "encodedcommand" in text.lower():
-                    encoded.append(where(crate, rel, q))
-                if text == "-Command" and where(crate, rel, q) != "car-platform pwsh.rs script_argv":
-                    found.append("%s hands PowerShell a script text outside pwsh.rs" % where(crate, rel, q))
+                    encoded.append(site)
+                if text == "-Command" and site != POWERSHELL_BUILDER:
+                    found.append("%s hands PowerShell a script text outside pwsh.rs" % site)
             for i, name, _n, q in src.calls({"run"}):
                 if [t.text for t in src.tokens[i - 3:i]] == ["pwsh", ":", ":"]:
                     runs.add(where(crate, rel, q))
     found.extend("%s builds an encoded PowerShell command (issue #65)" % site for site in encoded)
-    for site in sorted(lines - set(POWERSHELL_LINES)):
-        found.append("a PowerShell command line is built at %s: not one the table knows" % site)
-    for site in sorted(set(POWERSHELL_LINES) - lines):
-        found.append("%s builds no PowerShell line now: take it off the table" % site)
-    for site in sorted(paths - set(POWERSHELL_PATHS)):
-        found.append("the PowerShell path (System32\\WindowsPowerShell) is built at %s: not one the table knows" % site)
-    for site in sorted(set(POWERSHELL_PATHS) - paths):
-        found.append("%s builds no PowerShell path now: take it off the table" % site)
+    if POWERSHELL_BUILDER not in lines:
+        found.append("%s builds no PowerShell line now: the one builder is gone or renamed" % POWERSHELL_BUILDER)
+    if POWERSHELL_LOOKUP not in paths:
+        found.append("%s spells no PowerShell path now: the one lookup is gone or renamed" % POWERSHELL_LOOKUP)
     for site in sorted(runs - PWSH_RUN_CALLS):
         found.append("pwsh::run is called from %s: its script must be proved a constant, then add it to the table" % site)
     for site in sorted(PWSH_RUN_CALLS - runs):
         found.append("%s calls no pwsh::run now: take it off the table" % site)
-    # The scripts are constants: pwsh.rs builds the one `-Command` line from its `script` parameter and a fixed prefix, and
-    # no format!/concat of a value goes into it.
+    # The scripts are constants: the builder hands its script (or the script file's path) on as one argument, and no
+    # format!/concat of a value goes into the line; script_argv, the `-Command` line, is the builder's and nothing more.
     pwsh = tree.source("rust/crates/car-platform/src/pwsh.rs")
-    fns = [fn for fn in pwsh.fns if fn.name == "script_argv"]
-    if len(fns) != 1 or any(t.text in ("format", "concat") for t in pwsh.tokens[fns[0].body_start:fns[0].body_end]):
-        found.append("pwsh.rs's script_argv is not one function that hands its script on untouched")
+    for name in ("argv", "script_argv"):
+        fns = [fn for fn in pwsh.fns if fn.name == name]
+        if len(fns) != 1 or any(t.text in ("format", "concat") for t in pwsh.tokens[fns[0].body_start:fns[0].body_end]):
+            found.append("pwsh.rs's %s is not one function that hands its script on untouched" % name)
     return found
 
 
@@ -717,6 +715,12 @@ WORKSPACES_ROOT = rustscan.WORKSPACES
 # I15: one scanner, imports downward (decided edges), the archives' size budget.
 # ---------------------------------------------------------------------------------------------------------------------
 BUDGET_KEYS = ("standard_app_mib", "advanced_extra_mib", "standard_binaries_mib", "advanced_binaries_extra_mib")
+# I15 has no Rust module ceiling, and the owner's word on seat ruststruct (2026-12-07) keeps it so - but the list of
+# shipped Rust files over the Python budget of 700 lines may only shrink: tests/data/rust_long_files.json pins each one
+# (its path from the root -> its lines, inline tests included, as they were). A file not on the list over 700 lines, or a
+# listed one past its pin, fails; a listed one that shrank passes, and the test says to lower its pin or take it off.
+LONG_LINES = 700
+LONG_FILES = "tests/data/rust_long_files.json"
 
 
 def _load_groundwork(tree: Tree):
@@ -725,6 +729,46 @@ def _load_groundwork(tree: Tree):
     module.__dict__["__file__"] = str(tree.root / "rust" / "tools" / "check_groundwork.py")
     exec(compile(tree.read("rust/tools/check_groundwork.py"), "rust/tools/check_groundwork.py", "exec"), module.__dict__)
     return module
+
+
+def line_counts(tree: Tree) -> dict[str, int]:
+    """{file: its lines} of every shipped source of both workspaces (the dev harness is no product)."""
+    out = {}
+    for workspace in (STD, ADV):
+        for crate, folder in tree.crates(workspace).items():
+            if crate in DEV_ONLY:
+                continue
+            for rel in tree.product_files(folder):
+                out[rel] = len(tree.read(rel).splitlines())
+    return out
+
+
+def long_file_findings(tree: Tree) -> tuple[list[str], list[str]]:
+    """(findings, notes): the long files against their pins; a note is a pin a writer may lower, never a failure."""
+    try:
+        pinned = json.loads(tree.read(LONG_FILES))
+    except (ScanError, ValueError) as error:
+        return ["%s cannot be read: %s" % (LONG_FILES, error)], []
+    if not isinstance(pinned, dict) or not all(
+            isinstance(v, int) and not isinstance(v, bool) and v > LONG_LINES for v in pinned.values()):
+        return ["%s is not {path: lines over %d}" % (LONG_FILES, LONG_LINES)], []
+    found, notes = [], []
+    counts = line_counts(tree)
+    for rel, lines in sorted(counts.items()):
+        if rel not in pinned and lines > LONG_LINES:
+            found.append("%s has %d lines, over %d, and is not on %s: the list of long Rust files may only shrink "
+                         "(I15) - split it" % (rel, lines, LONG_LINES, LONG_FILES))
+        elif rel in pinned and lines > pinned[rel]:
+            found.append("%s grew to %d lines past its pin of %d in %s: a long Rust file may only shrink (I15) - "
+                         "split it, or move what you added elsewhere" % (rel, lines, pinned[rel], LONG_FILES))
+    for rel, pin in sorted(pinned.items()):
+        if rel not in counts:
+            notes.append("%s is pinned in %s but is gone: take it off" % (rel, LONG_FILES))
+        elif counts[rel] <= LONG_LINES:
+            notes.append("%s has %d lines now: take it off %s" % (rel, counts[rel], LONG_FILES))
+        elif counts[rel] < pin:
+            notes.append("%s shrank to %d lines: lower its pin in %s from %d" % (rel, counts[rel], LONG_FILES, pin))
+    return found, notes
 
 
 def i15_findings(tree: Tree) -> list[str]:
@@ -767,6 +811,7 @@ def i15_findings(tree: Tree) -> list[str]:
         found.append("build/rust_release.py no longer holds the archives to rust_release_budget.json")
     if "--check-budget" not in tree.read(".github/workflows/release.yml"):
         found.append("release.yml no longer runs the archive size check (--check-budget)")
+    found.extend(long_file_findings(tree)[0])
     return found
 
 
@@ -835,6 +880,13 @@ class SafetyScansAndSizesTests(unittest.TestCase):
 
     def test_the_rule_holds_on_the_rust_tree(self):
         self.assertEqual(i15_findings(TREE), [])
+
+    def test_the_long_files_list_may_only_shrink(self):
+        found, notes = long_file_findings(TREE)
+        self.assertEqual(found, [])
+        if notes:   # a pin a writer may lower: said, not failed
+            sys.stderr.write("\n%s: %s\n" % (LONG_FILES, "; ".join(notes)))
+        self.assertGreater(len(line_counts(TREE)), 100, "the scan counted almost nothing")
 
 
 class ScannerTests(unittest.TestCase):
@@ -992,6 +1044,35 @@ class ShownToFail(unittest.TestCase):
         tree = appended("rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-EncodedCommand";')
         self.assertFinding(f6_findings(tree), "encoded PowerShell command")
 
+    def test_f6_a_second_builder_beside_the_first(self):
+        tree = appended("rust/crates/car-platform/src/addremove.rs",
+                        'fn line(p: &str) -> Vec<String> { vec![p.into(), "-NoLogo".into(), "-ExecutionPolicy".into()] }')
+        self.assertFinding(f6_findings(tree), "a PowerShell command line is built at car-platform addremove.rs line",
+                           "one builder")
+
+    def test_f6_a_second_builder_inside_pwsh(self):
+        tree = appended("rust/crates/car-platform/src/pwsh.rs",
+                        'pub fn file_argv(s: &str, f: &str) -> Vec<String> { vec![s.into(), "-NoProfile".into(), "-File".into(), f.into()] }')
+        self.assertFinding(f6_findings(tree), "built at car-platform pwsh.rs file_argv (it spells -NoProfile)")
+
+    def test_f6_a_second_lookup(self):
+        tree = appended("rust/crates/car-bin/src/lib.rs",
+                        'fn shell(root: &Path) -> PathBuf { root.join("System32").join("WindowsPowerShell") }')
+        self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-bin lib.rs shell", "one lookup")
+        tree = appended("rust/crates/car-codex/src/compat/evaluator.rs", 'const SHELL: &str = "PowerShell.exe";')
+        self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-codex compat/evaluator.rs")
+
+    def test_f6_the_one_builder_and_lookup_renamed(self):
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn argv(", "pub fn line(")
+        self.assertFinding(f6_findings(tree), "car-platform pwsh.rs argv builds no PowerShell line now")
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn under(", "pub fn below(")
+        self.assertFinding(f6_findings(tree), "car-platform pwsh.rs under spells no PowerShell path now")
+
+    def test_f6_a_value_formatted_into_the_line(self):
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "line.push(script.to_owned());",
+                       'line.push(format!("& {{ {script} }}"));')
+        self.assertFinding(f6_findings(tree), "pwsh.rs's argv is not one function that hands its script on untouched")
+
     def test_f6_a_new_pwsh_run_site(self):
         tree = appended("rust/crates/car-config/src/lib.rs", "fn go(s: &Starter) { let _ = pwsh::run(s, SCRIPT, &[], T); }")
         self.assertFinding(f6_findings(tree), "pwsh::run is called from car-config")
@@ -1030,6 +1111,26 @@ class ShownToFail(unittest.TestCase):
     def test_i15_the_release_run_not_checking_the_budget(self):
         tree = changed(".github/workflows/release.yml", "--check-budget", "--no-budget")
         self.assertFinding(i15_findings(tree), "--check-budget")
+
+    def test_i15_a_new_file_over_700_lines(self):
+        planted = "rust/crates/car-config/src/planted_long.rs"
+        tree = Tree(ROOT, {planted: "// planted\n" * (LONG_LINES + 1)}, base=TREE)
+        self.assertFinding(i15_findings(tree), planted, "701 lines", "not on " + LONG_FILES)
+        at_the_line = Tree(ROOT, {planted: "// planted\n" * LONG_LINES}, base=TREE)
+        self.assertEqual(long_file_findings(at_the_line)[0], [])
+
+    def test_i15_a_listed_file_grown_past_its_pin(self):
+        rel, pin = sorted(json.loads(TREE.read(LONG_FILES)).items())[0]
+        tree = appended(rel, "// grown")
+        self.assertFinding(i15_findings(tree), rel, "past its pin of %d" % pin)
+
+    def test_i15_a_listed_file_that_shrank_passes_and_is_told_to_lower_its_pin(self):
+        rel, pin = sorted(json.loads(TREE.read(LONG_FILES)).items())[0]
+        text = TREE.read(rel)
+        tree = Tree(ROOT, {rel: text[:text.rindex("\n", 0, len(text) - 1) + 1]}, base=TREE)
+        found, notes = long_file_findings(tree)
+        self.assertEqual(found, [])
+        self.assertIn("%s shrank to %d lines: lower its pin" % (rel, pin - 1), "; ".join(notes))
 
 
 if __name__ == "__main__":

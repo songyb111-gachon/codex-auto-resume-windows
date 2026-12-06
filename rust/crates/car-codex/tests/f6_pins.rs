@@ -122,3 +122,46 @@ fn no_shell_under_the_folder_runs_nothing() {
     assert!(format!("{:?}", found.unwrap()).contains("incomplete"));
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// The refresh's shell path as `run_refresh` joined it before (ntpath's join, part by part, then pathlib's text) and as
+/// car-platform's one lookup joins it now, the same for every kind of folder a SystemRoot can name.
+#[test]
+fn the_one_lookup_gives_the_refresh_the_path_it_joined() {
+    use car_config::winpath;
+    let before = |root: &str| {
+        winpath::path_str(&winpath::join(
+            &winpath::join(
+                &winpath::join(&winpath::join(root, "System32"), "WindowsPowerShell"),
+                "v1.0",
+            ),
+            "powershell.exe",
+        ))
+    };
+    let now = |root: &str| winpath::path_str(&car_platform::pwsh::under(root).to_string_lossy());
+    for root in [
+        r"C:\Windows",
+        "C:/Windows",
+        r"C:\Windows\",
+        "C:/Windows/",
+        r"C:\\Windows",
+        "C:/./Windows",
+        r"C:\Windows\..\Windows",
+        "C:",
+        r"C:\",
+        "",
+        ".",
+        "Windows",
+        r"\Windows",
+        r"\\server\share",
+        r"\\server\share\Windows",
+        "//server/share/Windows/",
+        r"\\?\C:\Windows",
+        r"\\.\C:\Windows",
+        r"D:\Odd Root",
+        "D:/Odd Root//",
+        r"C:\Windows\ ",
+        r"C:\Windows.",
+    ] {
+        assert_eq!(now(root), before(root), "{root:?}");
+    }
+}
