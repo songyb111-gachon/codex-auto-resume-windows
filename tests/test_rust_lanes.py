@@ -143,7 +143,11 @@ class TheLanesInRustYmlTests(unittest.TestCase):
         self.assertIn("PART: ${{ matrix.part }}", step)
         self.assertEqual(_run(step), 'python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" '
                                      '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
-                                     '--seconds "$env:RUNNER_TEMP\\seconds.json"')
+                                     '--seconds "$env:RUNNER_TEMP\\seconds.json" '
+                                     '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
+        # test.yml's advanced lane's opt-ins (seat gate): the live WMI test and the schema check run here, not skip.
+        self.assertIn('CODEX_AR_LIVE_WMI: "1"', step)
+        self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema", step)
         page = _step(proxy, "The advanced window test that reads the real MCP launcher")
         # once in the run: in the last part only
         self.assertIn("if: always() && matrix.part == %d" % declared, page)
@@ -295,10 +299,154 @@ class ProxyTests(unittest.TestCase):
         self.assertTrue(all(dealt))
 
     def test_the_proxy_takes_no_suite_option(self):
-        for extra in (["--files", "tests/test_x.py"], ["--outcomes", "x.json"]):
+        for extra in (["--files", "tests/test_x.py"], ["--must-run", "tests/test_hook_launcher.py"]):
             with self.subTest(extra=extra):
                 with self.assertRaises(SystemExit), unittest.mock.patch("sys.stderr"):
                     lanes.main(["--proxy", *extra])
+
+
+# --- the Rust gate: test.yml's call, main's view, the Rust CLI smoke (seat gate, v0.6.27-beta.3) -------------------------
+
+MAIN_VIEW = ("rust-main-view", "rust-main-view-proxy")
+TESTS = ROOT / ".github" / "workflows" / "test.yml"
+STRIP = "Take every Korean source off, as a promotion to main does"
+
+
+class MainViewTests(unittest.TestCase):
+    """test.yml's main-tree job ran the release lane on dev's tree with every Korean source taken off; on the Rust core
+    that is rust.yml's two main-view jobs (the standard lane and the proxy) and the main-tree half of test.yml's `rest`.
+    Held here: they run only where test.yml asks, on rust-build's build, every part of each, the Korean taken off the
+    index before the suite, the tree named main, and the same run lines as the lanes they mirror."""
+
+    def setUp(self):
+        self.jobs = _jobs()
+
+    def test_they_run_only_in_test_yml_s_call_and_on_the_one_build(self):
+        for name in MAIN_VIEW:
+            with self.subTest(job=name):
+                job = self.jobs[name]
+                self.assertRegex(job, r"(?m)^    needs: rust-build\s*$")
+                self.assertEqual(_if(job), GUARD + " && inputs.main_view")
+                for values, runs in (({"inputs.main_view": True}, True), ({"inputs.main_view": False}, False),
+                                     ({"inputs.main_view": None}, False),
+                                     ({"inputs.main_view": True, "github.repository": "someone/fork"}, False)):
+                    self.assertEqual(bool(conditions.evaluate(_if(job), dict({"github.repository": PUBLIC}, **values))),
+                                     runs, values)
+                taken = _step(job, "Take the Rust build")
+                self.assertIn("name: rust-release-build", taken)
+                self.assertEqual(job.count("uses: actions/checkout@"), 1)
+                for line in ("persist-credentials: false", "fetch-depth: 0", 'python-version: "3.14.10"',
+                             "fail-fast: false", "timeout-minutes: 90"):
+                    self.assertIn(line, job)
+                self.assertNotIn("secrets.", job)
+        on = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", _text()).group(1)
+        call = on[on.index("  workflow_call:\n"):]
+        for name in ("gate", "main_view"):
+            self.assertRegex(call, r"(?m)^      %s:\n(?:        .*\n)*?        type: boolean\n" % name)
+            self.assertRegex(call, r"(?m)^      %s:\n(?:        .*\n)*?        default: false\n" % name)
+
+    def test_every_part_of_each_runs_as_the_lane_it_mirrors_counts_it(self):
+        for name, mirror in (("rust-main-view", "rust-core"), ("rust-main-view-proxy", "rust-proxy")):
+            with self.subTest(job=name):
+                listed = re.search(r"(?m)^        part: \[([\d, ]+)\]\s*$", self.jobs[name]).group(1)
+                declared = re.search(r'(?m)^          PARTS: "(\d+)"\s*$', self.jobs[name]).group(1)
+                self.assertEqual([int(each) for each in listed.split(",")], list(range(1, int(declared) + 1)))
+                self.assertEqual(declared, re.search(r'(?m)^          PARTS: "(\d+)"\s*$', self.jobs[mirror]).group(1))
+                self.assertNotIn("exclude:", self.jobs[name])
+
+    def test_the_korean_comes_off_the_index_before_the_suite_and_the_tree_is_named_main(self):
+        for name, suites in (("rust-main-view", ("Run the standard lane on main's tree on the Rust core, this part",)),
+                             ("rust-main-view-proxy", ("The advanced proxy's GREEN files on main's tree, on the reference "
+                                                       "and on Rust, this part",
+                                                       "The advanced window test that reads the real MCP launcher, on "
+                                                       "main's tree"))):
+            job = self.jobs[name]
+            strip = _step(job, STRIP)
+            self.assertIn("git rm -q --ignore-unmatch -- '*.ko.md'", strip)
+            self.assertIn("test -z \"$(git ls-files -- '*.ko.md')\"", strip)
+            for suite in suites:
+                with self.subTest(job=name, step=suite):
+                    self.assertLess(job.index("- name: " + STRIP), job.index("- name: " + suite))
+                    self.assertIn("CODEX_AR_TREE: main", _step(job, suite))
+        for name in ("rust-core", "rust-proxy"):
+            self.assertNotIn("CODEX_AR_TREE", self.jobs[name], "dev's tree is dev's")
+
+    def test_the_run_lines_are_the_lanes_own(self):
+        core = _run(_step(self.jobs["rust-main-view"], "Run the standard lane on main's tree on the Rust core, this part"))
+        self.assertEqual(core, 'python tests/rustdiff/rust_lanes.py --lane standard --part "$env:PART/$env:PARTS" -v '
+                               '--annotate --outcomes "$env:RUNNER_TEMP\\outcomes.json" --must-run tests/test_hook_launcher.py')
+        proxy = self.jobs["rust-main-view-proxy"]
+        run = _run(_step(proxy, "The advanced proxy's GREEN files on main's tree, on the reference and on Rust, this part"))
+        self.assertEqual(run, 'python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" '
+                              '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
+                              '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
+        page = _step(proxy, "The advanced window test that reads the real MCP launcher, on main's tree")
+        self.assertIn("if: always() && matrix.part == 4", page)
+        self.assertEqual(re.findall(r"--files (\S+)", _run(page)), list(lanes.FILES_STEP))
+        self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", _run(page))
+
+    def test_what_they_keep_is_never_read_as_seconds(self):
+        for name in MAIN_VIEW:
+            with self.subTest(job=name):
+                names = re.findall(r"(?m)^          name: (.+?)\s*$", self.jobs[name])
+                self.assertEqual(names, ["rust-release-build", name + "-${{ matrix.part }}"])
+                self.assertNotIn("seconds.json", self.jobs[name])
+        durations = (ROOT / ".github" / "workflows" / "rust-durations.yml").read_text(encoding="utf-8")
+        self.assertIn("-p 'rust-outcomes-*' -p 'rust-proxy-*'", durations, "rust-main-view-* is matched by neither")
+
+    def test_test_yml_calls_this_file_with_its_own_group_and_main_s_view_where_the_tree_is_not_main_s(self):
+        tests = TESTS.read_text(encoding="utf-8").replace("\r\n", "\n")
+        call = re.search(r"(?ms)^  rust:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", tests).group(1)
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", call)
+        self.assertIn("      gate: true\n", call)
+        self.assertNotIn("release:", call)
+        self.assertNotIn("secrets", call)
+        view = re.search(r"(?m)^      main_view: \$\{\{(.*)\}\}\s*$", call).group(1)
+        for ref, base, wanted in (("refs/heads/dev", "", True), ("refs/heads/main", "", False),
+                                  ("refs/pull/7/merge", "dev", True), ("refs/pull/7/merge", "main", False),
+                                  ("refs/heads/wip/gate", "", True)):
+            with self.subTest(ref=ref, base=base):
+                self.assertIs(bool(conditions.evaluate(view, {"github.ref": ref, "github.base_ref": base})), wanted)
+
+
+class RustSmokeTests(unittest.TestCase):
+    """test.yml's lanes ran `python src\\auto_resume.py --home <scratch> --quiet` install, status, install, uninstall,
+    uninstall, once per lane; from the gate (v0.6.27-beta.3) the program each edition ships runs them, in rust-core's first
+    part of that edition, with every command's exit code counted and the real-world guards set."""
+
+    STEP = "CLI smoke test in an isolated home, the edition's Rust program"
+
+    def setUp(self):
+        self.core = _jobs()["rust-core"]
+        self.step = _step(self.core, self.STEP)
+
+    def test_it_runs_once_per_edition_after_the_build_is_taken(self):
+        self.assertIn("if: matrix.part == 1", self.step)
+        self.assertRegex(self.core, r"(?m)^        edition: \[standard, advanced\]\s*$")
+        self.assertLess(self.core.index("Take the Rust build"), self.core.index(self.STEP))
+        self.assertIn("shell: pwsh", self.step)
+
+    def test_it_runs_the_editions_own_program(self):
+        cli = re.search(r"(?m)^          CLI: \$\{\{(.*)\}\}\s*$", self.step).group(1)
+        for edition, wanted in (("standard", "rust\\target\\release\\codex-auto-resume.exe"),
+                                ("advanced", "advanced\\rust\\target\\release\\codex-auto-resume.exe")):
+            self.assertEqual(conditions.evaluate(cli, {"matrix.edition": edition}), wanted)
+        build = _step(_jobs()["rust-build"], "Keep the binaries for the lanes")
+        for glob in ("rust/target/release/*.exe", "advanced/rust/target/release/*.exe"):
+            self.assertIn(glob, build)
+
+    def test_every_command_counts_and_the_guards_are_set(self):
+        script = self.step.split("run: |", 1)[1]
+        self.assertIn("foreach ($verb in 'install', 'status', 'install', 'uninstall', 'uninstall') {", script)
+        self.assertIn("& $env:CLI --home $home_dir --quiet $verb", script)
+        self.assertIn("if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }", script)
+        self.assertLess(script.index("& $env:CLI"), script.index("if ($LASTEXITCODE -ne 0)"))
+        self.assertIn('$home_dir = "${{ runner.temp }}\\ar-home"', script)
+        self.assertIn(r"CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\smoke-registry", self.step)
+        for name, value in lanes.ENVIRONMENT.items():
+            if name != "CODEX_AR_CORE":
+                with self.subTest(guard=name):
+                    self.assertIn('%s: "%s"' % (name, value), self.step)
 
 
 # --- the release run (seat relrust) ------------------------------------------------------------------------------------
@@ -361,13 +509,18 @@ class ReleaseCallTests(unittest.TestCase):
     def test_no_lane_is_left_out_of_the_releases_call(self):
         jobs = _jobs()
         gate = jobs["release-gate"]
-        self.assertEqual(sorted(_needs(gate)), sorted(name for name in jobs if name != "release-gate"))
+        # Every job but main's view (test.yml's alone, MainViewTests) is one the release's word waits for.
+        self.assertEqual(sorted(_needs(gate)), sorted(name for name in jobs if name != "release-gate"
+                                                     and name not in MAIN_VIEW))
         for name in ("rust", "rebuild", "package", "rust-build", "rust-core", "rust-proxy"):
             self.assertIn(name, _needs(gate))
-        # In a release's call every job runs: no condition of rust.yml is false there.
+        # In a release's call every job runs: no condition of rust.yml is false there, but main's view's, which a
+        # release's tree (main's own) has no use for.
         for name, block in jobs.items():
             with self.subTest(job=name):
-                self.assertTrue(conditions.evaluate(_if(block), {"github.repository": PUBLIC, "inputs.release": True}))
+                runs = conditions.evaluate(_if(block), {"github.repository": PUBLIC, "inputs.release": True,
+                                                        "inputs.main_view": None})
+                self.assertEqual(bool(runs), name not in MAIN_VIEW)
         # The gate runs only in a release's call, only in the public repository, and only when every job it needs passed:
         # no status function in its condition, so a failed or skipped job skips it and its word is never said.
         self.assertFalse(conditions.evaluate(_if(gate), {"github.repository": PUBLIC, "inputs.release": None}))
@@ -419,15 +572,21 @@ class ReleaseCallTests(unittest.TestCase):
         self.assertIs(conditions.evaluate(cancel, {"inputs.release": True}), False)
         self.assertIs(conditions.evaluate(cancel, {"inputs.release": None}), True)
 
-        def rendered(release, ref):
+        def rendered(release, ref, gate=None):
             return re.sub(r"\$\{\{(.*?)\}\}", lambda each: str(conditions.evaluate(
-                each.group(1), {"inputs.release": release, "github.ref": ref})), group)
+                each.group(1), {"inputs.release": release, "inputs.gate": gate, "github.ref": ref})), group)
 
         for ref in ("refs/tags/v0.6.27-beta", "refs/heads/dev", "refs/heads/main"):
             with self.subTest(ref=ref):
                 self.assertEqual(rendered(None, ref), "rust-" + ref)
                 self.assertNotEqual(rendered(True, ref), rendered(None, ref), "a push of the same ref would cancel it")
                 self.assertNotEqual(rendered(True, ref), "release-" + ref, "release.yml's own group")
+                # test.yml's call (seat gate) is a group of its own: a push of a branch rust.yml's trigger takes and a
+                # dispatched test.yml run on it never cancel each other, and a release's call is never test.yml's.
+                self.assertEqual(rendered(None, ref, gate=True), "rust-gate-" + ref)
+                self.assertNotIn(rendered(None, ref, gate=True), (rendered(None, ref), rendered(True, ref),
+                                                                  "tests-" + ref))
+                self.assertEqual(rendered(True, ref, gate=None), rendered(True, ref, gate=False))
 
     def test_the_rest_is_every_file_of_the_release_lane_no_rust_job_runs(self):
         release, ran, rest = lanes.release_files(), lanes.rust_jobs(), lanes.release_rest()

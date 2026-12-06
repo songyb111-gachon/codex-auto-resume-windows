@@ -301,18 +301,18 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
         self.assertEqual(found, sorted(self.GUARDED + self.DISABLED + ["release.yml"]),
                          "a new workflow is decided here: guarded, disabled in the private repository, or the release")
 
-    def test_the_workflow_the_private_repository_disables_is_the_tags_but_the_launchers_steps(self):
+    def test_the_workflow_the_private_repository_disables_is_off_there_by_its_settings_alone(self):
+        # Until the Rust gate (seat gate; the owner's T1 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml kept
+        # the tag's text but the launcher's steps, so the tag's tests/test_split_runs.py read it unedited. From then it is
+        # the Rust gate - it calls rust.yml and runs the release lane's rest and the tooling job - and test_split_runs is
+        # amended under that decision (tests/tag_amendments.json). What stays: it is off in the private repository by the
+        # repository's settings, so no job of it carries the guard, and its Rust jobs are rust.yml's, each guarded
+        # (test_the_test_workflows_do_not_run_the_suite_in_the_private_repository_twice).
         for name in self.DISABLED:
             with self.subTest(workflow=name):
-                tag = subprocess.run(["git", "show", "%s:.github/workflows/%s" % (self.TAG, name)], cwd=str(ROOT),
-                                     capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                if tag.returncode != 0:
-                    self.fail("%s is not here (CI fetches the tags, fetch-depth: 0)" % self.TAG)
-                text = _text(name)
-                self.assertEqual(self._without_added(text, self.ADDED).splitlines(),
-                                 tag.stdout.decode("utf-8").replace("\r\n", "\n").splitlines())
                 for job, block in _jobs(name).items():
                     self.assertNotIn("github.repository", _condition(block) or "", "%s's %s" % (name, job))
+                self.assertIn("    uses: ./.github/workflows/rust.yml\n", _text(name))
 
     def test_the_launcher_is_made_before_the_suite_in_both_jobs_and_only_where_the_cache_has_none(self):
         for job in ("test", "main-tree"):

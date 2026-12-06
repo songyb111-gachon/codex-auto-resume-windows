@@ -48,8 +48,10 @@ RESTORED_BY_SEATS = {
 }
 # A restored file that a LATER owner decision changed again, with that decision's key: it is amended under that decision
 # alone. test_split_runs pins release.yml's test job, which the first beta's release gate (owner 2026-12-04, DECISIONS.md
-# "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust).
-AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": "first-beta-release"}
+# "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust), and test.yml's lanes, which the
+# owner's T1 of 2026-12-06 (DECISIONS.md "Tests Rust-centred") turned into the Rust gate (seat gate): the later decision,
+# with its date, which its text must carry.
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": ("tests-rust-centred", "2026-12-06")}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
 ADVANCED_TAG_FILES = 281
 ADVANCED_COUNTED = 274
@@ -209,9 +211,10 @@ class ShapeTests(unittest.TestCase):
                 if path in AMENDED_AFTER_RESTORING:
                     self.assertIn(path, self.listing["amended"])
                     entry = self.listing["amended"][path]
-                    self.assertEqual(entry["decision"], AMENDED_AFTER_RESTORING[path])
+                    decision, date = AMENDED_AFTER_RESTORING[path]
+                    self.assertEqual(entry["decision"], decision)
                     self.assertIn(entry["decision"], self.listing["decisions"])
-                    self.assertIn("2026-12-04", self.listing["decisions"][entry["decision"]])
+                    self.assertIn(date, self.listing["decisions"][entry["decision"]])
                 else:
                     self.assertNotIn(path, self.listing["amended"])
 

@@ -745,6 +745,117 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(merged["files"], parts.lane_files("standard"))
 
 
+class HeldTests(unittest.TestCase):
+    """--held (seat gate, the owner's T1 of 2026-12-06): a side-by-side run's artifacts, one folder each as `gh run
+    download` leaves them, and for every test id an old Python-core lane ran - with its edition and its tree - the kept
+    job that ran it the same way. Proven only with no finding; a ledger entry needs a holder or the owner's word."""
+
+    OLD = {"lane": "standard", "parts": 4, "part": "1/4", "files": ["tests/test_a.py"],
+           "outcomes": {"test_a.A.test_x": "pass", "test_a.A.test_y": "skip"}}
+    OLD_ADVANCED = {"lane": "advanced", "parts": 6, "part": "1/6", "files": ["advanced/tests/test_q.py"],
+                    "outcomes": {"test_q.Q.test_z": "pass"}}
+    MAIN = {"lane": "release", "parts": 6, "part": "1/6", "files": ["tests/test_a.py"],
+            "outcomes": {"test_a.A.test_x": "pass"}}
+    NEW = {"lane": "standard", "parts": 7, "part": "1/7", "files": ["tests/test_a.py"],
+           "outcomes": {"test_a.A.test_x": "pass", "test_a.A.test_y": "skip"}}
+    PROXY = {"lane": "proxy", "parts": 4, "part": "1/4", "files": ["advanced/tests/test_q.py"],
+             "outcomes": {"test_q.Q.test_z": "pass"}}
+    MAIN_NEW = {"lane": "standard", "parts": 7, "part": "1/7", "files": ["tests/test_a.py"],
+                "outcomes": {"test_a.A.test_x": "pass"}}
+
+    def held(self, artifacts, ledger=None):
+        said = []
+        with tempfile.TemporaryDirectory() as folder:
+            for name, document in artifacts.items():
+                Path(folder, name).mkdir()
+                Path(folder, name, "outcomes.json").write_text(json.dumps(document), encoding="utf-8")
+            ledger_path = None
+            if ledger is not None:
+                ledger_path = str(Path(folder, "ledger.json"))
+                Path(ledger_path).write_text(json.dumps(ledger), encoding="utf-8")
+            report = str(Path(folder, "report.json"))
+            with mock.patch.object(parts, "say", said.append):
+                code = parts.held([folder], ledger_path, report)
+            document = json.loads(Path(report).read_text(encoding="utf-8"))
+        return code, said, document
+
+    def run_of(self, **changes):
+        artifacts = {"outcomes-standard-3.13-1": self.OLD, "outcomes-standard-3.15-1": self.OLD,
+                     "outcomes-advanced-3.14-1": self.OLD_ADVANCED, "outcomes-release-main-tree-1": self.MAIN,
+                     "rust-outcomes-standard-1": self.NEW, "rust-proxy-1": self.PROXY,
+                     "rust-main-view-1": self.MAIN_NEW, "seconds-standard-3.13-1": {"seconds": {}}}
+        artifacts.update(changes)
+        return {name: document for name, document in artifacts.items() if document is not None}
+
+    def test_every_old_id_held_with_its_edition_on_its_tree_is_proven(self):
+        code, said, report = self.held(self.run_of())
+        self.assertEqual(code, 0, said)
+        self.assertIn("PROVEN: every test id of the old lanes is held", said)
+        verdicts = {(row["id"], row["edition"], row["tree"]): row["verdict"] for row in report["ids"]}
+        self.assertEqual(verdicts, {("test_a.A.test_x", "standard", "dev"): "HELD",
+                                    ("test_a.A.test_y", "standard", "dev"): "HELD",
+                                    ("test_q.Q.test_z", "advanced", "dev"): "HELD",
+                                    ("test_a.A.test_x", "standard", "main"): "HELD"})
+
+    def test_an_id_no_kept_job_ran_is_missing_and_one_run_another_way_is_other_place(self):
+        code, said, report = self.held(self.run_of(**{"rust-main-view-1": None}))
+        self.assertEqual(code, 1)
+        self.assertIn("NOT PROVEN: 1 finding(s)", said)
+        row = [row for row in report["ids"] if row["tree"] == "main"][0]
+        # dev's tree ran it: the same id, another place - never counted as main's
+        self.assertEqual(row["verdict"], "OTHER-PLACE")
+        code, said, report = self.held(self.run_of(**{"rust-main-view-1": None, "rust-outcomes-standard-1": None}))
+        self.assertEqual({row["verdict"] for row in report["ids"] if row["id"].startswith("test_a.")}, {"MISSING"})
+
+    def test_a_pass_that_is_a_skip_or_a_failure_now_is_a_finding(self):
+        for outcome, verdict in (("skip", "SKIPPED-NOW"), ("fail", "FAILS-NOW"), ("error", "FAILS-NOW")):
+            with self.subTest(outcome=outcome):
+                now = dict(self.NEW, outcomes={"test_a.A.test_x": outcome, "test_a.A.test_y": "skip"})
+                code, said, report = self.held(self.run_of(**{"rust-outcomes-standard-1": now}))
+                self.assertEqual(code, 1, said)
+                self.assertIn(verdict, [row["verdict"] for row in report["ids"]])
+
+    def test_an_intended_difference_holds_only_where_the_proxy_says_so(self):
+        failing = dict(self.PROXY, outcomes={"test_q.Q.test_z": "fail"})
+        self.assertEqual(self.held(self.run_of(**{"rust-proxy-1": failing}))[0], 1)
+        intended = dict(failing, intended={"test_q.Q.test_z": "INTENDED.md row 7"})
+        self.assertEqual(self.held(self.run_of(**{"rust-proxy-1": intended}))[0], 0)
+
+    def test_the_ledger_holds_an_id_only_with_a_kind_and_a_holder(self):
+        artifacts = self.run_of(**{"rust-main-view-1": None})
+        ledger = {"test_a.A.test_x": {"kind": "HELD-ELSEWHERE", "by": "car-bin tests::main_view_x"}}
+        code, said, report = self.held(artifacts, ledger)
+        self.assertEqual(code, 0, said)
+        self.assertIn("HELD-ELSEWHERE", [row["verdict"] for row in report["ids"]])
+        for wrong in ({"kind": "SKIP", "by": "x"}, {"kind": "RETIRED", "by": " "}, "yes"):
+            with self.subTest(entry=wrong), self.assertRaises(parts.Refused):
+                self.held(artifacts, {"test_a.A.test_x": wrong})
+
+    def test_outcomes_in_a_folder_no_rule_names_refuse_the_proof(self):
+        with self.assertRaises(parts.Refused):
+            self.held(self.run_of(**{"outcomes-somewhere-1": self.NEW}))
+        with self.assertRaises(parts.Refused):
+            self.held({"rust-outcomes-standard-1": self.NEW})
+
+    def test_every_artifact_the_workflows_keep_outcomes_in_has_a_rule(self):
+        for name, expected in (("outcomes-standard-3.13-4", ("old", "dev", "python", "outcomes-standard-3.13")),
+                               ("outcomes-release-main-tree-6", ("old", "main", "python", "outcomes-release-main-tree")),
+                               ("rust-main-view-proxy-2", ("new", "main", "rust", "rust-main-view-proxy")),
+                               ("outcomes-rest-main-2", ("new", "main", "python", "outcomes-rest-main")),
+                               ("outcomes-tooling", ("new", "dev", "python", "outcomes-tooling"))):
+            with self.subTest(name):
+                self.assertEqual(parts.held_artifact(name), expected)
+        self.assertIsNone(parts.held_artifact("seconds-release-rest-dev-1"))
+
+    def test_the_tooling_files_are_the_ci_and_harness_tests_of_tests(self):
+        files = parts.tooling_files()
+        for name in ("tests/test_split_runs.py", "tests/test_python_support.py", "tests/test_workflow_privilege.py",
+                     "tests/test_tag_amendments.py", "tests/test_rust_lanes.py"):
+            self.assertIn(name, files)
+        self.assertTrue(set(files) <= set("tests/" + name for name in parts.suite_files("tests")))
+        self.assertNotIn("tests/test_store.py", files)
+
+
 class LaneTests(unittest.TestCase):
     def test_each_lane_runs_its_suites_with_its_path(self):
         advanced_path = os.pathsep.join(("src", "advanced/src"))
@@ -821,9 +932,10 @@ class WorkflowPartsTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("if: matrix.part == 1", step(self.tests, name))
         self.assertEqual(self.tests.count("if: matrix.part == 1"), 2)
-        # The seconds are kept in every part, whatever the suite did (WorkflowSecondsTests).
+        # The seconds and the outcomes are kept in every part, whatever the suite did (WorkflowSecondsTests).
         self.assertEqual(sorted(re.findall(r"(?m)^\s+if: (.+?)\s*$", self.tests)),
-                         ["always()", "matrix.part == 1", "matrix.part == 1"], "no other step is left out of a part")
+                         ["always()", "always()", "matrix.part == 1", "matrix.part == 1"],
+                         "no other step is left out of a part")
 
     def test_the_release_builds_only_after_every_part_passed(self):
         release = workflow("release.yml")
@@ -928,7 +1040,18 @@ class WorkflowSecondsTests(unittest.TestCase):
     PIN = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
     JOBS = {"test": ("Run the automated test suite",
                      "seconds-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}"),
-            "main-tree": ("Run the release lane on main's tree, this part", "seconds-release-main-tree-${{ matrix.part }}")}
+            "main-tree": ("Run the release lane on main's tree, this part", "seconds-release-main-tree-${{ matrix.part }}"),
+            # the release lane's rest on the Python core, on dev's tree and main's (seat gate, v0.6.27-beta.3)
+            "rest": ("Run the release lane's files no Rust job runs, this part",
+                     "seconds-release-rest-${{ matrix.tree }}-${{ matrix.part }}")}
+    # Every test id's outcome, kept by each job that runs tests, for `scripts/test_parts.py --held` (seat gate): an
+    # artifact of its own, never inside `seconds-*`, which durations.yml merges whole. With a sample of each name as
+    # the run makes it.
+    OUTCOMES = {"test": ("outcomes-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}",
+                         "outcomes-advanced-3.15-6"),
+                "main-tree": ("outcomes-release-main-tree-${{ matrix.part }}", "outcomes-release-main-tree-6"),
+                "rest": ("outcomes-rest-${{ matrix.tree }}-${{ matrix.part }}", "outcomes-rest-main-2"),
+                "tooling": ("outcomes-tooling", "outcomes-tooling")}
 
     def setUp(self):
         self.source = workflow("test.yml")
@@ -937,7 +1060,8 @@ class WorkflowSecondsTests(unittest.TestCase):
         for name, (suite, artifact) in self.JOBS.items():
             with self.subTest(name):
                 body = job(self.source, name)
-                self.assertRegex(step(body, suite), r'(?m)^        run: python scripts/test_parts\.py --lane .+ '
+                self.assertRegex(step(body, suite), r'(?m)^        run: python (?:scripts/test_parts\.py --lane|'
+                                                    r'tests/rustdiff/rust_lanes\.py --release-rest) .+ '
                                                     r'--seconds "\$env:RUNNER_TEMP\\seconds\.json"\s*$')
                 keep = step(body, self.KEEP)
                 self.assertLess(body.index("- name: " + suite), body.index("- name: " + self.KEEP))
@@ -969,6 +1093,8 @@ class WorkflowSecondsTests(unittest.TestCase):
         names = [render(self.JOBS["test"][1], values) for values in jobs]
         names += [render(self.JOBS["main-tree"][1], {"part": str(part)})
                   for part in range(1, declared_parts(job(self.source, "main-tree")) + 1)]
+        names += [render(self.JOBS["rest"][1], {"tree": tree, "part": str(part)}) for tree in ("dev", "main")
+                  for part in range(1, declared_parts(job(self.source, "rest")) + 1)]
         extra = 1 if "include:" in matrix else 0   # the next Python, while python_support.json names one
         self.assertEqual(len(jobs), (len(axis("python-version")) + extra) * sum(edition_parts(test).values()))
         self.assertEqual(len(set(names)), len(names), sorted(names))
@@ -979,7 +1105,24 @@ class WorkflowSecondsTests(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^ *permissions:", self.source), ["permissions:"], "a job asking for more")
         for wanted in (": write", "write-all", "secrets.", "GITHUB_TOKEN", "download-artifact"):
             self.assertNotIn(wanted, self.source)
-        self.assertEqual(self.source.count("actions/upload-artifact@"), len(self.JOBS))
+        self.assertEqual(self.source.count("actions/upload-artifact@"), len(self.JOBS) + len(self.OUTCOMES))
+
+    def test_every_job_that_runs_tests_keeps_its_outcomes_apart_from_its_seconds(self):
+        for name, (artifact, sample) in self.OUTCOMES.items():
+            with self.subTest(name):
+                body = job(self.source, name)
+                keeps = [step(body, found) for found in re.findall(r"(?m)^      - name: (Keep [^\n]*)$", body)
+                         if "\n          name: %s\n" % artifact in step(body, found) + "\n"]
+                self.assertEqual(len(keeps), 1, "one step keeps %s" % artifact)
+                for line in ("if: always()", "uses: " + self.PIN):
+                    self.assertIn("\n        %s\n" % line, keeps[0])
+                self.assertIn("\n          path: ${{ runner.temp }}/outcomes.json\n", keeps[0])
+                self.assertIn('--outcomes "$env:RUNNER_TEMP\\outcomes.json"', body)
+                self.assertFalse(artifact.startswith("seconds-"), "durations.yml would merge it as seconds")
+                # --held has a rule for the name, so no job's outcomes are left out of the proof.
+                self.assertRegex(sample, "^" + re.sub(r"\\\$\\\{\\\{\\ matrix\\\.[a-z\\-]+\\ \\\}\\\}", "[a-z0-9.]+",
+                                                      re.escape(artifact)) + "$")
+                self.assertIsNotNone(parts.held_artifact(sample), sample)
 
 
 if __name__ == "__main__":

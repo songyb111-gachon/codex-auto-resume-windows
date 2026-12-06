@@ -213,7 +213,7 @@ jobs:
           PART: ${{ matrix.part }}
           # The standard lane's four parts and the advanced lane's six (the matrix's `exclude`).
           PARTS: ${{ matrix.edition == 'standard' && '4' || '6' }}
-        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --seconds "$env:RUNNER_TEMP\seconds.json"
+        run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json"
 
       - name: Keep this part's seconds per file
         # tests/data/durations.json is what the parts are dealt by, and it is refreshed from these
@@ -228,6 +228,19 @@ jobs:
         with:
           name: seconds-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}
           path: ${{ runner.temp }}/seconds.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+      - name: Keep this part's outcomes
+        # Every test id's outcome (seat gate, v0.6.27-beta.3): what `scripts/test_parts.py --held` holds the kept jobs to
+        # before this job leaves CI. Its own artifact: durations.yml merges every file of `seconds-*` and refuses one that
+        # is not a seconds file.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outcomes-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/outcomes.json
           retention-days: 30
           overwrite: true
           if-no-files-found: warn
@@ -316,7 +329,7 @@ jobs:
           CODEX_AR_TREE: main
           PART: ${{ matrix.part }}
           PARTS: "6"
-        run: python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate --seconds "$env:RUNNER_TEMP\seconds.json"
+        run: python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json"
 
       - name: Keep this part's seconds per file
         # The release lane's table is this job's (the test job's step above says why and how).
@@ -325,6 +338,148 @@ jobs:
         with:
           name: seconds-release-main-tree-${{ matrix.part }}
           path: ${{ runner.temp }}/seconds.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+      - name: Keep this part's outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outcomes-release-main-tree-${{ matrix.part }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+  # ---- The Rust gate (seat gate; Stage 1 of plans/v0627-rust/TESTS-RUST-DESIGN.md, the owner's T1/T2/T10 of 2026-12-06) ----
+  # What the release has run since the first beta, run here on dev, main and pull requests too, so the badge tests what
+  # ships. Beside the Python-core jobs above until a run of both proves every test id they run is held by these
+  # (`python scripts/test_parts.py --held <the run's artifacts>`); then those go (beta.3).
+
+  # rust.yml's jobs, called as release.yml calls them: cargo fmt, clippy, test and deny in both workspaces, the rebuild
+  # without the advanced folder, the package proofs, the Rust CLI smoke, and the suite on the Rust core in each edition's
+  # lane and through the advanced proxy - and, where the tree is not main's already, the standard lane and the proxy on
+  # main's tree (the main-tree job's view). The workflow's read-only token, no secret passed: a pull request from a fork
+  # runs it as one from this repository does, with nothing to steal (tests/test_workflow_privilege.py).
+  rust:
+    uses: ./.github/workflows/rust.yml
+    with:
+      gate: true
+      main_view: ${{ github.ref != 'refs/heads/main' && github.base_ref != 'main' }}
+
+  # The release lane's files no Rust job runs (rust/RELEASE-TESTS.md: the advanced window modules and the files the proxy
+  # has not made GREEN), on the Python core as release.yml's `test` job runs them, in its two parts - on dev's tree and,
+  # where the tree is not main's already, on main's with the Korean taken off (the main-tree job's view of them).
+  rest:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        tree: [dev, main]
+        # PARTS below is the length of this list, release.yml's `test` job's count; tests/test_split_runs.py holds them.
+        part: [1, 2]
+        # main's view only where the tree is not main's already (a push to main, a pull request into it).
+        exclude: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main') && '[{"tree":"main"}]' || '[]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # The release's own Python, to the patch, as release.yml's `test` job.
+          python-version: "3.14.10"
+
+      - name: Take every Korean source off, as a promotion to main does
+        if: matrix.tree == 'main'
+        shell: bash
+        run: |
+          git rm -q --ignore-unmatch -- '*.ko.md'
+          test -z "$(git ls-files -- '*.ko.md')"
+
+      - name: Run the release lane's files no Rust job runs, this part
+        shell: pwsh
+        env:
+          # The advanced lane's opt-ins, as test.yml's advanced lane set them.
+          CODEX_AR_LIVE_WMI: "1"
+          CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema
+          CODEX_AR_TREE: ${{ matrix.tree == 'main' && 'main' || '' }}
+          PART: ${{ matrix.part }}
+          PARTS: "2"
+        run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json"
+
+      - name: Keep this part's seconds per file
+        # The release lane's table (durations.yml), as the main-tree job kept it.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seconds-release-rest-${{ matrix.tree }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/seconds.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+      - name: Keep this part's outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outcomes-rest-${{ matrix.tree }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/outcomes.json
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: warn
+
+  # The newest Python, once (the owner's T2 of 2026-12-06; "CI newest", 2026-10-31): every other job runs the Python the
+  # release bundles, to the patch; this one compiles every source of the repository and runs the tools' own tests
+  # (scripts/test_parts.py TOOLING) on the newest release of the newest line, so a Python that breaks the runner or the
+  # tools is seen when it comes out. scripts/python_support.json names the line (tests/test_python_support.py).
+  tooling:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest released line, scripts/python_support.json's `tooling` (tests/test_python_support.py holds the two
+        # together). When the policy names a `future_prerelease`, its entry comes here as one `include`, experimental.
+        python-version: ["3.15"]
+        experimental: [false]
+    # Only an experimental entry may fail without failing the run; none is now.
+    continue-on-error: ${{ matrix.experimental }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up the newest Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          check-latest: true
+
+      - name: Install PyYAML for the workflow-shape test
+        run: python -m pip install PyYAML==6.0.3
+
+      - name: Say which interpreter this actually is
+        run: python -c "import sys; print(sys.version)"
+
+      - name: Compile all sources
+        run: python -m compileall -q src tests scripts build advanced
+
+      - name: Run the tools' own tests
+        shell: pwsh
+        run: python scripts/test_parts.py --tooling -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json"
+
+      - name: Keep the outcomes
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: outcomes-tooling
+          path: ${{ runner.temp }}/outcomes.json
           retention-days: 30
           overwrite: true
           if-no-files-found: warn

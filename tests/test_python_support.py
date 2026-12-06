@@ -51,6 +51,14 @@ def workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
+def job_block(text: str, job: str) -> str:
+    """One job's lines of a workflow's text: from `  <job>:` to the next job (two-space key) or the end."""
+    found = re.search(r"(?ms)^  %s:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)" % re.escape(job), text)
+    if found is None:
+        raise AssertionError("the workflow has no job %s" % job)
+    return found.group(1)
+
+
 class PolicyShapeTests(unittest.TestCase):
     def test_every_version_is_a_python_minor(self):
         for key in ("minimum", "release_build"):
@@ -124,11 +132,15 @@ class WorkflowAgreementTests(unittest.TestCase):
     def test_every_python_the_ci_sets_up_is_its_lines_newest_release(self):
         """check-latest makes setup-python look past the runner's cache for the line's newest release. The owner's
         rule of 2026-10-31: the CI always runs the newest Python, and the bundled one stays pinned until it is moved -
-        so every lane of the test job asks for it, once, in its one setup. The main-tree job is the release lane on
-        main's tree and runs the release's pinned patch, as release.yml does (the owner, 2026-10-31); neither asks."""
+        so every lane of the test job asks for it, once, in its one setup, and so does the tooling job (the owner's T2,
+        2026-12-06: one tooling lane on the newest line). The main-tree job is the release lane on main's tree and runs
+        the release's pinned patch, as release.yml does (the owner, 2026-10-31), and so does the `rest` job, the release
+        lane's files no Rust job runs; neither asks."""
         text = workflow("test.yml")
         asked = re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", text)
-        self.assertEqual(asked, ["true"])
+        self.assertEqual(asked, ["true", "true"])
+        tooling = job_block(text, "tooling")
+        self.assertEqual(re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", tooling), ["true"])
         self.assertIn("python-version: ${{ matrix.python-version }}", text)
         for name in ("release.yml", "sync-ko.yml", "community-report.yml"):
             with self.subTest(name):
@@ -214,10 +226,15 @@ class ShippedRuntimeLaneTests(unittest.TestCase):
     def patches(self, name):
         return re.findall(r"3\.\d+\.\d+", workflow(name))
 
-    def test_the_test_workflow_pins_only_the_main_tree_job(self):
+    def test_the_test_workflow_pins_only_the_main_tree_and_rest_jobs(self):
         """Its lanes name no patch, so each is the newest of its line; its main-tree job, the release lane on main's
-        tree, names the bundled patch, as release.yml does."""
-        self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]])
+        tree, names the bundled patch, as release.yml does, and so does its `rest` job (the release lane's files no
+        Rust job runs, on the reference's Python - the owner's T2, 2026-12-06)."""
+        self.assertEqual(self.patches("test.yml"), [POLICY["bundled_runtime"]] * 2)
+        text = workflow("test.yml")
+        for job in ("main-tree", "rest"):
+            with self.subTest(job):
+                self.assertIn('python-version: "%s"' % POLICY["bundled_runtime"], job_block(text, job))
 
     def test_the_release_workflow_tests_and_builds_on_the_bundled_patch(self):
         self.assertEqual(self.patches("release.yml"), [POLICY["bundled_runtime"]] * 2)
