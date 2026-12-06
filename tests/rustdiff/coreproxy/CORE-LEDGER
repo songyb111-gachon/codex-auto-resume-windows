@@ -1,0 +1,5 @@
+# The core proxy's ledger (TESTS-RUST-DESIGN 6; tests/rustdiff/coreproxy/ledger.py): a test file proved on the reference
+# lane and on the Rust lane through the core proxy, test by test. One row a file, tab-separated:
+#     file	edition	held	differ	seat	forwards
+# held: test ids passed on both lanes with the proxy reached; differ: ids passed on the reference only (ledger.py DIFFERS).
+# Rows only grow: a row leaves only with the forward that made it (tests/test_core_ledger.py checks each against the tree).
