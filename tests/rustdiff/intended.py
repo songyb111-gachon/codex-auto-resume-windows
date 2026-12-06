@@ -184,4 +184,6 @@ def report(results: dict) -> tuple[list[str], bool]:
         cases = sorted({case for _, entry, case in INTENDED_SEEN if entry == entry_id})
         lines.append("  INTENDED %s (%d case%s)" % (entry_id, len(cases), "" if len(cases) == 1 else "s"))
     lines.extend("  " + line for line in stale_lines)
+    from rustdiff import nopy  # the entry nopy-not-installed-hint is also read where the sentence turns up in an answer
+    lines[1:1] = nopy.report()
     return lines, not stale_lines and not counts["DIFFER"] and not TALLY["STALE"]

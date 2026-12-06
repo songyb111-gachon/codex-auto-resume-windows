@@ -810,7 +810,7 @@
   "msg.needs_you_stalled_label": "Nehýbe se",
   "msg.no_pending": "Žádné úlohy nečekají na pokračování.",
   "msg.not_installed": "Modul runtime pro Windows ještě není nainstalovaný, takže hlídač nemá co spustit. Plugin obsahuje instalační skript, který stáhne odpovídající vydání, zkontroluje ho a nainstaluje:",
-  "msg.not_installed_hint": "Nic dalšího není předem potřeba: žádný Python, žádná oprávnění správce ani ruční stahování.",
+  "msg.not_installed_hint": "Nic dalšího není předem potřeba: žádná oprávnění správce ani ruční stahování.",
   "msg.python_missing": "Ke spuštění hlídače automatického pokračování je vyžadován Python 3.13 nebo novější.",
   "msg.ready_b1": "Pokračovat po obnovení limitu využití",
   "msg.ready_b2": "Pokračovat jen v přesně té přerušené úloze",

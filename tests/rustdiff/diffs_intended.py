@@ -15,11 +15,12 @@ from __future__ import annotations
 
 import ast
 import importlib
+import json
 import os
 from pathlib import Path
 import unittest
 
-from rustdiff import intended
+from rustdiff import intended, nopy
 from rustdiff.diffs import RECORD
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,6 +115,38 @@ class IntendedShape(unittest.TestCase):
 
 ENTRY = {"id": "X1", "source": {"file": "DECISIONS.md", "text": "x"}, "family": "diffs_intended",
          "test": "IntendedVerdicts.test_verdicts", "cases": {"one": {"reference": 2, "rust": 1}}, "summary": "s"}
+
+
+class NopyEntry(unittest.TestCase):
+    """The entry nopy-not-installed-hint (owner, 2026-12-06): 22 sentences, the tag's and the same without its Python
+    clause, and the one rewrite of the reference's answers that reads one as the other (tests/rustdiff/nopy.py)."""
+
+    def test_the_entry_is_the_22_hints_and_nothing_wider(self):
+        found = nopy.sentences()
+        self.assertEqual(len(found), 22)
+        for locale, (old, new) in found.items():
+            with self.subTest(locale):
+                self.assertIn("python", old.lower())
+                self.assertNotIn("python", new.lower())
+                self.assertTrue(old.strip() and new.strip() and old != new)
+        entry = next(each for each in intended.load() if each["id"] == nopy.ENTRY)
+        self.assertEqual(sorted(entry["cases"]), sorted(nopy.case_name(locale) for locale in found))
+        self.assertEqual((entry["family"], entry["test"]), ("diffs_leaves_words", "CatalogsDiff.test_not_installed_hint"))
+
+    def test_approve_reads_only_the_old_sentences_as_the_new_ones(self):
+        found = nopy.sentences()
+        counted = nopy.REWRITTEN.copy()                       # this test's own reads are not a run's
+        self.addCleanup(lambda: (nopy.REWRITTEN.clear(), nopy.REWRITTEN.update(counted)))
+        for locale, (old, new) in found.items():
+            with self.subTest(locale):
+                self.assertEqual(nopy.approve(("a: %s :b" % old).encode("utf-8"), "test"), ("a: %s :b" % new).encode("utf-8"))
+                self.assertEqual(nopy.approve('"x": "%s",' % json.dumps(old)[1:-1], "test"), '"x": "%s",' % json.dumps(new)[1:-1])
+                self.assertEqual(nopy.approve(new, "test"), new)            # the new sentence is left as it is
+        # Nothing else of an answer is touched: another sentence, the same words with one changed, another key.
+        for text in ("Nothing else is needed first: no Python, no administrator rights and no manual download",  # no full stop
+                     "Nothing else is needed first: no Python, no administrators and no manual download.",
+                     "Python 3.13 or newer is required to run the auto-resume watcher.", ""):
+            self.assertEqual(nopy.approve(text, "test"), text)
 
 
 class IntendedVerdicts(unittest.TestCase):
