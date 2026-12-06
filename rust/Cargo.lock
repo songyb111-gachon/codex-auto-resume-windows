@@ -67,7 +67,6 @@ dependencies = [
 name = "car-engine"
 version = "0.0.0"
 dependencies = [
- "car-codex",
  "car-machine",
  "car-policy",
  "car-scheduler",

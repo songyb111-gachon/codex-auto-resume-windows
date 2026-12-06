@@ -777,6 +777,14 @@ impl car_engine::Source for AskSource {
     fn set_kinds(&mut self, kinds: &BTreeSet<String>, widened: &BTreeSet<String>) {
         let _ = source("set_kinds", vec![set_of(kinds), set_of(widened)]);
     }
+    // The reference's engine reads a failure with `codex.payload` itself, not through its source: read here, as the
+    // engine read it before seat a1b17 put the readers behind the seam - nothing is asked back.
+    fn detect(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::detect(row)
+    }
+    fn admissible(&self, row: &Value) -> Py<Option<Map>> {
+        car_codex::payload::admissible(row)
+    }
 }
 
 // ------------------------------------------------------------------ the backend

@@ -25,7 +25,7 @@
   "advanced/rust/crates/car-adv/src/engine/usagestop.rs": 1049,
   "advanced/rust/crates/car-adv/src/evidence.rs": 1088,
   "advanced/rust/crates/car-adv/src/evidence_o3.rs": 935,
-  "advanced/rust/crates/car-adv/src/measure.rs": 2709,
+  "advanced/rust/crates/car-adv/src/measure.rs": 2166,
   "advanced/rust/crates/car-adv/src/measure_held.rs": 1388,
   "advanced/rust/crates/car-adv/src/measure_history.rs": 1217,
   "advanced/rust/crates/car-adv/src/measure_scratch.rs": 1281,

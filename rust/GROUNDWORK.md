@@ -17166,3 +17166,80 @@ I15 keeps no Rust module ceiling, but the list of Rust files over 700 lines must
 * The long-file pins are counted with inline tests, so a seat that adds tests to a listed file must move them to `tests/`
   or split the file; seats writing beside this one (a1b17, cpint, b2int) that grow a listed file will see the finding
   after their merge, and lower a pin when they shrink one.
+
+## Seat a1b17: every send through Engine::dispatch (A1) and no car_codex in car-engine (B17) (branch `car-v0627-a1b17`, from origin/dev `192e56166`, 2026-12-07)
+
+The owner's word on seat ruststruct's findings (2026-12-07, "코드를 고치기"): the code is made to meet A1 and B17 as STANDARDS
+writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change: pinned first, then moved, then proved.
+
+### A1: the measurement's send is a dispatch entry's
+
+* car-engine `measurement.rs` (new) `Engine::dispatch_measurement(plug, record, thread_id, words, client_id, starting)`: a measurement's
+  one send (the advanced edition's m2b-try, v0.6.27 beta, GOAL-FALLBACK). The plug is asked once for its sender (P5) through
+  `Guarded::sender`, and the words go to the channel it names through `plugrecords::guarded_send`, the same hand-over as a
+  record's, under `MeasurementGuard` (no store, no claim: it permits). `starting` runs once the channel is named and before the
+  send (the probe takes its `sent_at` there, as it did between its ask and its send). None where the plug names core's own
+  backend: a measurement is never sent through `codex queue`.
+* car-adv `measure.rs`: `TriedPlug` - a `car_policy::plug::Plug` whose only hook is `sender`, asking the Goal capability
+  (`GoalContinuation`, held in an `Arc<Mutex<..>>` the probe also uses for P14/P23 after the send): `Said::Channel` is the
+  channel, any other answer DEFER, a raised hook a failure (core's guard answers DEFER, which the probe met as its own
+  `let Ok(Said::Channel(..)) = .. else` before). `m2b_try` hands `Guarded::new(TriedPlug)` to `dispatch_measurement` and no
+  longer calls `sender` or `send` itself. A panic inside the capability's `sender` is now caught by Guarded (DEFER, then the
+  probe's "no try" answer) where it unwound through the probe before: the one difference, on a path no test reaches.
+* tests/test_rust_structure.py, A1 only: STANDARD_SEND_SITES / ADVANCED_SEND_SITES are gone. DISPATCH_ENTRIES (Engine::dispatch,
+  dispatch_measurement, dispatch_record - the reference's `dispatch(.., record=True)`) is held equal, both ways, to car-engine's
+  `Engine::dispatch*` functions that ask the plug's sender; `undispatched` reads the call graph by name over both workspaces'
+  shipped code: every send site must be a dispatch entry, a send-family method of a seam (its callers are send sites, held the
+  same way; SEND_DEFINERS holds who may define one), or a function each of whose callers is reached so in turn. Today that
+  proves `Engine::pooled` and `guarded_send` reached only from the entries, and car-watcher's `shared_send` only from its
+  Transport's `send`/`worker_send`. SENDER_ASKED = DISPATCH_ENTRIES + the hook's three delegations (Guarded::sender, the
+  advanced runtime's `hook`, `TriedPlug::sender`); m2b_try left it.
+* I15's long-file pins (seat f6one, merged from dev): `dispatch_measurement` is a file of its own so dispatch.rs stays at its
+  776, and seat GF5's m2b-try tests (with this seat's pin) moved unchanged from measure.rs's inline module to
+  `measure_try_tests.rs` (`#![cfg(test)]`, so no scan reads it as shipped code): measure.rs is 2166 lines, and its pin in
+  tests/data/rust_long_files.json comes down from 2709 to that.
+
+### B17: car-engine reaches Codex through its seam alone
+
+* `car-engine/src/transport.rs` (the engine's Backend over car-codex's `transport::Backend`, with its three tests) and
+  `seam.rs`'s `Codex(LocalSource)` reader moved unchanged to car-watcher `src/join/codex.rs` (`Transport`, `CodexSource`):
+  car-watcher is where the engine is wired (join/store.rs already held its Store adapter). car-watcher's maker.rs and
+  reading.rs, and car-harness's engine.rs and appserver.rs, use them from there.
+* detect.rs read a failure with car-codex's pure `payload::detect` / `payload::admissible`; the engine's `Source` trait has the
+  two now (`detect`, `admissible`), implemented by `CodexSource` and the harness's `AskSource` over car-codex's same functions,
+  and by `Caught` passed straight through (not caught: the reference calls `codex.payload` outside any `try`, as car-engine
+  called car-codex before).
+* car-engine's Cargo.toml has no car-codex (both Cargo.lock files lose the edge); check_groundwork.py STANDARD and the test's
+  STANDARD_GRAPH say `car-engine: {car-machine, car-policy, car-scheduler, car-words}`. ENGINE_CODEX_FILES is the empty set, and a
+  car-codex dependency of any kind (normal, build, dev) is a finding.
+
+### Proof
+
+* Pinned first (commit 194cfee13, before anything moved): car-adv `every_case_is_pinned_call_by_call` runs each of GF5's m2b-try
+  cases against its fake Codex and holds, per case, the calls in order, every written request's parameters, what the probe
+  observed and a digest of the record it wrote (`advanced/rust/crates/car-adv/tests/data/m2b_try_pinned.txt`, read by
+  `include_str!`). The same pins pass unchanged after the move (all 9 m2b-try tests).
+* Gates in both workspaces after the merge of dev: cargo fmt --check, clippy --locked --all-targets -D warnings, cargo deny check,
+  check_groundwork (17 standard, 3 advanced crates), test_rust_structure (58 tests). cargo test: car-engine, car-harness and
+  car-adv all pass; car-watcher passes but for `api::tests::a_refused_start_says_what_pythons_oserror_says`, which wants
+  Windows' own refusal of a fake program (WinError 216) and meets the launch guard's text instead wherever
+  CAR_NO_REAL_LAUNCH is set (api.rs is not touched here; it is the guard, not this change).
+* Mutations (tests/test_rust_structure.py, ShownToFail): a send planted in `Engine::attempt_once` beside the entries; the
+  measurement sending by itself again (a `try_by_itself` in measure.rs called from m2b_try); a fourth `Engine::dispatch_*`
+  the rule does not name; car-engine naming car_codex again; car-engine depending on car-codex again (normal, build or dev).
+  Each is a finding; the unmutated tree has none.
+* rustdiff against v0.6.26 (`run.py --build --reference v0.6.26 -k diffs_engine -k diffs_launch_guard -k goaltry -k
+  diffs_advmeasure -k appserver_transport -k goaltried -k diffs_advturns_cont -k diffs_watcher`, 74 tests, 54 min): OK; tests
+  61 EQUAL, 13 INTENDED, 0 DIFFER; cases through the rails 8806 EQUAL, 207 INTENDED, 0 DIFFER, 0 STALE (the INTENDED ones are
+  the GF/F21/F22/O3 entries already listed, none new).
+* Both lanes on the merged tree after a fresh release build: the Rust-core lane (`rust_lanes.py --lane standard --files`
+  test_engine*.py (8), test_plug_points.py, test_plug_points_2.py, test_neutral_plug*.py (5): 339 tests OK, 1 skipped;
+  `--lane advanced --files` test_advanced_goal.py, _goal_set_race.py, _goal_verified_resets.py,
+  _diagnostics_goal_tries.py: 60 tests OK) and the Python lane of the same files (339 OK; 45 + 3 + 5 + 7 OK).
+* privacy_scan clean on every changed file.
+
+### Left
+
+* plans/v0627-rust/crate-map.md (outside the repository) still draws car-engine -> car-codex: the main session's to redraw.
+* The scan still finds a send by where a call sits and a caller by its name (seat ruststruct's "What it cannot see"): a send
+  through a function pointer, or two functions of one name, can hide a path.
