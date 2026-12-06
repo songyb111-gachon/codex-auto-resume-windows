@@ -543,16 +543,16 @@ pub fn run_check_with(
         })
         .collect();
     environment.push((HOME_VARIABLE.into(), home.into()));
-    let argv = [
-        powershell,
-        "-NoProfile".into(),
-        "-NonInteractive".into(),
-        "-ExecutionPolicy".into(),
-        "Bypass".into(),
-        "-File".into(),
-        script.to_string_lossy().into_owned(),
-        "-CheckOnly".into(),
-    ];
+    let switches = car_platform::pwsh::Switches {
+        no_logo: false,
+        non_interactive: true,
+    };
+    let script = script.to_string_lossy();
+    let argv = car_platform::pwsh::argv(
+        &powershell,
+        switches,
+        car_platform::pwsh::Run::File(&script, &["-CheckOnly"]),
+    );
     let mut process = match hands.start(&argv, environment) {
         Ok(process) => process,
         Err(None) => {
