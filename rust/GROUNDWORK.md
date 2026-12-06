@@ -17114,3 +17114,90 @@ which the proxy does not read): its 3 kills are refusal tests.
 coreproxy/__init__.py's docstring is the how-to: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)` and a FAULT
 switch; ONE arm in lib.rs `coreproxy`; `coreproxy/<area>.py` forwarding through `PIPE.request("coreproxy.<area>.<op>")`; a row
 in table.py MODULES and the area in AREAS; `ledger.py --run` and `--faults`, then the rows into CORE-LEDGER and the floors.
+
+## Seat coreproxy-platform: the power action, the keep-awake reads and the toasts' words forwarded to car-policy and car-surface (branch `car-v0627-cpplatform`, from `car-v0627-coreproxy` 631c41ac2, 2026-12-06)
+
+Stage 2, seat 3d of the Rust-centred tests (TESTS-RUST-DESIGN 8 row 3d; owner 2026-12-06, DECISIONS "Tests Rust-centred"
+T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
+
+### What it is
+
+* `rust/crates/car-harness/src/coreproxy_platform.rs` + lib.rs's `("platform", op)` arm: `coreproxy.platform.call`
+  {method, family, case, args} runs `[case, *args]` as one case of the batch a diff family already proves
+  (`policy::batch`, `leaves::batch`, `surface::batch`) and answers that case's entry (`{"ok": v}` / `{"error": class}`).
+  No new decision code: every answer is the crate's own, through the cases the rustdiff families hold against the tag.
+  `CAR_COREPROXY_FAULT=<module.function>` changes the named case's answer (`coreproxy_store::fault`; an error becomes
+  `{"ok": null}`).
+* `tests/rustdiff/coreproxy/platform.py`: `Forward(family, case, encode, decode)` - installed over a module function as
+  the module loads (`__coreproxy_install__`): binds to the reference's signature, sends `plain` JSON, raises an error as the
+  reference's class (module's, then builtins'), a case car-harness lacks ("NotPorted") as Refused - never a fallback.
+  Forwards: `codex_auto_resume.poweraction`'s 14 pure steps (read_document ... countdown_holds; `decide` sends Facts'
+  fields and builds the reference's Decision, words back as PowerWait/PowerEnd members), `codex_auto_resume.power`'s 9
+  (keep_awake ... wants_awake).
+* `tests/rustdiff/coreproxy/surface.py`: `codex_auto_resume.notify`'s 23 content and message functions (headline ...
+  power_content), each sent with `l10n.current()` - the locale the reference speaks then - first; `more` back as tuples.
+* table.py: AREAS `platform`, rows for the three modules with their `waits`. ledger.py `--faults` learns another area's
+  `coreproxy.<area>.call <name>` counts (one branch). test_core_ledger: each row's waits checked against its own module
+  (was: the store module for every row), KILLS may name platform.py/surface.py FORWARDED.
+
+### What stays the reference's, and why (the brief's EXTRA SAFETY: no forward reaches a real Windows call)
+
+* win.* (powerdown, kernel, sync, inventory, homelock, folderid ...), startup, shortcut, pwsh, notify.show/show_content,
+  aumid: every one is a Windows or process call a test replaces in Python (`powerdown._call`, `ctypes.WinDLL`,
+  `subprocess.run`, `pwsh.executable`); a forward would bypass the test's fake and could only meet car-platform's guarded
+  stub. test_power_action_windows, test_pwsh, test_pwsh_command_line, test_no_real_toast run no forward (0 calls): no row.
+* windows.py (the codex backend front: pairing/transport/process identity, test_windows) - the same, and its pure halves are
+  car-codex (seat 3b).
+* notifier (Notice dataclasses, deliver/complete with a process and the inbox), notice_kinds (`register` mutates a registry
+  the plug fills in Python: a split registry would differ), continuation (car-policy through classify.rs; its locale and
+  once-words read settings and OS languages a test patches in l10n) - next for this area, each needing its own decode.
+* test_installer_ownership tests build/install/install.ps1's PowerShell helpers (config.Paths only): nothing of the core to
+  forward. homes: test_homes is 3a's row; homes' pure reads (policy.rs `homes.*`) wait with config/settings (3c).
+* runtime.* (the watcher's loop, afterwork, waking): the reference's, now calling the forwarded poweraction/power/notify
+  steps - which is what moves test_power_action_watcher, test_rescan_usage and the frozen test_ladder_and_guards onto Rust.
+
+### Proved both ways
+
+`ledger.py --run`, standard edition, Python 3.13, release car-harness of this branch: 27 files, 464 test ids HELD (passed
+on both lanes, the platform forwards reached), 2 DIFFER - both limits of the proxy, none a Rust difference:
+test_power 39, test_power_action 33/1, test_power_action_watcher 40, test_power_action_boot 9, test_power_action_control 34,
+test_power_action_tasks 29, test_own_values 18, test_rescan_usage 10, test_tray 10, test_notify 44,
+test_notifier_show_lookup 4, test_near_limit_window_name 2, test_rtl_values_kept 7, test_usage_surfaces 10,
+test_progress_then_user_joined 9, test_not_resumed_notice 5, test_notice_stay 18, test_stale_cancel 5,
+test_toast_cancel_busy 2, test_open_codex_flag 3, test_open_codex_click 13, test_notice_click 25, test_notice_click_chat 5,
+test_tray_cards 14/1, test_words_fit 3, test_right_to_left 17, test_ladder_and_guards (frozen) 56.
+* limit: test_power_action DocumentTests.test_anything_else_is_refused - a tuple `carried` (tests/test_power_action.py:123)
+  the reference refuses (poweraction.py:164 `isinstance(carried, list)`); JSON has no tuple, car-policy reads a list.
+* limit: test_tray_cards AppWiringTests.test_with_the_card_hosted_... - patches the private `notify._local_time`
+  (tests/test_tray_cards.py:100); the forwarded content's time is car-surface's clock ("07:03" against the patched "14:05").
+No row (no platform forward reached, 0 calls): test_managed, test_plug_records, test_success_rule (store or constants
+only), test_no_real_toast, test_pwsh, test_pwsh_command_line, test_rule_copies, test_power_action_windows (see above).
+Files with a store row already (test_needs_you, test_postpone_and_tiers, ...) were not run for a second row.
+
+### Fault switches (ledger.py --faults, CAR_COREPROXY_FAULT=<module.function>)
+
+19 of the ledger files (and test_ladder_and_guards for held_message): 39 of the 46 forwards killed at least one test (KILLS).
+NOT KILLED, not counted held: poweraction.newest and notify.headline (called only inside the Rust answers - decide and
+the contents - never from Python), notify.objection_content and restart_gave_up_content (no ledger file calls them),
+objection_message, needs_you_label, needs_you_message (their files never look at the words).
+
+### Reach before/after (rust_lanes.py --lane standard --reach, CODEX_AR_COREPROXY=0 then 1)
+
+test_power_action_watcher, test_notify, test_power_action, test_power, test_rescan_usage (167 ids): RUST 0 -> 31, MIXED
+32 -> 96, PYTHON 127 -> 33, CORE-IND. 8 -> 8. Tests running the module's own Python: poweraction 65 -> 25 (members and the
+dataclasses, the reference's by design), power 24 -> 0, notify 24 -> 17 (show/show_content and the senders, which stay).
+REACH.md's baseline (dev run 47626865079, standard lane): poweraction 235, power 108, notify 237 tests; the whole-lane
+after needs a CI run with the proxy on (reach artifacts), not measured here.
+
+### The proxy is opt-in (main session, 2026-12-06)
+
+dev reverted 3a's merge: the shim's `core()` made the proxy on by default under CODEX_AR_CORE=rust. Seat 3a2 makes it opt-in
+(CODEX_AR_COREPROXY == "1", set by ledger.py's Rust lanes). Nothing in this area relies on a default: its rows are proved
+through ledger.py's lanes, and a plain rust-core run of these files is dev's. This branch keeps 3a's base (631c41ac2);
+its ledger runs were made with the proxy on by 3a's default, which is what ledger.py sets under 3a2's rule.
+
+### Next for this area
+
+notifier (Notice/Activation dataclasses: surface.rs `notifier.*`), continuation (classify.rs `continuation.*`, with the
+locale and once-words the reference resolves), notice_kinds' pure reads (not `register`), homes (policy.rs `homes.*`, with
+3c), and a kill for each NOT KILLED name (a ledger file that reads those words).
