@@ -17114,3 +17114,85 @@ which the proxy does not read): its 3 kills are refusal tests.
 coreproxy/__init__.py's docstring is the how-to: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)` and a FAULT
 switch; ONE arm in lib.rs `coreproxy`; `coreproxy/<area>.py` forwarding through `PIPE.request("coreproxy.<area>.<op>")`; a row
 in table.py MODULES and the area in AREAS; `ledger.py --run` and `--faults`, then the rows into CORE-LEDGER and the floors.
+
+## Seat coreproxy-settings: config, settings, managed, ownvalues and the Control's settings methods forwarded (branch `car-v0627-cpsettings`, from `631c41ac2`, 2026-12-06)
+
+Stage 2, seat 3c of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` section 8 row 3c). Test tooling and the
+dev-only harness only: no product crate, no `src/`. It uses 3a's scaffold (`coreproxy/__init__.py`, table.py, ledger.py, the
+`coreproxy` dispatch of car-harness lib.rs) and adds ONE area, `settings`.
+
+### What it is
+
+* `rust/crates/car-harness/src/coreproxy_settings.rs` (+ `_config.rs`, `_control.rs`): `coreproxy.settings.call {name, args}`,
+  one function named as the Python's (`settings.read`, `managed.clamp`, `own.amount`, `config.paths`, `control.get_settings`),
+  its arguments as `json.loads` reads them, answered by car-policy (`car_policy::settings`, `managed`, `ownvalues`,
+  `classify::ladder`), car-config (`Paths`, the settings loaders, version) and car-control's `Control` over a `WorldHost`. The
+  reply is the value or `{"raised": class, "message": ..}` (`Unreadable` also `reason`, `transient`; `ControlError` also
+  `code`). `CAR_COREPROXY_FAULT=<name>` changes that function's answer (`fault`). One arm in lib.rs, three `mod` lines; policy.rs's
+  `managed_value` and `measured` are `pub(crate)` (visibility only).
+* `tests/rustdiff/coreproxy/settings.py` - the forwarders (one `_Function` each, bound to the reference's signature first;
+  a value JSON cannot carry exactly - a tuple, a set, a Path, a non-str key - is refused, `Refused`, never converted; a Rust
+  raise is the reference's class). The files' own paths and bytes never leave Rust: `settings.read/load/kept/save/update`
+  and `config.load_settings/save_settings/update_settings` get the path and Rust reads and writes the file the test wrote.
+* `config.Paths` keeps the reference's class (isinstance, attributes) and forwards its methods (`confined`, `ensure`, `owns`,
+  `claim_home`, `owned_*`, ...): each call rebuilds a Rust `Paths` from the object's CURRENT attributes, so a test that sets
+  one is seen. `config.version` returns `{version, warning}` (the warning is the reference's module state, reset when asked).
+* The Control's nine settings methods (`SettingsMixin`: get/update/restore/check/describe settings, set_conversation_message,
+  home_suggestion, dismiss_home_suggestion, stored_settings) run in a Rust `Control` built per call over a `WorldHost` that is a
+  Python snapshot of the test's own answers (managed policy keys, clock, version, environ, languages). The language of
+  `describe` is asked back (`coreproxy.language`).
+* ledger.py: `--faults` also collects `coreproxy.settings.call <name>`; `settings_ledger.py` beside it holds this seat's
+  DIFFERS (each `(kind, reason)`) and KILLS; the proxy's Rust lane now sets `CODEX_AR_COREPROXY=1` itself (the coordinator's rule
+  after dev's revert of 3a: the proxy is opt-in, never default). tests/test_core_ledger.py: `test_waits_name_only_what_the_reference_has`
+  imports each row's own module (the 3a version read only the store). `tests/test_core_ledger_settings.py` holds this seat.
+
+### What stays the reference's (table.py `waits`)
+
+`SettingsError`/`Unreadable`/`FIELDS` and the other module constants and classes; `discover_codex_exe` (it starts a process);
+`ConfigError`, `PROJECT_ROOT`; `Managed`/`NONE` (the registry object: its fields are built from the forwarded `parse`);
+the spell/coercer/`Own` objects of ownvalues; `SettingsMixin.settings_path`, `.managed`, `.validated_text` and the private
+helpers; managed_policy; `set_aside`. The rest of `control.policy`, `control.layer`, `control.state` and `openstate` are not
+forwarded: `control.layer`/`state` are other mixins' (the Control's Rust twin is built per call, not held), `openstate` waits.
+
+### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
+
+27 files run, 25 with a row (CORE-LEDGER, seat coreproxy-settings): 658 tests held (passed on the reference and on Rust with the
+proxy reached), 39 DIFFER (all explained, below), 247,333 forwarded calls. `test_homes_identity` and `test_fields_off_card_owner`
+reach no forward (0 calls) and have no row. Nothing was fixed with a Python fallback.
+
+The 39 DIFFERs: 21 are the Rust-core lane's own skips (the test is skipped under CODEX_AR_CORE=rust "a check the Rust core cannot
+be asked", with a Rust twin named in the skip: test_cli 11, test_edition 4, test_downgrade 2, test_continuation 2, test_control 2,
+and so on), 17 are LIMITS of the proxy (a test patches something Rust never meets):
+`pathlib.Path.read_text` for a held file (test_settings_unreadable 4, test_settings_edit_unreadable 5: the reference raises
+Unreadable / "try again", Rust reads the file), module constants (`settings.MAX_SETTINGS_BYTES` test_settings_size.py:159;
+`NOT_YET_OFFERED`/`ROW_ACTION_FIELDS`/`DASHBOARD_ONLY` test_settings.py:239), `config.os.replace` (test_cli.py:438),
+`homefind.looks`/`app_homes`/`userenv.codex_home` (test_home_suggestions 3), object identity (`managed.clamp(values, NONE) is
+values`, test_managed.py:133) and a list where the registry's pair is a tuple (test_managed.py:83: refused, not converted).
+ONE is a difference to look at, not a settings forward's: `test_cli.WatcherLoopTests.test_a_row_from_a_newer_version_hands_the_watcher_over`
+(test_cli.py:809, tick `newer_rows`: reference exit 4, Rust 0) passes with `CODEX_AR_COREPROXY=0`; the test adds a column to state.sqlite
+and reads through the 3a Store forward - the Rust store does not raise `StateFromNewerVersion` for it (not traced further;
+seat 3a's area). No difference of a settings forward itself was found.
+
+### Fault switches (ledger.py --faults, 24 files, the 53 names the files call)
+
+50 of 53 killed at least one test (settings_ledger.py KILLS keeps up to two ids each; test_core_ledger_settings holds them to the
+ledger's files). NOT KILLED (not counted held): `config.save_settings`, `config.update_settings` (their answers are not read by a
+caller: a write; the file they wrote is what the tests read), `control.stored_settings`. Forwarded but reached by no ledger file
+(not counted held yet): `settings.tier_of`, `settings.whole_text`, `own.canonical`, `own.pattern`, `config.codex_bin_dir`,
+`config.owned_account_dirs`, `config.owned_account_files`, `config.owns_home`. test_downgrade (1,289 s a lane) was not faulted.
+
+### Reach before/after (rust_lanes.py --reach, 20 of the files, 435 tests, CODEX_AR_COREPROXY=0 then 1)
+
+RUST 3 -> 135, MIXED 44 -> 164, PYTHON 353 -> 103 (CORE-INDEPENDENT 22, SKIPPED 13 both). Tests running the Python module:
+settings 221 -> 11, config 130 -> 11, ownvalues 116 -> 3, managed 81 -> 20, settings_schema 32 -> 0; control.policy 56 -> 57,
+control.layer 66 -> 66, control.state 24 -> 50, openstate 27 -> 22: the Control mixins other than settings stay Python (the 3b seat),
+and a test that now gets past a settings call reaches more of them. The standard lane's whole-lane figure needs a CI run of this
+branch (REACH.md's baseline settings ~2,065, config ~1,400, control.layer ~885, control.policy ~662, ownvalues 790, managed 659,
+settings_schema 540, openstate 478, control.state 467), not measured here: this branch ran the 27 files above, not the lane.
+
+### Left
+
+The other Control mixins (control.layer/state, openstate); a held-file seam (the reference raises where Rust reads the file: a
+Rust side that is told the file is held would let the 9 held-file tests through); `discover_codex_exe`; the spell/coercer
+objects; test_downgrade's faults; the newer-state difference above. The proxy is opt-in (`CODEX_AR_COREPROXY=1`); `test_rustdiff_refguard`'s
+guard=False allow-list for ledger.py belongs to seat 3a2.
