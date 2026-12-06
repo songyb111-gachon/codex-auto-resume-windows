@@ -273,6 +273,15 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         return FAILED;
     };
     let installer = root.join("install").join("install.ps1");
+    let code = run_logged(installer_argv(&powershell, &installer, &handover), &root);
+    if code == 0 && !handover.silent {
+        open_dashboard();
+    }
+    code
+}
+
+/// The installer's line: Windows PowerShell by its full path, `-File <install.ps1>` and install.ps1's switches.
+fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {
     let mut argv = vec![
         powershell.to_string_lossy().into_owned(),
         "-NoLogo".into(),
@@ -283,12 +292,8 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         "-File".into(),
         installer.to_string_lossy().into_owned(),
     ];
-    argv.extend(installer_switches(&handover));
-    let code = run_logged(argv, &root);
-    if code == 0 && !handover.silent {
-        open_dashboard();
-    }
-    code
+    argv.extend(installer_switches(handover));
+    argv
 }
 
 type Sink = Arc<Mutex<Option<std::fs::File>>>;
@@ -462,6 +467,59 @@ mod tests {
             (Some("update"), Some("standard"))
         );
         assert_eq!(installer_switches(&plain), words("-Silent"));
+    }
+
+    /// Seat f6one (STANDARDS F6): the setup program's line, pinned as it was before the one builder took it over.
+    #[test]
+    fn the_installer_line_is_the_one_it_was() {
+        let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
+        let installer = Path::new(r"C:\Example Archive\install\install.ps1");
+        let handover = parse_setup(&words(
+            "-Handover update -Edition standard -SkipStartup -DeleteSavedAccounts",
+        ))
+        .unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &handover),
+            [
+                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+                "-SkipStartup",
+                "-DeleteSavedAccounts",
+            ]
+        );
+        let plain = parse_setup(&words("-Handover install")).unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &plain)[1..],
+            [
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+            ]
+        );
+    }
+
+    /// The setup program's PowerShell: under SystemRoot where it is set, and only a file that is there.
+    #[test]
+    fn the_setup_shell_is_under_the_system_folder() {
+        let root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
+        let want = PathBuf::from(root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        assert_eq!(powershell(), want.is_file().then_some(want));
     }
 
     #[test]
