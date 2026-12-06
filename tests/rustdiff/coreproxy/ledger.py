@@ -70,6 +70,13 @@ DIFFERS: dict = {
                   "schema' (src/codex_auto_resume/store/session.py:142 `_row`, validate.py); car-store takes the column "
                   "names before the first step (rust/crates/car-store/src/value.rs:231-232 `rows`), from the statement "
                   "prepared on its stale schema, and returns the row without the new column - no raise"),
+    # seat 3a2 (run 2026-12-06): LegacyStore and the downgrades
+    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
+    "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
+    "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
+    "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
+    "test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it": ("limit", "patches the reference's private `Store._read_settings` (tests/test_state_readable_from.py:144) to raise: car-store reads its settings itself, so the open succeeds"),
+    "test_state_readable_from.LaterStateTests.test_a_record_a_later_version_changed_under_this_one_still_hands_it_over": ("differ", "the column added under a running store again (tests/test_state_readable_from.py:209): the reference raises RecordSchemaMismatch (src/codex_auto_resume/store/session.py:142); car-store reads the row by its stale column names (rust/crates/car-store/src/value.rs:231-232) - seat storecol's"),
 }
 
 

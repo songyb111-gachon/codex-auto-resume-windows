@@ -18,3 +18,8 @@ test_schema_golden.py	standard	7	0	coreproxy-store	codex_auto_resume.store.Store
 test_still_usage.py	standard	4	0	coreproxy-store	codex_auto_resume.store.Store
 test_store.py	standard	77	4	coreproxy-store	codex_auto_resume.store.Store
 test_store_guards.py	standard	19	0	coreproxy-store	codex_auto_resume.store.Store
+test_downgrade.py	standard	30	2	coreproxy-store	codex_auto_resume.store.downgrade_state,codex_auto_resume.store.LegacyStore
+test_schema_v5.py	standard	13	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_single_rules.py	standard	24	2	coreproxy-store	codex_auto_resume.store.LegacyStore,codex_auto_resume.store.downgrade_state
+test_state_readable_from.py	standard	10	2	coreproxy-store	codex_auto_resume.store.Store,codex_auto_resume.store.downgrade_state
+test_app_server_unmatched_older.py	standard	4	0	coreproxy-store	codex_auto_resume.store.downgrade_state
