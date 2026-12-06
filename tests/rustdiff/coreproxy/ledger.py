@@ -82,6 +82,15 @@ DIFFERS: dict = {
     "test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1261) for the claim's SAVEPOINT: car-store's statements run on its own connection in car-harness, so the side connection traces none"),
     "test_plug_points.TickTests.test_the_standard_edition_reads_no_consent_for_an_outcome_it_asks_nobody_about": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1346) to count consent reads: car-store's reads are on its own connection in car-harness, so the side connection counts none"),
     "test_plug_points.MovedTests.test_null_is_never_told": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy (its twin: rust/crates/car-engine/tests/twin_null_never_told.rs)"),
+    # seat cpcodex (run 2026-12-06, standard edition, Python 3.13.15)
+    "test_source.LocalSourceTests.test_a_deleted_file_is_nothing_to_project_and_one_that_cannot_be_stated_is_unknown": (
+        "limit", "patches the reference's `Path.stat` to raise PermissionError for the rollout (tests/test_source.py:764): "
+                 "car-codex states the file with Rust's own std::fs, which the patch does not reach, so `activity` reads "
+                 "it and answers history True, not the None of a file that cannot be stated"),
+    "test_checkup.VerdictTests.test_it_asks_the_watchers_own_rule": (
+        "limit", "patches the reference's `values.OWN_THREAD_SOURCES` to {'user'} (tests/test_checkup.py:82): car-codex's "
+                 "eligibility reads its own `OWN_THREAD_SOURCES` (rust/crates/car-codex/src/values.rs:19), which the patch "
+                 "does not reach, so the chatgpt_handoff conversation is still brought, not skipped as another kind"),
 }
 
 
@@ -144,6 +153,61 @@ KILLS = {
     'unpostpone': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.ControlTests.test_it_refuses_in_its_own_words'],
     'update': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
     'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
+    # seat cpcodex (--faults 2026-12-06 over 18 of its 23 files, --methods its 80 switches: codex.py, classify.py, compat.py
+    # FAULTS): 52 killed, every one these files call; the 28 others were called by none of them, so none is counted
+    # held (named in rust/GROUNDWORK.md, seat cpcodex).
+    'codex.call.activity': ['test_source.LocalSourceTests.test_a_count_that_cannot_be_read_is_none', 'test_source.LocalSourceTests.test_a_crashed_turn_left_in_progress_holds_it_whatever_its_age'],
+    'codex.call.cloud_tasks': ['test_checkup.VerdictTests.test_nothing_failed_and_cloud_tasks_say_so'],
+    'codex.call.foreign_queued': ['test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.identity': ['test_failures.IdentitySourceTests.test_a_multiline_name_is_dropped_rather_than_shown', 'test_failures.IdentitySourceTests.test_an_unknown_thread_yields_no_labels'],
+    'codex.call.later_turns': ['test_source.LocalSourceTests.test_invalid_identity_and_timestamp', 'test_source.LocalSourceTests.test_later_turns_baseline_is_the_ordinal'],
+    'codex.call.latest': ['test_engine_children.SeveralEngineChildrenTests.test_both_holding_it_still_waits_for_the_app', 'test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.latest_failures': ['test_engine_children.SeveralEngineChildrenTests.test_both_holding_it_still_waits_for_the_app', 'test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.marker_presence': ['test_source.LocalSourceTests.test_invalid_identity_and_timestamp', 'test_source.LocalSourceTests.test_marker_presence_counts_any_row_on_the_thread'],
+    'codex.call.marker_rows': ['test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.passed_over': ['test_agent_thread_trigger.AgentThreadTriggerTests.test_a_turn_started_from_the_input_box_is_taken_up', 'test_agent_thread_trigger.AgentThreadTriggerTests.test_the_excluded_say_why_as_they_always_did'],
+    'codex.call.projection': ['test_engine_children.SeveralEngineChildrenTests.test_both_holding_it_still_waits_for_the_app', 'test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.queue_row': ['test_source.LocalSourceTests.test_queue_row_exists_and_has_marker', 'test_source.LocalSourceTests.test_queue_row_is_scoped_to_the_thread'],
+    'codex.call.queued_rows': ['test_source.LocalSourceTests.test_invalid_identity_and_timestamp', 'test_source.LocalSourceTests.test_queued_rows_invalid_client_id_is_none'],
+    'codex.call.reset_hint': ['test_source.LocalSourceTests.test_detect_actual_shape', 'test_source.LocalSourceTests.test_missing_failure_event_no_guessed_reset'],
+    'codex.call.resolve': ['test_codex_schema.RequiredColumnTests.test_a_database_missing_a_required_column_is_refused', 'test_codex_schema.RequiredColumnTests.test_the_synthetic_codex_home_builds_every_column_the_product_needs'],
+    'codex.call.turn_item_counts': ['test_codex_schema.AdmissionReadTests.test_a_turns_items_are_counted_and_never_read'],
+    'codex.call.turn_markers': ['test_source.LocalSourceTests.test_turn_markers_user_messages_of_that_turn'],
+    'codex.call.turn_observation': ['test_engine_children.SeveralEngineChildrenTests.test_the_app_server_holding_codex_state_passes_the_app_gate'],
+    'codex.call.turn_progress': ['test_source.LocalSourceTests.test_turn_progress_none_when_unreadable', 'test_source.LocalSourceTests.test_turn_progress_true_false'],
+    'codex.call.written': ['test_checkup.FactTests.test_each_home_says_when_its_databases_were_written_and_which_is_current'],
+    'codex.fn.codex.choose_reset': ['test_source.DetectionTests.test_low_usage_hint_is_not_adopted_as_reset', 'test_source.DetectionTests.test_multiple_blocking_windows_wait_for_last'],
+    'codex.fn.codex.detect': ['test_failures.DetectionGateTests.test_only_recoverable_categories_are_ever_registered'],
+    'codex.fn.codex.error_shape': ['test_failures.ShapeTests.test_each_form_is_told_apart'],
+    'codex.fn.codex.json': ['test_turn_trigger_tail.TailTests.test_a_cut_on_a_lines_start_keeps_that_line', 'test_turn_trigger_tail.TailTests.test_a_file_over_the_limit_still_tells_its_latest_turn'],
+    'codex.fn.codex.label': ['test_failures.DisplayLabelTests.test_a_label_is_never_multiline_or_unbounded', 'test_failures.DisplayLabelTests.test_a_normal_title_survives_unchanged'],
+    'codex.fn.codex.normalize': ['test_source.DetectionTests.test_identity_stable_normalized_and_numeric'],
+    'codex.fn.compat.accepted_word': ['test_compat_sequence_lead.SequenceLeadTests.test_a_cache_within_the_lead_still_restricts_after_it_expires'],
+    'codex.fn.compat.aggregate': ['test_compat.EvaluateTests.test_aggregate_is_the_worst_and_speaks_the_stored_vocabulary', 'test_compat.EvaluateTests.test_local_checks_alone_are_todays_behaviour'],
+    'codex.fn.compat.build_report': ['test_inventory_once.ReadTests.test_one_status_read_lists_the_processes_once'],
+    'codex.fn.compat.combine': ['test_compat.ResolveTests.test_combine'],
+    'codex.fn.compat.decode': ['test_compat_sequence_lead.SequenceLeadTests.test_a_cache_within_the_lead_still_restricts_after_it_expires', 'test_compat_sequence_lead.SequenceLeadTests.test_a_document_far_ahead_is_refused'],
+    'codex.fn.compat.document_standing': ['test_compat_sequence_lead.SequenceLeadTests.test_a_cache_within_the_lead_still_restricts_after_it_expires', 'test_compat_sequence_lead.SequenceLeadTests.test_a_document_far_ahead_is_refused'],
+    'codex.fn.compat.evaluate': ['test_compat_io.EvaluatorTests.test_f1_a_refused_engine_is_reported_incompatible_in_the_heartbeat', 'test_compat_io.EvaluatorTests.test_remote_verified_never_rescues_an_engine_that_lost_the_queue_flags'],
+    'codex.fn.compat.evidence_for': ['test_compat.EvidenceTests.test_remote_data_cannot_lift_a_bundled_incompatible'],
+    'codex.fn.compat.mcp_view': ['test_compat.ViewTests.test_the_number_a_model_reads_is_the_one_of_the_data_in_force', 'test_compat.ViewTests.test_what_a_model_may_read_is_codes_only'],
+    'codex.fn.compat.parse_document': ['test_compat_sequence_lead.SequenceLeadTests.test_a_cache_within_the_lead_still_restricts_after_it_expires', 'test_compat_sequence_lead.SequenceLeadTests.test_a_document_far_ahead_is_refused'],
+    'codex.fn.compat.parse_version': ['test_community_report.CountingTests.test_the_truth_table', 'test_community_report.ProductWrittenTests.test_a_report_the_product_wrote_itself_is_read_and_filed_under_its_name'],
+    'codex.fn.compat.permits': ['test_compat.PermitTests.test_an_acknowledgement_does_not_carry_into_another_build', 'test_compat.PermitTests.test_an_opt_in_never_overrides_incompatible_or_unknown'],
+    'codex.fn.compat.resolve': ['test_compat.ResolveTests.test_every_pair', 'test_compat.ResolveTests.test_nothing_but_a_local_pass_can_become_verified'],
+    'codex.fn.compat.safe_version': ['test_app_server_check.WatcherTests.test_a_live_check_keeps_what_the_watcher_found_and_starts_no_process', 'test_app_server_check.WatcherTests.test_a_look_that_changes_writes_the_report_at_the_next_tick_not_at_the_next_interval'],
+    'codex.fn.compat.unusable_view': ['test_wire_types.ContractTests.test_reported_for_builds_exactly_a_compat_reported'],
+    'codex.fn.compat.validate_document': ['test_compat_sequence_lead.SequenceLeadTests.test_a_cache_within_the_lead_still_restricts_after_it_expires', 'test_compat_sequence_lead.SequenceLeadTests.test_a_document_far_ahead_is_refused'],
+    'codex.fn.compat.validate_report': ['test_inventory_once.ReadTests.test_a_slow_list_costs_a_read_one_list_not_nine', 'test_inventory_once.ReadTests.test_one_status_read_lists_the_processes_once'],
+    'codex.fn.compat.verified_versions': ['test_windows.BackendTests.test_the_adapter_verifies_exactly_what_the_bundled_registry_verifies'],
+    'codex.fn.compat.view_of': ['test_app_server_check.WatcherTests.test_a_live_check_keeps_what_the_watcher_found_and_starts_no_process', 'test_app_server_check.WatcherTests.test_a_live_check_with_no_watcher_is_not_checked'],
+    'codex.fn.failures.admits': ['test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403', 'test_failures.FenceTests.test_codex_giving_up_only_on_a_server_error_or_none'],
+    'codex.fn.failures.classify': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
+    'codex.fn.failures.is_recoverable': ['test_failures.TerminalTests.test_permanent_http_statuses_are_never_retried', 'test_failures.TerminalTests.test_structured_terminal_codes_are_never_retried'],
+    'codex.fn.failures.readmits': ['test_failures.FenceTests.test_capacity_only_for_codex_at_capacity_and_while_server_errors_are_on', 'test_failures.FenceTests.test_every_other_kind_is_never_taken_up'],
+    'codex.fn.failures.shape': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
+    'codex.fn.failures.takes': ['test_failures.FenceTests.test_a_kind_switched_off_is_not_offered', 'test_failures.FenceTests.test_a_sign_in_failure_only_as_unauthorized_or_401_and_never_403'],
+    'codex.open': ['test_failures.IdentitySourceTests.test_a_multiline_name_is_dropped_rather_than_shown', 'test_failures.IdentitySourceTests.test_an_unknown_thread_yields_no_labels'],
 }
 
 def read_ledger(path: Path = LEDGER) -> list:
@@ -237,15 +301,31 @@ def run(files, edition: str, python: str | None, out: dict) -> int:
     return worst
 
 
+# A counted call of another area than the store's, by the name its fault switch answers to (car-harness
+# coreproxy_<area>.rs): "coreproxy.<area>.<op> <method>" is "<area>.<op>.<method>"; an area's opening of another object
+# is its `open`; what only makes or lets go of a handle has no fault.
+FAULT_ALIASES = {"codex.elsewhere": "codex.open"}
+NO_FAULT = {"codex.chains_open", "codex.drop"}
+
+
 def fault_name(call: str) -> str | None:
-    """The name CAR_COREPROXY_FAULT takes for a counted call (coreproxy_store.rs `faulted`): a method, a guard
-    (`submission_guard`, ...), `LegacyStore.<method>`, `downgrade_state` or `open`; None for what has no fault."""
+    """The name CAR_COREPROXY_FAULT takes for a counted call (`Pipe.request`'s count key), or None for what has no fault.
+    The store's (coreproxy_store.rs `faulted`): a method, a guard (`submission_guard`, ...), `LegacyStore.<method>`,
+    `downgrade_state` or `open`; another area's (coreproxy_<area>.rs): `<area>.<op>.<method>`, or `<area>.<op>`."""
     head, _, method = call.partition(" ")
     if head in ("coreproxy.store.call", "coreproxy.store.guard_enter") and method:
         return method
     if head == "coreproxy.store.legacy_call" and method:
         return "LegacyStore." + method
-    return {"coreproxy.store.open": "open", "coreproxy.store.downgrade": "downgrade_state"}.get(head)
+    if head.startswith("coreproxy.store."):
+        return {"coreproxy.store.open": "open", "coreproxy.store.downgrade": "downgrade_state"}.get(head)
+    if not head.startswith("coreproxy."):
+        return None
+    head = head[len("coreproxy."):]
+    if head in NO_FAULT:
+        return None
+    head = FAULT_ALIASES.get(head, head)
+    return head + "." + method if method else head
 
 
 def faults(files, edition: str, python: str | None, methods, out: dict) -> int:

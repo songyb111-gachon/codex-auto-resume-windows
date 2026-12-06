@@ -17260,3 +17260,70 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
   a test module. About 20 s of its own.
 * A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
   `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.
+
+## Seat cpcodex: the codex area, compatibility and classification forwarded through the core proxy (branch `car-v0627-cpcodex`, from `631c41ac2`, 2026-12-06)
+
+Stage 2, seat 3b of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` 8 row 3b). Test tooling and the dev-only
+harness only: no product crate, no `src/`. Built on seat 3a's seam (section "Seat coreproxy-store" above). Dev reverted 3a's
+merge (192e56166) because the shim turned the proxy on by default; seat 3a2 makes it opt-in (CODEX_AR_COREPROXY == "1", set
+by ledger.py's lanes). Nothing here relies on a default-on proxy, but this branch's ledger.py `_lane` still pops the variable
+(3a's line, 3a2's to change): the re-merge takes 3a2's.
+
+### What is forwarded
+
+* `rust/crates/car-harness/src/coreproxy_codex.rs` (lib.rs arm `codex`): `open` (a LocalSource session on the home, its
+  chain memory), `elsewhere`, `call` (every reader car-harness codex.rs `run` answers; `run` became `pub(crate)`, no other
+  change), `chains_open`/`chains` (ChainMemory get/extend), `fn` (pure functions: car-codex's, car-policy's classify.rs
+  `case`, and `coreproxy_codex_compat.rs` - the registry's format, standing, report and permits read back from the
+  reference's validated dict), `drop`. Fault switch: CAR_COREPROXY_FAULT = `codex.open`, `codex.call.<method>`,
+  `codex.chains.get|extend`, `codex.fn.<case>`.
+* `tests/rustdiff/coreproxy/codex.py` (LocalSource, ChainMemory, codex.values/payload/labels), `classify.py`
+  (`codex_auto_resume.failures`: 12 functions; `takes` asks the test's callable over `_FOLLOWS`' kinds here),
+  `compat.py` (compat.model, standing, report, permits: 20 functions). table.py rows: codex, codex.chains, codex.labels,
+  codex.values, codex.payload, failures, compat.model/standing/report/permits. Each binds the reference's signature,
+  raises the reference's class (DocumentError with its code, the source errors, Refused for not_ported), never falls back.
+* Waits (table.py): LocalSource's private helpers (`_db`, `_connect`, `_composed`, `_schema_ok`, ...), `chains.memory`
+  (the per-file factory), private helpers of forwarded functions, constants and data, `values.taken_thread_source`
+  (no test calls it alone). NOT forwarded (still Python whenever a test calls them directly): codex.history, rollout,
+  eligibility, schema, paths (reached only through the forwarded reader), and codex.pairing, layout, transport, appserver,
+  compat.files, cache, evaluator, probes, reported, views (process, pipe and file I/O: not started here).
+
+### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
+
+23 CORE-LEDGER rows, 625 test ids HELD, 2 DIFFER (both limits, in DIFFERS): test_failures 35/0, test_source 77/1,
+test_compat 64/0, test_compat_characterization 11/0, test_compat_io 35/0, test_eligibility 11, test_agent_thread_trigger
+11, test_codex_schema 10, test_prompt_command_line 10, test_turn_trigger_tail 5, test_engine_children 2,
+test_continuation_split 25, test_community_report 33, test_compat_sequence_lead 5, test_reported_isolation 8,
+test_inventory_once 13, test_app_server_check 15, test_wire_types 7, test_windows 54, test_gui_compat 38 (re-run under
+gui_lock.sh), test_compat_surfaces 40, test_checkup 16/1, test_engine 100. test_correlation holds 25/0 with codex calls
+too, but keeps 3a's row (one row a file). No real difference found. Limits: test_source:764 patches `Path.stat` and
+test_checkup:82 patches `values.OWN_THREAD_SOURCES`, neither of which car-codex sees. Weak holds (pass on Rust because
+Python's patch is never consulted): test_source's `test_a_file_outside_the_sessions_folder_is_never_asked_about` and
+`test_the_rollout_is_stated_never_opened` (they patch Path.stat/open).
+
+### Fault switches (ledger.py --faults over 18 of the 23 files, --methods the area's 80 switches, every guard set)
+
+52 killed (ledger.py KILLS, up to two ids each): every switch those files reach. 28 called by none of them, not counted
+held: codex.call `_chain _eligibility _ids _owner _rollout_path newer_than_engine owner_of progress project_key
+rescan_evidence stalled_turns taken task_facts turn_chain written_by`, codex.chains.get/extend (only test_continuation_split
+and the engine files, not in the sweep), codex.fn.codex `admissible epoch queue_has_marker turn_status`, compat
+`product_key`, failures `decision_tag reset_carried reset_verified retry_after unknown_code wait_seconds`. Left out of the
+sweep for time: test_engine, test_correlation, test_compat_surfaces, test_continuation_split, test_reported_isolation;
+test_gui_compat (GUI lock).
+
+### Reach before/after (rust_lanes.py --lane standard --reach, CODEX_AR_COREPROXY=0 then 1, 8 files, 220 tests)
+
+RUST 0 -> 54, MIXED 25 -> 136, PYTHON 172 -> 7, CORE-INDEPENDENT 23 -> 23. test_failures 33 PYTHON -> 25 RUST / 8 MIXED;
+test_source 74 PYTHON -> 64 MIXED / 10 RUST; test_agent_thread_trigger 11 PYTHON -> 11 MIXED; test_codex_schema 6 PYTHON
+-> 6 MIXED; test_community_report 26 PYTHON -> 19 RUST / 3 MIXED / 4 PYTHON; test_compat_io 14 MIXED / 21 PYTHON -> 32
+MIXED / 3 PYTHON; test_wire_types 1 PYTHON -> 1 MIXED; test_compat_characterization 11 MIXED -> 11 MIXED. REACH.md (dev
+run 47626865079) had the same 8 files at 0 RUST. 85 of the 136 MIXED are MIXED only through `codex.chains:memory` (the
+factory in `waits`): forwarding it is the next step and would turn them RUST. The rest run compat.files/cache/probes/
+views/evaluator, config.Paths and the window-side modules (not this seat's forwards).
+
+### Left
+
+`chains.memory`; the codex I/O modules named above; the sweep's five slow files under --faults; a whole-lane reach needs a
+CI run of this branch. Files touched outside the area: ledger.py (FAULT_ALIASES/NO_FAULT/`fault_name` so `--faults` reads
+every area; DIFFERS and KILLS lines), tests/test_core_ledger.py (the kill and waits checks read each area's own module;
+floors not raised), car-harness codex.rs (`run` made `pub(crate)`).

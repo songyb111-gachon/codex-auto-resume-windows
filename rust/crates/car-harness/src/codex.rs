@@ -336,7 +336,7 @@ fn id_text(value: &Value) -> &str {
 }
 
 /// One call of a `LocalSource` (or of its chain memory), named as the Python's method.
-fn run(
+pub(crate) fn run(
     source: &mut LocalSource,
     method: &str,
     args: &[Value],

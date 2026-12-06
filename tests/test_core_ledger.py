@@ -90,10 +90,17 @@ class LedgerRowTests(unittest.TestCase):
         _package()
         store = importlib.import_module("rustdiff_coreproxy.store")
         files = {row["file"][:-3] for row in self.rows}
+        # the store's switches (coreproxy_store.rs `faulted`: its methods, guards, LegacyStore's and the downgrade), and
+        # another area's, named by its own module (`FAULTS`: codex.py, classify.py)
+        switches = {*store.FORWARDED, *store.GUARDS, "open", "downgrade_state",
+                    *("LegacyStore." + name for name in store.LEGACY)}
+        for row in self.table.MODULES.values():
+            for target in row.forwards.values():
+                area = importlib.import_module("rustdiff_coreproxy." + target.rpartition(".")[0])
+                switches.update(getattr(area, "FAULTS", ()))
         self.assertTrue(self.ledger.KILLS)
         for method, killed in self.ledger.KILLS.items():
-            self.assertIn(method, (*store.FORWARDED, *store.GUARDS, "open", "downgrade_state",
-                                   *("LegacyStore." + name for name in store.LEGACY)))
+            self.assertIn(method, switches)
             self.assertTrue(killed, method)
             for test in killed:
                 self.assertIn(test.split(".")[0], files, (method, test))
@@ -145,8 +152,8 @@ class TableTests(unittest.TestCase):
         self.assertIn('"coreproxy" / "table.py"', shim)
 
     def test_waits_name_only_what_the_reference_has(self):
-        reference = importlib.import_module("codex_auto_resume.store")
         for module, row in self.table.MODULES.items():
+            reference = importlib.import_module(module)
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):
