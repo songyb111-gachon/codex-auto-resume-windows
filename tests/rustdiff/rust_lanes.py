@@ -36,6 +36,11 @@ after `cargo build --release --locked` in both workspaces.
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
 * `--inventory [--markdown]` - every file of that lane and the Rust job that runs it, or why none does
   (rust/RELEASE-TESTS.md is its --markdown, written at a commit).
+* `--reach FILE` (with `--lane`, `--files` or `--proxy`; rust.yml names it by CODEX_AR_REACH in each step's environment) -
+  Stage 0 of the Rust-centred tests (tests/rustdiff/reach.py): every worker runs under the reach recorder, and FILE gets
+  what each test id of the run reached - the Rust core's calls, the product's Python functions - and its class (RUST, MIXED,
+  PYTHON, CORE-INDEPENDENT, SKIPPED). The proxy records its Rust lane only (the reference lane is all Python by design).
+  Without it nothing changes: the same workers, the same command lines, the same environment.
 
 Nothing here edits a test or tests/data/durations.json: test_parts' functions are called as they are, and only the lane's table
 of suites and the seconds it deals by are the ones named above. Not a test module (no `test_` prefix).
@@ -43,10 +48,12 @@ of suites and the seconds it deals by are the ones named above. Not a test modul
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -127,19 +134,96 @@ def missing(must: list) -> list:
             for path in must if path in MUST_RUN and not (ROOT / MUST_RUN[path]).is_file()]
 
 
-def run_lane(lane: str, part, extra: list, outcomes: str | None, must: list) -> int:
-    """test_parts' main for one part of the lane's suites, with ENVIRONMENT; then the must-run check."""
+# --- the reach (Stage 0 of the Rust-centred tests, tests/rustdiff/reach.py) ---------------------------------------------
+
+REACH = HERE / "reach.py"
+
+
+def reach_module():
+    return _load("rustdiff_reach", REACH)
+
+
+def reach_argv(parts, out, suite: str, names: list, verbose: bool, report: str) -> list:
+    """The reach worker's command line: reach.py, which runs test_parts' own worker - this argv after `--` is the one
+    test_parts' run_worker starts, word for word - as __main__ under the recorder, its reach into `out`."""
+    own = [str(Path(parts.__file__).resolve()), "--worker", suite, "--report", report]
+    own += (["-v"] if verbose else []) + list(names)
+    return [parts.interpreter(), str(REACH), "--worker", str(out), "--"] + own
+
+
+def reach_worker(parts, scratch: Path, kept: list):
+    """test_parts' run_worker with its child under the recorder: the same environment, output and record; each worker's
+    reach file is kept in `kept`."""
+    def run(suite: str, names: list, env: dict, verbose: bool):
+        handle, report = tempfile.mkstemp(prefix="test-parts-", suffix=".json")
+        os.close(handle)
+        out = Path(scratch) / ("worker-%d.json" % len(kept))
+        try:
+            environment = dict(os.environ)
+            environment.update(env)
+            child = subprocess.Popen(reach_argv(parts, out, suite, names, verbose, report), cwd=str(ROOT),
+                                     env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, creationflags=parts.NO_WINDOW)
+            captured = bytearray()
+            with child.stdout:
+                for chunk in iter(lambda: child.stdout.read1(65536), b""):
+                    parts.write_out(chunk)
+                    captured += chunk
+            code = child.wait()
+            try:
+                record = json.loads(Path(report).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                record = {}
+            kept.append(out)
+            return code, bytes(captured), record
+        finally:
+            try:
+                os.remove(report)
+            except OSError:
+                pass
+    return run
+
+
+def write_reach(path: str, kept: list, outcomes: dict, lane: str, part, names: list) -> None:
+    """The part's reach document (reach.part_document) from its workers' files, beside its outcomes."""
+    reach = reach_module()
+    workers = []
+    for each in kept:
+        try:
+            workers.append(json.loads(Path(each).read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            workers.append({"records": {}})
+    document = reach.part_document(workers, outcomes, lane, "%d/%d" % part if part else None, names)
+    document["workers"] = len(kept)
+    document["unreported"] = sum(1 for each in kept if not Path(each).is_file())
+    reach.write_part(path, document)
+    parts_module().say("reach %s: %s" % (lane, ", ".join("%s %d" % (kind, number)
+                                                          for kind, number in document["counts"].items())))
+
+
+def run_lane(lane: str, part, extra: list, outcomes: str | None, must: list, reach: str | None = None) -> int:
+    """test_parts' main for one part of the lane's suites, with ENVIRONMENT; then the must-run check. With `reach`, each
+    worker under the reach recorder and the part's reach written there."""
     parts = parts_module()
     parts.LANES = dict(parts.LANES, **{lane: suites(lane)})
     os.environ.update(ENVIRONMENT)
     with tempfile.TemporaryDirectory(prefix="car-rust-lane-") as scratch:
         record = outcomes or os.path.join(scratch, "outcomes.json")
         argv = ["--lane", lane, "--outcomes", record] + (["--part", "%d/%d" % part] if part else []) + extra
-        code = parts.main(argv)
+        kept, original = [], parts.run_part
+        if reach:
+            parts.run_part = functools.partial(original, worker=reach_worker(parts, Path(scratch), kept))
+        try:
+            code = parts.main(argv)
+        finally:
+            parts.run_part = original
         try:
             document = json.loads(Path(record).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             document = {}
+        if reach:
+            write_reach(reach, kept, document.get("outcomes") or {}, lane, part,
+                        document.get("files") or files(lane))
     if not part:
         document.setdefault("files", files(lane))
     for line in unrun(document, must):
@@ -148,12 +232,16 @@ def run_lane(lane: str, part, extra: list, outcomes: str | None, must: list) -> 
     return code
 
 
-def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must: list) -> int:
-    """The named files alone, each suite in one of test_parts' workers, with the lane's environment for that suite."""
+def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must: list, reach: str | None = None) -> int:
+    """The named files alone, each suite in one of test_parts' workers, with the lane's environment for that suite. With
+    `reach`, each worker under the reach recorder and the run's reach written there."""
     parts = parts_module()
     os.environ.update(ENVIRONMENT)
     environment = {"tests": parts.STANDARD if lane == "standard" else parts.ADVANCED, "advanced/tests": parts.ADVANCED}
     merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": list(names)}
+    scratch = tempfile.TemporaryDirectory(prefix="car-rust-files-") if reach else None
+    kept = []
+    worker = reach_worker(parts, Path(scratch.name), kept) if reach else parts.run_worker
     for suite in ("tests", "advanced/tests"):
         mine = [name.split("/")[-1] for name in names if name.rsplit("/", 1)[0] == suite]
         if not mine:
@@ -162,7 +250,7 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
         for name in mine:
             if name not in known:
                 raise SystemExit("%s/%s is not a test file of %s" % (suite, name, suite))
-        code, _, record = parts.run_worker(suite, mine, environment[suite], verbose)
+        code, _, record = worker(suite, mine, environment[suite], verbose)
         merged["ok"] = merged["ok"] and code == 0 and record.get("ok") is True
         merged["outcomes"].update(record.get("outcomes", {}))
         merged["seconds"].update(record.get("seconds", {}))
@@ -170,6 +258,9 @@ def run_files(lane: str, names: list, outcomes: str | None, verbose: bool, must:
             merged["counts"][name] = merged["counts"].get(name, 0) + value
     if outcomes:
         parts.write_outcomes(outcomes, lane, 1, merged)
+    if reach:
+        write_reach(reach, kept, merged["outcomes"], lane, None, list(names))
+        scratch.cleanup()
     code = 0 if merged["ok"] and merged["counts"].get("run") else 1
     for line in unrun(merged, must):
         parts.say("::error title=rust lane %s::%s" % (lane, line))
@@ -355,12 +446,51 @@ def proxy_files(part) -> list:
     return deal.run_names(deal.deal("proxy", part[1])[part[0] - 1])
 
 
-def run_proxy(part, report: str | None, reference_python: str, seconds: str | None = None) -> int:
+def proxy_reach(ledger, scratch: Path, workers: list, outcomes: dict):
+    """The advanced proxy's Rust lane under the reach recorder (ledger.py unedited): its `_lane` and refpython's
+    `script_command` it starts test_parts' worker by, wrapped for this run. A Rust lane's worker becomes reach.py's
+    `--worker` with test_parts' own command after `--`; the reference lane runs as it does. Returns the function that puts
+    both back."""
+    state = {"out": None}
+    lane, command = ledger._lane, ledger.refpython.script_command
+
+    def wrapped_lane(files, proxied, scratch_, debug):
+        out = scratch / ("proxy-%d.json" % len(workers)) if proxied else None
+        state["out"] = out
+        try:
+            found = lane(files, proxied, scratch_, debug)
+        finally:
+            state["out"] = None
+        if out is not None:
+            try:
+                workers.append(json.loads(out.read_text(encoding="utf-8")))
+            except (OSError, ValueError):
+                workers.append({"records": {}})
+            outcomes.update(ledger._outcomes(found[0]))
+        return found
+
+    def wrapped_command(path, *arguments, **options):
+        if state["out"] is None or Path(path).name != "test_parts.py" or arguments[:1] != ("--worker",):
+            return command(path, *arguments, **options)
+        return command(REACH, "--worker", str(state["out"]), "--", path, *arguments, **options)
+
+    ledger._lane, ledger.refpython.script_command = wrapped_lane, wrapped_command
+
+    def undo():
+        ledger._lane, ledger.refpython.script_command = lane, command
+    return undo
+
+
+def run_proxy(part, report: str | None, reference_python: str, seconds: str | None = None,
+              reach: str | None = None) -> int:
     os.environ.update({name: value for name, value in ENVIRONMENT.items() if name != "CODEX_AR_CORE"})
     ledger = _load("rustdiff_advproxy_ledger", HERE / "advproxy" / "ledger.py")
     ledger.refpython.select(reference_python)
     names = proxy_files(part)
     took = {} if seconds else None
+    scratch = tempfile.TemporaryDirectory(prefix="car-rust-proxy-reach-") if reach else None
+    workers, outcomes = [], {}
+    undo = proxy_reach(ledger, Path(scratch.name), workers, outcomes) if reach else None
     try:
         if not report:
             return ledger.run(names, False, seconds=took)
@@ -374,6 +504,13 @@ def run_proxy(part, report: str | None, reference_python: str, seconds: str | No
             finally:
                 sys.stdout = stdout
     finally:
+        if undo is not None:
+            undo()
+            document = reach_module().part_document(workers, outcomes, "proxy", "%d/%d" % part if part else None,
+                                                    [deal.PROXY_PREFIX + name for name in names])
+            document["workers"] = len(workers)
+            reach_module().write_part(reach, document)
+            scratch.cleanup()
         if seconds:
             write_seconds(seconds, "proxy", part, took)
 
@@ -418,7 +555,12 @@ def main(argv=None) -> int:
     parser.add_argument("--reference-python", default="bundled", metavar="bundled|system|PATH")
     parser.add_argument("--annotate", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument("--reach", metavar="FILE", default=os.environ.get("CODEX_AR_REACH") or None,
+                        help="with --lane, --files or --proxy: what each test reached, into FILE (tests/rustdiff/reach.py; "
+                             "default: CODEX_AR_REACH, which rust.yml's steps set)")
     args = parser.parse_args(argv)
+    # the reach is the lane's, never the tests': the variable that named it is not handed on to them
+    os.environ.pop("CODEX_AR_REACH", None)
     if args.plan:
         counts = deal.parse_counts(args.parts)
         for line in deal.plan(counts, before=True) if args.before else release_plan(counts):
@@ -444,7 +586,7 @@ def main(argv=None) -> int:
         return 0
     part = parts_module().parse_part(args.part) if args.part else None
     if args.release_rest:
-        if args.files or args.must_run or args.outcomes or args.seconds or args.report:
+        if args.files or args.must_run or args.outcomes or args.seconds or args.report or args.reach:
             parser.error("--release-rest takes --part, -v and --annotate only")
         return run_release_rest(part, args.verbose, args.annotate)
     for path in args.must_run:
@@ -456,14 +598,14 @@ def main(argv=None) -> int:
     if args.proxy:
         if args.files or args.must_run or args.outcomes:
             parser.error("--proxy takes --part, --report, --seconds and --reference-python only")
-        return run_proxy(part, args.report, args.reference_python, args.seconds)
+        return run_proxy(part, args.report, args.reference_python, args.seconds, args.reach)
     if args.files:
         if part or args.seconds:
             parser.error("--files runs the files named, not a part")
-        return run_files(args.lane, args.files, args.outcomes, args.verbose, args.must_run)
+        return run_files(args.lane, args.files, args.outcomes, args.verbose, args.must_run, args.reach)
     extra = (["-v"] if args.verbose else []) + (["--annotate"] if args.annotate else []) + (
         ["--seconds", args.seconds] if args.seconds else [])
-    return run_lane(args.lane, part, extra, args.outcomes, args.must_run)
+    return run_lane(args.lane, part, extra, args.outcomes, args.must_run, args.reach)
 
 
 if __name__ == "__main__":

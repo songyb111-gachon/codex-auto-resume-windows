@@ -16906,3 +16906,122 @@ run against v0.6.26 (diffs_leaves_words, diffs_bridge*, diffs_cli, surface popup
 before the entry 51 DIFFER, after 0 DIFFER / 25 INTENDED cases / 0 STALE. Mutations, each failing a check: a Python put back in ko
 (gen_catalogs --check, test_pyword_scan x3, the car-bin test); the key dropped from en (the same three); an entry's Rust
 sentence changed (DIFFER, "Rust drifted"); an entry whose tag sentence is already the new one (DIFFER and the shape tests).
+
+## Seat reach: what each test really reaches, measured (branch `car-v0627-reach`, from origin/dev `5e9700785`, 2026-12-06)
+
+Stage 0 of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` sections 5 and 8 row 1). The design's classes
+(R, X, P, G, T, D) were read from each file's imports; this measures, test id by test id, in the run itself. No product
+behaviour changes: test tooling and rust.yml's step environment and artifact paths only.
+
+### What it is
+
+* `tests/rustdiff/reach.py` - the recorder. sys.monitoring (Python 3.12+) PY_START over every code object of `src/` and
+  `advanced/src` (functions, methods, lambdas, generators; module and class bodies excluded) and over the route functions
+  (ROUTES): shim `run_stub` (stub, label `stub:<entry> <command>`), engineproxy and appproxy `_Pipe.request`, surfaceproxy
+  `Pipe.ask` (`car-harness serve`), advproxy/pipe.py `Pipe.request` (`advserve`). Everything else is DISABLEd at its first
+  start; the product's functions stay on, so each test's record counts every call. An audit hook adds process starts (a Rust
+  program by its target folder or by its bytes - an installed copy; a Python child whose command names the product; any
+  other program by name) and ctypes' loads of a Rust DLL. `begin`/`end` around each outermost test (startTest/stopTest of
+  unittest's TestResult) and around unittest.suite's class and module fixture steps; a fixture's record is its tests'. A
+  product module body's own calls during its import go to `import:<module>`, no test's (PY_RETURN on module bodies,
+  PY_UNWIND for one whose import raised). Classes: RUST, MIXED, PYTHON, CORE-INDEPENDENT, and SKIPPED for a skipped test
+  (nothing was measured; a skip is not a reach). `words_only` marks a MIXED/PYTHON test whose product Python is only
+  l10n/domain/edition/brand.
+* The C# host is not Rust: planproxy's `Probe.ask` (PlanProbe.exe) and surfacehost's `Serve.ask` (HostProbe.exe) are
+  recorded as `host`, evidence only. The brief listed "the plan proxy" among the Rust calls; it starts PlanProbe.cs over
+  gui/*.cs, so the tool does not count it as Rust (a test with host calls and no product Python is CORE-INDEPENDENT, the
+  design's G meaning).
+* `rust_lanes.py --reach FILE` (with `--lane`, `--files`, `--proxy`; default `CODEX_AR_REACH`, taken out of the environment
+  before any test runs): each test_parts worker is started as `reach.py --worker OUT -- <test_parts' own worker argv>`
+  (test_parts runs unchanged as `__main__`; `run_part`'s worker is swapped for the run only); the proxy's Rust lane is
+  wrapped the same way through ledger `_lane` and refpython `script_command` for the run only (the reference lane runs as
+  before). One JSON per part: every outcome's test id with file, outcome, class, `rust`, `host`, `children`, `processes`,
+  `python` (indices into the part's `functions`), `fixtures`; `unowned` holds imports and outside records. About 0.6 KB a
+  test (153 KB for 241 tests), so a whole rust.yml run is about 8 MB.
+* rust.yml: `CODEX_AR_REACH` in the rust-core suite step (`reach.json`, kept in `rust-outcomes-<edition>-<part>`), the proxy
+  step (`reach-proxy.json`) and the real-launcher step (`reach-page-standard.json`), both kept in `rust-proxy-<part>`. No job,
+  trigger or run line changed (test_rust_lanes holds the proxy's run line word for word). rust-durations' refresh reads only
+  `seconds.json` (`rust_deal.SECONDS_FILE`), durations.yml only `seconds-*`: neither reads the new files.
+* `reach.py --merge <dirs> --out REACH.md [--json totals]`: totals by lane (with words-only, Python-only-by-a-child and
+  C#-host counts), the product's Python modules and the Rust entries by the tests that reached them, per file, per test id.
+  On CI: `gh run download <run> -p 'rust-outcomes-*' -p 'rust-proxy-*' -D <dir>` then the merge.
+
+### The local sample (Python 3.13.15, the Rust release build of this branch, TEMP on D:)
+
+| file | design class | lane | RUST | MIXED | PYTHON | CORE-IND. | SKIPPED |
+|---|---|---|---:|---:|---:|---:|---:|
+| test_engine_gates (frozen) | R/shim | standard / advanced | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 | 0 / 0 |
+| test_engine_elsewhere_null_plug | R/shim | standard | 0 | 3 | 0 | 0 | 0 |
+| test_day_wide_cards | R/shim | standard / advanced | 0 / 0 | 5 / 5 | 3 / 3 | 1 / 1 | 0 / 0 |
+| test_mcpui_designs | R/shim | standard | 0 | 0 | 7 | 5 | 0 |
+| test_rust_launcher_twins | R/built | standard | 0 | 0 | 0 | 6 | 0 |
+| test_advanced_account_meters | R/proxy | proxy | 2 | 17 | 1 | 0 | 0 |
+| test_advanced_admission | R/proxy | proxy | 0 | 23 | 0 | 0 | 0 |
+| test_cli | X/RP | standard / advanced | 3 / 3 | 17 / 17 | 16 / 16 | 1 / 1 | 11 / 11 |
+| test_adopted_cli | X/RP | standard / advanced | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 | 0 / 0 |
+| test_control_continuation | X/RP | standard | 0 | 2 | 19 | 0 | 0 |
+| test_doctor_engine_elsewhere | X/RP | standard | 0 | 1 | 0 | 0 | 8 |
+| test_bridge_encoding | X/RP | standard | 0 | 0 | 4 | 1 | 1 |
+| test_bridge_set_aside_sweep | X/RP | standard | 0 | 0 | 10 | 1 | 1 |
+| test_failures | P/beh | standard / advanced | 0 / 0 | 0 / 0 | 33 / 33 | 2 / 2 | 0 / 0 |
+| test_codex_schema | P/beh | standard | 0 | 0 | 6 | 4 | 0 |
+| test_names | P/shape | standard | 0 | 0 | 0 | 9 | 0 |
+| test_rust_ci_deal | T/ci | standard / advanced | 0 / 0 | 0 / 0 | 0 / 0 | 31 / 31 | 0 / 0 |
+| test_installer_native_stderr | T | standard | 0 | 0 | 0 | 3 | 0 |
+| test_surface_ledger | D | standard | 0 | 0 | 0 | 7 | 0 |
+| test_gui_chrome_sources (under gui_lock) | G | standard | 0 | 0 | 0 | 16 | 0 |
+| test_host_icon_menu | X/GR | standard | not measured here: the GUI lock was held by another seat's whole part run | | | | |
+
+test_gui_chrome_sources first read PYTHON 1 / CORE-IND. 15: its one "Python" test only met the package's own
+`codex_auto_resume.__getattr__`, which the import system asks on `from codex_auto_resume import <submodule>`. reach now
+files a module's own `__getattr__`/`__dir__` under that module's import (a planted test holds it), so the file reads 16
+CORE-INDEPENDENT, as its design class G says.
+
+What it says beyond the import heuristic: (1) the R/shim scenarios are MIXED, not RUST - car-engine decides over the test's
+Python Store and LocalSource (`store.validate`, `store.schema`, `codex.*` run in every one), as the design's section 2
+said; (2) test_mcpui_designs (R/shim) never reaches Rust: it runs the panel's design code in Python (`settings.field_type`,
+`l10n`) and Node; test_rust_launcher_twins (R/built) reads sources only; (3) a GREEN proxy file is mostly MIXED (the
+reference's `registry`, `statement`, `profiles` and core's `config` run beside advserve) and one of its tests
+(`StoreTests.test_a_reading_is_numbers_only...`) reaches no Rust at all; (4) the test_cli tests that are RUST are the ones
+that only drive the stub (`stop`, `run`, `uninstall`); the MIXED ones write or read the settings and the store through
+Python around the stub. Of 427 sampled test ids: RUST 8, MIXED 130, PYTHON 151, CORE-INDEPENDENT 106, SKIPPED 32.
+
+### It can tell RUST from PYTHON: mutations (each moved a verdict)
+
+* M1 a route really off: the proxy files with `CODEX_AR_ADVPROXY=0` (advserve not used) - RUST 2 / MIXED 40 / PYTHON 1
+  became RUST 0 / MIXED 5 / PYTHON 38; the 5 left MIXED are admission tests that still reach car-engine through core's
+  engine proxy (`engine:proxy.call`/`proxy.open`), which stayed on - the record names the route that remained.
+* M2 no Python recorded (`CAR_REACH_MUTATE=no-python`, the reach's own fault switch): the standard sample went from RUST 3 /
+  MIXED 48 / PYTHON 98 / CORE-IND. 71 to RUST 51 / MIXED 0 / PYTHON 5 / CORE-IND. 164 (the 5 left PYTHON are the tests
+  whose product Python is a child's).
+* M3 a src call planted in a RUST test (a scratch subclass of test_cli's CliTests, never committed, whose
+  `test_stop_without_watcher` first calls `failures.is_recoverable`): that test became MIXED with `failures:is_recoverable`
+  as its Python, `stub:cli stop` as its Rust; its RUST siblings stayed RUST.
+* M4 the Python core (the same 17 files, no shim): RUST 0, MIXED 0, PYTHON 171, CORE-IND. 70.
+* tests/test_rustdiff_reach.py runs the recorder for real on planted cases (a routed entry only, product Python only, both,
+  neither, a class fixture's call, an import alone, a skip) and M2 on them.
+
+### Overhead
+
+Python core, eight product-heavy files (test_failures, test_codex_schema, test_engine_gates, test_adopted_cli,
+test_control_continuation, test_day_wide_cards, test_store, test_source), off/on alternating three times: test seconds
+102.5/108.1, 105.0/92.1, 84.7/87.4 (pairs from a loaded PC: +5 %, -12 %, +3 %); on the Rust lane the 17 files took 94-151 s
+with the reach and 100-237 s without, the machine's load being the larger term. The recorder's cost is a few per cent where
+the product's Python runs hot, nothing where it does not (the Rust lanes' time is mostly process starts).
+
+### Limits, stated
+
+* A child process is not followed: a Python child naming the product counts as the product's Python even if its own shim
+  sends it to Rust (only ever less Rust than true); a helper script that imports the product unnamed is not counted.
+* A test that reads a product module's values without running a function of it is CORE-INDEPENDENT (data, not behaviour).
+* A product value cached by an earlier test is that test's; a background thread's calls go to whichever test runs.
+* `_handleModuleFixture`'s teardown of the previous module is recorded under the next module's key.
+
+### For the gate seat and the main session
+
+* REACH.md: merge the first dev run's `rust-outcomes-*` and `rust-proxy-*` artifacts (command above). The per-test JSON is
+  the no-loss ledger's evidence for RUST and CORE-INDEPENDENT (TESTS-RUST-DESIGN section 6, kinds 1 and 2).
+* The gate seat owns rust.yml's triggers and test_rust_lanes; the reach adds only `CODEX_AR_REACH` lines and artifact paths
+  there. `rust_lanes.run_lane/run_files/run_proxy` take a last `reach` argument (default None).
+* Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
+  reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
