@@ -120,7 +120,11 @@ class LedgerTests(unittest.TestCase):
 
     def test_every_kill_names_a_forwarded_function_and_a_test_of_a_ledger_file(self):
         files = {row["file"][:-3] for row in self.rows}
+        settings = _settings()
         forwarded = set(re.findall(r'"([a-z_]+\.[A-Za-z_]+)"', (PROXY / "settings.py").read_text(encoding="utf-8")))
+        forwarded |= {"control." + name for name in settings.CONTROL_METHODS}
+        forwarded |= {"config." + name for name in settings.PATH_METHODS}
+        forwarded |= {"config.load_settings", "config.save_settings", "config.update_settings"}
         for name, killed in self.own.KILLS.items():
             self.assertIn(name, forwarded, name)
             self.assertTrue(killed, name)

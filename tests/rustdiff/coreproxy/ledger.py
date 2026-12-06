@@ -171,7 +171,7 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
     if edition == "advanced":
         base["CODEX_AR_EDITION"] = "advanced"
     if rust:
-        base.update(CODEX_AR_CORE="rust", CODEX_AR_COREPROXY_COUNT=str(counts))
+        base.update(CODEX_AR_CORE="rust", CODEX_AR_COREPROXY="1", CODEX_AR_COREPROXY_COUNT=str(counts))
         if fault:
             base["CAR_COREPROXY_FAULT"] = fault
     environment = _lane_environment(base, scratch / ("profile-" + tag))
