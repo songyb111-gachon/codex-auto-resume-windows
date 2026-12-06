@@ -2149,6 +2149,8 @@ mod gf5_m2b_try_tests {
         goal_change: Option<(f64, Option<(&'static str, &'static str)>)>,
         added_at: Option<f64>,
         calls: Vec<(String, f64)>,
+        /// What was asked of Codex beside the reads: each call that writes, with its parameters.
+        written: Vec<String>,
     }
 
     type Shared = Arc<Mutex<Codex>>;
@@ -2214,6 +2216,9 @@ mod gf5_m2b_try_tests {
         fn call(&mut self, method: &str, params: Option<&Value>) -> Res<Value> {
             let now = self.now();
             self.calls.push((method.to_owned(), now));
+            if !matches!(method, "thread/goal/get" | "thread/queue/list") {
+                self.written.push(format!("{method} {params:?}"));
+            }
             self.advance();
             match method {
                 "thread/goal/get" => Ok(match &self.goal {
@@ -2362,6 +2367,7 @@ mod gf5_m2b_try_tests {
             goal_change: None,
             added_at: None,
             calls: Vec::new(),
+            written: Vec::new(),
         };
         codex.write_goal();
         Case {
@@ -2667,6 +2673,74 @@ mod gf5_m2b_try_tests {
         assert!(running.calls("thread/goal/set").is_empty());
         assert!(running.complete(Verdict::Pass).is_err());
     }
+
+    /// Seat a1b17's pin (A1: the try's send moves into car-engine's dispatch): every case's whole run - each Codex call
+    /// with its moment, everything observed and the record as written - is exactly what it was before the move.
+    #[test]
+    fn every_case_is_pinned_call_by_call() {
+        let mut cases: Vec<(&str, Case)> = Vec::new();
+        let taken = case("pin-taken", Some(("goal-one", "paused")));
+        lock(&taken.codex).take_after = Some(5.0);
+        cases.push(("taken", taken));
+        cases.push((
+            "not-taken",
+            case("pin-not-taken", Some(("goal-one", "paused"))),
+        ));
+        let withdrawn = case("pin-withdrawn", Some(("goal-one", "paused")));
+        lock(&withdrawn.codex).deletes = vec![Some(false), None, Some(true)];
+        cases.push(("withdrawn", withdrawn));
+        let replaced = case("pin-replaced", Some(("goal-one", "paused")));
+        lock(&replaced.codex).goal_change = Some((20.0, Some(("goal-two", "active"))));
+        cases.push(("replaced", replaced));
+        let mut engine = case("pin-engine", Some(("goal-one", "paused")));
+        engine.engine_after = Some((30.0, "codex-cli 0.171.0-alpha.1"));
+        cases.push(("engine", engine));
+        cases.push(("no-goal", case("pin-no-goal", None)));
+        cases.push(("active", case("pin-active", Some(("goal-one", "active")))));
+        let mut runs = Vec::new();
+        for (name, case) in &cases {
+            let seen = case.run();
+            // Each call with its moment, a run of one method in one item (`method@first..last xN`).
+            let mut calls: Vec<(String, f64, f64, usize)> = Vec::new();
+            for (method, at) in &lock(&case.codex).calls {
+                match calls.last_mut() {
+                    Some(run) if run.0 == *method => {
+                        run.2 = *at;
+                        run.3 += 1;
+                    }
+                    _ => calls.push((method.clone(), *at, *at, 1)),
+                }
+            }
+            let calls: Vec<String> = calls
+                .into_iter()
+                .map(|(method, first, last, count)| match count {
+                    1 => format!("{method}@{first}"),
+                    _ => format!("{method}@{first}..{last} x{count}"),
+                })
+                .collect();
+            let written = lock(&case.codex).written.join(" ; ");
+            let record = std::fs::read_to_string(
+                case.folder
+                    .join("evidence")
+                    .join("measurement-m2b-try.json"),
+            )
+            .unwrap_or_default();
+            let mut digest: u64 = 0xcbf2_9ce4_8422_2325;
+            for byte in record.bytes() {
+                digest = (digest ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+            }
+            runs.push(format!(
+                "{name}: {} | {written} | {seen:?} | record {digest:016x}",
+                calls.join(" ")
+            ));
+        }
+        let got = runs.join("\n") + "\n";
+        assert_eq!(got, PINNED_RUNS, "\n{got}");
+    }
+
+    /// The runs as they were on origin/dev 192e56166, before the move: what each call asked of Codex and when, what
+    /// was observed, and a digest of the record written.
+    const PINNED_RUNS: &str = include_str!("../tests/data/m2b_try_pinned.txt");
 
     #[test]
     fn m2b_try_is_a_measurement_of_its_own_beside_the_tags() {
