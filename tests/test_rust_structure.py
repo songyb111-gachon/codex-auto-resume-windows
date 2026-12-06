@@ -306,7 +306,8 @@ ADVANCED_MAY_SPELL = {
     "autocheck.rs": {"*"}, "codex/protocol.rs": {"*"}, "measure*.rs": {"*"},
     "codex/headless.rs": {"HeadlessRun::start_turn", "HeadlessRun::run", "restore"},
     "codex/session.rs": {"Session::submit"}, "engine/fallback.rs": {"Restore::run"},
-    "goal.rs": {"*"}, "engine/goal.rs": {"*"}, "engine/markerfree.rs": {"*"},
+    # The two channels that queue a message for a conversation through the Codex client's own queue call.
+    "engine/goal.rs": {"*"}, "engine/markerfree.rs": {"*"},
 }
 
 
@@ -836,6 +837,52 @@ class SafetyScansAndSizesTests(unittest.TestCase):
         self.assertEqual(i15_findings(TREE), [])
 
 
+class ScannerTests(unittest.TestCase):
+    """What the checks stand on: the tokeniser and the cutting of test-only items, on planted source."""
+
+    SOURCE = r'''
+    // b.send(thread, a, c) in a line comment
+    /* nested /* b.send(thread, a, c) */ still a comment */
+    const RAW: &str = r#"say "queue" --message"#;
+    impl<T: Clone> Tr for a::Holder<T> {
+        fn send(&self, thread_id: &str, words: &str, guard: &G) -> u8 { let c = 'x'; self.go(thread_id, 'a', words); 1 }
+    }
+    #[cfg(test)]
+    mod tests { fn only_in_tests() { b.send(thread, a, c); } }
+    #[test]
+    fn also_a_test() { b.send(thread, a, c); }
+    #[cfg(not(test))]
+    fn real() { x.send(thread, 1); }
+    thread_local! { static X: u8 = 0; }
+    #[cfg(test)]
+    thread_local! { static Y: u8 = 0; }
+    fn after() { z.worker_send(); }
+    '''
+
+    def setUp(self):
+        self.src = rustscan.Source(self.SOURCE, "planted.rs")
+
+    def test_comments_and_test_items_are_not_code(self):
+        self.assertEqual(sorted(fn.name for fn in self.src.fns), ["after", "real", "send"])
+        self.assertEqual([(name, count) for _i, name, count, _q in self.src.calls({"send", "worker_send"})],
+                         [("send", 2), ("worker_send", 0)])
+
+    def test_a_raw_string_is_one_literal_and_its_quotes_are_not_code(self):
+        self.assertEqual([text for _i, text, q in self.src.strings() if q == ""], ['say "queue" --message'])
+
+    def test_a_function_is_named_with_the_type_its_impl_is_for(self):
+        self.assertEqual([self.src.qualified(i) for i, name, _c, _q in self.src.calls({"go"})], ["Holder::send"])
+
+    def test_the_arguments_of_a_call_are_counted_not_the_commas_inside_them(self):
+        src = rustscan.Source("fn f() { a.send(thread, (1, 2), [3, 4], g(5, 6)); b.send(); c.send(x,); }", "planted.rs")
+        self.assertEqual([count for _i, _n, count, _q in src.calls({"send"})], [4, 0, 1])
+
+    def test_a_manifest_names_its_dependencies_whatever_the_table(self):
+        text = ("[dependencies]\na = { path = 'x' }\nb = '1'\n[dev-dependencies]\nc = '1'\n[target.'cfg(windows)'.dependencies]\nd = { package = 'e', version = '1' }\n")
+        found = dependencies(rustscan.parse_manifest(text.replace("'", chr(34)), "planted"))
+        self.assertEqual(found, {"normal": {"a", "b", "e"}, "build": set(), "dev": {"c"}})
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Each check shown to fail: the checkout with one file changed in memory, and the finding the change must cause.
 # ---------------------------------------------------------------------------------------------------------------------
@@ -857,6 +904,12 @@ class ShownToFail(unittest.TestCase):
         self.assertTrue(findings, "the check found nothing in the broken tree")
         for word in words:
             self.assertIn(word, text)
+
+    def test_a_renamed_crate_fails_loudly_and_is_not_skipped(self):
+        tree = changed("rust/crates/car-engine/Cargo.toml", 'name = "car-engine"', 'name = "car-engine-renamed"')
+        for check in (a1_findings, a2_findings, a3_findings, b17_findings, f6_findings, f13_findings, i15_findings):
+            with self.subTest(check.__name__), self.assertRaises(ScanError):
+                check(tree)
 
     def test_a1_a_send_from_the_control_layer(self):
         tree = appended("rust/crates/car-control/src/lib.rs",
