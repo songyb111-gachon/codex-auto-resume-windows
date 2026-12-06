@@ -124,6 +124,10 @@ pub struct Knobs {
     pub edition: Mutex<Option<String>>,
     /// Every start asked of this host: recorded, never made.
     pub launched: Mutex<Vec<Vec<String>>>,
+    /// The thread each `process_context()` was asked on (the first question of a start for Codex): its name, if any.
+    pub contexts: Mutex<Vec<Option<String>>>,
+    /// How long `process_context()` takes before it answers (a slow start for Codex), or None for at once.
+    pub context_delay: Mutex<Option<Duration>>,
 }
 
 impl Knobs {
@@ -134,6 +138,8 @@ impl Knobs {
             install_in_progress: Mutex::new(None),
             edition: Mutex::new(None),
             launched: Mutex::new(Vec::new()),
+            contexts: Mutex::new(Vec::new()),
+            context_delay: Mutex::new(None),
         })
     }
 }
@@ -336,6 +342,14 @@ impl Host for Knobs {
         self.inner.internet()
     }
     fn process_context(&self) -> Result<Value, car_control::host::Raised> {
+        self.contexts
+            .lock()
+            .unwrap()
+            .push(std::thread::current().name().map(str::to_owned));
+        let delay = *self.context_delay.lock().unwrap();
+        if let Some(delay) = delay {
+            std::thread::sleep(delay);
+        }
         self.inner.process_context()
     }
     fn process_there(&self, pid: u32) -> bool {
