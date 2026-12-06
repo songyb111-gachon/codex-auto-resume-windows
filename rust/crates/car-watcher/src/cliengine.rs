@@ -16,6 +16,8 @@ use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
 use car_machine::json::Value;
 
+use crate::enginemoved::{Stamp, file_stamp};
+
 /// `ENGINE_LOG_WORDS.get(word, ENGINE_LOG_CHECKS_ONLY)` (runtime/loop.py), the words App.backend() logs.
 pub fn engine_log_words(word: Option<&str>) -> &'static str {
     match word {
@@ -58,25 +60,6 @@ static KEPT: Mutex<Option<(Codex, Stamp)>> = Mutex::new(None);
 
 fn kept() -> std::sync::MutexGuard<'static, Option<(Codex, Stamp)>> {
     KEPT.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// `_file_stamp(path)`: (size, write time in ns), or None when nothing stands there.
-type Stamp = Option<(u64, u128)>;
-
-fn file_stamp(path: &str) -> Stamp {
-    let meta = std::fs::metadata(path).ok()?;
-    let modified = meta
-        .modified()
-        .ok()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .ok()?
-        .as_nanos();
-    Some((meta.len(), modified))
-}
-
-/// `os.path.normcase`.
-fn normcase(path: &str) -> String {
-    path.replace('/', "\\").to_lowercase()
 }
 
 /// `data/<file>` beside the package of the copy at `project_root` (`compat/files.BUNDLED`, `compat/reported.BUNDLED`).
@@ -264,8 +247,7 @@ struct CommandApp<'a> {
 impl CommandApp<'_> {
     /// The named engine, never second-guessed: the override or `CODEX_AUTO_RESUME_CODEX_EXE`.
     fn named(&self) -> bool {
-        self.codex_exe.is_some_and(|named| !named.is_empty())
-            || std::env::var(car_config::paths::ENV_CODEX_EXE).is_ok_and(|found| !found.is_empty())
+        crate::enginemoved::named(self.codex_exe, &|name| std::env::var(name).ok())
     }
 
     /// `_served_elsewhere()`: the official engines the app main ran instead, each with its file's stamp.
@@ -277,20 +259,12 @@ impl CommandApp<'_> {
         if served.is_empty() {
             served = self.plug.served_elsewhere();
         }
-        if served.is_empty() || self.named() {
-            return std::collections::BTreeSet::new();
-        }
-        let mut stamps: std::collections::BTreeMap<String, Stamp> =
-            std::collections::BTreeMap::new();
-        for path in served {
-            if car_codex::pairing::official_engine(backend.system.as_ref(), &path).0 {
-                stamps.insert(normcase(&path), file_stamp(&path));
-            }
-        }
-        stamps
-            .into_iter()
-            .filter_map(|(key, stamp)| stamp.map(|stamp| (key, stamp)))
-            .collect()
+        crate::enginemoved::served_elsewhere(
+            backend.system.as_ref(),
+            served,
+            self.named(),
+            &file_stamp,
+        )
     }
 }
 
@@ -319,14 +293,18 @@ impl PairingSteps for CommandApp<'_> {
             let Some((backend, stamp)) = held.as_ref() else {
                 return false;
             };
-            if file_stamp(&backend.codex_exe) != *stamp {
-                "the Codex engine found earlier is gone or was replaced; looking for it again"
-            } else if self.served_elsewhere(backend).is_empty() {
-                return false;
-            } else {
-                // A fresh App has seen nothing yet, so any change is new: at once.
-                self.elsewhere_seen = true;
-                "the ChatGPT app runs its Codex server from another official Codex engine than the one found earlier; looking for it again"
+            let moved = crate::enginemoved::moved(file_stamp(&backend.codex_exe), *stamp, || {
+                !self.served_elsewhere(backend).is_empty()
+            });
+            match moved {
+                None => return false,
+                Some(moved) => {
+                    // A fresh App has seen nothing yet, so any change is new: at once.
+                    if moved == crate::enginemoved::Moved::Elsewhere {
+                        self.elsewhere_seen = true;
+                    }
+                    moved.line()
+                }
             }
         };
         self.logged.push(line.to_owned());

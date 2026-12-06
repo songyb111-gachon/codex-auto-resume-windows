@@ -17313,3 +17313,24 @@ and named a RETIRED candidate, never faked.
 * Discovery's own choice among engines (test_another_official_build_in_bin_is_found_by_discovery_itself) runs on the
   real Platform with no seam; the twins stand in for the engine found.
 * The rustdiff cases run where run.py runs (no CI job yet - seat diffci's).
+
+### Second pass: the pairing's "engine moved" decision on the tag's inputs
+
+The reviewer's second pass (805267f26) found the seven test_doctor_engine_elsewhere holders standing in for the
+decision itself: no twin ran CommandApp's `named`, `served_elsewhere` or `moved`. They could not be run end to end - every
+guarded run sets CODEX_AUTO_RESUME_CODEX_EXE, which names an engine - so the decision moved, unchanged, out of
+cliengine.rs (pinned at 752 lines; now 730) into car-watcher `enginemoved.rs`: `named(codex_exe, env)`,
+`served_elsewhere(system, served, named, stamp)` (the official filter is car-codex `official_engine` over the System
+given), `moved(now, kept, elsewhere)` (the stamp first, the app asked only where it is the same) and the two lines it
+logs. cliengine's CommandApp calls them with the real environment, Platform and `file_stamp`. New car-watcher
+`tests/twin_engine_moved.rs` runs them on the tag's inputs with a System whose `signer` answers as SignedEngineCase's
+stub, plus car-config `discover_codex_exe` over a scratch LOCALAPPDATA: an official unnamed package moves the engine;
+unsigned, signature_invalid, signature_unreadable, engine_unreadable and another signer do not; a named engine (the
+argument or the environment) is never looked past; a replaced file moves it before the app is asked; discovery itself
+drives the build in bin the app runs (refusing ambiguity where it runs neither); a signed package failing its checks
+leaves the build that passes. Mutations, each alone, each failing its test: the official filter dropped, the named rule
+dropped, the environment's name ignored, the stamp not compared, discovery not driving the served build (car-config),
+the app's engines not checked (car-config). rustdiff (release build) `-k PairingDiff -k DoctorDiff -k StatusDiff -k
+AppRunningNowDiff -k EngineTrustedDiff -k CompatLiveDiff -k WatcherLoop`: 17 EQUAL, 0 DIFFER - no behaviour
+changed. This holds the first pass's "what is left" item on discovery's own choice; the pairing's look again and the
+command lines stay held where they were run (twin_pairing_again.rs, twin_doctor_elsewhere.rs).
