@@ -186,11 +186,19 @@ class CatalogScanTests(unittest.TestCase):
 
     def test_the_rust_words_are_the_pythons_copies(self):
         """car-words' catalogs are copies of the standard ones (tests/rustdiff/diffs_leaves_words.py): the listed keys
-        are listed in both."""
+        are listed in both. A beta's TRANSLATED word (car-words src/beta.rs) is the one exception: the Python's catalogs
+        carry it and car-words' stay the tag's, so it is left out here once and must be in every Python catalog
+        (test_gui_power_turned_off holds its words to beta.rs's)."""
+        beta = (ROOT / "rust" / "crates" / "car-words" / "src" / "beta.rs").read_text(encoding="utf-8")
+        block = beta[beta.index("pub const TRANSLATED"):]
+        translated = set(re.findall(r'^\s*key: "([^"]+)",', block[:block.index("\n];")], re.M))
+        self.assertTrue(translated, "beta.rs names no TRANSLATED key")
         found = catalogs()
         for locale, catalog in found["src/codex_auto_resume/locales"].items():
             with self.subTest(locale):
-                self.assertEqual(catalog, found["rust/crates/car-words/locales"][locale])
+                self.assertLessEqual(translated, set(catalog))
+                rest = {key: value for key, value in catalog.items() if key not in translated}
+                self.assertEqual(rest, found["rust/crates/car-words/locales"][locale])
 
     def test_the_allow_listed_keys_are_there(self):
         english = catalogs()["src/codex_auto_resume/locales"]["en"]
