@@ -10,6 +10,7 @@ pub mod classify;
 pub mod cli;
 pub mod codex;
 pub mod coreproxy_codex;
+pub mod coreproxy_codex_compat;
 pub mod coreproxy_store;
 pub mod covhost;
 pub mod defaults;

@@ -91,7 +91,7 @@ def back(value):
 
 
 def _class(name):
-    for where in ("codex_auto_resume.codex.errors", "codex_auto_resume.domain.errors"):
+    for where in ("codex_auto_resume.codex.errors", "codex_auto_resume.domain.errors", "codex_auto_resume.compat.model"):
         module = sys.modules.get(where)
         found = getattr(module, name, None) if module is not None else None
         if isinstance(found, type) and issubclass(found, BaseException):

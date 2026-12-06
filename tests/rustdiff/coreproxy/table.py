@@ -113,4 +113,39 @@ MODULES = {
         },
         note="seat cpcodex: car-policy's classifier (car-harness classify.rs `case`)",
     ),
+    "codex_auto_resume.compat.model": Row(
+        "cpcodex",
+        forwards={name: "compat." + name for name in (
+            "decode", "parse_version", "product_key", "safe_version", "validate_document", "parse_document")},
+        waits={
+            "_reject_duplicates": "a private helper of `decode` (forwarded)",
+            "_bound": "a private helper of `validate_document` (forwarded)",
+            "_timestamp": "a private helper of `validate_document` (forwarded)",
+            "DocumentError": "the reference's exception class: car-codex's refusal is raised as it, with its code",
+            "CAPABILITIES": "the reference's data (constants, patterns and vocabularies)",
+        },
+        note="seat cpcodex: the registry's format is car-machine's (car-harness coreproxy_codex_compat.rs)",
+    ),
+    "codex_auto_resume.compat.standing": Row(
+        "cpcodex",
+        forwards={name: "compat." + name for name in (
+            "document_standing", "combine", "resolve", "evidence_for", "evaluate", "aggregate", "accepted_word",
+            "verified_versions")},
+        waits={"_in_range": "a private helper of `evidence_for` (forwarded)",
+               "ACCEPTED_CHECKS": "the reference's data"},
+    ),
+    "codex_auto_resume.compat.report": Row(
+        "cpcodex",
+        forwards={name: "compat." + name for name in (
+            "validate_report", "build_report", "unusable_view", "view_of", "mcp_view")},
+        waits={"_clean_engine": "a private helper of `validate_report` (forwarded)",
+               "_finite_number": "a private helper of `validate_report` (forwarded; car-harness has "
+                                 "`registry.finite_number`)",
+               "_all_unknown": "a private helper of `unusable_view` (forwarded)"},
+    ),
+    "codex_auto_resume.compat.permits": Row(
+        "cpcodex",
+        forwards={"permits": "compat.permits"},
+        waits={"PERMIT_REASONS": "the reference's data"},
+    ),
 }

@@ -71,7 +71,10 @@ fn platform() -> Arc<dyn Os + Send + Sync> {
 }
 
 fn raise(class: &str, message: &str) -> Value {
-    crate::object([("raised", Value::from(class)), ("message", Value::from(message))])
+    crate::object([
+        ("raised", Value::from(class)),
+        ("message", Value::from(message)),
+    ])
 }
 
 /// A reader's refusal as the reference raises it: the class, and the sentence of a `SourceError`.
@@ -86,7 +89,11 @@ fn chains_open(request: &Map) -> Value {
     let path = text(request, "path").map(Path::new);
     let writable = !matches!(request.get("writable"), Some(Value::Bool(false)));
     let memory = Arc::new(Mutex::new(ChainMemory::new(path, writable)));
-    MEMORIES.with(|memories| memories.borrow_mut().insert(number(request, "handle"), memory));
+    MEMORIES.with(|memories| {
+        memories
+            .borrow_mut()
+            .insert(number(request, "handle"), memory)
+    });
     Value::Null
 }
 
@@ -199,8 +206,8 @@ fn call(method: &str, request: &Map) -> Value {
     })
 }
 
-/// One pure function by its `leaves.batch` name: car-codex's readers (`codex::case`) and car-policy's classifier
-/// (`classify::case`), and no other.
+/// One pure function by its `leaves.batch` name: car-codex's readers (`codex::case`), car-policy's classifier
+/// (`classify::case`) and the compatibility model (`coreproxy_codex_compat::case`), and no other.
 fn function(name: &str, request: &Map) -> Value {
     let no_args = Vec::new();
     let args = match request.get("args") {
@@ -208,6 +215,10 @@ fn function(name: &str, request: &Map) -> Value {
         _ => &no_args,
     };
     let args = Args(args);
+    if name.starts_with("compat.") {
+        return crate::coreproxy_codex_compat::case(name, &args)
+            .unwrap_or_else(|| crate::rejected("this call is not ported", crate::NOT_PORTED));
+    }
     let found = if name.starts_with("failures.") || name.starts_with("reasons.") {
         crate::classify::case(name, &args)
     } else {
