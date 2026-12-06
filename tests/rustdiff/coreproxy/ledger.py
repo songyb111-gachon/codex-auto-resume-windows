@@ -77,6 +77,11 @@ DIFFERS: dict = {
     "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it": ("limit", "patches the reference's private `Store._read_settings` (tests/test_state_readable_from.py:144) to raise: car-store reads its settings itself, so the open succeeds"),
     "test_state_readable_from.LaterStateTests.test_a_record_a_later_version_changed_under_this_one_still_hands_it_over": ("differ", "the column added under a running store again (tests/test_state_readable_from.py:209): the reference raises RecordSchemaMismatch (src/codex_auto_resume/store/session.py:142); car-store reads the row by its stale column names (rust/crates/car-store/src/value.rs:231-232) - seat storecol's"),
+    # seat 3a2 (run 2026-12-06): test_plug_points, three of whose tests read the reference's side connection
+    "test_plug_points.LedgerTests.test_a_ledger_attaches_no_file_the_connection_has_already": ("limit", "reads `PRAGMA database_list` on the store's `_connection` (tests/test_plug_points.py:1111) for the ledger's ATTACH: the proxy's `_connection` is a side connection of the test's, and the ledger attached on car-store's own in car-harness (the attaches the test refuses are refused there too: `done` stays empty)"),
+    "test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1261) for the claim's SAVEPOINT: car-store's statements run on its own connection in car-harness, so the side connection traces none"),
+    "test_plug_points.TickTests.test_the_standard_edition_reads_no_consent_for_an_outcome_it_asks_nobody_about": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1346) to count consent reads: car-store's reads are on its own connection in car-harness, so the side connection counts none"),
+    "test_plug_points.MovedTests.test_null_is_never_told": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy (its twin: rust/crates/car-engine/tests/twin_null_never_told.rs)"),
 }
 
 
@@ -84,13 +89,20 @@ DIFFERS: dict = {
 # forwarded method whose fault (CAR_COREPROXY_FAULT) killed a test here, with up to two of the ids it killed. A forwarded
 # method not here is not counted as held: NOT KILLED by the files that call it (schema_version, usage_checks_asked,
 # usage_checks_shown: the 9 files never look at their answer), or called by none of them yet (the 19 other FORWARDED).
+# Seat 3a2 (2026-12-06, the 10 files that call its forwards): submission_guard, downgrade_state, LegacyStore.settings and
+# LegacyStore.disabled_threads killed; NOT KILLED by the 7 files that call them: LegacyStore.set_enabled, .cancel_thread
+# (their answer is None: not run) and .status_counts; called by none of them: errand_guard, record_guard, reserve_record,
+# LegacyStore.thread_enabled, .set_thread_enabled, .thread_of.
 KILLS = {
+    'LegacyStore.disabled_threads': ['test_single_rules.OpeningTests.test_a_schema_4_state_under_its_watcher_is_opened_as_that_watchers'],
+    'LegacyStore.settings': ['test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops', 'test_control_v3.UpgradeWindowTests.test_under_an_older_v0_6_watcher_too_only_what_reduces_automation_works'],
     'all_records': ['test_diagnostics.DiagnosticsTests.test_aliases_are_consistent_inside_one_file', 'test_diagnostics.DiagnosticsTests.test_aliases_differ_between_files'],
     'cancel_interruption': ['test_control_v3.ChainCancelTests.test_cancel_reaches_every_record_of_the_task_and_no_other', 'test_control_v3.ChainCancelTests.test_cancelling_a_finished_task_says_so'],
     'cancel_thread': ['test_store.StoreTests.test_cancel_only_target_thread_and_keep_sent_for_reconciliation'],
     'claimed_on_thread': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
     'correlate': ['test_store.JournalTests.test_T39_invalid_client_id_and_turn_status_do_not_stop_a_correlation', 'test_store.TransitionTableTests.test_T12_a_recovery_turn_is_written_once'],
     'disabled_threads': ['test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops'],
+    'downgrade_state': ['test_schema_v5.DowngradeToV4Tests.test_every_row_is_kept_and_none_of_another_home_is_left_to_act_on', 'test_schema_v5.DowngradeToV4Tests.test_refused_while_a_record_of_another_home_may_be_queued'],
     'events': ['test_diagnostics.DiagnosticsTests.test_aliases_are_consistent_inside_one_file'],
     'failure_marks': ['test_failure_seen.SeenFileTests.test_an_acknowledgement_covers_a_failure_stamped_ahead_of_the_clock', 'test_failure_seen.StoreMarkTests.test_a_claim_handed_back_unsent_is_no_recovery_on_its_way'],
     'get': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
@@ -121,6 +133,7 @@ KILLS = {
     'settings': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.EngineTests.test_a_pause_still_holds_it'],
     'statistics': ['test_control_v3.HistoryAndStatisticsTests.test_clear_history_hides_finished_records_and_keeps_them_counting'],
     'status_counts': ['test_store.StoreTests.test_terminal_never_reactivated'],
+    'submission_guard': ['test_launch_pool.NoPoolTests.test_an_answer_core_does_not_take_starts_no_thread', 'test_launch_pool.PoolTests.test_a_pause_committed_after_the_claim_stops_the_launch_and_the_claim_is_given_back'],
     'thread_enabled': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
     'thread_tier': ['test_postpone_and_tiers.StoreTests.test_a_tier_that_asks_holds_what_waits_and_one_that_asks_less_lets_nothing_go', 'test_postpone_and_tiers.TierEngineTests.test_a_conversation_of_its_own_tier_opens_one_whatever_the_default'],
     'thread_tiers': ['test_postpone_and_tiers.ControlTests.test_a_tier_from_a_row_holds_what_waits_and_a_release_lets_it_go', 'test_postpone_and_tiers.StoreTests.test_a_tier_that_asks_holds_what_waits_and_one_that_asks_less_lets_nothing_go'],

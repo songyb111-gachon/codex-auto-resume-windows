@@ -136,15 +136,23 @@ class _LedgerConnection:
         return _Rows(tuple(row) for row in answer)
 
 
+class LedgerBroke(RuntimeError):
+    """The plug's ledger raised (its Guarded counted it): car-store's hook failed, as `claim_ledger_checked` says."""
+
+
 def _claim_ledger(number, record, now, carried):
-    """`coreproxy.claim_ledger`: the plug's own hook, asked as the reference's claim asks it; its word, or DEFER."""
+    """`coreproxy.claim_ledger`: the plug's own hook, asked as the reference's claim asks it - through the Guarded the claim
+    was handed (`claim_ledger_checked`), whose `failures` counts a raise for every holder of it; its word, or DEFER. A
+    ledger that raised is raised back (LedgerBroke), car-store's hook failing as the reference's `broke`."""
     from codex_auto_resume.domain.plug import Alternative, Point
     live = [True]
     try:
-        answer = _LEDGERS[number].claim_ledger(_LedgerConnection(live), record, now,
-                                               frozenset(Point(word) for word in carried))
+        answer, broke = _LEDGERS[number].claim_ledger_checked(_LedgerConnection(live), record, now,
+                                                              frozenset(Point(word) for word in carried))
     finally:
         live.clear()
+    if broke:
+        raise LedgerBroke("the plug's claim_ledger raised")
     return answer.value if isinstance(answer, Alternative) else "DEFER"
 
 
@@ -218,7 +226,8 @@ def _ledger_fields(ledger):
     if plug is NULL or type(plug).claim_ledger is Plug.claim_ledger:
         return fields, None
     number = _number()
-    _LEDGERS[number] = plug
+    # the claim's own Guarded (the engine's: its `failures` is the one the reference's claim adds to), as `guard` keeps it
+    _LEDGERS[number] = ledger if isinstance(ledger, Guarded) else Guarded(plug)
     fields["ledger"] = number
     return fields, number
 

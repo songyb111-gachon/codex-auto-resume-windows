@@ -43,3 +43,9 @@ test_schema_v5.py	advanced	13	0	coreproxy-store	codex_auto_resume.store.downgrad
 test_single_rules.py	advanced	24	2	coreproxy-store	codex_auto_resume.store.LegacyStore,codex_auto_resume.store.downgrade_state
 test_state_readable_from.py	advanced	10	2	coreproxy-store	codex_auto_resume.store.Store,codex_auto_resume.store.downgrade_state
 test_app_server_unmatched_older.py	advanced	4	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_plug_points.py	standard	116	4	coreproxy-store	codex_auto_resume.store.Store
+test_plug_records.py	standard	20	0	coreproxy-store	codex_auto_resume.store.Store
+test_paused_residents.py	standard	7	0	coreproxy-store	codex_auto_resume.store.Store
+test_plug_points.py	advanced	116	4	coreproxy-store	codex_auto_resume.store.Store
+test_plug_records.py	advanced	20	0	coreproxy-store	codex_auto_resume.store.Store
+test_paused_residents.py	advanced	7	0	coreproxy-store	codex_auto_resume.store.Store
