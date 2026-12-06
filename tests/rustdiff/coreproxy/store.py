@@ -124,14 +124,17 @@ def _claim_keywords(kwargs):
     points' words, beside the arguments (coreproxy_store.rs `claim`). car-store asks no ledger - a plugged claim's ledger
     defers (car-store claims.rs) - so only a plug whose `claim_ledger` is the base hook's (DEFER) is forwarded; any other
     is refused here, never decided as if it deferred (table.py `waits`: Store.reserve_detailed's own P11 ledger)."""
-    from codex_auto_resume.domain.plug import Plug, guard
+    # `guard(ledger).null` as data, no function of the reference's run (reach counts what the proxy runs as the test's)
+    from codex_auto_resume.domain.plug import NULL, Guarded, Plug
     kwargs = dict(kwargs)
-    ledger = guard(kwargs.pop("ledger", None))
+    ledger = kwargs.pop("ledger", None)
+    plug = ledger.plug if isinstance(ledger, Guarded) else ledger
+    plug = plug if isinstance(plug, Plug) else NULL
     carried = kwargs.pop("carried", frozenset())
-    if not ledger.null and type(ledger.plug).claim_ledger is not Plug.claim_ledger:
+    if plug is not NULL and type(plug).claim_ledger is not Plug.claim_ledger:
         raise Refused("the core proxy does not carry a plug's own claim ledger (P11, %s.claim_ledger): car-store asks "
-                      "none" % type(ledger.plug).__name__)
-    return kwargs, {"plugged": not ledger.null, "carried": sorted(plain(point) for point in carried)}
+                      "none" % type(plug).__name__)
+    return kwargs, {"plugged": plug is not NULL, "carried": sorted(plain(point) for point in carried)}
 
 
 def _forwarder(name, reference):
@@ -223,7 +226,13 @@ def _install(reference):
         if value is None:
             self.__dict__["_coreproxy_closed"] = True
 
-    namespace = {"__init__": __init__, "close": close, "_connection": property(_get_connection, _set_connection),
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
+
+    namespace = {"__init__": __init__, "close": close, "__enter__": __enter__, "__exit__": __exit__, "_connection": property(_get_connection, _set_connection),
                  "__module__": reference.__module__, "__qualname__": reference.__qualname__,
                  "__doc__": reference.__doc__, "__coreproxy__": "store"}
     for name in FORWARDED:
