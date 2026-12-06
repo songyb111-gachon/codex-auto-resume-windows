@@ -34,6 +34,31 @@ from rustdiff import core, reference
 from rustdiff.diffs_coreport import CliEngineBase, fake_binary
 
 PUBLISHER = "2p2nqsd0c76g0"
+# The installer the Rust core ships with (scripts/build_rust_archive.py's), whose closing block reads the doctor's answer.
+RUST_INSTALL = core.ROOT / "build" / "rust_install" / "install.ps1"
+
+
+def setup_last_words(code: int, lines: list) -> str:
+    """build/rust_install/install.ps1's closing block, from the health check to the last word, with its setup answering
+    the doctor's exit code and lines given - test_doctor_engine_elsewhere SetupsLastWordTests.last_words, on the Rust
+    core's installer and the Rust core's doctor (seat heldfix)."""
+    from test_installer import VOICE, block
+    from test_setup_words import RepairIsToldFromUpdateTests, run_powershell
+    said = ", ".join("'%s'" % line.replace("'", "''") for line in lines)
+    stubs = ("function Invoke-Setup { param([string[]]$Arguments)\n"
+             "    $code = 0\n"
+             "    if ($Arguments[0] -eq 'doctor') {\n"
+             "        $script:SetupLines = New-Object System.Collections.Generic.List[string]\n"
+             "        foreach ($line in @(%s)) { $script:SetupLines.Add([string]$line) }\n"
+             "        $code = %d\n"
+             "    }\n"
+             "    $global:LASTEXITCODE = $code; return $code }\n" % (said, code)
+             + "function Open-ClosedDashboard { param([switch]$Updated) }\n")
+    script = ("$script:Failed = $false\n$upgrade = $true\n$repair = $true\n$watcherUnconfirmed = $false\n"
+              "$previousWatcherStillRunning = $false\n"
+              + block(RUST_INSTALL.read_text(encoding="utf-8"), RepairIsToldFromUpdateTests.START,
+                      RepairIsToldFromUpdateTests.END))
+    return run_powershell(VOICE + stubs + script)
 
 # The reference's command line with the lookups handed as the module docstring says; argv[1] is the scratch profile.
 CLI = r'''
@@ -331,6 +356,13 @@ class PairingDiff(OutsideBase):
         self.assertEqual(theirs["code"], 1)
         self.assertEqual(theirs["out"][-1],
                          "health check     : problem - ChatGPT app : running, but its Codex server could not be matched")
+        # SetupsLastWordTests.test_an_unofficial_one_still_warns (seat heldfix): the Rust installer's last word on what
+        # the Rust core's doctor answered warns, and names the doctor's problem in place of "Nothing else to do.".
+        said = setup_last_words(mine["code"], mine["out"])
+        self.assertIn("[!]  The health check reported a problem", said)
+        self.assertIn("The health check found a problem: ChatGPT app : running, but its Codex server could not be "
+                      "matched", said)
+        self.assertNotIn("Nothing else to do.", said)
 
 
 
