@@ -48,13 +48,13 @@ changed).
 ## A. What it may send to Codex, and when
 
 **A1** Only the watcher sends. Every message the watcher sends is handed on by Engine.dispatch: to core's backend, or, in the advanced edition, to the channel a capability that is on puts in its place, asked for once through the plug. The control layer, bridge, MCP server, popup and card have no send path.  
-*tested*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`
+*tested*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`, `test_rust_structure.py`
 
 **A2** There is one send channel: the official `codex queue --thread <uuid> --message <text>` (with `--remote unix://` where Codex's managed daemon runs). One function, Backend.send in codex/transport.py (ported as Backend::send in rust/crates/car-codex/src/transport.rs), starts it, as an argument list with shell=False (in the Rust core, through car-platform's one process starter, with no shell). The --help probe is the one other `queue` process, and the App Server delete is the one other call that touches the queue (amended by the owner on 2026-11-10 and 2026-12-05).  
-*tested*: `test_structural_invariants.py`, `test_windows.py`
+*tested*: `test_structural_invariants.py`, `test_windows.py`, `test_rust_structure.py`
 
 **A3** A conversation is identified by its exact canonical UUID. The product never uses --last, a title, a project, a folder or recency to identify one.  
-*tested*: `test_structural_invariants.py`, `test_windows.py`, `test_mcp.py`
+*tested*: `test_structural_invariants.py`, `test_windows.py`, `test_mcp.py`, `test_rust_structure.py`
 
 **A4** Each interruption carries one marker `[codex-auto-resume:<16 hex>]`, and delivery counts only when that marker is in that thread. From v0.6.11 the marker holds the first 16 of the interruption id's 64 hex digits. A record made before keeps, and is still found by, the whole id's `<64 hex>`. `downgrade-state --to 3` writes every marker back to the whole id's. The advanced edition's opt-in marker-free sending is its own capability. The recovery turn is the marker row's turn, never "the latest turn". Two markers, a marker at or before the failed turn, or a client-id mismatch is ambiguous.  
 *tested*: `test_source.py`, `test_correlation.py`
@@ -192,7 +192,7 @@ changed).
 *tested partly*: `test_power_action_windows.py`
 
 **B17** The layers are fixed. The engine imports no sqlite3, ctypes or subprocess (car-engine has no dependency on rusqlite, car-store or car-platform) and reaches Codex only through its injected adapters (the Store, Source and Backend of car-engine's seam.rs). The UI and MCP never import Codex's readers (car-surface and car-bin have no direct dependency on car-codex). The domain layer is pure standard library (car-machine depends on no crate of ours, only on indexmap and serde_json). Only listed modules import subprocess (in the Rust core, only car-platform's spawn.rs starts a process). The Rust crate graph, which rust/tools/check_groundwork.py checks, and the Python layers both hold it. (amended by the owner on 2026-12-05)  
-*tested*: `test_layers.py`, `test_structural_invariants.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
+*tested*: `test_layers.py`, `test_structural_invariants.py`, `test_rust_structure.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 ## C. Network
 
@@ -338,7 +338,7 @@ changed).
 *tested*: `test_installer_ownership.py`
 
 **F6** The processes the product starts are its own (the watcher host app\bin\CodexAutoResume.exe with the car_core.dll it loads, the settings window, and car-legacy's stand-ins runtime\python.exe and runtime\pythonw.exe); codex app-server --stdio, codex queue, and the --version and queue --help probes; the codex plugin commands when it installs and uninstalls; and PowerShell by its full path with constant scripts. The Rust core starts every process through one starter (car-platform's spawn.rs, the only file that calls CreateProcessW), each as an argument list, as the Python code of v0.6.26 and earlier did; the C# programs give each one quoted command line. On a person's click the product also starts explorer.exe to show the logs folder, hands the guide link to the default browser, and starts a copy of its own setup program from a temporary folder to remove the installation. Inside another app's private view (the Codex app, Claude desktop), the Dashboard opens again through Explorer's ShellExecute, or through WMI's Win32_Process.Create where Explorer does not answer, and the installer the setup programs run and bootstrap's repair branch run again through WMI's Win32_Process.Create (since v0.6.17); what runs again is this product's own program (corrected to match the code on 2026-10-22; corrected to match the code on 2026-11-11; amended by the owner on 2026-11-13 and 2026-12-05)  
-*tested*: `test_structural_invariants.py`, `test_pwsh.py`, `rust/crates/car-platform/tests/golden.rs`
+*tested*: `test_structural_invariants.py`, `test_pwsh.py`, `test_rust_structure.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **F7** One instance runs, held by a per-user, per-state-directory mutex, a stop event and a per-Codex-home lock. A second watcher exits, the send gate requires the lock, and a second installation is refused.  
 *tested*: `test_engine.py`, `test_surface_properties.py`, `test_plugin.py`
@@ -359,7 +359,7 @@ changed).
 *tested*: `test_installer.py`, `test_convergence.py`, `test_installer_ownership.py`
 
 **F13** No interpreter ships: the product is the Rust core and the C# programs. runtime\python.exe and runtime\pythonw.exe are car-legacy's stand-ins, which accept only the command lines published versions used and refuse any other with nothing run. A system Python never sets up a second installation. (amended by the owner on 2026-12-05)  
-*tested partly*: `test_installer.py`, `test_layers.py`, `rust/crates/car-legacy/tests/published.rs`
+*tested partly*: `test_installer.py`, `test_layers.py`, `test_rust_structure.py`, `rust/crates/car-legacy/tests/published.rs`
 
 **F14** The standard edition does not offer starting the watcher when Codex starts. A watcher started from inside Codex ends when Codex closes (measured on Codex 26.915), so the setting exists and is not offered. The advanced edition's start-with-Codex does it outside Codex's job, through WMI.  
 *tested*: `test_start_with_codex.py`, `test_settings.py`
@@ -497,7 +497,7 @@ changed).
 *docs; not met for every release*
 
 **I15** Safety scans read the whole package through one scanner (srcscan.py over src/; for the Rust workspace, one scan of every crate's src/ and examples/ in car-platform's golden.rs), imports point down or sideways (cargo refuses a cycle, and rust/tools/check_groundwork.py refuses any dependency between crates that was not decided, in both workspaces), and module size ceilings only shrink (the Python modules'; the Rust crates have no module ceiling, and the Rust archives are held to the size budget in tests/data/rust_release_budget.json). (amended by the owner on 2026-12-05)  
-*tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
+*tested*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **I16** English text changes reach every catalog or are marked reviewed. The Korean docs claim nothing the English do not. Every release keeps its changelog section.  
 *tested*: `test_korean.py`, `test_privacy_claims.py`

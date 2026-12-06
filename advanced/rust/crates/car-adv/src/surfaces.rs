@@ -405,6 +405,12 @@ pub fn status(runtime: &Runtime) -> Result<Map> {
     ) {
         shown.extend(found);
     }
+    // v0.6.27 beta.2 (#70; GOAL-FALLBACK-DESIGN 4, seat goaldiag): the Goal channel's tries per engine, the record
+    // Diagnostics' export carries, so the Dashboard's Diagnostics page shows it (advanced/gui/AdvancedGoalTries.cs). Only
+    // where a try was ever made, or the record is refused: every other world's status stays v0.6.26's.
+    if let Some(tries) = runtime.arming().goal_tries_view() {
+        shown.insert(Str::new("goal_tries"), tries);
+    }
     Ok(shown)
 }
 

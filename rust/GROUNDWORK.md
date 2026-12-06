@@ -18525,3 +18525,306 @@ beta1; green above) and the binaries' budget (9.307 over the then 9.3; crtfix's 
 
 * The docs that name only `controlcli compat-import` (SECURITY, PRIVACY.ko, STANDARDS.ko G5): the main session's, on the beta
   branch, where another seat rewrote them.
+
+## Seat goaldiag: goal continuation's tries on the Dashboard's Diagnostics page (branch `car-v0627-goaldiag`, from origin/dev `f2d1bef5d`, 2026-12-05, beta.2)
+
+GOAL-FALLBACK-DESIGN section 4 gave Diagnostics an advanced row for the Goal channel's tries; the data was in
+`surfaces::diagnostics` (`goal_tries`, beside `auto_check`) but no catalog had the words and no window drew it (seat accbeta,
+2026-12-04). Owner rule: designs must be used.
+
+### How the "auto_check" model reaches a person (step 1's finding)
+
+`auto_check` is never drawn on the Dashboard: `surfaces::diagnostics` (advanced/rust/crates/car-adv/src/surfaces.rs, the
+`auto_check` insert in `diagnostics`) is asked only by the export, `car-control` `diagnostics.rs` `collect_bundle`
+(`self.plug().surface(Surface::Diagnostics, ..)`, put under the bundle's advanced key). The standard Diagnostics page
+(gui/DashboardPages.cs `DiagnosticsSteps`) has no advanced section and no `partial void` point. The advanced window's
+data route is the status: `surfaces::status` -> the snapshot's `status.advanced.*` -> `SnapshotApplied`
+(advanced/gui/AdvancedPage.cs) -> each part's `...Applied` (AdvancedEarly.cs, AdvancedCourier.cs `FeedApplied`).
+
+Seat GF3's words are not this: at the base `f2d1bef5d` no window source names `goal_tries`; `page.tried.*` are read only by
+advanced/gui/AdvancedPage.cs `TriedLine` (2227-2250, called at 1268 and 2259) - the Advanced features page's statement for
+the Codex in force, one engine, whole sentences - never by Diagnostics. The design's Diagnostics title and row had no key
+under any name, so they are added here; GF3's keys are left as they are (their sentences are the statement's, not a row).
+
+### What changed
+
+* `surfaces::status` carries `goal_tries` (`Arming::goal_tries_view`, the export's own map) only where a try was made or the
+  record is refused; a world that cannot try keeps v0.6.26's status (every golden and reference world).
+* advanced/gui/AdvancedGoalTries.cs (new, in advanced/gui/window.sources): from each snapshot, a card under the compatibility
+  card across Diagnostics' grid - the title once, one line per version (`{engine}: worked .., did not work .., unknown ..;
+  last: {last}, {when}`, `{last}` the catalog's result word, `{when}` `ClockTime` as Diagnostics writes times, every value
+  `Mirror.Embed`ded), the unreadable record's one line, no card and no heading with no try. It joins the page the standard
+  window built (found from `compatOverall`), as FeedApplied joins Right now: no new point in the standard sources, so
+  test_edition_window and edition_audit's checks stay as they were. `Look()` (AdvancedPageAudit.cs) reports `goal_tries`.
+* Words: `page.diagnostics.goal_tries.{title,row,last.worked,last.did_not,last.unknown,unreadable}` in all 22 advanced
+  catalogs (the `page.` prefix is what `advanced-words` hands the window, as GF3 named the design's `tried.*` `page.tried.*`);
+  the `unreadable` line is this seat's (the design has no word for beta1's refused record). Translation basis marked
+  (build/l10n.py --advanced mark). test_advanced_registry's BETA_PAGE_KEYS counts the six (tag_amendments: beta-features,
+  digest and commit 2a7894819).
+* Tests: advanced/tests/test_advanced_diagnostics_goal_tries.py (GUI module: en/ko/ar lines, absent with none and when the
+  record goes, unreadable, no planted id or conversation words, every language's words and placeholders); car-adv
+  goaltry_surfaces.rs `the_status_carries_the_tries_diagnostics_shows_and_nothing_else_of_them` (failed before the
+  change) and `every_language_says_the_diagnostics_tries_in_its_own_words`. Mutations, each failing the GUI module: M1 no
+  snapshot hook, M2 card never hidden, M3 did_not said as worked, M4 engine not embedded (RTL), M5 a thread id appended,
+  M6 unreadable unsaid.
+* rustdiff: diffs_advsurface_goaltried says the status's `goal_tries` (beta part) and holds the rest of the status equal;
+  intended.json `goaldiag-status-goal-tries` (DECISIONS "Goal continuation on unmeasured engines", design section 4).
+
+### For the main session
+
+* Pictures: none of the committed pictures' worlds has a try, so the Diagnostics stills do not change; if the owner wants the
+  card in a picture, an Advanced/Diagnostics still with planted tries is the main session's (rule 4).
+* Changelog draft for the beta.2 entry (advanced edition section; b2int writes the entry):
+  - en: "Diagnostics now shows goal continuation's tries: where measurement M2b was never made on a version of Codex, one
+    line per version says how many tries worked, did not work or could not be confirmed, and the last one with when. Only
+    on this computer; no conversation or goal is named. (#70)"
+  - ko: "진단 화면에 목표 이어서 하기의 시도 결과가 나옵니다. M2b 측정을 하지 않은 Codex 버전마다 성공·실패·확인 불가
+    횟수와 마지막 시도 결과, 그 시각을 한 줄로 보여 줍니다. 이 컴퓨터에만 있고 대화나 목표는 나오지 않습니다. (#70)"
+
+## Seat nopy: the not-installed hint names no Python (branch `car-v0627-nopy`, from origin/dev `5e9700785`, 2026-12-06, beta.2)
+
+Owner, 2026-12-06 ("drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?" - "응"). The
+first-run hint of `setup` on a home with no installation (car-bin setup.rs `cmd_setup`, key `msg.not_installed_hint`) said
+"Nothing else is needed first: no Python, no administrator rights and no manual download."; PYWORD-AUDIT kept it as A1
+("true"), and is now C12 (fixed).
+
+### What changed
+
+* The 22 catalogs of car-words (`rust/crates/car-words/locales/*.json`): each language's own sentence without its Python clause,
+  the list joiner mended where one was left over (ar `لا ... ولا`, id `tanpa ... dan tanpa`, tr lower-case after the colon, ja
+  and ko start at the administrator clause); nothing else of any sentence moved. `src/` (the reference) keeps the tag's.
+* `tests/rustdiff/gen_catalogs.py` is the generator of those copies, so it carries the 22 sentences (`NOPY`) and writes the tag's
+  text with that one line replaced; `--check` and `--write` agree.
+* PYWORD-AUDIT.md: A1 -> C12; tests/test_pyword_scan.py: the key is off STANDARD_KEYS (the Rust copies may not name Python
+  again), `REFERENCE_ONLY_KEYS` lets only src/'s catalogs (the reference) keep it, and the copies test holds every other
+  key equal.
+* The intended entry `nopy-not-installed-hint` (rests on DECISIONS.md "The product's words say what is true of the Rust build",
+  summary citing 2026-12-06): family diffs_leaves_words, test `CatalogsDiff.test_not_installed_hint`, 22 cases (the tag's sentence
+  and Rust's). The sentence also turns up in the reference's answers to the bridge's `strings` (every diffs_bridge stream that
+  asks for it), to `setup` (diffs_cli) and in the catalogs' text and formats; `tests/rustdiff/nopy.py` `approve` reads the
+  reference's bytes through that one entry (exactly the 22 old sentences, nothing else) in the three places the reference's
+  answers come out (leaves.Leaves.answers, bridgeworld.ask_reference, cliworld.run_reference); run.py's summary names it.
+* Test: car-bin `tests/nopy_not_installed_hint.rs` (setup in process on an empty scratch home, in each of the 22 languages: the
+  last line is the catalog's hint and names no Python; English and Korean exact). Failed before the catalog change (en: the
+  hint names Python).
+
+### Not changed, on purpose
+
+* `tests/golden/bridge/strings.json` is the Python reference's wire (wiregolden builds it from src/, where the tag's sentence
+  stays); `wiregolden.py --write` does not change it and test_wire_goldens passes as it is. The Rust side's difference is the
+  rustdiff entry above.
+* `scripts/plugin_setup.py:351` is the Python reference's `setup`; it reads `src/` catalogs. A v0.6.27 archive ships only a
+  content-free stub at that path (build/rust_release.py STUBS; car-legacy hands the command to codex-auto-resume.exe, whose
+  setup is car-bin setup.rs and reads the car-words copies), so what an installation says is the Rust sentence.
+* `build/l10n/*.basis.json` record digests of `src/`'s English, which is unchanged: no basis moves.
+
+### Gates
+
+cargo fmt --check, clippy -D warnings, `cargo test --locked -p car-words -p car-bin`, check_groundwork.py (below); the diff families
+run against v0.6.26 (diffs_leaves_words, diffs_bridge*, diffs_cli, surface popup, leaves config/brand, unicode16, intended):
+before the entry 51 DIFFER, after 0 DIFFER / 25 INTENDED cases / 0 STALE. Mutations, each failing a check: a Python put back in ko
+(gen_catalogs --check, test_pyword_scan x3, the car-bin test); the key dropped from en (the same three); an entry's Rust
+sentence changed (DIFFER, "Rust drifted"); an entry whose tag sentence is already the new one (DIFFER and the shape tests).
+
+## Seat reach: what each test really reaches, measured (branch `car-v0627-reach`, from origin/dev `5e9700785`, 2026-12-06)
+
+Stage 0 of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` sections 5 and 8 row 1). The design's classes
+(R, X, P, G, T, D) were read from each file's imports; this measures, test id by test id, in the run itself. No product
+behaviour changes: test tooling and rust.yml's step environment and artifact paths only.
+
+### What it is
+
+* `tests/rustdiff/reach.py` - the recorder. sys.monitoring (Python 3.12+) PY_START over every code object of `src/` and
+  `advanced/src` (functions, methods, lambdas, generators; module and class bodies excluded) and over the route functions
+  (ROUTES): shim `run_stub` (stub, label `stub:<entry> <command>`), engineproxy and appproxy `_Pipe.request`, surfaceproxy
+  `Pipe.ask` (`car-harness serve`), advproxy/pipe.py `Pipe.request` (`advserve`). Everything else is DISABLEd at its first
+  start; the product's functions stay on, so each test's record counts every call. An audit hook adds process starts (a Rust
+  program by its target folder or by its bytes - an installed copy; a Python child whose command names the product; any
+  other program by name) and ctypes' loads of a Rust DLL. `begin`/`end` around each outermost test (startTest/stopTest of
+  unittest's TestResult) and around unittest.suite's class and module fixture steps; a fixture's record is its tests'. A
+  product module body's own calls during its import go to `import:<module>`, no test's (PY_RETURN on module bodies,
+  PY_UNWIND for one whose import raised). Classes: RUST, MIXED, PYTHON, CORE-INDEPENDENT, and SKIPPED for a skipped test
+  (nothing was measured; a skip is not a reach). `words_only` marks a MIXED/PYTHON test whose product Python is only
+  l10n/domain/edition/brand.
+* The C# host is not Rust: planproxy's `Probe.ask` (PlanProbe.exe) and surfacehost's `Serve.ask` (HostProbe.exe) are
+  recorded as `host`, evidence only. The brief listed "the plan proxy" among the Rust calls; it starts PlanProbe.cs over
+  gui/*.cs, so the tool does not count it as Rust (a test with host calls and no product Python is CORE-INDEPENDENT, the
+  design's G meaning).
+* `rust_lanes.py --reach FILE` (with `--lane`, `--files`, `--proxy`; default `CODEX_AR_REACH`, taken out of the environment
+  before any test runs): each test_parts worker is started as `reach.py --worker OUT -- <test_parts' own worker argv>`
+  (test_parts runs unchanged as `__main__`; `run_part`'s worker is swapped for the run only); the proxy's Rust lane is
+  wrapped the same way through ledger `_lane` and refpython `script_command` for the run only (the reference lane runs as
+  before). One JSON per part: every outcome's test id with file, outcome, class, `rust`, `host`, `children`, `processes`,
+  `python` (indices into the part's `functions`), `fixtures`; `unowned` holds imports and outside records. About 0.6 KB a
+  test (153 KB for 241 tests), so a whole rust.yml run is about 8 MB.
+* rust.yml: `CODEX_AR_REACH` in the rust-core suite step (`reach.json`, kept in `rust-outcomes-<edition>-<part>`), the proxy
+  step (`reach-proxy.json`) and the real-launcher step (`reach-page-standard.json`), both kept in `rust-proxy-<part>`. No job,
+  trigger or run line changed (test_rust_lanes holds the proxy's run line word for word). rust-durations' refresh reads only
+  `seconds.json` (`rust_deal.SECONDS_FILE`), durations.yml only `seconds-*`: neither reads the new files.
+* `reach.py --merge <dirs> --out REACH.md [--json totals]`: totals by lane (with words-only, Python-only-by-a-child and
+  C#-host counts), the product's Python modules and the Rust entries by the tests that reached them, per file, per test id.
+  On CI: `gh run download <run> -p 'rust-outcomes-*' -p 'rust-proxy-*' -D <dir>` then the merge.
+
+### The local sample (Python 3.13.15, the Rust release build of this branch, TEMP on D:)
+
+| file | design class | lane | RUST | MIXED | PYTHON | CORE-IND. | SKIPPED |
+|---|---|---|---:|---:|---:|---:|---:|
+| test_engine_gates (frozen) | R/shim | standard / advanced | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 | 0 / 0 |
+| test_engine_elsewhere_null_plug | R/shim | standard | 0 | 3 | 0 | 0 | 0 |
+| test_day_wide_cards | R/shim | standard / advanced | 0 / 0 | 5 / 5 | 3 / 3 | 1 / 1 | 0 / 0 |
+| test_mcpui_designs | R/shim | standard | 0 | 0 | 7 | 5 | 0 |
+| test_rust_launcher_twins | R/built | standard | 0 | 0 | 0 | 6 | 0 |
+| test_advanced_account_meters | R/proxy | proxy | 2 | 17 | 1 | 0 | 0 |
+| test_advanced_admission | R/proxy | proxy | 0 | 23 | 0 | 0 | 0 |
+| test_cli | X/RP | standard / advanced | 3 / 3 | 17 / 17 | 16 / 16 | 1 / 1 | 11 / 11 |
+| test_adopted_cli | X/RP | standard / advanced | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 | 0 / 0 |
+| test_control_continuation | X/RP | standard | 0 | 2 | 19 | 0 | 0 |
+| test_doctor_engine_elsewhere | X/RP | standard | 0 | 1 | 0 | 0 | 8 |
+| test_bridge_encoding | X/RP | standard | 0 | 0 | 4 | 1 | 1 |
+| test_bridge_set_aside_sweep | X/RP | standard | 0 | 0 | 10 | 1 | 1 |
+| test_failures | P/beh | standard / advanced | 0 / 0 | 0 / 0 | 33 / 33 | 2 / 2 | 0 / 0 |
+| test_codex_schema | P/beh | standard | 0 | 0 | 6 | 4 | 0 |
+| test_names | P/shape | standard | 0 | 0 | 0 | 9 | 0 |
+| test_rust_ci_deal | T/ci | standard / advanced | 0 / 0 | 0 / 0 | 0 / 0 | 31 / 31 | 0 / 0 |
+| test_installer_native_stderr | T | standard | 0 | 0 | 0 | 3 | 0 |
+| test_surface_ledger | D | standard | 0 | 0 | 0 | 7 | 0 |
+| test_gui_chrome_sources (under gui_lock) | G | standard | 0 | 0 | 0 | 16 | 0 |
+| test_host_icon_menu | X/GR | standard | not measured here: the GUI lock was held by another seat's whole part run | | | | |
+
+test_gui_chrome_sources first read PYTHON 1 / CORE-IND. 15: its one "Python" test only met the package's own
+`codex_auto_resume.__getattr__`, which the import system asks on `from codex_auto_resume import <submodule>`. reach now
+files a module's own `__getattr__`/`__dir__` under that module's import (a planted test holds it), so the file reads 16
+CORE-INDEPENDENT, as its design class G says.
+
+What it says beyond the import heuristic: (1) the R/shim scenarios are MIXED, not RUST - car-engine decides over the test's
+Python Store and LocalSource (`store.validate`, `store.schema`, `codex.*` run in every one), as the design's section 2
+said; (2) test_mcpui_designs (R/shim) never reaches Rust: it runs the panel's design code in Python (`settings.field_type`,
+`l10n`) and Node; test_rust_launcher_twins (R/built) reads sources only; (3) a GREEN proxy file is mostly MIXED (the
+reference's `registry`, `statement`, `profiles` and core's `config` run beside advserve) and one of its tests
+(`StoreTests.test_a_reading_is_numbers_only...`) reaches no Rust at all; (4) the test_cli tests that are RUST are the ones
+that only drive the stub (`stop`, `run`, `uninstall`); the MIXED ones write or read the settings and the store through
+Python around the stub. Of 427 sampled test ids: RUST 8, MIXED 130, PYTHON 151, CORE-INDEPENDENT 106, SKIPPED 32.
+
+### It can tell RUST from PYTHON: mutations (each moved a verdict)
+
+* M1 a route really off: the proxy files with `CODEX_AR_ADVPROXY=0` (advserve not used) - RUST 2 / MIXED 40 / PYTHON 1
+  became RUST 0 / MIXED 5 / PYTHON 38; the 5 left MIXED are admission tests that still reach car-engine through core's
+  engine proxy (`engine:proxy.call`/`proxy.open`), which stayed on - the record names the route that remained.
+* M2 no Python recorded (`CAR_REACH_MUTATE=no-python`, the reach's own fault switch): the standard sample went from RUST 3 /
+  MIXED 48 / PYTHON 98 / CORE-IND. 71 to RUST 51 / MIXED 0 / PYTHON 5 / CORE-IND. 164 (the 5 left PYTHON are the tests
+  whose product Python is a child's).
+* M3 a src call planted in a RUST test (a scratch subclass of test_cli's CliTests, never committed, whose
+  `test_stop_without_watcher` first calls `failures.is_recoverable`): that test became MIXED with `failures:is_recoverable`
+  as its Python, `stub:cli stop` as its Rust; its RUST siblings stayed RUST.
+* M4 the Python core (the same 17 files, no shim): RUST 0, MIXED 0, PYTHON 171, CORE-IND. 70.
+* tests/test_rustdiff_reach.py runs the recorder for real on planted cases (a routed entry only, product Python only, both,
+  neither, a class fixture's call, an import alone, a skip) and M2 on them.
+
+### Overhead
+
+Python core, eight product-heavy files (test_failures, test_codex_schema, test_engine_gates, test_adopted_cli,
+test_control_continuation, test_day_wide_cards, test_store, test_source), off/on alternating three times: test seconds
+102.5/108.1, 105.0/92.1, 84.7/87.4 (pairs from a loaded PC: +5 %, -12 %, +3 %); on the Rust lane the 17 files took 94-151 s
+with the reach and 100-237 s without, the machine's load being the larger term. The recorder's cost is a few per cent where
+the product's Python runs hot, nothing where it does not (the Rust lanes' time is mostly process starts).
+
+### Limits, stated
+
+* A child process is not followed: a Python child naming the product counts as the product's Python even if its own shim
+  sends it to Rust (only ever less Rust than true); a helper script that imports the product unnamed is not counted.
+* A test that reads a product module's values without running a function of it is CORE-INDEPENDENT (data, not behaviour).
+* A product value cached by an earlier test is that test's; a background thread's calls go to whichever test runs.
+* `_handleModuleFixture`'s teardown of the previous module is recorded under the next module's key.
+
+### For the gate seat and the main session
+
+* REACH.md: merge the first dev run's `rust-outcomes-*` and `rust-proxy-*` artifacts (command above). The per-test JSON is
+  the no-loss ledger's evidence for RUST and CORE-INDEPENDENT (TESTS-RUST-DESIGN section 6, kinds 1 and 2).
+* The gate seat owns rust.yml's triggers and test_rust_lanes; the reach adds only `CODEX_AR_REACH` lines and artifact paths
+  there. `rust_lanes.run_lane/run_files/run_proxy` take a last `reach` argument (default None).
+* Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
+  reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
+
+### Follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
+
+`test_locale.ReachTests.test_one_language_reaches_all_four` compares the bridge's `strings` (served by the Rust core: car-words,
+the new hint) with `interface.STRINGS` (the reference's catalog, the tag's hint); the Python lanes were green. A shim overlay
+of the reference's `l10n._read` was tried and dropped: it turned test_l10n's file-vs-`_read` comparison and wire goldens'
+`bridge/strings.json` red on the Rust lane, because those read the same Python catalog. The mechanism is the one earlier text
+decisions use, a tag amendment (tests/tag_amendments.json, class W-i, decision `nopy`, commit 24b16e7a6): `test_locale.py` gains
+`served_by_the_core`, which on the Rust core (CODEX_AR_CORE=rust) puts the entry's sentence over `msg.not_installed_hint` where
+the reference still holds the tag's and leaves every other key as the reference has it; the Python core is unchanged. Proof:
+the Rust lane red without it, green with it; with one other key changed in src/'s en.json (a scratch edit, undone) it is red
+again, so the comparison still catches any other difference.
+
+## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
+
+TESTS-RUST-DESIGN seat 4, the owner's T5 ("예", 2026-12-06): `tests/test_rust_structure.py` is the Rust twin of the Python structure
+tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both languages; the Python tests stay while `src/` does).
+
+### What it is
+
+* `tests/rustscan.py` (no test of its own; the twin of srcscan.py): Python standard library only, no cargo. Manifests are read
+  with `tomllib`; sources are tokenised (comments, plain/raw/byte strings, characters, lifetimes, identifiers) and every item
+  marked `#[cfg(test)]` or `#[test]` is cut out, so a scan sees what ships: `src/` of every crate of `rust/` and
+  `advanced/rust/` (the dev harness `car-harness` is held out of every product scan and proved depended on by no crate).
+  Every listing raises when it finds nothing, so a renamed crate or file fails loudly.
+* `tests/test_rust_structure.py`: each rule is one function over a `Tree` (`a1_findings` ... `i15_findings`) returning findings;
+  one test class per rule asks it of the checkout and wants none. `ShownToFail` asks the same functions of the checkout with ONE
+  file changed in memory (`Tree(root, overrides=...)`, no copy, nothing written) and wants the finding that change must cause.
+  Tables of what is allowed (send sites, argv functions, PowerShell lines, the decided crate graph, layer ranks, python(w).exe
+  names) are written in the test with a reason each, and an entry that matches nothing fails like a new site does.
+
+### What each class holds on Rust
+
+* A1 `OneSenderTests`: a call of `send`, `send_within`, `send_shared` or `worker_send` whose first two arguments name a thread
+  exists only at the nine listed sites of car-engine (Engine::dispatch, dispatch_record, guarded_send and the engine's seam
+  delegations) and, in the advanced workspace, the Goal channel and measure.rs's m2b_try; functions named `send` that take a
+  thread are defined only in listed files; the plug is asked for its sender only where listed; Engine::dispatch binds `sender`
+  once, from `self.plug.sender(..)`; from car-control, car-surface and everything below them the crate graph reaches neither
+  car-engine nor car-adv*; only car-watcher, car-adv and the harness depend on car-engine; `turn/start`, `turn/steer`,
+  `thread/resume`, `thread/queue/add|list` are spelled nowhere in core and in the advanced edition only in car-adv's Codex
+  client, headless run, restore and measurements; `inject_items` and `thread/start` nowhere.
+* A2 `OneSendChannelTests`: `"queue"` as an argument beside an option exists only in `Backend::send_argv` and
+  `Backend::queue_interface_ok`; `--message` as an argument only there and in car-policy's length check; the one function that
+  builds the send's argv and starts a process is `Backend::send_start`, reached only from `send`, `send_within` and
+  `send_shared`; no shell word in them; the App Server's allowlist is exactly initialize / account/rateLimits/read /
+  thread/queue/delete, and `thread/queue/delete` is spelled only at the three places listed.
+* A3 `ExactConversationTests`: `--last` is spelled only in car-bin's refusal; `send_preflight` checks `canonical_uuid` before it
+  builds the argv and every entry asks it before `send_start`; `delete_queue` checks both ids before it opens the server; the
+  argv spells only queue / --thread / --message={prompt} / --remote / unix://.
+* B17 `LayerTests`: the crate graph of both workspaces equals the tables written in the test (STANDARD_GRAPH, ADVANCED_GRAPH),
+  every edge goes strictly down the RANK table, no standard crate names car-adv*, nothing depends on car-harness, car-engine has
+  no dependency on rusqlite, car-store, car-platform or a Windows crate and names none of them, `unsafe` or `std::process` in its
+  source, car-engine names car_codex only in its three adapters, car-surface and car-bin have no car-codex dependency, car-machine
+  depends on exactly indexmap and serde_json and names no car_ crate, no crate but car-platform depends on `windows`, and
+  only car-platform's spawn.rs makes a process.
+* F6 `OnePowerShellPlaceTests`: only spawn.rs calls CreateProcessW / ShellExecute / Command::new; `-Command` is spelled only in
+  pwsh.rs `script_argv`, no encoded command anywhere, `pwsh::run` is called from four listed sites, and every place that builds a
+  `-NoProfile` command line or the `System32\WindowsPowerShell` path is in a table.
+* F13 `NoInterpreterTests`: no interpreter-embedding crate (pyo3, rustpython, mlua, rhai, v8 ...) in any manifest or either
+  Cargo.lock; only car-legacy builds `python`/`pythonw`; python(w).exe is named only at five listed places, none of which starts a
+  process; car-legacy's one starting function is `run`, a `Plan` is made only by `plan()` (from `line_for` over ACCEPTED) and
+  `entry()` plans before it runs.
+* I15 `SafetyScansAndSizesTests`: golden.rs's one scanner still reads every crate's `src` and `examples` for
+  Command::new / CreateProcessW / ShellExecute; check_groundwork.py's two edge tables equal this test's and a workflow runs it; no
+  cycle; tests/data/rust_release_budget.json has its four sizes and build/rust_release.py and release.yml still run
+  `--check-budget`. The rule says the Rust crates have no module ceiling, so there is none (91 of 584 source files are over the
+  Python budget of 700 lines, with their inline tests): the Rust size limit is the archives' budget, and that is what is held.
+
+### What it cannot see
+
+* Where a value came from: a send site is found by where a call sits, not by what reaches it (a function that receives a Backend
+  and calls `.send(thread, ..)` is a site, found; a send written through a macro or a function pointer is not). `pwsh::run`'s
+  script argument is not traced to a constant: the four call sites are pinned, a fifth fails until a person has read it.
+* The C# programs (the popup, card and panel windows are C#); the second half of F13 (a system Python never sets up a second
+  installation); what a cargo feature turns on; a crate that is not a workspace member.
+* `#[cfg(test)]`-only code is cut, so a send in a test module is invisible by design.
+
+### For the main session and the other seats
+
+* CI: `scripts/test_parts.py` discovers `tests/test*.py` itself and deals a file it has no seconds for as the median of the
+  measured ones, so the new file runs in every standard, advanced and release part with no line added; `tests/rustscan.py` is not
+  a test module. About 20 s of its own.
+* A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
+  `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.

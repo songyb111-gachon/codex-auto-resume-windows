@@ -8423,6 +8423,46 @@
   "summary": "Where the world can try and a try was ever made, the Diagnostics export's advanced section gains `goal_tries`: the 150 s window and, per Codex version, how many tries worked, did not or could not be confirmed and the last one - no id, no word; the rest stays v0.6.26's."
  },
  {
+  "id": "goaldiag-status-goal-tries",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "Goal continuation on unmeasured engines: try, verify, fall back (owner 2026-11-28, issue #70)"
+  },
+  "family": "diffs_advsurface_goaltried",
+  "test": "GoalTriedDiff.test_status",
+  "cases": {
+   "status": {
+    "reference": {
+     "goal_tries": "<absent>"
+    },
+    "rust": {
+     "goal_tries": {
+      "window_seconds": 150,
+      "engines": [
+       {
+        "engine": "codex-cli 0.167.0-alpha.3.2",
+        "worked": 0,
+        "did_not": 0,
+        "unknown": 1,
+        "last": "unknown",
+        "last_at": 1799992800.0
+       },
+       {
+        "engine": "codex-cli 0.168.0-alpha.2",
+        "worked": 2,
+        "did_not": 1,
+        "unknown": 0,
+        "last": "did_not",
+        "last_at": 1799999909.5
+       }
+      ]
+     }
+    }
+   }
+  },
+  "summary": "Where the world can try and a try was ever made, the advanced status gains the same `goal_tries` the Diagnostics export carries (GOAL-FALLBACK-DESIGN section 4, seat goaldiag), so the Dashboard's Diagnostics page shows a card with a line per Codex version tried - no id, no word; the rest of the status stays v0.6.26's."
+ },
+ {
   "id": "GF2-release-clears-client-id",
   "source": {
    "file": "DECISIONS.md",
@@ -34649,5 +34689,105 @@
    }
   },
   "summary": "The same difference GF3-listing-m2b holds in diffs_advsurface_goaltried, read from an installation updated from v0.6.26: goal_continuation's listing item names m2b beside m2, warns of an unmeasured M2b and gains the statement's `tried`; every other field and every other capability stay v0.6.26's."
+ },
+ {
+  "id": "nopy-not-installed-hint",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "The product's words say what is true of the Rust build (owner, 2026-12-05)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "CatalogsDiff.test_not_installed_hint",
+  "cases": {
+   "msg.not_installed_hint ar": {
+    "reference": "لا حاجة إلى أي شيء آخر أولًا: لا Python، ولا صلاحيات المسؤول، ولا تنزيل يدوي.",
+    "rust": "لا حاجة إلى أي شيء آخر أولًا: لا صلاحيات المسؤول ولا تنزيل يدوي."
+   },
+   "msg.not_installed_hint cs": {
+    "reference": "Nic dalšího není předem potřeba: žádný Python, žádná oprávnění správce ani ruční stahování.",
+    "rust": "Nic dalšího není předem potřeba: žádná oprávnění správce ani ruční stahování."
+   },
+   "msg.not_installed_hint de": {
+    "reference": "Vorher ist nichts weiter nötig: kein Python, keine Administratorrechte und kein manueller Download.",
+    "rust": "Vorher ist nichts weiter nötig: keine Administratorrechte und kein manueller Download."
+   },
+   "msg.not_installed_hint en": {
+    "reference": "Nothing else is needed first: no Python, no administrator rights and no manual download.",
+    "rust": "Nothing else is needed first: no administrator rights and no manual download."
+   },
+   "msg.not_installed_hint es": {
+    "reference": "No hace falta nada más antes: ni Python, ni permisos de administrador, ni descargas manuales.",
+    "rust": "No hace falta nada más antes: ni permisos de administrador, ni descargas manuales."
+   },
+   "msg.not_installed_hint fa": {
+    "reference": "پیش‌نیاز دیگری ندارد: نه Python، نه دسترسی مدیر و نه دانلود دستی.",
+    "rust": "پیش‌نیاز دیگری ندارد: نه دسترسی مدیر و نه دانلود دستی."
+   },
+   "msg.not_installed_hint fr": {
+    "reference": "Rien d'autre n'est nécessaire au préalable : ni Python, ni droits d'administrateur, ni téléchargement manuel.",
+    "rust": "Rien d'autre n'est nécessaire au préalable : ni droits d'administrateur, ni téléchargement manuel."
+   },
+   "msg.not_installed_hint he": {
+    "reference": "אין צורך בשום דבר אחר קודם: לא ב-Python, לא בהרשאות מנהל ולא בהורדה ידנית.",
+    "rust": "אין צורך בשום דבר אחר קודם: לא בהרשאות מנהל ולא בהורדה ידנית."
+   },
+   "msg.not_installed_hint hu": {
+    "reference": "Előtte semmi más nem kell: sem Python, sem rendszergazdai jog, sem kézi letöltés.",
+    "rust": "Előtte semmi más nem kell: sem rendszergazdai jog, sem kézi letöltés."
+   },
+   "msg.not_installed_hint id": {
+    "reference": "Tidak ada hal lain yang diperlukan terlebih dahulu: tanpa Python, tanpa hak administrator, dan tanpa unduhan manual.",
+    "rust": "Tidak ada hal lain yang diperlukan terlebih dahulu: tanpa hak administrator dan tanpa unduhan manual."
+   },
+   "msg.not_installed_hint it": {
+    "reference": "Non serve altro prima: niente Python, niente diritti di amministratore e nessun download manuale.",
+    "rust": "Non serve altro prima: niente diritti di amministratore e nessun download manuale."
+   },
+   "msg.not_installed_hint ja": {
+    "reference": "事前に必要なものはありません。Python も、管理者権限も、手動でのダウンロードも不要です。",
+    "rust": "事前に必要なものはありません。管理者権限も、手動でのダウンロードも不要です。"
+   },
+   "msg.not_installed_hint ko": {
+    "reference": "먼저 준비할 것은 없습니다. Python도, 관리자 권한도, 수동 다운로드도 필요하지 않습니다.",
+    "rust": "먼저 준비할 것은 없습니다. 관리자 권한도, 수동 다운로드도 필요하지 않습니다."
+   },
+   "msg.not_installed_hint pl": {
+    "reference": "Wcześniej nie jest potrzebne nic więcej: ani Python, ani uprawnienia administratora, ani ręczne pobieranie.",
+    "rust": "Wcześniej nie jest potrzebne nic więcej: ani uprawnienia administratora, ani ręczne pobieranie."
+   },
+   "msg.not_installed_hint pt-BR": {
+    "reference": "Não é preciso mais nada antes: nem Python, nem direitos de administrador, nem download manual.",
+    "rust": "Não é preciso mais nada antes: nem direitos de administrador, nem download manual."
+   },
+   "msg.not_installed_hint ru": {
+    "reference": "Больше ничего заранее не нужно: ни Python, ни прав администратора, ни ручной загрузки.",
+    "rust": "Больше ничего заранее не нужно: ни прав администратора, ни ручной загрузки."
+   },
+   "msg.not_installed_hint th": {
+    "reference": "ไม่ต้องเตรียมสิ่งอื่นก่อน: ไม่ต้องมี Python ไม่ต้องมีสิทธิ์ผู้ดูแลระบบ และไม่ต้องดาวน์โหลดเอง",
+    "rust": "ไม่ต้องเตรียมสิ่งอื่นก่อน: ไม่ต้องมีสิทธิ์ผู้ดูแลระบบ และไม่ต้องดาวน์โหลดเอง"
+   },
+   "msg.not_installed_hint tr": {
+    "reference": "Öncesinde başka hiçbir şey gerekmez: Python, yönetici hakları veya elle indirme gerekmez.",
+    "rust": "Öncesinde başka hiçbir şey gerekmez: yönetici hakları veya elle indirme gerekmez."
+   },
+   "msg.not_installed_hint uk": {
+    "reference": "Спершу більше нічого не потрібно: ні Python, ні прав адміністратора, ні завантаження вручну.",
+    "rust": "Спершу більше нічого не потрібно: ні прав адміністратора, ні завантаження вручну."
+   },
+   "msg.not_installed_hint vi": {
+    "reference": "Không cần chuẩn bị gì khác trước: không cần Python, không cần quyền quản trị và không cần tải xuống thủ công.",
+    "rust": "Không cần chuẩn bị gì khác trước: không cần quyền quản trị và không cần tải xuống thủ công."
+   },
+   "msg.not_installed_hint zh-CN": {
+    "reference": "无需事先做任何其他准备：不需要 Python，不需要管理员权限，也不需要手动下载。",
+    "rust": "无需事先做任何其他准备：不需要管理员权限，也不需要手动下载。"
+   },
+   "msg.not_installed_hint zh-TW": {
+    "reference": "不需要事先準備其他東西：不需要 Python、不需要系統管理員權限，也不需要手動下載。",
+    "rust": "不需要事先準備其他東西：不需要系統管理員權限，也不需要手動下載。"
+   }
+  },
+  "summary": "The first-run hint of `setup` on a home with nothing installed, and the bridge's `strings`, say \"Nothing else is needed first: no administrator rights and no manual download.\" (and the same in the 21 other languages) where v0.6.26 said \"... no Python, no administrator rights ...\": the owner, 2026-12-06 (\"drop 'no Python' from the in-app not-installed hint in the 22 languages too, in beta.2?\" - \"응\"), because the product has no Python. Only this key's sentence differs; the other answers that carry it (the bridge's strings, setup's output, the catalogs and their formats) are read through this entry by tests/rustdiff/nopy.py."
  }
 ]

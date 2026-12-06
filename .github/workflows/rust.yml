@@ -294,6 +294,9 @@ jobs:
           CODEX_AR_EDITION: ${{ matrix.edition }}
           PART: ${{ matrix.part }}
           PARTS: "7"
+          # What each test id reached - the Rust core's calls, the product's Python - and its class (tests/rustdiff/reach.py,
+          # Stage 0 of plans/v0627-rust/TESTS-RUST-DESIGN.md): rust_lanes.py's --reach, kept with the outcomes below.
+          CODEX_AR_REACH: ${{ runner.temp }}/reach.json
         run: python tests/rustdiff/rust_lanes.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS" -v --annotate --outcomes "$env:RUNNER_TEMP\outcomes.json" --seconds "$env:RUNNER_TEMP\seconds.json" --must-run tests/test_hook_launcher.py
       - name: Keep this part's outcomes and seconds
         # Every test id's outcome on Rust and what each file took: what gate check 2 is read from, and the deal of a later
@@ -306,6 +309,7 @@ jobs:
           path: |
             ${{ runner.temp }}/outcomes.json
             ${{ runner.temp }}/seconds.json
+            ${{ runner.temp }}/reach.json
           retention-days: 30
           if-no-files-found: warn
 
@@ -347,6 +351,8 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           PARTS: "4"
+          # The reach of the proxy's Rust lane, test by test (tests/rustdiff/reach.py; rust_lanes.py's --reach).
+          CODEX_AR_REACH: ${{ runner.temp }}/reach-proxy.json
         run: python tests/rustdiff/rust_lanes.py --proxy --part "$env:PART/$env:PARTS" --reference-python bundled --report "$env:RUNNER_TEMP\proxy-report.txt" --seconds "$env:RUNNER_TEMP\seconds.json"
       - name: The advanced window test that reads the real MCP launcher
         # advanced/tests/test_advanced_page_standard.py holds car-bin's launcher to the Rust audit's (d) only where it is
@@ -354,6 +360,8 @@ jobs:
         # in the run, 21 seconds (the plan of tests/rustdiff/rust_deal.py counts them there).
         if: always() && matrix.part == 4
         shell: pwsh
+        env:
+          CODEX_AR_REACH: ${{ runner.temp }}/reach-page-standard.json
         run: python tests/rustdiff/rust_lanes.py --lane advanced --files advanced/tests/test_advanced_page_standard.py -v --outcomes "$env:RUNNER_TEMP\page-standard.json" --must-run advanced/tests/test_advanced_page_standard.py
       - name: Keep this part's report and seconds
         # What each file took on both lanes is what the next run deals by (rust-durations.yml); named rust-*, so
@@ -366,6 +374,8 @@ jobs:
             ${{ runner.temp }}/proxy-report.txt
             ${{ runner.temp }}/page-standard.json
             ${{ runner.temp }}/seconds.json
+            ${{ runner.temp }}/reach-proxy.json
+            ${{ runner.temp }}/reach-page-standard.json
           retention-days: 30
           if-no-files-found: warn
 

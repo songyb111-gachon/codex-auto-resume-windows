@@ -935,14 +935,19 @@ class StatementTests(unittest.TestCase):
 
 
 # The page keys an owner-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
-# (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3) and beta.2's After this turn line of this PC's own
-# results (DECISIONS.md "The seven narrowed capabilities", seat nt-c) and the account card's note and read-back where
+# (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3), and (beta.2, seat goaldiag) the same tries on the
+# Dashboard's Diagnostics page (GOAL-FALLBACK-DESIGN 4), and beta.2's After this turn line of this PC's own results
+# (DECISIONS.md "The seven narrowed capabilities", seat nt-c) and the account card's note and read-back where
 # account_switch's button is offered on an unmeasured Codex (the same decision, seat nt-b), and (beta.2, seat tl) the
 # Timeline's Detail cell for a Goal try taken back. They join the sets the two tests below compare
 # (tests/tag_amendments.json, decision "beta-features"); every other assertion is the tag's.
 BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worked", "page.tried.last.did_not",
-                  "page.tried.last.unknown", "page.queue.local", "page.account.unmeasured",
-                  "page.account.restart.result.not_followed", "page.timeline.channel_not_taken"}
+                  "page.tried.last.unknown",
+                  "page.diagnostics.goal_tries.title", "page.diagnostics.goal_tries.row",
+                  "page.diagnostics.goal_tries.last.worked", "page.diagnostics.goal_tries.last.did_not",
+                  "page.diagnostics.goal_tries.last.unknown", "page.diagnostics.goal_tries.unreadable",
+                  "page.queue.local", "page.account.unmeasured", "page.account.restart.result.not_followed",
+                  "page.timeline.channel_not_taken"}
 
 
 class ShippedCatalogTests(unittest.TestCase):

@@ -49,13 +49,13 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 ## A. Codex에 무엇을 언제 보내는가
 
 **A1** 보내는 것은 워처다. 워처가 보내는 모든 메시지는 Engine.dispatch가 넘긴다. 넘기는 곳은 코어의 백엔드이거나, 고급판에서는 켜진 기능이 그 자리에 두는 채널이며, 그 채널은 플러그에 한 번 물어서 받는다. 제어 계층, 브리지, MCP 서버, 팝업, 카드에는 보내는 경로가 없다.  
-*테스트*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`
+*테스트*: `test_structural_invariants.py`, `test_control.py`, `test_mcp.py`, `test_tray_popup.py`, `test_notice_card.py`, `test_rust_structure.py`
 
 **A2** 보내는 채널은 하나다: 공식 `codex queue --thread <uuid> --message <text>`(Codex의 관리 데몬이 돌 때는 `--remote unix://`를 덧붙인다). 한 함수, codex/transport.py의 Backend.send(Rust 코어에서는 rust/crates/car-codex/src/transport.rs의 Backend::send로 옮겨졌다)가 이것을 shell=False인 인수 목록으로 시작한다(Rust 코어에서는 car-platform의 프로세스 시작 지점 하나를 거치며 셸은 없다). `queue`를 쓰는 다른 프로세스는 --help 확인 하나이고, 큐를 건드리는 다른 호출은 앱 서버의 삭제 하나다(2026-11-10, 2026-12-05 소유자가 고침).  
-*테스트*: `test_structural_invariants.py`, `test_windows.py`
+*테스트*: `test_structural_invariants.py`, `test_windows.py`, `test_rust_structure.py`
 
 **A3** 대화는 정규 형식의 정확한 UUID로 식별한다. 제품은 대화를 식별하는 데 --last, 제목, 프로젝트, 폴더, 최근 순을 쓰지 않는다.  
-*테스트*: `test_structural_invariants.py`, `test_windows.py`, `test_mcp.py`
+*테스트*: `test_structural_invariants.py`, `test_windows.py`, `test_mcp.py`, `test_rust_structure.py`
 
 **A4** 중단마다 마커 `[codex-auto-resume:<16 hex>]` 하나를 달고, 전달은 그 마커가 그 스레드에 있을 때만 인정한다. v0.6.10 다음 릴리스부터 마커는 중단 id의 64자리 16진수 가운데 앞 16자리를 담는다. 그 전에 만든 레코드는 id 전체의 `<64 hex>`를 그대로 두며 그것으로도 찾는다. `downgrade-state --to 3`은 모든 마커를 id 전체의 것으로 되돌려 쓴다. 고급판에서 사람이 켜야 쓰는 마커 없는 보내기는 따로 된 기능이다. 복구 턴은 마커가 있는 행의 턴이며, "가장 최근 턴"이 아니다. 마커가 둘이거나, 실패한 턴이나 그 앞에 마커가 있거나, 클라이언트 id가 맞지 않으면 모호한 것으로 본다.  
 *테스트*: `test_source.py`, `test_correlation.py`
@@ -193,7 +193,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 *일부 테스트*: `test_power_action_windows.py`
 
 **B17** 계층은 정해져 있다. 엔진은 sqlite3, ctypes, subprocess를 import하지 않고(car-engine은 rusqlite, car-store, car-platform에 의존하지 않는다) 주입받은 어댑터로만 Codex에 닿는다(car-engine의 seam.rs에 있는 Store, Source, Backend). UI와 MCP는 Codex 읽기 모듈을 import하지 않는다(car-surface와 car-bin은 car-codex에 직접 의존하지 않는다). 도메인 계층은 순수한 표준 라이브러리다(car-machine은 우리 크레이트에 의존하지 않고 indexmap과 serde_json에만 의존한다). subprocess는 목록에 있는 모듈만 import한다(Rust 코어에서는 car-platform의 spawn.rs만 프로세스를 시작한다). Rust 크레이트 그래프(rust/tools/check_groundwork.py가 검사한다)와 Python 계층이 둘 다 이를 지킨다. (2026-12-05 소유자가 고침)  
-*테스트*: `test_layers.py`, `test_structural_invariants.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
+*테스트*: `test_layers.py`, `test_structural_invariants.py`, `test_rust_structure.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 ## C. 네트워크
 
@@ -339,7 +339,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 *테스트*: `test_installer_ownership.py`
 
 **F6** 제품이 시작하는 프로세스는 자기 것(워처 호스트 app\bin\CodexAutoResume.exe와 그것이 불러오는 car_core.dll, 설정 창, car-legacy의 대역 runtime\python.exe와 runtime\pythonw.exe), codex app-server --stdio, codex queue, --version과 queue --help 확인, 설치하고 제거할 때의 codex plugin 명령, 그리고 고정된 스크립트를 전체 경로로 실행하는 PowerShell이다. Rust 코어는 모든 프로세스를 하나의 시작 지점(car-platform의 spawn.rs, CreateProcessW를 부르는 유일한 파일)으로 각각 인수 목록으로 시작하며, v0.6.26 이하의 Python 코드도 그랬다. C# 프로그램은 각각에 따옴표로 묶은 명령줄 하나를 준다. 사람이 클릭하면 제품은 로그 폴더를 보여 주려고 explorer.exe를, 안내서 링크를 열려고 기본 브라우저를, 설치를 제거하려고 임시 폴더에 둔 자기 설치 마법사 사본을 시작하기도 한다. 다른 앱(Codex 앱, Claude 데스크톱)의 비공개 보기 안에서는 대시보드가 탐색기의 ShellExecute로 다시 열리고(탐색기가 답하지 않으면 WMI의 Win32_Process.Create로), 설치 마법사가 실행하는 설치 프로그램과 부트스트랩의 복구 갈래는 WMI의 Win32_Process.Create로 다시 실행된다. 다시 실행되는 것은 이 제품 자신의 프로그램이다(2026-10-22 코드에 맞게 바로잡음, 2026-11-11 코드에 맞게 바로잡음, 2026-11-13, 2026-12-05 소유자가 고침)  
-*테스트*: `test_structural_invariants.py`, `test_pwsh.py`, `rust/crates/car-platform/tests/golden.rs`
+*테스트*: `test_structural_invariants.py`, `test_pwsh.py`, `test_rust_structure.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **F7** 인스턴스는 하나만 돈다. 사용자와 상태 디렉터리마다의 뮤텍스, 멈춤 이벤트, Codex 홈마다의 잠금이 이를 지킨다. 두 번째 워처는 끝나고, 전송 관문은 그 잠금을 요구하며, 두 번째 설치는 거부한다.  
 *테스트*: `test_engine.py`, `test_surface_properties.py`, `test_plugin.py`
@@ -360,7 +360,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 *테스트*: `test_installer.py`, `test_convergence.py`, `test_installer_ownership.py`
 
 **F13** 인터프리터는 들어 있지 않다: 제품은 Rust 코어와 C# 프로그램이다. runtime\python.exe와 runtime\pythonw.exe는 car-legacy의 대역으로, 이전 버전들이 쓴 명령줄만 받아들이고 그 밖의 것은 아무것도 실행하지 않고 거부한다. 시스템 Python으로는 두 번째 설치를 만들지 않는다. (2026-12-05 소유자가 고침)  
-*일부 테스트*: `test_installer.py`, `test_layers.py`, `rust/crates/car-legacy/tests/published.rs`
+*일부 테스트*: `test_installer.py`, `test_layers.py`, `test_rust_structure.py`, `rust/crates/car-legacy/tests/published.rs`
 
 **F14** 표준판은 Codex가 시작할 때 워처를 시작하는 것을 제공하지 않는다. Codex 안에서 시작한 워처는 Codex가 닫힐 때 끝나므로(Codex 26.915에서 측정), 설정은 있지만 제공하지 않는다. 고급판의 Codex와 함께 시작은 WMI를 통해 Codex의 작업 개체 바깥에서 이 일을 한다.  
 *테스트*: `test_start_with_codex.py`, `test_settings.py`
@@ -498,7 +498,7 @@ K군은 2026-09-28에 더했다. 2026-11-11에 소유자의 말에 따라 문서
 *문서; 모든 릴리스에서 지켜지지는 않았음*
 
 **I15** 안전 검사는 스캐너 하나로 패키지 전체를 읽고(src/는 srcscan.py, Rust 작업공간은 car-platform의 golden.rs가 모든 크레이트의 src/와 examples/를 한 번에 읽는다), import는 아래나 옆으로만 향하며(cargo는 순환을 거부하고, rust/tools/check_groundwork.py는 두 작업공간에서 정하지 않은 크레이트 간 의존을 거부한다), 모듈 크기 상한은 줄어들기만 한다(Python 모듈의 상한이다. Rust 크레이트에는 모듈 상한이 없고, Rust 아카이브는 tests/data/rust_release_budget.json의 크기 예산으로 묶는다). (2026-12-05 소유자가 고침)  
-*테스트*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
+*테스트*: `srcscan.py`, `test_layers.py`, `test_sizes.py`, `test_rust_structure.py`, `rust/tools/check_groundwork.py`, `rust/crates/car-platform/tests/golden.rs`
 
 **I16** 영어 글이 바뀌면 모든 카탈로그에 반영하거나 검토했다고 표시한다. 한국어 문서는 영어 문서가 말하지 않는 것을 주장하지 않는다. 모든 릴리스는 변경 이력의 자기 절을 유지한다.  
 *테스트*: `test_korean.py`, `test_privacy_claims.py`

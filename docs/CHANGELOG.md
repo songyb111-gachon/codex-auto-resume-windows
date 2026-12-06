@@ -38,6 +38,9 @@ version...* takes you back with everything else kept.
 - **Diagnostics names a label Codex gives your conversations that this version does not know** - a kind of conversation or a program
   name - once, with the word and how many conversations carried it in the last day, and one notice says it once per version of Codex.
   Those conversations are still not recovered.
+- **What the product says before it is installed names no Python.** The hint shown before setup has run says, in every
+  language, that nothing else is needed first - no administrator rights and no manual download - where it also said no Python;
+  the README and the guide say "Nothing to install first".
 
 ### Advanced edition
 
@@ -137,8 +140,9 @@ else kept.
   seconds, the continuation is taken back and the ordinary continuation is sent instead, once it is sure nothing ran. Every
   interruption tries again, and nothing a try records turns the feature off. The capability's statement says this and warns that M2b is
   not measured on your version, and its card shows how the tries on this version went - worked, did not work or could not be
-  confirmed, and the last one. Diagnostics carry the same counts per version of Codex, and say when the file that keeps them is there
-  but cannot be read (no try is made then). History keeps why a continuation was taken back, in your language. Nothing about a try
+  confirmed, and the last one. Diagnostics carry the same counts per version of Codex - in the export, and on the Dashboard's
+  Diagnostics page as a card with a line per version tried and the last try with its time - and say when the file that keeps them
+  is there but cannot be read (no try is made then). History keeps why a continuation was taken back, in your language. Nothing about a try
   leaves your computer, and a try never counts as a measurement. A measurement of its own, m2b-try, checks the try on a Codex version
   M2b was not made on; it never counts as M2b (reported by [@Kdevaulo](https://github.com/Kdevaulo),
   [#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)).
