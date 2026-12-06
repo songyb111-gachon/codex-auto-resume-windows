@@ -37,7 +37,9 @@ class with the settings' adoption, the engine's gate, the announce and the card 
 
 Seat coreproxy-store (TESTS-RUST-DESIGN 8 row 3a): every module tests/rustdiff/coreproxy/table.py names passes the same
 finder too, and as it loads the core proxy (coreproxy/, loaded by path as `rustdiff_coreproxy`) replaces the names its row
-forwards (the store's `Store`: car-store over `car-harness serve`); CODEX_AR_COREPROXY=0 leaves them the reference's.
+forwards (the store's `Store`: car-store over `car-harness serve`) - OPT-IN: only where CODEX_AR_COREPROXY=1 (coreproxy/
+ledger.py's Rust lanes set it); unset or anything else leaves them the reference's, so the rust-core and rust-proxy lanes
+run the store as they did before the proxy (dev 192e56166: a default of on took every store test, the proxy's limits too).
 
 Not yet here (later seats, PLAN 4.2): a `serve` that streams a live pipe line by line (the whole input is read first, which a test's StringIO
 allows); `python -m codex_auto_resume.<entry>`, which runs the module as __main__ and so never passes the
@@ -433,8 +435,8 @@ _CORE = {"names": None}
 
 def core(name: str) -> bool:
     """A module the core proxy forwards names of (coreproxy/table.py MODULES, read alone: the package itself loads only as
-    such a module does), while it is wanted (CODEX_AR_COREPROXY=0 leaves them the reference's)."""
-    if os.environ.get("CODEX_AR_COREPROXY", "1") == "0":
+    such a module does), only where it is asked for: CODEX_AR_COREPROXY=1 (opt-in; unset or anything else is off)."""
+    if os.environ.get("CODEX_AR_COREPROXY") != "1":
         return False
     if _CORE["names"] is None:
         _CORE["names"] = frozenset()            # while the table loads, its own imports are asked here too

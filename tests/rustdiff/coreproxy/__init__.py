@@ -5,8 +5,9 @@ table.py names loads, each name its row forwards is replaced by this package's f
 
 `tests/rustdiff/shim.py` hands every module of `table.MODULES` this package's `patch` as it loads (ONE hook there).
 Loaded by path (`rustdiff_coreproxy`), stdlib only at import: the product's modules are imported where used.
-CODEX_AR_COREPROXY=0 leaves every core module the reference's under CODEX_AR_CORE=rust (to tell which side a difference
-is on, and reach's before/after).
+OPT-IN: only CODEX_AR_COREPROXY=1 (ledger.py's Rust lanes set it) forwards; unset or anything else leaves every core
+module the reference's under CODEX_AR_CORE=rust - the rust-core and rust-proxy lanes as before the proxy (dev 192e56166),
+and reach's before.
 
     __init__.py  the pipe (Pipe.request: reach.py's route `core`), the questions the Rust side asks back, `patch`
     table.py     THE place: every forwarded module, its seat, its names, and what of it is not (yet) forwarded

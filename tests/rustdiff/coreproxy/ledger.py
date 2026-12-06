@@ -165,7 +165,8 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
     if edition == "advanced":
         base["CODEX_AR_EDITION"] = "advanced"
     if rust:
-        base.update(CODEX_AR_CORE="rust", CODEX_AR_COREPROXY_COUNT=str(counts))
+        # the core proxy is opt-in (shim.py `core`): the Rust lane asks for it; the reference lane leaves it unset
+        base.update(CODEX_AR_CORE="rust", CODEX_AR_COREPROXY="1", CODEX_AR_COREPROXY_COUNT=str(counts))
         if fault:
             base["CAR_COREPROXY_FAULT"] = fault
     environment = _lane_environment(base, scratch / ("profile-" + tag))
@@ -173,6 +174,8 @@ def _lane(files, rust: bool, edition: str, scratch: Path, fault: str | None = No
                "--report", str(report), *files]
     if python is not None and python != sys.executable:
         refpython = _load("rustdiff_refpython_for_core", HERE.parent / "refpython.py")
+        # a test lane, not a reference: tests/ bring tests/no_real_codex.py (test_parts' worker installs it) and their own
+        # stand-ins, so refguard's program does not run here (guard=False; test_rustdiff_refguard names this file too)
         command = refpython.script_command(ROOT / "scripts" / "test_parts.py", "--worker", "tests", "--report",
                                            str(report), *files, paths=[ROOT, ROOT / "src", ROOT / "tests"],
                                            guard=False)
