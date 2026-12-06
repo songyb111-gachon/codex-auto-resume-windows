@@ -132,6 +132,12 @@ KILLS = {
     'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
 }
 
+# Seat coreproxy-settings: its own DIFFERS and kills, in the file beside this one (merged here, so `--run` explains them).
+_settings_ledger = _load("rustdiff_coreproxy_settings_ledger", HERE / "settings_ledger.py")
+DIFFERS.update(_settings_ledger.DIFFERS)
+SETTINGS_KILLS = _settings_ledger.KILLS
+
+
 def read_ledger(path: Path = LEDGER) -> list:
     """CORE-LEDGER's rows as dicts (COLUMNS), comments and blank lines left out."""
     rows = []
@@ -233,6 +239,8 @@ def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
             base[name] = got
             for call in calls:
                 if call.startswith("coreproxy.store.call "):
+                    used.setdefault(call.split(" ", 1)[1], set()).add(name)
+                elif call.startswith("coreproxy.settings.call "):
                     used.setdefault(call.split(" ", 1)[1], set()).add(name)
                 elif call == "coreproxy.store.open":
                     used.setdefault("open", set()).add(name)

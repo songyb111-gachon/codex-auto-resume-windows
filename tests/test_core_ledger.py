@@ -133,8 +133,8 @@ class TableTests(unittest.TestCase):
         self.assertIn('"coreproxy" / "table.py"', shim)
 
     def test_waits_name_only_what_the_reference_has(self):
-        reference = importlib.import_module("codex_auto_resume.store")
         for module, row in self.table.MODULES.items():
+            reference = importlib.import_module(module)
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):
