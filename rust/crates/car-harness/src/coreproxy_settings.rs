@@ -45,7 +45,11 @@ pub(crate) fn of_py(found: Py<Value>) -> Value {
 
 pub(crate) fn of_settings(refused: &SettingsError) -> Value {
     match refused {
-        SettingsError::Refused(text) => raise("SettingsError", text.as_str().unwrap_or_default(), Vec::new()),
+        SettingsError::Refused(text) => raise(
+            "SettingsError",
+            text.as_str().unwrap_or_default(),
+            Vec::new(),
+        ),
         SettingsError::Unreadable { reason, transient } => raise(
             "Unreadable",
             refused.message().as_str().unwrap_or_default(),
@@ -122,12 +126,12 @@ fn settings_call(name: &str, args: &[Value]) -> Option<Value> {
         "settings.theme_preference" => settings::theme_preference(arg(0)),
         "settings.design_preference" => settings::design_preference(arg(0)),
         "settings.tier_of" => settings::tier_of(arg(0), arg(1)),
-        "settings.category_enabled" => of_py(
-            settings::category_enabled(arg(0), text(args.get(1))).map(Value::Bool),
-        ),
-        "settings.notification_enabled" => of_py(
-            settings::notification_enabled(arg(0), text(args.get(1))).map(Value::Bool),
-        ),
+        "settings.category_enabled" => {
+            of_py(settings::category_enabled(arg(0), text(args.get(1))).map(Value::Bool))
+        }
+        "settings.notification_enabled" => {
+            of_py(settings::notification_enabled(arg(0), text(args.get(1))).map(Value::Bool))
+        }
         "settings.describe" => Value::Array(schema::describe(&language)),
         "settings.read" => of_map(settings::read(&OS, &path(0))),
         "settings.load" => of_map(settings::load(&OS, &path(0))),
@@ -175,7 +179,10 @@ fn managed_call(name: &str, args: &[Value]) -> Option<Value> {
         "managed.clamp" => Value::Object(managed::clamp(&as_map(arg(0)), &held(1))),
         "managed.admit" => {
             let (kept, refused) = managed::admit(&as_map(arg(0)), &as_map(arg(1)), &held(2));
-            Value::Array(vec![Value::Object(kept), refused.map_or(Value::Null, Value::Str)])
+            Value::Array(vec![
+                Value::Object(kept),
+                refused.map_or(Value::Null, Value::Str),
+            ])
         }
         "managed.quiet_sources" => Value::Array(managed::quiet_sources(arg(0), &held(1))),
         "managed.quiet_window" => managed::quiet_window(arg(0)).map_or(Value::Null, Value::Object),
@@ -184,7 +191,11 @@ fn managed_call(name: &str, args: &[Value]) -> Option<Value> {
             _ => raise_class("KeyError"),
         },
         "own.canonical" | "own.coerce" => {
-            let (value, choices, at) = if name == "own.canonical" { (1, 2, 0) } else { (0, 2, 3) };
+            let (value, choices, at) = if name == "own.canonical" {
+                (1, 2, 0)
+            } else {
+                (0, 2, 3)
+            };
             let found_spec = match spec(at) {
                 Some(Some(found)) => Some(found),
                 Some(None) => return Some(raise_class("KeyError")),

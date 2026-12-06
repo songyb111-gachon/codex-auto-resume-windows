@@ -66,7 +66,9 @@ pub(crate) fn call(name: &str, args: &[Value], _request: &Map) -> Option<Value> 
         ),
         "describe_settings" => Value::Array(control.describe_settings()),
         "home_suggestion" => of_result(control.home_suggestion(), |value| value),
-        "dismiss_home_suggestion" => of_result(control.dismiss_home_suggestion(&arg(4)), |value| value),
+        "dismiss_home_suggestion" => {
+            of_result(control.dismiss_home_suggestion(&arg(4)), |value| value)
+        }
         _ => return None,
     })
 }

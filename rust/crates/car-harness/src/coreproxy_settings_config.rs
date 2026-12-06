@@ -178,8 +178,9 @@ pub(crate) fn call(name: &str, args: &[Value]) -> Option<Value> {
         "owned_account_dirs" => with_paths(1, &|paths| strings(paths.owned_account_dirs())),
         "owned_log_files" => with_paths(1, &|paths| strings(paths.owned_log_files())),
         "is_link" => Value::Bool(car_config::paths::is_link(text(args.first()))),
-        "installed_home" => car_config::paths::installed_home(text(args.first()))
-            .map_or(Value::Null, Value::from),
+        "installed_home" => {
+            car_config::paths::installed_home(text(args.first())).map_or(Value::Null, Value::from)
+        }
         "load_settings" | "save_settings" | "update_settings" => {
             // [fields, argument, cwd]
             match paths_from(&as_map(args.first()), &cwd(2)) {
