@@ -1,0 +1,51 @@
+# The core proxy's ledger (TESTS-RUST-DESIGN 6; tests/rustdiff/coreproxy/ledger.py): a test file proved on the reference
+# lane and on the Rust lane through the core proxy, test by test. One row a file, tab-separated:
+#     file	edition	held	differ	seat	forwards
+# held: test ids passed on both lanes with the proxy reached; differ: ids passed on the reference only (ledger.py DIFFERS).
+# Rows only grow: a row leaves only with the forward that made it (tests/test_core_ledger.py checks each against the tree).
+test_control_v3.py	standard	21	0	coreproxy-store	codex_auto_resume.store.Store
+test_correlation.py	standard	25	0	coreproxy-store	codex_auto_resume.store.Store
+test_diagnostics.py	standard	9	0	coreproxy-store	codex_auto_resume.store.Store
+test_dont_postpone.py	standard	15	0	coreproxy-store	codex_auto_resume.store.Store
+test_failure_seen.py	standard	38	0	coreproxy-store	codex_auto_resume.store.Store
+test_homes.py	standard	11	0	coreproxy-store	codex_auto_resume.store.Store
+test_launch_pool.py	standard	9	0	coreproxy-store	codex_auto_resume.store.Store
+test_needs_you.py	standard	27	0	coreproxy-store	codex_auto_resume.store.Store
+test_once_words_race.py	standard	6	0	coreproxy-store	codex_auto_resume.store.Store
+test_plug_notice.py	standard	16	0	coreproxy-store	codex_auto_resume.store.Store
+test_postpone_and_tiers.py	standard	55	0	coreproxy-store	codex_auto_resume.store.Store
+test_schema_golden.py	standard	7	0	coreproxy-store	codex_auto_resume.store.Store
+test_still_usage.py	standard	4	0	coreproxy-store	codex_auto_resume.store.Store
+test_store.py	standard	77	4	coreproxy-store	codex_auto_resume.store.Store
+test_store_guards.py	standard	19	0	coreproxy-store	codex_auto_resume.store.Store
+test_downgrade.py	standard	30	2	coreproxy-store	codex_auto_resume.store.downgrade_state,codex_auto_resume.store.LegacyStore
+test_schema_v5.py	standard	13	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_single_rules.py	standard	24	2	coreproxy-store	codex_auto_resume.store.LegacyStore,codex_auto_resume.store.downgrade_state
+test_state_readable_from.py	standard	10	2	coreproxy-store	codex_auto_resume.store.Store,codex_auto_resume.store.downgrade_state
+test_app_server_unmatched_older.py	standard	4	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_control_v3.py	advanced	21	0	coreproxy-store	codex_auto_resume.store.Store
+test_correlation.py	advanced	25	0	coreproxy-store	codex_auto_resume.store.Store
+test_diagnostics.py	advanced	9	0	coreproxy-store	codex_auto_resume.store.Store
+test_dont_postpone.py	advanced	15	0	coreproxy-store	codex_auto_resume.store.Store
+test_failure_seen.py	advanced	38	0	coreproxy-store	codex_auto_resume.store.Store
+test_homes.py	advanced	11	0	coreproxy-store	codex_auto_resume.store.Store
+test_launch_pool.py	advanced	9	0	coreproxy-store	codex_auto_resume.store.Store
+test_needs_you.py	advanced	27	0	coreproxy-store	codex_auto_resume.store.Store
+test_once_words_race.py	advanced	6	0	coreproxy-store	codex_auto_resume.store.Store
+test_plug_notice.py	advanced	16	0	coreproxy-store	codex_auto_resume.store.Store
+test_postpone_and_tiers.py	advanced	55	0	coreproxy-store	codex_auto_resume.store.Store
+test_schema_golden.py	advanced	7	0	coreproxy-store	codex_auto_resume.store.Store
+test_still_usage.py	advanced	4	0	coreproxy-store	codex_auto_resume.store.Store
+test_store.py	advanced	77	4	coreproxy-store	codex_auto_resume.store.Store
+test_store_guards.py	advanced	19	0	coreproxy-store	codex_auto_resume.store.Store
+test_downgrade.py	advanced	30	2	coreproxy-store	codex_auto_resume.store.downgrade_state,codex_auto_resume.store.LegacyStore
+test_schema_v5.py	advanced	13	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_single_rules.py	advanced	24	2	coreproxy-store	codex_auto_resume.store.LegacyStore,codex_auto_resume.store.downgrade_state
+test_state_readable_from.py	advanced	10	2	coreproxy-store	codex_auto_resume.store.Store,codex_auto_resume.store.downgrade_state
+test_app_server_unmatched_older.py	advanced	4	0	coreproxy-store	codex_auto_resume.store.downgrade_state
+test_plug_points.py	standard	116	4	coreproxy-store	codex_auto_resume.store.Store
+test_plug_records.py	standard	20	0	coreproxy-store	codex_auto_resume.store.Store
+test_paused_residents.py	standard	7	0	coreproxy-store	codex_auto_resume.store.Store
+test_plug_points.py	advanced	116	4	coreproxy-store	codex_auto_resume.store.Store
+test_plug_records.py	advanced	20	0	coreproxy-store	codex_auto_resume.store.Store
+test_paused_residents.py	advanced	7	0	coreproxy-store	codex_auto_resume.store.Store
