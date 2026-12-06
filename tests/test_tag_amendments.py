@@ -51,7 +51,8 @@ RESTORED_BY_SEATS = {
 # "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust), and test.yml's lanes, which the
 # owner's T1 of 2026-12-06 (DECISIONS.md "Tests Rust-centred") turned into the Rust gate (seat gate): the later decision,
 # with its date, which its text must carry.
-AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": ("tests-rust-centred", "2026-12-06")}
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": ("tests-rust-centred", "2026-12-06"),
+                           "tests/test_build_tooling_audit.py": ("tests-rust-centred", "2026-12-06")}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
 ADVANCED_TAG_FILES = 281
 ADVANCED_COUNTED = 274
