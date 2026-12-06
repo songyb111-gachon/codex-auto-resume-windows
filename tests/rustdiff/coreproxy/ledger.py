@@ -80,6 +80,15 @@ DIFFERS: dict = {
     "test_launch_pool.PoolTests.test_one_conversation_never_has_two_in_flight": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
     "test_launch_pool.PoolTests.test_the_tick_returns_only_after_every_receipt_is_settled": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
     "test_launch_pool.PoolTests.test_two_conversations_receipts_are_waited_for_at_once": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    # seat coreproxy-platform (run 2026-12-06, standard edition, Python 3.13)
+    "test_power_action.DocumentTests.test_anything_else_is_refused": (
+        "limit", "hands read_document an arming whose `carried` is a tuple (tests/test_power_action.py:123): the "
+                 "reference refuses it (src/codex_auto_resume/poweraction.py:164, `isinstance(carried, list)`), but JSON "
+                 "has no tuple, so car-policy reads a list and accepts the document - a file the watcher reads is JSON "
+                 "and never holds a tuple"),
+    "test_tray_cards.AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast": (
+        "limit", "patches the reference's private `notify._local_time` (tests/test_tray_cards.py:100) to build its "
+                 "expected notice: the forwarded content's time is car-surface's own clock, which the patch cannot reach"),
 }
 
 
