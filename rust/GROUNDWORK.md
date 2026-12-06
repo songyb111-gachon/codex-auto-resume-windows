@@ -19236,3 +19236,99 @@ promote.py was never run. The real merge happens at the alpha from a newer Rust 
 * verify_release.sh (car-release's script) runs `build/edition_audit.py`, the Python audit, and `--smoke` runs
   `build/smoke_archive.py`, which drives the archive's own `runtime/python.exe` - car-legacy in a Rust archive. Neither
   knows a Rust archive yet: see ALPHA-RELEASE-PLAN "still open".
+
+## Integration amerge: the stranded seats into the beta.2 line (branch `car-v0627-amerge`, from the beta.2 line `50816756e`, 2026-12-05/06)
+
+Six finished seats that no release line held (fixb, fixa, auditleft, r0, r1, r2) merged with `git merge --no-ff`, in that
+order, each gated before the next (cargo fmt/clippy -D warnings/test/deny in both workspaces, and the rustdiff families of
+the files in conflict on v0.6.26 + bundled 3.14.10); then the ratchet's baseline once, devmerge's missing GROUNDWORK, the
+beta.2 changelog addition and the end checks. Nothing pushed.
+
+### The merges and their conflicts
+
+| Commit | Seat | Conflicts and how they were resolved |
+|---|---|---|
+| `c1b20728d` | fixb (`cd3e35f46`) | intended.json by id (+F11-scheme-freed, F6-advanced-reader-ended, F7-not-utf8-config, F7-not-utf8-catalog); advcodex.py keeps the line's rail |
+| `161077085` | fixa (`cbd1e86c2`) | intended.json by id (+12 entries; fixa's F14-launcher-log-words dropped: pyword-launcher-no-program holds that line and its words stay pyword's); launcher.rs and diffs_watcher_launcher.py the line's (F14 words); car-codex source.rs the line's scan choice plus F5's `unwrap_or_else(unknown_reset)`; car-config paths.rs both tests; car-harness watcher.rs and diffs_watcher_loop.py both "sweeps" and "notices" |
+| `d63aaf96a`, `7f29cb9ec` | (fixa's tests) | F6's appserver test starts through `start_listed_guarded`; fixa_checkup's `app_homes` answers `Vec<Str>` as the line's Host |
+| `3419364d1`, `86cc229e9` | (rails) | advdiff `family(name=...)`: StatementDiff names each catalog copy's case by its folder (`<catalogs>/name`), so F7-not-utf8-catalog's 238 cases no longer share one scrubbed name (was STALE); +F2-tag-word-with-no-text-turn-rows |
+| `6bd2e03f4` | auditleft (`9ce652709`) | car-words beta.rs: one header for both word kinds, TRANSLATED read before EN/OWN; car-adv compatdata.rs `table_and_lapsed_beta(.., keep_old)` under the old names; product/edges.rs keeps engine_checked and compat_data_old; arming.rs every test module; intended by id (+O4-power-action-line-words; O3-m2b-prerequisites keeps the line's 34 cases; O2-watcher-running-not-running takes auditleft's 2 cases and summary); 22 locales, equal keys both sides; GROUNDWORK adds auditleft's section only |
+| `6851269c9` | (rails) | F7 reaches the line's arming scenarios (F7-not-utf8-catalog-arming-a, -b, -real) and F4 the bridge's damaged settings (F4-settings-nested-too-deep-bridge); diffs_bridge.py judges a bridge stream through `intended.held` where an entry names it |
+| `e644daf4a`, `ed183f252` | r0 (`a778a94cb`) | GROUNDWORK both; the bench host starts through `start_listed` |
+| `090abee5b` | r1 (`0715ee534`) | none beyond GROUNDWORK; serde is a direct car-machine dependency (already locked) |
+| `3c148c7a4` | r2 (`1126054a1`) | authenticode: R2's, the signer read through `read()`; sync: both imports; kernel: the line's stand-in-process guards in front of R2's bodies, the staged package origin inside R2's one block; ipc_pipe: R2's open_pipe/overlapped_io, the line's open/open_with (proxy5d's caller check) written over open_pipe, `unsafe impl Send for Pipe` kept (win::Handle is not Send); spawn: the line's guards and start_listed, R2's wait_child, take_from_environment, blocking wait loop and tests; **R2's one-block `start_detached` is not taken** (the line's create_listed version stands); tests/waits.rs starts through start_listed and holds a `spawn::Child`; emulation_baseline.json rewritten below; GROUNDWORK both |
+| `ee3f1cb53` | ratchet | `car-harness ratchet --write-baseline --base 3c148c7a4 --status PROVISIONAL`, once, for the merged tree; car-platform unsafe 311 -> 213 (R2 alone 166: the line's listed child and guards are the difference) |
+| `ba2e4b253` | (R2's test) | handles.rs: under CAR_NO_REAL_PROCESSES the process wrappers read the stand-in list, so process_identity/process_image of this process answer as unreadable; the handle count is still checked |
+| `fe77268ad`, `244495a3f` | devmerge | cherry-picks `-x` of abd785264 and 9832dc701 (its own GROUNDWORK section, which relsmoke's section cites) |
+
+`a7017b166` adds the beta.2 changelog entry's lines for the merged seats in English and Korean (`ko_sync.py --reviewed`).
+
+devmerge's other non-equivalent commits are on the line already: 3b6e4f448 (the edition audit's (f)), 2c28d8b82 (the
+workflows name the public repo; since reworded), 6148682e1 (relsmoke's section and its `cores` test change).
+
+### New intended entries (22, every one citing AUDIT-v0628.md)
+
+F1-ensure-junction-at-config, F1-store-junction-state-folder, F2-tag-word-with-no-text, F2-tag-word-with-no-text-turn-rows,
+F3-postpone-huge-time, F4-settings-nested-too-deep, F4-settings-nested-too-deep-bridge, F5-damaged-originator-skipped,
+F5-reset-hint-huge-number, F6-protocol-reader-ended, F6-advanced-reader-ended, F7-not-utf8-catalog,
+F7-not-utf8-catalog-arming-a, F7-not-utf8-catalog-arming-b, F7-not-utf8-catalog-arming-real, F7-not-utf8-config,
+F9-installer-script-no-bel, F10-cancel-record-gone, F11-scheme-freed, F13-config-is-a-file-error-line,
+F15-memory-warning-said-again, O4-power-action-line-words.
+
+### After the merges: the reds fixed (the line's own and the merges')
+
+| Commit | What |
+|---|---|
+| `d8d74493a` | F2-tag-word-with-no-text-turn-rows holds all 36 collected cases (it held the first); diffs_covcases_engine DECIDED names the 22 `src/codex_auto_resume/locales/<lang>.json` (O4, owner 2026-11-28: the power card's no_power_action line) |
+| `d0500fd24` | test_advanced_registry's shipped-catalog test knows O1's `warning.measurement_failed.expired` (BETA_WARNING_KEYS) |
+| `773a10f6b` | tag_amendments: the registry entry's commit and digest; decision `audit-O` (owner 2026-11-28, O1-O5 as recommended) and `tests/golden/bridge/strings.json` (W-i, 33434e951), which auditleft's O4 regenerated |
+| `9a63fdcbc` | test_listing_scan (red since 418b1b710): localproof's round-trip test names its sample conversation `said`, not `token` |
+| `42c3c27b0` | test_dated_fixtures (red since 4a1d306a3): test_rust_compat_refresh's document expires in 2099; test_neutral_plug (red since f95e2216a, #73): test_chain_usage_progress takes USAGE_ERROR through test_outcomes, so it names no codexsim and stays off the frozen list; test_python315_encoding: five text calls name their encoding (covmeasure, diffs_covadv, diffs_covcases_engine, test_rust_baseline_tools) |
+| `8f310257a` | test_gui_power_turned_off (merges): its beta.rs pattern reads the pairs rustfmt breaks over three lines, so it finds all 22 languages of auditleft's O4 words |
+| `dba04b875` | test_pyword_scan (merges): the car-words-are-the-Python's-copies test leaves out beta.rs's TRANSLATED keys (auditleft), which the Python catalogs carry and car-words' copies of the v0.6.26 tag do not; every other key is still compared exactly |
+| `f83de8fea` | test_window_core (merges): the untouched-wire test compares tests/test_consumer_fields.py with NU5's `5b583edb0` and tests/golden/bridge with O4's `33434e951`, both on the line, instead of the tag |
+
+### End checks (HEAD before this section: `f83de8fea`)
+
+- **Full diff tally** (`run.py --build --reference v0.6.26 --reference-python bundled`, all guards set): tests 572 EQUAL, 64
+  INTENDED, 14 DIFFER; cases 1202073 EQUAL, 1335 INTENDED, 1 DIFFER, 0 STALE. Eight DIFFER were the merges' own (F2's
+  turn rows, covcases_engine x7) and are fixed by `d8d74493a` (their rerun: 32 OK, 0 DIFFER, 0 STALE). The six left are
+  the guard environment's, red the same way on every seat that runs with all nine CAR_NO_REAL_* set and green as CI runs
+  them (ENGINE/POWER only): SpawnDiff (no standard handle), OpenerDiff x2, ToastDiff, PortFixAGhDiff, LiveQuestions.
+  intended.json: 96 entries, every one citing its decision.
+- **ledger --run**: 217 of 218 GREEN; test_advanced_registry red on O1's key, fixed in `d0500fd24` (green alone).
+- **check_groundwork** rc 0; **check_rebuild** rc 0 (every program the same bytes twice, no profile path in any).
+- **ratchet**: rc 0 against the baseline written at `3c148c7a4`.
+- **Suites** (scripts/test_parts.py's worker with each lane's environment, plain files 40 at a time behind wait_quiet,
+  window files in batches behind gui_lock, test_gui_v066_dialog never): standard 657 files, 9676 tests, 58 failures
+  and 7 errors; advanced 674 files, 9202 tests, 43 failures - every one in the table below. Not run here: the advanced
+  lane's 262 window files under tests/ (the standard lane ran the same files): their first batch of 106 ran three hours
+  and was stopped by gui_lock's 10800 s limit before it reported (two failures printed, not named), so the rest were
+  left to CI's advanced lane.
+- **doc_checks** (base `50816756e`): rc 1, every red already named: its test gate (1129 tests) failed 13 and errored 1 - the stale pictures
+  (test_screenshots x5, test_install_motion x2), the line's appmodel import and the size budget (test_rust_release x5),
+  the soak guard red, and one soak stand-in copy refused by a file another process held (green in the suite run); no
+  stale translation, no English document without its twin; gate 5 (edition_audit (c)) clean.
+
+| Red | Lanes | Class |
+|---|---|---|
+| test_codex_layouts.test_every_layout x12, test_cli DiscoveryTests x1 | both | guard: CODEX_AUTO_RESUME_CODEX_EXE names a missing file |
+| test_rustdiff_soak five-minute self-check (records waiting_for_app) | both | guard: under CAR_NO_REAL_PROCESSES the watcher reads the stand-in list, so the scratch app is never seen |
+| test_motion_fidelity x6 (readme, card, popup; en/ko) | both | stale pictures (expected; not regenerated) |
+| test_rust_ci_deal every-file figure (8 lacking, 5 allowed) | both | line + merges: 5 files lack a Rust figure on the base, the merges add test_gui_power_turned_off, test_rust_baseline_tools, test_rust_install_bytes; the table is refreshed only from a rust.yml run's seconds |
+| test_rust_release ImportTests x4 (codex-auto-resume.exe, car_core.dll; both editions) and test_rust_compat_refresh x6 (stage refused) | both | line: car-platform's GetStagedPackageOrigin (0380e7485, #58's package trust) imports api-ms-win-appmodel-runtime-l1-1-1.dll, which refuse_foreign_imports (138e3ef00, crtfix) does not count as Windows' own; red on the base, seen once release builds exist |
+| test_rust_release BudgetTests: advanced binaries 6728192 bytes over standard, budget 6.4 MiB | both | merges: 17 KiB over; the merged seats' advanced code (F6/F7/F11, O1) |
+| test_screenshots x5, test_install_motion x3 | standard | stale pictures (expected; not regenerated) |
+| test_advanced_shots MadeTests x16 (and the test itself) | advanced | stale pictures: the Advanced-page stills' inputs moved with the merged seats' catalog words; build/advanced_shots.py remakes them |
+| test_gui_power_turned_off x1, test_pyword_scan x23, test_window_core x1 | standard | merges: fixed by `8f310257a`, `dba04b875`, `f83de8fea`; rerun with the five plain fixes (test_dated_fixtures, test_listing_scan, test_neutral_plug, test_python315_encoding, test_tag_amendments): 74 tests, OK |
+
+### Left for later seats
+
+- The appmodel import: either SYSTEM_API_SETS takes `api-ms-win-appmodel-runtime-` (an API set every Windows 10 has) or
+  kernel.rs resolves GetStagedPackageOrigin at run time; the release run refuses the archive until one is chosen.
+- The advanced size budget (6.4 MiB extra): raise it with a reason, or find the 17 KiB.
+- rust_durations.json: refresh from the first rust.yml run of the merged line (`--refresh-seconds`).
+- R2's one-block `start_detached` was not taken (the line's create_listed version stands); car-platform's unsafe count is
+  213 against R2's goal of 80 (R2 alone had 166): the line's listed child and its guards are the difference.
+- One advanced unit test was flaky once in the gates (ntc_tests `the_check_changes_nothing_the_reader_keeps`, red in g2,
+  green in g3 and after).
