@@ -223,19 +223,25 @@ pub fn execute(connection: &Connection, sql: &str, parameters: &[Value]) -> rusq
 }
 
 /// Every row of a query, each as a `dict` (`sqlite3.Row` read with `dict(row)`).
+///
+/// The names are read from the statement AFTER a row is stepped to, never before: SQLite re-prepares a statement
+/// on its first step when another connection has changed the schema since this connection last read it, so a
+/// `SELECT *` prepared on the stale schema is stepped on the new one and the row carries every column the
+/// database has now (what Python's `cursor.description` reads), not the names of the schema it was prepared on.
 pub fn rows(
     connection: &Connection,
     sql: &str,
     parameters: &[Value],
 ) -> rusqlite::Result<Vec<Row>> {
     let mut statement = connection.prepare(sql)?;
-    let names: Vec<String> = statement.column_names().map(str::to_string).collect();
     let bound: Vec<Sql<'_>> = parameters.iter().map(Sql).collect();
     let mut rows = statement.query(rusqlite::params_from_iter(bound.iter()))?;
     let mut found = Vec::new();
     while let Some(row) = rows.next()? {
-        let mut map = Row::with_capacity(names.len());
-        for (index, name) in names.iter().enumerate() {
+        let statement = row.as_ref();
+        let mut map = Row::with_capacity(statement.column_count());
+        for index in 0..statement.column_count() {
+            let name = statement.column_name(index)?;
             map.insert(key(name), from_sql(row.get_ref(index)?)?);
         }
         found.push(map);
@@ -243,18 +249,19 @@ pub fn rows(
     Ok(found)
 }
 
-/// Every row of a query as its values in column order (a plain tuple row).
+/// Every row of a query as its values in column order (a plain tuple row). The count is read after a row is
+/// stepped to, as [`rows`] reads the names: a stale prepared count would drop a column a schema change added.
 pub fn tuples(
     connection: &Connection,
     sql: &str,
     parameters: &[Value],
 ) -> rusqlite::Result<Vec<Vec<Value>>> {
     let mut statement = connection.prepare(sql)?;
-    let count = statement.column_count();
     let bound: Vec<Sql<'_>> = parameters.iter().map(Sql).collect();
     let mut rows = statement.query(rusqlite::params_from_iter(bound.iter()))?;
     let mut found = Vec::new();
     while let Some(row) = rows.next()? {
+        let count = row.as_ref().column_count();
         let mut values = Vec::with_capacity(count);
         for index in 0..count {
             values.push(from_sql(row.get_ref(index)?)?);

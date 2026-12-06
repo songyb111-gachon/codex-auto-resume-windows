@@ -187,7 +187,10 @@ fn a_column_added_after_the_store_opened_is_a_record_schema_error() {
         .execute_batch("ALTER TABLE interruptions ADD COLUMN from_a_newer_version TEXT")
         .unwrap();
     let reads: [(&str, Result<usize, car_store::Error>); 4] = [
-        ("get", store.get(&key(0)).map(|row| usize::from(row.is_some()))),
+        (
+            "get",
+            store.get(&key(0)).map(|row| usize::from(row.is_some())),
+        ),
         ("all_records", store.all_records().map(|rows| rows.len())),
         ("pending", store.pending().map(|rows| rows.len())),
         ("history", store.history(true, 100).map(|rows| rows.len())),
