@@ -70,7 +70,9 @@ class LedgerRowTests(unittest.TestCase):
         seats = {each.seat for each in self.table.MODULES.values()}
         forwarded = {"%s.%s" % (module, name) for module, each in self.table.MODULES.items() for name in each.forwards}
         for row in self.rows:
-            self.assertIn(row["seat"], seats, row)
+            # a file two seats' forwards reach is one row naming both (comma-separated, the first prover first)
+            for seat in row["seat"].split(","):
+                self.assertIn(seat, seats, row)
             for name in row["forwards"].split(","):
                 self.assertIn(name.strip(), forwarded, row)
 

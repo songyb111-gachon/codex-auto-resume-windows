@@ -210,6 +210,12 @@ KILLS = {
     'codex.open': ['test_failures.IdentitySourceTests.test_a_multiline_name_is_dropped_rather_than_shown', 'test_failures.IdentitySourceTests.test_an_unknown_thread_yields_no_labels'],
 }
 
+# Seat coreproxy-settings: its own DIFFERS and kills, in the file beside this one (merged here, so `--run` explains them).
+_settings_ledger = _load("rustdiff_coreproxy_settings_ledger", HERE / "settings_ledger.py")
+DIFFERS.update(_settings_ledger.DIFFERS)
+SETTINGS_KILLS = _settings_ledger.KILLS
+
+
 def read_ledger(path: Path = LEDGER) -> list:
     """CORE-LEDGER's rows as dicts (COLUMNS), comments and blank lines left out."""
     rows = []
@@ -306,12 +312,16 @@ def run(files, edition: str, python: str | None, out: dict) -> int:
 # is its `open`; what only makes or lets go of a handle has no fault.
 FAULT_ALIASES = {"codex.elsewhere": "codex.open"}
 NO_FAULT = {"codex.chains_open", "codex.drop"}
+# The areas whose one op `call` carries the forwarded function's own name (`config.paths`, `poweraction.decide`): the switch
+# is that name alone (coreproxy_settings.rs and coreproxy_platform.rs `faulted`).
+NAMED_CALLS = {"coreproxy.settings.call"}
 
 
 def fault_name(call: str) -> str | None:
     """The name CAR_COREPROXY_FAULT takes for a counted call (`Pipe.request`'s count key), or None for what has no fault.
     The store's (coreproxy_store.rs `faulted`): a method, a guard (`submission_guard`, ...), `LegacyStore.<method>`,
-    `downgrade_state` or `open`; another area's (coreproxy_<area>.rs): `<area>.<op>.<method>`, or `<area>.<op>`."""
+    `downgrade_state` or `open`; another area's (coreproxy_<area>.rs): the function's own name where the area's `call`
+    names it (NAMED_CALLS), else `<area>.<op>.<method>`, or `<area>.<op>`."""
     head, _, method = call.partition(" ")
     if head in ("coreproxy.store.call", "coreproxy.store.guard_enter") and method:
         return method
@@ -319,6 +329,8 @@ def fault_name(call: str) -> str | None:
         return "LegacyStore." + method
     if head.startswith("coreproxy.store."):
         return {"coreproxy.store.open": "open", "coreproxy.store.downgrade": "downgrade_state"}.get(head)
+    if head in NAMED_CALLS:
+        return method or None
     if not head.startswith("coreproxy."):
         return None
     head = head[len("coreproxy."):]
