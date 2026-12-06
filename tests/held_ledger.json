@@ -2,11 +2,13 @@
  "about": "test ids of the Python-core lanes test.yml dropped at beta.3 that no kept job runs to a pass, each with what holds it (TESTS-RUST-DESIGN.md section 6): HELD-ELSEWHERE names its cargo test or diff case and counts once 'reviewed' says who reproduced it; RETIRED carries the owner's dated word. scripts/test_parts.py --held --held-ledger reads it; tests/test_split_runs.py holds it to the tree.",
  "test_add_remove.WiringTests.test_asked_to_keep_the_entry_the_engines_uninstall_leaves_it_for_the_installer": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_add_remove.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs)"
+  "by": "rust/crates/car-bin/tests/twin_add_remove.rs the_engines_uninstall_removes_the_entry_unless_asked_to_keep_it (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_add_remove` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, the_engines_uninstall_removes_the_entry_unless_asked_to_keep_it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_add_remove.WiringTests.test_the_engines_uninstall_removes_the_entry_and_says_so": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_add_remove.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs)"
+  "by": "rust/crates/car-bin/tests/twin_add_remove.rs the_engines_uninstall_removes_the_entry_unless_asked_to_keep_it (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_add_remove.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_add_remove` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, the_engines_uninstall_removes_the_entry_unless_asked_to_keep_it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_advanced_measure.WmiEscapeTests.test_live_the_wmi_started_heartbeat_leaves_the_job_and_survives": {
   "kind": "HELD-ELSEWHERE",
@@ -14,35 +16,43 @@
  },
  "test_app_server_surfaces.CommandLineTests.test_an_open_app_with_no_server_matched_is_said_as_that": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_app_server_lines.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_app_server_lines.rs)"
+  "by": "rust/crates/car-bin/tests/twin_app_server_lines.rs the_app_line_says_the_look_the_engine_took (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_app_server_lines.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_app_server_lines` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, the_app_line_says_the_look_the_engine_took ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_app_server_surfaces.CommandLineTests.test_any_other_look_says_what_it_always_said": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_app_server_lines.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_app_server_lines.rs)"
+  "by": "rust/crates/car-bin/tests/twin_app_server_lines.rs the_app_line_says_the_look_the_engine_took (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_app_server_lines.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_app_server_lines` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, the_app_line_says_the_look_the_engine_took ok; every assertion of the Python test matched on the same or an equivalent input; the look None is the twin's empty look"
  },
  "test_bridge_encoding.WireEncodingTests.test_the_window_and_the_panel_agree_on_the_encoding": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-control/tests/twin_utf8_streams.rs (the Rust core's skip names it: the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs)"
+  "by": "rust/crates/car-control/tests/twin_utf8_streams.rs the_mcp_server_writes_utf8_lines_and_reads_a_crlf_line_as_its_line, the_bridge_reads_and_writes_utf8_lines (the Rust core's skip names it: the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-control --test twin_utf8_streams` (in rust/, every CAR_NO_REAL_* guard set): ran 2, rc 0, both ok; every assertion of the Python test matched on the same or an equivalent input; UTF-8 stated on output and input is held as what each server writes and reads, bytes with no code page"
  },
  "test_bridge_set_aside_sweep.ServeTests.test_the_long_lived_bridge_starts_it_and_the_one_shot_form_does_not": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/bridge_set_aside.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/bridge_set_aside.rs)"
+  "by": "rust/crates/car-bin/tests/bridge_set_aside.rs the_long_lived_bridge_sweeps_what_an_update_set_aside_and_the_one_shot_form_does_not (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/bridge_set_aside.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test bridge_set_aside` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input; the sweep started (once, on serve's home) is held by its effect: the set-aside copy goes on serve and stays on status"
  },
  "test_cli.CliTests.test_a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, a_power_stop_from_a_toast_writes_the_stop_and_raises_the_stopped_toast ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_cli.CliTests.test_logs_command_and_rotation_setup": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs the_command_lines_log_is_the_rotating_one (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, the_command_lines_log_is_the_rotating_one ok; every assertion of the Python test matched on the same or an equivalent input; RotatingFileHandler is held as the rotation it makes (1,000,000 bytes, 5 backups)"
  },
  "test_cli.CliTests.test_switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cancel_told_off.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cancel_told_off.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cancel_told_off.rs switching_a_conversation_off_tells_the_editions_plug_and_switching_it_on_does_not (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cancel_told_off.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cancel_told_off` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_cli.CliTests.test_the_watcher_loop_reads_only_this_tests_codex_home": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs the_watcher_loop_reads_the_codex_home_it_is_given (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, the_watcher_loop_reads_the_codex_home_it_is_given ok; every assertion of the Python test matched on the same or an equivalent input; every home the evaluator could read is the scratch one (CODEX_HOME and USERPROFILE), and sessions_directory PASS shows the planted one was read"
  },
  "test_cli.StartupTests.test_cli_install_startup_registers_once": {
   "kind": "HELD-ELSEWHERE",
@@ -50,27 +60,33 @@
  },
  "test_cli.StartupTests.test_registered_command_always_pins_the_effective_home": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs install_startup_registers_once_and_always_pins_the_effective_home (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, install_startup_registers_once_and_always_pins_the_effective_home ok; every assertion of the Python test matched on the same or an equivalent input; the resolved home is compared without case, as Windows names it"
  },
  "test_cli.UninstallSafetyTests.test_an_aborted_uninstall_removes_no_registration_either": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_cli.UninstallSafetyTests.test_an_uninstall_that_keeps_the_state_says_which_edition_it_took_away": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/src/cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/src/cli.rs)"
+  "by": "rust/crates/car-bin/src/cli.rs edition_note_tests::the_note_is_the_running_editions_word_and_the_windows_line_ending, edition_note_tests::the_edition_running_is_the_advanced_packages_presence_beside_src (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/src/cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --lib edition_note_tests` (in rust/, every CAR_NO_REAL_* guard set): ran 5, rc 0, both ok; every assertion of the Python test matched on the same or an equivalent input; only the other edition's subtest skips on Rust; cmd_uninstall notes edition_running(machine) (cli.rs:1972), the running edition's subtest runs there"
  },
  "test_cli.UninstallSafetyTests.test_uninstall_aborts_when_watcher_state_is_unknown": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, an_uninstall_aborts_on_an_unknown_or_running_watcher_and_removes_no_registration ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_cli.UninstallSafetyTests.test_uninstall_keeps_a_notification_identity_that_is_not_ours": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs the_notification_identity_and_start_menu_entry_go_only_when_they_are_ours (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, the_notification_identity_and_start_menu_entry_go_only_when_they_are_ours ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_cli.UninstallSafetyTests.test_uninstall_removes_a_notification_identity_that_is_ours": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs the_notification_identity_and_start_menu_entry_go_only_when_they_are_ours (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_cli` (in rust/, every CAR_NO_REAL_* guard set): ran 6, rc 0, the_notification_identity_and_start_menu_entry_go_only_when_they_are_ours ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_continuation.WatcherSendsTheConfiguredMessageTests.test_a_failure_building_the_text_falls_back_and_is_logged": {
   "kind": "HELD-ELSEWHERE",
@@ -86,11 +102,13 @@
  },
  "test_control.StartWatcherTests.test_the_bridge_exposes_it": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-control/tests/rust_watcher.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-control/tests/rust_watcher.rs)"
+  "by": "rust/crates/car-control/tests/rust_watcher.rs start_watcher_starts_the_host_of_a_rust_installation; the bridge's own command: rust/crates/car-control/tests/twin_bridge_start_watcher.rs the_bridge_exposes_start_watcher (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-control/tests/rust_watcher.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-control --test twin_bridge_start_watcher` (ran 1, rc 0, the_bridge_exposes_start_watcher ok: the bridge's start-watcher answers ok with result.started true) and `cargo test --locked -p car-control --test rust_watcher` (ran 4, rc 0), every CAR_NO_REAL_* guard set; every assertion matched, on a Rust installation's host where the tag's had a Python launcher"
  },
  "test_desktop_shortcut.EngineTests.test_uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_desktop_uninstall.rs)"
+  "by": "rust/crates/car-bin/tests/twin_desktop_uninstall.rs uninstall_leaves_anothers_and_goes_on_past_one_it_cannot_read (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_desktop_uninstall.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_desktop_uninstall` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_doctor_engine_elsewhere.AnotherOfficialEngineTests.test_an_app_serving_from_the_engine_found_says_what_it_always_said": {
   "kind": "HELD-ELSEWHERE",
@@ -130,15 +148,18 @@
  },
  "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_downgrade.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs)"
+  "by": "rust/crates/car-bin/tests/twin_downgrade.rs the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_downgrade` (in rust/, every CAR_NO_REAL_* guard set): ran 2, rc 0, the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades ok; every assertion of the Python test matched on the same or an equivalent input; the install lock held is the host's install_in_progress answered held"
  },
  "test_edition.EditionFromTests.test_a_package_that_cannot_be_loaded_refuses_the_change": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_edition_from.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)"
+  "by": "rust/crates/car-bin/tests/twin_edition_from.rs install_edition_from_tells_the_new_editions_plug_and_refuses_what_it_cannot_set_up (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_edition_from` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_edition.EditionFromTests.test_a_plug_that_fails_to_set_itself_up_fails_the_install": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_edition_from.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)"
+  "by": "rust/crates/car-bin/tests/twin_edition_from.rs install_edition_from_tells_the_new_editions_plug_and_refuses_what_it_cannot_set_up (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_edition_from` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input; no reason can reach the words: car-policy's HookFailed carries none"
  },
  "test_edition.EditionFromTests.test_in_the_standard_edition_the_change_is_noted_and_nothing_is_done": {
   "kind": "HELD-ELSEWHERE",
@@ -146,11 +167,13 @@
  },
  "test_edition.EditionFromTests.test_the_new_editions_plug_is_told_which_edition_it_replaced": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_edition_from.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)"
+  "by": "rust/crates/car-bin/tests/twin_edition_from.rs install_edition_from_tells_the_new_editions_plug_and_refuses_what_it_cannot_set_up (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_edition_from` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input"
  },
  "test_json_writers.BridgeTests.test_the_one_shot_form_refuses_what_it_cannot_write": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-control/tests/twin_json_writers.rs (the Rust core's skip names it: the reply is a Python object; the Rust twin is car-control tests/twin_json_writers.rs)"
+  "by": "rust/crates/car-control/tests/twin_json_writers.rs the_one_shot_form_refuses_what_it_cannot_write (the Rust core's skip names it: the reply is a Python object; the Rust twin is car-control tests/twin_json_writers.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-control --test twin_json_writers` (in rust/, every CAR_NO_REAL_* guard set): ran 2, rc 0, the_one_shot_form_refuses_what_it_cannot_write ok; every assertion of the Python test matched on the same or an equivalent input; what JSON has no word for is a non-finite number on Rust; the one-shot form's emit, exit 1 and the exact refusal"
  },
  "test_plug_points.MovedTests.test_null_is_never_told": {
   "kind": "HELD-ELSEWHERE",
@@ -174,7 +197,8 @@
  },
  "test_start_with_codex.PlugReasonTests.test_the_mcp_server_asks_for_the_look": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs (the Rust core's skip names it: threading.Thread's kwargs are a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)"
+  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs the_mcp_role_asks_for_the_look_on_its_own_thread_and_waits_the_grace_at_most (the Rust core's skip names it: threading.Thread's kwargs are a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)",
+  "reviewed": "2026-12-07 heldrev: reproduced `cargo test --locked -p car-bin --test twin_start_with_codex` (in rust/, every CAR_NO_REAL_* guard set): ran 1, rc 0, it ok; every assertion of the Python test matched on the same or an equivalent input; the thread's argument confirm_seconds=CONFIRM_SECONDS is held in the MCP role's source and the constant (8 s)"
  },
  "test_start_with_codex.StarterThreadTests.test_the_start_for_codex_thread_is_a_daemon": {
   "kind": "HELD-ELSEWHERE",
