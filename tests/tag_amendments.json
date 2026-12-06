@@ -599,7 +599,8 @@
         "86f21535f",
         "2cf52fda9",
         "68f499ad4",
-        "3deb42a69"
+        "3deb42a69",
+        "e37289382"
       ],
       "sha256": "d7a07ea338562d8bc0e0abfc81b93a079d05f48e7d37f03b6e9de528b9d93090",
       "keeps": "the tag's privilege rules over every workflow; KNOWN gains rust.yml (D16) and rust-durations.yml (86f21535f, the Rust durations table's own refresh workflow, held by every privilege rule like durations.yml); and the release's rust job read-only with no secret (rust.yml's own permissions contents: read, nothing written), rust_lanes.py runs counted as the suite so rust.yml's suite jobs must fetch the tags too (first-beta-release) (the commits before 68f499ad4 under first-beta-release); from the switch (B) sync-ko's fetch job reads only runs, runs nothing of the tree and is guarded as its test job, which holds no token; test.yml on a fork's pull request has a read-only token, no secret, and no cache is saved from a pull request; and (commit C, 2026-12-07) python-lanes.yml is known, runs the suite with the tags, and PythonLanesTests hold its triggers, grants, guards and concurrency; --python-share is no suite run; and (seat diffci, 2026-12-07) rustdiff.yml is known, read-only with no secret, and its tests/rustdiff/run.py runs count as the suite so its jobs fetch the tags (--refresh-seconds and --list-parts are no suite run)"
@@ -650,7 +651,8 @@
       "decision": "tests-rust-centred",
       "commits": [
         "2cf52fda9",
-        "68f499ad4"
+        "68f499ad4",
+        "e37289382"
       ],
       "sha256": "aa040d84f889b5f4a3c7da0c66c55061d99ac825181cc99dd13b85da3f035552",
       "keeps": "every tag check of the release workflow; the tests before publishing are the call of rust.yml and the rest (--release-rest), the build needs [rust, test], the publish job still needs the build (the commits before 68f499ad4 under first-beta-release); from the switch (B) MIN_PYTHON is the policy's minimum and no tested line is below it; and (seat diffci, 2026-12-07) the release also calls rustdiff.yml and the publish job needs [build, rustdiff]"
