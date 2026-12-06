@@ -417,6 +417,36 @@ pub fn queue_add_verdict(document: &Value) -> &'static str {
     judged.unwrap_or(UNAVAILABLE)
 }
 
+/// What the environment says, by name (a seam: tests hand a table, the product hands `std::env::var_os`).
+pub type Vars<'a> = &'a dyn Fn(&str) -> Option<std::ffi::OsString>;
+
+/// The candidates `tempfile.gettempdir()` tries, in its order.
+pub fn tempdir_candidates(var: Vars<'_>, cwd: Option<PathBuf>) -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = ["TMPDIR", "TEMP", "TMP"]
+        .iter()
+        .filter_map(|name| var(name))
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .collect();
+    found.extend(cwd);
+    found
+}
+
+/// `tempfile.gettempdir()` over `var` and `cwd`, not remembered.
+pub fn gettempdir_in(var: Vars<'_>, cwd: Option<PathBuf>) -> std::io::Result<PathBuf> {
+    let _ = cwd;
+    Ok(["TMPDIR", "TEMP", "TMP"]
+        .iter()
+        .filter_map(|name| var(name))
+        .find(|found| !found.is_empty())
+        .map_or_else(std::env::temp_dir, PathBuf::from))
+}
+
+/// `tempfile.gettempdir()`.
+pub fn gettempdir() -> std::io::Result<PathBuf> {
+    gettempdir_in(&|name| std::env::var_os(name), std::env::current_dir().ok())
+}
+
 /// `tempfile.mkdtemp(prefix=prefix)`: a new folder in the temporary folder Python's `gettempdir` names (TMPDIR, TEMP,
 /// TMP, in that order).
 pub fn mkdtemp(prefix: &str) -> std::io::Result<PathBuf> {
@@ -642,5 +672,118 @@ mod tests {
             UNAVAILABLE
         );
         assert_eq!(queue_add_verdict(&Value::Null), UNAVAILABLE);
+    }
+
+    /// A scratch folder under the temporary folder, empty, named for this run and test.
+    fn scratch(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("car-advtemp-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    /// The environment as a table: a name it does not list is unset.
+    fn table(rows: &[(&str, &Path)]) -> impl Fn(&str) -> Option<std::ffi::OsString> + use<> {
+        let rows: Vec<(String, std::ffi::OsString)> = rows
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.as_os_str().to_owned()))
+            .collect();
+        move |name| {
+            rows.iter()
+                .find(|(each, _)| each.eq_ignore_ascii_case(name))
+                .map(|(_, value)| value.clone())
+        }
+    }
+
+    /// W1 (AUDIT-LEFT row 364): TEMP names a folder that is not there and TMP one that is: Python's `gettempdir` skips
+    /// the first (its probe cannot write there) and answers TMP's; the folder is left as it was.
+    #[test]
+    fn a_missing_temp_gives_way_to_a_writable_tmp() {
+        let root = scratch("missing-temp");
+        let tmp = root.join("tmp");
+        std::fs::create_dir(&tmp).unwrap();
+        let missing = root.join("missing");
+        let var = table(&[("TEMP", &missing), ("TMP", &tmp)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), tmp);
+        assert_eq!(std::fs::read_dir(&tmp).unwrap().count(), 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// TMPDIR, TEMP, TMP in that order, an empty one skipped, a file where a folder should be skipped.
+    #[test]
+    fn the_variables_are_tried_in_pythons_order() {
+        let root = scratch("order");
+        let (first, second) = (root.join("first"), root.join("second"));
+        std::fs::create_dir(&first).unwrap();
+        std::fs::create_dir(&second).unwrap();
+        let file = root.join("file");
+        std::fs::write(&file, b"x").unwrap();
+        let empty = Path::new("");
+        let var = table(&[("TMPDIR", empty), ("TEMP", &first), ("TMP", &second)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), first);
+        let var = table(&[("TMPDIR", &file), ("TEMP", &second), ("TMP", &first)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), second);
+        let var = table(&[("TMPDIR", &first), ("TEMP", &second)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), first);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// With TMPDIR, TEMP and TMP all unset the answer is `~\AppData\Local\Temp` of the profile (USERPROFILE; else
+    /// HOMEDRIVE + HOMEPATH) when that is writable, then `%SYSTEMROOT%\Temp`.
+    #[test]
+    fn with_no_variables_the_profiles_local_temp_is_next() {
+        let root = scratch("profile");
+        let profile = root.join("profile");
+        let local = profile.join("AppData").join("Local").join("Temp");
+        std::fs::create_dir_all(&local).unwrap();
+        let var = table(&[("USERPROFILE", &profile)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), local);
+        let var = table(&[("HOMEPATH", &profile)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), local);
+        let system = root.join("system");
+        std::fs::create_dir_all(system.join("Temp")).unwrap();
+        let missing = root.join("nobody");
+        let var = table(&[("USERPROFILE", &missing), ("SYSTEMROOT", &system)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), system.join("Temp"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The candidates, in Python 3.14's order: the variables, the profile's, the system's, the four fixed folders, then
+    /// the working folder (`.` where there is none).
+    #[test]
+    fn the_candidates_follow_pythons_list() {
+        let temp = Path::new("T");
+        let profile = Path::new("C:\\Users\\Example");
+        let system = Path::new("C:\\Windows");
+        let var = table(&[("TEMP", temp), ("USERPROFILE", profile), ("SYSTEMROOT", system)]);
+        let listed = tempdir_candidates(&var, Some(PathBuf::from("W")));
+        let want: Vec<PathBuf> = [
+            "T",
+            "C:\\Users\\Example\\AppData\\Local\\Temp",
+            "C:\\Windows\\Temp",
+            "c:\\temp",
+            "c:\\tmp",
+            "\\temp",
+            "\\tmp",
+            "W",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+        assert_eq!(listed, want);
+        let none = table(&[]);
+        let listed = tempdir_candidates(&none, None);
+        assert_eq!(listed.first().unwrap(), Path::new("~\\AppData\\Local\\Temp"));
+        assert_eq!(listed.get(1).unwrap(), Path::new("%SYSTEMROOT%\\Temp"));
+        assert_eq!(listed.last().unwrap(), Path::new("."));
+    }
+
+    /// The remembered answer is one folder that exists and takes a file.
+    #[test]
+    fn the_remembered_answer_is_a_folder_that_takes_a_file() {
+        let found = gettempdir().unwrap();
+        assert!(found.is_absolute() && found.is_dir());
+        assert_eq!(gettempdir().unwrap(), found);
     }
 }
