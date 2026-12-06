@@ -32,6 +32,7 @@ import importlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -93,6 +94,8 @@ class Pipe:
         self.asks = {}
         self.free = threading.Condition(self.lock)
         self.holder, self.held = None, 0
+        # the CAR_NO_REAL_REGISTRY folder of each harness this process started: removed with it (`end`, at exit)
+        self.registries = []
 
     def hold(self) -> None:
         """A store guard entered on this thread (under `lock`)."""
@@ -108,8 +111,10 @@ class Pipe:
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
+            self._remove_registries()             # an earlier harness of this process ended: its folder goes with it
             environment = dict(os.environ, **GUARDS)
-            environment["CAR_NO_REAL_REGISTRY"] = tempfile.mkdtemp(prefix="car-coreproxy-registry-")
+            self.registries.append(tempfile.mkdtemp(prefix="car-coreproxy-registry-"))
+            environment["CAR_NO_REAL_REGISTRY"] = self.registries[-1]
             self.process = _lane_popen()([str(harness()), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, cwd=str(ROOT),
                                          env=environment)
@@ -160,6 +165,25 @@ class Pipe:
         except Exception as exc:              # the question's own raise, handed over by its class
             return {"raise": type(exc).__name__}
 
+    def _remove_registries(self) -> None:
+        while self.registries:
+            shutil.rmtree(self.registries.pop(), ignore_errors=True)
+
+    def end(self) -> None:
+        """At this process's exit: the harness it started is let go (its stdin closed: `serve` ends at end of input;
+        killed only where it has not ended in 10 s - this process's own child), then its registry folder removed, so a
+        proxied test process leaves no car-coreproxy-registry-* in TEMP."""
+        process = self.process
+        if process is not None:
+            try:
+                if process.poll() is None:
+                    process.stdin.close()
+                    process.wait(timeout=10)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                process.kill()
+                process.wait()
+        self._remove_registries()
+
     def write_counts(self) -> None:
         named = os.environ.get(COUNT)
         if named and self.counts:
@@ -169,6 +193,7 @@ class Pipe:
 
 PIPE = Pipe()
 atexit.register(PIPE.write_counts)
+atexit.register(PIPE.end)
 
 
 def modules() -> tuple:

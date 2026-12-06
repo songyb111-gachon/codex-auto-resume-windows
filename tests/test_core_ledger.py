@@ -5,9 +5,9 @@ tests/rustdiff/coreproxy/CORE-LEDGER says, per test file, how many of its test i
 Rust lane through the core proxy (ledger.py --run). Rows only grow: FLOOR_ROWS and FLOOR_HELD are raised with each row
 and never lowered, as tests/test_surface_ledger.py holds its ceiling. A row leaves only with the forward that made it.
 
-Reads files and imports the reference's store module. GuardPipeTests alone starts a program: a bare `car-harness serve`
-where one is built (every CAR_NO_REAL_* guard set, its homes in a temporary folder), to hold the guard and the asked-back
-ledger (seat 3a2) to their protocol; skipped where none is built.
+Reads files and imports the reference's store module. GuardPipeTests and RegistryFolderTests alone start a program: a
+bare `car-harness serve` where one is built (every CAR_NO_REAL_* guard set, its homes in a temporary folder), to hold the
+guard and the asked-back ledger (seat 3a2) to their protocol and the proxy's TEMP clean; skipped where none is built.
 """
 from __future__ import annotations
 
@@ -287,6 +287,57 @@ class GuardPipeTests(unittest.TestCase):
                     count = connection.execute("SELECT count(*) FROM spent").fetchone()[0] if found else 0
                 connection.close()
                 self.assertEqual(count, kept)
+
+
+# A proxied test process as the lanes run one: the package loaded by path, its pipe started (a harness ended and started
+# again on the way), then the process ends; it prints each registry folder it was given while it ran.
+_ONE_PROCESS = r"""
+import importlib.util, sys, tempfile
+from pathlib import Path
+proxy = Path(sys.argv[1])
+spec = importlib.util.spec_from_file_location("rustdiff_coreproxy", proxy / "__init__.py",
+                                              submodule_search_locations=[str(proxy)])
+package = importlib.util.module_from_spec(spec)
+sys.modules["rustdiff_coreproxy"] = package
+spec.loader.exec_module(package)
+def there():
+    print(" ".join(sorted(each.name for each in Path(tempfile.gettempdir()).glob("car-coreproxy-registry-*"))), flush=True)
+first = package.PIPE.start()
+there()
+first.kill()
+first.wait()
+package.PIPE.start()
+there()
+"""
+
+
+class RegistryFolderTests(unittest.TestCase):
+    """Each harness the proxy starts gets a CAR_NO_REAL_REGISTRY folder in TEMP (`Pipe.start`); 3a2 found 672 left
+    behind by its runs. The proxy removes its own: a harness's folder when that harness ended and another starts, and
+    the last at the process's exit (`Pipe.end`). Starts a bare `car-harness serve` (every CAR_NO_REAL_* guard set, as
+    GuardPipeTests); skipped where none is built."""
+
+    def test_a_proxied_process_leaves_no_registry_folder_in_temp(self):
+        package = _package()
+        if not package.harness().is_file():
+            self.skipTest("car-harness is not built (%s)" % package.harness())
+        folder = tempfile.TemporaryDirectory(prefix="car-coreproxy-temp-")
+        self.addCleanup(folder.cleanup)
+        temp = Path(folder.name)
+        environment = dict(os.environ, **package.GUARDS, TEMP=str(temp), TMP=str(temp))
+        environment["CAR_NO_REAL_REGISTRY"] = str(temp / "registry-of-the-test")
+        environment.pop("CAR_COREPROXY_FAULT", None)
+        environment.pop("CODEX_AR_COREPROXY_COUNT", None)
+        done = subprocess.run([sys.executable, "-X", "utf8", "-c", _ONE_PROCESS, str(PROXY)], cwd=str(temp),
+                              env=environment, capture_output=True, text=True, timeout=120,
+                              creationflags=package.NO_WINDOW)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        seen = done.stdout.splitlines()
+        self.assertEqual(len(seen), 2, done.stdout)
+        self.assertEqual(len(seen[0].split()), 1, seen)               # the first harness's folder, while it ran
+        self.assertEqual(len(seen[1].split()), 1, seen)               # the second's alone: the ended one's is gone
+        self.assertNotEqual(seen[0], seen[1], seen)
+        self.assertEqual(sorted(each.name for each in temp.glob("car-coreproxy-registry-*")), [])  # none at exit
 
 
 import importlib  # noqa: E402 - the reference's modules, loaded where the tests need them
