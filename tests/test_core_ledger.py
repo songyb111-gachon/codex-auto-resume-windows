@@ -83,9 +83,12 @@ class LedgerRowTests(unittest.TestCase):
         _package()
         store = importlib.import_module("rustdiff_coreproxy.store")
         files = {row["file"][:-3] for row in self.rows}
+        # seat coreproxy-platform: a module function's forward is named module.function (platform.py, surface.py)
+        platform = importlib.import_module("rustdiff_coreproxy.platform")
+        surface = importlib.import_module("rustdiff_coreproxy.surface")
         self.assertTrue(self.ledger.KILLS)
         for method, killed in self.ledger.KILLS.items():
-            self.assertIn(method, (*store.FORWARDED, "open"))
+            self.assertIn(method, (*store.FORWARDED, "open", *platform.FORWARDED, *surface.FORWARDED))
             self.assertTrue(killed, method)
             for test in killed:
                 self.assertIn(test.split(".")[0], files, (method, test))
@@ -133,8 +136,8 @@ class TableTests(unittest.TestCase):
         self.assertIn('"coreproxy" / "table.py"', shim)
 
     def test_waits_name_only_what_the_reference_has(self):
-        reference = importlib.import_module("codex_auto_resume.store")
         for module, row in self.table.MODULES.items():
+            reference = importlib.import_module(module)     # each row's own module (seat coreproxy-platform)
             for name in row.waits:
                 head = name.split(".")[0]
                 if head.endswith("*"):

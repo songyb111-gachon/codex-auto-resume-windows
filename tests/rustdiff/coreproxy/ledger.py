@@ -236,6 +236,8 @@ def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
                     used.setdefault(call.split(" ", 1)[1], set()).add(name)
                 elif call == "coreproxy.store.open":
                     used.setdefault("open", set()).add(name)
+                elif call.startswith("coreproxy.") and ".call " in call:   # another area's forward (seats 3b-3d)
+                    used.setdefault(call.split(" ", 1)[1], set()).add(name)
         for method in (methods or sorted(used)):
             killed, tried = [], []
             for name in sorted(used.get(method, ()), key=lambda each: cost[each]):
