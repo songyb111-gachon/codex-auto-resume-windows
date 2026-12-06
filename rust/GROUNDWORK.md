@@ -17139,6 +17139,56 @@ with `guard=False`, as advproxy/ledger.py does (a test lane: tests/ bring no_rea
 tests/test_rustdiff_refguard.py names both files. Dev's setting-aside is merged here as seen (`-s ours`), so dev's
 re-merge brings 3a and 3a2 back whole.
 
+### 3a2: the guards, a plug's own ledger, LegacyStore and the downgrades through car-store
+
+* Guards held across requests: `submission_guard`, `errand_guard` and `record_guard` are car-store's (store.py `_Guard`,
+  `GUARDS`). Enter is one request (`coreproxy.store.guard_enter`, kind and arguments): coreproxy_store.rs `guarded` opens
+  car-store's own guard, writes the enter's reply from inside it and serves the lines that follow (`serve_until`, each
+  through lib.rs `coreproxy_line`) - the guard's body is the test's Python, its store calls car-store's in the same write
+  transaction - until `coreproxy.store.guard_exit`. A body that raised exits with `raised`: the closure unwinds with
+  `Rollback` (car-store's `RollbackOnUnwind` rolls back, as the reference's `with` does), caught where the enter was read.
+  The errand's `held` and a record guard's plug ledger are asked back (`coreproxy.errand_held`, `coreproxy.claim_ledger`).
+  A write of the same store inside its own guard fails as the reference's nested BEGIN does (StoreError). lib.rs's one
+  addition: `coreproxy_store::guarded` before the area dispatch.
+* The pipe's gate (`Pipe.hold`/`let_go`): while a guard is held, another thread's store request waits in Python, as it
+  would wait for SQLite's lock, at most BUSY_SECONDS (10, the store's busy timeout); sent at once it would wait inside the
+  one car-harness, where the guard's own exit could not reach it.
+* P11 asked back: a plug with its own `claim_ledger` is no longer refused. car-store's `reserve_ledgered` is handed a
+  `LedgerAsk` whose `claim_ledger` asks `coreproxy.claim_ledger` (the number, the record, now, the carried words); the
+  plug's ledger runs in Python on a `_LedgerConnection` whose statements come back as `coreproxy.store.ledger_execute`, run
+  on car-store's own transaction (`&mut dyn Ledger`), asked through the claim's own Guarded (`claim_ledger_checked`, so a
+  raise is counted in the engine's `failures` and raised back as LedgerBroke: car-store's hook fails as `broke`). A plug on
+  the base hook gets `Deferring`. `reserve_record` is forwarded the same way. test_store ResendClaimTests 2 and
+  test_launch_pool 8 are held (launch_pool 9/0, store 77/4), and test_plug_points LedgerTests.
+* LegacyStore and the downgrades are car-store's (crate-map: car-store `legacy.rs`, `downgrade.rs`): `LegacyStore` (8
+  methods, store.py LEGACY) is a car-store LegacyStore session (`coreproxy.store.legacy_open/call/close`), and
+  `downgrade_state`, `downgrade_to_v3`, `downgrade_to_v2` are `coreproxy.store.downgrade` (store.rs `downgrade`), stamped
+  with the reference module's `time.time()` as the test's process reads it. Nothing of either is reference-only.
+* Proved (ledger.py --run, both editions, Python 3.13.15; the advanced lane with advanced/src on the path and
+  CODEX_AR_EDITION=advanced): 23 files, 563 test ids held in each edition, 1126 in all (CORE-LEDGER 46 rows; FLOOR_ROWS 46,
+  FLOOR_HELD 1126), the same 14 DIFFER ids in both: test_plug_points 4 (three read or trace the store's side
+  `_connection`, one skips itself), test_store 4 (value.rs:231-232's column-added row, seat storecol's, and
+  3 that replace `_connection` or patch `sqlite3.connect`), test_state_readable_from 2 (the same value.rs row; MarkTests
+  patches the private `_read_settings` inside a transaction), test_downgrade 2 and test_single_rules 2 (they skip
+  themselves on a CODEX_AR_CORE=rust lane: the reference passes, Rust skips). Added rows: test_downgrade 30/2,
+  test_schema_v5 13/0, test_single_rules 24/2, test_state_readable_from 10/2, test_app_server_unmatched_older 4/0,
+  test_plug_points 116/4, test_plug_records 20/0, test_paused_residents 7/0; and every row again as `advanced`.
+* Reach (rust_lanes.py --reach, test_control_v3 + test_correlation, CODEX_AR_COREPROXY=1): tests running any
+  `codex_auto_resume.store` module 24 (3a: submission_guard's `_begin`, policy, session, validate, claims 22, legacy 2)
+  -> 0. Classes stay MIXED 44 / PYTHON 1 / CORE-INDEPENDENT 1: what Python is left is codex.*, settings, config and
+  domain ids (seats 3b and 3c).
+* tests/test_core_ledger.py GuardPipeTests (a bare `car-harness serve`): a body is served between enter and exit; the
+  store's own write inside its guard fails; the errand's held is asked back; a plug's own ledger is asked (a hold refuses,
+  DEFER grants); a body that raised rolls back the ledger's write.
+* Faults (ledger.py --faults, CAR_COREPROXY_FAULT; a guard's fault negates its `permitted`): killed - submission_guard 6
+  (test_launch_pool), errand_guard 4 (test_plug_points ErrandTests), record_guard 5 and reserve_record 3
+  (test_plug_records), downgrade_state 3 (test_schema_v5), LegacyStore.settings 2 (test_control_v3 UpgradeWindowTests),
+  LegacyStore.disabled_threads 1 (test_single_rules); NOT KILLED by the files that call them: LegacyStore.set_enabled and
+  .cancel_thread (their answer is None: not run), .status_counts; called by no ledger file: LegacyStore.thread_enabled,
+  .set_thread_enabled, .thread_of (ledger.py KILLS, its comment).
+* Checks of this part: cargo clippy --locked --all-targets -D warnings (workspace), cargo test --locked -p car-harness,
+  cargo deny check, cargo fmt --check, check_groundwork.py, tests.test_core_ledger, privacy_scan on every changed file.
+
 ## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
 
 TESTS-RUST-DESIGN seat 4, the owner's T5 ("예", 2026-12-06): `tests/test_rust_structure.py` is the Rust twin of the Python structure

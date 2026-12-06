@@ -91,8 +91,9 @@ DIFFERS: dict = {
 # usage_checks_shown: the 9 files never look at their answer), or called by none of them yet (the 19 other FORWARDED).
 # Seat 3a2 (2026-12-06, the 10 files that call its forwards): submission_guard, downgrade_state, LegacyStore.settings and
 # LegacyStore.disabled_threads killed; NOT KILLED by the 7 files that call them: LegacyStore.set_enabled, .cancel_thread
-# (their answer is None: not run) and .status_counts; called by none of them: errand_guard, record_guard, reserve_record,
-# LegacyStore.thread_enabled, .set_thread_enabled, .thread_of.
+# (their answer is None: not run) and .status_counts. Over test_plug_records, test_plug_points, test_paused_residents:
+# errand_guard, record_guard and reserve_record killed; LegacyStore.thread_enabled, .set_thread_enabled and .thread_of are
+# called by no ledger file yet (not counted held).
 KILLS = {
     'LegacyStore.disabled_threads': ['test_single_rules.OpeningTests.test_a_schema_4_state_under_its_watcher_is_opened_as_that_watchers'],
     'LegacyStore.settings': ['test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops', 'test_control_v3.UpgradeWindowTests.test_under_an_older_v0_6_watcher_too_only_what_reduces_automation_works'],
@@ -103,6 +104,7 @@ KILLS = {
     'correlate': ['test_store.JournalTests.test_T39_invalid_client_id_and_turn_status_do_not_stop_a_correlation', 'test_store.TransitionTableTests.test_T12_a_recovery_turn_is_written_once'],
     'disabled_threads': ['test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops'],
     'downgrade_state': ['test_schema_v5.DowngradeToV4Tests.test_every_row_is_kept_and_none_of_another_home_is_left_to_act_on', 'test_schema_v5.DowngradeToV4Tests.test_refused_while_a_record_of_another_home_may_be_queued'],
+    'errand_guard': ['test_plug_points.ErrandTests.test_a_guard_enters_once_and_an_errand_asks_for_at_most_eight', 'test_plug_points.ErrandTests.test_a_pause_that_commits_between_its_ask_and_its_write_refuses_the_write'],
     'events': ['test_diagnostics.DiagnosticsTests.test_aliases_are_consistent_inside_one_file'],
     'failure_marks': ['test_failure_seen.SeenFileTests.test_an_acknowledgement_covers_a_failure_stamped_ahead_of_the_clock', 'test_failure_seen.StoreMarkTests.test_a_claim_handed_back_unsent_is_no_recovery_on_its_way'],
     'get': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
@@ -117,6 +119,7 @@ KILLS = {
     'recent_claim_count': ['test_store.StoreTests.test_daily_cap_counts_reclaims_without_using_the_prunable_journal'],
     'recent_claims': ['test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
     'record_gates': ['test_postpone_and_tiers.QuietHoursEngineTests.test_a_recovery_that_falls_due_in_quiet_hours_waits_until_they_end', 'test_postpone_and_tiers.TierEngineTests.test_ask_first_holds_it_says_so_and_only_a_release_lets_it_go'],
+    'record_guard': ['test_plug_records.InFlightTests.test_its_marker_in_codex_history_is_delivered', 'test_plug_records.WaitingTests.test_a_pause_or_the_conversation_switched_off_before_the_launch_sends_nothing'],
     'records_in': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
     'register': ['test_postpone_and_tiers.StoreTests.test_a_hold_given_at_detection_is_kept_and_checked', 'test_postpone_and_tiers.TierEngineTests.test_ask_first_holds_it_says_so_and_only_a_release_lets_it_go'],
     'release_claim': ['test_control_v3.HistoryAndStatisticsTests.test_the_timeline_code_is_the_code_the_listing_shows'],
@@ -125,6 +128,7 @@ KILLS = {
     'request_retry_now': ['test_control_v3.HistoryAndStatisticsTests.test_the_timeline_code_is_the_code_the_listing_shows', 'test_control_v3.RefusalCodeTests.test_each_retry_now_refusal_arrives_as_its_own_code'],
     'reserve': ['test_dont_postpone.StoreTests.test_a_claimed_record_is_not_a_waiting_one'],
     'reserve_detailed': ['test_store_guards.AllowedMovesTests.test_a_send_is_disproved_and_the_record_waits_again', 'test_store_guards.AllowedMovesTests.test_a_send_that_reached_the_queue_is_not_forgotten_even_from_submitting'],
+    'reserve_record': ['test_plug_records.WaitingTests.test_a_ledger_that_holds_or_raises_holds_it_and_null_claims_none', 'test_plug_records.WaitingTests.test_nothing_of_cores_in_flight_in_the_conversation_and_the_claim_asks_again'],
     'restore_budget': ['test_store.CancelTests.test_T21_cancel_applies_to_every_row_of_the_chain', 'test_store.RestoreBudgetTests.test_T26_reset_clears_every_budget_counter_and_nothing_else'],
     'restore_budget_detailed': ['test_control_v3.RefusalCodeTests.test_a_record_that_ended_is_never_told_it_has_attempts_left', 'test_control_v3.RefusalCodeTests.test_each_restore_budget_refusal_arrives_as_its_own_code'],
     'set_enabled': ['test_store_guards.AllowedMovesTests.test_a_send_is_disproved_and_the_record_waits_again', 'test_store_guards.AllowedMovesTests.test_a_send_that_reached_the_queue_is_not_forgotten_even_from_submitting'],
