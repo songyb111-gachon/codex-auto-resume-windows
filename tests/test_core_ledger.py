@@ -78,6 +78,18 @@ class LedgerRowTests(unittest.TestCase):
         self.assertGreaterEqual(len(self.rows), FLOOR_ROWS)
         self.assertGreaterEqual(sum(row["held"] for row in self.rows), FLOOR_HELD)
 
+    def test_every_kill_names_a_forward_and_a_test_of_a_ledger_file(self):
+        """The mutation kills (ledger.py --faults): a forward counts as held only with a test its fault killed."""
+        _package()
+        store = importlib.import_module("rustdiff_coreproxy.store")
+        files = {row["file"][:-3] for row in self.rows}
+        self.assertTrue(self.ledger.KILLS)
+        for method, killed in self.ledger.KILLS.items():
+            self.assertIn(method, (*store.FORWARDED, "open"))
+            self.assertTrue(killed, method)
+            for test in killed:
+                self.assertIn(test.split(".")[0], files, (method, test))
+
 
 class TableTests(unittest.TestCase):
     def setUp(self):

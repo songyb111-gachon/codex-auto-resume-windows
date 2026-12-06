@@ -12,7 +12,8 @@
 //! * `coreproxy.store.drop` {sessions}: the Python objects let go.
 //!
 //! The mutation switch (TESTS-RUST-DESIGN 6, "a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
-//! forwarded method (or `open`); that method's answer is changed (`fault`) before it is written. Read here only: this
+//! forwarded method (or `open`); that method's answer is changed (`fault`) before it is written, and a method the
+//! reference answers None for (WRITES_ONLY) is not run at all. Read here only: this
 //! crate is the dev-only harness, never shipped.
 
 use std::cell::RefCell;
@@ -158,7 +159,21 @@ fn is_raise(value: &Value) -> bool {
     matches!(value, Value::Object(map) if map.len() == 2 && map.contains_key("raised") && map.contains_key("message"))
 }
 
-/// The answer changed, as the mutation switch asks: a raise becomes no raise, and any value another of its kind.
+/// The methods the reference's Store answers None (`-> None`): under the mutation switch they are not run at all (their
+/// answer is no evidence; what they write is).
+const WRITES_ONLY: &[&str] = &[
+    "set_enabled",
+    "set_thread_enabled",
+    "update",
+    "record_gates",
+    "cancel_thread",
+    "usage_not_checked",
+    "early_check_taken",
+    "heartbeat",
+];
+
+/// The answer changed, as the mutation switch asks: a raise becomes no raise, and any value another of its kind (a row
+/// or a mapping emptied).
 pub fn fault(value: Value) -> Value {
     if is_raise(&value) {
         return Value::Null;
@@ -177,10 +192,12 @@ pub fn fault(value: Value) -> Value {
             }
             Value::Array(items)
         }
-        Value::Object(mut map) => {
+        Value::Object(map) if map.is_empty() => {
+            let mut map = map;
             map.insert(Str::new("coreproxy_fault"), Value::Bool(true));
             Value::Object(map)
         }
+        Value::Object(_) => Value::Object(Map::new()),
     }
 }
 
@@ -196,12 +213,17 @@ pub fn answer(op: &str, request: &Map) -> Value {
             if faulted("open") { fault(found) } else { found }
         }
         "call" => {
-            let found = call(request);
             let method = request
                 .get("method")
                 .and_then(car_store::value::text)
                 .unwrap_or_default();
-            if faulted(method) { fault(found) } else { found }
+            if !faulted(method) {
+                return call(request);
+            }
+            if WRITES_ONLY.contains(&method) {
+                return Value::Null;
+            }
+            fault(call(request))
         }
         "close" => close(request),
         "drop" => drop_sessions(request),

@@ -83,6 +83,55 @@ DIFFERS: dict = {
 }
 
 
+# The mutation kills (`--faults`, seat coreproxy-store, 2026-12-06, the 9 store files of CORE-LEDGER's first rows): each
+# forwarded method whose fault (CAR_COREPROXY_FAULT) killed a test here, with up to two of the ids it killed. A forwarded
+# method not here is not counted as held: NOT KILLED by the files that call it (schema_version, usage_checks_asked,
+# usage_checks_shown: the 9 files never look at their answer), or called by none of them yet (the 19 other FORWARDED).
+KILLS = {
+    'all_records': ['test_diagnostics.DiagnosticsTests.test_aliases_are_consistent_inside_one_file', 'test_diagnostics.DiagnosticsTests.test_aliases_differ_between_files'],
+    'cancel_interruption': ['test_control_v3.ChainCancelTests.test_cancel_reaches_every_record_of_the_task_and_no_other', 'test_control_v3.ChainCancelTests.test_cancelling_a_finished_task_says_so'],
+    'cancel_thread': ['test_store.StoreTests.test_cancel_only_target_thread_and_keep_sent_for_reconciliation'],
+    'claimed_on_thread': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
+    'correlate': ['test_store.JournalTests.test_T39_invalid_client_id_and_turn_status_do_not_stop_a_correlation', 'test_store.TransitionTableTests.test_T12_a_recovery_turn_is_written_once'],
+    'disabled_threads': ['test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops'],
+    'events': ['test_diagnostics.DiagnosticsTests.test_aliases_are_consistent_inside_one_file'],
+    'failure_marks': ['test_failure_seen.SeenFileTests.test_an_acknowledgement_covers_a_failure_stamped_ahead_of_the_clock', 'test_failure_seen.StoreMarkTests.test_a_claim_handed_back_unsent_is_no_recovery_on_its_way'],
+    'get': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
+    'heartbeat': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
+    'hide_history': ['test_control_v3.HistoryAndStatisticsTests.test_clear_history_hides_finished_records_and_keeps_them_counting'],
+    'history': ['test_control_v3.HistoryAndStatisticsTests.test_clear_history_hides_finished_records_and_keeps_them_counting'],
+    'open': ['test_control_v3.UpgradeWindowTests.test_a_newer_state_is_never_called_damage', 'test_control_v3.UpgradeWindowTests.test_only_what_reduces_automation_works_until_the_old_watcher_stops'],
+    'open_objection_window': ['test_dont_postpone.StoreTests.test_it_never_goes_past_an_objection_window'],
+    'others_in_flight': ['test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
+    'pending': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check'],
+    'postpone': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.ControlTests.test_it_sends_nothing_and_changes_only_the_time'],
+    'recent_claim_count': ['test_store.StoreTests.test_daily_cap_counts_reclaims_without_using_the_prunable_journal'],
+    'recent_claims': ['test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
+    'record_gates': ['test_postpone_and_tiers.QuietHoursEngineTests.test_a_recovery_that_falls_due_in_quiet_hours_waits_until_they_end', 'test_postpone_and_tiers.TierEngineTests.test_ask_first_holds_it_says_so_and_only_a_release_lets_it_go'],
+    'records_in': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
+    'register': ['test_postpone_and_tiers.StoreTests.test_a_hold_given_at_detection_is_kept_and_checked', 'test_postpone_and_tiers.TierEngineTests.test_ask_first_holds_it_says_so_and_only_a_release_lets_it_go'],
+    'release_claim': ['test_control_v3.HistoryAndStatisticsTests.test_the_timeline_code_is_the_code_the_listing_shows'],
+    'release_hold': ['test_postpone_and_tiers.ControlTests.test_a_held_task_has_no_time_and_no_header_says_it_is_checked', 'test_postpone_and_tiers.ControlTests.test_a_tier_from_a_row_holds_what_waits_and_a_release_lets_it_go'],
+    'release_withdrawn': ['test_store.NeverBackToWaitingTests.test_neither_release_hands_a_resent_record_back_to_a_wait', 'test_store.ReleaseWithdrawnTests.test_T24_release_after_a_paused_withdrawal_returns_to_waiting'],
+    'request_retry_now': ['test_control_v3.HistoryAndStatisticsTests.test_the_timeline_code_is_the_code_the_listing_shows', 'test_control_v3.RefusalCodeTests.test_each_retry_now_refusal_arrives_as_its_own_code'],
+    'reserve': ['test_dont_postpone.StoreTests.test_a_claimed_record_is_not_a_waiting_one'],
+    'reserve_detailed': ['test_store_guards.AllowedMovesTests.test_a_send_is_disproved_and_the_record_waits_again', 'test_store_guards.AllowedMovesTests.test_a_send_that_reached_the_queue_is_not_forgotten_even_from_submitting'],
+    'restore_budget': ['test_store.CancelTests.test_T21_cancel_applies_to_every_row_of_the_chain', 'test_store.RestoreBudgetTests.test_T26_reset_clears_every_budget_counter_and_nothing_else'],
+    'restore_budget_detailed': ['test_control_v3.RefusalCodeTests.test_a_record_that_ended_is_never_told_it_has_attempts_left', 'test_control_v3.RefusalCodeTests.test_each_restore_budget_refusal_arrives_as_its_own_code'],
+    'set_enabled': ['test_store_guards.AllowedMovesTests.test_a_send_is_disproved_and_the_record_waits_again', 'test_store_guards.AllowedMovesTests.test_a_send_that_reached_the_queue_is_not_forgotten_even_from_submitting'],
+    'set_thread_enabled': ['test_control_v3.ThreadSwitchTests.test_a_conversation_can_be_switched_back_on'],
+    'set_thread_tier': ['test_postpone_and_tiers.ControlTests.test_a_tier_from_a_row_holds_what_waits_and_a_release_lets_it_go', 'test_postpone_and_tiers.ControlTests.test_a_tier_is_one_of_the_list_and_a_row_must_still_be_its_record'],
+    'settings': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.EngineTests.test_a_pause_still_holds_it'],
+    'statistics': ['test_control_v3.HistoryAndStatisticsTests.test_clear_history_hides_finished_records_and_keeps_them_counting'],
+    'status_counts': ['test_store.StoreTests.test_terminal_never_reactivated'],
+    'thread_enabled': ['test_dont_postpone.EngineTests.test_a_pause_still_holds_it', 'test_dont_postpone.EngineTests.test_it_goes_at_the_windows_time_after_and_every_gate_still_runs'],
+    'thread_tier': ['test_postpone_and_tiers.StoreTests.test_a_tier_that_asks_holds_what_waits_and_one_that_asks_less_lets_nothing_go', 'test_postpone_and_tiers.TierEngineTests.test_a_conversation_of_its_own_tier_opens_one_whatever_the_default'],
+    'thread_tiers': ['test_postpone_and_tiers.ControlTests.test_a_tier_from_a_row_holds_what_waits_and_a_release_lets_it_go', 'test_postpone_and_tiers.StoreTests.test_a_tier_that_asks_holds_what_waits_and_one_that_asks_less_lets_nothing_go'],
+    'unpostpone': ['test_dont_postpone.ControlTests.test_it_answers_with_the_time_left_and_the_later_check', 'test_dont_postpone.ControlTests.test_it_refuses_in_its_own_words'],
+    'update': ['test_store_guards.AllowedMovesTests.test_a_cancellation_stays_asked_for', 'test_store_guards.AllowedMovesTests.test_a_record_that_was_never_submitted_moves_freely'],
+    'watcher_status': ['test_still_usage.CaptureHeartbeatTests.test_the_holder_s_beats_keep_the_sample_reading'],
+}
+
 def read_ledger(path: Path = LEDGER) -> list:
     """CORE-LEDGER's rows as dicts (COLUMNS), comments and blank lines left out."""
     rows = []
@@ -172,12 +221,15 @@ def run(files, edition: str, python: str | None, out: dict) -> int:
 
 
 def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
-    """Each method's fault on each file's Rust lane: the ids it killed (passed without it, not with it)."""
+    """Each method's fault on the Rust lane of the files that call it, the quickest first, until one file's tests die:
+    the ids it killed (passed without the fault, not with it). A method no file kills is NOT KILLED (not counted held)."""
     with tempfile.TemporaryDirectory(prefix="car-coreproxy-faults-") as scratch:
         scratch = Path(scratch)
-        base, used = {}, {}
+        base, used, cost = {}, {}, {}
         for name in files:
+            started = time.perf_counter()
             got, calls = _lane([name], True, edition, scratch, python=python)
+            cost[name] = time.perf_counter() - started
             base[name] = got
             for call in calls:
                 if call.startswith("coreproxy.store.call "):
@@ -185,14 +237,18 @@ def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
                 elif call == "coreproxy.store.open":
                     used.setdefault("open", set()).add(name)
         for method in (methods or sorted(used)):
-            killed = []
-            for name in sorted(used.get(method, ())):
+            killed, tried = [], []
+            for name in sorted(used.get(method, ()), key=lambda each: cost[each]):
+                tried.append(name)
                 got, _ = _lane([name], True, edition, scratch, fault=method, python=python)
                 killed += sorted(key for key, outcome in base[name].items()
                                  if outcome == "pass" and got.get(key) != "pass")
-            out[method] = {"files": sorted(used.get(method, ())), "killed": killed}
-            print("%-26s files %d  killed %d%s" % (method, len(used.get(method, ())), len(killed),
-                                                  ("  e.g. " + killed[0]) if killed else "  NOT KILLED"), flush=True)
+                if killed:
+                    break
+            out[method] = {"files": sorted(used.get(method, ())), "tried": tried, "killed": killed}
+            print("%-26s files %d tried %d  killed %d%s" % (method, len(used.get(method, ())), len(tried), len(killed),
+                                                           ("  e.g. " + killed[0]) if killed else "  NOT KILLED"),
+                  flush=True)
     return 0
 
 

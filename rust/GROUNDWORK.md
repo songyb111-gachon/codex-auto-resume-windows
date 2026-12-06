@@ -17086,9 +17086,28 @@ test_version_picker_readable reached no forward (0 calls): no row.
 ### Reach before/after (rust_lanes.py --reach, CODEX_AR_COREPROXY=0 then 1)
 
 test_store_guards 19 PYTHON -> 19 RUST; test_store 76 RUST / 5 MIXED / 11 CORE-IND. (of 92 ids with subtests);
-test_control_v3 21 PYTHON -> 20 MIXED / 1 PYTHON (its config/settings Python is seat 3c's); test_still_usage 1 PYTHON ->
-1 MIXED (config); test_correlation 24 MIXED -> 24 MIXED with the store's Python gone (store.call 3862 of its Rust calls; the
-Python left is codex.history and ids: seat 3b's).
+test_control_v3 21 PYTHON -> 20 MIXED / 1 PYTHON (its config/settings Python is seat 3c's; tests running store Python 20 ->
+2); test_still_usage 1 PYTHON -> 1 MIXED (config); test_correlation 24 MIXED -> 24 MIXED, store.call 3862 of its Rust calls,
+tests running store Python 24 -> 22: what is left is `submission_guard` (the send's launch guard, table.py `waits`) and its
+`_begin`/`_read_settings`/validators, besides codex.history and ids (seat 3b's). So against REACH.md's baseline (dev run
+47626865079: ~1,640 standard-lane tests run store.schema/migrations/validate/session/policy) the store-only files move whole
+(test_store_guards 19 of 19, test_store 76 of 81 to RUST), but the engine scenarios keep store Python through
+`submission_guard` until it is forwarded: the whole-lane count needs a CI run of this branch (reach artifacts), not measured
+here. Next for the store: a session transaction held across requests (submission_guard, errand_guard, record_guard), and P11
+asked back (a plug's own claim_ledger).
+
+### Fault switches (ledger.py --faults: the 9 store files, CAR_COREPROXY_FAULT=<method>)
+
+A faulted method that the reference answers None for is not run (WRITES_ONLY: set_enabled, set_thread_enabled, update,
+record_gates, cancel_thread, usage_not_checked, early_check_taken, heartbeat); any other has its answer changed (a bool
+negated, a number +1, a list shortened, a row emptied, a raise turned into None, None into "fault"). Of the 45 forwarded
+methods these files call, 42 killed at least one test (ledger.py KILLS keeps up to two ids each, test_core_ledger holds them
+to the ledger's files): open and all_records ... watcher_status. NOT KILLED (not counted held): schema_version,
+usage_checks_asked, usage_checks_shown. Not called by these files (not counted held yet): ask_early_check, ask_usage_check,
+cancel_home, cancel_waiting, chain_parent, early_check_asked, early_check_taken, enrol_conversation, hold_changed,
+hold_waiting, home_keys, raise_notice, readable_from, record_would_send, rescan_apply, set_observe_only, usage_check_taken,
+usage_checked, usage_not_checked, watcher_ended. `open`'s fault changes only a failed open (a success's answer is emptied,
+which the proxy does not read): its 3 kills are refusal tests.
 
 ### The seam for seats 3b-3d
 
