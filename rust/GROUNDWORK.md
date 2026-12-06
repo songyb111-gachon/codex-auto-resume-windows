@@ -17026,7 +17026,7 @@ the product's Python runs hot, nothing where it does not (the Rust lanes' time i
 * Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
   reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
 
-### Seat nopy's follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
+### Follow-up (dev's rust.yml run 47626865079: test_locale red on the Rust core)
 
 `test_locale.ReachTests.test_one_language_reaches_all_four` compares the bridge's `strings` (served by the Rust core: car-words,
 the new hint) with `interface.STRINGS` (the reference's catalog, the tag's hint); the Python lanes were green. A shim overlay
@@ -17037,95 +17037,6 @@ decisions use, a tag amendment (tests/tag_amendments.json, class W-i, decision `
 the reference still holds the tag's and leaves every other key as the reference has it; the Python core is unchanged. Proof:
 the Rust lane red without it, green with it; with one other key changed in src/'s en.json (a scratch edit, undone) it is red
 again, so the comparison still catches any other difference.
-
-## Seat coreproxy-store: the core proxy's scaffold, and the store forwarded to car-store (branch `car-v0627-coreproxy`, from origin/dev `1211d243c`, 2026-12-06)
-
-Stage 2, seat 3a of the Rust-centred tests (`plans/v0627-rust/TESTS-RUST-DESIGN.md` sections 3.2, 5, 6, 8 row 3a; owner
-2026-12-06, DECISIONS "Tests Rust-centred" T3/T4). Test tooling and the dev-only harness only: no product crate, no `src/`.
-
-### What it is
-
-* `tests/rustdiff/coreproxy/` (loaded by path as `rustdiff_coreproxy`, as advproxy/ is): `__init__.py` - the pipe to one
-  `car-harness serve` per test process (`Pipe.request`, reach.py's route `core`), every CAR_NO_REAL_* guard set on it, the
-  Rust side's questions answered (`asks`), `patch(module)`; `table.py` - THE table (module -> seat, forwards, waits);
-  `store.py` - seat 3a's forwarder; `ledger.py` - `--run` (both lanes, test by test) and `--faults` (the mutation kills);
-  `CORE-LEDGER` - the rows (file, edition, held, differ, seat, forwards), only growing.
-* `tests/rustdiff/shim.py`: ONE hook - `core(name)` (table.py's MODULES, read alone) in the finder, `core_proxy().patch` as the
-  module loads; `CODEX_AR_COREPROXY=0` leaves the core's modules the reference's (the before of a reach, or to tell sides).
-  Also `install()` iterates a copy of sys.modules (reading the table loads a module).
-* `rust/crates/car-harness/src/coreproxy_store.rs` + lib.rs `coreproxy` (the area dispatch) and `coreproxy_line` (the line read
-  as `json.loads` reads it: NaN and the infinities the store's checks are handed); main.rs asks `coreproxy_line` first (one
-  branch: main.rs's own dispatch is not where the areas register). store.rs's `Call`, `claim` and `claimed` are crate-visible
-  (no behaviour change) so the claims can add what `store::call` leaves at its default.
-* `tests/test_core_ledger.py` - every CORE-LEDGER row against the tree (file, seat, forwards, every DIFFER explained, the
-  floors FLOOR_ROWS/FLOOR_HELD never lowered), FORWARDED against the reference's Store and car-harness store.rs's arms, each
-  area's Rust file, its lib.rs arm and its fault switch, the shim's hook.
-* `tests/rustdiff/reach.py`: one ROUTES line (`coreproxy/__init__.py` `Pipe.request` -> `core`): without it a store-only test
-  read CORE-INDEPENDENT on Rust.
-
-### The store: what is forwarded
-
-`codex_auto_resume.store.Store` becomes, as the package loads, a subclass of the reference's (isinstance, name and module
-kept) whose constructor opens a car-store session (`coreproxy.store.open`: migrate, check, the clock asked back as
-`coreproxy.clock` at each read - the store's `clock` attribute at that moment) and whose 64 FORWARDED methods are car-store's
-(`coreproxy.store.call`, answered by store.rs `call`): schema_version, readable_from, the policy (settings ... hold_waiting),
-the records (register ... update), the claims (recent_claims ... release_withdrawn), the journal, the actions, the schedule,
-the watcher, the notices and the counts. Each binds its arguments to the reference's signature first (the reference's
-TypeError), raises car-store's refusal as the reference's class, and never falls back. `reserve`/`reserve_detailed` carry
-`plugged` and `carried` beside their arguments; a plug with its own `claim_ledger` is refused (`Refused`), never decided
-as deferring. `close`, `__enter__`, `__exit__` are the proxy's.
-
-Not forwarded (table.py `waits`): `submission_guard`, `errand_guard`, `reserve_record`, `record_guard` (bodies held across
-requests; P11's ledger), a claim with a plug's own `claim_ledger`, `LegacyStore`, `downgrade_*`, and the private helpers - the
-reference's own, on `_connection`, a plain SQLite connection to the same file made when first read (any thread).
-
-### Proved both ways (ledger.py --run, standard edition, Python 3.13.15, release build of this branch)
-
-15 files, 329 test ids HELD (passed on both lanes, the proxy reached), 14 DIFFER, each in ledger.py DIFFERS:
-test_store 75/6, test_store_guards 19/0, test_schema_golden 7/0, test_still_usage 4/0, test_control_v3 21/0,
-test_diagnostics 9/0, test_failure_seen 38/0, test_postpone_and_tiers 55/0, test_dont_postpone 15/0, test_once_words_race 6/0,
-test_plug_notice 16/0, test_correlation (frozen) 25/0, test_needs_you 27/0, test_launch_pool 1/8, test_homes 11/0.
-test_version_picker_readable reached no forward (0 calls): no row.
-
-* ONE real difference (for the main session; no product code changed here): a column added by another connection after
-  car-store opened. The reference reads `SELECT *` as it is now and raises RecordSchemaMismatch "Invalid record schema"
-  (`src/codex_auto_resume/store/session.py:142` `_row`); car-store takes the column names before the first step
-  (`rust/crates/car-store/src/value.rs:231-232` `rows`) from the statement prepared on its stale schema and returns the row
-  without the new column (test_store StoreTests.test_a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error).
-* 13 limits of the proxy: a test that replaces `store._connection` or patches `store.sqlite3.connect` (3, test_store), and a
-  plug with its own `claim_ledger` (2 test_store ResendClaimTests, 8 test_launch_pool): P11 over the proxy is the next step.
-
-### Reach before/after (rust_lanes.py --reach, CODEX_AR_COREPROXY=0 then 1)
-
-test_store_guards 19 PYTHON -> 19 RUST; test_store 76 RUST / 5 MIXED / 11 CORE-IND. (of 92 ids with subtests);
-test_control_v3 21 PYTHON -> 20 MIXED / 1 PYTHON (its config/settings Python is seat 3c's; tests running store Python 20 ->
-2); test_still_usage 1 PYTHON -> 1 MIXED (config); test_correlation 24 MIXED -> 24 MIXED, store.call 3862 of its Rust calls,
-tests running store Python 24 -> 22: what is left is `submission_guard` (the send's launch guard, table.py `waits`) and its
-`_begin`/`_read_settings`/validators, besides codex.history and ids (seat 3b's). So against REACH.md's baseline (dev run
-47626865079: ~1,640 standard-lane tests run store.schema/migrations/validate/session/policy) the store-only files move whole
-(test_store_guards 19 of 19, test_store 76 of 81 to RUST), but the engine scenarios keep store Python through
-`submission_guard` until it is forwarded: the whole-lane count needs a CI run of this branch (reach artifacts), not measured
-here. Next for the store: a session transaction held across requests (submission_guard, errand_guard, record_guard), and P11
-asked back (a plug's own claim_ledger).
-
-### Fault switches (ledger.py --faults: the 9 store files, CAR_COREPROXY_FAULT=<method>)
-
-A faulted method that the reference answers None for is not run (WRITES_ONLY: set_enabled, set_thread_enabled, update,
-record_gates, cancel_thread, usage_not_checked, early_check_taken, heartbeat); any other has its answer changed (a bool
-negated, a number +1, a list shortened, a row emptied, a raise turned into None, None into "fault"). Of the 45 forwarded
-methods these files call, 42 killed at least one test (ledger.py KILLS keeps up to two ids each, test_core_ledger holds them
-to the ledger's files): open and all_records ... watcher_status. NOT KILLED (not counted held): schema_version,
-usage_checks_asked, usage_checks_shown. Not called by these files (not counted held yet): ask_early_check, ask_usage_check,
-cancel_home, cancel_waiting, chain_parent, early_check_asked, early_check_taken, enrol_conversation, hold_changed,
-hold_waiting, home_keys, raise_notice, readable_from, record_would_send, rescan_apply, set_observe_only, usage_check_taken,
-usage_checked, usage_not_checked, watcher_ended. `open`'s fault changes only a failed open (a success's answer is emptied,
-which the proxy does not read): its 3 kills are refusal tests.
-
-### The seam for seats 3b-3d
-
-coreproxy/__init__.py's docstring is the how-to: `car-harness/src/coreproxy_<area>.rs` with `answer(op, request)` and a FAULT
-switch; ONE arm in lib.rs `coreproxy`; `coreproxy/<area>.py` forwarding through `PIPE.request("coreproxy.<area>.<op>")`; a row
-in table.py MODULES and the area in AREAS; `ledger.py --run` and `--faults`, then the rows into CORE-LEDGER and the floors.
 
 ## Seat ruststruct: the structure rules held on the Rust tree (branch `car-v0627-ruststruct`, from origin/dev `1211d243c`, 2026-12-06)
 

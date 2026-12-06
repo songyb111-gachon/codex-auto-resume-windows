@@ -30,14 +30,14 @@ fn type_error(message: &str) -> Error {
     Error::Python("TypeError", message.into())
 }
 
-/// One call's arguments: positional, then by keyword (the core proxy's claims read it too: coreproxy_store.rs).
-pub(crate) struct Call<'a> {
+/// One call's arguments: positional, then by keyword.
+struct Call<'a> {
     args: &'a [Value],
     kwargs: Option<&'a Map>,
 }
 
 impl<'a> Call<'a> {
-    pub(crate) fn of(operation: &'a Map) -> Call<'a> {
+    fn of(operation: &'a Map) -> Call<'a> {
         let args = match operation.get("args") {
             Some(Value::Array(args)) => args.as_slice(),
             _ => &[],
@@ -59,7 +59,7 @@ impl<'a> Call<'a> {
         self.get(index, name).cloned().unwrap_or(Value::Null)
     }
 
-    pub(crate) fn number(&self, index: usize, name: &str) -> Result<f64, Error> {
+    fn number(&self, index: usize, name: &str) -> Result<f64, Error> {
         self.optional_number(index, name)?
             .ok_or_else(|| type_error(&format!("{name} is required")))
     }
@@ -72,7 +72,7 @@ impl<'a> Call<'a> {
         }
     }
 
-    pub(crate) fn text(&self, index: usize, name: &str) -> Result<String, Error> {
+    fn text(&self, index: usize, name: &str) -> Result<String, Error> {
         self.optional_text(index, name)?
             .ok_or_else(|| type_error(&format!("{name} is required")))
     }
@@ -195,7 +195,7 @@ impl<'a> Call<'a> {
         Some(vector)
     }
 
-    pub(crate) fn claim(&self) -> Result<Claim, Error> {
+    fn claim(&self) -> Result<Claim, Error> {
         Ok(Claim {
             limits: self.limits(usize::MAX, "limits")?,
             gates: self.gates(usize::MAX, "gates"),
@@ -217,7 +217,7 @@ fn maybe_row(found: Option<Row>) -> Value {
     found.map_or(Value::Null, Value::Object)
 }
 
-pub(crate) fn claimed((granted, gate, reason): car_store::claims::Claimed) -> Value {
+fn claimed((granted, gate, reason): car_store::claims::Claimed) -> Value {
     let word = |found: Option<String>| found.map_or(Value::Null, Value::from);
     Value::Array(vec![Value::Bool(granted), word(gate), word(reason)])
 }
