@@ -5,14 +5,21 @@ tests/rustdiff/coreproxy/CORE-LEDGER says, per test file, how many of its test i
 Rust lane through the core proxy (ledger.py --run). Rows only grow: FLOOR_ROWS and FLOOR_HELD are raised with each row
 and never lowered, as tests/test_surface_ledger.py holds its ceiling. A row leaves only with the forward that made it.
 
-Reads files and imports the reference's store module; starts nothing (no harness, no product program).
+Reads files and imports the reference's store module. GuardPipeTests alone starts a program: a bare `car-harness serve`
+where one is built (every CAR_NO_REAL_* guard set, its homes in a temporary folder), to hold the guard and the asked-back
+ledger (seat 3a2) to their protocol; skipped where none is built.
 """
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 from pathlib import Path
 import re
+import sqlite3
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,7 +92,8 @@ class LedgerRowTests(unittest.TestCase):
         files = {row["file"][:-3] for row in self.rows}
         self.assertTrue(self.ledger.KILLS)
         for method, killed in self.ledger.KILLS.items():
-            self.assertIn(method, (*store.FORWARDED, "open"))
+            self.assertIn(method, (*store.FORWARDED, *store.GUARDS, "open", "downgrade_state",
+                                   *("LegacyStore." + name for name in store.LEGACY)))
             self.assertTrue(killed, method)
             for test in killed:
                 self.assertIn(test.split(".")[0], files, (method, test))
@@ -110,7 +118,8 @@ class TableTests(unittest.TestCase):
         _package()
         store = importlib.import_module("rustdiff_coreproxy.store")
         reference = importlib.import_module("codex_auto_resume.store").Store
-        rust = (HARNESS / "store.rs").read_text(encoding="utf-8")
+        # store.rs `operate`, and the claims coreproxy_store.rs answers itself (`call`: reserve_record's ledger)
+        rust = "".join((HARNESS / name).read_text(encoding="utf-8") for name in ("store.rs", "coreproxy_store.rs"))
         arms = set(re.findall(r'^\s*"([a-z_]+)"(?:\s*\|\s*"[a-z_]+")*\s*=>', rust, re.M))
         arms |= set(re.findall(r'\|\s*"([a-z_]+)"\s*=>', rust))
         for method in store.FORWARDED:
@@ -118,6 +127,9 @@ class TableTests(unittest.TestCase):
             self.assertIn(method, arms, method)
         for name in store.TUPLES | store.SETS:
             self.assertIn(name, store.FORWARDED)
+        for name in store.GUARDS:
+            self.assertTrue(callable(getattr(reference, name, None)), name)
+            self.assertIn('"%s" =>' % store.GUARDS[name], rust, name)
 
     def test_every_area_is_served_and_registered_in_lib_rs(self):
         lib = (HARNESS / "lib.rs").read_text(encoding="utf-8")
@@ -140,6 +152,128 @@ class TableTests(unittest.TestCase):
                 if head.endswith("*"):
                     continue
                 self.assertTrue(hasattr(reference, head), "%s: %s" % (module, name))
+
+
+THREAD = "0a1b2c3d-0001-7000-8000-000000000001"
+
+
+class GuardPipeTests(unittest.TestCase):
+    """coreproxy_store.rs over its pipe: a guard answers its enter from inside car-store's transaction, serves the body's
+    requests until its exit, and rolls back a body that raised; a plug's own ledger is asked back, its statements run
+    on the claim's connection while it answers."""
+
+    def setUp(self):
+        package = _package()
+        exe = package.harness()
+        if not exe.is_file():
+            self.skipTest("car-harness is not built (%s)" % exe)
+        folder = tempfile.TemporaryDirectory(prefix="car-coreproxy-guards-")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        environment = dict(os.environ, **package.GUARDS)
+        environment["CAR_NO_REAL_REGISTRY"] = str(self.root / "registry")
+        environment.pop("CAR_COREPROXY_FAULT", None)
+        self.process = subprocess.Popen([str(exe), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.DEVNULL, env=environment, cwd=str(self.root),
+                                        creationflags=package.NO_WINDOW)
+        self.addCleanup(self._end)
+        self.next = 0
+        self.request("coreproxy.store.open", session=1, home=str(self.root / "state"), migrate=True, check=True,
+                     clock=False)
+        self.call("set_enabled", True, 100.0)
+
+    def _end(self):
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait()
+        self.process.stdout.close()
+
+    def send(self, call=None, **fields) -> int:
+        message = dict(fields)
+        if call is not None:
+            self.next += 1
+            message.update(id=self.next, call=call)
+        self.process.stdin.write((json.dumps(message) + "\n").encode("utf-8"))
+        self.process.stdin.flush()
+        return self.next
+
+    def read(self) -> dict:
+        line = self.process.stdout.readline()
+        self.assertTrue(line, "car-harness ended")
+        return json.loads(line)
+
+    def answered(self, sent: int):
+        message = self.read()
+        self.assertEqual(message.get("id"), sent, message)
+        return message["reply"]["value"]
+
+    def request(self, call, **fields):
+        return self.answered(self.send(call, **fields))
+
+    def call(self, method, *args, session=1, **extra):
+        return self.request("coreproxy.store.call", session=session, method=method, args=list(args), kwargs={},
+                            **extra)
+
+    def test_the_body_s_requests_are_served_between_the_enter_and_the_exit_s_own_answer(self):
+        self.assertIs(self.request("coreproxy.store.guard_enter", session=1, kind="errand", guard=7), True)
+        self.request("coreproxy.store.open", session=2, home=str(self.root / "state"), migrate=False, check=True,
+                     clock=False)
+        self.assertEqual(self.call("settings", session=2)["enabled"], True)       # a read beside the write lock
+        self.assertIsNone(self.request("coreproxy.store.guard_exit", guard=7, raised=False))
+        self.assertEqual(self.call("settings")["enabled"], True)                  # the session is free again
+
+    def test_a_write_of_the_guard_s_own_store_inside_it_fails_as_the_reference_s_nested_begin(self):
+        self.request("coreproxy.store.guard_enter", session=1, kind="errand", guard=7)
+        self.assertEqual(self.call("settings")["raised"], "StoreError")
+        self.assertEqual(self.request("coreproxy.store.guard_exit", guard=7, raised=False)["raised"], "StoreError")
+
+    def test_the_errand_s_held_is_asked_back(self):
+        sent = self.send("coreproxy.store.guard_enter", session=1, kind="errand", guard=8, held=True)
+        self.assertEqual(self.read(), {"ask": "coreproxy.errand_held", "args": [8]})
+        self.send(value=True)
+        self.assertIs(self.answered(sent), False)
+        self.request("coreproxy.store.guard_exit", guard=8, raised=False)
+
+    def ledger(self, sent: int, statements, answer):
+        """Answer the claim's ledger ask: run `statements` on its connection first, then answer `answer`."""
+        asked = self.read()
+        self.assertEqual(asked.get("ask"), "coreproxy.claim_ledger", asked)
+        self.assertEqual(asked["args"][3], ["records"])
+        rows = [self.request("coreproxy.store.ledger_execute", statement=statement, parameters=[])
+                for statement in statements]
+        self.send(value=answer)
+        return rows, self.answered(sent)
+
+    def test_a_plug_s_own_ledger_is_asked_and_its_hold_refuses_the_claim(self):
+        record = {"thread_id": THREAD, "record_id": "r1"}
+        sent = self.send("coreproxy.store.call", session=1, method="reserve_record", args=[record, 200.0], kwargs={},
+                         plugged=True, ledger=3)
+        rows, claimed = self.ledger(sent, ["SELECT count(*) FROM interruptions"], "hold")
+        self.assertEqual(rows, [[[0]]])
+        self.assertEqual(claimed[:2], [False, "submission_safe"])
+        sent = self.send("coreproxy.store.call", session=1, method="reserve_record", args=[record, 201.0], kwargs={},
+                         plugged=True, ledger=3)
+        self.assertEqual(self.ledger(sent, [], "DEFER")[1], [True, None, None])
+
+    def test_a_body_that_raised_takes_back_what_the_ledger_wrote_in_the_guard(self):
+        spent = self.root / "spent.sqlite"
+        statements = ["ATTACH DATABASE '%s' AS ledger" % str(spent).replace("'", "''"),
+                      "CREATE TABLE IF NOT EXISTS ledger.spent (id TEXT)", "INSERT INTO ledger.spent VALUES ('x')"]
+        record = {"thread_id": THREAD, "record_id": "r1"}
+        for raised, kept in ((True, 0), (False, 1)):
+            with self.subTest(raised=raised):
+                sent = self.send("coreproxy.store.guard_enter", session=1, kind="record", guard=9,
+                                 args=[record, None, 300.0], plugged=True, ledger=4)
+                self.assertIs(self.ledger(sent, statements, "DEFER")[1], True)
+                self.assertIsNone(self.request("coreproxy.store.guard_exit", guard=9, raised=raised))
+                with sqlite3.connect(spent) as connection:
+                    found = connection.execute("SELECT count(*) FROM sqlite_master WHERE name='spent'").fetchone()[0]
+                    count = connection.execute("SELECT count(*) FROM spent").fetchone()[0] if found else 0
+                connection.close()
+                self.assertEqual(count, kept)
 
 
 import importlib  # noqa: E402 - the reference's modules, loaded where the tests need them

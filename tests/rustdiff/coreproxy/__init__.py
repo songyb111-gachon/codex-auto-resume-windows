@@ -35,6 +35,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 PACKAGE = __name__
 VARIABLE = "CODEX_AR_COREPROXY"
@@ -71,14 +72,38 @@ class Refused(RuntimeError):
     """The pipe itself failed (the harness ended, or answered something that is no reply): never the reference's answer."""
 
 
+# The store's SQLite busy timeout (`sqlite3.connect(..., timeout=10)`, car-store session.rs BUSY_TIMEOUT).
+BUSY_SECONDS = 10.0
+
+
 class Pipe:
     """One `car-harness serve` for this process's core proxy, started at the first request. One lock, re-entered by the
     thread that holds it; while a request waits, the Rust side's questions (`{"ask": name, "args": [...]}`) are answered
-    by ASKS[name] and written back, before its reply `{"id", "reply"}` ends the wait."""
+    by ASKS[name] and written back, before its reply `{"id", "reply"}` ends the wait.
+
+    A store guard held across its body (store.py `_Guard`) holds car-store's write transaction in the one car-harness: a
+    store request of another thread then waits here (`hold`) until the guard is let go, as it would wait for SQLite's
+    lock in the reference - sent, it would wait inside car-harness, where the guard's own exit could not reach it. It
+    waits no longer than SQLite would (BUSY_SECONDS): a read the reference lets through must not wait for ever on a body
+    that waits for it."""
 
     def __init__(self):
         self.lock, self.process, self.next_id, self.counts = threading.RLock(), None, 0, {}
         self.asks = {}
+        self.free = threading.Condition(self.lock)
+        self.holder, self.held = None, 0
+
+    def hold(self) -> None:
+        """A store guard entered on this thread (under `lock`)."""
+        with self.lock:
+            self.holder, self.held = threading.get_ident(), self.held + 1
+
+    def let_go(self) -> None:
+        with self.lock:
+            self.held -= 1
+            if self.held <= 0:
+                self.holder, self.held = None, 0
+                self.free.notify_all()
 
     def start(self):
         if self.process is None or self.process.poll() is not None:
@@ -97,6 +122,14 @@ class Pipe:
     def request(self, call, **fields):
         """The reply's value for `call`; Refused where the pipe broke."""
         with self.lock:
+            if call.startswith("coreproxy.store."):
+                # at most SQLite's own busy time: then it is sent, and waits in car-harness as SQLite would
+                deadline = time.monotonic() + BUSY_SECONDS
+                while self.holder is not None and self.holder != threading.get_ident():
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    self.free.wait(left)
             counted = "%s %s" % (call, fields["method"]) if "method" in fields else call
             self.counts[counted] = self.counts.get(counted, 0) + 1
             self.next_id += 1

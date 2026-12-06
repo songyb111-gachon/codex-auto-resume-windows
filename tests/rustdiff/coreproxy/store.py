@@ -8,9 +8,18 @@ runs; a forwarded method binds its arguments to the reference's signature (a wro
 TypeError) and then asks car-store alone: what car-store raises is raised as the reference's class, and nothing falls
 back to the reference (a hollow forward is the worst outcome, the brief's rule).
 
-What is not forwarded (table.py `waits`) stays the reference's own: the context managers held across a body
-(`submission_guard`, the plug's guards), the plug's claim with a Python ledger, and the private helpers a test reaches
-into. They run on `_connection`, a plain SQLite connection to the same file made when first read - the test's own reach
+The guards (`submission_guard`, `errand_guard`, `record_guard`, seat 3a2) are car-store's, held across their body: the
+enter is one request, answered from inside car-store's guard with `permitted`; the body's own requests are served there;
+the exit is a second request, which commits - or rolls back, where the body raised (`_Guard`). A plug's own claim ledger
+(P11) is asked back by its number (`coreproxy.claim_ledger`), handed a connection whose statements run on car-store's
+(`_LedgerConnection`).
+
+`LegacyStore` (an older watcher's state) is a session of car-store's `LegacyStore`, every method of LEGACY its; the
+module's `downgrade_state`, `downgrade_to_v3` and `downgrade_to_v2` are car-store's `downgrade_state`, stamped with the
+reference module's `time.time()` as the test's process reads it.
+
+What is not forwarded (table.py `waits`) stays the reference's own: the private helpers a test reaches into. They run
+on `_connection`, a plain SQLite connection to the same file made when first read - the test's own reach
 into the file, as the test's fixtures make theirs; a test that replaces `_connection` (a crashing connection) changes only
 what those helpers meet, never car-store's (ledger.py reports such a test as the proxy's limit, not as held).
 
@@ -27,7 +36,7 @@ import threading
 import time
 import weakref
 
-from . import PIPE, Refused
+from . import PIPE
 
 # Every method car-store answers (car-harness store.rs `operate`) that the reference's Store has.
 FORWARDED = (
@@ -45,13 +54,18 @@ FORWARDED = (
     "usage_not_checked", "usage_check_taken", "ask_early_check", "early_check_asked", "early_check_taken",
     "usage_checked",
     "heartbeat", "watcher_ended", "watcher_status", "raise_notice", "status_counts", "statistics",
+    "reserve_record",
 )
+# The guards held across a body (`_Guard`): the reference's name, car-store's kind.
+GUARDS = {"submission_guard": "submission", "errand_guard": "errand", "record_guard": "record"}
 # What the reference returns as a tuple or a set, which JSON carries as a list.
-TUPLES = {"reserve_detailed", "request_retry_now", "restore_budget_detailed", "postpone", "unpostpone", "release_hold"}
+TUPLES = {"reserve_detailed", "request_retry_now", "restore_budget_detailed", "postpone", "unpostpone", "release_hold",
+          "reserve_record"}
 SETS = {"disabled_threads", "home_keys"}
 # The claims, whose ledger and carried points cross beside their arguments (_claim_keywords).
-CLAIMS = {"reserve", "reserve_detailed"}
+CLAIMS = {"reserve", "reserve_detailed", "reserve_record"}
 OPEN, CALL, CLOSE, DROP = "coreproxy.store.open", "coreproxy.store.call", "coreproxy.store.close", "coreproxy.store.drop"
+ENTER, EXIT, EXECUTE = "coreproxy.store.guard_enter", "coreproxy.store.guard_exit", "coreproxy.store.ledger_execute"
 
 _SESSIONS = weakref.WeakValueDictionary()
 _NEXT = {"session": 0}
@@ -67,6 +81,79 @@ def _clock(session):
 
 
 PIPE.asks["coreproxy.clock"] = _clock
+
+# What car-store asks back by number while a claim or a guard waits: a plug's own ledger, an errand's `held`.
+_LEDGERS, _HELD = {}, {}
+_NUMBERS = {"next": 0}
+_NUMBERS_LOCK = threading.Lock()
+
+
+def _number() -> int:
+    with _NUMBERS_LOCK:
+        _NUMBERS["next"] += 1
+        return _NUMBERS["next"]
+
+
+class _Rows:
+    """A statement's rows, read out whole, as the reference hands a ledger them (store/ledger.py `_Rows`)."""
+    __slots__ = ("_rows",)
+
+    def __init__(self, rows):
+        self._rows = list(rows)
+
+    def fetchone(self):
+        return self._rows.pop(0) if self._rows else None
+
+    def fetchall(self):
+        rows, self._rows = self._rows, []
+        return rows
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class _LedgerConnection:
+    """The claim's connection as a ledger is handed it: `execute` alone, run on car-store's connection under car-store's
+    authorizer while the claim waits (coreproxy_store.rs `ledger_execute`); over once the ledger has answered."""
+    __slots__ = ("_live",)
+
+    def __init__(self, live):
+        object.__setattr__(self, "_live", live)
+
+    def __setattr__(self, name, value):
+        raise AttributeError("the claim's connection has nothing to set")
+
+    def __delattr__(self, name):
+        raise AttributeError("the claim's connection has nothing to delete")
+
+    def execute(self, statement, parameters=()):
+        if not self._live:
+            raise sqlite3.ProgrammingError("the claim this connection was handed for is over")
+        answer = PIPE.request(EXECUTE, statement=statement, parameters=plain(list(parameters)))
+        error = _raised(answer, sqlite3)
+        if error is not None:
+            raise error
+        return _Rows(tuple(row) for row in answer)
+
+
+def _claim_ledger(number, record, now, carried):
+    """`coreproxy.claim_ledger`: the plug's own hook, asked as the reference's claim asks it; its word, or DEFER."""
+    from codex_auto_resume.domain.plug import Alternative, Point
+    live = [True]
+    try:
+        answer = _LEDGERS[number].claim_ledger(_LedgerConnection(live), record, now,
+                                               frozenset(Point(word) for word in carried))
+    finally:
+        live.clear()
+    return answer.value if isinstance(answer, Alternative) else "DEFER"
+
+
+def _errand_held(number):
+    return bool(_HELD[number]())
+
+
+PIPE.asks["coreproxy.claim_ledger"] = _claim_ledger
+PIPE.asks["coreproxy.errand_held"] = _errand_held
 
 
 def plain(value):
@@ -119,22 +206,105 @@ def _let_go(session):
         _GONE.append(session)
 
 
-def _claim_keywords(kwargs):
-    """A claim's `ledger` and `carried`, which JSON cannot carry as they are: `plugged` (`not guard(ledger).null`) and the
-    points' words, beside the arguments (coreproxy_store.rs `claim`). car-store asks no ledger - a plugged claim's ledger
-    defers (car-store claims.rs) - so only a plug whose `claim_ledger` is the base hook's (DEFER) is forwarded; any other
-    is refused here, never decided as if it deferred (table.py `waits`: Store.reserve_detailed's own P11 ledger)."""
+def _ledger_fields(ledger):
+    """A plug as JSON carries it (coreproxy_store.rs `ledger_of`): `plugged` (`not guard(ledger).null`), and `ledger`, the
+    number of a plug whose own `claim_ledger` car-store asks back; a plug with the base hook's (DEFER) is asked nothing.
+    Returns the fields and the number to let go once car-store is done with it (None)."""
     # `guard(ledger).null` as data, no function of the reference's run (reach counts what the proxy runs as the test's)
     from codex_auto_resume.domain.plug import NULL, Guarded, Plug
-    kwargs = dict(kwargs)
-    ledger = kwargs.pop("ledger", None)
     plug = ledger.plug if isinstance(ledger, Guarded) else ledger
     plug = plug if isinstance(plug, Plug) else NULL
-    carried = kwargs.pop("carried", frozenset())
-    if plug is not NULL and type(plug).claim_ledger is not Plug.claim_ledger:
-        raise Refused("the core proxy does not carry a plug's own claim ledger (P11, %s.claim_ledger): car-store asks "
-                      "none" % type(plug).__name__)
-    return kwargs, {"plugged": plug is not NULL, "carried": sorted(plain(point) for point in carried)}
+    fields = {"plugged": plug is not NULL}
+    if plug is NULL or type(plug).claim_ledger is Plug.claim_ledger:
+        return fields, None
+    number = _number()
+    _LEDGERS[number] = plug
+    fields["ledger"] = number
+    return fields, number
+
+
+def _claim_keywords(kwargs):
+    """A claim's `ledger` and `carried`, which JSON cannot carry as they are: `_ledger_fields` and the points' words,
+    beside the arguments (coreproxy_store.rs `claim`)."""
+    kwargs = dict(kwargs)
+    fields, number = _ledger_fields(kwargs.pop("ledger", None))
+    fields["carried"] = sorted(plain(point) for point in kwargs.pop("carried", frozenset()))
+    return kwargs, fields, number
+
+
+class _Guard:
+    """One of car-store's guards, held across a `with` body as the reference's transaction is: the enter asks car-store
+    to begin it (`permitted`, read under its write lock); the exit ends it - committed, or rolled back where the body
+    raised. Entered once, as the reference's context manager is."""
+
+    def __init__(self, store, kind, fields, ledger=None, held=None):
+        self.store, self.kind, self.fields = store, kind, fields
+        self.ledger, self.held, self.number = ledger, held, None
+
+    def __enter__(self):
+        if self.number is not None:
+            raise RuntimeError("generator didn't yield")
+        self.number = number = _number()
+        fields = dict(self.fields)
+        if self.held is not None:
+            _HELD[number] = self.held
+            fields["held"] = True
+        if self.kind == "record":
+            ledger_fields, self.ledger = _ledger_fields(self.ledger)
+            fields.update(ledger_fields)
+        with PIPE.lock:
+            _flush_gone()
+            try:
+                answer = PIPE.request(ENTER, session=self.store._coreproxy_session, kind=self.kind, guard=number,
+                                      method=self.kind + "_guard", **fields)
+            except BaseException:
+                self._forget()
+                raise
+            error = _raised(answer, self.store._coreproxy_module)
+            if error is not None:
+                self._forget()
+                raise error
+            PIPE.hold()
+        return answer
+
+    def __exit__(self, exc_type, exc, traceback):
+        try:
+            answer = PIPE.request(EXIT, guard=self.number, raised=exc_type is not None)
+        finally:
+            PIPE.let_go()
+            self._forget()
+        error = _raised(answer, self.store._coreproxy_module)
+        if error is not None and exc_type is None:
+            raise error
+        return False
+
+    def _forget(self):
+        _HELD.pop(self.number, None)
+        if isinstance(self.ledger, int):
+            _LEDGERS.pop(self.ledger, None)
+
+
+def _guard(name, reference):
+    """`submission_guard(interruption_id)`, `errand_guard(*, held=None)`, `record_guard(record, ledger, now)`."""
+    signature = inspect.signature(reference)
+    kind = GUARDS[name]
+
+    def guarded(self, *args, **kwargs):
+        bound = signature.bind(self, *args, **kwargs)
+        bound.apply_defaults()
+        given = dict(bound.arguments)
+        given.pop("self", None)
+        if kind == "errand":
+            return _Guard(self, kind, {}, held=given.get("held"))
+        if kind == "record":
+            return _Guard(self, kind, {"args": plain([given["record"], None, given["now"]])}, ledger=given["ledger"])
+        return _Guard(self, kind, {"args": plain([given["interruption_id"]])})
+
+    guarded.__name__ = guarded.__qualname__ = name
+    guarded.__doc__ = reference.__doc__
+    guarded.__wrapped__ = reference
+    guarded.__coreproxy__ = name
+    return guarded
 
 
 def _forwarder(name, reference):
@@ -142,12 +312,15 @@ def _forwarder(name, reference):
 
     def forwarded(self, *args, **kwargs):
         signature.bind(self, *args, **kwargs)             # the reference's TypeError for a call it would refuse
-        extra = {}
+        extra, number = {}, None
         if name in CLAIMS:
-            kwargs, extra = _claim_keywords(kwargs)
+            kwargs, extra, number = _claim_keywords(kwargs)
         _flush_gone()
-        answer = PIPE.request(CALL, session=self._coreproxy_session, method=name, args=plain(list(args)),
-                              kwargs=plain(kwargs), **extra)
+        try:
+            answer = PIPE.request(CALL, session=self._coreproxy_session, method=name, args=plain(list(args)),
+                                  kwargs=plain(kwargs), **extra)
+        finally:
+            _LEDGERS.pop(number, None)
         error = _raised(answer, self._coreproxy_module)
         if error is not None:
             raise error
@@ -168,7 +341,7 @@ def _install(reference):
     """The class that replaces the reference's `Store`: its subclass, every FORWARDED method car-store's."""
     import sys
     module = sys.modules[reference.__module__]
-    missing = [name for name in FORWARDED if not callable(getattr(reference, name, None))]
+    missing = [name for name in FORWARDED + tuple(GUARDS) if not callable(getattr(reference, name, None))]
     if missing:
         raise AttributeError("the reference's Store has no %s: table.py and FORWARDED are out of step" % missing)
     opening = inspect.signature(reference.__init__)
@@ -237,7 +410,149 @@ def _install(reference):
                  "__doc__": reference.__doc__, "__coreproxy__": "store"}
     for name in FORWARDED:
         namespace[name] = _forwarder(name, getattr(reference, name))
+    for name in GUARDS:
+        namespace[name] = _guard(name, getattr(reference, name))
     return type(reference.__name__, (reference,), namespace)
+
+
+# Every method car-store's LegacyStore answers (store.rs `operate_legacy`).
+LEGACY = ("settings", "set_enabled", "thread_enabled", "set_thread_enabled", "cancel_thread", "status_counts",
+          "thread_of", "disabled_threads")
+LEGACY_OPEN, LEGACY_CALL, LEGACY_CLOSE = ("coreproxy.store.legacy_open", "coreproxy.store.legacy_call",
+                                          "coreproxy.store.legacy_close")
+
+
+def _legacy_forwarder(name, reference):
+    signature = inspect.signature(reference)
+
+    def forwarded(self, *args, **kwargs):
+        bound = signature.bind(self, *args, **kwargs)
+        bound.arguments.pop("_ignored", None)              # `**_ignored`: what the newer Store's callers add
+        positional = [value for key, value in bound.arguments.items() if key != "self"]
+        _flush_gone()
+        answer = PIPE.request(LEGACY_CALL, session=self._coreproxy_session, method=name, args=plain(positional))
+        error = _raised(answer, self._coreproxy_module)
+        if error is not None:
+            raise error
+        return set(answer) if name == "disabled_threads" and isinstance(answer, list) else answer
+
+    forwarded.__name__ = forwarded.__qualname__ = name
+    forwarded.__doc__ = reference.__doc__
+    forwarded.__wrapped__ = reference
+    forwarded.__coreproxy__ = name
+    return forwarded
+
+
+def _install_legacy(reference):
+    """The class that replaces the reference's `LegacyStore`: its subclass, every LEGACY method car-store's."""
+    import sys
+    from codex_auto_resume import machine
+    module = sys.modules["codex_auto_resume.store"]
+    missing = [name for name in LEGACY if not callable(getattr(reference, name, None))]
+    if missing:
+        raise AttributeError("the reference's LegacyStore has no %s: LEGACY is out of step" % missing)
+
+    def __init__(self, state_dir):
+        self.path = Path(state_dir) / "state.sqlite"
+        self._coreproxy_module = module
+        self._coreproxy_raw = None
+        _flush_gone()
+        _NEXT["session"] += 1
+        self._coreproxy_session = session = _NEXT["session"]
+        answer = PIPE.request(LEGACY_OPEN, session=session, home=str(state_dir))
+        error = _raised(answer, module)
+        if error is not None:
+            _let_go(session)
+            raise error
+        self.version = answer["version"]
+        self._states = machine.V2_STATES if self.version < 3 else machine.STATES
+        self._terminal = self._states & machine.TERMINAL
+        weakref.finalize(self, _let_go, session)
+
+    def close(self):
+        raw = self.__dict__.get("_coreproxy_raw")
+        if raw is not None:
+            raw.close()
+        self.__dict__["_coreproxy_raw"] = None
+        self.__dict__["_coreproxy_closed"] = True
+        PIPE.request(LEGACY_CLOSE, session=self._coreproxy_session)
+
+    def _get_connection(self):
+        """A plain connection to the same file for the reference's own helpers, made when first read (None closed)."""
+        raw = self.__dict__.get("_coreproxy_raw")
+        if raw is None and not self.__dict__.get("_coreproxy_closed"):
+            raw = sqlite3.connect(self.path, timeout=10, isolation_level=None, check_same_thread=False)
+            raw.execute("PRAGMA trusted_schema=OFF")
+            self.__dict__["_coreproxy_raw"] = raw
+        return raw
+
+    def _set_connection(self, value):
+        self.__dict__["_coreproxy_raw"] = value
+        if value is None:
+            self.__dict__["_coreproxy_closed"] = True
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
+
+    namespace = {"__init__": __init__, "close": close, "__enter__": __enter__, "__exit__": __exit__,
+                 "_connection": property(_get_connection, _set_connection),
+                 "__module__": reference.__module__, "__qualname__": reference.__qualname__,
+                 "__doc__": reference.__doc__, "__coreproxy__": "legacy"}
+    for name in LEGACY:
+        namespace[name] = _legacy_forwarder(name, getattr(reference, name))
+    return type(reference.__name__, (reference,), namespace)
+
+
+def _downgrade(state_dir, target):
+    """`downgrade_state(state_dir, target)`, car-store's (coreproxy_store.rs `downgrade`)."""
+    import sys
+    module = sys.modules["codex_auto_resume.store"]
+    if isinstance(target, bool) or not isinstance(target, int):
+        target = -1                                       # not one of TARGETS: car-store's own refusal
+    now = sys.modules["codex_auto_resume.store.downgrade"].time.time()
+    _flush_gone()
+    answer = PIPE.request("coreproxy.store.downgrade", home=str(state_dir), target=target, now=now)
+    error = _raised(answer, module)
+    if error is not None:
+        raise error
+    return answer
+
+
+def _function(name, reference, body):
+    signature = inspect.signature(reference)
+
+    def forwarded(*args, **kwargs):
+        signature.bind(*args, **kwargs)
+        return body(*args, **kwargs)
+
+    forwarded.__name__ = forwarded.__qualname__ = name
+    forwarded.__module__ = reference.__module__
+    forwarded.__doc__ = reference.__doc__
+    forwarded.__wrapped__ = reference
+    forwarded.__coreproxy__ = name
+    return forwarded
+
+
+class LegacyStore:
+    """The forwarder table.py names for `LegacyStore` (`_install_legacy`)."""
+    __coreproxy_install__ = staticmethod(_install_legacy)
+
+
+class downgrade_state:  # noqa: N801 - the reference's name, as table.py names it
+    __coreproxy_install__ = staticmethod(lambda reference: _function("downgrade_state", reference, _downgrade))
+
+
+class downgrade_to_v3:  # noqa: N801
+    __coreproxy_install__ = staticmethod(
+        lambda reference: _function("downgrade_to_v3", reference, lambda state_dir: _downgrade(state_dir, 3)))
+
+
+class downgrade_to_v2:  # noqa: N801
+    __coreproxy_install__ = staticmethod(
+        lambda reference: _function("downgrade_to_v2", reference, lambda state_dir: _downgrade(state_dir, 2)))
 
 
 class Store:

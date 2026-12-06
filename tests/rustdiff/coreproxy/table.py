@@ -25,22 +25,11 @@ AREAS = {"store": "coreproxy_store.rs"}
 MODULES = {
     "codex_auto_resume.store": Row(
         "coreproxy-store",
-        forwards={"Store": "store.Store"},
+        forwards={"Store": "store.Store", "LegacyStore": "store.LegacyStore", "downgrade_state": "store.downgrade_state",
+                  "downgrade_to_v3": "store.downgrade_to_v3", "downgrade_to_v2": "store.downgrade_to_v2"},
         waits={
-            "Store.submission_guard": "a context manager whose body runs in Python while the write lock is held: a "
-                                      "transaction across requests (a session transaction car-store has no call for)",
-            "Store.reserve_detailed(ledger=<a plug with its own claim_ledger>)": "P11: car-store asks no ledger (a "
-                                      "plugged claim's ledger defers); a plug whose claim_ledger is its own is refused "
-                                      "by the proxy (store.py `_claim_keywords`), never decided as deferring",
-            "Store.errand_guard": "the plug's errand guard: a context manager held across the plug's own work",
-            "Store.reserve_record": "the plug's claim with the edition's ledger (P11): the ledger is a Python object",
-            "Store.record_guard": "the plug's record guard with the edition's ledger: a context manager",
             "Store._*": "private helpers (`_transaction`, `_read`, `_row`, ...) a test reaches into: the reference's, on "
                         "a plain SQLite connection to the same file (store.py `_connection`)",
-            "LegacyStore": "an older release's state, read-only: car-harness `store.legacy` has no session yet",
-            "downgrade_state": "a module function (car-harness `store.downgrade` exists; its forwarder waits)",
-            "downgrade_to_v2": "a module function: waits",
-            "downgrade_to_v3": "a module function: waits",
         },
         note="seat coreproxy-store: every method car-store answers (store.py FORWARDED) is car-store's over a session of "
              "car-harness coreproxy_store.rs; the validators, columns and constants are the reference's data",

@@ -84,6 +84,9 @@ pub fn coreproxy_line(line: &str) -> Option<(Value, Value)> {
     if !call.starts_with("coreproxy.") {
         return None;
     }
+    if let Some(ended) = coreproxy_store::guarded(&call, &request) {
+        return Some(ended); // a guard held across requests answers its exit's id (coreproxy_store.rs)
+    }
     let value = coreproxy(&call, &request);
     Some((id, object([("ok", Value::Bool(true)), ("value", value)])))
 }

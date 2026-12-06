@@ -579,7 +579,7 @@ fn operate(store: &Store, method: &str, call: &Call<'_>) -> Answer {
 }
 
 /// One operation on a legacy store.
-fn operate_legacy(store: &LegacyStore, method: &str, call: &Call<'_>) -> Answer {
+pub(crate) fn operate_legacy(store: &LegacyStore, method: &str, call: &Call<'_>) -> Answer {
     Ok(match method {
         "pragma" => store.pragma(&call.text(0, "name")?)?,
         "settings" => Value::Object(store.settings()?),

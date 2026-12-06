@@ -220,6 +220,17 @@ def run(files, edition: str, python: str | None, out: dict) -> int:
     return worst
 
 
+def fault_name(call: str) -> str | None:
+    """The name CAR_COREPROXY_FAULT takes for a counted call (coreproxy_store.rs `faulted`): a method, a guard
+    (`submission_guard`, ...), `LegacyStore.<method>`, `downgrade_state` or `open`; None for what has no fault."""
+    head, _, method = call.partition(" ")
+    if head in ("coreproxy.store.call", "coreproxy.store.guard_enter") and method:
+        return method
+    if head == "coreproxy.store.legacy_call" and method:
+        return "LegacyStore." + method
+    return {"coreproxy.store.open": "open", "coreproxy.store.downgrade": "downgrade_state"}.get(head)
+
+
 def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
     """Each method's fault on the Rust lane of the files that call it, the quickest first, until one file's tests die:
     the ids it killed (passed without the fault, not with it). A method no file kills is NOT KILLED (not counted held)."""
@@ -232,10 +243,9 @@ def faults(files, edition: str, python: str | None, methods, out: dict) -> int:
             cost[name] = time.perf_counter() - started
             base[name] = got
             for call in calls:
-                if call.startswith("coreproxy.store.call "):
-                    used.setdefault(call.split(" ", 1)[1], set()).add(name)
-                elif call == "coreproxy.store.open":
-                    used.setdefault("open", set()).add(name)
+                faulted = fault_name(call)
+                if faulted:
+                    used.setdefault(faulted, set()).add(name)
         for method in (methods or sorted(used)):
             killed, tried = [], []
             for name in sorted(used.get(method, ()), key=lambda each: cost[each]):

@@ -10,27 +10,55 @@
 //!   `store::call` answers it (the value, or `{"raised", "message"}`).
 //! * `coreproxy.store.close` {session}: `close()`; the session stays, closed, so a later call meets "Store is closed".
 //! * `coreproxy.store.drop` {sessions}: the Python objects let go.
+//! * `coreproxy.store.guard_enter` {session, kind, guard, ...} and `coreproxy.store.guard_exit` {guard, raised} (seat
+//!   3a2): `submission_guard`, `errand_guard` and `record_guard`, car-store's own, held across requests as the
+//!   reference's SQLite transaction is held across its `with` body. The enter's reply (`permitted`) is written from
+//!   inside car-store's guard; the requests the body makes are served there ([`serve_until`]) until its exit arrives;
+//!   a body that raised is rolled back (car-store's own unwind guard, `session.rs begin`), any other commits.
+//! * `coreproxy.store.legacy_open` {session, home}, `legacy_call` {session, method, args, kwargs}, `legacy_close`
+//!   {session} (seat 3a2): `LegacyStore`, an older watcher's state, as car-store's `LegacyStore` answers it (store.rs
+//!   `operate_legacy`); `coreproxy.store.downgrade` {home, target, now}: `downgrade_state` (car-store `downgrade.rs`).
+//! * A plug's own claim ledger (P11: `reserve`, `reserve_detailed`, `reserve_record`, `record_guard`) is asked back:
+//!   `{"ask": "coreproxy.claim_ledger", "args": [ledger, record, now, carried]}`, and the statements it runs on the
+//!   connection it is handed come back as `coreproxy.store.ledger_execute` {statement, parameters}, run on car-store's
+//!   connection under car-store's authorizer while the ask waits.
 //!
 //! The mutation switch (TESTS-RUST-DESIGN 6, "a forward no test kills is not counted"): `CAR_COREPROXY_FAULT` names a
 //! forwarded method (or `open`); that method's answer is changed (`fault`) before it is written, and a method the
 //! reference answers None for (WRITES_ONLY) is not run at all. Read here only: this
 //! crate is the dev-only harness, never shipped.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::io::Write;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::Path;
+use std::rc::Rc;
 
 use car_machine::json::{Map, Str, Value};
-use car_policy::plug::Point;
-use car_store::{Options, Store};
+use car_policy::plug::{Alternative, Answer, Guarded, Hook, HookFailed, Ledger, Plug, Point};
+use car_store::{LegacyStore, Options, Store};
 
 use crate::store::raised;
 
 /// The mutation switch's variable.
 pub const FAULT: &str = "CAR_COREPROXY_FAULT";
 
+/// A session's store, shared: a guard holds it while the requests of its body are served, which may open, close and
+/// drop other sessions.
+type Shared = Rc<RefCell<Store>>;
+
 thread_local! {
-    static SESSIONS: RefCell<HashMap<i64, Store>> = RefCell::new(HashMap::new());
+    static SESSIONS: RefCell<HashMap<i64, Shared>> = RefCell::new(HashMap::new());
+    static LEGACY: RefCell<HashMap<i64, LegacyStore>> = RefCell::new(HashMap::new());
+}
+
+fn store_of(session: i64) -> Option<Shared> {
+    SESSIONS.with(|sessions| sessions.borrow().get(&session).cloned())
+}
+
+fn closed() -> Value {
+    raised(&car_store::Error::store("Store is closed"))
 }
 
 fn session_of(request: &Map) -> i64 {
@@ -81,7 +109,11 @@ fn open(request: &Map) -> Value {
                 Str::new("migrated_from"),
                 store.migrated_from.map_or(Value::Null, Value::from),
             );
-            SESSIONS.with(|sessions| sessions.borrow_mut().insert(session, store));
+            SESSIONS.with(|sessions| {
+                sessions
+                    .borrow_mut()
+                    .insert(session, Rc::new(RefCell::new(store)))
+            });
             Value::Object(map)
         }
         Err(error) => raised(&error),
@@ -89,8 +121,9 @@ fn open(request: &Map) -> Value {
 }
 
 /// `reserve` and `reserve_detailed` with what `store::call` leaves at its default: `plugged` (`not guard(ledger).null`)
-/// and `carried` (the points the send carries), sent beside the arguments. car-store asks no ledger (claims.rs: a
-/// plugged claim's ledger defers); store.py forwards only a plug whose `claim_ledger` is the base hook's DEFER.
+/// and `carried` (the points the send carries), sent beside the arguments, and `ledger`, the number of a plug whose own
+/// `claim_ledger` is asked back ([`LedgerAsk`]); a plug with the base hook's (DEFER) sends none, and its claim's ledger
+/// defers as car-store's does with no ledger.
 fn claim(store: &Store, method: &str, request: &Map) -> Value {
     let call = crate::store::Call::of(request);
     let found = (|| -> Result<Value, car_store::Error> {
@@ -104,10 +137,12 @@ fn claim(store: &Store, method: &str, request: &Map) -> Value {
                 .filter_map(|point| car_store::value::text(point).and_then(Point::parse))
                 .collect();
         }
+        let ledger = asked_ledger(request);
+        let claimed = store.reserve_ledgered(&key, now, &options, ledger.as_ref())?;
         Ok(if method == "reserve" {
-            Value::Bool(store.reserve(&key, now, &options)?)
+            Value::Bool(claimed.0)
         } else {
-            crate::store::claimed(store.reserve_detailed(&key, now, &options)?)
+            crate::store::claimed(claimed)
         })
     })();
     found.unwrap_or_else(|error| raised(&error))
@@ -119,22 +154,83 @@ fn call(request: &Map) -> Value {
         .get("method")
         .and_then(car_store::value::text)
         .unwrap_or_default();
-    SESSIONS.with(|sessions| match sessions.borrow().get(&session) {
-        Some(store) if matches!(method, "reserve" | "reserve_detailed") => {
-            claim(store, method, request)
+    let Some(shared) = store_of(session) else {
+        return closed();
+    };
+    let store = shared.borrow();
+    match method {
+        "reserve" | "reserve_detailed" => claim(&store, method, request),
+        "reserve_record" => reserve_record(&store, request),
+        _ => crate::store::call(&store, request),
+    }
+}
+
+/// An argument by position, else by keyword.
+fn argument(request: &Map, index: usize, name: &str) -> Value {
+    let positional = match request.get("args") {
+        Some(Value::Array(args)) => args.get(index).cloned(),
+        _ => None,
+    };
+    positional
+        .or_else(|| match request.get("kwargs") {
+            Some(Value::Object(kwargs)) => kwargs.get(name).cloned(),
+            _ => None,
+        })
+        .unwrap_or(Value::Null)
+}
+
+fn number(value: &Value, name: &str) -> Result<f64, car_store::Error> {
+    match value {
+        Value::Int(_) | Value::Float(_) => {
+            car_store::value::number(value).ok_or_else(|| type_error(name))
         }
-        Some(store) => crate::store::call(store, request),
-        None => raised(&car_store::Error::store("Store is closed")),
-    })
+        _ => Err(type_error(name)),
+    }
+}
+
+fn type_error(name: &str) -> car_store::Error {
+    car_store::Error::Python("TypeError", format!("{name} must be a number"))
+}
+
+fn record_of(value: Value) -> Result<Map, car_store::Error> {
+    match value {
+        Value::Object(record) => Ok(record),
+        _ => Err(car_store::Error::Python(
+            "TypeError",
+            "record must be a dict".into(),
+        )),
+    }
+}
+
+/// `reserve_record(record, now, *, ledger=None, quiet_until=None)` (P2's own records, plugclaims.rs).
+fn reserve_record(store: &Store, request: &Map) -> Value {
+    let found = (|| -> Result<Value, car_store::Error> {
+        let record = record_of(argument(request, 0, "record"))?;
+        let now = number(&argument(request, 1, "now"), "now")?;
+        let quiet_until = match argument(request, usize::MAX, "quiet_until") {
+            Value::Null => None,
+            other => Some(number(&other, "quiet_until")?),
+        };
+        let ledger = ledger_of(request);
+        Ok(crate::store::claimed(store.reserve_record(
+            &record,
+            now,
+            &ledger,
+            quiet_until,
+        )?))
+    })();
+    found.unwrap_or_else(|error| raised(&error))
 }
 
 fn close(request: &Map) -> Value {
     let session = session_of(request);
-    SESSIONS.with(|sessions| {
-        if let Some(store) = sessions.borrow_mut().get_mut(&session) {
-            store.close();
-        }
-    });
+    if let Some(shared) = store_of(session) {
+        // a store closed inside its own guard: the reference's transaction then fails as it ends
+        let Ok(mut store) = shared.try_borrow_mut() else {
+            return raised(&car_store::Error::store("State transaction failed"));
+        };
+        store.close();
+    }
     Value::Null
 }
 
@@ -147,11 +243,345 @@ fn drop_sessions(request: &Map) -> Value {
                     && let Some(key) = found.as_i64()
                 {
                     sessions.remove(&key);
+                    LEGACY.with(|legacy| legacy.borrow_mut().remove(&key));
                 }
             }
         });
     }
     Value::Null
+}
+
+// ------------------------------------------------------------------ an older watcher's state, and going back to it
+
+fn home_of(request: &Map) -> Option<&str> {
+    request.get("home").and_then(car_store::value::text)
+}
+
+fn legacy_open(request: &Map) -> Value {
+    let Some(home) = home_of(request) else {
+        return raised(&car_store::Error::Python(
+            "TypeError",
+            "home is required".into(),
+        ));
+    };
+    match LegacyStore::open(Path::new(home), &crate::links::Probe) {
+        Ok(store) => {
+            let version = Value::from(store.version);
+            LEGACY.with(|legacy| legacy.borrow_mut().insert(session_of(request), store));
+            crate::object([("version", version)])
+        }
+        Err(error) => raised(&error),
+    }
+}
+
+fn legacy_call(request: &Map) -> Value {
+    let method = request
+        .get("method")
+        .and_then(car_store::value::text)
+        .unwrap_or_default();
+    let found = LEGACY.with(|legacy| {
+        legacy.borrow().get(&session_of(request)).map(|store| {
+            crate::store::operate_legacy(store, method, &crate::store::Call::of(request))
+                .unwrap_or_else(|error| raised(&error))
+        })
+    });
+    // the reference's closed LegacyStore meets None as its connection: AttributeError
+    let found = found.unwrap_or_else(|| {
+        raised(&car_store::Error::Python(
+            "AttributeError",
+            "'NoneType' object has no attribute 'execute'".into(),
+        ))
+    });
+    if faulted(&format!("LegacyStore.{method}")) {
+        fault(found)
+    } else {
+        found
+    }
+}
+
+fn legacy_close(request: &Map) -> Value {
+    LEGACY.with(|legacy| {
+        if let Some(store) = legacy.borrow_mut().get_mut(&session_of(request)) {
+            store.close();
+        }
+    });
+    Value::Null
+}
+
+/// `downgrade_state(state_dir, target)`, `now` the reference's `time.time()` as the test's process reads it.
+fn downgrade(request: &Map) -> Value {
+    let Some(home) = home_of(request) else {
+        return raised(&car_store::Error::Python(
+            "TypeError",
+            "home is required".into(),
+        ));
+    };
+    let found = crate::store::downgrade(Path::new(home), request);
+    if faulted("downgrade_state") {
+        fault(found)
+    } else {
+        found
+    }
+}
+
+// ------------------------------------------------------------------ requests served while car-store waits
+
+fn ok(value: Value) -> Value {
+    crate::object([("ok", Value::Bool(true)), ("value", value)])
+}
+
+fn id_of(request: &Map) -> Value {
+    match request.get("id") {
+        Some(Value::Int(int)) => int.as_i64().map_or(Value::Null, Value::from),
+        _ => Value::Null,
+    }
+}
+
+fn call_of(request: &Map) -> Option<&str> {
+    request.get("call").and_then(car_store::value::text)
+}
+
+/// One line on stdout, written as the serve loop writes its replies (main.rs `serve`).
+fn write_line(message: &Value) {
+    use car_machine::json::{Options as Json, to_string};
+    let text = to_string(message, &Json::wire())
+        .or_else(|_| to_string(message, &Json::new()))
+        .unwrap_or_else(|_| "{\"id\": null, \"reply\": {\"ok\": false}}".into());
+    let mut stdout = std::io::stdout().lock();
+    let _ = writeln!(stdout, "{text}").and_then(|()| stdout.flush());
+}
+
+fn reply(id: Value, reply: Value) {
+    write_line(&crate::object([("id", id), ("reply", reply)]));
+}
+
+/// What a line read while car-store waits is to the one waiting.
+enum Seen<R> {
+    /// What it waited for.
+    Done(R),
+    /// A request it answered itself.
+    Answered,
+    /// Anything else: a request is served as the serve loop serves it.
+    Pass,
+}
+
+/// Lines read and requests served while car-store waits inside a guard or a ledger's ask, as the serve loop would serve
+/// them, until `seen` finds what it waits for; None where stdin ended.
+fn serve_until<R>(mut seen: impl FnMut(&Map) -> Seen<R>) -> Option<R> {
+    loop {
+        let line = crate::engine::read_line()?;
+        let line = line.trim_start_matches('\u{feff}').trim();
+        let Ok(Value::Object(message)) = car_machine::compat::loads(line) else {
+            continue;
+        };
+        match seen(&message) {
+            Seen::Done(found) => return Some(found),
+            Seen::Answered => {}
+            Seen::Pass if message.contains_key("call") => {
+                let (id, answer) = crate::coreproxy_line(line).unwrap_or_else(|| {
+                    (
+                        id_of(&message),
+                        crate::rejected("this call is not ported", crate::NOT_PORTED),
+                    )
+                });
+                reply(id, answer);
+            }
+            Seen::Pass => {}
+        }
+    }
+}
+
+/// A question to the Python side whose answer may make requests first (a plug's ledger running statements, an
+/// errand's `held` reading the store): those are served, `answered` taking the ones it knows, until the answer comes.
+fn ask_serving(
+    name: &str,
+    args: Vec<Value>,
+    mut answered: impl FnMut(&Map) -> Option<Value>,
+) -> Result<Value, HookFailed> {
+    write_line(&crate::object([
+        ("ask", Value::from(name)),
+        ("args", Value::Array(args)),
+    ]));
+    let answer = serve_until(|message| {
+        if !message.contains_key("call") {
+            return Seen::Done(message.clone());
+        }
+        match answered(message) {
+            Some(value) => {
+                reply(id_of(message), ok(value));
+                Seen::Answered
+            }
+            None => Seen::Pass,
+        }
+    })
+    .ok_or(HookFailed)?;
+    if answer.contains_key("raise") {
+        return Err(HookFailed);
+    }
+    Ok(answer.get("value").cloned().unwrap_or(Value::Null))
+}
+
+// ------------------------------------------------------------------ P11: a plug's own claim ledger, asked back
+
+/// A plug of the test's whose own `claim_ledger` is asked back by its number (store.py `_LEDGERS`); every other hook
+/// is the base plug's DEFER, as the claims ask none of them.
+struct LedgerAsk(i64);
+
+impl Plug for LedgerAsk {
+    fn claim_ledger(
+        &self,
+        connection: &mut dyn Ledger,
+        record: &Value,
+        now: f64,
+        carried: &[Point],
+    ) -> Hook<Alternative> {
+        let carried = carried
+            .iter()
+            .map(|point| Value::from(point.as_str()))
+            .collect();
+        let args = vec![
+            Value::from(self.0),
+            record.clone(),
+            Value::Float(now),
+            Value::Array(carried),
+        ];
+        let found = ask_serving("coreproxy.claim_ledger", args, |message| {
+            (call_of(message) == Some("coreproxy.store.ledger_execute"))
+                .then(|| ledger_execute(connection, message))
+        })?;
+        Ok(
+            match car_store::value::text(&found).and_then(Alternative::parse) {
+                Some(word) => Answer::Is(word),
+                None => Answer::Defer,
+            },
+        )
+    }
+}
+
+/// A plug of the test's whose `claim_ledger` is the base hook's: not NULL, and its ledger defers.
+struct Deferring;
+
+impl Plug for Deferring {}
+
+/// One statement of a plug's ledger on the claim's connection: its rows, or `{"raised": class, "message": ""}`.
+fn ledger_execute(connection: &mut dyn Ledger, request: &Map) -> Value {
+    let statement = request
+        .get("statement")
+        .and_then(car_store::value::text)
+        .unwrap_or_default();
+    let parameters = match request.get("parameters") {
+        Some(Value::Array(parameters)) => parameters.clone(),
+        _ => Vec::new(),
+    };
+    match connection.execute(statement, &parameters) {
+        Ok(rows) => Value::Array(rows.into_iter().map(Value::Array).collect()),
+        Err(failed) => crate::object([
+            ("raised", Value::from(failed.0)),
+            ("message", Value::from("")),
+        ]),
+    }
+}
+
+/// The plug a request names: `ledger` (asked back) or `plugged` (the base hook's), else NULL's.
+fn ledger_of(request: &Map) -> Guarded {
+    match request.get("ledger") {
+        Some(Value::Int(found)) => Guarded::new(Box::new(LedgerAsk(found.as_i64().unwrap_or(0)))),
+        _ if flag(request, "plugged", false) => Guarded::new(Box::new(Deferring)),
+        _ => Guarded::null(),
+    }
+}
+
+/// A claim's ledger, where one is asked back; None where it defers (car-store's claim with no ledger).
+fn asked_ledger(request: &Map) -> Option<Guarded> {
+    matches!(request.get("ledger"), Some(Value::Int(_))).then(|| ledger_of(request))
+}
+
+// ------------------------------------------------------------------ the guards, held across requests
+
+/// The unwind that rolls back a guard whose body raised (car-store `session.rs begin`'s `RollbackOnUnwind`).
+struct Rollback;
+
+/// `coreproxy.store.guard_enter`: `(id, reply)` of the request that ends it - the exit's, or the enter's where the guard
+/// raised before its body. None for every other call.
+pub fn guarded(call: &str, request: &Map) -> Option<(Value, Value)> {
+    if call != "coreproxy.store.guard_enter" {
+        return None;
+    }
+    let enter = id_of(request);
+    let Some(shared) = store_of(session_of(request)) else {
+        return Some((enter, ok(closed())));
+    };
+    let store = shared.borrow();
+    let kind = request
+        .get("kind")
+        .and_then(car_store::value::text)
+        .unwrap_or_default();
+    let token = request.get("guard").cloned().unwrap_or(Value::Null);
+    let turned = faulted(&format!("{kind}_guard"));
+    let entered = Cell::new(false);
+    let exit = RefCell::new(None::<Value>);
+    let body = |permitted: bool| {
+        entered.set(true);
+        reply(enter.clone(), ok(Value::Bool(permitted != turned)));
+        let ended = serve_until(|message| {
+            if call_of(message) == Some("coreproxy.store.guard_exit")
+                && message.get("guard") == Some(&token)
+            {
+                Seen::Done((id_of(message), flag(message, "raised", false)))
+            } else {
+                Seen::Pass
+            }
+        });
+        let Some((id, raised)) = ended else {
+            resume_unwind(Box::new(Rollback));
+        };
+        *exit.borrow_mut() = Some(id);
+        if raised {
+            resume_unwind(Box::new(Rollback));
+        }
+    };
+    let outcome = catch_unwind(AssertUnwindSafe(|| match kind {
+        "submission" => {
+            let key = car_store::value::text(&argument(request, 0, "interruption_id"))
+                .unwrap_or_default()
+                .to_owned();
+            store.submission_guard(&key, body)
+        }
+        "errand" => {
+            if flag(request, "held", false) {
+                let mut held = || -> Result<bool, &'static str> {
+                    ask_serving("coreproxy.errand_held", vec![token.clone()], |_| None)
+                        .map(|found| car_store::value::truthy(&found))
+                        .map_err(|_| "RuntimeError")
+                };
+                store.errand_guard(Some(&mut held), body)
+            } else {
+                store.errand_guard(None, body)
+            }
+        }
+        "record" => {
+            let record = record_of(argument(request, 0, "record"));
+            let now = number(&argument(request, 2, "now"), "now");
+            match (record, now) {
+                (Ok(record), Ok(now)) => {
+                    store.record_guard(&record, &ledger_of(request), now, body)
+                }
+                (Err(error), _) | (_, Err(error)) => Err(error),
+            }
+        }
+        _ => Err(car_store::Error::Python(
+            "ValueError",
+            format!("no guard {kind}"),
+        )),
+    }));
+    let exit = exit.into_inner().unwrap_or(Value::Null);
+    Some(match outcome {
+        Ok(Ok(())) => (exit, ok(Value::Null)),
+        Ok(Err(error)) if entered.get() => (exit, ok(raised(&error))),
+        Ok(Err(error)) => (enter, ok(raised(&error))),
+        Err(unwound) if unwound.is::<Rollback>() => (exit, ok(Value::Null)),
+        Err(unwound) => resume_unwind(unwound),
+    })
 }
 
 /// Whether an answer is a raise (`{"raised", "message"}`, `store::raised`'s shape).
@@ -227,6 +657,10 @@ pub fn answer(op: &str, request: &Map) -> Value {
         }
         "close" => close(request),
         "drop" => drop_sessions(request),
+        "legacy_open" => legacy_open(request),
+        "legacy_call" => legacy_call(request),
+        "legacy_close" => legacy_close(request),
+        "downgrade" => downgrade(request),
         _ => crate::rejected("this call is not ported", crate::NOT_PORTED),
     }
 }
