@@ -56,7 +56,7 @@
  },
  "test_cli.StartupTests.test_cli_install_startup_registers_once": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_cli.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
+  "by": "rust/crates/car-bin/tests/twin_cli.rs install_startup_registers_once_and_always_pins_the_effective_home (the Run key read back by value name: exactly one value, the product's) (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_cli.rs)"
  },
  "test_cli.StartupTests.test_registered_command_always_pins_the_effective_home": {
   "kind": "HELD-ELSEWHERE",
@@ -90,7 +90,7 @@
  },
  "test_continuation.WatcherSendsTheConfiguredMessageTests.test_a_failure_building_the_text_falls_back_and_is_logged": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-engine/tests/twin_continuation.rs (the Rust core's skip names it: continuation.for_settings is patched to raise, which the Rust core's engine never sees; twin: rust/crates/car-engine/tests/twin_continuation.rs)"
+  "by": "rust/crates/car-engine/tests/twin_continuation.rs (the Rust core's skip names it: continuation.for_settings is patched to raise, which the Rust core's engine never sees; twin: rust/crates/car-engine/tests/twin_continuation.rs); run: tests/rustdiff/diffs_engine.py EngineTraceDiff.test_continuation_text_fallback (car-engine against the reference, a budget of NaN making the text fail on both cores: one send of the standard words of the record's category in English, continuation_text_fallback logged)"
  },
  "test_continuation.WatcherSendsTheConfiguredMessageTests.test_the_text_is_decided_before_anything_is_claimed": {
   "kind": "HELD-ELSEWHERE",
@@ -98,7 +98,7 @@
  },
  "test_control.BridgeTests.test_a_dashboard_part_that_fails_costs_only_that_part": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-control/tests/twin_control_dashboard.rs (the Rust core's skip names it: Store.history is patched, which the Rust core's store never sees; twin: rust/crates/car-control/tests/twin_control_dashboard.rs)"
+  "by": "rust/crates/car-control/tests/twin_control_dashboard.rs a_failed_history_costs_neither_the_status_nor_the_pending_list, a_failed_history_costs_neither_the_status_nor_the_week (the history refused by a record car-store's validator refuses; the pending list and the week kept, each error only its own part's) (the Rust core's skip names it: Store.history is patched, which the Rust core's store never sees; twin: rust/crates/car-control/tests/twin_control_dashboard.rs)"
  },
  "test_control.StartWatcherTests.test_the_bridge_exposes_it": {
   "kind": "HELD-ELSEWHERE",
@@ -112,39 +112,39 @@
  },
  "test_doctor_engine_elsewhere.AnotherOfficialEngineTests.test_an_app_serving_from_the_engine_found_says_what_it_always_said": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_app_serving_from_another_official_engine_is_looked_at_again_on_that_engine; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_doctor_engine_elsewhere.AnotherOfficialEngineTests.test_another_official_build_in_bin_is_found_by_discovery_itself": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_app_serving_from_another_official_engine_is_looked_at_again_on_that_engine; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs (discovery's own choice among engines runs on the real Platform, no seam: the found engine is stood in for)"
  },
  "test_doctor_engine_elsewhere.AnotherOfficialEngineTests.test_status_says_the_same": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_app_serving_from_another_official_engine_is_looked_at_again_on_that_engine; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_doctor_engine_elsewhere.AnotherOfficialEngineTests.test_the_app_serving_from_its_signed_package_is_no_problem": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_app_serving_from_another_official_engine_is_looked_at_again_on_that_engine; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_doctor_engine_elsewhere.SetupsLastWordTests.test_an_unofficial_one_still_warns": {
   "kind": "HELD-ELSEWHERE",
-  "by": "tests/rustdiff/diffs_coreport2.py PairingDiff; rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twins: diffs_coreport2 PairingDiff, twin_doctor_signer.rs)"
+  "by": "tests/rustdiff/diffs_coreport2.py PairingDiff; rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twins: diffs_coreport2 PairingDiff, twin_doctor_signer.rs); run: tests/rustdiff/diffs_coreport2.py PairingDiff.test_the_app_serving_an_unsigned_engine_of_its_package (real processes; the Rust doctor's exit 1 and lines fed to build/rust_install/install.ps1's closing block: '[!]  The health check reported a problem' and the problem named in the last word)"
  },
  "test_doctor_engine_elsewhere.StillAProblemTests.test_a_named_engine_is_never_second_guessed": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_engine_that_did_not_move_or_a_refused_discovery_leaves_it_unmatched; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_doctor_engine_elsewhere.StillAProblemTests.test_a_server_not_signed_by_openai_is_still_reported": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_engine_that_did_not_move_or_a_refused_discovery_leaves_it_unmatched; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_doctor_engine_elsewhere.StillAProblemTests.test_a_signed_server_that_fails_its_engine_checks_is_still_reported": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs)"
+  "by": "rust/crates/car-codex/tests/twin_doctor_signer.rs (the Rust core's skip names it: the engine's stand-ins are Python patches; twin: rust/crates/car-codex/tests/twin_doctor_signer.rs); run with car-bin's doctor and status: rust/crates/car-bin/tests/twin_doctor_elsewhere.rs the_doctor_and_the_status_say_the_engine_the_app_serves_from; the pairing's look again: rust/crates/car-watcher/tests/twin_pairing_again.rs an_engine_that_did_not_move_or_a_refused_discovery_leaves_it_unmatched; which engine is official: rust/crates/car-codex/tests/twin_doctor_signer.rs"
  },
  "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_downgrade.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs)"
+  "by": "rust/crates/car-bin/tests/twin_downgrade.rs a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing; v0.6.10's store opening what is left: tests/rustdiff/diffs_store.py DowngradedUnderTheLockDiff.test_what_the_cancel_and_the_pause_leave_v0_6_10_opens (a record in every state, converted to 3, the cancel's and the pause's LegacyStore calls alike on both stores, then tests/released.py runs v0.6.10's Store on car-store's file: not refused, schema 3, every record) (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_downgrade.rs)"
  },
  "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": {
   "kind": "HELD-ELSEWHERE",
@@ -163,7 +163,7 @@
  },
  "test_edition.EditionFromTests.test_in_the_standard_edition_the_change_is_noted_and_nothing_is_done": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_edition_from.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)"
+  "by": "rust/crates/car-bin/tests/twin_edition_from.rs install_edition_from_tells_the_new_editions_plug_and_refuses_what_it_cannot_set_up (the standard edition's NULL told edition_changed(advanced) once) (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_edition_from.rs)"
  },
  "test_edition.EditionFromTests.test_the_new_editions_plug_is_told_which_edition_it_replaced": {
   "kind": "HELD-ELSEWHERE",
@@ -177,7 +177,7 @@
  },
  "test_plug_points.MovedTests.test_null_is_never_told": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-engine/tests/twin_null_never_told.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-engine/tests/twin_null_never_told.rs)"
+  "by": "rust/crates/car-engine/tests/twin_null_never_told.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-engine/tests/twin_null_never_told.rs); run: tests/rustdiff/diffs_engine_plug.py EnginePlugDiff.test_null_is_never_told (due -> recovered with NULL and with a plug wanting P14, against the reference: the plug told the moves, no question reaching a plug with NULL; whether NULL's Guarded is entered at all is unobservable, a RETIRED candidate)"
  },
  "test_python315_lazy.SameWithAndWithoutTests.test_every_table_of_every_module_is_the_same": {
   "kind": "RETIRED",
@@ -189,11 +189,11 @@
  },
  "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_installed_home.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_installed_home.rs)"
+  "by": "rust/crates/car-bin/tests/twin_installed_home.rs the_bridge_and_the_mcp_server_find_the_same_home (car_bin::roles::bridge and roles::mcp run in process from an installed project root and from a checkout: the state each opens) (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_installed_home.rs)"
  },
  "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-control/tests/twin_utf8_streams.rs (the Rust core's skip names it: the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs)"
+  "by": "rust/crates/car-control/tests/twin_utf8_streams.rs the_mcp_server_writes_utf8_lines_and_reads_a_crlf_line_as_its_line, the_bridge_reads_and_writes_utf8_lines (UTF-8 out, '\n' line ends, a '\r\n' and a lone '\r' line read; the refusal part - no reconfigure, a ValueError or OSError from it - is a RETIRED candidate: no Rust stream lacks or refuses it) (the Rust core's skip names it: the Rust core reconfigures no Python stream; twin: rust/crates/car-control/tests/twin_utf8_streams.rs)"
  },
  "test_start_with_codex.PlugReasonTests.test_the_mcp_server_asks_for_the_look": {
   "kind": "HELD-ELSEWHERE",
@@ -202,10 +202,10 @@
  },
  "test_start_with_codex.StarterThreadTests.test_the_start_for_codex_thread_is_a_daemon": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs (the Rust core's skip names it: the daemon thread is a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)"
+  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs the_start_for_codex_thread_is_named_and_the_finished_server_waits_the_grace_at_most (roles::mcp run: the thread named start-for-codex, the finished server returning within the grace while the start still runs) (the Rust core's skip names it: the daemon thread is a Python object the Rust core does not have; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)"
  },
  "test_start_with_codex.SurfaceTests.test_the_mcp_server_starts_it_only_for_an_installation": {
   "kind": "HELD-ELSEWHERE",
-  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)"
+  "by": "rust/crates/car-bin/tests/twin_start_with_codex.rs the_mcp_server_starts_it_only_for_an_installation (roles::mcp run: one start, logged at the resolved home, for an installed project root; none for a checkout) (the Rust core's skip names it: a check the Rust core cannot be asked; twin: rust/crates/car-bin/tests/twin_start_with_codex.rs)"
  }
 }
