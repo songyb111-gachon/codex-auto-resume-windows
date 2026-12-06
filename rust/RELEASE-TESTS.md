@@ -38,8 +38,10 @@ ForkPullRequestTests).
 That the switch loses no test is proved, not assumed: a run of the side-by-side commit (test.yml's Python lanes beside the
 gate) keeps every part's outcomes, and `python scripts/test_parts.py --held <downloaded run> --held-report held.json`
 says, for every test id the Python lanes ran (by id, edition and tree), whether the gate's jobs ran it too and how it
-ended. It exits 0 only when none is MISSING, in an OTHER-PLACE, SKIPPED-NOW or FAILS-NOW, except what a committed ledger
-(`--held-ledger`) holds with its reason.
+ended. It exits 0 only when none is MISSING, in an OTHER-PLACE, SKIPPED-NOW, FAILS-NOW or UNREVIEWED, except what the
+committed ledger `tests/held_ledger.json` (`--held-ledger`) holds: a skip or an absence (never a failure) held by a cargo
+test or diff case a reviewer has reproduced (its `reviewed`), or retired by the owner's dated word. A subtest the Python
+lanes skipped is held by its whole test passing, a skipped setUpClass by its class's tests passing.
 
 The counts below are `python -X utf8 tests/rustdiff/rust_lanes.py --inventory --markdown` at commit 9cb1eeb7d (the
 first beta's candidate); the script is the definition, this page a record of it. `tests/test_rust_lanes.py`

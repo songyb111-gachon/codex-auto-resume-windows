@@ -826,16 +826,101 @@ class HeldTests(unittest.TestCase):
         intended = dict(failing, intended={"test_q.Q.test_z": "INTENDED.md row 7"})
         self.assertEqual(self.held(self.run_of(**{"rust-proxy-1": intended}))[0], 0)
 
+    TWIN = "rust/crates/car-bin/tests/twin_cli.rs"
+
     def test_the_ledger_holds_an_id_only_with_a_kind_and_a_holder(self):
         artifacts = self.run_of(**{"rust-main-view-1": None})
-        ledger = {"test_a.A.test_x": {"kind": "HELD-ELSEWHERE", "by": "car-bin tests::main_view_x"}}
+        ledger = {"about": "what holds what", "test_a.A.test_x": {
+            "kind": "HELD-ELSEWHERE", "by": self.TWIN + " main_view_x", "reviewed": "seat r 2026-12-07: ran, same case"}}
         code, said, report = self.held(artifacts, ledger)
         self.assertEqual(code, 0, said)
         self.assertIn("HELD-ELSEWHERE", [row["verdict"] for row in report["ids"]])
-        for wrong in ({"kind": "SKIP", "by": "x"}, {"kind": "RETIRED", "by": " "}, "yes"):
+        retired = {"test_a.A.test_x": {"kind": "RETIRED", "by": "owner 2026-12-06: given up (L1)"}}
+        self.assertEqual(self.held(artifacts, retired)[0], 0)
+        for wrong in ({"kind": "SKIP", "by": "x"}, {"kind": "RETIRED", "by": " "}, "yes",
+                      # a holder is a file of this tree, first; a retirement is the owner's dated word
+                      {"kind": "HELD-ELSEWHERE", "by": "car-bin tests::main_view_x"},
+                      {"kind": "RETIRED", "by": "the owner said so"},
+                      {"kind": "HELD-ELSEWHERE", "by": self.TWIN, "reviewed": " "}):
             with self.subTest(entry=wrong), self.assertRaises(parts.Refused):
                 self.held(artifacts, {"test_a.A.test_x": wrong})
 
+    def test_a_holder_no_reviewer_has_reproduced_holds_nothing_yet(self):
+        # TESTS-RUST-DESIGN section 6: HELD-ELSEWHERE is "reproduced by the reviewer"; until then the id is a finding.
+        now = dict(self.NEW, outcomes={"test_a.A.test_x": "skip", "test_a.A.test_y": "skip"})
+        artifacts = self.run_of(**{"rust-outcomes-standard-1": now})
+        code, said, report = self.held(artifacts, {"test_a.A.test_x": {"kind": "HELD-ELSEWHERE", "by": self.TWIN}})
+        self.assertEqual(code, 1, said)
+        row = [row for row in report["ids"] if row["id"] == "test_a.A.test_x" and row["tree"] == "dev"][0]
+        self.assertEqual(row["verdict"], "UNREVIEWED")
+        self.assertIn(self.TWIN, row["where"])
+        reviewed = {"test_a.A.test_x": {"kind": "HELD-ELSEWHERE", "by": self.TWIN, "reviewed": "seat r: ran it"}}
+        self.assertEqual(self.held(artifacts, reviewed)[0], 0)
+        # a ledger entry holds a skip or an absence, never a failure
+        failing = dict(self.NEW, outcomes={"test_a.A.test_x": "fail", "test_a.A.test_y": "skip"})
+        code, said, report = self.held(self.run_of(**{"rust-outcomes-standard-1": failing}), reviewed)
+        self.assertEqual(code, 1)
+        self.assertIn("FAILS-NOW", [row["verdict"] for row in report["ids"]])
+
+    def test_a_skipped_subtest_or_class_held_only_by_its_whole_test_or_class_passing(self):
+        old = dict(self.OLD, outcomes={"test_a.A.test_x": "pass", "test_a.A.test_y": "skip",
+                                       "test_a.A.test_s [one]": "skip", "setUpClass (test_a.B)": "skip"})
+        new = dict(self.NEW, outcomes={"test_a.A.test_x": "pass", "test_a.A.test_y": "skip",
+                                       "test_a.A.test_s": "pass", "test_a.B.test_b": "pass"})
+        artifacts = self.run_of(**{"outcomes-standard-3.13-1": old, "outcomes-standard-3.15-1": old,
+                                   "rust-outcomes-standard-1": new})
+        code, said, report = self.held(artifacts)
+        self.assertEqual(code, 0, said)
+        for name in ("test_a.A.test_s [one]", "setUpClass (test_a.B)"):
+            row = [row for row in report["ids"] if row["id"] == name][0]
+            self.assertEqual(row["verdict"], "HELD", row)
+        # its test failing, or no test of its class passing, holds nothing
+        for changed in ({"test_a.A.test_s": "fail"}, {"test_a.B.test_b": "skip"}, {"test_a.A.test_s": "skip"}):
+            with self.subTest(now=changed):
+                outcomes = dict(new["outcomes"], **changed)
+                code, said, report = self.held(dict(artifacts, **{"rust-outcomes-standard-1": dict(new, outcomes=outcomes)}))
+                self.assertEqual(code, 1, said)
+        # a skip held only because it was one: an old pass is never held by a subtest shape
+        passed = dict(old, outcomes=dict(old["outcomes"], **{"test_a.A.test_s [one]": "pass"}))
+        code, said, report = self.held(dict(artifacts, **{"outcomes-standard-3.13-1": passed,
+                                                          "outcomes-standard-3.15-1": passed}))
+        self.assertEqual(code, 1, said)
+
+    def test_a_test_kept_only_as_its_subtests_is_what_they_came_out_as(self):
+        # The recorder keeps a subtest only where it skipped or failed, and then no pass for its test: a pass of the
+        # old lanes is skipped now, in part at least, and only the ledger holds it.
+        new = dict(self.NEW, outcomes={"test_a.A.test_x [advanced]": "skip", "test_a.A.test_y": "skip"})
+        artifacts = self.run_of(**{"rust-outcomes-standard-1": new})
+        code, said, report = self.held(artifacts)
+        row = [row for row in report["ids"] if row["id"] == "test_a.A.test_x" and row["tree"] == "dev"][0]
+        self.assertEqual((code, row["verdict"]), (1, "SKIPPED-NOW"))
+        self.assertIn("(its subtests)", row["where"])
+        reviewed = {"test_a.A.test_x": {"kind": "HELD-ELSEWHERE", "by": self.TWIN, "reviewed": "seat r: ran it"}}
+        self.assertEqual(self.held(artifacts, reviewed)[0], 0)
+        failed = dict(new, outcomes={"test_a.A.test_x [advanced]": "fail", "test_a.A.test_y": "skip"})
+        code, said, report = self.held(self.run_of(**{"rust-outcomes-standard-1": failed}), reviewed)
+        self.assertIn("FAILS-NOW", [row["verdict"] for row in report["ids"]])
+
+    def test_the_committed_ledger_names_what_each_skip_names(self):
+        """tests/held_ledger.json, which --held-ledger reads for the beta.3 switch: every entry loads (its holder a file
+        of this tree, a retirement dated), every id is a test of this tree, and a HELD-ELSEWHERE id whose Rust-core skip
+        names a twin names that twin first - the ledger says nothing the test does not."""
+        path = ROOT / "tests" / "held_ledger.json"
+        ledger = parts.held_ledger(str(path))
+        self.assertTrue(ledger)
+        for test_id, entry in ledger.items():
+            with self.subTest(test_id):
+                module, cls, method = test_id.split(".")
+                found = [ROOT / suite / (module + ".py") for suite in ("tests", "advanced/tests")
+                         if (ROOT / suite / (module + ".py")).is_file()]
+                self.assertEqual(len(found), 1)
+                source = found[0].read_text(encoding="utf-8")
+                block = re.search(r"(?ms)^class %s\b.*?(?=^class |\Z)" % re.escape(cls), source)
+                self.assertIsNotNone(block)
+                self.assertIn("def %s(" % method, block.group(0))
+                if entry["kind"] == "HELD-ELSEWHERE" and 'CODEX_AR_CORE") == "rust"' in block.group(0):
+                    holder = Path(entry["by"].split()[0]).stem
+                    self.assertIn(holder, re.sub(r'"\s*\n\s*"', "", block.group(0)))
     def test_outcomes_in_a_folder_no_rule_names_refuse_the_proof(self):
         with self.assertRaises(parts.Refused):
             self.held(self.run_of(**{"outcomes-somewhere-1": self.NEW}))

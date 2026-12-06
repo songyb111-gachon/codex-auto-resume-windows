@@ -17043,8 +17043,9 @@ Stage 1 of the Rust-centred tests (the owner's T1/T2/T7/T10 of 2026-12-06, DECIS
   `rust-main-view-proxy`, the standard lane and the proxy on main's tree (the `*.ko.md` files taken off) where the tree is
   not main's.
 * `scripts/test_parts.py --held DIR [--held-ledger FILE] [--held-report FILE]`: every test id a Python lane ran, keyed by
-  (id, edition, tree), against what the gate's jobs ran - HELD, or MISSING, OTHER-PLACE, SKIPPED-NOW, FAILS-NOW; exit 0
-  ("PROVEN") only when every finding is in a committed ledger with its reason.
+  (id, edition, tree), against what the gate's jobs ran - HELD, or MISSING, OTHER-PLACE, SKIPPED-NOW, FAILS-NOW,
+  UNREVIEWED; exit 0 ("PROVEN") only when every finding is in a committed ledger with its reason (after run 1, below: a
+  ledger holder counts once reviewed, and a skipped subtest or setUpClass only by its whole test or class passing).
 
 ### Commit B - the switch
 
@@ -17105,5 +17106,29 @@ after B, and a rust-core part's seconds are not Python-core seconds (Rust/Python
 ### Proof before the switch lands (needs the owner)
 
 Push commit A alone to a branch rust.yml does not watch (`wip/gate-side-a`), `gh workflow run test.yml --ref
-wip/gate-side-a`, `gh run download <run> -D <dir>`, `python scripts/test_parts.py --held <dir> --held-report held.json`;
-"proven" is exit 0 on two such runs.
+wip/gate-side-a`, `gh run download <run> -D <dir>`, `python scripts/test_parts.py --held <dir> --held-ledger
+tests/held_ledger.json --held-report held.json`; "proven" is exit 0 on two such runs.
+
+### Run 1 of the proof (47680504022, wip/gate-side-a 800b85677, read 2026-12-07)
+
+`--held` then: exit 1, 171 findings (MISSING 39, SKIPPED-NOW 130, FAILS-NOW 2). The run's only red was rust-proxy (4) and
+rust-main-view-proxy (4) on test_advanced_measure's live WMI test: commit A had set `CODEX_AR_LIVE_WMI=1` on both proxy
+steps, as test.yml's advanced lane did, and the proxy forwards `wmi_escape.probe` to car-adv, which makes no job, helper
+or heartbeat there (`tests/rustdiff/advproxy/proxy5d_wmi.py`): the reference passed, Rust could only fail. dev's rust.yml
+never set it (green on 47646554037 and 47640910421). Fixed on both lines (car-v0627-gate-a 4810d1566 on A; this commit on
+B): neither proxy step sets it, and test_rust_lanes holds that.
+
+The 171 by class, and what `--held` (with the ledger) says of each now:
+
+| class | entries | now | what |
+|---|---|---|---|
+| a subtest the Python lanes skipped, its whole test passing on Rust | 33 | HELD | test_rust_version_resources, one per program x 3 views: no build there |
+| a skipped setUpClass, its class passing on Rust | 3 | HELD | test_rust_release.EntryRunTests |
+| the Rust core's skip naming its twin | 126 + 3 | UNREVIEWED | 43 ids in 15 W-d files of tests/tag_amendments.json; test_cli's which-edition test kept only as its `[advanced]` subtest's skip |
+| 3.15 only | 4 | RETIRED | test_python315_lazy.SameWithAndWithoutTests (2 ids, both editions, dev's tree): L1, the owner's T2 of 2026-12-06 |
+| the live WMI test | 2 | FAILS-NOW | fixed above; in run 2 a skip, held by the ledger's diffs_advmw MwLiveTests (UNREVIEWED) on dev's tree, a skip there and here on main's |
+
+None is a test no kept job ran: the 39 MISSING were id shapes (a subtest or setUpClass kept as a skip, a test kept as its
+subtests). TESTS-RUST-DESIGN section 6 counts a skip on Rust only as HELD-ELSEWHERE, "a named cargo test or diff case with
+the same input and expected value, reproduced by the reviewer": tests/held_ledger.json names each one (the twin the
+skip itself names) without `reviewed`. Exit 0 waits for a reviewer seat to reproduce the 44 holders and write who did.
