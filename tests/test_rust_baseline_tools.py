@@ -126,7 +126,7 @@ class SizesTests(Scratch):
                 continue
             (folder / name).write_bytes(b"x" * size)
             (folder / (name + ".sha256")).write_text("%s  %s\n" % ("ab" * 32, name), encoding="utf-8")
-        (folder / "notes.txt").write_text("not a release file")
+        (folder / "notes.txt").write_text("not a release file", encoding="utf-8")
         return folder
 
     def test_the_four_files_are_found_by_name_with_their_bytes_and_digests(self):

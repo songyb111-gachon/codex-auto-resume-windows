@@ -25,8 +25,7 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from codexsim import USAGE_ERROR  # noqa: E402
-from test_outcomes import SERVER_5XX, World  # noqa: E402
+from test_outcomes import SERVER_5XX, USAGE_ERROR, World  # noqa: E402
 from test_store import ALL_PASS, LIMITS, THREAD, failure, force, raw  # noqa: E402
 
 from codex_auto_resume import machine  # noqa: E402

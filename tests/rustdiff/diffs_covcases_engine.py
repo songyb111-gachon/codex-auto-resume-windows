@@ -117,7 +117,7 @@ def same_source(tag: str) -> list:
     """The files of src/codex_auto_resume this checkout has otherwise than `tag`, but those DECIDED names (none: the
     Rust side's driver loads the checkout's tests over the checkout's src, which must be the tag's)."""
     found = subprocess.run(["git", "diff", "--name-only", tag, "--", "src/codex_auto_resume"], cwd=str(ROOT),
-                           capture_output=True, text=True, check=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     return [line for line in found.stdout.splitlines() if line.strip() and line.strip() not in DECIDED]
 
 

@@ -18,7 +18,8 @@ CRLF, LF = bytes((13, 10)), bytes((10,))
 class SameSource(unittest.TestCase):
     def test_both_lanes_run_the_tags_python(self):
         listed = subprocess.run(["git", "-C", str(covadv.ROOT), "ls-tree", "-r", "--name-only", reference.TAG, "--", *SOURCES],
-                                capture_output=True, text=True, creationflags=covadv.advref.NO_WINDOW)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                creationflags=covadv.advref.NO_WINDOW)
         if listed.returncode != 0:
             self.skipTest("%s is not in this checkout" % reference.TAG)
         core, advanced = covadv.advref.trees(reference.TAG)
