@@ -171,8 +171,11 @@ class SourceTests(unittest.TestCase):
         # From 0622dbeb3 (S6.3): the consumer-field scan leaves the host's surfaces out, which read the core's events
         # (car-host's tables, test_host_contract), not a bridge answer; nothing of the wire changed with it. From 2017a395d
         # (Integration 12): the host shell's two receivers (car_start's reply, a pump event) placed in LOCAL, for the same
-        # reason; tests/golden/bridge is still 0622dbeb3's.
-        done = subprocess.run(["git", "diff", "--quiet", "2017a395d", "--", "tests/test_consumer_fields.py",
+        # reason; tests/golden/bridge is still 0622dbeb3's. From 5b583edb0 (seat nu-a2, beta.2's NU5): one KNOWN_DRIFT row,
+        # the Dashboard's read of the unknown-label sentence, carried only while the watcher's self-check names a label
+        # this version does not know (intended.json NU5-unknown-label; car-control's tests/nu5_status_text.rs pins it);
+        # the goldens write no self-check and are unchanged.
+        done = subprocess.run(["git", "diff", "--quiet", "5b583edb0", "--", "tests/test_consumer_fields.py",
                                "tests/golden/bridge"], cwd=ROOT, capture_output=True, timeout=60, creationflags=NO_WINDOW)
         if done.returncode not in (0, 1):
             self.skipTest("git could not compare with the seat's base: " + done.stderr.decode(errors="replace")[-200:])
