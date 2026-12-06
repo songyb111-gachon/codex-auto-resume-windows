@@ -420,7 +420,37 @@ pub fn queue_add_verdict(document: &Value) -> &'static str {
 /// What the environment says, by name (a seam: tests hand a table, the product hands `std::env::var_os`).
 pub type Vars<'a> = &'a dyn Fn(&str) -> Option<std::ffi::OsString>;
 
-/// The candidates `tempfile.gettempdir()` tries, in its order.
+/// Python's `TMP_MAX`: how many random names one folder is tried with.
+const TMP_MAX: u32 = 10_000;
+
+/// `os.path.expanduser(r"~\AppData\Local\Temp")` on Windows: USERPROFILE (even where empty), else HOMEDRIVE + HOMEPATH,
+/// else the text unchanged.
+fn profile_temp(var: Vars<'_>) -> std::ffi::OsString {
+    let tail = r"\AppData\Local\Temp";
+    let home = if let Some(profile) = var("USERPROFILE") {
+        profile
+    } else if let Some(path) = var("HOMEPATH") {
+        let mut whole = var("HOMEDRIVE").unwrap_or_default();
+        let sep = |c: char| c == '\\' || c == '/';
+        let (drive, rest) = (whole.to_string_lossy().into_owned(), path.to_string_lossy());
+        if rest.starts_with(sep) || drive.is_empty() || drive.ends_with(sep) {
+            whole.push(&*rest);
+        } else {
+            whole.push(r"\");
+            whole.push(&*rest);
+        }
+        whole
+    } else {
+        return std::ffi::OsString::from(format!("~{tail}"));
+    };
+    let mut whole = home;
+    whole.push(tail);
+    whole
+}
+
+/// The candidates `tempfile.gettempdir()` tries (`_candidate_tempdir_list`, Windows), in its order: TMPDIR, TEMP, TMP
+/// (an empty one skipped), the profile's `AppData\Local\Temp`, `%SYSTEMROOT%\Temp` (left as written where unset, as
+/// `ntpath.expandvars` does), `c:\temp`, `c:\tmp`, `\temp`, `\tmp`, and the working folder (`.` where there is none).
 pub fn tempdir_candidates(var: Vars<'_>, cwd: Option<PathBuf>) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = ["TMPDIR", "TEMP", "TMP"]
         .iter()
@@ -428,33 +458,92 @@ pub fn tempdir_candidates(var: Vars<'_>, cwd: Option<PathBuf>) -> Vec<PathBuf> {
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
         .collect();
-    found.extend(cwd);
+    found.push(PathBuf::from(profile_temp(var)));
+    found.push(match var("SYSTEMROOT") {
+        Some(mut root) => {
+            root.push(r"\Temp");
+            PathBuf::from(root)
+        }
+        None => PathBuf::from(r"%SYSTEMROOT%\Temp"),
+    });
+    found.extend(
+        [r"c:\temp", r"c:\tmp", r"\temp", r"\tmp"]
+            .iter()
+            .map(PathBuf::from),
+    );
+    found.push(cwd.unwrap_or_else(|| PathBuf::from(".")));
     found
 }
 
-/// `tempfile.gettempdir()` over `var` and `cwd`, not remembered.
+/// A folder's probe (`_get_default_tempdir`): a file made new in it, written and removed. A name that is taken, or one
+/// Windows refuses for a folder of that name, is tried again with another (up to `TMP_MAX`); any other failure ends the
+/// folder.
+fn takes_a_file(dir: &Path) -> bool {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    for _ in 0..TMP_MAX {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.subsec_nanos());
+        let count = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let path = dir.join(format!("tmp{:x}{:x}{count:x}", std::process::id(), stamp));
+        let tried = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .and_then(|mut file| {
+                use std::io::Write;
+                let wrote = file.write_all(b"blat");
+                drop(file);
+                let removed = std::fs::remove_file(&path);
+                wrote.and(removed)
+            });
+        match tried {
+            Ok(()) => return true,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied && dir.is_dir() => {}
+            Err(_) => return false,
+        }
+    }
+    false
+}
+
+/// `tempfile.gettempdir()` over `var` and `cwd`, not remembered: the first candidate that takes a file, made absolute
+/// (`os.path.abspath`; `.` as it is), else `FileNotFoundError`'s kind.
 pub fn gettempdir_in(var: Vars<'_>, cwd: Option<PathBuf>) -> std::io::Result<PathBuf> {
-    let _ = cwd;
-    Ok(["TMPDIR", "TEMP", "TMP"]
-        .iter()
-        .filter_map(|name| var(name))
-        .find(|found| !found.is_empty())
-        .map_or_else(std::env::temp_dir, PathBuf::from))
+    let listed = tempdir_candidates(var, cwd);
+    for each in &listed {
+        let dir = if each == Path::new(".") {
+            each.clone()
+        } else {
+            // `ntpath.abspath`: normalised first, so a trailing separator is gone (the root's stays).
+            let whole = std::path::absolute(each).unwrap_or_else(|_| each.clone());
+            whole.components().collect()
+        };
+        if takes_a_file(&dir) {
+            return Ok(dir);
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        format!("No usable temporary directory found in {listed:?}"),
+    ))
 }
 
-/// `tempfile.gettempdir()`.
+/// `tempfile.gettempdir()`: the first answer is kept for the process, as Python's module keeps `tempdir` (a failure is
+/// not kept: the next call looks again).
 pub fn gettempdir() -> std::io::Result<PathBuf> {
-    gettempdir_in(&|name| std::env::var_os(name), std::env::current_dir().ok())
+    static FOUND: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    if let Some(found) = FOUND.get() {
+        return Ok(found.clone());
+    }
+    let found = gettempdir_in(&|name| std::env::var_os(name), std::env::current_dir().ok())?;
+    Ok(FOUND.get_or_init(|| found).clone())
 }
 
-/// `tempfile.mkdtemp(prefix=prefix)`: a new folder in the temporary folder Python's `gettempdir` names (TMPDIR, TEMP,
-/// TMP, in that order).
+/// `tempfile.mkdtemp(prefix=prefix)`: a new folder in the folder `gettempdir` names.
 pub fn mkdtemp(prefix: &str) -> std::io::Result<PathBuf> {
-    let root = ["TMPDIR", "TEMP", "TMP"]
-        .iter()
-        .filter_map(std::env::var_os)
-        .find(|value| !value.is_empty() && Path::new(value).is_dir())
-        .map_or_else(std::env::temp_dir, PathBuf::from);
+    let root = gettempdir()?;
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     loop {
         let stamp = std::time::SystemTime::now()
@@ -756,7 +845,11 @@ mod tests {
         let temp = Path::new("T");
         let profile = Path::new("C:\\Users\\Example");
         let system = Path::new("C:\\Windows");
-        let var = table(&[("TEMP", temp), ("USERPROFILE", profile), ("SYSTEMROOT", system)]);
+        let var = table(&[
+            ("TEMP", temp),
+            ("USERPROFILE", profile),
+            ("SYSTEMROOT", system),
+        ]);
         let listed = tempdir_candidates(&var, Some(PathBuf::from("W")));
         let want: Vec<PathBuf> = [
             "T",
@@ -774,9 +867,26 @@ mod tests {
         assert_eq!(listed, want);
         let none = table(&[]);
         let listed = tempdir_candidates(&none, None);
-        assert_eq!(listed.first().unwrap(), Path::new("~\\AppData\\Local\\Temp"));
+        assert_eq!(
+            listed.first().unwrap(),
+            Path::new("~\\AppData\\Local\\Temp")
+        );
         assert_eq!(listed.get(1).unwrap(), Path::new("%SYSTEMROOT%\\Temp"));
         assert_eq!(listed.last().unwrap(), Path::new("."));
+    }
+
+    /// A trailing separator and a `..` are gone from the answer, as `os.path.abspath` has it.
+    #[test]
+    fn the_answer_is_made_absolute_the_way_abspath_does() {
+        let root = scratch("abspath");
+        let sep = std::path::MAIN_SEPARATOR;
+        let var = table(&[("TEMP", Path::new(&format!("{}{sep}", root.display())))]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), root);
+        let roundabout = root.join("a").join("..");
+        std::fs::create_dir(root.join("a")).unwrap();
+        let var = table(&[("TEMP", &roundabout)]);
+        assert_eq!(gettempdir_in(&var, None).unwrap(), root);
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The remembered answer is one folder that exists and takes a file.

@@ -1,11 +1,12 @@
 //! `autocheck`'s ops: `ac.checks`, `ac.judge`, `ac.feature_words`, `ac.read_record`, `ac.results_for`, `ac.diagnostics`,
-//! `ac.due`, `ac.write`, `ac.engine_key`, `ac.run_engine`, `ac.probe_engine`, `ac.tend`, `ac.reset`.
+//! `ac.due`, `ac.write`, `ac.engine_key`, `ac.run_engine`, `ac.probe_engine`, `ac.tend`, `ac.reset`, `ac.tempdir`, `ac.mkdtemp_in`.
 
 use std::path::Path;
 use std::sync::Arc;
 
 use car_adv::autocheck::{self, Answer, AskError, Clock, TendError, World, WriteError};
 use car_adv::jsonx::object;
+use car_adv::product;
 use car_codex::system::System;
 use car_machine::json::{Map, Value};
 
@@ -194,6 +195,17 @@ pub fn run(context: &Context, op: &str, args: &[Value]) -> Out {
         "ac.reset" => {
             autocheck::reset();
             Ok(Value::Null)
+        }
+        // W1: `tempfile.gettempdir()`, and the folder `tempfile.mkdtemp(prefix=...)` makes a folder in (made and removed).
+        "ac.tempdir" => product::measuring::gettempdir()
+            .map(|found| Value::from(found.to_string_lossy().into_owned()))
+            .map_err(|_| Failure::new("OSError")),
+        "ac.mkdtemp_in" => {
+            let made =
+                autocheck::mkdtemp(&text(arg(args, 0))?).map_err(|_| Failure::new("OSError"))?;
+            let parent = made.parent().map(Path::to_path_buf).unwrap_or_default();
+            let _ = std::fs::remove_dir(&made);
+            Ok(Value::from(parent.to_string_lossy().into_owned()))
         }
         "ac.attempt" => {
             let tries = match arg(args, 1) {
