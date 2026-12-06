@@ -17109,3 +17109,60 @@ tests, named beside them in STANDARDS A1, A2, A3, B17, F6, F13 and I15 (both lan
   a test module. About 20 s of its own.
 * A seat that changes a listed function (car-adv's product/measuring.rs `SystemRoleHands::pwsh_run`, engine/goal.rs, measure.rs's
   `m2b_try`, car-bin's `setup`, car-codex's `run_refresh`) changes the table in the same commit; the finding it makes says which.
+
+## Seat f6one: one PowerShell builder and one lookup (STANDARDS F6 as written), and the long Rust files may only shrink (I15) (branch `car-v0627-f6one`, from origin/dev `192e56166`, 2026-12-07)
+
+The owner's word on seat ruststruct's findings (2026-12-07): fix the code so it meets F6 as written (STANDARDS unchanged);
+I15 keeps no Rust module ceiling, but the list of Rust files over 700 lines must not grow.
+
+### What changed
+
+* car-platform `pwsh.rs` has the one builder, `argv(shell, Switches { no_logo, non_interactive }, Run::Command(script) |
+  Run::File(path, arguments))`: the shell by its full path, `-NoLogo` where asked, `-NoProfile`, `-NonInteractive` where
+  asked, then `-Command <script>` or `-ExecutionPolicy Bypass -File <path> <arguments>`; the script or the path goes on as
+  one argument, untouched. `script_argv` is `argv` with `-NonInteractive` and `Run::Command`. The one lookup is `under(root)`:
+  `<root>\System32\WindowsPowerShell\v1.0\powershell.exe`, the only place the path is spelled.
+* The callers moved, each through an edge the crate graph already had (car-platform is rank 1; no edge added, no seam
+  needed): car-platform `addremove.rs` `uninstall_command` (`-NoLogo`, `-File <kept uninstaller> -Uninstall [-Silent]`) and
+  `powershell_under` (`under(pathlib_text(root))`); car-bin `lib.rs` `installer_argv` (the setup program's handover, made a
+  function of its own for its pin) and `powershell` (`under(SystemRoot or windir)`); car-codex `compat/evaluator.rs`
+  `run_refresh` (car-codex -> car-platform: `path_str(under(root))` and `-File <bootstrap.ps1> -Compatibility`); car-adv
+  `engine/updatecheck.rs` `run_check_with` (car-adv -> car-platform: `-File <bootstrap.ps1> -CheckOnly`; its shell was already
+  `pwsh::executable`). Each caller still names its Windows folder as its reference did (SystemRoot only; SystemRoot or
+  windir; SystemRoot, windir or C:\Windows, tidied as pathlib; the handed environment's SystemRoot or C:\Windows): that is
+  the reference's behaviour, not a second lookup of the path.
+* `tests/test_rust_structure.py` F6: the tables are `POWERSHELL_BUILDER = "car-platform pwsh.rs argv"` and
+  `POWERSHELL_LOOKUP = "car-platform pwsh.rs under"`; any of `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy -File
+  -Command` or `WindowsPowerShell` / `powershell.exe` (any case) spelled in a shipped string elsewhere is a finding; the
+  builder and the lookup must exist; `argv` and `script_argv` must not format a value into the line.
+* I15: `tests/data/rust_long_files.json` pins the 82 shipped source files (both workspaces' `crates/*/src`, the dev harness
+  left out) over 700 lines, path -> lines with inline tests. A file not on it over 700 lines, or a listed file past its pin,
+  fails; a listed file that shrank passes, and the test prints that its pin may be lowered (or taken off at 700 or below).
+
+### Proof
+
+* Pinned before the move (commit `4e564b335`, all green on the old code), still green after: car-platform
+  `tests/f6_pins.rs` (script_argv; uninstall_command's three quoted lines; `executable` under SystemRoot), car-codex
+  `tests/f6_pins.rs` (run_refresh's argv over a scratch Windows folder - as given, forward slashes, doubled and trailing
+  separators, a handed script - nothing started; and the new path join against the old ntpath chain over 22 kinds of
+  root), car-bin `installer_argv` and `powershell` (lib tests), car-adv `tests/f6_pins.rs` (run_check_with's argv through
+  stand-in hands).
+* Mutations (ShownToFail): a second builder beside the first (addremove.rs) and inside pwsh.rs, a second lookup (car-bin,
+  and `PowerShell.exe` in car-codex), the builder or the lookup renamed, a value formatted into the `-Command` line; I15 a
+  planted 701-line file (700 passes), a listed file grown one line, a listed file shrunk (passes, told to lower its pin).
+  The pre-seat versions of the four callers, put back in memory, give 23 F6 findings, one per switch or path word.
+* Gates (both workspaces): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny check`
+  and `rust/tools/check_groundwork.py` clean; `cargo test --locked -p car-adv` green; `cargo test --locked -p car-platform
+  -p car-codex -p car-bin` green but for seven car-platform tests (credman's real backend, detached, inherit, listed's two
+  stream tests, registry_override, toast_guard) that assume the CAR_NO_REAL_* guards are unset - with car-platform's
+  `src/` put back to `192e56166` and the guards set they fail the same seven ways, so not this seat's. rustdiff against
+  v0.6.26 (`-k CommandLines -k Registries -k EvaluatorDiff -k UpdateCheckDiff -k SetupDiff`, after `--build`): 15 tests,
+  14 EQUAL, 1 INTENDED (nopy-not-installed-hint, not this seat's), 0 DIFFER; rails 46 EQUAL, 3 INTENDED, 0 DIFFER, 0 STALE.
+  `test_rust_structure` green on the Python lane and through `rust_lanes.py --lane standard --files` (53 tests).
+
+### What is left
+
+* The car-bin setup program's handover has no Python reference and no rustdiff family; its line is held by its own pin.
+* The long-file pins are counted with inline tests, so a seat that adds tests to a listed file must move them to `tests/`
+  or split the file; seats writing beside this one (a1b17, cpint, b2int) that grow a listed file will see the finding
+  after their merge, and lower a pin when they shrink one.

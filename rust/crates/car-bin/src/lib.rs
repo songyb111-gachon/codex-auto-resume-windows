@@ -24,6 +24,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use car_platform::pwsh;
 use car_platform::spawn::{Spawn, Stream, SystemStarter};
 
 pub mod argparse;
@@ -210,11 +211,7 @@ fn powershell() -> Option<PathBuf> {
     let system = std::env::var_os("SystemRoot")
         .or_else(|| std::env::var_os("windir"))
         .filter(|value| !value.is_empty())?;
-    let path = PathBuf::from(system)
-        .join("System32")
-        .join("WindowsPowerShell")
-        .join("v1.0")
-        .join("powershell.exe");
+    let path = pwsh::under(PathBuf::from(system));
     path.is_file().then_some(path)
 }
 
@@ -273,22 +270,26 @@ fn setup(edition: &str, words: &[String]) -> i32 {
         return FAILED;
     };
     let installer = root.join("install").join("install.ps1");
-    let mut argv = vec![
-        powershell.to_string_lossy().into_owned(),
-        "-NoLogo".into(),
-        "-NoProfile".into(),
-        "-NonInteractive".into(),
-        "-ExecutionPolicy".into(),
-        "Bypass".into(),
-        "-File".into(),
-        installer.to_string_lossy().into_owned(),
-    ];
-    argv.extend(installer_switches(&handover));
-    let code = run_logged(argv, &root);
+    let code = run_logged(installer_argv(&powershell, &installer, &handover), &root);
     if code == 0 && !handover.silent {
         open_dashboard();
     }
     code
+}
+
+/// The installer's line: Windows PowerShell by its full path, `-File <install.ps1>` and install.ps1's switches.
+fn installer_argv(powershell: &Path, installer: &Path, handover: &Handover) -> Vec<String> {
+    let switches = installer_switches(handover);
+    let arguments: Vec<&str> = switches.iter().map(String::as_str).collect();
+    let line = pwsh::Switches {
+        no_logo: true,
+        non_interactive: true,
+    };
+    pwsh::argv(
+        &powershell.to_string_lossy(),
+        line,
+        pwsh::Run::File(&installer.to_string_lossy(), &arguments),
+    )
 }
 
 type Sink = Arc<Mutex<Option<std::fs::File>>>;
@@ -462,6 +463,59 @@ mod tests {
             (Some("update"), Some("standard"))
         );
         assert_eq!(installer_switches(&plain), words("-Silent"));
+    }
+
+    /// Seat f6one (STANDARDS F6): the setup program's line, pinned as it was before the one builder took it over.
+    #[test]
+    fn the_installer_line_is_the_one_it_was() {
+        let shell = Path::new(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
+        let installer = Path::new(r"C:\Example Archive\install\install.ps1");
+        let handover = parse_setup(&words(
+            "-Handover update -Edition standard -SkipStartup -DeleteSavedAccounts",
+        ))
+        .unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &handover),
+            [
+                r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+                "-SkipStartup",
+                "-DeleteSavedAccounts",
+            ]
+        );
+        let plain = parse_setup(&words("-Handover install")).unwrap();
+        assert_eq!(
+            installer_argv(shell, installer, &plain)[1..],
+            [
+                "-NoLogo",
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                r"C:\Example Archive\install\install.ps1",
+                "-Silent",
+            ]
+        );
+    }
+
+    /// The setup program's PowerShell: under SystemRoot where it is set, and only a file that is there.
+    #[test]
+    fn the_setup_shell_is_under_the_system_folder() {
+        let root = std::env::var_os("SystemRoot").expect("SystemRoot is set on Windows");
+        let want = PathBuf::from(root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        assert_eq!(powershell(), want.is_file().then_some(want));
     }
 
     #[test]
