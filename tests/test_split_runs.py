@@ -153,7 +153,7 @@ def documented_counts() -> set[int]:
 
 def refreshed_counts() -> dict[str, int]:
     """Each lane's part count durations.yml weighs a refresh by (`--parts standard=N,advanced=N,release=N`)."""
-    found = re.search(r"python scripts/test_parts\.py --refresh-seconds \S+ --parts (\S+)", workflow("durations.yml"))
+    found = re.search(r"python scripts/test_parts\.py --refresh-seconds [^\n]*? --parts (\S+)", workflow("durations.yml"))
     return {lane: int(count) for lane, count in (item.split("=") for item in found.group(1).split(","))}
 
 

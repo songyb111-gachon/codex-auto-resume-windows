@@ -33,8 +33,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
 # Every workflow, named: a new one is looked at here before anything else.
-KNOWN = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "release.yml",
-         "rerun-once.yml", "rust-durations.yml", "rust.yml", "sync-ko.yml", "test.yml"]
+KNOWN = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "python-lanes.yml",
+         "release.yml", "rerun-once.yml", "rust-durations.yml", "rust.yml", "sync-ko.yml", "test.yml"]
 
 
 def text(name):
@@ -387,6 +387,70 @@ class ForkPullRequestTests(unittest.TestCase):
         self.assertGreater(len(re.findall(r"uses: actions/cache/restore@", rust)), 0)
 
 
+class PythonLanesTests(unittest.TestCase):
+    """python-lanes.yml (seat gate; the owner's answer of 2026-12-07): the Python core's standard and advanced lanes once a
+    week on dev, and by hand. A schedule runs the default branch's copy, so its one job asks for a run on dev and does
+    nothing else - a token that can start a workflow, gh by absolute path, none of the repository's code. The run on dev
+    reads the repository and writes nothing; no pull request, push or fork starts it; two never overlap; and every
+    real-world guard the suite's Rust children read is set where the suite runs."""
+
+    GUARDS = ("CAR_NO_POWER_ACTION", "CAR_NO_REAL_ENGINE", "CAR_NO_REAL_POWER", "CAR_NO_REAL_LAUNCH",
+              "CAR_NO_REAL_SECRETS", "CAR_NO_REAL_NETWORK", "CAR_NO_REAL_REGISTRY")
+
+    def setUp(self):
+        self.source = text("python-lanes.yml")
+        self.start, self.lanes = job(self.source, "start"), job(self.source, "lanes")
+
+    def test_a_weekly_schedule_and_a_dispatch_and_nothing_else(self):
+        on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["schedule", "workflow_dispatch"])
+        self.assertEqual(re.findall(r'(?m)^    - cron: "([^"]+)"', on), ["0 17 * * 6"])
+        self.assertIn("    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && "
+                      "github.event_name == 'schedule'\n", self.start)
+        self.assertIn("    if: github.repository == 'songyb111-gachon/codex-auto-resume-windows' && "
+                      "github.event_name == 'workflow_dispatch'\n", self.lanes)
+
+    def test_nothing_at_the_top_and_exactly_these_grants(self):
+        self.assertRegex(self.source, r"(?m)^permissions: \{\}\s*$")
+        grants = lambda block: re.findall(r"(?m)^      ([a-z-]+): (read|write|none)\s*$", block)  # noqa: E731
+        self.assertEqual(grants(self.start), [("actions", "write")])
+        self.assertEqual(grants(self.lanes), [("contents", "read")])
+        self.assertNotIn("secrets", self.source)
+        self.assertEqual(self.source.count("github.token"), 1)
+
+    def test_the_scheduled_job_only_asks_for_the_run_on_dev(self):
+        self.assertNotIn("actions/checkout", self.start)
+        # (the workflow's own file name, python-lanes.yml, is the one place its name holds the word)
+        for code in ("python -", "python scripts", "setup-python", ".py ", ".ps1", "unittest", "pip ", "scripts/",
+                     "eval", "uses:"):
+            self.assertNotIn(code, self.start)
+        self.assertIn('run: /usr/bin/gh workflow run python-lanes.yml --ref dev -R "$GITHUB_REPOSITORY"', self.start)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.start)
+        self.assertIn("runs-on: ubuntu-latest", self.start)
+        self.assertIn("timeout-minutes: 5", self.start)
+
+    def test_the_lanes_keep_no_token_and_two_runs_never_overlap(self):
+        self.assertIn("persist-credentials: false", self.lanes)
+        self.assertNotIn("GH_TOKEN", self.lanes)
+        self.assertIn("concurrency:\n  group: python-lanes\n  cancel-in-progress: false", self.source)
+        self.assertIn("timeout-minutes: 150", self.lanes)
+        save = self.lanes[self.lanes.index("- name: Keep the MCP launcher for the next run"):]
+        self.assertIn("if: github.event_name != 'pull_request' && steps.launcher.outputs.cache-hit != 'true'",
+                      save[:save.index("uses:")])
+        self.assertNotRegex(self.source, r"uses: actions/cache@")
+
+    def test_every_guard_is_set_where_the_suite_runs(self):
+        step = self.lanes[self.lanes.index("- name: Run the lane on the Python core, this part"):]
+        step = step[:step.index("\n      - name:")]
+        for guard in self.GUARDS:
+            with self.subTest(guard):
+                self.assertRegex(step, r"(?m)^          %s: \S" % guard)
+        self.assertIn("CAR_NO_REAL_REGISTRY: ${{ runner.temp }}\\no-real-registry", step)
+        self.assertIn("New-Item -ItemType Directory -Force $env:CAR_NO_REAL_REGISTRY | Out-Null", step)
+        self.assertIn("exit $LASTEXITCODE", step)
+        self.assertNotIn("CODEX_AR_LIVE:", step)
+
+
 class RerunOnceTests(unittest.TestCase):
     """rerun-once.yml reruns the failed jobs of a failed tests run on main, once, and can do nothing else."""
 
@@ -707,7 +771,7 @@ class YamlShapeTests(unittest.TestCase):
 # one that runs tests/rustdiff/rust_lanes.py, the Rust lanes' runner (rust.yml) and the release's rest of the release lane
 # (release.yml, from the v0.6.27 first beta), unless all it asks is --refresh-seconds, --plan or --inventory.
 RUNS_PARTS = re.compile(r"python scripts/test_parts\.py(?! --refresh-seconds)"
-                        r"|python (?:-X utf8 )?tests/rustdiff/rust_lanes\.py(?! --(?:refresh-seconds|plan|inventory))")
+                        r"|python (?:-X utf8 )?tests/rustdiff/rust_lanes\.py(?! --(?:refresh-seconds|plan|inventory|python-share))")
 
 
 class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
@@ -735,7 +799,7 @@ class TagsAreFetchedWhereTheSuiteRunsTests(unittest.TestCase):
 
     def test_the_set_of_workflows_that_run_the_suite_is_known(self):
         self.assertEqual([name for name, _ in self.workflows_that_run_the_suite()],
-                         ["release.yml", "rust.yml", "sync-ko.yml", "test.yml"])
+                         ["python-lanes.yml", "release.yml", "rust.yml", "sync-ko.yml", "test.yml"])
 
     def test_each_of_them_checks_out_the_tags(self):
         for name, text in self.workflows_that_run_the_suite():

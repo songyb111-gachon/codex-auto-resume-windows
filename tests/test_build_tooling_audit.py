@@ -97,6 +97,9 @@ class JobTimeoutTests(unittest.TestCase):
         ("sync-ko.yml", "test"): 90,
         ("sync-ko.yml", "fetch"): 15,
         ("sync-ko.yml", "publish"): 15,
+        # The weekly run of the Python core's lanes keeps the Python parts' limit; its scheduled start only asks for it.
+        ("python-lanes.yml", "lanes"): 150,
+        ("python-lanes.yml", "start"): 5,
     }
 
     def test_each_job_has_its_limit(self):

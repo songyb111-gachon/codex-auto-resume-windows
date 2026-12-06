@@ -12,6 +12,7 @@ Python core's lanes ran until then.
     python -X utf8 tests/rustdiff/rust_lanes.py --proxy [--part K/N] --report F --seconds F  # the advanced proxy's GREEN files
     python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
     python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
+    python -X utf8 tests/rustdiff/rust_lanes.py --python-share RUSTDIR --rest RESTDIR --out DIR  # the Python tables' share
 
 * `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's Python lanes ran it
   (the same workers, outcomes and annotations; dealt by tests/data/rust_durations.json's seconds on Rust and, for a file
@@ -38,6 +39,10 @@ Python core's lanes ran until then.
   run as that lane ran them - each suite's own environment, the Python core - so the release loses no test it had.
 * `--proxy ... --outcomes F` - each GREEN file's test ids on the Rust lane (and the reference's beside them), lane
   `proxy`, for `scripts/test_parts.py --held` (seat gate).
+* `--python-share DIR --rest DIR --out DIR` - durations.yml (seat gate, the owner's answer of 2026-12-07): of a tests run's
+  rust-core parts, the files every test of which reached no Rust (their reach PYTHON or CORE-INDEPENDENT), and the release
+  lane's rest, as scripts/test_parts.py --seconds files for the standard and advanced lanes' Python tables
+  (rust_deal.python_share). A file that reached Rust is never handed on: its Rust seconds stay in rust_durations.json alone.
 * `--inventory [--markdown]` - every file of that lane and the Rust job that runs it, or why none does
   (rust/RELEASE-TESTS.md is its --markdown, written at a commit).
 * `--reach FILE` (with `--lane`, `--files` or `--proxy`; rust.yml names it by CODEX_AR_REACH in each step's environment) -
@@ -592,9 +597,15 @@ def main(argv=None) -> int:
                        help="write the Rust durations table from a run's seconds files, when worth it (rust_deal.py)")
     which.add_argument("--release-rest", action="store_true",
                        help="release.yml's test job: the release lane's files no Rust job runs, on Python")
+    which.add_argument("--python-share", nargs="+", metavar="DIR",
+                       help="a tests run's rust-outcomes-* folders: the files that ran no Rust, as Python-core seconds "
+                            "(with --rest and --out; durations.yml)")
     which.add_argument("--inventory", action="store_true",
                        help="every file of the release lane and the Rust job that runs it; run nothing")
     parser.add_argument("--markdown", action="store_true", help="with --inventory: as rust/RELEASE-TESTS.md's table")
+    parser.add_argument("--rest", nargs="*", default=[], metavar="DIR",
+                        help="with --python-share: the run's seconds-release-rest-* folders (the Python core)")
+    parser.add_argument("--out", metavar="DIR", help="with --python-share: where its --seconds files go")
     parser.add_argument("--parts", metavar="standard=N,advanced=N,proxy=N", default="standard=7,advanced=7,proxy=4",
                         help="with --plan or --refresh-seconds: each lane's part count (rust.yml's)")
     parser.add_argument("--before", action="store_true", help="with --plan: the deal as it was, by the Python durations")
@@ -623,6 +634,15 @@ def main(argv=None) -> int:
     if args.inventory:
         for line in inventory_lines(args.markdown):
             print(line)
+        return 0
+    if args.python_share:
+        if not args.out:
+            parser.error("--python-share writes into --out DIR")
+        share, lines, runs = deal.python_share(args.python_share, args.rest)
+        for line in lines:
+            print(line)
+        for path in deal.write_share(share, runs, args.out):
+            print("written: %s" % path)
         return 0
     if args.refresh_seconds:
         written, lines = deal.refresh_seconds(args.refresh_seconds, deal.parse_counts(args.parts))

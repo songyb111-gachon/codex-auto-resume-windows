@@ -17,7 +17,11 @@ properties intact.
   pinned until it is moved on purpose; one tooling job compiles every source and runs the tools' own
   tests on the newest release of the newest line (3.15), so the tools are held to the newest Python
   (there is no advisory lane for now). 3.13 stays the floor the Python sources claim; no push runs it
-  any more. Releases are built with 3.14. Adding a tested version never moves the pin.
+  any more. The Python core's own lanes are no longer run at each push either, but they still run every week:
+  `.github/workflows/python-lanes.yml` runs the standard and advanced lanes whole on `dev` on 3.14.10, Sunday
+  02:00 KST (Saturday 17:00 UTC) and whenever it is dispatched, so every test of the frozen Python engine runs
+  again each week; a red run there shows as a red run of that workflow, not on the badge. Releases are built
+  with 3.14. Adding a tested version never moves the pin.
   `tests/test_python_support.py` fails if the workflows, or the minimum this page and the README
   state, stop agreeing with that file.
 - For the Rust core: rustup, the Microsoft C++ build tools (MSVC, whose `link.exe` Rust's Windows
@@ -154,7 +158,10 @@ because one file can take one lane much longer than another. The figures in the 
 runners', where CI's parts run: every part the tests workflow (`.github/workflows/test.yml`) runs on the
 Python core - the release lane's rest - writes what each of its files took with `--seconds` and keeps it as an
 artifact for 30 days (the Rust parts keep theirs as `rust-*`, which `.github/workflows/rust-durations.yml`
-takes into `tests/data/rust_durations.json` the same way). After every green
+takes into `tests/data/rust_durations.json` the same way). The standard and advanced tables stay Python-core
+figures, and Rust seconds never come into them: after a tests run, durations.yml takes only the files whose tests all
+reached no Rust on a Rust-core part (their `reach.json`, `tests/rustdiff/rust_lanes.py --python-share`) and the
+release lane's rest; after the weekly `python-lanes.yml` run, every file of both lanes. After every green
 run on `dev`, `.github/workflows/durations.yml` reads that run's files with `--refresh-seconds`, and when
 a new deal would make some lane's longest part shorter by at least 10 % and at least 3 minutes, it
 commits the new table to `dev` and runs the tests there again. It writes only while `dev` is still the

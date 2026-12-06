@@ -149,7 +149,7 @@ class WorkflowAgreementTests(unittest.TestCase):
         tooling = job_block(text, "tooling")
         self.assertEqual(re.findall(r"(?m)^\s+check-latest: (.+?)\s*$", tooling), ["true"])
         self.assertIn("python-version: ${{ matrix.python-version }}", text)
-        for name in ("release.yml", "sync-ko.yml", "community-report.yml"):
+        for name in ("release.yml", "sync-ko.yml", "community-report.yml", "python-lanes.yml"):
             with self.subTest(name):
                 self.assertNotIn("check-latest", workflow(name), "a release's Python is a pin, not the newest")
 
@@ -229,6 +229,8 @@ class BundledRuntimeTests(unittest.TestCase):
         for job in ("rust-core", "rust-proxy"):
             with self.subTest(job):
                 self.assertIn(pinned, job_block(workflow("rust.yml"), job))
+        # and the weekly run of the Python core's lanes (seat gate; the owner, 2026-12-07)
+        self.assertIn(pinned, job_block(workflow("python-lanes.yml"), "lanes"))
 
 
 class ShippedRuntimeLaneTests(unittest.TestCase):

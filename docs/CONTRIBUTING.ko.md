@@ -16,7 +16,10 @@
   함께 담던 릴리스에서 남은 이름)을 씁니다. 이 버전은 일부러 바꾸기 전까지 고정입니다. 도구 작업 하나가 가장 새 계열(3.15)의
   가장 최신 릴리스로 모든 소스를 컴파일하고 도구 자체의 테스트를 돌리므로, 도구는 늘 가장 새 Python으로 시험받습니다(지금은
   권고용 작업이 없습니다). 3.13은 Python 소스가 내세우는 최소 버전으로 남지만, 이제 어떤 푸시도 그 버전을 돌리지 않습니다.
-  릴리스는 3.14로 빌드합니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지 않습니다. 워크플로나, 이 문서와 README가 밝히는
+  Python 코어의 레인도 이제 푸시마다 돌지는 않지만 매주 돕니다. `.github/workflows/python-lanes.yml`이 매주 일요일
+  02:00(한국 시간, UTC로는 토요일 17:00)과 손으로 실행할 때마다 `dev`에서 표준 레인과 고급 레인을 통째로 3.14.10으로
+  돌리므로, 고정된 Python 엔진의 테스트도 매주 모두 다시 돕니다. 그 실행이 실패하면 배지가 아니라 그 워크플로의 실패한
+  실행으로 보입니다. 릴리스는 3.14로 빌드합니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지 않습니다. 워크플로나, 이 문서와 README가 밝히는
   최소 버전이 그 파일과 어긋나면 `tests/test_python_support.py`가 실패합니다.
 - Rust 코어를 위해서는 rustup, Microsoft C++ 빌드 도구(MSVC. Rust의 Windows 대상이 그 `link.exe`로 링크합니다), Git
   Bash. Cargo 작업 공간은 둘입니다. 표준판의 `rust/`(코어의 크레이트, car-legacy, MCP 런처)와 고급판의 `advanced/rust/`이며,
@@ -139,7 +142,10 @@ durations는 부분들을 고르게 유지하며, 스스로 새로 기록됩니�
 레인마다 표가 따로 있습니다. 저장소에 있는 시간은 CI의 부분들이 도는 GitHub 러너에서 잰 것입니다. 테스트
 워크플로(`.github/workflows/test.yml`)가 Python 코어로 돌리는 모든 부분(릴리스 레인의 나머지)은 각 파일이 걸린 시간을
 `--seconds`로 적어 30일 동안 아티팩트로 남깁니다(Rust 부분은 `rust-*`로 남기고, `.github/workflows/rust-durations.yml`이
-같은 방식으로 `tests/data/rust_durations.json`에 넣습니다). `dev`에서 실행이 통과할 때마다 `.github/workflows/durations.yml`이 그 실행의 파일들을
+같은 방식으로 `tests/data/rust_durations.json`에 넣습니다). 표준 레인과 고급 레인의 표는 Python 코어에서 잰 시간으로만
+남고, Rust 시간은 들어가지 않습니다. 테스트 실행 뒤에는 Rust 코어 부분에서 모든 테스트가 Rust에 닿지 않은 파일(그 부분의
+`reach.json`, `tests/rustdiff/rust_lanes.py --python-share`)과 릴리스 레인의 나머지만 받고, 매주 도는 `python-lanes.yml`
+실행 뒤에는 두 레인의 모든 파일을 받습니다. `dev`에서 실행이 통과할 때마다 `.github/workflows/durations.yml`이 그 실행의 파일들을
 `--refresh-seconds`로 읽고, 새로 나누면 어떤 레인의 가장 긴 부분이 10 % 이상이면서 3분 이상 짧아질 때 새 표를
 `dev`에 커밋한 뒤 그곳에서 테스트를 다시 돌립니다. `dev`가 잰 커밋 그대로일 때만 쓰고, `main`에는 쓰지 않습니다.
 손으로 할 때는(다른 브랜치의 실행이거나, 워크플로가 쓰기에는 너무 작게 짧아질 때) `--merge-seconds`가 얼마나

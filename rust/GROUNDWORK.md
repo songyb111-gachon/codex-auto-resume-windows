@@ -17065,8 +17065,42 @@ Stage 1 of the Rust-centred tests (the owner's T1/T2/T7/T10 of 2026-12-06, DECIS
 ### Losses, named
 
 * L1: the frozen Python engine no longer runs on 3.13 or 3.15 at each push (3.14.10 only; 3.15 compiles every source).
+  It shrinks with commit C: `python-lanes.yml` runs the Python core's standard and advanced lanes whole once a week on
+  3.14.10, so every one of its tests runs again weekly instead of never; what stays lost is the per-push run and the
+  3.13 and 3.15 lines.
 * L2: the Python CLI smoke (`python src\auto_resume.py`) is replaced by the shipped program's smoke.
-* The standard and advanced Python seconds tables are no longer refreshed by CI.
+* (removed by commit C) The standard and advanced Python seconds tables would no longer have been refreshed by CI.
+
+### Commit C - the seconds tables stay a Python-core measurement (the owner, 2026-12-07, "권장대로")
+
+What reads those tables after B: `scripts/test_parts.py --lane standard|advanced` (every local Python-core run, the house
+brief's lanes, car-ci rerun.sh's ko lane), sync-ko.yml's Python fallback, rust_deal's `core_durations` and
+`proxy_durations` for a file the Rust table lacks, and the spread checks. No CI job ran those lanes on the Python core
+after B, and a rust-core part's seconds are not Python-core seconds (Rust/Python per file: standard median 1.06, 10-90 %
+0.78-1.54; advanced 0.89, 0.61-1.37), so both of the owner's options were built:
+
+* Option 3, at each tests run, no new job: `rust_lanes.py --python-share RUST --rest SECONDS --out DIR`
+  (`rust_deal.python_share`) hands durations.yml, as `--seconds` files of the standard and advanced lanes, a rust-core
+  part's file only when its `reach.json` holds at least one test of it and every one is PYTHON or CORE-INDEPENDENT (no
+  Rust call: it ran as the Python lane runs it, the reach recorder's few per cent aside), and the release lane's rest
+  (Python core: advanced/tests to the advanced lane, tests/ to the standard). A file that reached Rust, was skipped or was
+  not recorded, a part with no reach, and the proxy are never handed on; such a file keeps its last Python-core figure.
+* Option 4: `.github/workflows/python-lanes.yml`, `cron: "0 17 * * 6"` (Saturday 17:00 UTC, Sunday 02:00 KST) and
+  `workflow_dispatch`. The schedule runs main's copy on main, so its `start` job (ubuntu, `actions: write` only, gh by
+  absolute path, no checkout) asks for `gh workflow run python-lanes.yml --ref dev`; that run's `lanes` job (windows,
+  `contents: read`, no token kept, 150 min, concurrency `python-lanes` never cancelled) runs `scripts/test_parts.py --lane
+  standard|advanced --part K/4|K/6` on 3.14.10 with CAR_NO_POWER_ACTION, CAR_NO_REAL_ENGINE, _POWER, _LAUNCH, _SECRETS,
+  _NETWORK and a scratch CAR_NO_REAL_REGISTRY, and keeps `seconds-<edition>-<part>` and `outcomes-<edition>-<part>`.
+  CODEX_AUTO_RESUME_CODEX_EXE is not set for the job: no other suite job sets it, and the product reads it
+  (`config.py:462`, `runtime/app.py:184` `named_engine`), so a job-wide value would test another configuration than the
+  lanes this replaces; the tests that need it set it themselves.
+* durations.yml wakes on `["tests", "python lanes"]`. A tests run: `seconds-*` plus `rust-outcomes-*`, the share beside the
+  rest's seconds. A python-lanes run: its `seconds-*`, every file of both lanes, over whatever the tests runs wrote. The
+  weekly run alone is weighed though dev's head is a refresh commit (no refresh asks for one: no loop) and written over a
+  dev that moved since, when dev left the table as the tested commit had it; a tests run keeps both old rules.
+* Tests: test_rust_ci_deal ThePythonShareTests (6), test_durations_refresh (two new, three extended),
+  test_workflow_privilege PythonLanesTests (5), KNOWN/GUARDED/LIMITS/pins in test_workflow_privilege, test_private_release,
+  test_build_tooling_audit and test_python_support, test_split_runs' durations parse.
 
 ### Proof before the switch lands (needs the owner)
 

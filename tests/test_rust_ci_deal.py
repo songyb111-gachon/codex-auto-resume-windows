@@ -443,5 +443,126 @@ class TheRefreshWorkflowTests(unittest.TestCase):
         self.assertEqual(self.source.count("persist-credentials: false"), 1)
 
 
+class ThePythonShareTests(unittest.TestCase):
+    """rust_lanes.py --python-share (seat gate; the owner's answer of 2026-12-07, option 3): of a tests run, only what was
+    measured on the Python core reaches the standard and advanced lanes' Python tables - a rust-core part's file every test
+    of which reached no Rust (reach PYTHON or CORE-INDEPENDENT), and the release lane's rest. A file one test of which
+    reached Rust, was skipped or was not recorded, a part with no reach beside its seconds, and the proxy's seconds never
+    do: ciopt's rule that Rust seconds are never merged into the Python tables stands."""
+
+    def write(self, folder: Path, name: str, document: dict) -> None:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(json.dumps(document), encoding="utf-8")
+
+    def part(self, root: Path, edition: str, number: int, seconds: dict, classes: dict, reach: bool = True) -> None:
+        folder = root / ("rust-outcomes-%s-%d" % (edition, number))
+        self.write(folder, "seconds.json", {"lane": edition, "parts": 7, "part": number, "python": "3.14.10", "run": "9",
+                                            "seconds": seconds})
+        if reach:
+            tests = {}
+            for file, kinds in classes.items():
+                for index, kind in enumerate(kinds):
+                    tests["%s.Case.test_%d" % (Path(file).stem, index)] = {"file": file, "outcome": "ok", "class": kind}
+            self.write(folder, "reach.json", {"reach": 1, "lane": edition, "files": sorted(classes), "tests": tests})
+
+    def share(self, build) -> tuple:
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            build(root)
+            share, lines, runs = deal.python_share([root / "rust"], [root / "seconds"])
+            out = root / "share"
+            written = deal.write_share(share, runs, out)
+            documents = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in written}
+        return share, lines, documents
+
+    def test_only_files_whose_every_test_ran_no_rust_are_taken(self):
+        def build(root):
+            self.part(root / "rust", "standard", 1,
+                      {"tests/test_py.py": 10.0, "tests/test_ci.py": 4.0, "tests/test_mixed.py": 20.0,
+                       "tests/test_rust.py": 30.0, "tests/test_skip.py": 5.0, "tests/test_unrecorded.py": 6.0},
+                      {"tests/test_py.py": ["PYTHON", "PYTHON"], "tests/test_ci.py": ["CORE-INDEPENDENT", "PYTHON"],
+                       "tests/test_mixed.py": ["PYTHON", "MIXED"], "tests/test_rust.py": ["RUST"],
+                       "tests/test_skip.py": ["PYTHON", "SKIPPED"]})
+        share, lines, documents = self.share(build)
+        self.assertEqual(share, {"standard": {"tests/test_ci.py": 4.0, "tests/test_py.py": 10.0}})
+        self.assertIn("share: lane standard, rust-outcomes-standard-1: 2 files ran no Rust, 4 reached it or were not "
+                      "recorded", lines)
+        self.assertEqual(sorted(documents), ["python-share-standard.json"])
+        document = documents["python-share-standard.json"]
+        self.assertEqual(document["lane"], "standard")
+        self.assertEqual(document["run"], "9")
+        self.assertLessEqual(set(document), set(deal.parts_module().SECONDS_KEYS))
+
+    def test_a_part_without_its_reach_gives_nothing_and_the_proxy_is_never_read(self):
+        def build(root):
+            self.part(root / "rust", "advanced", 2, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]},
+                      reach=False)
+            proxy = root / "rust" / "rust-proxy-1"
+            self.write(proxy, "seconds.json", {"lane": "proxy", "seconds": {"advanced/tests/test_advanced_x.py": 50.0}})
+            self.write(proxy, "reach.json", {"lane": "proxy", "tests": {
+                "test_advanced_x.Case.test_0": {"file": "advanced/tests/test_advanced_x.py", "class": "PYTHON"}}})
+        share, lines, documents = self.share(build)
+        self.assertEqual(share, {})
+        self.assertEqual(documents, {})
+        self.assertIn("share: rust-outcomes-advanced-2 has no reach.json beside it: none of its files is taken", lines)
+
+    def test_the_rest_is_the_python_core_and_goes_to_each_files_own_lane(self):
+        def build(root):
+            for tree, factor in (("dev", 1.0), ("main", 3.0)):
+                self.write(root / "seconds" / ("seconds-release-rest-%s-1" % tree), "seconds.json", {
+                    "lane": "release", "parts": 2, "part": 1, "python": "3.14.10", "run": "9",
+                    "seconds": {"advanced/tests/test_advanced_page_x.py": 100.0 * factor, "tests/test_build_y.py": 8.0}})
+            self.part(root / "rust", "advanced", 1, {"tests/test_py.py": 12.0}, {"tests/test_py.py": ["PYTHON"]})
+        share, _, documents = self.share(build)
+        self.assertEqual(share, {"advanced": {"advanced/tests/test_advanced_page_x.py": 200.0, "tests/test_py.py": 12.0},
+                                 "standard": {"tests/test_build_y.py": 8.0}})
+        self.assertEqual(sorted(documents), ["python-share-advanced.json", "python-share-standard.json"])
+
+    def test_a_reach_of_another_lane_is_refused(self):
+        def build(root):
+            self.part(root / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
+            reach = root / "rust" / "rust-outcomes-standard-1" / "reach.json"
+            document = json.loads(reach.read_text(encoding="utf-8"))
+            document["lane"] = "advanced"
+            reach.write_text(json.dumps(document), encoding="utf-8")
+        with self.assertRaises(deal.parts_module().Refused):
+            self.share(build)
+
+    def test_the_share_refreshes_the_python_tables_and_never_the_rust_one(self):
+        """Through test_parts' own refresh, as durations.yml calls it: the files the share holds take its figures, every
+        other file of the lane keeps its last Python-core figure, and tests/data/rust_durations.json is not touched."""
+        parts = deal.parts_module()
+        rust_before = deal.TABLE.read_bytes()
+        _, tables = parts.read_durations()
+        standard = dict(tables["standard"])
+        names = sorted(standard, key=lambda name: (standard[name], name))[:2]
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            table = root / "durations.json"
+            table.write_bytes((ROOT / "tests" / "data" / "durations.json").read_bytes())
+            took = {names[0]: standard[names[0]] * 3 + 120, names[1]: standard[names[1]] * 3 + 120}
+            self.part(root / "rust", "standard", 1, took, {names[0]: ["PYTHON"], names[1]: ["MIXED"]})
+            share, _, runs = deal.python_share([root / "rust"], [])
+            deal.write_share(share, runs, root / "share")
+            parts.refresh_seconds([root / "share"], {"standard": 4, "advanced": 6, "release": 2}, table)
+            _, after = parts.read_durations(table)
+        self.assertEqual(after["standard"][names[0]], round(took[names[0]], 1))
+        self.assertEqual(after["standard"][names[1]], standard[names[1]], "a file that reached Rust keeps its figure")
+        self.assertEqual({key: value for key, value in after["standard"].items() if key != names[0]},
+                         {key: value for key, value in standard.items() if key != names[0]})
+        self.assertEqual(deal.TABLE.read_bytes(), rust_before)
+
+    def test_the_command_line_writes_the_share_where_it_is_told(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            self.part(root / "rust", "standard", 1, {"tests/test_py.py": 10.0}, {"tests/test_py.py": ["PYTHON"]})
+            with unittest.mock.patch("sys.stdout") as out:
+                code = lanes.main(["--python-share", str(root / "rust"), "--rest", str(root / "seconds"),
+                                   "--out", str(root / "share")])
+            self.assertEqual(code, 0)
+            self.assertTrue((root / "share" / "python-share-standard.json").is_file())
+            self.assertTrue(any("written: " in str(call) for call in out.write.call_args_list))
+
+
 if __name__ == "__main__":
     unittest.main()
