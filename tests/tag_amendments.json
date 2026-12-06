@@ -751,6 +751,15 @@
       ],
       "sha256": "c32601076595b9d4ab4c7dc0eeff90961d2785b37d744ea1a4c18584e19aab80",
       "keeps": "every tag check: each remembered answer equals a fresh Label's for every case the cache serves, a label asked twice answers alike, the asked-once and bounded tests; the right-to-left 'reading' cases are counted apart and a new test holds they are exactly that variant and never reach Label (stricter)"
+    },
+    "tests/neutral.py": {
+      "class": "A",
+      "decision": "#73",
+      "commits": [
+        "fe9d8ef3f"
+      ],
+      "sha256": "1370810338517a73b294a48a538cc2d602979ec276b76318ba6dd96d7dd8f3b0",
+      "keeps": "MODULES, the frozen v0.6.10 scenario list, is the tag's word for word; NOT_SCENARIOS gains test_chain_usage_progress (#73's chain test, which drives the engine over test_outcomes' simulated Codex home and is no scenario) and keeps every entry the tag has"
     }
   },
   "restored": {},
