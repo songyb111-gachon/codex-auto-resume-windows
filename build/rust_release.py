@@ -374,7 +374,10 @@ SYSTEM_DLLS = frozenset({
     "rstrtmgr.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "userenv.dll", "uxtheme.dll", "version.dll",
     "wintrust.dll", "wtsapi32.dll",
 })
-SYSTEM_API_SETS = ("api-ms-win-core-", "api-ms-win-crt-")
+# api-ms-win-appmodel-runtime-: the package manager's API set (GetPackagesByPackageFamily, GetPackagePathByFullName),
+# which car-platform's kernel calls to find the Store-installed Codex app's package and its signer (NU8, seat nu-c);
+# Windows 10 and 11 resolve it in System32 (kernel.appcore.dll) as they do the core and C runtime sets.
+SYSTEM_API_SETS = ("api-ms-win-core-", "api-ms-win-crt-", "api-ms-win-appmodel-runtime-")
 # The C runtime a clean Windows lacks, by name, so that the refusal says what it is.
 VC_RUNTIME = re.compile(r"^(?:vcruntime\d|msvcp\d|msvcr\d|ucrtbased|vccorlib|concrt)", re.IGNORECASE)
 # Networking DLLs: the standard edition's programs import none (SECURITY.md and PRIVACY.md, "No network code in the
