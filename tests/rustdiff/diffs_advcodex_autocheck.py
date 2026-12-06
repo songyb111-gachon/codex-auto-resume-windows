@@ -358,3 +358,57 @@ class AutocheckDiff(AdvCodexDiff):
                      ["ac.tend", str(home), NOW - 5], ["ac.tend", str(home), NOW + 200000]]
             self.scene("tend %s" % kind, cases, setup, [home], world=world, engines=[engine])
         RECORD.append("autocheck: tend over 5 engines and 17 ticks each, the record byte for byte")
+
+    def test_the_temporary_folder(self):
+        r"""W1 (AUDIT-LEFT row 364): `tempfile.gettempdir()` and the folder `tempfile.mkdtemp` makes its folder in, held
+        equal across the variables' every state - TMPDIR, TEMP and TMP missing, empty, a file, a folder with a trailing
+        separator or a `..`, a relative one - and, with all three unset, the profile's `AppData\Local\Temp` (USERPROFILE,
+        else HOMEDRIVE + HOMEPATH) and `%SYSTEMROOT%\Temp`. Every folder, SYSTEMROOT too, is under this class's scratch
+        tree, so neither side probes a real system folder; a request is one process on each side, so the answer each
+        remembers is that case's own."""
+        seen = []
+
+        def fresh(case):
+            r"""A profile whose AppData\Local\Temp is there (the answer where every variable leads nowhere), and a system
+            folder with a Temp."""
+            profile = self.root / ("tempdir-%s" % case) / "profile"
+            (profile / "AppData" / "Local" / "Temp").mkdir(parents=True)
+            system = profile.parent / "system"
+            (system / "Temp").mkdir(parents=True)
+            return profile, system
+
+        def ask(label, profile, system, **changes):
+            variables = {"TMPDIR": None, "TEMP": None, "TMP": None, "USERPROFILE": str(profile),
+                         "SYSTEMROOT": str(system)}
+            variables.update(changes)
+            cases = [["ac.tempdir"], ["ac.mkdtemp_in", "car-w1-"]]
+            want = self.same("temp %s" % label, cases, profile=profile, changes=variables)
+            seen.append(want)
+
+        profile, system = fresh("a")
+        good, other = profile.parent / "good", profile.parent / "other"
+        good.mkdir()
+        other.mkdir()
+        afile = profile.parent / "afile"
+        afile.write_text("x", encoding="utf-8")
+        missing = str(profile.parent / "missing")
+        ask("missing TEMP, good TMP", profile, system, TEMP=missing, TMP=str(good))
+        ask("TMPDIR first", profile, system, TMPDIR=str(other), TEMP=str(good), TMP=str(good))
+        ask("an empty TMPDIR", profile, system, TMPDIR="", TEMP=str(good), TMP=str(other))
+        ask("files where folders belong", profile, system, TMPDIR=str(afile), TEMP=str(afile), TMP=str(other))
+        ask("every one missing", profile, system, TMPDIR=missing, TEMP=missing, TMP=missing)
+        ask("a trailing separator", profile, system, TEMP=str(good) + "\\")
+        ask("a dotted path", profile, system, TEMP=str(other / ".." / "good"))
+        ask("a relative one that is not there", profile, system, TEMP="relative-temp")
+        (profile / "relative-temp").mkdir()
+        ask("a relative one that is there", profile, system, TEMP="relative-temp")
+        # none of the three: the profile's AppData\Local\Temp, then %SYSTEMROOT%\Temp
+        ask("the profile's Temp", profile, system)
+        drive, rest = self.root.drive, str(profile)[len(self.root.drive):]
+        ask("HOMEDRIVE and HOMEPATH", profile, system, USERPROFILE=None, HOMEDRIVE=drive, HOMEPATH=rest)
+        ask("HOMEPATH alone", profile, system, USERPROFILE=None, HOMEDRIVE=None, HOMEPATH=str(profile))
+        ask("USERPROFILE gone", profile, system, USERPROFILE=str(profile.parent / "nobody"))
+        profile, system = fresh("b")
+        (profile / "AppData" / "Local" / "Temp").rmdir()
+        ask("the system's Temp", profile, system)
+        RECORD.append("autocheck: gettempdir and mkdtemp's folder over %d environments, equal (W1)" % len(seen))
