@@ -85,6 +85,10 @@ DIFFERS: dict = {
         "limit", "patches the reference's `Path.stat` to raise PermissionError for the rollout (tests/test_source.py:764): "
                  "car-codex states the file with Rust's own std::fs, which the patch does not reach, so `activity` reads "
                  "it and answers history True, not the None of a file that cannot be stated"),
+    "test_checkup.VerdictTests.test_it_asks_the_watchers_own_rule": (
+        "limit", "patches the reference's `values.OWN_THREAD_SOURCES` to {'user'} (tests/test_checkup.py:82): car-codex's "
+                 "eligibility reads its own `OWN_THREAD_SOURCES` (rust/crates/car-codex/src/values.rs:19), which the patch "
+                 "does not reach, so the chatgpt_handoff conversation is still brought, not skipped as another kind"),
 }
 
 
