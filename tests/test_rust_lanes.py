@@ -145,8 +145,7 @@ class TheLanesInRustYmlTests(unittest.TestCase):
                                      '--reference-python bundled --report "$env:RUNNER_TEMP\\proxy-report.txt" '
                                      '--seconds "$env:RUNNER_TEMP\\seconds.json" '
                                      '--outcomes "$env:RUNNER_TEMP\\proxy-outcomes.json"')
-        # test.yml's advanced lane's opt-ins (seat gate): the live WMI test and the schema check run here, not skip.
-        self.assertIn('CODEX_AR_LIVE_WMI: "1"', step)
+        # test.yml's advanced lane's schema opt-in (seat gate) runs here, not skip.
         self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema", step)
         page = _step(proxy, "The advanced window test that reads the real MCP launcher")
         # once in the run: in the last part only
@@ -384,6 +383,19 @@ class MainViewTests(unittest.TestCase):
         self.assertIn("if: always() && matrix.part == 4", page)
         self.assertEqual(re.findall(r"--files (\S+)", _run(page)), list(lanes.FILES_STEP))
         self.assertIn("--must-run advanced/tests/test_advanced_page_standard.py", _run(page))
+
+    def test_no_proxy_step_opts_into_the_live_wmi_test(self):
+        """The proxy forwards wmi_escape.probe to car-adv, which makes no job or process there
+        (tests/rustdiff/advproxy/proxy5d_wmi.py): under CODEX_AR_LIVE_WMI=1 its live test can only fail on Rust (run
+        47680504022, both proxy jobs' part 4). It skips on both lanes; tests/held_ledger.json names what holds it."""
+        for name, title in (("rust-proxy", "The advanced proxy's GREEN files, on the reference and on Rust, this part"),
+                            ("rust-main-view-proxy", "The advanced proxy's GREEN files on main's tree, on the reference "
+                                                     "and on Rust, this part")):
+            with self.subTest(job=name):
+                self.assertNotRegex(self.jobs[name], r"(?m)^\s+CODEX_AR_LIVE_WMI:")
+                self.assertIn("CODEX_AR_SCHEMA_DIR: ${{ github.workspace }}/advanced/tests/data/app-server-schema",
+                              _step(self.jobs[name], title))
+        self.assertNotRegex(_text(), r"(?m)^\s+CODEX_AR_LIVE_WMI:", "no Rust job runs the live chain through the proxy")
 
     def test_what_they_keep_is_never_read_as_seconds(self):
         for name in MAIN_VIEW:

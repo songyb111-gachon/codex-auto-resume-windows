@@ -723,10 +723,16 @@ HELD_ARTIFACTS = (
 # What a test can come out as, and which of them are a test that ran and held.
 HELD_GOOD = frozenset({"pass", "expected-failure"})
 HELD_BAD = frozenset({"fail", "error", "unexpected-success"})
-# Kinds of a committed ledger entry (section 6): a test id held by a named cargo test or diff case, or retired by the
-# owner's word with a date and a reason - never a skip.
+# Kinds of a committed ledger entry (section 6; tests/held_ledger.json): a test id held by a named cargo test or diff
+# case - "by" starts with its file, a path of this tree - or retired by the owner's word with a date and a reason, never a
+# skip. A HELD-ELSEWHERE entry holds only once its "reviewed" says who reproduced the case (section 6: "reproduced by the
+# reviewer"); until then its id is a finding, UNREVIEWED. An entry holds a skip or an absence, never a failure.
 LEDGER_KINDS = ("HELD-ELSEWHERE", "RETIRED")
-FINDINGS = ("MISSING", "OTHER-PLACE", "SKIPPED-NOW", "FAILS-NOW")
+FINDINGS = ("MISSING", "OTHER-PLACE", "SKIPPED-NOW", "FAILS-NOW", "UNREVIEWED")
+# The ids unittest gives what is not one whole test: a subtest, "<id> [<params>]" (the recorder keeps one only where it
+# skipped or failed, and a failed one fails its test too), and a class whose setUpClass skipped, "setUpClass (<class>)".
+SUBTEST = re.compile(r"(?P<parent>\S+) \[.*\]")
+SET_UP_CLASS = re.compile(r"setUpClass \((?P<cls>[\w.]+)\)")
 
 
 def held_artifact(folder: str):
@@ -810,31 +816,89 @@ def held_read(paths) -> tuple[dict, dict, dict, dict, list]:
 
 
 def held_ledger(path: str | None) -> dict:
-    """A committed ledger of test ids held elsewhere or retired: {id: {"kind": ..., "by": ...}}."""
+    """A committed ledger of test ids held elsewhere or retired: {id: {"kind": ..., "by": ..., "reviewed": ...}}, an
+    "about" line beside them."""
     if not path:
         return {}
     document = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(document, dict):
+        raise Refused("ledger %s: not an object of test ids" % path)
+    ledger = {}
     for test_id, entry in document.items():
+        if test_id == "about" and isinstance(entry, str):
+            continue
         if not (isinstance(entry, dict) and entry.get("kind") in LEDGER_KINDS and str(entry.get("by", "")).strip()):
             raise Refused("ledger %s: %s must be {\"kind\": one of %s, \"by\": what holds it or the owner's dated "
                           "word}" % (path, test_id, ", ".join(LEDGER_KINDS)))
-    return document
+        if entry["kind"] == "HELD-ELSEWHERE" and not (ROOT / entry["by"].split()[0]).is_file():
+            raise Refused("ledger %s: %s's \"by\" must start with the path of the cargo test or diff case that holds "
+                          "it, a file of this tree: %r" % (path, test_id, entry["by"]))
+        if entry["kind"] == "RETIRED" and not re.search(r"\b20\d\d-\d\d-\d\d\b", entry["by"]):
+            raise Refused("ledger %s: %s is retired by the owner's dated word: %r" % (path, test_id, entry["by"]))
+        if "reviewed" in entry and not str(entry["reviewed"]).strip():
+            raise Refused("ledger %s: %s's \"reviewed\" says who reproduced it, or is left out" % (path, test_id))
+        ledger[test_id] = entry
+    return ledger
 
 
-def held_verdict(key, outcomes: dict, new: dict, intended: dict, ledger: dict, elsewhere: dict) -> tuple[str, str]:
+def held_by_ledger(entry: dict, holders: str = "") -> tuple[str, str]:
+    """A ledger entry's verdict: its kind, or UNREVIEWED for a HELD-ELSEWHERE no reviewer has reproduced yet."""
+    said = "%s%s" % (holders + "; " if holders else "", entry["by"])
+    if entry["kind"] == "HELD-ELSEWHERE" and not str(entry.get("reviewed", "")).strip():
+        return "UNREVIEWED", said
+    return entry["kind"], said + ("; reviewed: %s" % entry["reviewed"] if entry.get("reviewed") else "")
+
+
+def held_shapes(new: dict) -> tuple[dict, dict]:
+    """From the kept jobs' outcomes: {(test id, edition, tree): {job: worst word}} of the subtests each kept, by their
+    test, and {(class, edition, tree): {job: word}} of every whole test each ran, by its class."""
+    subtests, classes = {}, {}
+    for (test_id, edition, tree), jobs in new.items():
+        found = SUBTEST.fullmatch(test_id)
+        if found:
+            kept = subtests.setdefault((found["parent"], edition, tree), {})
+            for job, word in jobs.items():
+                if job not in kept or RANK.get(word, 0) > RANK.get(kept[job], 0):
+                    kept[job] = word
+        elif not SET_UP_CLASS.fullmatch(test_id):
+            ran = classes.setdefault((test_id.rsplit(".", 1)[0], edition, tree), {})
+            for job, word in jobs.items():
+                ran.setdefault(job, set()).add(word)
+    return subtests, classes
+
+
+def held_verdict(key, outcomes: dict, new: dict, intended: dict, ledger: dict, elsewhere: dict,
+                 shapes: tuple[dict, dict] = ({}, {})) -> tuple[str, str]:
     """One old (id, edition, tree)'s verdict and what holds it."""
-    test_id = key[0]
+    test_id, edition, tree = key
+    subtests, classes = shapes
     there = new.get(key)
+    was = set(outcomes)
+    note = ""
+    if not there and was <= {"skip"}:
+        # What the old lane skipped and a kept job runs whole, to a pass: a subtest it kept as a skip whose test passes
+        # there (a subtest that failed or skipped would have kept that test from a pass), and a class whose setUpClass
+        # skipped, whose tests run there with no setUpClass of theirs kept.
+        sub, cls = SUBTEST.fullmatch(test_id), SET_UP_CLASS.fullmatch(test_id)
+        whole = new.get((sub["parent"], edition, tree)) if sub else None
+        if whole and set(whole.values()) <= HELD_GOOD:
+            return "HELD", "%s (its test, whole)" % ", ".join("%s %s" % each for each in sorted(whole.items()))
+        ran = classes.get((cls["cls"], edition, tree)) if cls else None
+        if ran and any(words & HELD_GOOD for words in ran.values()):
+            return "HELD", "%s (its class's tests run)" % ", ".join(
+                "%s %s" % (job, "/".join(sorted(words))) for job, words in sorted(ran.items()))
+    if not there and (test_id, edition, tree) in subtests:
+        # a test the recorder kept only as its subtests: what they came out as is the test's, never a pass
+        there, note = subtests[(test_id, edition, tree)], " (its subtests)"
     if not there:
         if test_id in ledger:
-            return ledger[test_id]["kind"], ledger[test_id]["by"]
+            return held_by_ledger(ledger[test_id])
         places = elsewhere.get(test_id)
         if places:
             return "OTHER-PLACE", "; ".join(sorted(places))
         return "MISSING", ""
-    holders = ", ".join("%s %s" % (job, word) for job, word in sorted(there.items()))
+    holders = ", ".join("%s %s" % (job, word) for job, word in sorted(there.items())) + note
     words = set(there.values())
-    was = set(outcomes)
     if words & HELD_GOOD:
         return "HELD", holders
     if was <= {"skip"} and words <= {"skip"}:
@@ -842,6 +906,8 @@ def held_verdict(key, outcomes: dict, new: dict, intended: dict, ledger: dict, e
     if test_id in intended and words & HELD_BAD and not words - HELD_BAD:
         return "HELD", holders + " (intended: %s)" % intended[test_id]
     if words <= {"skip"}:
+        if test_id in ledger:
+            return held_by_ledger(ledger[test_id], holders)
         return "SKIPPED-NOW", holders
     if was <= HELD_BAD:
         return "HELD", holders + " (failed in the old lanes too)"
@@ -858,19 +924,21 @@ def held(paths, ledger_path: str | None = None, report: str | None = None) -> in
     if not new:
         raise Refused("no outcomes of a kept job in %s" % ", ".join(map(str, paths)))
     ledger = held_ledger(ledger_path)
+    shapes = held_shapes(new)
     elsewhere = {}
     for (test_id, edition, tree), jobs in new.items():
         elsewhere.setdefault(test_id, set()).add("%s on %s's tree: %s" % (edition, tree, ", ".join(sorted(jobs))))
     verdicts, tally, by_job, by_reach = {}, {}, {}, {}
     for key in sorted(old):
-        verdict, holders = held_verdict(key, old[key], new, intended, ledger, elsewhere)
+        verdict, holders = held_verdict(key, old[key], new, intended, ledger, elsewhere, shapes)
         verdicts[key] = (verdict, holders)
         tally[verdict] = tally.get(verdict, 0) + 1
         if verdict == "HELD":
-            for job in new[key]:
+            jobs = new.get(key) or {}
+            for job in jobs:
                 by_job[job] = by_job.get(job, 0) + 1
-            kind = reach.get(key) or ("on Python" if all(job.startswith("outcomes-") for job in new[key])
-                                      else "not measured")
+            kind = reach.get(key) or ("by its whole test or its class" if not jobs else "on Python" if all(
+                job.startswith("outcomes-") for job in jobs) else "not measured")
             by_reach[kind] = by_reach.get(kind, 0) + 1
     gains = sorted(set(new) - set(old))
     say("read %d outcomes files; the old lanes ran %d test ids (%d with their edition and tree)" % (
