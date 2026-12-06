@@ -17025,3 +17025,51 @@ the product's Python runs hot, nothing where it does not (the Rust lanes' time i
   there. `rust_lanes.run_lane/run_files/run_proxy` take a last `reach` argument (default None).
 * Design corrections: plan proxy = C# host, not Rust; R/shim and R/proxy are MIXED by measurement (Python store, source,
   reference modules beside the routes), so Stage 2's core proxy is what turns them RUST.
+
+## Seat gate: dev and main are tested as the release is, on the Rust core (branch `car-v0627-gate`, from `1211d243c`, 2026-12-06, beta.3)
+
+Stage 1 of the Rust-centred tests (the owner's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred";
+`plans/v0627-rust/TESTS-RUST-DESIGN.md`). Workflows, test tooling and docs only: no product behaviour changes, `src/` and
+`advanced/src/` are byte-equal to v0.6.26, nothing under `rust/` but this page and RELEASE-TESTS.md changed (so no cargo run).
+
+### Commit A - side by side
+
+* test.yml keeps its Python-core lanes and adds `rust` (calls rust.yml with `gate: true`), `rest` (the release lane's files
+  no Rust job runs, `rust_lanes.py --release-rest`, on dev's tree and main's, release.yml's two parts) and `tooling`
+  (`scripts/test_parts.py --tooling`: compileall plus the tools' own tests, on the newest line). Every Python part keeps
+  `outcomes-*` beside its seconds; rust.yml's proxy parts keep theirs too (`rust_lanes.py --proxy --outcomes`).
+* rust.yml: inputs `gate` and `main_view`; the edition's Rust program through install, status, install, uninstall,
+  uninstall in a scratch home, each exit code checked (the Python CLI smoke's replacement); `rust-main-view` and
+  `rust-main-view-proxy`, the standard lane and the proxy on main's tree (the `*.ko.md` files taken off) where the tree is
+  not main's.
+* `scripts/test_parts.py --held DIR [--held-ledger FILE] [--held-report FILE]`: every test id a Python lane ran, keyed by
+  (id, edition, tree), against what the gate's jobs ran - HELD, or MISSING, OTHER-PLACE, SKIPPED-NOW, FAILS-NOW; exit 0
+  ("PROVEN") only when every finding is in a committed ledger with its reason.
+
+### Commit B - the switch
+
+* test.yml: the Python-core `test` and `main-tree` jobs and the `quick` input are gone; `rust`, `rest`, `tooling` remain.
+  rust.yml's push trigger names only `car-v0627-*` and `wip/rust*`, so dev's Rust jobs run once, inside test.yml's run.
+* Fork pull requests (T10): one read-only `permissions:` at the top of test.yml, no `secrets` anywhere in it, rust.yml's
+  cache split into restore and a save step that never runs on `pull_request`.
+* durations.yml weighs only `rest`'s seconds (release=2; standard and advanced keep their last counts, 4 and 6), on
+  3.14.10; rust-durations.yml now wakes on the `tests` workflow and restarts test.yml; each skips the other's refresh
+  commit (`Refreshed-by:`), so the two never wake each other.
+* sync-ko.yml: a `fetch` job (ubuntu, `actions: read`, no checkout, gh by absolute path) takes the tested run's
+  `rust-release-build`; the test job runs the tree on the Rust core in 7 parts with it (`rust_lanes.py --lane standard`),
+  falling back to the Python core when no build was found.
+* `scripts/python_support.json` (T2): blocking `["3.15"]` (the tooling job), minimum stays 3.13 (the Python sources' floor).
+* Jobs: a dev push ran 59 (test.yml 36 + rust.yml 23) and now 39 (rust.yml 34 with the main view, rest 4, tooling 1);
+  main and a pull request into main 26. Runner time about 17 h less 6.5 h, about 10 runner-hours saved a dev push.
+
+### Losses, named
+
+* L1: the frozen Python engine no longer runs on 3.13 or 3.15 at each push (3.14.10 only; 3.15 compiles every source).
+* L2: the Python CLI smoke (`python src\auto_resume.py`) is replaced by the shipped program's smoke.
+* The standard and advanced Python seconds tables are no longer refreshed by CI.
+
+### Proof before the switch lands (needs the owner)
+
+Push commit A alone to a branch rust.yml does not watch (`wip/gate-side-a`), `gh workflow run test.yml --ref
+wip/gate-side-a`, `gh run download <run> -D <dir>`, `python scripts/test_parts.py --held <dir> --held-report held.json`;
+"proven" is exit 0 on two such runs.

@@ -354,7 +354,9 @@ class TheRefreshTests(unittest.TestCase):
 
 
 class TheRefreshWorkflowTests(unittest.TestCase):
-    """rust-durations.yml is durations.yml's guards for rust.yml's runs."""
+    """rust-durations.yml is durations.yml's guards for rust.yml's jobs' runs - from v0.6.27-beta.3 (seat gate; the owner's
+    T1 of 2026-12-06) the tests runs, which call rust.yml on dev (its own push trigger no longer names dev), so a called
+    workflow's artifacts are the caller run's."""
 
     def setUp(self):
         self.source = _text("rust-durations.yml")
@@ -364,16 +366,26 @@ class TheRefreshWorkflowTests(unittest.TestCase):
     def test_it_wakes_only_on_a_finished_rust_run_on_dev_from_here_that_is_not_its_own_refresh(self):
         on = self.source[self.source.index("\non:"):self.source.index("\npermissions:")]
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", on), ["workflow_run"])
-        self.assertIn('workflows: ["rust"]', on)
-        self.assertIn("name: rust\n", _text("rust.yml"))
+        self.assertIn('workflows: ["tests"]', on)
+        self.assertIn("name: tests\n", _text("test.yml"))
+        # dev's Rust jobs run in test.yml's run, and nowhere else on dev
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", _text("test.yml"))
+        push = re.search(r"(?m)^  push:\n    branches: \[([^\]]*)\]", _text("rust.yml")).group(1)
+        self.assertNotIn("dev", [branch.strip().strip('"') for branch in push.split(",")])
         self.assertIn("branches: [dev]", on)
         guard = self.measure[self.measure.index("if: >-"):self.measure.index("runs-on:")]
         for condition in (GUARD, "github.event.workflow_run.conclusion == 'success'",
                           "github.event.workflow_run.head_branch == 'dev'",
                           "github.event.workflow_run.head_repository.full_name == github.repository",
-                          "!contains(github.event.workflow_run.head_commit.message, '%s')" % TRAILER):
+                          "!contains(github.event.workflow_run.head_commit.message, '%s')" % TRAILER,
+                          # nor a run of durations.yml's refresh: both wake on the same tests run from beta.3
+                          "!contains(github.event.workflow_run.head_commit.message, "
+                          "'Refreshed-by: .github/workflows/durations.yml')"):
             self.assertIn(condition, guard)
         self.assertIn("grep -qx '%s'" % TRAILER, self.measure)
+        other = _text("durations.yml")
+        self.assertIn("!contains(github.event.workflow_run.head_commit.message, '%s')" % TRAILER,
+                      other[other.index("if: >-"):other.index("runs-on:")])
         self.assertIn('if [ "$dev" != "$HEAD_SHA" ]; then', self.measure)
 
     def test_nothing_at_the_top_and_exactly_these_grants_and_bounds(self):
@@ -413,8 +425,8 @@ class TheRefreshWorkflowTests(unittest.TestCase):
         self.assertEqual(self.source.count("git/refs/heads/"), 1)
         for forbidden in ("git push", "--force", "force=true", "-X DELETE", "-X PUT", "heads/main", "heads/ko", "--ref main"):
             self.assertNotIn(forbidden, self.source)
-        self.assertTrue(self.write.rstrip().endswith('"$gh" workflow run rust.yml --ref dev'))
-        self.assertRegex(_text("rust.yml"), r"(?m)^on:\n(?:  .*\n|\s*#.*\n)*  workflow_dispatch:")
+        self.assertTrue(self.write.rstrip().endswith('"$gh" workflow run test.yml --ref dev'))
+        self.assertRegex(_text("test.yml"), r"(?m)^on:\n(?:  .*\n|\s*#.*\n)*  workflow_dispatch:")
         self.assertIn("\\n\\n%s' \"$RUN\"" % TRAILER, self.write)
 
     def test_what_it_greps_for_is_what_the_refresh_prints(self):

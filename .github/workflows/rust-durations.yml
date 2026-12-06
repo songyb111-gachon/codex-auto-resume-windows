@@ -7,7 +7,7 @@ name: rust durations
 # (`rust-outcomes-*`: the core lanes' seconds.json beside their outcomes; `rust-proxy-*`: the proxy's). This reads those of
 # every green rust run on dev and, when a new deal would make some lane's longest part shorter by enough
 # (scripts/test_parts.py REFRESH_FRACTION and REFRESH_SECONDS, both), or some file is dealt by a figure far from what it took
-# (a file the table lacks, or STALE_FACTOR and STALE_SECONDS off), commits the refreshed table to dev and runs rust.yml there
+# (a file the table lacks, or STALE_FACTOR and STALE_SECONDS off), commits the refreshed table to dev and runs the tests there
 # again, so the commit it made has a run of its own (a commit made with the workflow token wakes no push run).
 #
 # Why it cannot loop, and why it never fights a person or durations.yml: exactly durations.yml's reasons - the run it asks for
@@ -19,10 +19,14 @@ name: rust durations
 #
 # `workflow_run` runs the copy of this file on the default branch: nothing here wakes until it is on main; the code it runs
 # is the tested dev commit's tests/rustdiff/rust_lanes.py.
+#
+# From v0.6.27-beta.3 dev's Rust jobs run in test.yml's run (seat gate: test.yml calls rust.yml, whose own push trigger no
+# longer names dev), and a called workflow's artifacts are its caller's: this wakes on "tests", reads the same rust-outcomes-*
+# and rust-proxy-* (never rust-main-view-*, main's view of the same files), and asks for a tests run of its commit.
 
 on:
   workflow_run:
-    workflows: ["rust"]
+    workflows: ["tests"]
     types: [completed]
     branches: [dev]
 
@@ -36,14 +40,16 @@ concurrency:
 jobs:
   measure:
     # A green run of dev's own push or dispatch, from this repository, whose head is not a refresh this
-    # workflow made. A fork's pull request cannot satisfy head_repository, and a red run the conclusion.
+    # workflow made. A fork's pull request cannot satisfy head_repository, and a red run the conclusion. Nor one
+    # durations.yml made (both wake on the same tests run from v0.6.27-beta.3; durations.yml says why).
     if: >-
       github.repository == 'songyb111-gachon/codex-auto-resume-windows' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_branch == 'dev' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
-      !contains(github.event.workflow_run.head_commit.message, 'Refreshed-by: .github/workflows/rust-durations.yml')
+      !contains(github.event.workflow_run.head_commit.message, 'Refreshed-by: .github/workflows/rust-durations.yml') &&
+      !contains(github.event.workflow_run.head_commit.message, 'Refreshed-by: .github/workflows/durations.yml')
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -199,4 +205,4 @@ jobs:
             move "$commit" || { echo "dev moved twice while this ran; nothing was written"; exit 0; }
           fi
           echo "dev: the refreshed table, now $commit"
-          "$gh" workflow run rust.yml --ref dev
+          "$gh" workflow run test.yml --ref dev

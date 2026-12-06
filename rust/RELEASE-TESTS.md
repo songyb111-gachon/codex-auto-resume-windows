@@ -16,6 +16,31 @@ in the tree only as the diff reference, and the release run tests what it ships:
 - `build` starts only when `rust` succeeded with `tested == 'true'` and every part of `test` passed; in a private copy
   of the repository neither runs and it builds at once, as before.
 
+## On dev, main and pull requests (from v0.6.27-beta.3)
+
+From beta.3 (seat gate; the owner's T1/T2/T7/T10 of 2026-12-06, DECISIONS.md "Tests Rust-centred") `.github/workflows/test.yml`
+tests what the release tests, on every push to dev and main and on every pull request, a fork's included:
+
+- `rust` calls `.github/workflows/rust.yml`, the release's jobs, plus each edition's program run through install, status and
+  uninstall in a scratch home (`rust-build`'s smoke step, the Python CLI smoke's replacement) and, where the tree is not
+  main's already, the standard lane and the proxy again on main's tree, the `*.ko.md` files taken off (the main view).
+  rust.yml's own push trigger names only the Rust work branches, so dev's Rust jobs run once, in test.yml's run.
+- `rest` runs this page's rest (`rust_lanes.py --release-rest`) on the Python core in release.yml's two parts, on dev's tree
+  and on main's.
+- `tooling` compiles every source and runs the tools' own tests (`scripts/test_parts.py --tooling`) on the newest Python
+  line (3.15); every other job pins 3.14.10.
+
+A dev run starts 39 jobs (rust.yml's 34 with the main view, 4 of `rest`, 1 of `tooling`) where test.yml's Python lanes
+and rust.yml started 59; main and a pull request into main start 26. A fork's pull request gets the read-only token,
+no secret, and restores the cache dev and main saved without writing one (`tests/test_workflow_privilege.py`
+ForkPullRequestTests).
+
+That the switch loses no test is proved, not assumed: a run of the side-by-side commit (test.yml's Python lanes beside the
+gate) keeps every part's outcomes, and `python scripts/test_parts.py --held <downloaded run> --held-report held.json`
+says, for every test id the Python lanes ran (by id, edition and tree), whether the gate's jobs ran it too and how it
+ended. It exits 0 only when none is MISSING, in an OTHER-PLACE, SKIPPED-NOW or FAILS-NOW, except what a committed ledger
+(`--held-ledger`) holds with its reason.
+
 The counts below are `python -X utf8 tests/rustdiff/rust_lanes.py --inventory --markdown` at commit 9cb1eeb7d (the
 first beta's candidate); the script is the definition, this page a record of it. `tests/test_rust_lanes.py`
 ReleaseCallTests holds the shape: every file of the release lane is run by a Rust job or by `test`, none twice in `test`.

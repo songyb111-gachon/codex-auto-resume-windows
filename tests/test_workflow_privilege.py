@@ -243,6 +243,9 @@ class KoSyncPrivilegeTests(unittest.TestCase):
         self.assertEqual(self.source.count("secrets.GITHUB_TOKEN"), 1)
         push = self.source[self.source.index("- name: Publish the branch"):]
         self.assertIn("secrets.GITHUB_TOKEN", push)
+        # And the one step that reads the tested run's Rust build, with a token that can only read runs (FetchJobTests).
+        self.assertEqual(self.source.count("github.token"), 1)
+        self.assertIn("github.token", job(self.source, "fetch"))
 
     def test_the_part_that_runs_the_trees_code_can_only_read(self):
         self.assertRegex(self.source, r"(?m)^permissions: \{\}\s*$")
@@ -308,6 +311,80 @@ class KoSyncPrivilegeTests(unittest.TestCase):
         self.assertIn("TESTED_TREE: ${{ needs.test.outputs.tree }}", publish)
         self.assertIn('[ "$built" != "$TESTED_TREE" ]', publish)
         self.assertLess(publish.index("TESTED_TREE"), publish.index("- name: Publish the branch"))
+
+
+class KoSyncFetchTests(unittest.TestCase):
+    """From v0.6.27-beta.3 (the owner's T7 of 2026-12-06) sync-ko.yml tests the tree on the Rust core, with the build the
+    tested run made: one job reads that run's artifact and hands it on. It runs nothing of the tree - no checkout, no
+    Python, gh by absolute path - and its token can only read the repository's runs; the job that runs the tree's code
+    holds no token at all, as before."""
+
+    def setUp(self):
+        self.source = text("sync-ko.yml")
+        self.fetch = job(self.source, "fetch")
+
+    def test_it_runs_nothing_of_the_tree(self):
+        self.assertNotIn("actions/checkout", self.fetch)
+        for code in ("python", ".py", ".ps1", "unittest", "pip ", "scripts/", "eval"):
+            self.assertNotIn(code, self.fetch)
+        self.assertIn("gh=/usr/bin/gh", self.fetch)
+        self.assertIn("runs-on: ubuntu-latest", self.fetch)
+
+    def test_its_token_only_reads_runs_and_nothing_else_has_one(self):
+        grants = re.findall(r"(?m)^      ([a-z-]+): (read|write|none)\s*$", self.fetch)
+        self.assertEqual(grants, [("actions", "read")])
+        self.assertIn("GH_TOKEN: ${{ github.token }}", self.fetch)
+        test = job(self.source, "test")
+        self.assertNotIn("github.token", test)
+        self.assertNotIn("GH_TOKEN", test)
+        self.assertIn("needs: fetch", test)
+
+    def test_it_is_guarded_as_the_test_job_is_and_bounded(self):
+        # The folded condition's own lines, six spaces in; a comment after it is the job's, not the condition's.
+        condition = lambda block: " ".join(re.search(r"(?m)^    if: >-\n((?:      .*\n)+)", block).group(1).split())  # noqa: E731
+        self.assertEqual(condition(self.fetch), condition(job(self.source, "test")))
+        self.assertIn("timeout-minutes: 15", self.fetch)
+
+    def test_the_build_comes_after_the_tree_is_staged_and_only_when_found(self):
+        test = job(self.source, "test")
+        take = test.index("- name: Take the Rust build of the tested run")
+        self.assertLess(test.index("- name: Stage the generated tree"), take)
+        self.assertLess(take, test.index("- name: Test the tree that is about to be published"))
+        self.assertIn("if: needs.fetch.outputs.found == 'yes'", test[take:take + 200])
+
+
+class ForkPullRequestTests(unittest.TestCase):
+    """The owner's T10 of 2026-12-06 (DECISIONS.md "Tests Rust-centred"): test.yml, the Rust gate, runs on every pull
+    request, a fork's included, with least privilege - the read-only token of `pull_request` (never pull_request_target,
+    WorkflowPrivilegeTests), no secret passed or inherited to the call, nothing granted to write, and no cache written:
+    rust.yml restores what dev and main cached and saves only outside a pull request."""
+
+    def test_test_yml_runs_on_pull_requests_with_a_read_only_token_and_no_secret(self):
+        source = text("test.yml")
+        on = source[source.index("\non:"):source.index("\npermissions:")]
+        self.assertRegex(on, r"(?m)^  pull_request:\s*$")
+        self.assertRegex(source, r"(?m)^permissions:\n  contents: read\n")
+        self.assertEqual(re.findall(r"(?m)^ *permissions:", source), ["permissions:"])
+        self.assertNotIn("secrets", source)
+        self.assertNotRegex(source, r"(?m)^\s+[a-z-]+: write\s*$")
+        call = job(source, "rust")
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", call)
+        self.assertNotIn("secrets", call)
+
+    def test_no_cache_is_written_from_a_pull_request(self):
+        for name in ("test.yml", "rust.yml"):
+            source = text(name)
+            with self.subTest(name):
+                self.assertNotRegex(source, r"uses: actions/cache@", "restore and save apart, so the save can be kept "
+                                                                     "from a pull request")
+                for found in re.finditer(r"(?m)^      - name: ([^\n]+)\n(?:        [^\n]*\n)*?        uses: "
+                                         r"actions/cache/save@", source):
+                    block = source[found.start():found.end()]
+                    self.assertIn("        if: github.event_name != 'pull_request'", block, found.group(1))
+        rust = text("rust.yml")
+        self.assertEqual(len(re.findall(r"uses: actions/cache/save@", rust)),
+                         len(re.findall(r"uses: actions/cache/restore@", rust)))
+        self.assertGreater(len(re.findall(r"uses: actions/cache/restore@", rust)), 0)
 
 
 class RerunOnceTests(unittest.TestCase):

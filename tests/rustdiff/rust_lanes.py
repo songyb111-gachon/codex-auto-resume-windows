@@ -1,9 +1,10 @@
 """CI's Rust-core lanes (gate check 2, seat gate2ci): v0.6.26's own tests, unedited, with the product's Rust core.
 
 DECISIONS.md "When the port may go to dev and main", gate check 2: the existing tests unedited on Rust - the whole standard
-suite, and the advanced test files that remain after D8 (owner 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). No lane of
-test.yml runs anything with CODEX_AR_CORE=rust (TEST-EDITS.md "Lanes"); rust.yml's `rust-core` and `rust-proxy` jobs run this,
-after `cargo build --release --locked` in both workspaces.
+suite, and the advanced test files that remain after D8 (owner 2026-11-29, Q2) by the advanced proxy (P7 Q3 (c)). rust.yml's
+`rust-core` and `rust-proxy` jobs run this, after `cargo build --release --locked` in both workspaces - from v0.6.27-beta.3
+as test.yml's suite on dev, main and pull requests (it calls rust.yml; seat gate, the owner's T1 of 2026-12-06), where the
+Python core's lanes ran until then.
 
     python -X utf8 tests/rustdiff/rust_lanes.py --lane standard --part 2/6 -v --annotate --outcomes F --seconds F
     python -X utf8 tests/rustdiff/rust_lanes.py --lane advanced --part 2/6 ...   # tests/ with the advanced package beside core
@@ -12,11 +13,11 @@ after `cargo build --release --locked` in both workspaces.
     python -X utf8 tests/rustdiff/rust_lanes.py --plan [--parts standard=7,advanced=7,proxy=4] [--before]   # the deal, dry
     python -X utf8 tests/rustdiff/rust_lanes.py --refresh-seconds DIR --parts standard=7,advanced=7,proxy=4  # the table
 
-* `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's lanes run it
+* `--lane standard|advanced --part K/N` - scripts/test_parts.py's own run of one part of tests/, as test.yml's Python lanes ran it
   (the same workers, outcomes and annotations; dealt by tests/data/rust_durations.json's seconds on Rust and, for a file
   that table lacks, by the Python lane's: tests/rustdiff/rust_deal.py), with CODEX_AR_CORE=rust
   in every worker's environment, so the shim (tests/rustdiff/shim.py) sends the entry points, the engine, the popup's halves
-  and the advanced package to the Rust builds. The advanced lane is test.yml's advanced lane without its second suite: the
+  and the advanced package to the Rust builds. The advanced lane is test_parts' advanced lane without its second suite: the
   advanced half is the proxy's (`--proxy`), file by file against the reference, which a whole advanced/tests run on Rust would
   not be (most of its files drive Python internals, P7-DESIGN 3.1).
 * `--files` - the named files alone, through the same workers (a file the proxy does not cover but whose Rust half must be

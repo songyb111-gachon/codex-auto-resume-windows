@@ -276,25 +276,14 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
     GUARDED = ["community-file.yml", "community-report.yml", "durations.yml", "ko-watch.yml", "rerun-once.yml",
                "rust-durations.yml", "rust.yml", "sync-ko.yml"]
     # Turned off in the private repository's own settings instead (the owner, 2026-11-29, DECISIONS.md "Gate check 2 and
-    # the tag's edited tests", Q5: the main session disables it with gh when that repository is made), so the file keeps
-    # v0.6.26's shape and the tag's tests/test_split_runs.py reads it unedited.
+    # the tag's edited tests", Q5: the main session disables it with gh when that repository is made). Until the Rust gate
+    # (seat gate, v0.6.27-beta.3) that kept the file in v0.6.26's shape for the tag's tests/test_split_runs.py.
     DISABLED = ["test.yml"]
     TAG = "v0.6.26"
-    # The one thing test.yml adds to the tag's text (the main session, 2026-11-29, for seat ui4's make_gui): the MCP launcher
-    # make_gui.ps1 places, restored from the cache or built before the suite, in each of its two jobs.
+    # What test.yml's two Python-core jobs added to the tag's text until the Rust gate (the main session, 2026-11-29, for seat
+    # ui4's make_gui): the MCP launcher make_gui.ps1 places, restored from the cache or built before the suite. From then the
+    # suite runs where rust.yml's build is taken, and that build holds the launcher.
     ADDED = ("Restore the MCP launcher make_gui places", "Build the MCP launcher make_gui places where the cache has none")
-
-    @staticmethod
-    def _without_added(text: str, names) -> str:
-        """`text` with each named step taken out: from its comment lines above it to the blank line after it."""
-        for name in names:
-            while True:
-                found = re.search(r"(?m)(^      #[^\n]*\n)*^      - name: %s\n(?:^        [^\n]*\n|^          [^\n]*\n)*\n"
-                                  % re.escape(name), text)
-                if found is None:
-                    break
-                text = text[:found.start()] + text[found.end():]
-        return text
 
     def test_every_workflow_is_either_the_release_or_guarded(self):
         found = sorted(path.name for path in WORKFLOWS.glob("*.y*ml"))
@@ -314,27 +303,22 @@ class EveryOtherWorkflowStaysInThePublicRepositoryTests(unittest.TestCase):
                     self.assertNotIn("github.repository", _condition(block) or "", "%s's %s" % (name, job))
                 self.assertIn("    uses: ./.github/workflows/rust.yml\n", _text(name))
 
-    def test_the_launcher_is_made_before_the_suite_in_both_jobs_and_only_where_the_cache_has_none(self):
-        for job in ("test", "main-tree"):
+    def test_the_launcher_is_there_before_every_suite_on_the_rust_core(self):
+        """make_gui.ps1 places the MCP launcher, rust/target/release/codex-auto-resume-mcp.exe, and the tests that read it
+        skip where it is not. test.yml's Python-core jobs built it (ADDED); from the Rust gate every job that runs the suite
+        on the Rust core takes rust.yml's build first, which holds every program of rust/target/release - the launcher
+        among them - and test.yml builds nothing of its own."""
+        build = _step(_jobs("rust.yml")["rust-build"], "Keep the binaries for the lanes")
+        self.assertIn("rust/target/release/*.exe", build)
+        made = _step(_jobs("rust.yml")["rust-build"], "Build both workspaces (release, the checked flags) and the advanced "
+                                                     "proxy's server")
+        self.assertIn("(cd rust && . tools/rustflags.sh release && cargo build --release --locked)", made)
+        for job in ("rust-core", "rust-proxy", "rust-main-view", "rust-main-view-proxy"):
             with self.subTest(job=job):
-                block = _jobs("test.yml")[job]
-                restore, build = (block.index("- name: " + each) for each in self.ADDED)
-                suite = block.index("python scripts/test_parts.py")
-                self.assertLess(restore, build)
-                self.assertLess(build, suite)
-                cached = _step(block, self.ADDED[0])
-                self.assertIn("uses: actions/cache@", cached)
-                self.assertIn("rust/target/release/codex-auto-resume-mcp.exe", cached)
-                self.assertIn("key: mcp-launcher-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', "
-                              "'rust/rust-toolchain.toml', 'rust/.cargo/config.toml', 'rust/tools/rustflags.sh', "
-                              "'rust/crates/**') }}", cached)
-                made = _step(block, self.ADDED[1])
-                self.assertIn("if [ ! -f rust/Cargo.toml ] || [ -f rust/target/release/codex-auto-resume-mcp.exe ]; "
-                              "then exit 0; fi", made)
-                self.assertIn(". tools/rustflags.sh release", made)
-                self.assertIn("cargo build --release --locked -p car-bin --bin codex-auto-resume-mcp", made)
-                # No step condition: the tag's tests/test_split_runs.py holds the list of the job's `if:`s.
-                self.assertNotRegex(cached + made, r"(?m)^        if:")
+                block = _jobs("rust.yml")[job]
+                self.assertLess(block.index("- name: Take the Rust build"), block.index("tests/rustdiff/rust_lanes.py"))
+        for name in self.ADDED:
+            self.assertNotIn(name, _text("test.yml"))
 
     def test_every_job_of_every_other_workflow_does_nothing_outside_the_public_repository(self):
         for name in self.GUARDED:

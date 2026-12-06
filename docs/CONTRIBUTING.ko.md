@@ -12,11 +12,12 @@
   제품 자체는 Rust 코어이고 압축 파일에는 Python이 들어 있지 않으므로, 릴리스를 설치하는 사람에게는 Python이 필요하지
   않습니다. `src/`는 Rust 코어가 맞춰야 하는 기준으로 트리에 남아 있고, 테스트 모음은 모두 Python으로 쓰여 있습니다.
   Python 쪽에는 서드파티 의존성이 없습니다. 이 약속이 무엇을 뜻하는지는 `scripts/python_support.json` 한 파일이 정합니다. CI는
-  라이브가 아닌 모든 테스트를 Python 3.13, 3.14, 3.15에서 차단 작업으로 실행하고, 작업마다 그 계열의 가장 최신
-  릴리스를 받으므로 소스는 늘 가장 새 Python으로 시험받습니다(지금은 권고용 작업이 없습니다). 릴리스는 3.14로 빌드하며,
-  릴리스 워크플로는 테스트와 빌드 스크립트를 Python 3.14.10(`bundled_runtime`, 그 인터프리터를 함께 담던 릴리스에서
-  남은 이름)으로 실행합니다. 이 버전은 일부러 바꾸기 전까지 고정입니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지
-  않습니다. 워크플로나, 이 문서와 README가 밝히는 최소 버전이 그 파일과 어긋나면 `tests/test_python_support.py`가 실패합니다.
+  테스트 모음을 Rust 코어에서 돌리고, 테스트 모음을 돌리는 작업은 모두 Python 3.14.10(`bundled_runtime`, 그 인터프리터를
+  함께 담던 릴리스에서 남은 이름)을 씁니다. 이 버전은 일부러 바꾸기 전까지 고정입니다. 도구 작업 하나가 가장 새 계열(3.15)의
+  가장 최신 릴리스로 모든 소스를 컴파일하고 도구 자체의 테스트를 돌리므로, 도구는 늘 가장 새 Python으로 시험받습니다(지금은
+  권고용 작업이 없습니다). 3.13은 Python 소스가 내세우는 최소 버전으로 남지만, 이제 어떤 푸시도 그 버전을 돌리지 않습니다.
+  릴리스는 3.14로 빌드합니다. 테스트하는 버전을 늘려도 그 고정은 바뀌지 않습니다. 워크플로나, 이 문서와 README가 밝히는
+  최소 버전이 그 파일과 어긋나면 `tests/test_python_support.py`가 실패합니다.
 - Rust 코어를 위해서는 rustup, Microsoft C++ 빌드 도구(MSVC. Rust의 Windows 대상이 그 `link.exe`로 링크합니다), Git
   Bash. Cargo 작업 공간은 둘입니다. 표준판의 `rust/`(코어의 크레이트, car-legacy, MCP 런처)와 고급판의 `advanced/rust/`이며,
   고급판은 표준 크레이트에 경로로 닿고 `rust/`는 고급판을 가리키지 않습니다. 작업 공간마다 `rust-toolchain.toml`에 Rust
@@ -55,11 +56,15 @@ cargo build --release --locked`), `python tests/rustdiff/rust_lanes.py --lane st
 `. tools/rustflags.sh`를 불러온 뒤 CI처럼 `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`,
 `cargo test --locked`, `cargo deny --locked check`를 실행하세요.
 
-CI는 둘 다 돌립니다. `.github/workflows/test.yml`은 `dev`와 `main`에 푸시할 때마다 Python 테스트 모음을 레인마다 나눠서
-돌립니다. `.github/workflows/rust.yml`은 `dev`와 Rust 작업 브랜치에서, 두 작업 공간의 cargo 검사, 표준판 바이너리를
-`advanced/`가 있을 때와 없을 때 두 폴더에서 빌드해 바이트 단위로 비교하는 다시 빌드 검사, 두 압축 파일과 설치 마법사를
-빌드해 판 감사와 공개된 모든 부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 그리고 Rust 코어를 대상으로 판마다
-일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일을 돌립니다.
+CI는 Rust 코어를 돌립니다. `.github/workflows/test.yml`은 `dev`와 `main`에 푸시할 때마다, 그리고 모든 풀 리퀘스트에서,
+릴리스가 하듯 `.github/workflows/rust.yml`을 부릅니다. 두 작업 공간의 cargo 검사, 표준판 바이너리를 `advanced/`가 있을 때와
+없을 때 두 폴더에서 빌드해 바이트 단위로 비교하는 다시 빌드 검사, 두 압축 파일과 설치 마법사를 빌드해 판 감사와 공개된 모든
+부트스트랩과 설치 프로그램의 증명을 돌리는 패키지 작업, 판마다 그 프로그램을 임시 홈에서 설치, 상태, 제거까지 돌려 보는
+검사, 그리고 Rust 코어를 대상으로 판마다 일곱 부분으로 나눈 테스트 모음과 네 부분으로 나눈 고급판 프록시 파일입니다. 트리가
+아직 main의 것이 아니면 표준 레인과 프록시를 main의 트리에서 한 번 더 돌립니다. 그 옆에서 test.yml은 Rust 작업이 돌리지 않는
+릴리스 레인의 파일만(`rust/RELEASE-TESTS.md`) 두 트리에서 Python 코어로 돌리고, 도구 작업 하나를 가장 새 Python으로
+돌립니다. fork에서 온 풀 리퀘스트도 이 모두를 읽기 전용 토큰으로, 비밀값 없이, 캐시를 쓰지 않고 돌립니다. `rust.yml`은
+Rust 작업 브랜치에 푸시할 때 혼자서도 돕니다.
 
 이 테스트 모음은 가짜 객체와 임시 디렉터리를 씁니다. ChatGPT 앱에 절대 접속하지 않고, Codex 대화에 메시지를
 절대 보내지 않으며, 실제 레지스트리에 절대 쓰지 않습니다. 실제 환경을 읽기 전용으로 확인하는 검사는
@@ -132,8 +137,9 @@ python scripts/test_parts.py --compare whole.json part-2.json   # 2번 부분이
 
 durations는 부분들을 고르게 유지하며, 스스로 새로 기록됩니다. 한 파일이 레인에 따라 훨씬 오래 걸리기도 하므로
 레인마다 표가 따로 있습니다. 저장소에 있는 시간은 CI의 부분들이 도는 GitHub 러너에서 잰 것입니다. 테스트
-워크플로(`.github/workflows/test.yml`)가 돌리는 모든 부분은 각 파일이 걸린 시간을 `--seconds`로 적어 30일 동안
-아티팩트로 남깁니다. `dev`에서 실행이 통과할 때마다 `.github/workflows/durations.yml`이 그 실행의 파일들을
+워크플로(`.github/workflows/test.yml`)가 Python 코어로 돌리는 모든 부분(릴리스 레인의 나머지)은 각 파일이 걸린 시간을
+`--seconds`로 적어 30일 동안 아티팩트로 남깁니다(Rust 부분은 `rust-*`로 남기고, `.github/workflows/rust-durations.yml`이
+같은 방식으로 `tests/data/rust_durations.json`에 넣습니다). `dev`에서 실행이 통과할 때마다 `.github/workflows/durations.yml`이 그 실행의 파일들을
 `--refresh-seconds`로 읽고, 새로 나누면 어떤 레인의 가장 긴 부분이 10 % 이상이면서 3분 이상 짧아질 때 새 표를
 `dev`에 커밋한 뒤 그곳에서 테스트를 다시 돌립니다. `dev`가 잰 커밋 그대로일 때만 쓰고, `main`에는 쓰지 않습니다.
 손으로 할 때는(다른 브랜치의 실행이거나, 워크플로가 쓰기에는 너무 작게 짧아질 때) `--merge-seconds`가 얼마나
@@ -483,9 +489,9 @@ python build/l10n.py check                  # 하나라도 불완전하면 종�
 CI가 이 나눔을 지킵니다. `main`에 푸시하면 `*.ko.md`가 하나도 없어야 하고, `dev`에 푸시하면 매핑된 것이
 모두 있어야 합니다(`tests/languages.py`, `tests/test_korean.py`). 그래서 dev는 한국어 검사를 조용히 건너뛸 수
 없고, main에는 한국어 파일이 다시 생길 수 없습니다. 그리고 dev는 main이 갖게 될 모습으로도 테스트됩니다.
-`test.yml`의 `main-tree` job이 승격처럼 dev의 트리에서 `*.ko.md`를 모두 빼고 남은 것에 릴리스의 테스트 모음을
-돌리므로, 이 체크아웃에 한국어 문서가 있는지 `tests/languages.py`에 묻지 않고 읽는 테스트는 main이나
-릴리스가 아니라 dev에서 실패합니다.
+`rust.yml`의 main 보기 작업과 `test.yml`의 `rest` 중 main 트리 쪽이 승격처럼 dev의 트리에서 `*.ko.md`를 모두 빼고 남은
+것에 릴리스의 테스트 모음을 돌리므로, 이 체크아웃에 한국어 문서가 있는지 `tests/languages.py`에 묻지 않고 읽는
+테스트는 main이나 릴리스가 아니라 dev에서 실패합니다.
 
 `ko`는 v0.5.5까지 독립적인 fork였고, 엔진, 설치 프로그램, 워크플로, 테스트의 사본을 따로 가지고 있었습니다.
 그러다 세 릴리스 뒤처진 채로, 한국어 독자에게는 여전히 이 도구가 네트워크 요청을 하지 않으며 설치란

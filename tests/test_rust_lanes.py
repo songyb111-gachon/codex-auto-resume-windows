@@ -1,9 +1,10 @@
 """rust.yml's Rust-core lanes (gate check 2, seat gate2ci) and tests/rustdiff/rust_lanes.py, which they run.
 
 Gate check 2 (DECISIONS.md "When the port may go to dev and main") asks the existing tests unedited on Rust: the whole
-standard suite and the advanced files left after D8 by the advanced proxy. No lane of test.yml runs anything with
-CODEX_AR_CORE=rust (plans/v0627-rust/TEST-EDITS.md "Lanes"), so rust.yml has three jobs for it: one release build of both
-workspaces, the standard suite in each edition's lane on it in parts, and the proxy's GREEN files. Held here: the lanes'
+standard suite and the advanced files left after D8 by the advanced proxy. rust.yml has three jobs for it: one release
+build of both workspaces, the standard suite in each edition's lane on it in parts, and the proxy's GREEN files - and from
+v0.6.27-beta.3 (seat gate) they are test.yml's suite on dev, main and pull requests, with main's view of the same (the
+standard lane and the proxy on main's tree), where the Python core's lanes ran until then. Held here: the lanes'
 shape (parts, the build before the suite, the tags fetched, the token not left, the guard), and the script's rules (which
 files a lane runs, with what, and that a test which skips only without a cargo build fails the lane where it skips).
 

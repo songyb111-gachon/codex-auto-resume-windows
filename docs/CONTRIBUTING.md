@@ -12,13 +12,14 @@ properties intact.
   Python, so nobody installing a release needs one; `src/` stays in the tree as the reference the
   Rust core is held to, and the whole test suite is written in Python. There are no third-party
   dependencies on the Python side. What that promise covers is decided in one file,
-  `scripts/python_support.json`: CI runs every non-live test on Python 3.13, 3.14 and 3.15 as
-  blocking jobs, each on the newest release of its line there is, so the source is always held to the newest
-  Python (there is no advisory lane for now); releases are built with 3.14, and the release workflow
-  runs its tests and build scripts on Python 3.14.10 (`bundled_runtime`, a name kept from the
-  releases that bundled that interpreter), pinned until it is moved on purpose. Adding a tested
-  version never moves that pin. `tests/test_python_support.py` fails if the workflows, or the minimum this
-  page and the README state, stop agreeing with that file.
+  `scripts/python_support.json`: CI runs the suite on the Rust core, and every job that runs it uses
+  Python 3.14.10 (`bundled_runtime`, a name kept from the releases that bundled that interpreter),
+  pinned until it is moved on purpose; one tooling job compiles every source and runs the tools' own
+  tests on the newest release of the newest line (3.15), so the tools are held to the newest Python
+  (there is no advisory lane for now). 3.13 stays the floor the Python sources claim; no push runs it
+  any more. Releases are built with 3.14. Adding a tested version never moves the pin.
+  `tests/test_python_support.py` fails if the workflows, or the minimum this page and the README
+  state, stop agreeing with that file.
 - For the Rust core: rustup, the Microsoft C++ build tools (MSVC, whose `link.exe` Rust's Windows
   target links with) and Git Bash. There are two Cargo workspaces: `rust/`, the standard edition's
   (the core's crates, car-legacy and the MCP launcher), and `advanced/rust/`, the advanced edition's,
@@ -62,13 +63,17 @@ the engine and the advanced package to the Rust builds. The crates have tests of
 workspace folder, after `. tools/rustflags.sh`, `cargo fmt --check`, `cargo clippy --locked
 --all-targets -- -D warnings`, `cargo test --locked` and `cargo deny --locked check`, as CI runs them.
 
-CI runs both. `.github/workflows/test.yml` runs the Python suite in parts, in each lane, on every push
-to `dev` and `main`. `.github/workflows/rust.yml` runs, on `dev` and the Rust work branches, cargo's
-checks in both workspaces; the rebuild check, which builds the standard binaries with and without
-`advanced/` in two folders and compares them byte for byte; the packaging job, which builds both
-archives and setup programs, runs the edition audit, every published bootstrap and the installer's
-proofs; and the suite on the Rust core, seven parts per edition, beside the advanced proxy's files in
-four.
+CI runs the Rust core. `.github/workflows/test.yml`, on every push to `dev` and `main` and on every
+pull request, calls `.github/workflows/rust.yml`, as the release does: cargo's checks in both
+workspaces; the rebuild check, which builds the standard binaries with and without `advanced/` in two
+folders and compares them byte for byte; the packaging job, which builds both archives and setup
+programs, runs the edition audit, every published bootstrap and the installer's proofs; each edition's
+program run through install, status and uninstall in a scratch home; and the suite on the Rust core,
+seven parts per edition, beside the advanced proxy's files in four - and, where the tree is not main's
+already, the standard lane and the proxy again on main's tree. Beside it, test.yml runs on the Python
+core only the release lane's files no Rust job runs (`rust/RELEASE-TESTS.md`), on both trees, and one
+tooling job on the newest Python. A pull request from a fork runs all of it with a read-only token, no
+secret and no cache written. `rust.yml` also runs by itself on a push to the Rust work branches.
 
 The suite uses fakes and temporary directories. It never contacts the ChatGPT app, never
 sends a message to a Codex conversation, and never writes to your real registry. The live
@@ -146,8 +151,10 @@ them independent, never to keep them in one part.
 
 The durations keep the parts even, and they refresh themselves. Each lane has a table of its own,
 because one file can take one lane much longer than another. The figures in the repository are GitHub's
-runners', where CI's parts run: every part the tests workflow (`.github/workflows/test.yml`) runs writes
-what each of its files took with `--seconds` and keeps it as an artifact for 30 days. After every green
+runners', where CI's parts run: every part the tests workflow (`.github/workflows/test.yml`) runs on the
+Python core - the release lane's rest - writes what each of its files took with `--seconds` and keeps it as an
+artifact for 30 days (the Rust parts keep theirs as `rust-*`, which `.github/workflows/rust-durations.yml`
+takes into `tests/data/rust_durations.json` the same way). After every green
 run on `dev`, `.github/workflows/durations.yml` reads that run's files with `--refresh-seconds`, and when
 a new deal would make some lane's longest part shorter by at least 10 % and at least 3 minutes, it
 commits the new table to `dev` and runs the tests there again. It writes only while `dev` is still the
@@ -543,9 +550,10 @@ Three branches carry the documents three ways:
 CI holds the split: on a push to `main` no `*.ko.md` may exist, and on a push to `dev` every
 mapped one must (`tests/languages.py`, `tests/test_korean.py`), so dev cannot quietly skip its
 Korean checks and main cannot grow a Korean file back. And dev is tested as main will hold it:
-`test.yml`'s `main-tree` job takes every `*.ko.md` off dev's tree, as a promotion does, and runs the
-release's suite on what is left, so a test that reads a Korean page without asking `tests/languages.py`
-whether this checkout holds one fails on dev - not on main, or in the release.
+`rust.yml`'s main-view jobs and the main-tree half of `test.yml`'s `rest` take every `*.ko.md` off dev's
+tree, as a promotion does, and run the release's suite on what is left, so a test that reads a Korean page
+without asking `tests/languages.py` whether this checkout holds one fails on dev - not on main, or in the
+release.
 
 `ko` was an independent fork until v0.5.5, with its own copy of the engine, the installer,
 the workflows and the tests. It ended up three releases behind while still telling Korean

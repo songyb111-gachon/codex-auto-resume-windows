@@ -25,7 +25,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from test_split_runs import declared_parts, edition_parts  # noqa: E402
+from test_split_runs import declared_parts  # noqa: E402
 from test_workflow_privilege import job, steps  # noqa: E402
 
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -303,21 +303,25 @@ class WorkflowShapeTests(unittest.TestCase):
     def test_it_deals_as_many_parts_as_test_yml_runs_and_runs_no_test(self):
         weigh = self.measure_steps["Weigh a new deal"]
         call = re.findall(r"python scripts/test_parts\.py (.*)", weigh)
-        self.assertEqual(call, ['--refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=6 '
+        self.assertEqual(call, ['--refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=2 '
                                 '> "$out/report.txt"'])
-        # Each lane's own count: test.yml's test job gives each edition one, and its main-tree job and
-        # release.yml deal the release lane into theirs.
+        # Each lane's own count. From v0.6.27-beta.3 (seat gate) the only seconds a tests run keeps are its `rest` job's,
+        # the release lane's files no Rust job runs, in release.yml's parts: the release lane is weighed at that count.
+        # No tests run times the standard and advanced lanes any more (rust.yml's jobs keep rust-* seconds for
+        # rust-durations.yml); they keep the counts their tables were last dealt for, test.yml's until then.
         tests = (WORKFLOWS / "test.yml").read_text(encoding="utf-8")
-        counts = edition_parts(job(tests, "test"))
-        counts["release"] = declared_parts(job(tests, "main-tree"))
+        self.assertNotRegex(tests, r"(?m)^  (test|main-tree):\s*$")
+        self.assertEqual(re.findall(r"(?m)^          name: (seconds-\S+)", tests),
+                         ["seconds-release-rest-${{"], "the rest's seconds are the only ones a tests run keeps")
+        counts = {"standard": 4, "advanced": 6, "release": declared_parts(job(tests, "rest"))}
         # From the v0.6.27 first beta release.yml's `test` job deals only the release lane's files no Rust job runs
-        # (tests/rustdiff/rust_lanes.py --release-rest), by this same release table, in parts of its own: the release lane
-        # whose parts this refresh weighs is main-tree's alone.
+        # (tests/rustdiff/rust_lanes.py --release-rest), by this same release table, in the parts test.yml's `rest` runs.
         release = job((WORKFLOWS / "release.yml").read_text(encoding="utf-8"), "test")
         self.assertIn("python tests/rustdiff/rust_lanes.py --release-rest --part", release)
         self.assertNotIn("scripts/test_parts.py", release)
         source = (ROOT / "tests" / "rustdiff" / "rust_lanes.py").read_text(encoding="utf-8")
         self.assertIn('parts.deal(names, part[1], dict(parts.python_load_durations("release")))', source)
+        self.assertEqual(declared_parts(release), counts["release"])
         self.assertEqual(parts.parse_parts(call[0].split("--parts ")[1].split(" ")[0]), counts)
 
     def test_what_it_greps_for_is_what_the_script_prints(self):

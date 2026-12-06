@@ -19,12 +19,16 @@ result a whole run gives. What is held here:
 * CompareTests - a part run alone is held to a whole run on its own files, and a difference in parts run
   at once names its part and the run that checks it alone.
 * LaneTests - what each lane runs, and with what on the path.
-* WorkflowPartsTests - test.yml and release.yml run every part of every lane, and what a lane checks
-  once still runs once.
-* MainTreeTests - test.yml's main-tree job runs the release's lane on dev's tree with every Korean
-  source taken off, as main and the release will hold it.
+* HeldTests - --held: every test id the old Python-core lanes ran, held with its edition on its tree by a
+  kept job, or a finding (the side-by-side proof of the Rust gate, seat gate).
+* WorkflowPartsTests - test.yml and release.yml run every part of every lane they run on the Python core,
+  a dev run fits GitHub's jobs at once, and what a job checks once still runs once.
+* MainTreeTests - test.yml's `rest` runs the release lane's files no Rust job runs on main's tree too,
+  with every Korean source taken off, as main and the release will hold it (rust.yml's main view runs
+  the rest of main's tree on the Rust core: tests/test_rust_lanes.py MainViewTests).
 * WorkflowSecondsTests - every job of test.yml that runs a part keeps that part's seconds as an artifact,
-  failed or not, under a name no other job of the run has, with the read access the workflow has.
+  failed or not, under a name no other job of the run has, with the read access the workflow has, and
+  its outcomes apart from them.
 
 The comparison of a whole run with a parallel one, test id by test id, is in CONTRIBUTING.md; it takes
 as long as the suite, so it is a command rather than a test. It was made on both editions' lanes.
@@ -141,23 +145,24 @@ def declared_parts(text: str, edition: str | None = None) -> int:
     return wanted
 
 
-def edition_parts(text: str) -> dict[str, int]:
-    """Each edition's part count in test.yml's test job."""
-    editions = re.search(r"(?m)^        edition: \[([^\]]+)\]\s*$", text).group(1)
-    return {name.strip(): declared_parts(text, name.strip()) for name in editions.split(",")}
-
-
 def documented_counts() -> set[int]:
     """The part counts CONTRIBUTING.md tells a contributor to run on their own machine."""
     text = (ROOT / "docs" / "CONTRIBUTING.md").read_text(encoding="utf-8")
     return {int(value) for value in re.findall(r"test_parts\.py[^\n`]*?--(?:parallel |part \d+/|parts )(\d+)", text)}
 
 
+def refreshed_counts() -> dict[str, int]:
+    """Each lane's part count durations.yml weighs a refresh by (`--parts standard=N,advanced=N,release=N`)."""
+    found = re.search(r"python scripts/test_parts\.py --refresh-seconds \S+ --parts (\S+)", workflow("durations.yml"))
+    return {lane: int(count) for lane, count in (item.split("=") for item in found.group(1).split(","))}
+
+
 def counts_used() -> list[int]:
     """Every part count a workflow uses, every count CONTRIBUTING.md shows, and 1: the whole suite as
-    one part."""
+    one part. From v0.6.27-beta.3 (seat gate) test.yml runs no Python lane whole, only the release lane's
+    rest; the counts durations.yml keeps the standard and advanced tables dealt for still count."""
     tests = workflow("test.yml")
-    return sorted({1, *edition_parts(job(tests, "test")).values(), declared_parts(job(tests, "main-tree")),
+    return sorted({1, declared_parts(job(tests, "rest")), *refreshed_counts().values(),
                    declared_parts(job(workflow("release.yml"), "test")),
                    declared_parts(job(workflow("sync-ko.yml"), "test"))} | documented_counts())
 
@@ -360,10 +365,10 @@ class LaneDurationsTests(unittest.TestCase):
     def test_each_lanes_parts_take_about_as_long_as_each_other(self):
         """At every count a workflow deals a lane into, by the lane's own seconds."""
         tests = workflow("test.yml")
-        editions = edition_parts(job(tests, "test"))
-        counts = {"standard": sorted({editions["standard"], declared_parts(job(workflow("sync-ko.yml"), "test"))}),
-                  "advanced": [editions["advanced"]],
-                  "release": sorted({declared_parts(job(tests, "main-tree")),
+        refreshed = refreshed_counts()
+        counts = {"standard": sorted({refreshed["standard"], declared_parts(job(workflow("sync-ko.yml"), "test"))}),
+                  "advanced": [refreshed["advanced"]],
+                  "release": sorted({refreshed["release"], declared_parts(job(tests, "rest")),
                                      declared_parts(job(workflow("release.yml"), "test"))})}
         self.assertEqual(sorted(counts), sorted(parts.LANES), "a lane no workflow deals")
         self.assertEqual(parts.SPREAD, 1.2)
@@ -880,62 +885,80 @@ class LaneTests(unittest.TestCase):
 
 
 class WorkflowPartsTests(unittest.TestCase):
+    """From v0.6.27-beta.3 (seat gate; the owner's T1/T2 of 2026-12-06, DECISIONS.md "Tests Rust-centred") test.yml
+    runs the suite on the Rust core through rust.yml (tests/test_rust_lanes.py holds its parts), and on the Python core
+    only the release lane's files no Rust job runs (`rest`), in release.yml's parts, on dev's tree and main's."""
+
     def setUp(self):
-        self.tests = job(workflow("test.yml"), "test")
-        self.matrix = self.tests[self.tests.index("\n    strategy:"):self.tests.index("\n    steps:")]
+        self.source = workflow("test.yml")
+        self.rest = job(self.source, "rest")
+        self.matrix = self.rest[self.rest.index("\n    strategy:"):self.rest.index("\n    steps:")]
 
     def test_every_lane_runs_in_parts_and_each_part_names_its_lane(self):
-        counts = edition_parts(self.tests)
-        self.assertEqual(counts, {"standard": 4, "advanced": 6}, "the lanes' own counts (2026-10-24)")
-        self.assertEqual(declared_parts(job(workflow("test.yml"), "main-tree")), 6, "the release lane's count")
+        # test.yml's Python-core lanes are gone; what is left of the Python core is the release lane's rest.
+        self.assertNotRegex(self.source, r"(?m)^  (test|main-tree):\s*$")
+        self.assertNotIn("python scripts/test_parts.py --lane", self.source)
+        rest = declared_parts(self.rest)
         # From the v0.6.27 first beta the release's tests are rust.yml's (tests/test_rust_lanes.py ReleaseCallTests); its
         # `test` job keeps, in two parts, the release lane's files no Rust job runs (rust_lanes.py --release-rest).
         self.assertEqual(declared_parts(job(workflow("release.yml"), "test")), 2, "the release's rest of the lane")
-        self.assertGreater(min(counts.values()), 1)
-        run = step(self.tests, "Run the automated test suite")
-        self.assertIn('run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS"'
-                      " -v --annotate", run)
+        self.assertEqual(rest, declared_parts(job(workflow("release.yml"), "test")), "test.yml runs the release's parts")
+        self.assertGreater(rest, 1)
+        run = step(self.rest, "Run the release lane's files no Rust job runs, this part")
+        self.assertIn('run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate',
+                      run)
         self.assertIn("PART: ${{ matrix.part }}", run)
+        self.assertRegex(self.matrix, r"(?m)^        tree: \[dev, main\]\s*$")
         self.assertIn("fail-fast: false", self.matrix)
+        self.assertNotIn("continue-on-error", self.rest)
+        self.assertIn("    uses: ./.github/workflows/rust.yml\n", self.source)
 
-    def test_a_dev_run_takes_at_most_37_jobs(self):
-        """GitHub runs at most 40 jobs at once for this account, and the owner keeps a run to 37 so a dev run and
-        part of another fit (2026-10-24: Python 3.12 dropped, its jobs dealt into more parts - 35 now)."""
-        versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', self.matrix).group(1).split(",")
-        lanes = sum(edition_parts(self.tests).values())
-        future = len(re.findall(r"(?m)^          - \{python-version: ", self.matrix))
-        main_tree = declared_parts(job(workflow("test.yml"), "main-tree"))
-        # 2026-10-31: 3.15 blocks (it was the 10 advisory jobs), and no next Python has a lane for now.
-        self.assertEqual((len(versions), lanes, future, main_tree), (3, 10, 0, 6))
-        self.assertLessEqual(len(versions) * lanes + future + main_tree, 37)
-        self.assertEqual(len(versions) * lanes + future + main_tree, 36)
+    def test_a_dev_run_fits_the_jobs_github_runs_at_once(self):
+        """GitHub runs at most 40 jobs at once for this account. Until beta.3 a dev push started test.yml's 36 and
+        rust.yml's 23 at once; from then one run, every job of it at once if need be: rust.yml's (but its release gate)
+        with main's view, the rest on both trees and the tooling job - 39."""
+        rust = workflow("rust.yml")
 
-    def test_the_future_python_runs_every_part_of_each_edition(self):
-        """When python_support.json names a next Python its lane is every part of each edition; while it is
+        def parts_of(name):
+            block = job(rust, name)
+            listed = re.search(r"(?m)^\s*part: \[([0-9, ]+)\]\s*$", block)
+            editions = re.search(r"(?m)^\s*edition: \[([^\]]+)\]\s*$", block)
+            workspaces = re.search(r"(?m)^\s*workspace: \[([^\]]+)\]\s*$", block)
+            count = len(listed.group(1).split(",")) if listed else 1
+            count *= len(editions.group(1).split(",")) if editions else 1
+            return count * (len(workspaces.group(1).split(",")) if workspaces else 1)
+
+        jobs = re.findall(r"(?m)^  ([a-z-]+):\s*$", rust[rust.index("\njobs:\n"):])
+        called = {name: parts_of(name) for name in jobs if name != "release-gate"}
+        self.assertEqual(called, {"rust": 2, "rebuild": 1, "package": 1, "rust-build": 1, "rust-core": 14,
+                                  "rust-proxy": 4, "rust-main-view": 7, "rust-main-view-proxy": 4})
+        tooling = job(self.source, "tooling")
+        versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', tooling).group(1).split(",")
+        own = 2 * declared_parts(self.rest) + len(versions)
+        self.assertEqual((sum(called.values()), own), (34, 5))
+        self.assertLessEqual(sum(called.values()) + own, 40)
+
+    def test_the_future_python_runs_the_tooling_job_too(self):
+        """When python_support.json names a next Python, its lane is one `include` entry of the tooling job; while it is
         null (2026-10-31) the matrix has no `include` at all."""
+        tooling = job(self.source, "tooling")
+        matrix = tooling[tooling.index("\n    strategy:"):tooling.index("\n    steps:")]
         future = json.loads((ROOT / "scripts" / "python_support.json").read_text(encoding="utf-8"))["future_prerelease"]
         if future is None:
-            self.assertNotIn("include:", self.matrix)
+            self.assertNotIn("include:", matrix)
             return
-        include = self.matrix[self.matrix.index("include:"):]
-        entries = re.findall(r'(?m)^          - \{python-version: "([\d.]+)", experimental: true, '
-                             r'edition: (\w+), part: (\d+)\}\s*$', include)
-        self.assertEqual(len(entries), len(re.findall(r"(?m)^          - ", include)), "an entry of another shape")
-        self.assertEqual(len({python for python, _, _ in entries}), 1)
-        editions = re.search(r"(?m)^        edition: \[([^\]]+)\]\s*$", self.matrix).group(1)
-        expected = {(edition.strip(), str(part)) for edition in editions.split(",")
-                    for part in range(1, declared_parts(self.tests, edition.strip()) + 1)}
-        self.assertEqual(sorted((edition, part) for _, edition, part in entries), sorted(expected))
+        entries = re.findall(r'(?m)^          - \{python-version: "([\d.]+)", experimental: true\}\s*$', matrix)
+        self.assertEqual(entries, [future])
 
-    def test_what_a_lane_checks_once_runs_in_its_first_part_only(self):
-        for name in ("Compile all sources", "CLI smoke test in an isolated home"):
-            with self.subTest(name):
-                self.assertIn("if: matrix.part == 1", step(self.tests, name))
-        self.assertEqual(self.tests.count("if: matrix.part == 1"), 2)
-        # The seconds and the outcomes are kept in every part, whatever the suite did (WorkflowSecondsTests).
-        self.assertEqual(sorted(re.findall(r"(?m)^\s+if: (.+?)\s*$", self.tests)),
-                         ["always()", "always()", "matrix.part == 1", "matrix.part == 1"],
-                         "no other step is left out of a part")
+    def test_what_a_job_checks_once_runs_once(self):
+        # The rest's main tree takes the Korean off only there, and keeps its seconds and outcomes whatever the suite did.
+        self.assertEqual(sorted(re.findall(r"(?m)^\s+if: (.+?)\s*$", self.rest)),
+                         ["always()", "always()", "matrix.tree == 'main'"], "no other step is left out of a part")
+        tooling = job(self.source, "tooling")
+        self.assertEqual(re.findall(r"(?m)^\s+if: (.+?)\s*$", tooling), ["always()"])
+        self.assertIn("python -m compileall -q src tests scripts advanced", step(tooling, "Compile all sources"))
+        # The CLI smoke runs once per edition, in rust-core's first part (tests/test_rust_lanes.py RustSmokeTests).
+        self.assertNotIn("CLI smoke test", self.source)
 
     def test_the_release_builds_only_after_every_part_passed(self):
         release = workflow("release.yml")
@@ -957,7 +980,13 @@ class WorkflowPartsTests(unittest.TestCase):
     def test_the_ko_sync_splits_with_the_runner_when_the_commit_has_it(self):
         test = job(workflow("sync-ko.yml"), "test")
         self.assertGreater(declared_parts(test), 1)
-        self.assertIn('if [ -f scripts/test_parts.py ]; then\n'
+        # On the Rust core where the tested run's build was taken (the owner's T7 of 2026-12-06), as rust.yml's rust-core
+        # runs the standard lane; on the Python core where it was not.
+        self.assertIn('if [ "$BUILT" = yes ] && [ -f tests/rustdiff/rust_lanes.py ]; then\n'
+                      '            exec python tests/rustdiff/rust_lanes.py --lane standard --part "$PART/$PARTS" -v '
+                      '--annotate --must-run tests/test_hook_launcher.py\n'
+                      '          fi\n'
+                      '          if [ -f scripts/test_parts.py ]; then\n'
                       '            exec python scripts/test_parts.py --lane standard --part "$PART/$PARTS"\n'
                       '          fi', test)
 
@@ -966,34 +995,35 @@ class MainTreeTests(unittest.TestCase):
     """dev holds every document in English and Korean, and a promotion deletes every *.ko.md before main
     and the release see the tree (scripts/promote.py). A test that read a Korean source without asking
     tests/languages.py whether this checkout holds one passed dev's CI and failed main's and the release
-    on 2026-10-02. test.yml's main-tree job runs the release's lane on dev's tree with the Korean taken
-    off, and tells the branch check which tree it is."""
+    on 2026-10-02. test.yml's main-tree job ran the release's lane on dev's tree with the Korean taken
+    off until v0.6.27-beta.3; from then (seat gate) rust.yml's main view runs the standard lane and the
+    advanced proxy so on the Rust core (tests/test_rust_lanes.py MainViewTests), and test.yml's `rest` the
+    release lane's files no Rust job runs, on main's tree as on dev's, telling the branch check which tree
+    it is."""
 
     STRIP = "Take every Korean source off, as a promotion to main does"
-    SUITE = "Run the release lane on main's tree, this part"
+    SUITE = "Run the release lane's files no Rust job runs, this part"
 
     def setUp(self):
         self.source = workflow("test.yml")
-        self.main = job(self.source, "main-tree")
+        self.main = job(self.source, "rest")
         self.release = job(workflow("release.yml"), "test")
 
     def test_it_is_the_releases_lane_in_the_releases_parts_on_the_releases_python(self):
-        # The release lane as the release ran it until the v0.6.27 first beta, in its six parts. From that beta the release
-        # runs it on the Rust core (rust.yml) and keeps on Python only the lane's files no Rust job runs, each of them a
-        # file of this lane - so main's tree still sees, on the release's Python, every file the release runs on Python.
-        self.assertEqual(declared_parts(self.main), 6)
+        # What the release runs on Python - the release lane's files no Rust job runs, each of them a file of the lane -
+        # in its parts, so main's tree sees on the release's Python every file the release runs on Python.
+        self.assertEqual(declared_parts(self.main), declared_parts(self.release))
         lanes = _rust_lanes()
         rest = lanes.release_rest()
         self.assertTrue(rest)
         self.assertLessEqual(set(rest), set(parts.lane_files("release")))
         self.assertEqual(lanes.release_files(), parts.lane_files("release"))
-        # The release's own Python, to the patch (the owner, 2026-10-31: main the same as the release; the test job's
-        # lanes take the newest of their lines).
+        # The release's own Python, to the patch (the owner, 2026-10-31: main the same as the release).
         patch = r'python-version: "(3\.\d+\.\d+)"'
         self.assertEqual(set(re.findall(patch, self.main)), set(re.findall(patch, self.release)))
         self.assertTrue(re.findall(patch, self.main))
         suite = step(self.main, self.SUITE)
-        self.assertIn('run: python scripts/test_parts.py --lane release --part "$env:PART/$env:PARTS" -v --annotate',
+        self.assertIn('run: python tests/rustdiff/rust_lanes.py --release-rest --part "$env:PART/$env:PARTS" -v --annotate',
                       suite)
         self.assertIn("PART: ${{ matrix.part }}", suite)
         self.assertIn("fail-fast: false", self.main)
@@ -1001,6 +1031,7 @@ class MainTreeTests(unittest.TestCase):
 
     def test_it_takes_every_korean_source_off_the_index_before_the_suite_runs(self):
         strip = step(self.main, self.STRIP)
+        self.assertIn("if: matrix.tree == 'main'", strip)
         self.assertIn("git rm -q --ignore-unmatch -- '*.ko.md'", strip)
         self.assertIn("test -z \"$(git ls-files -- '*.ko.md')\"", strip)
         self.assertLess(self.main.index("- name: " + self.STRIP), self.main.index("- name: " + self.SUITE))
@@ -1020,14 +1051,18 @@ class MainTreeTests(unittest.TestCase):
                 self.assertIn(name, korean)
 
     def test_the_suite_is_told_the_tree_is_mains_and_only_there(self):
-        self.assertIn("%s: main" % languages.TREE, step(self.main, self.SUITE))
+        tree = re.search(r"(?m)^          %s: \$\{\{ (.+) \}\}\s*$" % languages.TREE, step(self.main, self.SUITE)).group(1)
+        self.assertEqual(tree, "matrix.tree == 'main' && 'main' || ''")
         self.assertEqual(languages.RULES["main"], "english")
-        self.assertNotIn(languages.TREE, job(self.source, "test"))
+        self.assertNotIn(languages.TREE, job(self.source, "tooling"))
 
     def test_it_runs_wherever_the_tree_is_not_already_mains(self):
-        self.assertRegex(self.main, r"(?m)^    if: github\.ref != 'refs/heads/main' && github\.base_ref != 'main'\s*$")
-        guards = re.findall(r"(?m)^\s+if: (.+?)\s*$", self.main)
-        self.assertEqual([guard for guard in guards if guard != "always()"], [guards[0]], "every step runs in every part")
+        """Main's tree is the rest's second tree but on a push to main and a pull request into it, where dev's tree is
+        main's already - as the main-tree job's `if` had it."""
+        self.assertIn("""exclude: ${{ fromJSON((github.ref == 'refs/heads/main' || github.base_ref == 'main') && """
+                      """'[{"tree":"main"}]' || '[]') }}""", self.main)
+        guards = re.findall(r"(?m)^    if: (.+?)\s*$", self.main)
+        self.assertEqual(guards, [], "the job itself runs everywhere; only its main-tree half is left out on main")
 
 
 class WorkflowSecondsTests(unittest.TestCase):
@@ -1038,19 +1073,14 @@ class WorkflowSecondsTests(unittest.TestCase):
 
     KEEP = "Keep this part's seconds per file"
     PIN = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2"
-    JOBS = {"test": ("Run the automated test suite",
-                     "seconds-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}"),
-            "main-tree": ("Run the release lane on main's tree, this part", "seconds-release-main-tree-${{ matrix.part }}"),
-            # the release lane's rest on the Python core, on dev's tree and main's (seat gate, v0.6.27-beta.3)
-            "rest": ("Run the release lane's files no Rust job runs, this part",
+    # The release lane's rest on the Python core, on dev's tree and main's (seat gate, v0.6.27-beta.3): the one job of
+    # test.yml that runs a lane's part on Python since its standard, advanced and main-tree jobs went.
+    JOBS = {"rest": ("Run the release lane's files no Rust job runs, this part",
                      "seconds-release-rest-${{ matrix.tree }}-${{ matrix.part }}")}
     # Every test id's outcome, kept by each job that runs tests, for `scripts/test_parts.py --held` (seat gate): an
     # artifact of its own, never inside `seconds-*`, which durations.yml merges whole. With a sample of each name as
     # the run makes it.
-    OUTCOMES = {"test": ("outcomes-${{ matrix.edition }}-${{ matrix.python-version }}-${{ matrix.part }}",
-                         "outcomes-advanced-3.15-6"),
-                "main-tree": ("outcomes-release-main-tree-${{ matrix.part }}", "outcomes-release-main-tree-6"),
-                "rest": ("outcomes-rest-${{ matrix.tree }}-${{ matrix.part }}", "outcomes-rest-main-2"),
+    OUTCOMES = {"rest": ("outcomes-rest-${{ matrix.tree }}-${{ matrix.part }}", "outcomes-rest-main-2"),
                 "tooling": ("outcomes-tooling", "outcomes-tooling")}
 
     def setUp(self):
@@ -1074,36 +1104,22 @@ class WorkflowSecondsTests(unittest.TestCase):
         self.assertIn(self.PIN, workflow("release.yml"), "pinned as the release pins it")
 
     def test_no_two_jobs_of_a_run_keep_their_seconds_under_one_name(self):
-        test = job(self.source, "test")
-        matrix = test[test.index("\n    strategy:"):test.index("\n    steps:")]
-
-        def axis(key):
-            listed = re.search(r"(?m)^        %s: \[([^\]]+)\]\s*$" % re.escape(key), matrix).group(1)
-            return [value.strip().strip('"') for value in listed.split(",")]
-
-        dropped = excluded_parts(matrix)
-        jobs = [{"python-version": python, "edition": edition, "part": part} for python in axis("python-version")
-                for edition in axis("edition") for part in axis("part") if int(part) not in dropped.get(edition, ())]
-        jobs += [{"python-version": python, "edition": edition, "part": part} for python, edition, part in re.findall(
-            r'(?m)^          - \{python-version: "([\d.]+)", experimental: true, edition: (\w+), part: (\d+)\}\s*$', matrix)]
-
         def render(template, values):
             return re.sub(r"\$\{\{ matrix\.([a-z-]+) \}\}", lambda found: values[found.group(1)], template)
 
-        names = [render(self.JOBS["test"][1], values) for values in jobs]
-        names += [render(self.JOBS["main-tree"][1], {"part": str(part)})
-                  for part in range(1, declared_parts(job(self.source, "main-tree")) + 1)]
-        names += [render(self.JOBS["rest"][1], {"tree": tree, "part": str(part)}) for tree in ("dev", "main")
-                  for part in range(1, declared_parts(job(self.source, "rest")) + 1)]
-        extra = 1 if "include:" in matrix else 0   # the next Python, while python_support.json names one
-        self.assertEqual(len(jobs), (len(axis("python-version")) + extra) * sum(edition_parts(test).values()))
+        rest = job(self.source, "rest")
+        trees = re.search(r"(?m)^        tree: \[([^\]]+)\]\s*$", rest).group(1).split(",")
+        names = [render(self.JOBS["rest"][1], {"tree": tree.strip(), "part": str(part)}) for tree in trees
+                 for part in range(1, declared_parts(rest) + 1)]
+        self.assertEqual(len(names), 4)
         self.assertEqual(len(set(names)), len(names), sorted(names))
-        self.assertNotIn("release", axis("edition"), "the main-tree job's names are the release lane's alone")
+        # rust.yml's parts keep theirs as rust-* (rust-durations.yml), never as seconds-* (durations.yml merges those).
+        self.assertNotRegex(workflow("rust.yml"), r"(?m)^          name: seconds-")
 
     def test_keeping_them_asks_for_nothing_more_than_reading(self):
         self.assertRegex(self.source, r"(?m)^permissions:\n  contents: read\n")
         self.assertEqual(re.findall(r"(?m)^ *permissions:", self.source), ["permissions:"], "a job asking for more")
-        for wanted in (": write", "write-all", "secrets.", "GITHUB_TOKEN", "download-artifact"):
+        for wanted in (": write", "write-all", "secrets", "GITHUB_TOKEN", "download-artifact"):
             self.assertNotIn(wanted, self.source)
         self.assertEqual(self.source.count("actions/upload-artifact@"), len(self.JOBS) + len(self.OUTCOMES))
 

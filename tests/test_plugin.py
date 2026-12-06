@@ -967,7 +967,13 @@ class PythonFloorTests(unittest.TestCase):
         return min(versions)
 
     def test_the_enforced_floor_is_the_lowest_tested_version(self):
-        self.assertEqual(self.bridge.MIN_PYTHON, self.lowest_tested())
+        """Until v0.6.27-beta.3 test.yml's matrix ran the floor on every push. The owner's T2 of 2026-12-06 (DECISIONS.md
+        "Tests Rust-centred") runs one tooling line, the newest, and every suite on the bundled patch: the floor is then
+        scripts/python_support.json's `minimum`, pinned there (tests/test_python_support.py) and run by no push - the gate
+        seat's loss L1 - and no line test.yml runs is below it."""
+        policy = json.loads((ROOT / "scripts" / "python_support.json").read_text(encoding="utf-8"))
+        self.assertEqual(self.bridge.MIN_PYTHON, tuple(int(part) for part in policy["minimum"].split(".")))
+        self.assertGreaterEqual(self.lowest_tested(), self.bridge.MIN_PYTHON)
 
     def test_the_message_names_the_same_version(self):
         wanted = "%d.%d" % self.bridge.MIN_PYTHON
