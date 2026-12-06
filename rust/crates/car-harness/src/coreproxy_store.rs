@@ -20,6 +20,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use car_machine::json::{Map, Str, Value};
+use car_policy::plug::Point;
 use car_store::{Options, Store};
 
 use crate::store::raised;
@@ -86,9 +87,41 @@ fn open(request: &Map) -> Value {
     }
 }
 
+/// `reserve` and `reserve_detailed` with what `store::call` leaves at its default: `plugged` (`not guard(ledger).null`)
+/// and `carried` (the points the send carries), sent beside the arguments. car-store asks no ledger (claims.rs: a
+/// plugged claim's ledger defers); store.py forwards only a plug whose `claim_ledger` is the base hook's DEFER.
+fn claim(store: &Store, method: &str, request: &Map) -> Value {
+    let call = crate::store::Call::of(request);
+    let found = (|| -> Result<Value, car_store::Error> {
+        let key = call.text(0, "interruption_id")?;
+        let now = call.number(1, "now")?;
+        let mut options = call.claim()?;
+        options.plugged = flag(request, "plugged", false);
+        if let Some(Value::Array(points)) = request.get("carried") {
+            options.carried = points
+                .iter()
+                .filter_map(|point| car_store::value::text(point).and_then(Point::parse))
+                .collect();
+        }
+        Ok(if method == "reserve" {
+            Value::Bool(store.reserve(&key, now, &options)?)
+        } else {
+            crate::store::claimed(store.reserve_detailed(&key, now, &options)?)
+        })
+    })();
+    found.unwrap_or_else(|error| raised(&error))
+}
+
 fn call(request: &Map) -> Value {
     let session = session_of(request);
+    let method = request
+        .get("method")
+        .and_then(car_store::value::text)
+        .unwrap_or_default();
     SESSIONS.with(|sessions| match sessions.borrow().get(&session) {
+        Some(store) if matches!(method, "reserve" | "reserve_detailed") => {
+            claim(store, method, request)
+        }
         Some(store) => crate::store::call(store, request),
         None => raised(&car_store::Error::store("Store is closed")),
     })

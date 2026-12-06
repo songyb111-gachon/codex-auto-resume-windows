@@ -27,7 +27,7 @@ import threading
 import time
 import weakref
 
-from . import PIPE
+from . import PIPE, Refused
 
 # Every method car-store answers (car-harness store.rs `operate`) that the reference's Store has.
 FORWARDED = (
@@ -49,6 +49,8 @@ FORWARDED = (
 # What the reference returns as a tuple or a set, which JSON carries as a list.
 TUPLES = {"reserve_detailed", "request_retry_now", "restore_budget_detailed", "postpone", "unpostpone", "release_hold"}
 SETS = {"disabled_threads", "home_keys"}
+# The claims, whose ledger and carried points cross beside their arguments (_claim_keywords).
+CLAIMS = {"reserve", "reserve_detailed"}
 OPEN, CALL, CLOSE, DROP = "coreproxy.store.open", "coreproxy.store.call", "coreproxy.store.close", "coreproxy.store.drop"
 
 _SESSIONS = weakref.WeakValueDictionary()
@@ -117,14 +119,32 @@ def _let_go(session):
         _GONE.append(session)
 
 
+def _claim_keywords(kwargs):
+    """A claim's `ledger` and `carried`, which JSON cannot carry as they are: `plugged` (`not guard(ledger).null`) and the
+    points' words, beside the arguments (coreproxy_store.rs `claim`). car-store asks no ledger - a plugged claim's ledger
+    defers (car-store claims.rs) - so only a plug whose `claim_ledger` is the base hook's (DEFER) is forwarded; any other
+    is refused here, never decided as if it deferred (table.py `waits`: Store.reserve_detailed's own P11 ledger)."""
+    from codex_auto_resume.domain.plug import Plug, guard
+    kwargs = dict(kwargs)
+    ledger = guard(kwargs.pop("ledger", None))
+    carried = kwargs.pop("carried", frozenset())
+    if not ledger.null and type(ledger.plug).claim_ledger is not Plug.claim_ledger:
+        raise Refused("the core proxy does not carry a plug's own claim ledger (P11, %s.claim_ledger): car-store asks "
+                      "none" % type(ledger.plug).__name__)
+    return kwargs, {"plugged": not ledger.null, "carried": sorted(plain(point) for point in carried)}
+
+
 def _forwarder(name, reference):
     signature = inspect.signature(reference)
 
     def forwarded(self, *args, **kwargs):
         signature.bind(self, *args, **kwargs)             # the reference's TypeError for a call it would refuse
+        extra = {}
+        if name in CLAIMS:
+            kwargs, extra = _claim_keywords(kwargs)
         _flush_gone()
         answer = PIPE.request(CALL, session=self._coreproxy_session, method=name, args=plain(list(args)),
-                              kwargs=plain(kwargs))
+                              kwargs=plain(kwargs), **extra)
         error = _raised(answer, self._coreproxy_module)
         if error is not None:
             raise error
@@ -186,7 +206,9 @@ def _install(reference):
         """A plain connection to the same file for the reference's own helpers (table.py `waits`), made when first read."""
         raw = self.__dict__.get("_coreproxy_raw")
         if raw is None and not self.__dict__.get("_coreproxy_closed"):
-            raw = sqlite3.connect(self.path, timeout=10, isolation_level=None)
+            # any thread: the reference's own connection is its opener thread's, and the reference's helpers run where the
+            # store was opened; this one is made where it is first read (an engine proxy's ask, a P12 worker)
+            raw = sqlite3.connect(self.path, timeout=10, isolation_level=None, check_same_thread=False)
             raw.row_factory = sqlite3.Row
             for pragma in ("PRAGMA trusted_schema=OFF", "PRAGMA foreign_keys=ON", "PRAGMA synchronous=FULL"):
                 raw.execute(pragma)

@@ -57,7 +57,30 @@ table = _load("rustdiff_coreproxy_table", HERE / "table.py")
 # `differ` count is explained id by id. "limit": the test reaches into the reference's internals in a way no forward can
 # carry (it replaces the store's connection, or patches the reference's sqlite3 module); "differ": a real difference of
 # the Rust core, for the main session (file:line of the Python side, both answers).
-DIFFERS: dict = {}
+DIFFERS: dict = {
+    # seat coreproxy-store (run 2026-12-06, standard edition, Python 3.13.15)
+    "test_store.CrashInjectionTests.test_T19_register_with_a_parent_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
+    "test_store.CrashInjectionTests.test_T19_reserve_is_all_or_nothing": ('limit', "replaces the store's `_connection` with a crashing one (tests/test_store.py:763): car-store's own connection, in car-harness, is not the object the test replaced, so nothing crashes"),
+    "test_store.MigrationTests.test_T19_T37_a_crash_during_migration_leaves_the_old_schema_or_the_new": (
+        "limit", "patches the reference's `store.sqlite3.connect` (tests/test_store.py:1649, 1662) to count and crash its "
+                 "connections: car-store's are Rust's, so none is counted (IndexError on the empty list)"),
+    "test_store.ResendClaimTests.test_it_claims_one_once_and_charges_neither_an_attempt_nor_a_link": ('limit', "the claim's ledger is the test's Paying plug, whose claim_ledger is its own (tests/test_store.py:1746): refused by the core proxy, as test_launch_pool's"),
+    "test_store.ResendClaimTests.test_it_refuses_what_may_not_be_resent_and_writes_nothing": ('limit', "the claim's ledger is the test's Paying plug, whose claim_ledger is its own (tests/test_store.py:1746): refused by the core proxy, as test_launch_pool's"),
+    "test_store.StoreTests.test_a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error": (
+        "differ", "a column added by another connection after car-store's opened (ALTER TABLE, tests/test_store.py:431): "
+                  "the reference reads the row as `SELECT *` sees it now and raises RecordSchemaMismatch 'Invalid record "
+                  "schema' (src/codex_auto_resume/store/session.py:142 `_row`, validate.py); car-store takes the column "
+                  "names before the first step (rust/crates/car-store/src/value.rs:231-232 `rows`), from the statement "
+                  "prepared on its stale schema, and returns the row without the new column - no raise"),
+    "test_launch_pool.NoPoolTests.test_an_answer_core_does_not_take_starts_no_thread": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_a_pause_committed_after_the_claim_stops_the_launch_and_the_claim_is_given_back": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_a_worker_that_cannot_open_its_store_launched_nothing": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_a_worker_whose_send_raised_leaves_an_uncertain_submission": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_every_claim_is_the_tick_threads_and_none_waits_for_a_free_worker_inside_it": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_one_conversation_never_has_two_in_flight": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_the_tick_returns_only_after_every_receipt_is_settled": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+    "test_launch_pool.PoolTests.test_two_conversations_receipts_are_waited_for_at_once": ('limit', "the test's plug overrides claim_ledger (P11, tests/test_launch_pool.py:45) and car-store asks no ledger: the core proxy refuses the claim (store.py `_claim_keywords`) rather than decide it as deferring"),
+}
 
 
 def read_ledger(path: Path = LEDGER) -> list:

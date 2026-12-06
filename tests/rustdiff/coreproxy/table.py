@@ -29,6 +29,9 @@ MODULES = {
         waits={
             "Store.submission_guard": "a context manager whose body runs in Python while the write lock is held: a "
                                       "transaction across requests (a session transaction car-store has no call for)",
+            "Store.reserve_detailed(ledger=<a plug with its own claim_ledger>)": "P11: car-store asks no ledger (a "
+                                      "plugged claim's ledger defers); a plug whose claim_ledger is its own is refused "
+                                      "by the proxy (store.py `_claim_keywords`), never decided as deferring",
             "Store.errand_guard": "the plug's errand guard: a context manager held across the plug's own work",
             "Store.reserve_record": "the plug's claim with the edition's ledger (P11): the ledger is a Python object",
             "Store.record_guard": "the plug's record guard with the edition's ledger: a context manager",
