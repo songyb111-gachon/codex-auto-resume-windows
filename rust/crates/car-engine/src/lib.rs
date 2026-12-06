@@ -39,6 +39,7 @@ pub mod host;
 pub mod impossible;
 pub mod kinds;
 pub mod launches;
+pub mod measurement;
 pub mod notices;
 pub mod options;
 pub mod outcome;

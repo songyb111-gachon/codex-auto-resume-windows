@@ -272,7 +272,7 @@ SEND_CALLS = {"send", "send_within", "send_shared", "worker_send"}
 # whose callers is one of these in turn. A function nobody calls, or one called from outside the tree, is a finding.
 DISPATCH_ENTRIES = {
     "car-engine dispatch.rs Engine::dispatch",
-    "car-engine dispatch.rs Engine::dispatch_measurement",
+    "car-engine measurement.rs Engine::dispatch_measurement",
     "car-engine plugrecords.rs Engine::dispatch_record",
 }
 # Where a function named `send` that takes a `thread_id` is defined (the code a send path runs through): car-codex's Backend,
