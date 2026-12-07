@@ -205,6 +205,41 @@ class PortFixAFinishDiff(unittest.TestCase):
             self.assertEqual(got, {"ok": want}, case)
         self.assertEqual(expected[-1]["end"], "timed_out")
 
+
+# --------------------------------------------------------------- seat advgil (AUDIT-LEFT W2): two hooks' waits beside
+# The tag's runtime has no lock but the GIL, which `communicate` lets go: two capabilities' hooks, each waiting on its
+# request on a thread of its own, wait beside each other. car-adv's runtime holds its Gil around every hook; its child,
+# pipe and network waits let it go (`outside_the_gil`), so the two waits overlap there too.
+BESIDE = r'''
+import json, subprocess, sys, threading, time
+from codex_auto_resume_advanced.engine import anchor
+argv, count, timeout, parts = json.loads(sys.argv[1])
+answers = [None] * count
+def one(at):
+    process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               creationflags=subprocess.CREATE_NO_WINDOW)
+    answers[at] = anchor.finish_request(process, timeout=timeout)["end"]
+started = time.monotonic()
+threads = [threading.Thread(target=one, args=(at,)) for at in range(count)]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
+print(json.dumps({"ends": answers, "came": sum(time.monotonic() - started >= part for part in parts)}))
+'''
+
+
+class PortFixABesideDiff(unittest.TestCase):
+    """Seat advgil (row 394): two requests of 2 s each, waited for by two hooks of one runtime at once, end together
+    (came 0: under 3.5 s in all); one after the other would be 4 s (came 1)."""
+
+    def test_two_hooks_wait_beside_each_other(self):
+        case = [[system32("PING.EXE"), "-n", "3", "127.0.0.1"], 2, 10, [3.5]]
+        expected = reference(BESIDE, json.dumps(case))
+        [actual] = rust([["beside", case]])
+        self.assertEqual(actual, {"ok": expected})
+        self.assertEqual(expected, {"ends": ["exited", "exited"], "came": 0})
+
 # --------------------------------------------------------------------------------- a3: a creating open's OSError
 ENSURE = r'''
 import json, sys
