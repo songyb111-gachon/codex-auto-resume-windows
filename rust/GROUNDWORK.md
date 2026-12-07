@@ -19883,3 +19883,45 @@ port gaps fixed back to v0.6.26's answers).
 * Any seat that needs local evidence takes `LocalProof::shared(paths)` (or `worlds::local_proof` / `narrowed::shared`, the
   same Arc); a second `LocalProof::real` in one process is what b2int_one_store catches.
 * The skill car-advanced-compat still says the data is renewed every <90 days (nu-b's note): the main session's.
+
+## Seat erfc: car-brand's erfc takes ucrtbase.dll's bits under +crt-static (branch `car-v0627-erfc`, from the beta.2 line `b2cedd874`, 2026-12-07)
+
+### What changed and why
+
+* `car-brand/src/pyfmt.rs`: the `extern "C"` block that declares `erfc` carries
+  `#[link(name = "api-ms-win-crt-math-l1-1-0", kind = "raw-dylib")]`. CPython's python314.dll (the reference's
+  bundled 3.14.10) imports erfc from that API set, which Windows resolves to ucrtbase.dll. Since seat crtfix every build
+  is +crt-static, and an unnamed `erfc` was taken from the static libucrt, another build of the function: on 45145 inputs
+  scanned over [-6, 27) it answered one ulp away on 5026 (LightDiff's `shadow_alpha((4, 4, 14, shadow_dark, 0.55), 2,
+  "left", 1.0)`: 0.10762563303457683 against the tag's ...681). Named by raw-dylib, the import is the same one CPython
+  makes whatever the CRT linkage, so the bits are ucrtbase's by construction; the same scan through the API-set import
+  matched the reference interpreter's `math.erfc` on all 45145.
+* Option chosen: (b), raw-dylib, against the API set rather than ucrtbase.dll by name: it is what CPython imports, and
+  build/rust_release.py's SYSTEM_API_SETS already allows `api-ms-win-crt-` (ucrtbase.dll is not on SYSTEM_DLLS). No
+  run-time loader and no fallback are needed: every Windows 10 and 11 carries the API set, and a call that could fail
+  would be a behaviour of its own. check_groundwork's C_MATH already holds this file to `erfc` (D3 unchanged).
+
+### Proof
+
+* `pyfmt::tests::erfc_is_the_references_to_the_bit`: ten inputs' exact bits from the reference (`math.erfc` on the
+  bundled 3.14.10 through tests/rustdiff/refpython.py), seven where the static erfc is one ulp off, plus the LightDiff
+  case's 0.10762563303457681. The test build is +crt-static (.cargo/config.toml), so with the `#[link]` line removed it
+  fails on the first input (3fd90c23b8732790 against 3fd90c23b873278f).
+* Release builds the shipped way (tools/rustflags.sh release inside each workspace), the base (fix reverse-applied) and
+  the fix: `run.py --reference v0.6.26 -k diffs_leaves_brand -k diffs_mcp -k rediff_host_surface` - LightDiff FAILED at
+  the base, EQUAL with the fix; every other brand family EQUAL on both.
+* Only car-harness.exe calls erfc: its import table now names api-ms-win-crt-math-l1-1-0.dll. No shipped program reaches
+  car-brand's erfc today (none imports the API set; rust_release's foreign-import check: none on all ten).
+* Budget (packed as rust_release packs, both editions): standard binaries 10162504 -> 10161189 bytes (car_core.dll
+  -1315), advanced extra 6728829 -> 6728890 (+61); no budget changed.
+
+### Left
+
+* diffs_mcp PanelDiff (test_pieces_and_pages, test_resource_read, all 8 worlds) differs at the base and with the fix:
+  the panel page embeds the catalogs, whose `msg.not_installed_hint` the beta.2 line reworded ("no Python" dropped,
+  seat nopy). CatalogsDiff holds that change as intended (tests/rustdiff/intended.json); PanelDiff has no entry. Not
+  erfc's; reported to the beta.2 line.
+* test_rust_structure: LayerTests and SafetyScansAndSizesTests `test_the_rule_holds_on_the_rust_tree` fail on the base
+  as here (this seat touches no manifest): car-harness has an edge to car-host that the test's decided graph lacks, and
+  car-machine depends on serde beside indexmap and serde_json. The beta.2 line's to settle. The other 87 tests of
+  test_rust_structure and test_rust_release (BudgetTests among them) pass.
