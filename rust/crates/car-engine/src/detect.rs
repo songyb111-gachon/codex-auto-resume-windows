@@ -295,11 +295,11 @@ impl Engine {
         // v0.6.11: the same read also brings the failures a needs-you notice is raised for, only while one is on.
         let kinds = needsyou::kinds(&values);
         // v0.6.27 beta (NU6): and every failure classified unknown with its error's shape, for the ones whose tag this
-        // version does not know and the usage at the time may corroborate as a usage limit (`corroborated`).
-        let mut wanted = kinds.clone();
-        if !wanted.contains(&UNKNOWN) {
-            wanted.push(UNKNOWN);
-        }
+        // version does not know and the usage at the time may corroborate as a usage limit (`corroborated`) - only
+        // from a source that can say that usage (seat b2red: `Source::corroborates`), so every other is asked v0.6.26's
+        // read.
+        let corroborates = self.source.corroborates();
+        let wanted = wanted_kinds(&kinds, corroborates);
         // v0.6.14: and, while the edition's plug wants P17, the failures it may take up and every error's shape.
         let asking = self.plug.wants(Point::Admission)
             && !self.observing(&settings)
@@ -309,7 +309,9 @@ impl Engine {
         let quiet = self.observing(&settings)
             || !self.recovers(USAGE_LIMIT)
             || self.managed.disable_auto_resume;
-        let mut found = match self.source.latest_failures(since, &wanted, asking, true) {
+        // Shapes as v0.6.26 asks them (while the plug wants P17), and for NU6's corroboration where it can be made.
+        let shapes = asking || corroborates;
+        let mut found = match self.source.latest_failures(since, &wanted, asking, shapes) {
             Ok(found) => found,
             // v0.6.26 final: a fresh home - its state holds no conversation, and Codex makes its history with the first
             // one it saves - has nothing to detect yet: a detection that read nothing, not one that could not read.
@@ -646,5 +648,40 @@ impl Engine {
         };
         self.announce("interruption", &registered, held);
         Ok(())
+    }
+}
+
+/// Seat b2red: the kinds `collect` asks `latest_failures` for - the needs-you kinds that are on (v0.6.11), and `unknown`
+/// (NU6) only where the source can corroborate one; v0.6.26's `kinds` alone otherwise.
+fn wanted_kinds(kinds: &[&'static str], corroborates: bool) -> Vec<&'static str> {
+    let mut wanted = kinds.to_vec();
+    if corroborates && !wanted.contains(&UNKNOWN) {
+        wanted.push(UNKNOWN);
+    }
+    wanted
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{UNKNOWN, wanted_kinds};
+
+    #[test]
+    fn a_source_that_cannot_corroborate_is_asked_v0_6_26s_kinds() {
+        // At the defaults no needs-you kind is on: the read is `latest_failures(since)`, as v0.6.26's.
+        assert!(wanted_kinds(&[], false).is_empty());
+        assert_eq!(
+            wanted_kinds(&["terminal_auth", "terminal_failure"], false),
+            ["terminal_auth", "terminal_failure"]
+        );
+    }
+
+    #[test]
+    fn the_products_reader_is_asked_for_unknown_failures_once() {
+        assert_eq!(wanted_kinds(&[], true), [UNKNOWN]);
+        assert_eq!(
+            wanted_kinds(&["terminal_auth"], true),
+            ["terminal_auth", UNKNOWN]
+        );
+        assert_eq!(wanted_kinds(&[UNKNOWN], true), [UNKNOWN]);
     }
 }
