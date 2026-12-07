@@ -373,6 +373,13 @@ class PortFixAIdnaDiff(unittest.TestCase):
         self.assertEqual(wrong[:20], [], "%d of %d differ" % (len(wrong), len(names)))
         self.assertEqual(len(actual["ok"]), len(names))
 
+    def test_the_nameprep_tables_are_the_reference_pythons(self):
+        import sys
+        done = subprocess.run([sys.executable, "-X", "utf8", str(Path(__file__).with_name("gen_nameprep.py")), "--check"],
+                              capture_output=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW,
+                              timeout=900)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
 
 class PortFixALanNamedDiff(unittest.TestCase):
     """Seat advhost (row 396): `lan_addresses` with the host name given and the lookup standing in: the name Windows is
