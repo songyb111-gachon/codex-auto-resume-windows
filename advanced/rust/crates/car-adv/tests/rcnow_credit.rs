@@ -80,7 +80,6 @@ struct Home {
     state: Arc<AdvancedState>,
     clock: Arc<Mutex<f64>>,
     verdicts: Arc<Mutex<Map>>,
-    paused: Arc<Mutex<Vec<f64>>>,
 }
 
 fn home(name: &str) -> Home {
@@ -111,7 +110,6 @@ fn home(name: &str) -> Home {
         state,
         clock,
         verdicts: Arc::new(Mutex::new(Map::new())),
-        paused: Arc::new(Mutex::new(Vec::new())),
     }
 }
 
@@ -258,14 +256,6 @@ fn world(replies: &[String]) -> Arc<world::Shared> {
 fn code(home: &Home, shared: &Arc<world::Shared>, narrowed: Option<Narrowing>) -> ResetCredit {
     let made = shared.world_of();
     let mut code = ResetCredit::new(home.paths.clone(), made.open.clone(), made.keys.clone());
-    // The verify read's second reading waits 30 s in the product; here each wait is counted, never slept.
-    let paused = Arc::clone(&home.paused);
-    code.pause_with(Arc::new(move |seconds| {
-        paused
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(seconds)
-    }));
     code.bind_to(home.bound());
     if let Some(narrowed) = narrowed {
         code.narrow_with(narrowed);
@@ -345,13 +335,6 @@ fn consumes(shared: &Arc<world::Shared>) -> usize {
         .count()
 }
 
-fn paused(home: &Home) -> Vec<f64> {
-    home.paused
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-}
-
 fn plant(home: &Home, engine: &str, outcome: Outcome) {
     assert!(
         home.proof()
@@ -359,7 +342,8 @@ fn plant(home: &Home, engine: &str, outcome: Outcome) {
     );
 }
 
-/// A due rule (ordinal 1) whose spend is answered `answer` and read back by `after` (each reading after it in order).
+/// A due rule (ordinal 1) whose spend is answered `answer` and read back by `after` (each reading after it in order):
+/// the looks of `due_rule`, then one more at the check 30 s on, where a window that lagged is read once more.
 fn due_with(
     home: &Home,
     narrowed: Narrowing,
@@ -377,12 +361,15 @@ fn due_with(
     replies.extend(after.iter().cloned());
     let shared = world(&replies);
     let code = code(home, &shared, Some(narrowed));
-    for at in LOOKS {
+    for at in LOOKS.into_iter().chain([LOOKS[2] + SECOND]) {
         home.at(at);
         look(&code, &shared);
     }
     shared
 }
+
+/// `credits::SECOND_READING_AFTER`: a check this long after the spend reads a lagging window once more.
+const SECOND: f64 = 30.0;
 
 fn asks(home: &Home) -> bool {
     home.spends().is_empty() && home.reasons().contains(&"ask_first".to_owned())
@@ -411,10 +398,6 @@ fn rt1_an_untried_engines_automatic_spend_verified_proves_it_and_later_spends_go
     assert!(!home.reasons().contains(&"ask_first".to_owned()));
     assert_eq!(record(&home), Some((1, 0, 0, 1)), "PROVEN");
     assert_eq!(home.proof().in_flight(NOW + 1_000.0), 0);
-    assert!(
-        paused(&home).is_empty(),
-        "the window moved at the first reading"
-    );
     // Later, on the same engine: on its own again, read back again.
     let next = home.carried("rt1b");
     due_rule(
@@ -441,7 +424,6 @@ fn rt1_a_window_that_lags_is_read_once_more_thirty_seconds_on() {
         ],
     );
     assert_eq!(home.spends().len(), 1);
-    assert_eq!(paused(&home), vec![30.0]);
     assert_eq!(
         record(&home),
         Some((1, 0, 0, 1)),
@@ -464,13 +446,6 @@ fn rt2_an_untried_engines_try_contradicted_narrows_it_and_the_next_due_rule_asks
         due_with(&home, narrowed, false, RESET, &after);
         assert_eq!(home.spends().len(), 1, "{label}: the try itself spent");
         assert_eq!(record(&home), Some((0, 1, 0, 0)), "{label}: NARROWED");
-        if label == "unmoved" {
-            assert_eq!(
-                paused(&home),
-                vec![30.0],
-                "read once more before it is called"
-            );
-        }
         let next = home.carried(&format!("rt2b-{label}"));
         due_rule(
             &next,
@@ -719,4 +694,59 @@ fn rt11_a_pending_attempt_blocks_every_other_automatic_spend() {
         assert_eq!(consumes(&shared), 0, "{label}");
         assert_eq!(narrowed.proof.in_flight(NOW + 1_000.0), 1, "{label}");
     }
+}
+
+/// b2fix (beta.2 review): a window that lags is read once more at a later check, never by holding up this one - the
+/// errand runs inside the engine's check, and a 30 s wait there stalled the watcher's whole check. Until the second
+/// reading the attempt stays in flight (begun before the consume; a restart in between ends it unknown, RT4).
+#[test]
+fn rt1_a_lagging_windows_second_reading_never_holds_up_the_check() {
+    let home = home("rt1-prompt");
+    let narrowed = narrowing(&home, Some(ENGINE), Table::new());
+    home.rule(1, false);
+    let shared = world(&[
+        reply(50, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        reply(100, RESET5, 2, false),
+        RESET.to_owned(),
+        reply(100, RESET5, 1, true),
+        reply(5, RESET5 + 18_000, 1, true),
+    ]);
+    let made = shared.world_of();
+    // The product's own way of waiting: no test hook.
+    let mut code = ResetCredit::new(home.paths.clone(), made.open.clone(), made.keys.clone());
+    code.bind_to(home.bound());
+    code.narrow_with(narrowed.clone());
+    let started = std::time::Instant::now();
+    for at in LOOKS {
+        home.at(at);
+        look(&code, &shared);
+    }
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(10),
+        "the check returned promptly: {:?}",
+        started.elapsed()
+    );
+    assert_eq!(home.spends().len(), 1);
+    assert_eq!(
+        narrowed.proof.in_flight(NOW + 902.0),
+        1,
+        "the first reading showed the window unmoved: not judged yet"
+    );
+    home.at(901.0 + 10.0);
+    look(&code, &shared);
+    assert_eq!(
+        narrowed.proof.in_flight(NOW + 912.0),
+        1,
+        "a check before the 30 s does not read again"
+    );
+    home.at(901.0 + 60.0);
+    look(&code, &shared);
+    assert_eq!(narrowed.proof.in_flight(NOW + 962.0), 0);
+    assert_eq!(
+        record(&home),
+        Some((1, 0, 0, 1)),
+        "PROVEN at the next check's reading"
+    );
+    assert_eq!(consumes(&shared), 1, "one consume, never a second");
 }
