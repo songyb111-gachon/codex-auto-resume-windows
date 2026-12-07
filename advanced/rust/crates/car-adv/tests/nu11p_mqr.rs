@@ -1116,6 +1116,91 @@ fn fails_for_each_condition(c: &mut Checks) {
     );
 }
 
+/// Where a step ends early after its add, the probe's own item is not left queued: left there, Codex would deliver it
+/// into the throwaway conversation later and spend a real turn. (R4b's two adds come first in R2's and R3's states, so
+/// the step's own add is the conversation's third: `add_from`.)
+fn no_item_of_its_own_is_left_queued(c: &mut Checks) {
+    let hidden = "{\"add\": \"hidden\", \"add_from\": 3}";
+    let (rig, ran) = alone(
+        "unreadable",
+        hidden,
+        &Opts {
+            take: Take::Never,
+            ..Opts::running()
+        },
+    );
+    c.shows(&ran);
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queue unreadable after the add: read again a bounded number of times, then withdrawn by its id, not proven",
+        ran.verdict() == "blocked"
+            && ran.number("queue_reads") == Some(3)
+            && ran.flag("withdrawn") == Some(true)
+            && ran.flag("r3_ok") == Some(false)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let rig = Rig::new("unreadable-once", hidden);
+    rig.seed(CODEX, [true, true, false]);
+    let ran = run(
+        &rig,
+        &Opts {
+            take: Take::Never,
+            unhide_at: 1.0,
+            ..Opts::running()
+        },
+    );
+    c.shows(&ran);
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queue unreadable once: the read again finds it, and R3 holds",
+        ran.verdict() == "pass"
+            && ran.number("queue_reads") == Some(2)
+            && ran.flag("deleted") == Some(true)
+            && ran.flag("r3_ok") == Some(true)
+            && rig.queued() == 0,
+    );
+    let (rig, ran) = alone(
+        "r3-nomarker",
+        "{\"add\": \"no_marker\", \"add_from\": 3}",
+        &Opts::running(),
+    );
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queued item without the marker: FAIL, and the item withdrawn by its id",
+        ran.verdict() == "fail"
+            && ran.flag("queue_row_found") == Some(false)
+            && ran.flag("withdrawn") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let (rig, ran) = alone(
+        "r3-wrongid",
+        "{\"add\": \"wrong_id\", \"add_from\": 3}",
+        &Opts::running(),
+    );
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the item queued under another id: FAIL, and the item withdrawn by its marker",
+        ran.verdict() == "fail"
+            && ran.flag("withdrawn") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    for (case, opts) in [("r3", Opts::running()), ("r1", Opts::held())] {
+        let from = if case == "r3" { 3 } else { 1 };
+        let (rig, ran) = alone(
+            &format!("{case}-refused-queued"),
+            &format!("{{\"add\": \"queued\", \"add_from\": {from}}}"),
+            &opts,
+        );
+        c.check(
+            &format!("no_item_of_its_own_is_left_queued: {case}, the step's add refused with a row left queued: blocked, the row withdrawn"),
+            ran.verdict() == "blocked"
+                && ran.flag("add_accepted") == Some(false)
+                && ran.flag("withdrawn") == Some(true)
+                && rig.queued() == 0
+                && rig.delivered() == 0,
+        );
+    }
+}
+
 fn r5_decides_before_anything_is_sent(c: &mut Checks) {
     for kind in ["no_add", "no_delete", "no_input", "no_client"] {
         let (rig, ran) = alone(
@@ -1568,9 +1653,13 @@ fn main() {
         ran: 0,
     };
     type Body = fn(&mut Checks);
-    let all: [(&str, Body); 11] = [
+    let all: [(&str, Body); 12] = [
         ("pass_after_each_step_held", pass_after_each_step_held),
         ("fails_for_each_condition", fails_for_each_condition),
+        (
+            "no_item_of_its_own_is_left_queued",
+            no_item_of_its_own_is_left_queued,
+        ),
         (
             "r5_decides_before_anything_is_sent",
             r5_decides_before_anything_is_sent,
