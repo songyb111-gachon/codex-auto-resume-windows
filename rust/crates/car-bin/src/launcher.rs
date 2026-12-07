@@ -118,7 +118,10 @@ fn relay(
     mut from: impl Read + Send + 'static,
     mut to: impl Write + Send + 'static,
 ) -> JoinHandle<()> {
-    std::thread::spawn(move || pump(&mut from, &mut to))
+    // D15: a panic ends this direction's relay as a closed stream would, rather than as an unjoined panic.
+    std::thread::spawn(move || {
+        let _ = car_machine::caught::catch(|| pump(&mut from, &mut to));
+    })
 }
 
 fn join_within(handle: JoinHandle<()>, wait: Duration) {
@@ -138,6 +141,12 @@ pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
         .with_flags(CREATE_NO_WINDOW)
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(home)
+}
+
+/// The launcher's `main` around `body` (D15): a panic anywhere in it ends the launcher with 1, the code every other
+/// entry ends an uncaught error with, rather than Rust's 101 and its "panicked at" text.
+pub fn guarded(body: impl FnOnce() -> i32) -> i32 {
+    car_machine::caught::catch(body).unwrap_or(1)
 }
 
 /// `McpLauncher.Main`: the exit code.
@@ -183,4 +192,34 @@ pub fn run() -> i32 {
         join_within(handle, Duration::from_secs(2));
     }
     code
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read;
+
+    /// A stream that panics at its first read, as an unexpected fault in a relayed direction would.
+    struct Panicking;
+
+    impl Read for Panicking {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("IndexError: a read that fails")
+        }
+    }
+
+    /// D15: a panic in the launcher's body ends it with 1, as every other entry ends an uncaught error.
+    #[test]
+    fn a_panic_in_the_launcher_ends_it_with_one() {
+        assert_eq!(super::guarded(|| panic!("TypeError: in the launcher")), 1);
+        assert_eq!(super::guarded(|| 7), 7);
+    }
+
+    /// D15: a relay whose source panics ends that direction quietly: its thread finishes and joins clean.
+    #[test]
+    fn a_relay_whose_source_panics_ends_quietly() {
+        let handle = super::relay(Panicking, std::io::sink());
+        super::join_within(handle, std::time::Duration::from_secs(5));
+        let handle = super::relay(Panicking, std::io::sink());
+        assert!(handle.join().is_ok(), "the relay's panic was not caught");
+    }
 }

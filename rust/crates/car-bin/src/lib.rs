@@ -328,11 +328,7 @@ fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
         .into_iter()
         .map(|stream| {
             let sink = Arc::clone(&sink);
-            std::thread::spawn(move || {
-                for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
-                    keep(&sink, String::from_utf8_lossy(&line).trim_end_matches('\r'));
-                }
-            })
+            std::thread::spawn(move || kept_lines(stream, &sink))
         })
         .collect();
     let code = child
@@ -345,6 +341,16 @@ fn run_logged(argv: Vec<String>, folder: &Path) -> i32 {
     }
     keep(&sink, &format!("The installer ended with code {code}."));
     code
+}
+
+/// Each line of one of the installer's streams into the log (D15): a panic in the reading ends that stream's logging
+/// quietly, and the setup still answers the installer's code.
+fn kept_lines(stream: Box<dyn Read + Send>, sink: &Sink) {
+    let _ = car_machine::caught::catch(|| {
+        for line in BufReader::new(stream).split(b'\n').map_while(Result::ok) {
+            keep(sink, String::from_utf8_lossy(&line).trim_end_matches('\r'));
+        }
+    });
 }
 
 fn keep(sink: &Sink, line: &str) {
@@ -486,6 +492,23 @@ mod tests {
         );
         assert_eq!(setup("advanced", &words("-Edition advanced")), USAGE);
         assert_eq!(setup("standard", &words("-Handover nope")), USAGE);
+    }
+
+    /// A stream that panics at its first read.
+    struct Panicking;
+
+    impl Read for Panicking {
+        fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+            panic!("IndexError: a read that fails")
+        }
+    }
+
+    /// D15: an installer stream whose reading panics ends its logging quietly, on a thread that joins clean.
+    #[test]
+    fn an_installer_stream_that_panics_ends_its_logging_quietly() {
+        let sink: Sink = Arc::new(Mutex::new(None));
+        let reader = std::thread::spawn(move || kept_lines(Box::new(Panicking), &sink));
+        assert!(reader.join().is_ok(), "the reader's panic was not caught");
     }
 
     #[test]
