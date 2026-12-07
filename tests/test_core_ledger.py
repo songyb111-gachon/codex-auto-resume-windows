@@ -329,7 +329,7 @@ class RegistryFolderTests(unittest.TestCase):
         environment.pop("CAR_COREPROXY_FAULT", None)
         environment.pop("CODEX_AR_COREPROXY_COUNT", None)
         done = subprocess.run([sys.executable, "-X", "utf8", "-c", _ONE_PROCESS, str(PROXY)], cwd=str(temp),
-                              env=environment, capture_output=True, text=True, timeout=120,
+                              env=environment, capture_output=True, text=True, encoding="utf-8", timeout=120,
                               creationflags=package.NO_WINDOW)
         self.assertEqual(done.returncode, 0, done.stderr)
         seen = done.stdout.splitlines()
