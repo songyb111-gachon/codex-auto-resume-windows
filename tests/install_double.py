@@ -40,6 +40,8 @@ CAR_DOUBLE_FAIL lists `role:command` pairs that end with 1 (a setup that does no
 makes the core register its Run value without --home: the shape the downgrade proof shows v0.6.26 would not know.
 CAR_DOUBLE_WATCHER_SCHEMA=N makes the Python watcher an older version's: it ends with 4, holding nothing, over a state
 whose schema is above N (v0.6.10's EXIT_SCHEMA_NEWER; tests/test_rust_install_undo_state.py).
+CAR_DOUBLE_ENGINE_SETUP_WORDS lists, comma-separated, the only options the engine's `setup` takes - an older version's
+parser: any other is refused with argparse's 2 and nothing done (v0.5.x has no --keep-state; tests/test_rust_oldup.py).
 Each call is one JSON line in CAR_DOUBLE_LOG.
 
 Not a test module (no `test_` prefix), so discovery does not collect it.
@@ -429,6 +431,13 @@ def command(role: str, words: list) -> int:
         print(str(paths.home))
         return 0
     if name == "setup":
+        known = os.environ.get("CAR_DOUBLE_ENGINE_SETUP_WORDS")
+        if role == "engine" and known is not None:
+            unknown = [word for word in rest if word not in known.split(",")]
+            if unknown:
+                print("usage: plugin_setup.py setup [-h] [--no-startup] [--replace-existing]", file=sys.stderr)
+                print("plugin_setup.py: error: unrecognized arguments: %s" % " ".join(unknown), file=sys.stderr)
+                return 2
         return setup(role, home, rest, paths, startup)
     if name == "stop":
         stopped = stop_watcher(role, home, 60)

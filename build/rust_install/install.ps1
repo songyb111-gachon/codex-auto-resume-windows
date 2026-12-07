@@ -1728,10 +1728,17 @@ function Save-MigratedFile {
         Before a migration replaces a file at the root that the Python version had - the window, its icon, the kept
         uninstaller - a copy of it beside it (`<name>.migrating`), for Undo-Migration to put back. Where the file is
         not there (a Python version before v0.6.17 kept no uninstaller), the path is written down instead: what this
-        run adds there, Undo-Migration takes away again, and nothing is left naming it (review 9, B1).
+        run adds there, Undo-Migration takes away again, and nothing is left naming it (review 9, B1) - with the
+        folder it is in where that was not there either (uninstall\ before v0.6.17), after the file: a put-back leaves
+        the home as that version had it (seat oldup).
     #>
     param([string]$Path)
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { $script:MigrationAdded += $Path; return }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        $script:MigrationAdded += $Path
+        $folder = Split-Path -Parent $Path
+        if (-not (Test-Path -LiteralPath $folder)) { $script:MigrationAdded += $folder }
+        return
+    }
     $copy = $Path + '.migrating'
     try {
         Copy-Item -LiteralPath $Path -Destination $copy -Force -ErrorAction Stop
@@ -1851,7 +1858,8 @@ function Undo-Migration {
     $script:MigrationAdded = @()
     if (Test-Path -LiteralPath $Journal) { $null = Remove-OwnedItem $Journal }
     Ok 'The Python version that was installed here was put back as it was'
-    $restartArgs = @('setup', '--keep-state')
+    # The put-back version's own words (Get-KeepStateSetup): v0.5.x takes no --keep-state.
+    $restartArgs = @(Get-KeepStateSetup (Get-AppVersion -Root $AppDir))
     if ($SkipStartup) { $restartArgs += '--no-startup' }
     if (-not $WasRunning -and (Test-KnowsWatcherWasStopped (Get-AppVersion -Root $AppDir))) { $restartArgs += '--watcher-was-stopped' }
     $code = Invoke-InstalledEngine $restartArgs
@@ -1922,6 +1930,21 @@ function Test-KnowsWatcherWasStopped {
     $number = [version]('{0}.{1}.{2}' -f $Matches[1], $Matches[2], $Matches[3])
     if ($number -gt [version]'0.6.16') { return $true }
     return ($number -eq [version]'0.6.16' -and -not $Matches[4])
+}
+
+function Get-KeepStateSetup {
+    <#
+        The words that run a version's own `setup` without changing a decision a person made: `setup --keep-state` - from
+        v0.6.0 on, and for this version's core - and for v0.5.0 to v0.5.7, which have no such word (their argparse refuses
+        it with 2, the same code as plugin_setup.py's EXIT_UNCONFIRMED, so a put-back read its refusal as done and left
+        the start at sign-in and the link handler on the programs it had just removed: seat oldup), plain `setup`, the
+        line their own bootstraps' repair branch ran. A version that cannot be read takes --keep-state.
+    #>
+    param([string]$Version)
+    if ([string]$Version -match '^(\d+)\.(\d+)\.(\d+)(-.+)?$' -and
+        [version]('{0}.{1}.{2}' -f $Matches[1], $Matches[2], $Matches[3]) -lt [version]'0.6.0') { return 'setup' }
+    # Two words written out, so @(Get-KeepStateSetup ...) is the two of them, never one array inside another.
+    return @('setup', '--keep-state')
 }
 
 function Wait-WatcherEnded {
@@ -2417,7 +2440,7 @@ function Start-StoppedWatcher {
     if ((Test-Path -LiteralPath $Core) -or
         ((Test-Path -LiteralPath $Python) -and (Test-Path -LiteralPath (Join-Path $AppDir 'scripts\plugin_setup.py')))) {
         Step 'Starting the watcher that was stopped for this update again'
-        $restartArgs = @('setup', '--keep-state')
+        $restartArgs = @(Get-KeepStateSetup (Get-AppVersion -Root $AppDir))
         if ($SkipStartup) { $restartArgs += '--no-startup' }
         if ((Invoke-InstalledEngine $restartArgs) -eq 0) {
             Ok 'The watcher was started again'
