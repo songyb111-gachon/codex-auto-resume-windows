@@ -49,14 +49,31 @@ pub fn error_line(text: &str) -> Vec<u8> {
 /// The state folder whose watcher an interrupt of this console stops ([`interrupts_stop`]).
 static INTERRUPTED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
-extern "system" fn interrupted(_kind: u32) -> windows::core::BOOL {
+/// An interrupt came (REVRACE F1's console note): kept, so [`interrupt_again`] signals it once more where the watcher's
+/// stop event did not exist yet when it came, or was reset as the watcher made it.
+static INTERRUPT_KEPT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn signal_interrupt() {
     if let Some(state_dir) = INTERRUPTED.get()
         && let Ok(event) = crate::sync::StopEvent::new(state_dir)
     {
         let _ = event.signal();
     }
+}
+
+extern "system" fn interrupted(_kind: u32) -> windows::core::BOOL {
+    INTERRUPT_KEPT.store(true, std::sync::atomic::Ordering::SeqCst);
+    signal_interrupt();
     // Handled: this process goes on, and ends once the watcher it waits for has ended.
     true.into()
+}
+
+/// The waiting console's look, at every turn of its wait: once an interrupt came, the watcher's stop event is signalled
+/// again, so an interrupt that came before the watcher had made it is not lost. Nothing before an interrupt.
+pub fn interrupt_again() {
+    if INTERRUPT_KEPT.load(std::sync::atomic::Ordering::SeqCst) {
+        signal_interrupt();
+    }
 }
 
 /// Ctrl+C, Ctrl+Break or this console closing, while this process waits for the watcher of `state_dir` running in
@@ -70,5 +87,23 @@ pub fn interrupts_stop(state_dir: &str) -> bool {
     // SAFETY: a handler of the signature Windows asks for, which lives as long as the process.
     unsafe {
         windows::Win32::System::Console::SetConsoleCtrlHandler(Some(interrupted), true).is_ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// REVRACE F1's console note: Ctrl+C before the watcher made its stop event (or before its reset) is signalled
+    /// again at the waiting console's next look. The state folder is this test's own name; no watcher runs.
+    #[test]
+    fn an_interrupt_before_the_watchers_stop_event_is_not_lost() {
+        let state_dir = format!("car-console-interrupt-{}", std::process::id());
+        super::interrupt_again();
+        assert!(super::INTERRUPTED.set(state_dir.clone()).is_ok());
+        let _ = super::interrupted(0);
+        let mut stop = crate::sync::StopEvent::new(&state_dir).expect("stop event");
+        stop.enter().expect("the watcher makes its stop event");
+        assert!(!stop.wait(0.0), "enter resets it");
+        super::interrupt_again();
+        assert!(stop.wait(0.0), "the interrupt was lost");
     }
 }

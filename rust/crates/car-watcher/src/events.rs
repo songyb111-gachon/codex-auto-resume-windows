@@ -26,6 +26,9 @@ struct Queue {
     started: Option<bool>,
     closed: bool,
     ended: bool,
+    /// The host asked this watcher to stop (`car_stop`), whenever it asked: kept, so a stop that comes before the
+    /// watcher's stop event exists is not lost (REVRACE F1).
+    stop_asked: bool,
 }
 
 /// The queue and the waits, and the card stack's inbox (`App._inbox`): attached while the host's stack is
@@ -266,5 +269,23 @@ impl Events {
 
     pub fn is_ended(&self) -> bool {
         self.lock().ended
+    }
+
+    /// `car_stop`: the host's stop, kept for the rest of this process - the launcher's waits end at it and start no
+    /// watcher after it, and the watcher signals its own stop event with it once that event is made.
+    pub fn ask_stop(&self) {
+        self.lock().stop_asked = true;
+        self.ready.notify_all();
+    }
+
+    /// Whether the host asked this watcher to stop.
+    pub fn stop_asked(&self) -> bool {
+        self.lock().stop_asked
+    }
+
+    /// The launcher's sleep: `seconds`, or less once the host asks a stop. Whether one was asked.
+    pub fn sleep_unless_stopped(&self, seconds: f64) -> bool {
+        self.wait(seconds.max(0.0), |queue| queue.stop_asked)
+            .is_some()
     }
 }

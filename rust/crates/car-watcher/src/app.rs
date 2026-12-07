@@ -509,6 +509,11 @@ impl World for App {
         let mut stop =
             car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
         stop.enter().map_err(adapter)?;
+        // REVRACE F1: a stop the host asked before this event was made, or between its making and the reset in
+        // `enter`, is signalled now - checked after the reset, so the host's own signal reaches any it did not see.
+        if self.events.stop_asked() {
+            let _ = stop.signal();
+        }
         self.stop = Some(stop);
         Ok(())
     }

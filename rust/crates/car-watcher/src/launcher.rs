@@ -32,6 +32,9 @@ pub const UNSUPERVISED_FILE: &str = "unsupervised.txt";
 pub const LAUNCH_LOG: &str = "launcher.log";
 /// v0.6.26: 200, not 50 - a supervised start writes about four lines.
 pub const LAUNCH_LOG_LINES: usize = 200;
+/// launcher.log's line for a stop the host asked before the watcher ran (REVRACE F1; no line of the reference's).
+pub const STOPPED_BEFORE_START: &str =
+    "a stop was asked before the watcher started; not starting it";
 
 /// A supervised child, started.
 pub trait Child {
@@ -49,6 +52,11 @@ pub trait LauncherWorld {
     /// `os.environ.pop(name, None)`.
     fn take_env(&mut self, name: &str) -> Option<String>;
     fn sleep(&mut self, seconds: f64);
+    /// Whether the host asked this process's watcher to stop (`car_stop`, REVRACE F1): no watcher is started after it.
+    /// The reference's launcher had no host to ask it: never.
+    fn stop_asked(&mut self) -> bool {
+        false
+    }
     fn monotonic(&mut self) -> f64;
     /// `time.strftime("[%Y-%m-%d %H:%M:%S] ")`.
     fn stamp(&self) -> String;
@@ -343,7 +351,12 @@ fn supervised(
         CHILD_ARGUMENT.to_owned(),
     ];
     let mut started = false;
+    let mut last = EXIT_ERROR;
     loop {
+        if world.stop_asked() {
+            // After a stop no child is started (again); where none was, `main` says why and starts none here either.
+            return started.then_some(last);
+        }
         let mut child = match world.start_child(&arguments) {
             Ok(child) => child,
             Err(error) => {
@@ -365,6 +378,7 @@ fn supervised(
             ),
         );
         let code = child.wait();
+        last = code;
         if code == EXIT_SCHEMA_NEWER {
             note(
                 world,
@@ -416,6 +430,10 @@ fn after_stop(world: &mut dyn LauncherWorld, here: &Path, home: &Path) -> bool {
     }
     let ends = world.monotonic() + AFTER_STOP_WAIT;
     loop {
+        if world.stop_asked() {
+            note(world, here, STOPPED_BEFORE_START);
+            return false;
+        }
         let running = world.watcher_running(home);
         if running == Some(false) {
             return true;
@@ -545,6 +563,10 @@ pub fn main(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
             asks = false;
         }
     }
+    if world.stop_asked() {
+        note(world, &here, STOPPED_BEFORE_START);
+        return 0;
+    }
     let code = world.run_watcher(&home, &command);
     if code == EXIT_SCHEMA_NEWER && command == ["run"] {
         relaunch_once(world, &here, &command);
@@ -588,5 +610,169 @@ pub fn guarded(world: &mut dyn LauncherWorld, argv: &[String]) -> i32 {
             );
             EXIT_ERROR
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A launcher world on a scratch folder: a watcher of this home that runs on (the probe says so), a plug that
+    /// answers SUPERVISE then RESTART, children that end at once, and a host stop asked after `stop_after` sleeps
+    /// (None: never).
+    struct Stopped {
+        here: PathBuf,
+        stop_after: Option<usize>,
+        slept: usize,
+        children: usize,
+        ran: bool,
+    }
+
+    impl Stopped {
+        fn new(name: &str, stop_after: Option<usize>) -> Stopped {
+            let here = std::env::temp_dir()
+                .join(format!("car-launcher-stop-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&here);
+            std::fs::create_dir_all(here.join("app").join("bin")).expect("scratch");
+            std::fs::write(
+                here.join("app").join("bin").join("CodexAutoResume.exe"),
+                b"",
+            )
+            .expect("host");
+            let home = car_machine::json::to_string(
+                &Value::from(here.to_string_lossy().as_ref()),
+                &car_machine::json::Options::new(),
+            )
+            .expect("text");
+            std::fs::write(here.join(CONFIG_NAME), format!("{{\"home\": {home}}}"))
+                .expect("runtime");
+            Stopped {
+                here,
+                stop_after,
+                slept: 0,
+                children: 0,
+                ran: false,
+            }
+        }
+    }
+
+    struct Ended;
+
+    impl Child for Ended {
+        fn pid(&self) -> u32 {
+            7
+        }
+        fn wait(&mut self) -> i32 {
+            9
+        }
+    }
+
+    impl LauncherWorld for Stopped {
+        fn here(&self) -> PathBuf {
+            self.here.clone()
+        }
+        fn pid(&self) -> u32 {
+            1
+        }
+        fn env(&self, _name: &str) -> Option<String> {
+            None
+        }
+        fn take_env(&mut self, name: &str) -> Option<String> {
+            (name == AFTER_STOP_MARK).then(|| "1".to_owned())
+        }
+        fn sleep(&mut self, _seconds: f64) {
+            self.slept += 1;
+        }
+        fn stop_asked(&mut self) -> bool {
+            self.stop_after.is_some_and(|after| self.slept >= after)
+        }
+        fn monotonic(&mut self) -> f64 {
+            self.slept as f64 * AFTER_STOP_POLL
+        }
+        fn stamp(&self) -> String {
+            String::new()
+        }
+        fn usable(&self, root: &Path) -> bool {
+            root.join("bin").join("CodexAutoResume.exe").is_file()
+        }
+        fn codex_home(&self) -> PathBuf {
+            self.here.join("codex")
+        }
+        fn supervise(&mut self, _home: &Path, facts: &Value) -> Option<String> {
+            let ended =
+                matches!(facts, Value::Object(map) if text(map, "phase") == Some(PHASE_ENDED));
+            Some(if ended { RESTART } else { SUPERVISE }.to_owned())
+        }
+        fn plug_is_null(&mut self, _home: &Path) -> bool {
+            true
+        }
+        fn supervise_held(&mut self, _home: &Path) -> Value {
+            Value::Null
+        }
+        fn ended_cleanly(&mut self, _home: &Path) -> Option<bool> {
+            None
+        }
+        fn probe_available(&mut self, _home: &Path) -> bool {
+            true
+        }
+        fn watcher_running(&mut self, _home: &Path) -> Option<bool> {
+            // The followed watcher ends after the tenth look.
+            Some(self.slept < 10)
+        }
+        fn run_watcher(&mut self, _home: &Path, _command: &[String]) -> i32 {
+            self.ran = true;
+            0
+        }
+        fn child_program(&self) -> Option<PathBuf> {
+            Some(
+                self.here
+                    .join("app")
+                    .join("bin")
+                    .join("CodexAutoResume.exe"),
+            )
+        }
+        fn start_child(&mut self, _arguments: &[String]) -> Result<Box<dyn Child>, String> {
+            self.children += 1;
+            assert!(
+                self.children <= 5,
+                "the launcher started children after the stop"
+            );
+            // A stop asked while the child runs (its own host stops it): asked from here on.
+            if self.children == 3 {
+                self.stop_after = Some(0);
+            }
+            Ok(Box::new(Ended))
+        }
+        fn relaunch(&mut self, _arguments: &[String]) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn log(world: &Stopped) -> String {
+        std::fs::read_to_string(world.here.join("logs").join(LAUNCH_LOG)).unwrap_or_default()
+    }
+
+    /// REVRACE F1: a stop asked while the launcher follows another watcher's stop ends that wait, and nothing starts.
+    #[test]
+    fn a_stop_asked_while_following_a_stop_starts_nothing() {
+        let mut world = Stopped::new("follow", Some(3));
+        assert_eq!(main(&mut world, &[]), 0);
+        assert_eq!((world.slept, world.children, world.ran), (3, 0, false));
+        assert!(
+            log(&world).contains(STOPPED_BEFORE_START),
+            "{}",
+            log(&world)
+        );
+        let _ = std::fs::remove_dir_all(&world.here);
+    }
+
+    /// Without a stop the same launcher waits the followed watcher out, then starts its supervised child, again on
+    /// each RESTART - until a stop is asked: the child that ended then is not started again.
+    #[test]
+    fn a_supervised_child_is_not_started_again_after_a_stop() {
+        let mut world = Stopped::new("supervised", None);
+        assert_eq!(main(&mut world, &[]), 9);
+        assert_eq!((world.slept, world.children, world.ran), (10, 3, false));
+        let _ = std::fs::remove_dir_all(&world.here);
     }
 }
