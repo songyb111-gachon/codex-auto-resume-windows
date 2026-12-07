@@ -110,7 +110,11 @@ class LedgerTests(unittest.TestCase):
         self.assertTrue(self.rows)
         for row in self.rows:
             explained = [key for key in self.own.DIFFERS if key.split(".")[0] == row["file"][:-3]]
-            self.assertEqual(row["differ"], len(explained), row)
+            # a file another seat's forwards reach too (seat cpint's merge) may differ there as well, explained in
+            # ledger.py's DIFFERS: every one of this seat's is in the row's count, and the count is the whole file's
+            everyone = [key for key in self.ledger.DIFFERS if key.split(".")[0] == row["file"][:-3]]
+            self.assertLessEqual(set(explained), set(everyone), row)
+            self.assertEqual(row["differ"], len(everyone), row)
 
     def test_every_difference_is_a_limit_of_the_proxy_or_a_real_difference_with_its_reason(self):
         for key, (kind, reason) in self.own.DIFFERS.items():

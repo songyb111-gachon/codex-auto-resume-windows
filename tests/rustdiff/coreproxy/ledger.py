@@ -64,19 +64,12 @@ DIFFERS: dict = {
     "test_store.MigrationTests.test_T19_T37_a_crash_during_migration_leaves_the_old_schema_or_the_new": (
         "limit", "patches the reference's `store.sqlite3.connect` (tests/test_store.py:1649, 1662) to count and crash its "
                  "connections: car-store's are Rust's, so none is counted (IndexError on the empty list)"),
-    "test_store.StoreTests.test_a_row_with_a_column_this_version_does_not_know_is_a_record_schema_error": (
-        "differ", "a column added by another connection after car-store's opened (ALTER TABLE, tests/test_store.py:431): "
-                  "the reference reads the row as `SELECT *` sees it now and raises RecordSchemaMismatch 'Invalid record "
-                  "schema' (src/codex_auto_resume/store/session.py:142 `_row`, validate.py); car-store takes the column "
-                  "names before the first step (rust/crates/car-store/src/value.rs:231-232 `rows`), from the statement "
-                  "prepared on its stale schema, and returns the row without the new column - no raise"),
     # seat 3a2 (run 2026-12-06): LegacyStore and the downgrades
     "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_a_notifications_cancel_and_the_commands_under_the_lock_upgrade_nothing": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
     "test_downgrade.ConvertedStateUnderTheInstallLockTests.test_the_installers_own_setup_switches_through_the_older_store_and_its_watcher_upgrades": ('limit', 'the test skips itself on the Rust lane (CODEX_AR_CORE=rust, with or without the proxy): a check the Rust core cannot be asked; its twin is in rust/crates/car-bin/tests'),
     "test_single_rules.InstalledHomeTests.test_the_bridge_and_the_mcp_server_find_the_same_home": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_single_rules.Utf8Tests.test_the_mcp_server_states_it_on_both_streams_and_tolerates_only_a_missing_method": ("limit", "skipped by the test itself on the Rust lane, with or without the proxy"),
     "test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it": ("limit", "patches the reference's private `Store._read_settings` (tests/test_state_readable_from.py:144) to raise: car-store reads its settings itself, so the open succeeds"),
-    "test_state_readable_from.LaterStateTests.test_a_record_a_later_version_changed_under_this_one_still_hands_it_over": ("differ", "the column added under a running store again (tests/test_state_readable_from.py:209): the reference raises RecordSchemaMismatch (src/codex_auto_resume/store/session.py:142); car-store reads the row by its stale column names (rust/crates/car-store/src/value.rs:231-232) - seat storecol's"),
     # seat 3a2 (run 2026-12-06): test_plug_points, three of whose tests read the reference's side connection
     "test_plug_points.LedgerTests.test_a_ledger_attaches_no_file_the_connection_has_already": ("limit", "reads `PRAGMA database_list` on the store's `_connection` (tests/test_plug_points.py:1111) for the ledger's ATTACH: the proxy's `_connection` is a side connection of the test's, and the ledger attached on car-store's own in car-harness (the attaches the test refuses are refused there too: `done` stays empty)"),
     "test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run": ("limit", "traces the store's `_connection` (tests/test_plug_points.py:1261) for the claim's SAVEPOINT: car-store's statements run on its own connection in car-harness, so the side connection traces none"),
@@ -100,6 +93,39 @@ DIFFERS: dict = {
     "test_tray_cards.AppWiringTests.test_with_the_card_hosted_a_notice_goes_to_the_card_and_raises_no_toast": (
         "limit", "patches the reference's private `notify._local_time` (tests/test_tray_cards.py:100) to build its "
                  "expected notice: the forwarded content's time is car-surface's own clock, which the patch cannot reach"),
+    # seat cpint (the four areas merged, run 2026-12-07, both editions, Python 3.13): a file one seat proved, now reached
+    # by another seat's forwards too - each a limit of that forward, none a difference of the Rust core
+    "test_domain_vectors.InterruptionIdTests.test_detection_gives_each_failure_its_recorded_id": (
+        "limit", "patches the reference's `codex.values.epoch` to open Codex's 2000-2100 window for the vectors outside it "
+                 "(tests/test_domain_vectors.py:94): `codex.detect` is forwarded whole to car-codex (seat cpcodex), whose "
+                 "own epoch the patch cannot reach, so the zero, negative and subnormal times are no failure (None)"),
+    "test_single_rules.EpochTests.test_codex_history_accepts_2000_to_2100": (
+        "limit", "hands `codex.epoch` an int subclass (`Stamp`, tests/test_single_rules.py:506) the reference's exact check "
+                 "refuses: JSON carries it to car-codex (seat cpcodex's forward) as a plain int, which is accepted"),
+    "test_notice_stay.SettingTests.test_it_is_offered_in_the_dashboard_alone": (
+        "limit", "registers an edition's notice kind in the test's own Python process (`notice_kinds.register`, "
+                 "tests/test_notice_stay.py:137): `settings.describe` is car-policy's (seat coreproxy-settings), which lists "
+                 "the kinds the Rust side knows and cannot see a Python registry"),
+    "test_notice_stay.SettingTests.test_a_save_where_an_edition_s_kind_has_no_box_keeps_it": (
+        "limit", "registers an edition's notice kind in the test's own Python process (tests/test_notice_stay.py:158): "
+                 "Control.update_settings is car-control's (seat coreproxy-settings), which keeps the id as one this "
+                 "process lists no kind for, since it cannot see the Python registry"),
+    "test_plug_points.StartRouteTests.test_a_decline_with_the_setting_off_asks_only_for_a_route": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.StartRouteTests.test_a_named_route_is_carried_out_outside_the_job": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.StartRouteTests.test_a_route_is_not_taken_while_an_installation_is_in_progress": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.StartRouteTests.test_a_route_that_refuses_records_the_code_and_starts_nothing": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.StartRouteTests.test_a_start_core_makes_itself_with_the_setting_on_asks_nothing": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.StartRouteTests.test_the_refusal_stands_when_the_plug_names_no_route": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.SurfaceTests.test_a_bridge_command_of_the_plugs_own_is_answered_by_it_and_by_nothing_else": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
+    "test_plug_points.SurfaceTests.test_the_diagnostics_bundle_redacts_what_a_plug_adds": (
+        "limit", "the test's Control has a plug of its own (tests/test_plug_points.py `Asked`): control.policy's SettingsMixin forward (seat coreproxy-settings, tests/rustdiff/coreproxy/settings.py:459) refuses a Control with a plug of its own - car-control cannot ask a plug that answers in Python - and a forward never falls back to the reference"),
 }
 
 
