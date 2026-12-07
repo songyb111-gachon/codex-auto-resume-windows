@@ -53,7 +53,9 @@ class SourceTests(unittest.TestCase):
     def test_statistics_and_compatibility_end_their_waits_as_their_answers_are_written(self):
         load = declared("DashboardActions.cs", "private void LoadStatistics(bool afterChange)")
         self.assertLess(load.index("MarkStatisticsUnavailable();"), load.index("statsSkeleton.End();"))
-        self.assertLess(load.index("statsSkeleton.End();"), load.index("finally { LayOutHeld(held); }"))
+        # v0.6.27-beta.3 (b2fix): in the finally, so that numbers whose writing threw still end the wait (and its timer).
+        self.assertLess(load.index("finally"), load.index("statsSkeleton.End();"))
+        self.assertLess(load.index("statsSkeleton.End();"), load.index("LayOutHeld(held);"))
         shown = declared("DashboardCompat.cs", "private void ShowCompatibility(")
         self.assertIn("if (compatView != null || compatLive != null || compatUnreadable) compatSkeleton.End();", shown)
 

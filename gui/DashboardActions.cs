@@ -1295,10 +1295,14 @@ namespace CodexAutoResume
                     {
                         if (Ok(reply)) ApplyStatistics(Map(reply, "result"));
                         else MarkStatisticsUnavailable();
-                        // v0.6.27-beta.2 (seat skel): the first numbers written, or the read's failure - the wait is over.
-                        statsSkeleton.End();
                     }
-                    finally { LayOutHeld(held); }
+                    finally
+                    {
+                        // v0.6.27-beta.2 (seat skel): the first numbers written, or the read's failure - the wait is over.
+                        // v0.6.27-beta.3 (b2fix): and where writing them threw, too - the bars and their timer stop.
+                        statsSkeleton.End();
+                        LayOutHeld(held);
+                    }
                 };
                 try { if (IsHandleCreated && !IsDisposed) BeginInvoke(apply); }
                 catch (Exception) { loadingStats = false; statsAgain = false; }
