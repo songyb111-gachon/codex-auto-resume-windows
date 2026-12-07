@@ -47,6 +47,11 @@ parts as child processes, each with a temporary directory of its own (TEMP and T
 summary with one exit code. Every child gets CREATE_NO_WINDOW and is python.exe, never pythonw.exe: a
 console program started by a process with no console opens a window (tests/test_no_console_windows.py).
 
+A run of parts compiles the settings window once for each distinct set of inputs (tests/guibuild.py): the runner
+names a temporary folder for its job (CAR_GUI_CACHE; "off" turns it off), and each worker serves the window compiles
+its test modules start from it, a copy each, printing how many it compiled and served at its end. Nothing outlives the
+run, and a module run alone compiles as it always did.
+
 The durations are tests/data/durations.json: seconds per file - its tests and their class and module
 fixtures, from the end of one test to the end of the next - measured on whole runs, in a table for each
 lane (`lanes`). One file can take one lane far longer than another: tests/test_neutral_plug.py took
@@ -315,11 +320,52 @@ def rust_core() -> bool:
     return shim.install()
 
 
+# v0.6.27 (CI-SPEED-PLAN S1): one job's compiled-window cache, tests/guibuild.py. The part runner names a folder for it,
+# in its own environment so that every worker it starts - and tests/rustdiff/rust_lanes.py's, which start from it - sees
+# it; each worker serves its window compiles from it. Deleted when the runner ends: nothing is kept across jobs.
+GUI_CACHE = "CAR_GUI_CACHE"
+
+
+def gui_cache_folder() -> str | None:
+    """The job's window cache folder, named once in os.environ (made here, deleted when this process ends); None when
+    the variable is set to "off"."""
+    named = os.environ.get(GUI_CACHE)
+    if named == "off":
+        return None
+    if named:
+        return named
+    import atexit
+    folder = tempfile.mkdtemp(prefix="car-gui-cache-")
+    atexit.register(shutil.rmtree, folder, ignore_errors=True)
+    os.environ[GUI_CACHE] = folder
+    return folder
+
+
+def gui_cache():
+    """In a worker: tests/guibuild.py's Cache installed over subprocess.run when the runner named a cache folder; the
+    Cache, or None when nothing was installed."""
+    folder = os.environ.get(GUI_CACHE)
+    if not folder or folder == "off":
+        return None
+    path = ROOT / "tests" / "guibuild.py"
+    if not path.is_file():
+        return None
+    import importlib.util
+    module = sys.modules.get("guibuild")
+    if module is None:
+        spec = importlib.util.spec_from_file_location("guibuild", path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules["guibuild"] = module
+        spec.loader.exec_module(module)
+    return module.install(folder)
+
+
 def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
     """What `python -m unittest discover -s <suite>` does - all of it when `names` is empty, else for
     `names` only - and the record of it."""
     no_real_toast()
     rust_core()
+    cache = gui_cache()
     # `python -m` puts the working directory first on the path, where running this file put scripts/.
     sys.path[0] = os.getcwd()
     sys.argv = ["python -m unittest", "discover", "-s", suite] + (["-v"] if verbose else [])
@@ -343,6 +389,8 @@ def work(suite: str, names: list[str], report: str, verbose: bool) -> int:
         "ok": result.wasSuccessful(),
     }
     Path(report).write_text(json.dumps(record, indent=1, sort_keys=True), encoding="utf-8")
+    if cache is not None:
+        sys.stderr.write("%s: %s\n" % (suite, cache.said()))
     return 0 if result.wasSuccessful() else 1
 
 
@@ -380,6 +428,7 @@ def run_worker(suite: str, names: list[str], env: dict, verbose: bool) -> tuple[
     its output passed through as it comes."""
     handle, report = tempfile.mkstemp(prefix="test-parts-", suffix=".json")
     os.close(handle)
+    gui_cache_folder()
     try:
         environment = dict(os.environ)
         environment.update(env)
@@ -428,6 +477,7 @@ def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, 
     None: every suite with files in the part, each in its own worker. Every suite runs, and the part has
     failed if any of them did."""
     mine = set(lane_files(lane) if part is None else deal(lane_files(lane), count, load_durations(lane))[part - 1])
+    gui_cache_folder()
     where = "the whole suite" if part is None else "part %d of %d" % (part, count)
     merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
               "files": [name for name in lane_files(lane) if name in mine]}
