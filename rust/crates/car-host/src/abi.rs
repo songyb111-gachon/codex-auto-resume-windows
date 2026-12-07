@@ -651,7 +651,8 @@ pub unsafe fn start(
 }
 
 /// `config.PROJECT_ROOT` for the host's image: the folder above its `bin` (the image's grandparent), the running
-/// program's where the request names no image.
+/// program's where the request names no image, spelled as v0.6.26 spells it (`car_watcher::api::resolved`; the class
+/// seat ci83 fixed in car-bin's project root).
 fn project_root(request: &Value) -> String {
     let image = match request {
         Value::Object(map) => match map.get(&Str::new("image")) {
@@ -662,7 +663,7 @@ fn project_root(request: &Value) -> String {
     }
     .or_else(|| std::env::current_exe().ok())
     .unwrap_or_default();
-    image
+    std::path::PathBuf::from(car_watcher::api::resolved(&image.to_string_lossy()))
         .parent()
         .and_then(std::path::Path::parent)
         .map(|root| root.to_string_lossy().into_owned())
