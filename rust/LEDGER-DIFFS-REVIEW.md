@@ -23,7 +23,14 @@ Reviewed 2026-12-08 on car-v0627-diff85 (dev a4550f83f); no code changed. Rows c
 | Group | Ids | Rows | Verdict |
 |---|---|---|---|
 | A. The test skips itself on the Rust lane; a Rust twin holds the check | 24 | 29 | INTENDED |
-GROUP_SUMMARY_REST
+| B. The test replaces or traces the reference store's own connection | 7 | 14 | TEST-ONLY |
+| C. Settings: a patched Python function or constant, identity, a tuple | 17 | 17 | TEST-ONLY |
+| D. Codex, platform, surface: a patched Python internal or a Python-only type | 8 | 9 | TEST-ONLY |
+| E. The test's Control carries a Python plug the proxy cannot hand to Rust | 8 | 16 | TEST-ONLY |
+| **Total** | **64** | **85** | **no PORT-BUG found** |
+
+Each row of B-E was traced to the Rust code that does the same as the reference; the ids where no Rust-side test pins the
+behaviour (it rests on reading the port) are listed under "Gaps" at the end - follow-ups, not differences.
 
 ## A. Skipped on the Rust lane, each with its Rust twin (24 ids, 29 rows) - INTENDED
 
@@ -66,3 +73,20 @@ as such in the twin's header (seat heldfix, RETIRED candidate) - nothing a perso
 
 The settings seat's ledger explains these rows with one generic sentence ("the Rust-core lane's own skip of this test");
 the ids and twins above are what that sentence stands for.
+
+## B. The reference store's own connection, replaced or traced (7 ids, 14 rows) - TEST-ONLY
+
+The proxy's Store answers from car-store's connection inside car-harness; the `_connection` a test can touch is a side
+connection of its own, so a crash injected there, or a trace laid on it, never meets the Rust store. Every write in
+car-store goes through `begin` (rust/crates/car-store/src/session.rs:418-443: ROLLBACK on error, an unwind guard on
+panic).
+
+| # | Test id | What the test does | Reference code | Rust code holding the behaviour | Rust-side proof | Verdict |
+|---|---|---|---|---|---|---|
+| B1 | test_store.CrashInjectionTests.test_T19_register_with_a_parent_is_all_or_nothing (x2) | a crashing `_connection` (test_store.py:763) | store register (one transaction) | car-store/src/records.rs:98-241: row, parent lookup, the owner's `recovery_turn_id` link (:312) and the "detected" event in one `BEGIN IMMEDIATE` (`Store::transaction`, session.rs:248) | session.rs:507 `a_panic_in_a_body_rolls_back` (the primitive only) | TEST-ONLY |
+| B2 | test_store.CrashInjectionTests.test_T19_reserve_is_all_or_nothing (x2) | same | store/claims.py reserve | car-store/src/claims.rs:374-566 `reserve_ledgered` in `self.transaction` (:387): gates, `state='submitting'`, the "claim" event | as B1 | TEST-ONLY |
+| B3 | test_store.MigrationTests.test_T19_T37_a_crash_during_migration_leaves_the_old_schema_or_the_new (x2) | patches `store.sqlite3.connect` to count and crash (test_store.py:1649, 1662) | store/session.py `_open` | session.rs:157-179: `migrate` (migrations.rs:278, no BEGIN/COMMIT of its own, every `user_version` in the same transaction) runs inside `begin(.., "BEGIN IMMEDIATE")`: the old schema or the newest, never a stop between | none (structure) | TEST-ONLY |
+| B4 | test_state_readable_from.MarkTests.test_a_mark_written_in_a_transaction_goes_with_it (x2) | `Store._read_settings` raises after the mark (test_state_readable_from.py:144); asserts `application_id` stays 0 | store/session.py `_open` | session.rs:194-197: `write_mark` (schema.rs:81) then `read_settings(connection)?` in the same `begin` body; a failure rolls the mark back | none (structure) | TEST-ONLY |
+| B5 | test_plug_points.LedgerTests.test_a_ledger_attaches_no_file_the_connection_has_already (x2) | reads `PRAGMA database_list` on `_connection` (test_plug_points.py:1111) | store/ledger.py authorizer | car-store/src/ledger.rs:60-109 `authorize` (ATTACH arm :80), :130 `attachable`, :143 `same_file`: a file already attached under any spelling, a hard link, a bound or computed name, a `file:` URI refused; DETACH denied. The test's own `done == []` does run against this authorizer (car-harness coreproxy_store.rs:21-24); only its last read of `_connection` cannot | the passing part of the same test | TEST-ONLY |
+| B6 | test_plug_points.LedgerTests.test_the_standard_editions_claim_runs_no_statement_it_did_not_run (x2) | `set_trace_callback` on `_connection` (test_plug_points.py:1261) | store/claims.py | claims.rs:432-441 asks the ledger only when `plugged && ledger`; ledger.rs:225 is the only `SAVEPOINT claim_ledger`; NULL gives `plugged: false` (car-engine dispatch.rs:583, routes.rs:193) | none | TEST-ONLY |
+| B7 | test_plug_points.TickTests.test_the_standard_edition_reads_no_consent_for_an_outcome_it_asks_nobody_about (x2) | traces `_connection`, counts `thread_enabled` (test_plug_points.py:1346) | engine/announce.py:59-61 | car-engine/src/announce.rs:84-89: `!self.plug.is_null()` is checked before `self.allowed(row)?` (options.rs:384), the reference's short-circuit order: NULL reads no consent | none (twin_null_never_told.rs covers `moved`, not `outcome`) | TEST-ONLY |
