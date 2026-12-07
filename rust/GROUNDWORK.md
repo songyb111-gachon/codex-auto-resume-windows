@@ -19883,3 +19883,38 @@ port gaps fixed back to v0.6.26's answers).
 * Any seat that needs local evidence takes `LocalProof::shared(paths)` (or `worlds::local_proof` / `narrowed::shared`, the
   same Arc); a second `LocalProof::real` in one process is what b2int_one_store catches.
 * The skill car-advanced-compat still says the data is renewed every <90 days (nu-b's note): the main session's.
+
+## Seat ci83: the Rust port on a runner's 8.3 TEMP and a checkout on D: (branch `car-v0627-ci83`, from the beta.2 line `b2cedd874`, 2026-12-07)
+
+A GitHub runner's TEMP is `C:\Users\RUNNER~1\AppData\Local\Temp` and its checkout `D:\a\...`; run 47724252353 went red
+in families green here. Reproduced locally with TEMP/TMP = `C:\CAR-CI~1\AppData\Local\Temp` (the 8.3 spelling of a
+scratch folder made for it) and run.py started with its working folder on D: (through a junction, by Start-Process
+-WorkingDirectory: a bash `cd` resolves the junction back to C:). With this seat's changes reversed the same families
+went red (66 failures); with them, EQUAL.
+
+| failure (rustdiff, run 47724252353) | class | evidence | fix | proof |
+|---|---|---|---|---|
+| SetupDiff x10, portfixc DeepManifest x14, coreport2 ActivateDiff x3 | product | v0.6.26 `config.PROJECT_ROOT = _project_root(Path(__file__).resolve())`: long names; car-bin `project_root_of` took `current_exe()` as started (8.3) | `setup::project_root_of` resolves the program first (`resolved_root`, car-platform `paths::realpath`); car-harness `machine_for` resolves its given root the same way | car-bin tests/ci83_project_root.rs (its 8.3 path asked of cmd's `%~sI`): red with the resolve taken out, green with it |
+| advaccount AuthFileActsDiff owned folder | product | v0.6.26 `authfile._confined`: `resolved.parent == directory.parent.resolve()`, both non-strict; Rust canonicalized strictly and fell back to an unresolved absolute path for a missing folder, so a missing folder under an 8.3 parent kept its short parent against the resolved long one | `state::seam::accounts::confined` resolves both through `paths::try_realpath`, compares parent and name case-blind | car-adv tests/ci83_spellings.rs: red on the old `confined`, green on the new |
+| leaves_config PathsDiff case 24, leaves_codex CodexDiff case 30 | harness | the reference ran in its scratch profile, car-harness in run.py's working folder; a drive-relative `d:x` resolves against each process's own D: folder | `core.Harness(..., cwd=)`: both sides start in the same folder; the scratch folder is written `@@` in both spellings | EQUAL with run.py's folder on D: |
+| portfixc NoProfile x8, NoProfileMutex x2; coreport StatusDiff; coreport2 PairingDiff, RunConsoleDiff; advreport FlowDiff; advhook PluginDiff | harness | the normalizer replaced one spelling of the scratch folder; Python's answer holds the long one, the TEMP it was given is short | `diffs.spellings(folder)` (as given and `os.path.realpath`, longest first) in every normalizer named; the two advanced examples replace both spellings too | EQUAL under the 8.3 TEMP and under a plain one |
+| advtime fleet junction INSIDE | harness | the test built its home under the short TEMP and asserted the reference's INSIDE: v0.6.26 compares resolved paths, so a short-spelled home is the tag's own answer | the asserted case is the long spelling; a second case under the short spelling is held equal to the tag only | EQUAL both ways |
+| mcp PanelDiff pages/resource_read x16 | harness (nopy) | the reference's panel and MCP pages carry the old msg.not_installed_hint sentence | nopy's owner-approved entry nopy-not-installed-hint read on the panel and MCP pages | INTENDED nopy, 0 DIFFER |
+| car-bin setup_link_programs given.txt (also run 47760898107, line 171) | harness | install.ps1's `Get-Location` gives the archive's folder long, the test made it under the short TEMP | the folder compares equal to the scratch folder or its long spelling | 4 tests green under the 8.3 TEMP |
+
+Not reproduced on this line: LegacyShapesDiff (held already by O2-watcher-running-not-running-legacy), AdvSurfaceDiff
+(power-tasks.json missing on CI only) and LightDiff case 424 (seat erfc's C runtime question).
+
+Left: car-host `abi.rs` `project_root()` takes the program's grandparent unresolved - the same class as car-bin's; no diff
+reaches it and car-host does not depend on car-platform, so it is reported, not changed.
+
+Runs with every fix (58 rustdiff tests, the families above): 8.3 TEMP with run.py's folder on D:, and a plain TEMP on D:,
+both OK - tests 54 EQUAL, 4 INTENDED, 0 DIFFER; cases 578 EQUAL, 10 INTENDED, 0 DIFFER, 0 STALE. The advanced FAILs of a
+first plain-TEMP run were the Claude Code restart killing its children: the rerun is the one above. cargo test
+--workspace in both workspaces under the plain TEMP, and car-bin, car-platform, car-harness and the whole advanced
+workspace under the 8.3 TEMP: green but for the local guard refusals (registry_override, toast_guard). The tests ask cmd
+for the 8.3 spelling rather than car-platform: a `GetShortPathNameW` there was one `unsafe` line past the ratchet's 213.
+
+Left for the main session: cargo deny fails on RUSTSEC-2026-0649 (serde_json 1.0.154, RawValue from a Map), the same
+Cargo.lock as the beta.2 line's; test_rust_structure's two LayerTests/SafetyScans failures (car-harness -> car-host, the
+R0 bench edge, not in the test's decided graph) are the beta.2 line's too.
