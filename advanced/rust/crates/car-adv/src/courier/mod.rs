@@ -7,6 +7,7 @@ pub mod api;
 pub mod channels;
 pub mod feed;
 pub mod http;
+pub mod idna;
 pub mod keep;
 pub mod launch;
 pub mod main;

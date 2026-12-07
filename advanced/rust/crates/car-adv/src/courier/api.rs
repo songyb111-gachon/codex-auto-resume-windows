@@ -898,13 +898,27 @@ impl Drop for Running {
 /// `socket.gethostname()`'s - the DNS host name, never `%COMPUTERNAME%` (REVIEW-adv N3) - and the lookup
 /// `getaddrinfo(name, None, AF_INET)`'s, in Windows' order.
 pub fn lan_addresses() -> Vec<String> {
-    let Some(name) = car_platform::network::host_name() else {
+    lan_addresses_with(car_platform::network::host_name(), &|name| {
+        // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
+        crate::runtime::outside_the_gil(|| car_platform::network::ipv4_addresses(name))
+    })
+}
+
+/// [`lan_addresses`] of `name` (`socket.gethostname()`'s; None where it raised) through `lookup` (getaddrinfo's: the
+/// IPv4 addresses of the name it is handed, None where it fails) - a **test seam** (seat advhost), the product's
+/// `lookup` being Windows'. The name is handed over as `getaddrinfo` hands it, encoded with the `idna` codec
+/// ([`super::idna::encode`]); a name the codec refuses is never looked up (the reference's UnicodeError: no addresses).
+pub fn lan_addresses_with(
+    name: Option<String>,
+    lookup: &dyn Fn(&str) -> Option<Vec<[u8; 4]>>,
+) -> Vec<String> {
+    let Some(name) = name else {
         return Vec::new();
     };
-    // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
-    let Some(found) =
-        crate::runtime::outside_the_gil(|| car_platform::network::ipv4_addresses(&name))
-    else {
+    let Some(encoded) = super::idna::encode(&name) else {
+        return Vec::new();
+    };
+    let Some(found) = lookup(&encoded) else {
         return Vec::new();
     };
     let mut kept: Vec<String> = Vec::new();
