@@ -19925,3 +19925,57 @@ port gaps fixed back to v0.6.26's answers).
   as here (this seat touches no manifest): car-harness has an edge to car-host that the test's decided graph lacks, and
   car-machine depends on serde beside indexmap and serde_json. The beta.2 line's to settle. The other 87 tests of
   test_rust_structure and test_rust_release (BudgetTests among them) pass.
+## Seat b2red: the Rust-core lanes' reds on the beta.2 line - NU6's read asked of every source (branch `car-v0627-b2red`, from the beta.2 line `45ffafc4a`, 2026-12-07)
+
+rust.yml run 47729023097 (wip/rust-b2int `b2cedd874`) failed in both editions' Rust-core lanes, where dev's (991cc12b5,
+run 47716270056) passed: test_needs_you EngineTests `test_at_the_defaults_the_read_is_v0_6_10s_and_nothing_is_kept_or_told`
+(an AttributeError only because the class's `fail` helper shadows TestCase.fail; the real failure is the assertIn of
+`("latest_failures", ())`), test_plug_points AdmissionTests `test_wanting_nothing_it_reads_of_codex_what_the_standard_edition_reads`
+(`[('needs_you', frozenset({'unknown'}))]` where nothing is expected), and test_engine `test_06_duplicate_usage_limit_entry_registers_once`
+(0 != 1), with test_released_calls_4 and test_neutral_plug_4, which re-run test_06.
+
+### Cause
+
+One commit, seat nu-a's NU6 `3e7c2ddc8` (merged into the line at `87d6ce580`): `collect` (car-engine detect.rs) asked every
+source `latest_failures(since, kinds + ["unknown"], asking, true)` where the merge base `4be7d1a77` asked
+`latest_failures(since, &kinds, asking, asking)`. The engine proxy hands that to the test's Python source as
+`needs_you=frozenset({'unknown'})`: the read at the defaults is no longer v0.6.26's (reds 1 and 2), and test_06's stand-in
+`lambda since: ...` cannot take the keyword, so the read fails and nothing is registered (red 3). A PORT DIFFERENCE, not an
+approved change: the owner's Q6 approves NU6's behaviour, and nu-a's own design (seam.rs `failure_snapshot`) says a source
+that keeps no rollouts answers the unknown hint "so nothing is ever corroborated there and its traces stay v0.6.26's" -
+the extra ask bought nothing there and changed the read. test_engine is a frozen scenario module (tests/neutral.py
+MODULES), so no amendment could take the change either.
+
+### Fix (`2b1dd90a1`)
+
+* car-engine seam.rs: `Source::corroborates()` - false by default; true for `seam::Codex` (the product's LocalSource, the
+  only source with `failure_snapshot`); `Caught` (caught.rs) passes it through.
+* detect.rs `collect`: `wanted_kinds(kinds, corroborates)` adds `unknown` only where the source corroborates, and
+  `shapes = asking || corroborates`. Every stand-in and the harness proxy's AskSource are asked the merge base's read; the
+  product's reader is asked as NU6 built it, so NU6 is unchanged in the product.
+* Unit tests (detect.rs): `a_source_that_cannot_corroborate_is_asked_v0_6_26s_kinds`,
+  `the_products_reader_is_asked_for_unknown_failures_once`.
+* tests/test_needs_you.py is left byte-equal to the tag: renaming its `fail` helper needs an owner-decided entry in
+  tests/tag_amendments.json (none covers it). With the read fixed the shadowing shows only when that assertion fails.
+
+### Proof
+
+* Revert proof, Rust-core lanes (tests/rustdiff/rust_lanes.py `--lane standard|advanced --files` with test_needs_you,
+  test_plug_points, test_engine, test_released_calls_4, test_neutral_plug_4; every CAR_NO_REAL_* guard set, TEMP on D:):
+  release build of `45ffafc4a` (the fix absent): each lane 249 tests, FAILED (failures=4, errors=1) - exactly CI's five;
+  release build of `2b1dd90a1`: each lane 249 tests, OK (skipped=1).
+* Python core: test_needs_you, test_plug_points, test_engine 247 OK.
+* `run.py --reference v0.6.26 -k diffs_engine_nu6 -k diffs_engine` on the fix's release build: 25 tests OK; NU6 7 equal,
+  3 intended; intended differences 19 EQUAL, 6 INTENDED, 0 DIFFER, cases 3 EQUAL, 9 INTENDED, 0 DIFFER, 0 STALE. The
+  engine corpus, generated walks, plug families, panics and pool are equal (diffs_engine_nu6's Rust side is seam::Codex
+  over a codexsim home, which corroborates, so NU6 is unchanged).
+* rust/ and advanced/rust/: cargo fmt --check, clippy --all-targets -D warnings rc=0; rust/ cargo deny check ok;
+  cargo test car-engine (7 + the two new) and car-harness OK; car-watcher's `a_refused_start_says_what_pythons_oserror_says`
+  gets CAR_NO_REAL_LAUNCH's refusal here (a local guard refusal; car-watcher untouched). check_groundwork OK;
+  test_rust_structure 44 tests, the one known red (LayerTests: car-machine's serde, B17, the owner's). privacy_scan clean.
+
+### Left
+
+* test_needs_you's `fail` helper still shadows TestCase.fail (owner's to decide: an amendment entry would be needed).
+* The other reds of run 47729023097 (pictures' recorded version, the panel's version, the parts deal, the crate graph) are
+  not this seat's.

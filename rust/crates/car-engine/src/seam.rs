@@ -180,6 +180,13 @@ pub trait Source: car_scheduler::Source {
     fn failure_snapshot(&self, _thread_id: &str, _turn_id: &str) -> Py<Map> {
         Ok(car_codex::payload::unknown_reset())
     }
+    /// Seat b2red: whether this source can say what the usage was at a failure's time (`failure_snapshot`), and so
+    /// whether NU6 may corroborate a failure it brings. Only the product's reader can (`Codex`); a source that answers
+    /// the unknown hint is never asked for `unknown` failures or their shapes, so at the defaults it is asked v0.6.26's
+    /// read exactly (`latest_failures(since)`, the tag's test_needs_you, test_plug_points and test_engine test_06).
+    fn corroborates(&self) -> bool {
+        false
+    }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>>;
     fn turn_progress(&self, thread_id: &str, turn_id: &str) -> Py<Option<bool>>;
     fn turn_observation(&self, thread_id: &str, turn_id: &str, marker: &str) -> Py<Map>;
@@ -393,6 +400,9 @@ impl Source for Codex {
     }
     fn failure_snapshot(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         codex(LocalSource::failure_snapshot(&self.0, thread_id, turn_id))
+    }
+    fn corroborates(&self) -> bool {
+        true
     }
     fn turn_markers(&self, thread_id: &str, turn_id: &str, markers: &[String]) -> Py<Vec<String>> {
         codex(LocalSource::turn_markers(
