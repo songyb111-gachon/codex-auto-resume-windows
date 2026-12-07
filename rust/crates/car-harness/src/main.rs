@@ -124,7 +124,16 @@ fn serve() -> i32 {
             continue;
         }
         // S2.2's calls read the line as Python's json.loads does (NaN, lone surrogates), which serde refuses.
-        let loose = if line.contains("\"policy.batch\"") {
+        // The core proxy (lib.rs `coreproxy`, whose areas register there, not here) is asked first: its call name is
+        // known only once the line is read, and a store row's text may hold another call's word.
+        let core = if line.contains("\"coreproxy.") {
+            car_harness::coreproxy_line(line)
+        } else {
+            None
+        };
+        let loose = if core.is_some() {
+            core
+        } else if line.contains("\"policy.batch\"") {
             car_harness::policy::answer(line)
         } else if line.contains("\"proxy.") {
             car_harness::proxy::line(line)

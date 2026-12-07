@@ -373,7 +373,9 @@ class TheSource(unittest.TestCase):
                        if path.name not in ("refguard.py", "refpython.py")
                        and re.search(r"(?s)\b(script_command|command|boot)\((?:[^()]|\([^()]*\))*\bguard\s*=\s*False",
                                      path.read_text(encoding="utf-8")))
-        self.assertEqual(users, ["tests/rustdiff/advproxy/ledger.py"])
+        # coreproxy/ledger.py (seat coreproxy-store) as advproxy's: both lanes of a test file of tests/, whose own
+        # no_real_codex.py and stand-ins are the guard there - a test lane, not a reference run
+        self.assertEqual(users, ["tests/rustdiff/advproxy/ledger.py", "tests/rustdiff/coreproxy/ledger.py"])
 
     def test_only_the_listed_discovery_subjects_run_discovery_or_leave_the_engine_path_unset(self):
         pattern = (r"discovery_environment\(|__car_refguard_original__|refguard\.DISCOVERY\b"

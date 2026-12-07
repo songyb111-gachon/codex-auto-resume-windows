@@ -130,7 +130,7 @@ fn own_spec(name: &Value) -> Option<&'static ownvalues::Own> {
     settings::own(text(name))
 }
 
-fn measured(found: Option<ownvalues::Measured>) -> Value {
+pub(crate) fn measured(found: Option<ownvalues::Measured>) -> Value {
     match found {
         None => Value::Null,
         Some(ownvalues::Measured::Number(number) | ownvalues::Measured::Minute(number)) => {
@@ -149,7 +149,7 @@ fn map_value(found: &Map) -> Value {
     Value::Object(found.clone())
 }
 
-fn managed_value(held: &managed::Managed) -> Value {
+pub(crate) fn managed_value(held: &managed::Managed) -> Value {
     object(vec![
         ("disable_auto_resume", Value::Bool(held.disable_auto_resume)),
         ("force_observe_only", Value::Bool(held.force_observe_only)),
