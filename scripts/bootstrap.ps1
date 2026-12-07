@@ -3287,8 +3287,10 @@ try {
     # been touched. It reports and rolls back its own work; this script must not claim
     # otherwise on its way out.
     $started = $true
+    # `$installLock` and `$pickBackup` below are read only where they exist, so this region runs on its own as v0.6.26's
+    # tests run it (StrictMode 2.0), as `$older` is further down.
     if ($Pick) { $pickHeld = Release-PickLockForRunOutside -Lock $pickLock -Held $pickHeld }
-    else { $installHeld = Release-PickLockForRunOutside -Lock $installLock -Held $installHeld }
+    elseif (Test-Path variable:installLock) { $installHeld = Release-PickLockForRunOutside -Lock $installLock -Held $installHeld }
     # A throw out of the installer - an unreadable journal, a codex.exe that cannot start - is a failed installer like a
     # non-zero code, so a pick below puts back what it changed in either case (v0.6.23 audit, N2); it used to cross
     # this line into the catch at the end, which only reports, and left the watcher off and the state converted.
@@ -3309,9 +3311,11 @@ try {
     $restored = $null
     if ($Pick -and $code -ne 0) {
         Write-Host ''
+        $restoreFrom = @{}
+        if (Test-Path variable:pickBackup) { $restoreFrom['Backup'] = $pickBackup }
         $restored = Restore-AfterFailedPick -Home_ $installHome -Installed ([string]$installed) -Converted $converted `
                                             -Since $pickSince -KeptCopy $pickKeptCopy -NoStartup:$NoStartup `
-                                            -WasStopped:($pickWatcherStopped -eq $true) -Backup $pickBackup
+                                            -WasStopped:($pickWatcherStopped -eq $true) @restoreFrom
     }
     # The Rust watcher stopped for the older installer runs again (review 9, S1), on whichever version is installed now:
     # the older one after its installer ended 0, or the one left after it failed - except where a failed pick's

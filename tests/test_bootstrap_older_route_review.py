@@ -105,8 +105,8 @@ class LockBeforeTheStop(Scratch):
     def test_the_lock_is_let_go_only_where_the_installer_runs_outside(self):
         at = BOOTSTRAP_PS1.index("    & $installer @arguments")
         before = BOOTSTRAP_PS1[BOOTSTRAP_PS1.index("    $older = Stop-WatcherBeforeOlder"):at]
-        self.assertIn("else { $installHeld = Release-PickLockForRunOutside -Lock $installLock -Held $installHeld }",
-                      before)
+        self.assertIn("elseif (Test-Path variable:installLock) { $installHeld = Release-PickLockForRunOutside "
+                      "-Lock $installLock -Held $installHeld }", before)
 
 
 @unittest.skipUnless(ON_WINDOWS, "the bootstrap is PowerShell on Windows")
@@ -166,7 +166,8 @@ class ThisRunsCopyIsPutBack(Scratch):
         found = BOOTSTRAP_PS1.index("$pickBackup = Find-NewStateBackup -Home_ $installHome -Before $pickBackupsBefore")
         self.assertLess(before, converted)
         self.assertLess(converted, found)
-        self.assertIn("-WasStopped:($pickWatcherStopped -eq $true) -Backup $pickBackup", BOOTSTRAP_PS1)
+        self.assertIn("if (Test-Path variable:pickBackup) { $restoreFrom['Backup'] = $pickBackup }", BOOTSTRAP_PS1)
+        self.assertIn("-WasStopped:($pickWatcherStopped -eq $true) @restoreFrom", BOOTSTRAP_PS1)
 
 
 @unittest.skipUnless(ON_WINDOWS and older_watcher.CSC.is_file(),
