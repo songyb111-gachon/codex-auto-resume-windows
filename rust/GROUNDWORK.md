@@ -20014,3 +20014,53 @@ for the 8.3 spelling rather than car-platform: a `GetShortPathNameW` there was o
 Left for the main session: cargo deny fails on RUSTSEC-2026-0649 (serde_json 1.0.154, RawValue from a Map), the same
 Cargo.lock as the beta.2 line's; test_rust_structure's two LayerTests/SafetyScans failures (car-harness -> car-host, the
 R0 bench edge, not in the test's decided graph) are the beta.2 line's too.
+
+## Seat skel: no black list body on a page switch, and the skeleton while data is on its way (branch `car-v0627-skel`, from the beta.2 line `280b19eec`, 2026-12-07)
+
+Window C# only (gui/); src/, advanced/src/ and rust/ untouched. The owner's report, 2026-12-07: every switch between
+History and Pending showed the list's body solid black for 1-2 frames.
+
+The cause, traced message by message (WH_CALLWNDPROC/WH_CALLWNDPROCRET hooks in the probe, no pixels): a page switch
+paints its page in one WS_EX_COMPOSITED pass (gui/Dashboard.cs PaintAtOnce, since v0.6.24-beta.3). Inside it each list
+got its WM_ERASEBKGND and WM_PAINT, and the ListView's own WM_PAINT left the list waiting to be painted again - with
+LVS_EX_DOUBLEBUFFER on and with it off for the pass alike (so the native buffer alone was not the cause) - and put
+nothing of its body into the pass's buffer, black where nothing is painted. Its rows came with the next ordinary paint.
+The fix (gui/SoftList.cs PaintsItself, PaintOwn): while a window around the list is composited, the list answers the
+paint itself - its ground, its rows drawn by the ListView into a buffer of its own through WM_PRINTCLIENT (owner-drawn
+as ever, DrawCell), that buffer into the pass beside the header. Only when and how the paint happens changed, not what
+is drawn. An EndPaint inside a composited pass re-marks every child (measured), so each gets one more ordinary paint
+after it; that one draws the same rows.
+
+The skeleton (gui/SoftSkeleton.cs: SkeletonWait, ISkeletonFace, Skeleton), drawn by SoftList, WrapLabel, GroundLabel and
+OutcomeChart, wired to the Dashboard's first snapshot (Overview, Pending, History, Diagnostics), Statistics' first read
+and the compatibility card's first read. Numbers: nothing before BusyHold.Milliseconds (150 ms), counted from the moment
+an owner is first on screen; bars in Palette.Inset on the card (half way to Palette.Line where a design's well is its
+ground; GrayText in High Contrast), corner min(height/2, Palette.RadiusSmall), height 0.6 of the text's line; a list's
+rows at its own row height (EmptyRowHeight = max(small image, font) + 1, what GetItemRect answers), a bar per column
+inset as DrawCell insets (10 before, 4 after, swapped mirrored), as many rows as fill what shows; one band (half width
+max(80 px, 15% of the window)) eased with smoothstep across the window every 1400 ms on a 33 ms frame, its middle 55% back
+toward the ground, from the right in a mirrored window; the fade Motion.Duration (160 ms) eased by Motion.Ease. With
+motion reduced the bars stand still and go at once. The timer runs only while a skeleton is seen and moves. A layout
+audit and a pinned picture (RenderPinned) never show one. The "Loading..." and "-" words stay as the controls' Text.
+
+Proof: tests/test_gui_list_composited_paint.py (the real window, four switches: every list paint inside the composited
+pass answered by the list with its cells; red with the own paint disabled) and tests/test_gui_skeleton.py (standalone
+controls in a cloaked window; 15 tests, 14 mutations each turning at least one red: no hold, no fade, sweep ignoring
+reduced motion, band not mirrored, bars not anchored mirrored, hold counted while unseen, timer while unseen, the list
+leaving its skeleton paints to the ListView, a value not widened, row height off by one, timer never stopped, tone equal
+to the ground, the snapshot's wait never ended, audits showing skeletons). test_guiscan's type count is 126.
+GUI modules run one at a time through gui_lock.sh, all OK: test_gui_skeleton, test_gui_list_composited_paint,
+test_gui_first_frame (a first run over budget against a fast cold start, 659 ms vs 554; alone again OK), first_switch_whole,
+list_rows_in_place, mirrored_rows, layout (71 tests, 913 s), v0624_dashboard, v0623_motion, busy_light, dialog_list_card,
+outcome_chart, own_values, compat, hidden_pages_wait, pages_ready_ahead, one_frame, v0611_waits, header_loading_words,
+empty_band, startup_switch, pressed_before_ready, v0617_diagnostics, diagnostics_watcher_button, v0620_audit,
+wrap_measure_cache, pinned_stills, pinned_render_size, v0626_window_fixes, v0624_light_sweep, motion_render_clock,
+one_line, rtl_values_kept, dpi_round_trip, theme, v0610_designs, surface_parity, light_parity, structural_invariants,
+no_console_windows, edition_build, reproducible, v065_rows, v065_words, scrollbar_no_light, pinned_header_held,
+v0623_surfaces, late_words_reopened, window_core, timeline_reason, v0620_keep, cleared_disposed; test_guiscan and
+test_surface_properties. test_edition_build first went red on a constant array initializer of this seat's (normalize_pe:
+<PrivateImplementationDetails>{GUID}); written as a switch and stores, it and test_reproducible pass.
+
+Left: test_gui_v0611_access's text-size audit was stopped here after 19 min (it does not finish in 3000 s on this PC,
+Integration b2's note) and test_gui_mirrored_window was not run (the same audit class): CI judges both. The README/docs
+pictures are stale (window C# changed; test_screenshots' window-sources input) - beta.2's picture pass, not regenerated.
