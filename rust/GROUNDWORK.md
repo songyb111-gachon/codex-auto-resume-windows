@@ -20181,3 +20181,36 @@ worlds patch `python_launcher` over Python-shaped homes.
 * **Left.** The live check at the beta.2 sitting (the measurement session): Stop watcher on the Dashboard, quit the
   Codex app, reopen it - codex-start.log should read `started through WMI pid N`, and CodexAutoResume.exe should run
   outside Codex's job with its tray icon (MW proved a heartbeat survives the job, not a GUI host).
+
+## Seat oldproof: the proof behind the final's older-version claims (branch `car-v0627-oldproof`, from the beta.2 line `a8a4a3fca`, 2026-12-08)
+
+The final's notes are to say: updating in the app works from v0.6.0 on, v0.5.x updates through the Setup exe, and
+Install another version... goes down to v0.6.2. A drafting seat found three holes in the scratch proof. Each, now:
+
+| claim | before | now |
+|---|---|---|
+| v0.5.x -> Rust through the Setup exe | only put-backs after a failed Rust setup (test_rust_oldup) | **tests/test_rust_oldproof.py**, v0.5.7 succeeding: the tag's own installer installs it, the tag's own code fills it (schema 2), the Rust archive's installer updates it; it ends 0, config\ and logs\ byte for byte, and the Rust core reads the home as v0.6.26 reads a copy taken before |
+| down from Rust below v0.6.26 | the state conversion for v0.6.14/v0.6.10 alone (test_rust_updown), nothing installed | **test_rust_oldproof.py**, the installed bootstrap as the Dashboard runs it: `-Versions` offers v0.6.15 `older,release,convert3`, `-Pick 0.6.15 -Edition Standard -Force` converts the state through the built core, removes the Apps entry and its kept uninstaller, runs the v0.6.15 tag's installer; v0.6.15's own store reads every record (waiting ones waiting) as it reads v0.6.26's own conversion, its watcher runs, the settings file is the person's |
+| test_rust_updown's advanced round trip red | red since seat rcnow | **test wrong, fixed**: the product's registry lists reset_credit at revision 2 (car-adv registry.rs `BETA_REVISIONS`, the owner's word of 2026-12-04), v0.6.26 revision 1; the listing comparison now reads BETA_REVISIONS and holds each raised revision to it. No product change |
+
+Updating in the app from v0.6.0 on is test_rust_oldup's (v0.6.10, v0.6.11, v0.6.15, v0.6.25). The picker's floor v0.6.2 is
+the bootstrap's `$PickFloor`; the lowest version installed whole here is v0.6.15 (schema 4); a version on schema 3
+(v0.6.2-v0.6.10) has its conversion proven (test_rust_updown, read by v0.6.10's store) but its installer is not run.
+
+**CI does not run any of these.** test.yml's lanes have no Rust build, so the modules skip; rust.yml's rust-core lanes
+get the build as an artifact without `examples/probe.exe` (test_rust_install.missing_build asks for it), so they skip
+there too (tests/data/rust_durations.json: 0.0 s); the package job, which builds the probe, runs only test_rust_release
+and test_rust_install. Adding `test_rust_updown test_rust_oldup test_rust_oldproof` to the package job's last step would
+run them on CI (about 25 minutes more here; not tried on a runner).
+
+The double (tests/install_double.py): `CAR_DOUBLE_DOWNGRADE_CORE` hands the core's `downgrade-state` to a built core, so
+the state is really converted (the real core in app\bin would also answer the pick's `remove-entry`, which writes HKCU);
+`remove-entry` also takes the kept uninstaller, as car-platform `addremove::remove_kept` does - without it the double's
+v0.6.26-shaped engine wrote the entry again under v0.6.15, which writes none.
+
+Stand-ins beyond test_rust_install's: the older archives carry the tag's installer and manifest but the double's engine;
+the installed release.json loses v0.6.15's pinned digest (this archive is not the published one; the sidecar checks it).
+
+Mutations, each on the scratch copy (a scratch runner outside the repository), each red: MA1 the update
+no longer stops v0.5.7's watcher; MA2 the update drops config\state.sqlite; MB1 the pick no longer converts the state;
+MB2 the pick no longer removes the Apps entry.
