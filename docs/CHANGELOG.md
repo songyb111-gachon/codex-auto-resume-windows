@@ -30,6 +30,11 @@ version...* takes you back with everything else kept.
   did nothing, and every other kind of failure, still count, and a task that makes no progress is still stopped by the no-progress
   budget (reported by [@Kdevaulo](https://github.com/Kdevaulo),
   [#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)).
+- **Start with Codex starts the watcher again when Codex starts the plugin.** Since the first pre-release on the Rust core it
+  started nothing: every start through Windows' WMI route (the advanced edition's way out of the job Codex runs its plugins in)
+  failed with `StartupError`, because it still looked for the Python runtime the Rust build does not have, and an installation
+  without a file the Python version left behind was called not installed. It now starts the installed watcher program with the
+  command Windows sign-in uses; a watcher just uninstalled from Codex is still never brought back.
 - **An error Codex reports that this version does not know is recovered as a usage limit when the usage shows a window spent.** The
   conversation is continued after the reset instead of being left stopped; every error this version knows is handled exactly as
   before.
