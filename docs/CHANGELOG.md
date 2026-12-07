@@ -39,6 +39,16 @@ version...* takes you back with everything else kept.
   v0.6.26 does: the state is converted for that version with the watcher stopped first, and the watcher then stayed off until the
   next sign-in. An older version's installer also runs only once the installed core answers that no watcher can run; one that
   cannot tell is asked to stop first, so two watchers never run side by side.
+- **A watcher replaced while it was still starting no longer keeps running from the moved-aside copy.** The request to stop it
+  could come before the watcher was ready to hear it and was then lost, so the old watcher ran on and the new installation's
+  watcher could not start; the stop is now kept until the watcher can act on it. Ctrl+C on a console `run` is no longer lost
+  that way either.
+- **The watcher no longer pauses its round while a popup action waits on the state database,** and a notice posted just as the
+  watcher ends shows as a card or a toast instead of being lost.
+- **A Pause, Cancel or Postpone made while a continuation is being sent no longer fails with "State transaction failed".** A send
+  waited for the shared Codex connection while it held the state database, so when the watcher was in a slow Codex App Server call
+  the choice could not be saved for more than ten seconds. The send now readies itself before it takes the database, and a Pause
+  saved first still stops the send.
 - **An error Codex reports that this version does not know is recovered as a usage limit when the usage shows a window spent.** The
   conversation is continued after the reset instead of being left stopped; every error this version knows is handled exactly as
   before.
