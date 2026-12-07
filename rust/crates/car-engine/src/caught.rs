@@ -247,6 +247,9 @@ impl Source for Caught<dyn Source> {
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
         car_scheduler::caught(|| self.0.passed_over(since, before, known))
     }
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        car_scheduler::caught(|| self.0.passed_over_remembered(since, before, known))
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {
         car_scheduler::caught(|| self.0.reset_hint(thread_id, turn_id))
     }
