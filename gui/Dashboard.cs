@@ -1651,6 +1651,9 @@ namespace CodexAutoResume
         /// v0.6.24-beta.3: the window painted now (PaintNow), with `host` and everything in it painted offscreen first and
         /// put on the window's surface in one go (WS_EX_COMPOSITED, for this paint only: kept, every later paint of a
         /// control in it - a status light's breath, a countdown - would paint the whole host again).
+        /// v0.6.27-beta.2 (seat skel): a list in `host` answers its paint in this pass itself (SoftList.PaintOwn): the
+        /// ListView's own paint put nothing of its body into the pass, and every switch to History or Pending showed that
+        /// body black for 1-2 frames.
         private void PaintAtOnce(Control host)
         {
             if (!host.IsHandleCreated || host.IsDisposed)

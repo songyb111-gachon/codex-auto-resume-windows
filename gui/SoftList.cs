@@ -1292,10 +1292,123 @@ namespace CodexAutoResume
             finally { droppingBar = false; }
         }
 
+        // ---------------------------------------------------------------- a paint the list answers itself
+        // v0.6.27-beta.2 (seat skel, the owner 2026-12-07, a screen recording of the installed v0.6.26): every switch between
+        // History and Pending, both ways and every time, showed the page whole but the list's body, solid black under its
+        // column header for 1-2 frames, then the page as it should be. A page shown is painted offscreen and put on the
+        // window's surface in one go (SettingsForm.PaintAtOnce: WS_EX_COMPOSITED on the page host for that paint), and the
+        // ListView's own paint inside that pass put nothing of its body into the pass's buffer - black where nothing is
+        // painted - and asked to be painted again (measured: the list waited to be painted again after its own WM_PAINT in
+        // the pass, with its native buffer on and off alike), so its rows came a frame or two later in an ordinary paint.
+        // The header, a window of its own, came whole in the pass. Now a paint that comes while a window around the list is
+        // composited is the list's own: its ground and its rows drawn into a buffer of its own by the ListView itself
+        // (WM_PRINTCLIENT - how a picture of the window draws a list too), and that buffer put into the pass. The same rows
+        // as ever, in the pass's frame; nothing is left for a later one.
+        private const int WM_ERASEBKGND = 0x0014, WM_PRINTCLIENT = 0x0318, PRF_CLIENT = 0x0004, LVM_GETHEADER = 0x101F;
+        private const long WS_EX_COMPOSITED = 0x02000000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr BeginPaint(IntPtr window, IntPtr paint);
+
+        [DllImport("user32.dll")]
+        private static extern bool EndPaint(IntPtr window, IntPtr paint);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetWindowRect(IntPtr window, out HeaderRect box);
+
+        [DllImport("user32.dll")]
+        private static extern int MapWindowPoints(IntPtr from, IntPtr to, ref HeaderRect box, int points);
+
+        [DllImport("gdi32.dll")]
+        private static extern int ExcludeClipRect(IntPtr dc, int left, int top, int right, int bottom);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct HeaderRect
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        /// How many paints the list has answered itself (PaintsItself): read by tests/test_gui_list_composited_paint.py.
+        internal int OwnPaints;
+
+        /// Whether a window around the list is composited now (WS_EX_COMPOSITED): a paint of the list is part of that
+        /// window's one offscreen pass.
+        internal bool ComposedAround
+        {
+            get
+            {
+                for (Control up = Parent; up != null; up = up.Parent)
+                    if (up.IsHandleCreated && (GetWindowLongPtr(up.Handle, -20).ToInt64() & WS_EX_COMPOSITED) != 0) return true;
+                return false;
+            }
+        }
+
+        /// Whether the list answers its paints itself now rather than leaving them to the ListView: while a window around
+        /// it is composited.
+        private bool PaintsItself
+        {
+            get { return IsHandleCreated && !IsDisposed && !RecreatingHandle && ComposedAround; }
+        }
+
+        /// The column header's place in the list, in the list's own coordinates; empty without one.
+        internal Rectangle HeaderBounds
+        {
+            get
+            {
+                IntPtr header = IsHandleCreated ? SendHeaderMessage(Handle, LVM_GETHEADER, IntPtr.Zero, IntPtr.Zero) : IntPtr.Zero;
+                HeaderRect box;
+                if (header == IntPtr.Zero || !GetWindowRect(header, out box)) return Rectangle.Empty;
+                MapWindowPoints(IntPtr.Zero, Handle, ref box, 2);
+                return Rectangle.FromLTRB(box.Left, box.Top, box.Right, box.Bottom);
+            }
+        }
+
+        // The paint, answered: the list's ground, its rows as the ListView draws them (owner-drawn as ever, DrawCell) into a
+        // buffer of the list's own, then that buffer into what the paint was given - beside the header, which is a window of
+        // its own and paints itself.
+        private void PaintOwn(ref Message m)
+        {
+            IntPtr paint = Marshal.AllocHGlobal(128);   // a PAINTSTRUCT is 72 bytes on x64
+            try
+            {
+                IntPtr dc = BeginPaint(Handle, paint);
+                try
+                {
+                    Size size = ClientSize;
+                    Rectangle header = HeaderBounds;
+                    if (!header.IsEmpty) ExcludeClipRect(dc, header.Left, header.Top, header.Right, header.Bottom);
+                    if (size.Width > 0 && size.Height > 0)
+                        using (Graphics screen = Graphics.FromHdc(dc))
+                        using (BufferedGraphics buffer = BufferedGraphicsManager.Current.Allocate(screen, new Rectangle(Point.Empty, size)))
+                        {
+                            Graphics g = buffer.Graphics;
+                            g.FillRectangle(Soft.Fill(BackColor), 0, 0, size.Width, size.Height);
+                            IntPtr into = g.GetHdc();
+                            try { SendHeaderMessage(Handle, WM_PRINTCLIENT, into, (IntPtr)PRF_CLIENT); }
+                            finally { g.ReleaseHdc(into); }
+                            buffer.Render(screen);
+                        }
+                    OwnPaints++;
+                }
+                finally { EndPaint(Handle, paint); }
+            }
+            finally { Marshal.FreeHGlobal(paint); }
+            m.Result = IntPtr.Zero;
+        }
+
         protected override void WndProc(ref Message m)
         {
             messageDepth++;
-            try { base.WndProc(ref m); }
+            try
+            {
+                if (m.Msg == WM_PAINT && m.WParam == IntPtr.Zero && PaintsItself) PaintOwn(ref m);
+                // Its ground is the paint's own (PaintOwn): erased here first, it would be put into the pass on its own.
+                else if (m.Msg == WM_ERASEBKGND && PaintsItself) m.Result = (IntPtr)1;
+                else base.WndProc(ref m);
+            }
             finally { messageDepth--; }
             if (m.Msg == WM_SIZE) resizedWithin = true;
             if (messageDepth == 0 && resizedWithin)
