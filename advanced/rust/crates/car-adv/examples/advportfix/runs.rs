@@ -140,7 +140,11 @@ pub fn beside(case: &Value) -> Value {
                         return Value::from("raised");
                     };
                     let done = car_adv::engine::anchor::finish_request(child, timeout);
-                    Value::from(if done.timed_out { "timed_out" } else { "exited" })
+                    Value::from(if done.timed_out {
+                        "timed_out"
+                    } else {
+                        "exited"
+                    })
                 })
             })
         })
@@ -149,5 +153,8 @@ pub fn beside(case: &Value) -> Value {
         .into_iter()
         .map(|thread| thread.join().unwrap_or(Value::Null))
         .collect();
-    object([("ends", Value::Array(ends)), ("came", came(started, &get(3)))])
+    object([
+        ("ends", Value::Array(ends)),
+        ("came", came(started, &get(3))),
+    ])
 }
