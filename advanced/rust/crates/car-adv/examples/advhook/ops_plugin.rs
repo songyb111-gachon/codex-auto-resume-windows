@@ -60,9 +60,9 @@ fn spellings(base: &str) -> Vec<String> {
 
 /// `text` with the tree's folder written `<base>`, in either spelling.
 fn based(text: &str, base: &str) -> String {
-    spellings(base)
-        .iter()
-        .fold(text.to_owned(), |text, each| text.replace(each.as_str(), "<base>"))
+    spellings(base).iter().fold(text.to_owned(), |text, each| {
+        text.replace(each.as_str(), "<base>")
+    })
 }
 
 fn shown(path: &Path, base: &str) -> Value {

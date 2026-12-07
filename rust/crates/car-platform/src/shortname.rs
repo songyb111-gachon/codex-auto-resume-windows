@@ -22,7 +22,8 @@ pub fn short_path(path: &Path) -> Option<PathBuf> {
     let mut buffer = vec![0u16; 1024];
     loop {
         // SAFETY: `name` is NUL-terminated and outlives the call; the buffer is ours and as long as we say.
-        let needed = unsafe { GetShortPathNameW(PCWSTR(name.as_ptr()), Some(&mut buffer)) } as usize;
+        let needed =
+            unsafe { GetShortPathNameW(PCWSTR(name.as_ptr()), Some(&mut buffer)) } as usize;
         if needed == 0 {
             return None;
         }
@@ -49,7 +50,10 @@ mod tests {
         let short = short_path(&folder);
         if let Some(short) = &short {
             assert_ne!(short, &folder);
-            assert!(short.is_dir(), "the short spelling names the same folder: {short:?}");
+            assert!(
+                short.is_dir(),
+                "the short spelling names the same folder: {short:?}"
+            );
             let last = short.file_name().unwrap().to_string_lossy().into_owned();
             assert!(last.contains('~') && !last.contains(' '), "{last}");
         }
