@@ -1989,7 +1989,7 @@ function Complete-Migration {
     $script:MigrationAdded = @()
     if ($null -ne $script:AdvancedCopy -and $script:AdvancedCopy.Copy) { $null = Remove-OwnedItem $script:AdvancedCopy.Copy }
     $script:AdvancedCopy = $null
-    if ($left -gt 0) { Step 'Part of the Python version is still in use; it is removed by the next update or repair' }
+    if ($left -gt 0) { Step 'Part of the Python version is still open in a running program, usually the window that started this update; it is removed after that program has closed, at the latest when the watcher next starts' }
     else { Ok 'The Python runtime of the version this replaced was removed' }
 }
 
