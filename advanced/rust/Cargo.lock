@@ -48,6 +48,7 @@ version = "0.0.0"
 dependencies = [
  "car-adv",
  "car-host",
+ "car-machine",
  "car-platform",
  "car-policy",
  "serde_json",
