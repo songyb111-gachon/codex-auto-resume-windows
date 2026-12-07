@@ -182,45 +182,48 @@ impl Events {
         self.inbox.detach()
     }
 
+    /// A new id for a notice handed to the host, kept until the host ends it.
+    fn posted_id(&self, notice: &Notice) -> i64 {
+        let mut posted = self.posted.lock().unwrap_or_else(PoisonError::into_inner);
+        posted.0 += 1;
+        let id = posted.0;
+        posted.1.insert(id, notice.clone());
+        id
+    }
+
     /// The stack's `WM_NOTICE`: every notice taken from the inbox, each a `notice` event under a new id. False once
-    /// the watcher ended (the notice is then the toast's).
+    /// the watcher ended (the notice is then the toast's). The check, the take and the events are one step under the
+    /// queue's lock (REVRACE F5): an `end` between them dropped a notice its poster was told the host had.
     fn hand_over(&self) -> bool {
-        if self.is_ended() {
+        let mut queue = self.lock();
+        if queue.ended {
             return false;
         }
         for notice in self.inbox.take() {
-            let id = {
-                let mut posted = self.posted.lock().unwrap_or_else(PoisonError::into_inner);
-                posted.0 += 1;
-                let id = posted.0;
-                posted.1.insert(id, notice.clone());
-                id
-            };
-            self.push(event(
+            let id = self.posted_id(&notice);
+            queue.events.push_back(event(
                 "notice",
                 [("notice", crate::notices::card_event(id, &notice))],
             ));
         }
+        self.ready.notify_all();
         true
     }
 
     /// `show_demo`'s `inbox.post(notice)` as the event table carries it (S6.2b4): the made-up card as one `demo`
-    /// event under an id of its own, while the host's card stack is attached; False otherwise (nothing is shown).
+    /// event under an id of its own, while the host's card stack is attached; False otherwise (nothing is shown). One
+    /// step under the queue's lock, as `hand_over` (REVRACE F5).
     pub fn post_demo(&self, notice: &Notice) -> bool {
-        if self.is_ended() || !self.inbox.attached() {
+        let mut queue = self.lock();
+        if queue.ended || !self.inbox.attached() {
             return false;
         }
-        let id = {
-            let mut posted = self.posted.lock().unwrap_or_else(PoisonError::into_inner);
-            posted.0 += 1;
-            let id = posted.0;
-            posted.1.insert(id, notice.clone());
-            id
-        };
-        self.push(event(
+        let id = self.posted_id(notice);
+        queue.events.push_back(event(
             "demo",
             [("notice", crate::notices::card_event(id, notice))],
         ));
+        self.ready.notify_all();
         true
     }
 
@@ -287,5 +290,92 @@ impl Events {
     pub fn sleep_unless_stopped(&self, seconds: f64) -> bool {
         self.wait(seconds.max(0.0), |queue| queue.stop_asked)
             .is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn notice(n: i64) -> Notice {
+        Notice {
+            kind: "info".into(),
+            status: String::new(),
+            title: Value::from("title"),
+            line: Value::from(n),
+            origin: Value::Null,
+            chip: None,
+            chip_tone: None,
+            actions: Vec::new(),
+            content: Vec::new(),
+            locale: "en".into(),
+            key: Value::from(n),
+            click: String::new(),
+            stays: false,
+        }
+    }
+
+    /// REVRACE F5: a notice posted while the watcher ends is either the host's (a `notice` event before `ended`) or the
+    /// poster's to toast (`post` false) - never told taken and then dropped. A post and an end raced many times over.
+    #[test]
+    fn a_notice_handed_over_as_the_watcher_ends_is_never_lost() {
+        let mut lost = 0;
+        for round in 0..100 {
+            let events = Arc::new(Events::new());
+            events.attach_cards();
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let poster = {
+                let events = Arc::clone(&events);
+                let start = Arc::clone(&start);
+                std::thread::spawn(move || {
+                    start.wait();
+                    events.inbox().post(notice(round))
+                })
+            };
+            start.wait();
+            events.end(0);
+            let taken = poster.join().expect("the poster");
+            let mut kinds = Vec::new();
+            while let Some(Value::Object(found)) = events.next(Duration::ZERO) {
+                if let Some(Value::Str(kind)) = found.get("kind") {
+                    kinds.push(kind.as_str().unwrap_or_default().to_owned());
+                }
+            }
+            assert_eq!(kinds.last().map(String::as_str), Some("ended"), "{kinds:?}");
+            if taken && !kinds.iter().any(|kind| kind == "notice") {
+                lost += 1;
+            }
+        }
+        assert_eq!(lost, 0, "notices told taken and never queued");
+    }
+
+    /// The made-up card (`post_demo`) as well: shown, or told not shown.
+    #[test]
+    fn a_demo_posted_as_the_watcher_ends_is_never_lost() {
+        let mut lost = 0;
+        for round in 0..100 {
+            let events = Arc::new(Events::new());
+            events.attach_cards();
+            let start = Arc::new(std::sync::Barrier::new(2));
+            let poster = {
+                let events = Arc::clone(&events);
+                let start = Arc::clone(&start);
+                std::thread::spawn(move || {
+                    start.wait();
+                    events.post_demo(&notice(round))
+                })
+            };
+            start.wait();
+            events.end(0);
+            let shown = poster.join().expect("the poster");
+            let mut demo = false;
+            while let Some(Value::Object(found)) = events.next(Duration::ZERO) {
+                demo |= matches!(found.get("kind"), Some(Value::Str(kind)) if kind.as_str() == Some("demo"));
+            }
+            if shown && !demo {
+                lost += 1;
+            }
+        }
+        assert_eq!(lost, 0, "demos told shown and never queued");
     }
 }
