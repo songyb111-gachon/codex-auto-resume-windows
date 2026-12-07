@@ -42,6 +42,9 @@ CAR_DOUBLE_WATCHER_SCHEMA=N makes the Python watcher an older version's: it ends
 whose schema is above N (v0.6.10's EXIT_SCHEMA_NEWER; tests/test_rust_install_undo_state.py).
 CAR_DOUBLE_ENGINE_SETUP_WORDS lists, comma-separated, the only options the engine's `setup` takes - an older version's
 parser: any other is refused with argparse's 2 and nothing done (v0.5.x has no --keep-state; tests/test_rust_oldup.py).
+CAR_DOUBLE_DOWNGRADE_CORE names a built Rust core: the core's `downgrade-state` then stops the double's watcher as before
+and hands the words to that core, run on the same home behind every CAR_NO_REAL_* guard, so the state is really converted
+(tests/test_rust_oldproof.py); unset, it converts nothing.
 Each call is one JSON line in CAR_DOUBLE_LOG.
 
 Not a test module (no `test_` prefix), so discovery does not collect it.
@@ -457,12 +460,25 @@ def command(role: str, words: list) -> int:
         entry = ENTRY_NAMES[edition_of(home)]
         removed = registry["entries"].pop(entry, None) is not None
         save_registry(registry)
+        # And the uninstaller kept for it, as the core's remove-entry takes it (car-platform addremove::remove_kept):
+        # its script, then its folder where that is empty.
+        kept = home / "uninstall" / "install.ps1"
+        if kept.is_file():
+            kept.unlink()
+            try:
+                kept.parent.rmdir()
+            except OSError:
+                pass
+            removed = True
         print("entry: removed" if removed else "entry: none")
         return 0
     if name == "downgrade-state":
         if "--stop-watcher" in rest and not stop_watcher(role, home, 60):
             print("downgrade: watcher-running")
             return 3
+        real = os.environ.get("CAR_DOUBLE_DOWNGRADE_CORE")
+        if role == "core" and real:
+            return real_downgrade(Path(real), home, rest)
         print("downgrade: nothing")
         return 0
     if name == "desktop-shortcut" and rest[:1] in (["make"], ["remove"]):
@@ -474,6 +490,24 @@ def command(role: str, words: list) -> int:
         return 0
     print("error: unrecognized command %r" % name, file=sys.stderr)
     return 2
+
+
+def real_downgrade(core: Path, home: Path, words: list) -> int:
+    """The built core's `downgrade-state` with `words` on `home` (CAR_DOUBLE_DOWNGRADE_CORE): its lines and its code. It
+    runs with the scratch's folders and no test forward, behind every CAR_NO_REAL_* guard and a Codex path where nothing
+    is; its own watcher check finds nothing, as the double's watcher, named by the test-only rule, was stopped above."""
+    environment = {name: value for name, value in os.environ.items()
+                   if not name.upper().startswith(("CODEX_AUTO_RESUME_TEST_CORE", "CAR_DOUBLE", "PYTHON"))}
+    environment.update({"CODEX_AUTO_RESUME_PLUGIN_HOME": str(home), "CODEX_AUTO_RESUME_CODEX_EXE": str(
+        Path(environment["TEMP"]) / "no-codex" / "codex.exe")})
+    for guard in ("ENGINE", "POWER", "LAUNCH", "PROCESSES", "SECRETS", "NETWORK", "REGISTRY", "TOAST", "IPC"):
+        environment["CAR_NO_REAL_" + guard] = "1"
+    done = subprocess.run([str(core), "--home", str(home), "downgrade-state", *words], env=environment,
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          creationflags=NO_WINDOW, cwd=str(home), timeout=300)
+    sys.stdout.write(done.stdout)
+    sys.stderr.write(done.stderr)
+    return done.returncode
 
 
 def setup(role: str, home: Path, words: list, paths, startup) -> int:
