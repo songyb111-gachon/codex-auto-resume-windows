@@ -242,7 +242,10 @@ fn opened(
     if body.is_some_and(|body| body.len() > MAX_BODY) {
         return Err(Failure::value_error("ValueError"));
     }
-    match opener.open(&made(url, body, headers, method, timeout), most) {
+    // The request and its reply waited for outside the runtime's Gil, as urllib's socket reads let the GIL go (seat
+    // advgil): a capability's push never holds another capability's hook behind the network.
+    let request = made(url, body, headers, method, timeout);
+    match crate::runtime::outside_the_gil(|| opener.open(&request, most)) {
         Ok(answer) => Ok(answer),
         Err(Fault::Status(code)) => {
             let status = code.unwrap_or(0);

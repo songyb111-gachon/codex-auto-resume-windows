@@ -82,7 +82,9 @@ fn a_courier_request_lets_the_gil_go_while_the_reply_comes() {
 fn a_finished_request_lets_the_gil_go_while_the_child_runs() {
     use car_platform::spawn::{Spawn, Stream, SystemStarter};
     let system = std::env::var_os("SystemRoot").expect("SystemRoot");
-    let cmd = std::path::Path::new(&system).join("System32").join("cmd.exe");
+    let cmd = std::path::Path::new(&system)
+        .join("System32")
+        .join("cmd.exe");
     let spawn = Spawn::new(vec![
         cmd.to_string_lossy().into_owned(),
         "/d".to_owned(),

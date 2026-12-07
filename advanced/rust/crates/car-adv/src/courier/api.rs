@@ -873,13 +873,16 @@ impl Served for Running {
     fn close(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(thread) = self.thread.take() {
-            let until = Instant::now() + Duration::from_secs(2);
-            while !thread.is_finished() && Instant::now() < until {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            if thread.is_finished() {
-                let _ = thread.join();
-            }
+            // waited for outside the runtime's Gil (seat advgil): a request still served may need it to end
+            crate::runtime::outside_the_gil(move || {
+                let until = Instant::now() + Duration::from_secs(2);
+                while !thread.is_finished() && Instant::now() < until {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                if thread.is_finished() {
+                    let _ = thread.join();
+                }
+            });
         }
     }
 }
@@ -898,7 +901,10 @@ pub fn lan_addresses() -> Vec<String> {
     let Some(name) = car_platform::network::host_name() else {
         return Vec::new();
     };
-    let Some(found) = car_platform::network::ipv4_addresses(&name) else {
+    // getaddrinfo with the GIL let go, as socket.getaddrinfo runs it (seat advgil)
+    let Some(found) =
+        crate::runtime::outside_the_gil(|| car_platform::network::ipv4_addresses(&name))
+    else {
         return Vec::new();
     };
     let mut kept: Vec<String> = Vec::new();
