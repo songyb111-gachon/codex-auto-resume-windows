@@ -382,6 +382,8 @@ namespace CodexAutoResume
         internal static void PaintBar(Graphics g, Control owner, RectangleF bar, Color ground, double strength)
         {
             if (strength <= 0.0 || bar.Width <= 0 || bar.Height <= 0) return;
+            // Seen and moving: the clock runs (a band off this bar now still crosses it later).
+            Kick();
             Color tone = Tone(ground);
             Color band = Band(tone, ground);
             if (strength < 1.0)
@@ -426,7 +428,6 @@ namespace CodexAutoResume
                 }
             }
             finally { g.SmoothingMode = smoothing; }
-            Kick();
         }
 
         /// A bar's height for text in `font`: a little over half its line, as a line of words reads at a glance.
