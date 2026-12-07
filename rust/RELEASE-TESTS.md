@@ -45,8 +45,9 @@ gate check 1 is "every rustdiff diff equal". Until this seat no workflow ran it.
   `_POWER`, `_LAUNCH`, `_PROCESSES`, `_SECRETS`, `_NETWORK`, `_IPC` in the workflow's env; `_REGISTRY` and `_TOAST` under
   each job's runner.temp before any diff). No job or step lifts one. Six classes whose subject is the act a guard refuses
   (SpawnDiff and OpenerDiff a program started, ToastDiff a toast, PortFixAGhDiff gh, LiveQuestions the live process table,
-  MwLiveTests the WMI helper) only differ under it - the alpha's whole run with every guard set had exactly those red, and
-  green without - so on CI only (GITHUB_ACTIONS) run.py's `UNGUARDED` runs each after the rest with that one guard out of
+  MwLiveTests the WMI helper, which car-platform's spawn refuses to start under the launch guard) only differ under it -
+  the alpha's whole run with every guard set had the first five red, and green without; the live case skipped there - so
+  on CI only (GITHUB_ACTIONS) run.py's `UNGUARDED` runs each after the rest with that one guard out of
   the environment and puts it back; on a person's PC nothing is lifted. `CODEX_AUTO_RESUME_CODEX_EXE` is the harness's,
   as in rust.yml: refguard.py puts it where no codex.exe is.
 - **release-gate**: in a release's call only, `tested=true` once build, every part and the live job passed.
