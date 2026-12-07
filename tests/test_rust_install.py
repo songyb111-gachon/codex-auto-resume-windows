@@ -691,7 +691,10 @@ class InstallerShapeTests(unittest.TestCase):
                           # A failed migration's put-back of the state and the advanced settings (seat migundo), with
                           # the bootstrap's three version functions (tests/test_rust_install_undo_state.py).
                           "Get-VersionParts", "Compare-ProductVersion", "Get-SinceValue", "Convert-StateForPutBack",
-                          "Save-AdvancedSettings", "Restore-AdvancedSettings"})
+                          "Save-AdvancedSettings", "Restore-AdvancedSettings",
+                          # The put-back's and the restart's setup words for v0.5.x, which has no --keep-state (seat
+                          # oldup, tests/test_rust_oldup.py).
+                          "Get-KeepStateSetup"})
         changed = {name for name in theirs if name in ours and ours[name] != theirs[name]}
         self.assertEqual(changed, {"Get-CodexCli", "Get-OwnedWatcherProcess", "Invoke-Setup", "Start-StoppedWatcher"})
 

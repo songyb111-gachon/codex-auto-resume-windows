@@ -20064,3 +20064,69 @@ test_surface_properties. test_edition_build first went red on a constant array i
 Left: test_gui_v0611_access's text-size audit was stopped here after 19 min (it does not finish in 3000 s on this PC,
 Integration b2's note) and test_gui_mirrored_window was not run (the same audit class): CI judges both. The README/docs
 pictures are stale (window C# changed; test_screenshots' window-sources input) - beta.2's picture pass, not regenerated.
+
+## Seat oldup: updates to the Rust core from versions older than v0.6.26 (branch `car-v0627-oldup`, from `car-v0627-b2int` `280b19eec`, 2026-12-07)
+
+The owner asked on 2026-12-07 whether versions below v0.6.26 can update too. The inventory below comes from git tags
+and `gh release list/view` metadata only (74 published releases, v0.5.0 to v0.6.27-beta; nothing downloaded). Each group
+was then traced against the Rust archive (build/rust_release.py) and car-legacy, and run whole in scratch
+(tests/test_rust_oldup.py).
+
+| group | releases | how an update starts (at the tag) | what it offers | after unpack |
+|---|---|---|---|---|
+| G0 | v0.5.0, v0.5.1 | no bootstrap; Install.cmd / the Setup exe by hand | - | the archive's install\install.ps1 (from-Python migration) |
+| G1 | v0.5.2-v0.5.7 | bootstrap `-Force -NoStartup -ArchivePath` only; installs its own plugin version (v0.5.7 scripts/bootstrap.ps1:305) | nothing on its own | the same, by hand |
+| G2 | v0.6.0-v0.6.10 (+ v0.6.6-alpha/-beta, v0.6.9-alpha, v0.6.10-alpha) | Dashboard Check for updates: `-CheckOnly` / `-Update`, a HEAD to releases/latest (v0.6.10:283) | **finals only** (`^v\d+\.\d+\.\d+$`) | `& $installer @arguments`, switches as a list (v0.6.10:688): `-SkipStartup` positional, mapped back by the installer |
+| G3 | v0.6.11-alpha, v0.6.11-beta | the same, plus `-Edition` (v0.6.11-beta:342, :910) | finals only | the same |
+| G4 | v0.6.11-beta.2-v0.6.11, v0.6.12-alpha(.2) | plus `-Version`: the newest pre-release its check offered, the list read first (v0.6.11:159, :574, :990) | finals + the pre-release offer | hashtable splat (v0.6.11:1238) |
+| G5 | v0.6.12-v0.6.17 | plus Install another version... `-Versions` / `-Pick -Edition` (v0.6.15:194, :1471); `-AskFirst` from v0.6.16 (v0.6.16:200) | the picker's rows | the same; Dashboards before v0.6.16 final do not listen, so they are closed with WM_CLOSE and opened again |
+| G6 | v0.6.18-v0.6.21 | plus the streamed download (v0.6.21:1349) and, from v0.6.19, the outside gate (v0.6.21:560) | the same | the same, through the outside gate where Codex/Claude started it |
+| G7 | v0.6.22-v0.6.26-beta.2 | plus `-DeleteSavedAccounts`; `-Edition` on the offer (v0.6.25:1152) | the same | the same |
+| (v0.6.26) | v0.6.26 | plus the setup handover (Read-SetupHandover, v0.6.26:373) | the same | tests/test_rust_install.py, build/rust_legacy_bootstraps.py (b) |
+
+Every tag from v0.5.0 to v0.6.26 has a `startup.belongs_to` that accepts the Rust Run value and link handler (with
+`--home`). So when an earlier version's setup runs again (a put-back, a downgrade), it rewrites both. State schemas: 2
+(v0.5.x), 3 (v0.6.0-v0.6.14), 4/5 after; advanced 1-9. The core's migrations of each are diffed already (MigrationDiff,
+diffs_advstore).
+
+### Gaps
+
+| # | range | evidence | status |
+|---|---|---|---|
+| 1 | v0.5.0-v0.5.7 | Undo-Migration (a failed Rust setup) and Start-StoppedWatcher (an update stopped after the watcher was) ran `setup --keep-state` on the put-back version. v0.5.x's plugin_setup.py `setup` takes only `--no-startup` and `--replace-existing`, so argparse refused with 2. That is plugin_setup.py's EXIT_UNCONFIRMED, so the refusal read as done: "restored", while the Run value and the link handler stayed on the removed Rust programs and no watcher ran | **fixed**: install.ps1 `Get-KeepStateSetup` gives plain `setup` below v0.6.0 (the line v0.5.x's own repair ran; it also runs v0.5.x's `enable`, as that repair did) |
+| 1b | v0.5.0-v0.6.16 | a put-back of a version that kept no uninstaller removed the uninstaller the migration added, but left an empty `uninstall\` folder that version never had | **fixed**: Save-MigratedFile also writes down the folder when it was not there, and Undo-Migration removes it after the file |
+| 2 | v0.6.16-v0.6.26-beta.2 (windows that stay) | a Dashboard of an earlier version that stays open through the update (unsaved Settings) runs its bridge as `runtime\python.exe -c <controlcli code> ...`. car-legacy refuses that line (kept out as never taken), so that window's buttons fail until it is opened again. Python to Python, it kept working | **owner decision**: widen car-legacy's table by that one line (to `codex-auto-resume.exe bridge`), or say it in the notes |
+| 3 | G2, G3 | finals only: these versions are offered Rust only once v0.6.27 final is published. The beta reaches them only through Install another version... from a later version | by design; noted in the live checklist |
+| 4 | v0.6.6-alpha, v0.6.6-beta, v0.6.9-alpha | their update check cannot read their own version (finals-only Get-VersionParts), so it says unavailable | pre-existing, not Rust's; the Setup exe or a later version's picker |
+
+Not gaps: closing the updating pre-v0.6.16 Dashboard does not stop install.ps1, because Windows PowerShell 5.1 swallows
+writes to a broken stdout pipe (checked in scratch). The picker's 150-release ceiling (DEFERRED 2-11) is at 74.
+
+### Proofs (tests/test_rust_oldup.py)
+
+Each tag's own bootstrap, release.json and manifest come from git. They run against a Rust archive staged by
+rust_release.py from the cargo build, zipped by make_release.write_archive with its sidecar, over an installation
+labelled as that version (its schemas, and no uninstaller or Apps entry below v0.6.17). The network is a function named
+Invoke-WebRequest, the bootstraps' own seam. The streamed download's .NET request is unavailable, the outside gate is
+stood in, and the policy read answers none. The lock name, home, profile, CODEX_HOME and registry are the Scratch's from
+tests/test_rust_install.py.
+
+* v0.6.10 `-Update` (G2), v0.6.11 `-Version 0.6.27-beta` (G4), v0.6.15 `-Pick 0.6.27 -Edition Advanced` (G5),
+  v0.6.25 `-Update -AskFirst` with `install` on stdin (G7). Each one requests exactly the archive and sidecar it names.
+  Each ends 0 with the Rust version installed, its watcher the host from app\bin, one Apps entry, and the person's files
+  byte for byte. No gap was found here, so there is no fix to revert: these hold the paths open.
+* v0.5.7 put-back (CAR_DOUBLE_FAIL=core:setup; the double's engine takes only v0.5.x's setup words,
+  CAR_DOUBLE_ENGINE_SETUP_WORDS). Mutation M1 (the `@('setup', '--keep-state')` call sites back): FAIL, "Its watcher
+  was started again" missing. Mutation M2 (the folder line out of Save-MigratedFile): FAIL, `uninstall\` left behind.
+* v0.5.7 with an incomplete payload (no icon) after the watcher stopped. M1: FAIL, "The watcher was started again"
+  missing.
+* The double refuses `--keep-state` with 2 under those words (SetupWordsTests).
+
+### Left
+
+* Gap 2 is the owner's call. The live checklist is outputs/plans/v0627-oldup-live.md (rounds A1-A3 now against the
+  beta; round B after the final).
+* Live only: real GitHub, the real Dashboards' windows (C7), the real Apps entry and a real sign-in.
+* Red before this seat, not changed by it: test_rust_updown's advanced round trip (an advanced document's `version` 2
+  against 1; red with this seat's installer reversed too) and test_install_motion's MadeTests (the pictures' recorded
+  bytes; no input of theirs is touched here).
