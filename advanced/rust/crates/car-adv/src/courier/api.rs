@@ -817,9 +817,12 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
         .map_or(Duration::from_secs(DEADLINE), Duration::from_secs_f64);
     if let Ok(watched) = stream.try_clone() {
         std::thread::spawn(move || {
-            if cancelled.recv_timeout(deadline) == Err(mpsc::RecvTimeoutError::Timeout) {
-                let _ = watched.shutdown(Shutdown::Both);
-            }
+            // D15: the timer's thread ends quietly whatever happens in it, as a `threading.Timer` whose call raised
+            let _ = car_machine::caught::catch(|| {
+                if cancelled.recv_timeout(deadline) == Err(mpsc::RecvTimeoutError::Timeout) {
+                    let _ = watched.shutdown(Shutdown::Both);
+                }
+            });
         });
     }
     let Ok(read_half) = stream.try_clone() else {
@@ -854,6 +857,25 @@ fn serve_one(service: &Service, gate: &Gate, stream: TcpStream) {
             Ok(0) | Err(_) => break,
             Ok(got) => left -= got.min(left),
         }
+    }
+}
+
+/// One of the [`THREADS`] request slots, held by a request's thread and freed when it is dropped - however that thread
+/// ends (`process_request_thread`'s `finally: self._slots.release()`).
+struct Slot(Arc<AtomicUsize>);
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// `serve_forever`: `once` (one look for a connection, and its hand-over) until `stop`. A panic costs only what `once`
+/// was doing - the connection it held is dropped, so closed - never the server (D15: `_handle_request_noblock` hands a
+/// request's raise to `handle_error` and goes on).
+fn serve_until(stop: &AtomicBool, mut once: impl FnMut()) {
+    while !stop.load(Ordering::SeqCst) {
+        let _ = car_machine::caught::catch(&mut once);
     }
 }
 
@@ -964,34 +986,36 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
     let slots = Arc::new(AtomicUsize::new(0));
     let watched = stop.clone();
     let thread = car_machine::stack::try_spawn_deep("local-api", move || {
-        while !watched.load(Ordering::SeqCst) {
-            match listener.accept() {
-                Ok((stream, _)) => {
-                    let _ = stream.set_nonblocking(false);
-                    if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
-                        slots.fetch_sub(1, Ordering::SeqCst);
-                        let _ = stream.shutdown(Shutdown::Write);
-                        continue;
-                    }
-                    let (service, gate, held) = (service.clone(), gate.clone(), slots.clone());
-                    // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep
-                    // stack, as every thread that can hold a parsed document; a request no thread could be had for
-                    // frees its slot
-                    let started =
-                        car_machine::stack::try_spawn_deep("local-api-request", move || {
-                            serve_one(&service, &gate, stream);
-                            held.fetch_sub(1, Ordering::SeqCst);
-                        });
-                    if started.is_err() {
-                        slots.fetch_sub(1, Ordering::SeqCst);
-                    }
+        serve_until(&watched, || match listener.accept() {
+            Ok((stream, _)) => {
+                let _ = stream.set_nonblocking(false);
+                if slots.fetch_add(1, Ordering::SeqCst) >= THREADS {
+                    slots.fetch_sub(1, Ordering::SeqCst);
+                    let _ = stream.shutdown(Shutdown::Write);
+                    return;
                 }
-                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
-                    std::thread::sleep(Duration::from_millis(20));
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(20)),
+                let slot = Slot(slots.clone());
+                let (service, gate) = (service.clone(), gate.clone());
+                // named, so a harness can tell the request's thread from its own (seat proxy5b4); on the deep stack,
+                // as every thread that can hold a parsed document; a request no thread could be had for frees its
+                // slot (the closure, and the slot with it, is dropped)
+                let _ = car_machine::stack::try_spawn_deep("local-api-request", move || {
+                    let closing = stream.try_clone().ok();
+                    // `process_request_thread`: a handler's raise goes to `handle_error`, which logs nothing, and
+                    // `shutdown_request` ends the connection (D15)
+                    if car_machine::caught::catch(|| serve_one(&service, &gate, stream)).is_err()
+                        && let Some(closing) = closing
+                    {
+                        let _ = closing.shutdown(Shutdown::Both);
+                    }
+                    drop(slot);
+                });
             }
-        }
+            Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(20)),
+        });
     })?;
     Ok(Running {
         port: bound,
@@ -1010,4 +1034,25 @@ pub fn start_on(mut service: Service, bind: [u8; 4], port: i64) -> std::io::Resu
 pub fn start(service: Service, port: i64) -> std::io::Result<Running> {
     let bind = bind_address(service.lan);
     start_on(service, bind, port)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_in_one_look_for_a_connection_never_ends_the_server() {
+        let stop = AtomicBool::new(false);
+        let mut looks = 0;
+        serve_until(&stop, || {
+            looks += 1;
+            if looks == 1 {
+                panic!("one connection's panic");
+            }
+            if looks == 3 {
+                stop.store(true, Ordering::SeqCst);
+            }
+        });
+        assert_eq!(looks, 3);
+    }
 }
