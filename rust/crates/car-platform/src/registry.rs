@@ -390,7 +390,7 @@ pub struct WinRegistry {
     next: RefCell<u64>,
 }
 
-fn failure(code: WIN32_ERROR) -> RegError {
+pub(crate) fn failure(code: WIN32_ERROR) -> RegError {
     if code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND {
         RegError::NotFound
     } else {
@@ -437,7 +437,7 @@ impl WinRegistry {
         KeyId(*next)
     }
 
-    fn handle(&self, key: KeyId) -> HKEY {
+    pub(crate) fn handle(&self, key: KeyId) -> HKEY {
         self.open.borrow().get(&key.0).copied().unwrap_or_default()
     }
 }

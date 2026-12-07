@@ -344,6 +344,32 @@ class EnginePlugDiff(unittest.TestCase):
         RECORD.append("engine plug %s: %d scenarios, %d steps equal (%d sends, %d plug questions), %.0f s"
                       % (label, len(found), steps, sends, asked, time.monotonic() - started))
         self.assertEqual(problems, [], "\n".join(problems[:6]))
+        return expected
+
+    def test_null_is_never_told(self):
+        """tests/test_plug_points.py MovedTests `test_null_is_never_told` (seat heldfix): a record due after its reset
+        followed to `recovered`, once with NULL and once with a plug that wants P14, each step held against the
+        reference. With the plug, the moves are told (the tag's `calls` not empty); with NULL, no question reaches a
+        plug and the run still ends recovered - the standard edition makes no call it did not make. Whether car-policy's
+        NULL `Guarded` is entered at all is not observable (NULL's hooks are the trait's no-op defaults) and is not
+        asked here."""
+        found = {}
+        for name, s in (("nv_null", Scenario("nv_null")),
+                        ("nv_plug", Plugged("nv_plug", plug=script(wants=["moved"])))):
+            ready_after_reset(s.enable()).tick().adv(11).tick(2).adv(60).tick()
+            found[name] = s.done()[1]
+        traces = self.check(found, "NULL never told")
+        for name, trace in traces.items():
+            with self.subTest(name):
+                rows = trace[-1]["state"]["tables"]["interruptions"]
+                self.assertEqual(len(rows), 1, rows)
+                self.assertIn(["str", "recovered"], rows[0], "followed to recovered")
+        told = [call for step in traces["nv_plug"] for call in step["calls"] if call[:2] == ["plug", "moved"]]
+        self.assertTrue(told, "the plug is told the moves")
+        self.assertEqual([call for step in traces["nv_null"] for call in step["calls"] if call[0] == "plug"], [],
+                         "NULL: no question reaches a plug")
+        RECORD.append("NULL never told: due -> recovered with NULL and with a plug wanting P14, alike; %d moves told "
+                      "the plug, none with NULL" % len(told))
 
     def test_scripted_paths(self):
         self.check(scenarios(), "scripted paths")

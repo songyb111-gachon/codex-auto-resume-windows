@@ -207,11 +207,12 @@ pub fn mcp(machine: &Machine, argv: &[String], io: &mut Io, stdin: &mut dyn Read
     };
     let control = machine.control(paths.clone());
     // v0.6.9's start with Codex: only for an installation (a home), at once, beside the handshake, and given
-    // STARTER_GRACE_SECONDS once the server is done - never more (the reference's daemon thread).
+    // STARTER_GRACE_SECONDS once the server is done - never more (the reference's daemon thread, named as the reference
+    // names it). A thread that cannot be had leaves the channel closed: the wait ends at once.
     let finished = home.is_some().then(|| {
         let (told, heard) = std::sync::mpsc::channel::<()>();
         let starter = machine.control(paths);
-        car_machine::stack::spawn_deep(move || {
+        let _ = car_machine::stack::try_spawn_deep("start-for-codex", move || {
             let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 starter.start_for_codex(car_control::codexstart::CONFIRM_SECONDS);
             }));

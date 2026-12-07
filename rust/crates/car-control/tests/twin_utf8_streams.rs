@@ -5,7 +5,11 @@
 //! with "\n" line ends; the MCP server's input keeping its own newline handling, the bridge's taking "\n"), which the tag
 //! tests watch on stand-in stream objects. The Rust core has no text streams to reconfigure: its two servers read and
 //! write bytes. The behaviour held is what the reconfiguring is for: what each writes is UTF-8 whatever the console's code
-//! page, every line ends "\n" alone, the MCP server reads a "\r\n" line as its line, and the bridge reads UTF-8 input.
+//! page, every line ends "\n" alone, the MCP server reads a "\r\n" or a lone "\r" line as its line (universal newlines,
+//! as the reference's input keeps them), and the bridge reads UTF-8 input. Not held and not faked (seat heldfix, a
+//! RETIRED candidate): the tag's refusal checks - an output with no `reconfigure` leaves the input alone, a ValueError
+//! or OSError from it raises - as no Rust stream can lack the method or refuse it, and the Rust core sets no console
+//! code page whose failure could stand in for them.
 
 mod twin_common;
 
@@ -23,17 +27,21 @@ fn lines(output: &[u8]) -> Vec<String> {
 fn the_mcp_server_writes_utf8_lines_and_reads_a_crlf_line_as_its_line() {
     let made = twin_common::made("utf8-mcp");
     let input = "{\"jsonrpc\": \"2.0\", \"id\": \"한국어-é-日本\", \"method\": \"ping\"}\r\n\
-                 {\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\r\n";
+                 {\"jsonrpc\": \"2.0\", \"id\": 2, \"method\": \"ping\"}\r\
+                 {\"jsonrpc\": \"2.0\", \"id\": 3, \"method\": \"ping\"}\n";
     let mut output = Vec::new();
     let code = Server::new(&made.control).serve(&mut input.as_bytes(), &mut output);
     assert_eq!(code, 0);
     let answered = lines(&output);
-    assert_eq!(answered.len(), 2, "{answered:?}");
+    // The input keeps Python's own newline handling (`reconfigure(encoding="utf-8")`: universal newlines), so "\r\n",
+    // a lone "\r" and "\n" each end a line.
+    assert_eq!(answered.len(), 3, "{answered:?}");
     assert!(
         answered[0].contains("\"id\": \"한국어-é-日本\""),
         "{answered:?}"
     );
     assert!(answered[1].contains("\"id\": 2"), "{answered:?}");
+    assert!(answered[2].contains("\"id\": 3"), "{answered:?}");
 }
 
 #[test]
