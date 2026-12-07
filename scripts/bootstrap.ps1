@@ -3142,7 +3142,12 @@ try {
         if ($Pick) { exit $ExitPickRefused }
         exit 1
     }
-    if ($older -ceq 'stopped') { Ok 'The watcher was stopped, so the older version''s installer can replace it' }
+    if ($older -ceq 'stopped') {
+        Ok 'The watcher was stopped, so the older version''s installer can replace it'
+        # That installer looks only for a Python watcher, so it then says the watcher was not running and leaves it stopped;
+        # the region after it starts this one again (first beta's live acceptance, finding 4).
+        Write-Host '       That installer will say no watcher was running; this one starts it again when that installer has finished.'
+    }
 
     if ($Pick) {
         $entry = Remove-EntryBeforeOlder -Home_ $installHome -Installed ([string]$installed) -Target $target
