@@ -11,6 +11,7 @@ pub mod idna;
 pub mod keep;
 pub mod launch;
 pub mod main;
+mod nameprep_gen;
 pub mod outbox;
 pub mod page;
 pub mod resident;

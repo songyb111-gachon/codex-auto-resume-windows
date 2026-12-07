@@ -9,6 +9,10 @@ use car_adv::courier::api::lan_addresses_with;
 use car_adv::courier::idna::encode;
 
 const ROWS: &[(&str, Option<&str>)] = &[
+    // a mark blocked by one of its own class before it: never composed with the letter
+    ("g\u{308}\u{301}", Some("xn--g-xbbu")),
+    ("z\u{308}\u{301}", Some("xn--z-xbbu")),
+    ("a\u{323}\u{301}\u{323}", Some("xn--lsa1e786h")),
     ("ExampleUser", Some("ExampleUser")),
     ("\u{D55C}\u{AD6D}", Some("xn--3e0b707e")),
     ("stra\u{DF}e", Some("strasse")),
