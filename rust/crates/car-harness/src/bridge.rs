@@ -537,7 +537,8 @@ impl car_policy::plug::Plug for StatusPlug {
 
 /// Integration 12: a plug that names a start route at P9 - the world's `start_plug`: `route` (what its start answers;
 /// none, DEFER), `held` (why it held one), `told` (false: a route with no `told`), `told_raises` - each word it is told
-/// a line of told.log in the home, as actworld.py's `_StartPlug`.
+/// a line of told.log in the home, as actworld.py's `_StartPlug`; with `record` (seat cxstart) each command line its
+/// start is handed a line of route.log in the home.
 struct StartPlug {
     spec: Map,
     home: std::path::PathBuf,
@@ -546,11 +547,23 @@ struct StartPlug {
 struct ToldRoute {
     answer: Value,
     log: Option<std::path::PathBuf>,
+    record: Option<std::path::PathBuf>,
     raises: bool,
 }
 
 impl car_policy::plug::StartRoute for ToldRoute {
-    fn start(&self, _command: &[String]) -> Value {
+    fn start(&self, command: &[String]) -> Value {
+        if let Some(record) = &self.record
+            && let Ok(mut file) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(record)
+        {
+            use std::io::Write;
+            for line in command {
+                let _ = file.write_all(format!("{line}\n").as_bytes());
+            }
+        }
         self.answer.clone()
     }
     fn told(&self, word: &str) {
@@ -583,6 +596,8 @@ impl car_policy::plug::Plug for StartPlug {
         Ok(car_policy::plug::Answer::Is(Box::new(ToldRoute {
             answer: answer.clone(),
             log: told.then(|| self.home.join("told.log")),
+            record: matches!(self.spec.get("record"), Some(Value::Bool(true)))
+                .then(|| self.home.join("route.log")),
             raises: matches!(self.spec.get("told_raises"), Some(Value::Bool(true))),
         })))
     }
