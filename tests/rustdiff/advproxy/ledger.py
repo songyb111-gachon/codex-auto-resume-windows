@@ -344,6 +344,9 @@ GREEN = {
     "test_advanced_measure_v020.py": "proxy5f (measure.run car-adv's; a test's replaced Turns.latest asked: measure Context::latest_of)",
     "test_advanced_watched_setup.py": "proxy5f (reset_message's session the class's as the test replaced it: worlds `open`, proxy5f_codes)",
     "test_advanced_matrix_stop_reset.py": "proxy5f (reset_message's session as the test set it; the slow Rust lane was the catalogs' fresh %TEMP% copies scanned on first open - hard links now: 24 tests, both lanes, 34 min on a loaded PC)",
+    "test_advanced_matrix_stop_reset_2.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 2 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
+    "test_advanced_matrix_stop_reset_3.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 3 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
+    "test_advanced_matrix_stop_reset_4.py": "proxy5f, as test_advanced_matrix_stop_reset.py (its share 4 of 4 since seat cifast, CI-SPEED-PLAN #17: the same MatrixCase and cases, swept from that file)",
     "test_advanced_send_now.py": "proxy5f (a test's SendNow car-adv's over its Scoped; code.schedule asked of the runtime's; ResetCredit.schedule replaced with a function asked by car-adv's reset_credit: hooked.rs, world seam p5f_hook)",
     # proxy5f3
     "test_advanced_steer_send.py": "proxy5f3 (steer_send car-adv's, its looks and write asked of the test: ops_proxy5f3.rs, proxy5f3_steer.py; control.steer's patched latest_status asked with the reference's home; a class-replaced claim_steer asked; two bridge requests at once nested on the pipe's floor: proxy5f3_floor.py)",

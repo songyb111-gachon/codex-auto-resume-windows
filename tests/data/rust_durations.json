@@ -651,7 +651,8 @@
       "tests/test_words_fit.py": 66.5,
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 9.4,
-      "tests/test_wrap_measure_cache.py": 32.6
+      "tests/test_wrap_measure_cache.py": 32.6,
+      "tests/test_guibuild.py": 25.0
     },
     "advanced": {
       "tests/test_add_remove.py": 31.1,
@@ -1303,7 +1304,8 @@
       "tests/test_words_fit.py": 63.8,
       "tests/test_workflow_pins.py": 0.0,
       "tests/test_workflow_privilege.py": 7.3,
-      "tests/test_wrap_measure_cache.py": 17.8
+      "tests/test_wrap_measure_cache.py": 17.8,
+      "tests/test_guibuild.py": 25.0
     },
     "proxy": {
       "advanced/tests/test_advanced_account.py": 14.1,
@@ -1389,7 +1391,10 @@
       "advanced/tests/test_advanced_local_api_lan.py": 8.9,
       "advanced/tests/test_advanced_long_lines.py": 6.6,
       "advanced/tests/test_advanced_marker_free.py": 32.5,
-      "advanced/tests/test_advanced_matrix_stop_reset.py": 2279.6,
+      "advanced/tests/test_advanced_matrix_stop_reset.py": 599.6,
+      "advanced/tests/test_advanced_matrix_stop_reset_2.py": 560.0,
+      "advanced/tests/test_advanced_matrix_stop_reset_3.py": 548.7,
+      "advanced/tests/test_advanced_matrix_stop_reset_4.py": 571.3,
       "advanced/tests/test_advanced_measure.py": 52.1,
       "advanced/tests/test_advanced_measure_m4.py": 2.5,
       "advanced/tests/test_advanced_measure_m4b.py": 0.6,
