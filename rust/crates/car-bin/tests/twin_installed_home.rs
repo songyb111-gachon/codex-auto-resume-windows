@@ -66,6 +66,11 @@ fn the_bridge_and_the_mcp_server_find_the_same_home() {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let place = guards("installedhome");
+    // The place as the product spells a home it resolves (`Path.resolve()` in v0.6.26: the long spelling), never TEMP's
+    // 8.3 one such as a runner's RUNNER~1 - car-rust-integrate's lesson on the 8.3 TEMP.
+    let long = std::fs::canonicalize(&place).unwrap();
+    let long = long.to_string_lossy();
+    let long = long.strip_prefix(r"\\?\").unwrap_or(&long).to_lowercase();
     type Role = fn(&Machine, &[String], &mut Io, &mut dyn std::io::Read) -> i32;
     let roles: [(&str, Role, &[&str], &str); 2] = [
         ("bridge", car_bin::roles::bridge, &["status"], ""),
@@ -82,10 +87,9 @@ fn the_bridge_and_the_mcp_server_find_the_same_home() {
             let mut made = machine(Knobs::new(), Recording::new(), car_watcher::api::null, &[]);
             made.project_root = text(root);
             let default = database(&made, None);
+            let spelled = text(&default).to_lowercase();
             assert!(
-                text(&default)
-                    .to_lowercase()
-                    .starts_with(&text(&place).to_lowercase()),
+                spelled.starts_with(&text(&place).to_lowercase()) || spelled.starts_with(&long),
                 "the default home is the scratch place's: {default:?}"
             );
             let installed = database(&made, Some(&text(&home)));
