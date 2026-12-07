@@ -1348,8 +1348,11 @@ pub fn finish_request(child: car_platform::spawn::Child, timeout: f64) -> Finish
             if let Err(late) = late.communicate(KILL_WAIT) {
                 let super::updatecheck::Late { mut child, back } = *late;
                 std::thread::spawn(move || {
-                    let _ = child.wait();
-                    let _ = back.finish();
+                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    let _ = car_machine::caught::catch(move || {
+                        let _ = child.wait();
+                        let _ = back.finish();
+                    });
                 });
             }
             Finished {
@@ -1410,6 +1413,16 @@ pub fn finish_asked(request: &mut dyn Communicate, timeout: f64) -> Option<Finis
             })
         }
         Err(false) => None,
+    }
+}
+
+/// What `_wait` records for a request whose `finish_request` raised (`except Exception`): it exited, with no code.
+fn exited() -> Finished {
+    Finished {
+        timed_out: false,
+        code: None,
+        tokens: [None, None, None],
+        refused: false,
     }
 }
 
@@ -1673,17 +1686,24 @@ impl WindowAnchor {
 
     /// `_stamp(key, value)`: Some(true) kept, Some(false) not kept (not on), None where the state could not be written.
     fn stamp(&self, option: OptionKey, value: i64) -> Option<bool> {
-        if let Some(found) = self.replaced("_stamp", vec![key(option), Value::Int(value.into())]) {
-            return match found {
-                Ok(Value::Bool(kept)) => Some(kept),
+        // `except Exception: return None` - a panic too (D15).
+        car_machine::caught::catch(|| {
+            if let Some(found) =
+                self.replaced("_stamp", vec![key(option), Value::Int(value.into())])
+            {
+                return match found {
+                    Ok(Value::Bool(kept)) => Some(kept),
+                    _ => None,
+                };
+            }
+            let bound = self.bound().ok()?;
+            match bound.with(|scoped| scoped.stamp(&key(option), &Value::Int(value.into()))) {
+                Some(Ok(kept)) => Some(kept),
                 _ => None,
-            };
-        }
-        let bound = self.bound().ok()?;
-        match bound.with(|scoped| scoped.stamp(&key(option), &Value::Int(value.into()))) {
-            Some(Ok(kept)) => Some(kept),
-            _ => None,
-        }
+            }
+        })
+        .ok()
+        .flatten()
     }
 
     /// `WindowAnchor.<method>` as a test replaced it on the reference's class (test seam,
@@ -1698,23 +1718,28 @@ impl WindowAnchor {
         )
     }
 
+    // `_unstamp`, `_count` and `_say`: each `except Exception: pass`, a panic too (D15).
     fn unstamp(&self, option: OptionKey) {
-        if self.replaced("_unstamp", vec![key(option)]).is_some() {
-            return;
-        }
-        if let Ok(bound) = self.bound() {
-            let _ = bound.with(|scoped| scoped.unstamp(&key(option)));
-        }
+        let _ = car_machine::caught::catch(|| {
+            if self.replaced("_unstamp", vec![key(option)]).is_some() {
+                return;
+            }
+            if let Ok(bound) = self.bound() {
+                let _ = bound.with(|scoped| scoped.unstamp(&key(option)));
+            }
+        });
     }
 
     fn count(&self, code: &str) {
-        if let Ok(bound) = self.bound() {
-            let _ = bound.with(|scoped| scoped.count(&word(code)));
-        }
+        let _ = car_machine::caught::catch(|| {
+            if let Ok(bound) = self.bound() {
+                let _ = bound.with(|scoped| scoped.count(&word(code)));
+            }
+        });
     }
 
     fn say(&self, line: &str) {
-        let _ = (self.inner.log)(&format!("{LOG_PREFIX}{line}"));
+        let _ = car_machine::caught::catch(|| (self.inner.log)(&format!("{LOG_PREFIX}{line}")));
     }
 
     #[track_caller]
@@ -1734,7 +1759,8 @@ impl WindowAnchor {
         if lock(&self.inner.bound).is_none() {
             return Ok(Said::Defer);
         }
-        let due = (|| -> Answer<bool> {
+        // `try: ... except Exception: return DEFER` - a panic too (D15).
+        let due = car_machine::caught::catch(|| -> Answer<bool> {
             let now = self.now()?;
             self.account_changed();
             let (ended, running, pending) = {
@@ -1766,9 +1792,9 @@ impl WindowAnchor {
             Ok(!self.span_over(now).is_empty()
                 || self.open(now)?.is_some()
                 || self.learn_due(now)?)
-        })();
+        });
         match due {
-            Ok(true) => Ok(Said::Errand(Box::new(AnchorErrand(self.clone())))),
+            Ok(Ok(true)) => Ok(Said::Errand(Box::new(AnchorErrand(self.clone())))),
             _ => Ok(Said::Defer),
         }
     }
@@ -1778,24 +1804,27 @@ impl WindowAnchor {
         let Ok(bound) = self.bound() else {
             return;
         };
-        let _ = bound.with(|scoped| -> Result<(), crate::state::Error> {
-            if !scoped.armed(&word(ACCOUNT_SWITCH)) {
-                return Ok(());
-            }
-            let changed =
-                scoped.stamped_of(&word(ACCOUNT_SWITCH), &key(OptionKey::AccountChangedAt))?;
-            let taken = scoped.stamped(&key(OptionKey::AnchorAccountAt))?;
-            let Some(changed_at) = int_value(&changed) else {
-                return Ok(());
-            };
-            if int_value(&taken).is_some_and(|taken| taken >= changed_at) {
-                return Ok(());
-            }
-            for option in WINDOW_STAMPS {
-                scoped.unstamp(&key(option))?;
-            }
-            scoped.stamp(&key(OptionKey::AnchorAccountAt), &changed)?;
-            Ok(())
+        // `except Exception: return` - a panic too (D15).
+        let _ = car_machine::caught::catch(|| {
+            bound.with(|scoped| -> Result<(), crate::state::Error> {
+                if !scoped.armed(&word(ACCOUNT_SWITCH)) {
+                    return Ok(());
+                }
+                let changed =
+                    scoped.stamped_of(&word(ACCOUNT_SWITCH), &key(OptionKey::AccountChangedAt))?;
+                let taken = scoped.stamped(&key(OptionKey::AnchorAccountAt))?;
+                let Some(changed_at) = int_value(&changed) else {
+                    return Ok(());
+                };
+                if int_value(&taken).is_some_and(|taken| taken >= changed_at) {
+                    return Ok(());
+                }
+                for option in WINDOW_STAMPS {
+                    scoped.unstamp(&key(option))?;
+                }
+                scoped.stamp(&key(OptionKey::AnchorAccountAt), &changed)?;
+                Ok(())
+            })
         });
     }
 
@@ -1866,15 +1895,17 @@ impl WindowAnchor {
         if self.memory().pending.is_some() {
             return self.second(view, guards, now);
         }
-        let found = (|| -> Answer<(Option<(&'static str, i64)>, bool)> {
-            for over in self.span_over(now) {
-                self.span_ended(over, now)?;
-            }
-            let occasion = self.open(now)?;
-            let learn = occasion.is_none() && self.learn_due(now)?;
-            Ok((occasion, learn))
-        })();
-        let Ok((occasion, learn)) = found else {
+        // `except Exception: return None` - a panic too (D15): its own state unreadable now, the tick looks again.
+        let found =
+            car_machine::caught::catch(|| -> Answer<(Option<(&'static str, i64)>, bool)> {
+                for over in self.span_over(now) {
+                    self.span_ended(over, now)?;
+                }
+                let occasion = self.open(now)?;
+                let learn = occasion.is_none() && self.learn_due(now)?;
+                Ok((occasion, learn))
+            });
+        let Ok(Ok((occasion, learn))) = found else {
             return Ok(());
         };
         if let Some(occasion) = occasion {
@@ -1972,7 +2003,11 @@ impl WindowAnchor {
 
     /// `_before(view, now)`: why no window may be started now, or None.
     fn before(&self, view: &dyn View, now: f64) -> Option<&'static str> {
-        let settings = view.settings().unwrap_or(Value::Null);
+        // Each read's `except Exception` arm, a panic too (D15).
+        let settings = car_machine::caught::catch(|| view.settings())
+            .ok()
+            .and_then(Result::ok)
+            .unwrap_or(Value::Null);
         if !matches!(settings, Value::Object(_))
             || !matches!(field(&settings, "enabled"), Value::Bool(true))
             || car_machine::pyval::truthy(field(&settings, "observe_only"))
@@ -1982,7 +2017,9 @@ impl WindowAnchor {
         if (self.inner.told)().is_none() {
             return Some("home");
         }
-        let Ok(started) = self.stamped(OptionKey::AnchorStartedAt) else {
+        let Ok(Ok(started)) =
+            car_machine::caught::catch(|| self.stamped(OptionKey::AnchorStartedAt))
+        else {
             return Some("state");
         };
         if let Some(started) = int_value(&started)
@@ -1991,15 +2028,17 @@ impl WindowAnchor {
         {
             return Some("once");
         }
-        let made = self.bound().and_then(|bound| {
-            bound.read(|scoped| {
-                scoped.counted_since(&word("started"), &Value::Float(now - DAY as f64))
+        let made = car_machine::caught::catch(|| {
+            self.bound().and_then(|bound| {
+                bound.read(|scoped| {
+                    scoped.counted_since(&word("started"), &Value::Float(now - DAY as f64))
+                })
             })
         });
         match made {
-            Err(_) => Some("state"),
-            Ok(made) if made >= per_day() => Some("ceiling"),
-            Ok(_) => None,
+            Err(_) | Ok(Err(_)) => Some("state"),
+            Ok(Ok(made)) if made >= per_day() => Some("ceiling"),
+            Ok(Ok(_)) => None,
         }
     }
 
@@ -2014,28 +2053,35 @@ impl WindowAnchor {
         if !ready_folder(&folder) {
             return self.skip(why, occurrence, "folder", None);
         }
-        let Ok(backend) = self.backend() else {
+        // `except Exception: skip "home"` - a panic too (D15).
+        let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return self.skip(why, occurrence, "home", None);
         };
         let mut process: Option<Process> = None;
         let mut refused: Option<&'static str> = None;
         let whole = super::anchor::whole(now).map_err(Raised::new)?;
-        let guarded = guards(&mut |permitted| {
-            if !permitted {
-                refused = Some("paused");
-                return Value::Null;
-            }
-            match self.stamp(OptionKey::AnchorStartedAt, whole.max(1)) {
-                None => refused = Some("state"),
-                Some(true) => match self.start_one(backend.as_ref(), &folder, false) {
-                    Ok(child) => process = Some(child),
-                    Err(_) => self.unstamp(OptionKey::AnchorStartedAt),
-                },
-                Some(false) => {}
-            }
-            Value::Null
+        // The guard's `except Exception` (refused "state" where nothing started) and the start's (nothing started, its
+        // stamp taken back), each a panic too (D15).
+        let guarded = car_machine::caught::catch(|| {
+            guards(&mut |permitted| {
+                if !permitted {
+                    refused = Some("paused");
+                    return Value::Null;
+                }
+                match self.stamp(OptionKey::AnchorStartedAt, whole.max(1)) {
+                    None => refused = Some("state"),
+                    Some(true) => match car_machine::caught::catch(|| {
+                        self.start_one(backend.as_ref(), &folder, false)
+                    }) {
+                        Ok(Ok(child)) => process = Some(child),
+                        _ => self.unstamp(OptionKey::AnchorStartedAt),
+                    },
+                    Some(false) => {}
+                }
+                Value::Null
+            })
         });
-        if guarded.is_err() && process.is_none() {
+        if !matches!(guarded, Ok(Ok(_))) && process.is_none() {
             refused = Some("state");
         }
         if let Some(reason) = refused {
@@ -2047,7 +2093,9 @@ impl WindowAnchor {
         self.done(why, occurrence);
         self.unstamp(OptionKey::AnchorStoppedAt);
         self.count("started");
-        if config_unreadable(&backend.codex_home()) {
+        // `_unread_config`: `except Exception: unreadable = False` - a panic too (D15).
+        if car_machine::caught::catch(|| config_unreadable(&backend.codex_home())).unwrap_or(false)
+        {
             self.say(
                 "warning: the Codex home's config.toml could not be read here, so the MCP servers it may declare were \
                  not kept out of the request and may run for it; hooks, plugins, apps and the notify program were kept out",
@@ -2073,22 +2121,29 @@ impl WindowAnchor {
             let occasion = occasion.clone();
             move || code.finish(&occasion, &slot)
         };
-        if (self.inner.begin)(Box::new(waiting)).is_err() {
+        // `except Exception: wait()` - a begin that panicked too (D15); a waiting thread that already took the request
+        // leaves nothing here to wait for.
+        if !matches!(
+            car_machine::caught::catch(|| (self.inner.begin)(Box::new(waiting))),
+            Ok(Ok(()))
+        ) {
             self.finish(&occasion, &slot);
         }
     }
 
+    /// `wait()`: what `finish_request` answered - or, where it raised or panicked, the reference's `except Exception`
+    /// answer, a request that exited with no code - recorded for the next tick, and `running` cleared either way.
     fn finish(&self, occasion: &Occasion, slot: &std::sync::Mutex<Option<Process>>) {
         let Some(process) = lock(slot).take() else {
             return;
         };
-        let answered = match process {
+        let answered = car_machine::caught::catch(move || match process {
             Process::Child(child) => finish_request(child, TIMEOUT),
-            Process::Asked(mut asked) => match finish_asked(asked.as_mut(), TIMEOUT) {
-                Some(answered) => answered,
-                None => return,
-            },
-        };
+            Process::Asked(mut asked) => {
+                finish_asked(asked.as_mut(), TIMEOUT).unwrap_or_else(exited)
+            }
+        })
+        .unwrap_or_else(|_| exited());
         let mut memory = self.memory();
         memory.ended = Some((occasion.clone(), answered));
         memory.running = None;
@@ -2103,15 +2158,23 @@ impl WindowAnchor {
         if !ready_folder(&folder) {
             return false;
         }
-        let Ok(backend) = self.backend() else {
+        // Each `except Exception` arm (no backend: not sent; the guard or the start raised: nothing started), a panic
+        // too (D15).
+        let Ok(Ok(backend)) = car_machine::caught::catch(|| self.backend()) else {
             return false;
         };
         let mut process = None;
-        let _ = guards(&mut |permitted| {
-            if permitted {
-                process = self.start_one(backend.as_ref(), &folder, true).ok();
-            }
-            Value::Null
+        let _ = car_machine::caught::catch(|| {
+            guards(&mut |permitted| {
+                if permitted {
+                    process = car_machine::caught::catch(|| {
+                        self.start_one(backend.as_ref(), &folder, true)
+                    })
+                    .ok()
+                    .and_then(Result::ok);
+                }
+                Value::Null
+            })
         });
         let Some(process) = process else {
             return false;
@@ -2228,23 +2291,26 @@ impl WindowAnchor {
         let Some(reset) = reset else {
             return Ok(());
         };
-        let Ok(seen) = self.stamped(OptionKey::AnchorSeenReset) else {
-            return Ok(());
-        };
-        if int_value(&seen) == Some(reset) && matches!(seen, Value::Int(_)) {
-            return Ok(());
-        }
-        if self
-            .stamp_raising(OptionKey::AnchorSeenReset, reset)
-            .is_err()
-        {
-            return Ok(());
-        }
-        self.memory()
-            .held_open
-            .retain(|((why, _), _)| *why != RESET);
-        self.show_retry();
-        self.unstamp(OptionKey::AnchorStoppedAt);
+        // `try: ... except Exception: pass` - a panic too (D15).
+        let _ = car_machine::caught::catch(|| {
+            let Ok(seen) = self.stamped(OptionKey::AnchorSeenReset) else {
+                return;
+            };
+            if int_value(&seen) == Some(reset) && matches!(seen, Value::Int(_)) {
+                return;
+            }
+            if self
+                .stamp_raising(OptionKey::AnchorSeenReset, reset)
+                .is_err()
+            {
+                return;
+            }
+            self.memory()
+                .held_open
+                .retain(|((why, _), _)| *why != RESET);
+            self.show_retry();
+            self.unstamp(OptionKey::AnchorStoppedAt);
+        });
         Ok(())
     }
 
@@ -2475,6 +2541,13 @@ impl WindowAnchor {
 
     /// `_ceiling_frees(now)`: when its ceiling of starts a day lets a start go again, or None.
     fn ceiling_frees(&self, now: f64) -> Option<i64> {
+        // `except Exception: return None` - a panic too (D15).
+        car_machine::caught::catch(|| self.ceiling_frees_read(now))
+            .ok()
+            .flatten()
+    }
+
+    fn ceiling_frees_read(&self, now: f64) -> Option<i64> {
         let most = per_day();
         let bound = self.bound().ok()?;
         let full = |at: i64| -> Option<bool> {
@@ -2543,7 +2616,8 @@ impl WindowAnchor {
 
     /// `_read(account)`: one usage read through a session of its own, or None.
     fn read(&self, account: bool) -> Value {
-        let found = (|| -> Answer<(Value, Option<bool>)> {
+        // `except Exception: return None` - a panic too (D15).
+        let found = car_machine::caught::catch(|| -> Answer<(Value, Option<bool>)> {
             if (self.inner.told)().is_none() {
                 return Err(Raised::new("LookupError"));
             }
@@ -2567,8 +2641,8 @@ impl WindowAnchor {
             )?;
             let parsed = crate::codex::credits::parse(&reply).map_err(Raised::new)?;
             Ok((field(&parsed, "windows").clone(), signed))
-        })();
-        let Ok((windows, signed)) = found else {
+        });
+        let Ok(Ok((windows, signed))) = found else {
             return Value::Null;
         };
         let Ok(now) = self.now() else {
@@ -2633,12 +2707,17 @@ pub fn view(armed: bool, stamped: &dyn Fn(OptionKey) -> Option<Value>, now: f64)
     if !armed {
         return Value::Object(found);
     }
-    let (Some(started), Some(fixed), Some(retry), Some(stopped)) = (
-        stamped(OptionKey::AnchorStartedAt),
-        stamped(OptionKey::AnchorFixedAt),
-        stamped(OptionKey::AnchorRetryUntil),
-        stamped(OptionKey::AnchorStoppedAt),
-    ) else {
+    // `except Exception: return {}` - a panic too (D15).
+    let Ok((Some(started), Some(fixed), Some(retry), Some(stopped))) =
+        car_machine::caught::catch(|| {
+            (
+                stamped(OptionKey::AnchorStartedAt),
+                stamped(OptionKey::AnchorFixedAt),
+                stamped(OptionKey::AnchorRetryUntil),
+                stamped(OptionKey::AnchorStoppedAt),
+            )
+        })
+    else {
         return Value::Object(found);
     };
     let ahead = |value: &Value| match int_value(value) {

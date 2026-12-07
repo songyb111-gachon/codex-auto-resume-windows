@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use car_config::Paths;
+use car_machine::caught::catch;
 use car_machine::json::Value;
 use car_machine::vocab_gen::domain_states::{CLAIMED, IN_FLIGHT, OBSERVING, WAITING};
 use car_policy::plug::{Errand, Guards, HookFailed, View};
@@ -331,13 +332,16 @@ pub(crate) fn communicate(mut child: Child, seconds: f64) -> Result<Ended, Box<L
         let writing = kept.clone();
         let handle = stream.map(|mut stream| {
             std::thread::spawn(move || {
-                let mut buffer = [0u8; 8192];
-                while let Ok(count) = stream.read(&mut buffer) {
-                    if count == 0 {
-                        break;
+                // D15: a panic ends the reading, as a read that failed does.
+                let _ = catch(|| {
+                    let mut buffer = [0u8; 8192];
+                    while let Ok(count) = stream.read(&mut buffer) {
+                        if count == 0 {
+                            break;
+                        }
+                        lock(&writing).extend_from_slice(&buffer[..count]);
                     }
-                    lock(&writing).extend_from_slice(&buffer[..count]);
-                }
+                });
             })
         });
         (kept, handle)
@@ -471,9 +475,12 @@ impl Checking for SystemChecking {
                 let Late { child, back } = *late;
                 // Left to finish, as the window leaves a check it calls "running": what it prints is read and dropped.
                 std::thread::spawn(move || {
-                    let mut child = child;
-                    let _ = child.wait();
-                    let _ = back.finish();
+                    // D15: what it prints is dropped anyway; a panic ends the wait.
+                    let _ = catch(move || {
+                        let mut child = child;
+                        let _ = child.wait();
+                        let _ = back.finish();
+                    });
                 });
                 Err(None)
             }
@@ -705,22 +712,27 @@ impl IdleUpdateCheck {
         let Ok(bound) = self.bound() else {
             return Ok(Said::Defer);
         };
-        let _ = self.settle(&bound);
-        let Ok(now) = bound.now() else {
-            return Ok(Said::Defer);
-        };
-        let looked = *lock(&self.inner.looked);
-        if let Some(looked) = looked
-            && 0.0 <= now - looked
-            && now - looked < LOOK_EVERY
-        {
-            return Ok(Said::Defer);
-        }
-        *lock(&self.inner.looked) = Some(now);
-        match self.due(&bound, view, now) {
-            Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
-            _ => Ok(Said::Defer),
-        }
+        // `try: self._settle() except Exception: pass` - a panic too (D15).
+        let _ = catch(|| self.settle(&bound));
+        // `try: ... except Exception: return DEFER`.
+        catch(|| {
+            let Ok(now) = bound.now() else {
+                return Ok(Said::Defer);
+            };
+            let looked = *lock(&self.inner.looked);
+            if let Some(looked) = looked
+                && 0.0 <= now - looked
+                && now - looked < LOOK_EVERY
+            {
+                return Ok(Said::Defer);
+            }
+            *lock(&self.inner.looked) = Some(now);
+            match self.due(&bound, view, now) {
+                Ok(true) => Ok(Said::Errand(Box::new(CheckErrand(self.clone(), now)))),
+                _ => Ok(Said::Defer),
+            }
+        })
+        .unwrap_or(Ok(Said::Defer))
     }
 
     /// `_due(view, now)`.
@@ -766,7 +778,9 @@ impl IdleUpdateCheck {
             held.running = true;
         }
         let checking = self.clone();
-        if (self.inner.start)(Box::new(move || checking.check())).is_err() {
+        // `except Exception: running = False` - a start that panicked too (D15).
+        let started = catch(|| (self.inner.start)(Box::new(move || checking.check())));
+        if !matches!(started, Ok(Ok(()))) {
             lock(&self.inner.held).running = false;
         }
         Ok(())
@@ -775,19 +789,21 @@ impl IdleUpdateCheck {
     /// `_check()`: the check, on its own thread - what it offers, kept at once, and its word for the next tick.
     pub fn check(&self) {
         let paths = &self.inner.paths;
-        let mut why: Vec<&'static str> = Vec::new();
-        let answered = match (&self.inner.check_with, &self.inner.run) {
-            (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
-            (None, None) => Ok(run_check(
-                &script_of(paths),
-                &paths.home,
-                CHECK_SECONDS,
-                &mut why,
-            )),
-            (None, Some(run)) => run(&script_of(paths), &paths.home),
-        };
-        let (found, word_said, line) = match answered {
-            Ok(answered) => {
+        // The reference's `try` spans the check and what is read of it; a panic there is its `except Exception` arm
+        // (D15), so `running` is cleared below whatever happened.
+        let ended = catch(|| {
+            let mut why: Vec<&'static str> = Vec::new();
+            let answered = match (&self.inner.check_with, &self.inner.run) {
+                (Some(check), _) => check(&script_of(paths), &paths.home, &mut why),
+                (None, None) => Ok(run_check(
+                    &script_of(paths),
+                    &paths.home,
+                    CHECK_SECONDS,
+                    &mut why,
+                )),
+                (None, Some(run)) => run(&script_of(paths), &paths.home),
+            };
+            answered.map(|answered| {
                 let found = answered
                     .as_ref()
                     .and_then(|(code, printed)| offer(code, printed));
@@ -800,8 +816,11 @@ impl IdleUpdateCheck {
                 };
                 let line = said(&answered, why.first().copied());
                 (found, word_said, line)
-            }
-            Err(_) => (
+            })
+        });
+        let (found, word_said, line) = match ended {
+            Ok(Ok(ended)) => ended,
+            Ok(Err(_)) | Err(_) => (
                 None,
                 "unanswered",
                 format!("{LOG_PREFIX}could not check: {}", english("failed")),
@@ -824,11 +843,12 @@ impl IdleUpdateCheck {
             let mut held = lock(&self.inner.held);
             (held.said.take(), held.found.take(), held.line.take())
         };
+        // Each `except Exception: pass`, a panic too (D15).
         if let Some(line) = line {
-            let _ = (self.inner.log)(&line);
+            let _ = catch(|| (self.inner.log)(&line));
         }
         if let Some(said_word) = said_word {
-            let _ = bound.with(|scoped| scoped.count(&word(said_word)));
+            let _ = catch(|| bound.with(|scoped| scoped.count(&word(said_word))));
         }
         if said_word == Some("offered") {
             if let Some(found) = found {
@@ -933,9 +953,10 @@ fn busy(view: &dyn View) -> bool {
         .chain(OBSERVING)
         .copied()
         .collect();
-    match view.records_in(&wanted) {
-        Ok(rows) => !rows.is_empty(),
-        Err(_) => true,
+    // `except Exception: return True` - a panic too (D15).
+    match catch(|| view.records_in(&wanted)) {
+        Ok(Ok(rows)) => !rows.is_empty(),
+        _ => true,
     }
 }
 
