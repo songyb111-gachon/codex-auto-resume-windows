@@ -462,10 +462,17 @@ impl Watcher {
                 // The stack's `stop`: what it never took ends as the toast, off this thread (`_complete(notice, False)`).
                 let waiting = self.events.detach_cards();
                 if !waiting.is_empty() {
+                    let paths = self.paths();
                     car_machine::stack::spawn_deep(move || {
-                        for notice in waiting {
-                            crate::notices::complete(&notice, &Value::Bool(false));
-                        }
+                        complete_untaken(
+                            waiting,
+                            |notice| crate::notices::complete(notice, &Value::Bool(false)),
+                            |line| {
+                                if let Some(paths) = &paths {
+                                    log_line(paths, line);
+                                }
+                            },
+                        );
                     });
                 }
                 answer(true)
@@ -649,9 +656,7 @@ impl Watcher {
     /// One line in the watcher's log, where it runs.
     fn log(&self, line: &str) {
         if let Some(paths) = self.paths() {
-            let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
-                .with_rename(car_platform::files::rename);
-            log.info(line, &crate::clock::LogClock::here());
+            log_line(&paths, line);
         }
     }
 
@@ -736,10 +741,56 @@ impl Watcher {
     }
 }
 
+/// One line in the log of the watcher at `paths`.
+fn log_line(paths: &car_config::Paths, line: &str) {
+    let log = car_config::logbook::Logbook::open(&paths.log_file, "", &[])
+        .with_rename(car_platform::files::rename);
+    log.info(line, &crate::clock::LogClock::here());
+}
+
+/// The card stack's `_complete(notice, False)` for each notice it never took, each through its `_quietly`
+/// (`ui/card/stack.py:259`, D15): a panic costs that notice alone and is the line the reference wrote for it.
+fn complete_untaken<T>(waiting: Vec<T>, complete: impl Fn(&T) -> bool, log: impl Fn(&str)) {
+    for notice in waiting {
+        if let Err(failed) = crate::fail::guarded(|| Ok(complete(&notice))) {
+            crate::fail::quietly(|| {
+                log(&format!(
+                    "notification card callback failed ({})",
+                    failed.class
+                ))
+            });
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use car_policy::plug::{HookFailed, Plug};
+
+    /// D15: a notice the card stack never took whose completion panics costs that notice alone - said as the stack's
+    /// `_quietly` said it - and the notices after it are still completed.
+    #[test]
+    fn a_panic_completing_one_untaken_notice_costs_that_notice_alone() {
+        let completed: Mutex<Vec<&str>> = Mutex::new(Vec::new());
+        let lines: Mutex<Vec<String>> = Mutex::new(Vec::new());
+        complete_untaken(
+            vec!["first", "second", "third"],
+            |notice| {
+                if *notice == "first" {
+                    panic!("KeyError: 'id'");
+                }
+                completed.lock().unwrap().push(notice);
+                true
+            },
+            |line| lines.lock().unwrap().push(line.to_owned()),
+        );
+        assert_eq!(*completed.lock().unwrap(), ["second", "third"]);
+        assert_eq!(
+            *lines.lock().unwrap(),
+            ["notification card callback failed (KeyError)"]
+        );
+    }
     use std::sync::atomic::{AtomicI64, Ordering};
 
     /// A plug with state of its own: each `supervise_held` answers how many times this one plug object was asked.
