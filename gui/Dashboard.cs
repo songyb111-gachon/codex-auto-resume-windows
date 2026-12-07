@@ -953,7 +953,7 @@ namespace CodexAutoResume
             {
                 int top = y + Px(4) + (Font.Height - high) / 2;
                 int wide = (int)Math.Round(words * (0.6 + 0.4 * CodexAutoResume.Skeleton.Share(index, 0)));
-                int length = (int)Math.Round(track * new[] { 0.82, 0.46, 0.24 }[index]);
+                int length = (int)Math.Round(track * (index == 0 ? 0.82 : index == 1 ? 0.46 : 0.24));
                 bars.Add(new Rectangle(mirrored ? Width - wide : 0, top, wide, high));
                 bars.Add(new Rectangle(mirrored ? Width - words - Px(12) - length : words + Px(12), top, length, high));
             }

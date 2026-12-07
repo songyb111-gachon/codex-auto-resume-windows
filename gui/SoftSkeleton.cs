@@ -411,7 +411,11 @@ namespace CodexAutoResume
                     {
                         var blend = new ColorBlend(3);
                         blend.Colors = new[] { tone, band, tone };
-                        blend.Positions = new[] { 0f, 0.5f, 1f };
+                        // Filled one by one: a constant array initializer makes a class the compiler names at random (normalize_pe).
+                        var positions = new float[3];
+                        positions[1] = 0.5f;
+                        positions[2] = 1f;
+                        blend.Positions = positions;
                         brush.InterpolationColors = blend;
                         Region clip = g.Clip;
                         try
@@ -440,8 +444,17 @@ namespace CodexAutoResume
         /// rows of words of different lengths rather than as a grid, and the same every time.
         internal static double Share(int row, int column)
         {
-            double[] shares = { 0.78, 0.52, 0.66, 0.44, 0.6, 0.7, 0.48 };
-            return shares[(row * 3 + column * 2) % shares.Length];
+            // A switch, not a constant array: an array initializer makes a class the compiler names at random (normalize_pe).
+            switch ((row * 3 + column * 2) % 7)
+            {
+                case 0: return 0.78;
+                case 1: return 0.52;
+                case 2: return 0.66;
+                case 3: return 0.44;
+                case 4: return 0.6;
+                case 5: return 0.7;
+                default: return 0.48;
+            }
         }
     }
 }
