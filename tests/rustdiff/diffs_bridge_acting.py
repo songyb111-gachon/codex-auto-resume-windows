@@ -156,7 +156,11 @@ class ActingBase(BridgeBase):
 
     def run_both(self, kind, *, requests=None, world=None, tune=None, label="", mode="serve", argv=(),
                  method=None, args=(), stdin=None, held=False):
-        """Both sides on fresh copies at one path; everything compared. Returns the reference's output."""
+        """Both sides on fresh copies at one path; everything compared. Returns the reference's output.
+
+        `held`: True judges the method's answer through `intended.held`; a tuple of file names (seat cxstart) judges the
+        answer, those files' text (the workspace as `<ws>`, a log line's time left out) and whether python_launcher was
+        asked as one value there, and compares the other files and the other Host calls as always."""
         ran = []
         for side in ("reference", "rust"):
             workspace = self.workspace(kind, tune)
@@ -185,6 +189,9 @@ class ActingBase(BridgeBase):
             ran.append((code, out, err, files, aw.state_dump(home), calls, result))
         (code, expected, err, files, state, calls, result), (code2, actual, _, files2, state2, calls2, result2) = ran
         label = label or "a stream"
+        if isinstance(held, tuple):
+            result, files, calls = held_run(workspace, held, result, files, calls)
+            result2, files2, calls2 = held_run(workspace, held, result2, files2, calls2)
         if actual != expected:
             at = next((index for index, (a, b) in enumerate(zip(actual, expected)) if a != b),
                       min(len(actual), len(expected)))
@@ -211,6 +218,28 @@ class ActingBase(BridgeBase):
 
 
 MISSING = object()
+
+
+def held_run(workspace: Path, names: tuple, result, files: dict, calls: list):
+    """One side of a run whose answer, files `names` and python_launcher question go to `intended.held` as one value
+    (`run_both(held=names)`): that value, the other files, the other Host calls."""
+    spelled = sorted({str(workspace), str(workspace.resolve())}, key=len, reverse=True)
+
+    def text(data):
+        if data is None:
+            return None
+        found = data.decode("utf-8")
+        for each in spelled:
+            found = found.replace(each, "<ws>")
+        # A note's time is the local clock's: its words are what is judged.
+        return "".join(line.split("] ", 1)[1] if line.startswith("[") and "] " in line else line
+                       for line in found.splitlines(keepends=True))
+
+    value = {"answer": result, "python_launcher asked": any(call[:1] == ["python_launcher"] for call in calls or [])}
+    value.update({name: text(files.get("home/" + name)) for name in names})
+    held_files = {"home/" + name for name in names}
+    rest = {name: data for name, data in files.items() if name not in held_files}
+    return value, rest, [call for call in calls or [] if call[:1] != ["python_launcher"]]
 
 
 def first_difference(theirs, mine, path="") -> str:
@@ -937,6 +966,26 @@ class ControlCallDiff(ActingBase):
                             **world)
                 self.call("start_for_codex", [seconds], world=made, tune=chained(launcher, setting(False), on, tune),
                           label="start for Codex through a plug's route: " + label)
+        # Seat cxstart: a Rust installation (its host at app\bin, the runtime.json its setup writes) in Codex's
+        # kill-on-close job. The route is handed the host's line, the sign-in value's - v0.6.26's line names a
+        # pythonw.exe a Rust installation does not have (every start said "failed: StartupError") - and the host with
+        # runtime.json is installed where v0.6.26 looked only for watcher-launcher.py: INTENDED (intended.json
+        # cxstart-rust-home-start). With neither runtime.json nor a launcher both refuse alike.
+        host = write_file("home/app/bin/CodexAutoResume.exe", b"host")
+        record = write_file("home/runtime.json", "{}\r\n")
+
+        def gone(ws):
+            (ws / "home" / "watcher-launcher.py").unlink()
+        homes = [("a Rust installation beside a left launcher", chained(launcher, host, record)),
+                 ("a Rust installation with no launcher", chained(launcher, gone, host, record)),
+                 ("program files an uninstall left", chained(launcher, gone, host))]
+        for label, tune in homes:
+            with self.subTest(rust_home=label):
+                made = {"watcher_running": False, "process_context": JOBS[0],
+                        "start_plug": {"route": {"pid": 4242}, "told": False, "record": True}}
+                self.run_both("acts", method="start_for_codex", args=[0], world=made,
+                              tune=chained(setting(False), on, tune), held=("route.log", "logs/codex-start.log"),
+                              label="start for Codex through a plug's route: " + label)
         full = write_file("home/logs/codex-start.log", "".join("[2026-01-01 00:00:%02d] old %d\n" % (i, i)
                                                                 for i in range(60)))
         self.call("start_for_codex", [0], world={"process_context": JOBS[3]}, tune=chained(launcher, full),

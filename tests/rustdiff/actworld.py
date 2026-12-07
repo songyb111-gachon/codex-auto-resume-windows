@@ -315,13 +315,17 @@ if world.get("status_plug") is not None:
 if world.get("start_plug") is not None:
     # Integration 12: a plug that names a start route at P9 (`route`: what its start answers; no `route`, DEFER), says
     # why it held one (`held`), and - unless `told` is false - is told what core made of it, each word a line of
-    # told.log in the home (`told_raises`: its told raises after writing).
+    # told.log in the home (`told_raises`: its told raises after writing). With `record` (seat cxstart) the command
+    # line its start is handed is a line of route.log in the home.
     from codex_auto_resume import edition as _edition
     from codex_auto_resume.domain.plug import DEFER as _DEFER, Plug as _Plug
     _start = world["start_plug"]
 
     class _StartRoute:
         def start(self, command):
+            if _start.get("record"):
+                with open(_Path(spec["home"]) / "route.log", "a", encoding="utf-8", newline="\n") as record:
+                    record.write("%s\n" % command)
             return _start.get("route")
 
     class _ToldRoute(_StartRoute):

@@ -55578,5 +55578,53 @@
    }
   },
   "summary": "The Dashboard's strings carry one line more in every language, which its power card says while CAR_NO_POWER_ACTION is set; every other word is v0.6.26's."
+ },
+ {
+  "id": "cxstart-rust-home-start",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "2026-12-08, seat cxstart 5adfe604a: the start with Codex on a Rust installation"
+  },
+  "family": "diffs_bridge_acting",
+  "test": "ControlCallDiff.test_start_for_codex",
+  "cases": {
+   "start for Codex through a plug's route: a Rust installation beside a left launcher": {
+    "reference": {
+     "answer": {
+      "value": "pid 7777; in a job (kill on close); started through WMI pid 4242"
+     },
+     "logs/codex-start.log": "pid 7777; in a job (kill on close); started through WMI pid 4242\n",
+     "python_launcher asked": true,
+     "route.log": "\"C:\\Program Files\\Example\\pythonw.exe\" \"-X\" \"disable-remote-debug\" \"<ws>\\home\\watcher-launcher.py\" \"run\"\n"
+    },
+    "rust": {
+     "answer": {
+      "value": "pid 7777; in a job (kill on close); started through WMI pid 4242"
+     },
+     "logs/codex-start.log": "pid 7777; in a job (kill on close); started through WMI pid 4242\n",
+     "python_launcher asked": false,
+     "route.log": "\"<ws>\\home\\app\\bin\\CodexAutoResume.exe\" \"--home\" \"<ws>\\home\" \"run\"\n"
+    }
+   },
+   "start for Codex through a plug's route: a Rust installation with no launcher": {
+    "reference": {
+     "answer": {
+      "value": "pid 7777; in a job (kill on close); not started: not installed"
+     },
+     "logs/codex-start.log": "pid 7777; in a job (kill on close); not started: not installed\n",
+     "python_launcher asked": false,
+     "route.log": null
+    },
+    "rust": {
+     "answer": {
+      "value": "pid 7777; in a job (kill on close); started through WMI pid 4242"
+     },
+     "logs/codex-start.log": "pid 7777; in a job (kill on close); started through WMI pid 4242\n",
+     "python_launcher asked": false,
+     "route.log": "\"<ws>\\home\\app\\bin\\CodexAutoResume.exe\" \"--home\" \"<ws>\\home\" \"run\"\n"
+    }
+   }
+  },
+  "summary": "On a Rust installation the start with Codex hands a plug's route the host's line, the one the sign-in value names, where v0.6.26 handed a pythonw.exe line the Rust build cannot run (every start failed with StartupError), and the host with runtime.json counts as installed where v0.6.26 looked only for watcher-launcher.py."
  }
 ]
