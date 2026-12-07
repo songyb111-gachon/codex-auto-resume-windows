@@ -32,6 +32,11 @@ fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
             args.get(1).unwrap_or(&Value::Null),
         )),
         "lan" => Ok(state::lan()),
+        "idna" => Ok(state::idna(args.first().unwrap_or(&Value::Null))),
+        "lan_named" => Ok(state::lan_named(
+            args.first().unwrap_or(&Value::Null),
+            args.get(1).unwrap_or(&Value::Null),
+        )),
         _ => Err("UnknownOp".into()),
     }
 }

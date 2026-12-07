@@ -306,6 +306,90 @@ class PortFixALanDiff(unittest.TestCase):
                              "COMPUTERNAME %s" % ("set" if "COMPUTERNAME" in environment else "absent"))
 
 
+# --------------------------------------------------- seat advhost (AUDIT-LEFT W3): a computer name that is not ASCII
+# `socket.getaddrinfo` hands Windows a str host encoded with the `idna` codec (socketmodule.c's
+# PyUnicode_AsEncodedString(host, "idna")). The codec itself is held to car-adv's `courier::idna::encode` over every
+# code point alone and a seeded corpus of mixed labels; `lan_addresses` with `socket.gethostname` patched and
+# `socket.getaddrinfo` standing in for the system's lookup - it encodes as the C code does and answers fixed addresses,
+# so nothing is resolved and no request leaves the PC.
+IDNA = r'''
+import json, sys
+found = []
+for name in json.loads(sys.stdin.read()):
+    try:
+        found.append(name.encode("idna").decode("ascii"))
+    except UnicodeError:
+        found.append(None)
+print(json.dumps(found))
+'''
+
+LAN_NAMED = r'''
+import json, socket, sys
+from codex_auto_resume_advanced.courier import api
+names, canned = json.loads(sys.argv[1])
+found = []
+for name in names:
+    asked = []
+    def lookup(host, port, family=0, *rest, **named):
+        encoded = host.encode("idna") if isinstance(host, str) else host
+        asked.append(encoded.decode("ascii"))
+        return [(socket.AF_INET, socket.SOCK_STREAM, 0, "", (each, 0)) for each in canned]
+    socket.gethostname = lambda: name
+    socket.getaddrinfo = lookup
+    found.append({"addresses": api.lan_addresses(), "asked": asked})
+print(json.dumps(found))
+'''
+
+# Every kind of character nameprep treats apart: ASCII, the dots, B.1 (mapped to nothing), case and compatibility
+# mappings, combining marks of several classes (reordered, composed or blocked), Hangul syllables and jamo, scripts
+# right to left, prohibited characters, a sharp s, the ACE prefix's letters, and characters Unicode 3.2 did not have.
+POOL = ("aAzZ09-xn" + ".。．｡" + "­​‍️" + "ßİΣςẞÅΩ"
+        + "ﬁ㎒①Ａ½" + "ȩְཱི̣́̀̂̈ͅ"
+        + "éÅẠ각가한국ㄱ"
+        + "אבال١‏" + "　 ￹⿰\U000e0001" + "例テ\U0001f600͸")
+
+
+def idna_corpus() -> list:
+    import random
+    picked = random.Random(396)
+    names = [chr(point) for point in range(0x110000) if not 0xD800 <= point < 0xE000]
+    names += ["".join(picked.choice(POOL) for _ in range(picked.randint(1, 8))) for _ in range(30000)]
+    names += ["a" * 63, "a" * 64, "한" * 20, "ß" * 40, "ß" * 31 + "x", "xn--ü", "a..b", "한..x"]
+    return names
+
+
+class PortFixAIdnaDiff(unittest.TestCase):
+    """Seat advhost (row 396): `courier::idna::encode` answers what the tag's Python's `name.encode("idna")` does - the
+    encoded name, or None where the codec raises - for every code point and 30,000 seeded mixed names."""
+
+    def test_every_name_encodes_as_the_codec_does(self):
+        names = idna_corpus()
+        done = advref.run(IDNA, stdin=json.dumps(names).encode("utf-8"))
+        self.assertEqual(done.returncode, 0, done.stderr[-2000:])
+        expected = json.loads(done.stdout.decode("utf-8"))
+        [actual] = rust([["idna", names]])
+        self.assertIn("ok", actual)
+        wrong = [(name, want, got) for name, want, got in zip(names, expected, actual["ok"]) if want != got]
+        self.assertEqual(wrong[:20], [], "%d of %d differ" % (len(wrong), len(names)))
+        self.assertEqual(len(actual["ok"]), len(names))
+
+
+class PortFixALanNamedDiff(unittest.TestCase):
+    """Seat advhost (row 396): `lan_addresses` with the host name given and the lookup standing in: the name Windows is
+    asked for and the addresses kept are the tag's, and a name the codec refuses is never looked up."""
+
+    def test_the_lookup_is_asked_for_the_encoded_name(self):
+        names = ["ExampleUser-PC", "한국-PC", "straße", "ＥＸＡＭＰＬＥ",
+                 "例え.テスト.", "한..국", "ß" * 40, "a" * 64, "aمثال"]
+        canned = ["10.0.0.5", "127.0.0.1", "169.254.1.1", "10.0.0.5", "0.0.0.0", "224.0.0.1", "192.168.1.2",
+                  "172.16.0.9", "10.1.1.1", "10.2.2.2"]
+        expected = reference(LAN_NAMED, json.dumps([names, canned]))
+        [actual] = rust([["lan_named", names, canned]])
+        self.assertEqual(actual, {"ok": expected})
+        self.assertEqual(expected[1], {"addresses": ["10.0.0.5", "192.168.1.2", "172.16.0.9", "10.1.1.1"],
+                                       "asked": ["xn---pc-lt8lk11n"]})
+
+
 # ------------------------------------------------------------------------------- a5: the real transport's sends pool
 from rustdiff.appserverdiff import AppBase, Fake, facts, op  # noqa: E402
 

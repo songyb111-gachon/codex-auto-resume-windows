@@ -61,3 +61,62 @@ pub fn lan() -> Value {
             .collect(),
     )
 }
+
+fn texts(value: &Value) -> Vec<String> {
+    match value {
+        Value::Array(items) => items
+            .iter()
+            .map(|item| match item {
+                Value::Str(text) => text.as_str().unwrap_or_default().to_owned(),
+                _ => String::new(),
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// [names] -> each one's `name.encode("idna")` as text, or null where the codec raises (seat advhost).
+pub fn idna(names: &Value) -> Value {
+    Value::Array(
+        texts(names)
+            .iter()
+            .map(|name| {
+                car_adv::courier::idna::encode(name)
+                    .map_or(Value::Null, |text| text.as_str().into())
+            })
+            .collect(),
+    )
+}
+
+/// [names, [addresses]] -> for each name taken as the host name: {"addresses": lan_addresses(), "asked": the names
+/// the lookup was handed}, the lookup answering the given addresses for any name (seat advhost; nothing is resolved).
+pub fn lan_named(names: &Value, canned: &Value) -> Value {
+    let canned: Vec<[u8; 4]> = texts(canned)
+        .iter()
+        .filter_map(|text| {
+            text.parse::<std::net::Ipv4Addr>()
+                .ok()
+                .map(|address| address.octets())
+        })
+        .collect();
+    Value::Array(
+        texts(names)
+            .into_iter()
+            .map(|name| {
+                let asked = Mutex::new(Vec::<Value>::new());
+                let lookup = |handed: &str| {
+                    asked.lock().unwrap().push(handed.into());
+                    Some(canned.clone())
+                };
+                let addresses = car_adv::courier::api::lan_addresses_with(Some(name), &lookup);
+                object([
+                    (
+                        "addresses",
+                        Value::Array(addresses.iter().map(|each| each.as_str().into()).collect()),
+                    ),
+                    ("asked", Value::Array(asked.into_inner().unwrap())),
+                ])
+            })
+            .collect(),
+    )
+}
