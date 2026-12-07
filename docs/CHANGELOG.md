@@ -35,6 +35,10 @@ version...* takes you back with everything else kept.
   failed with `StartupError`, because it still looked for the Python runtime the Rust build does not have, and an installation
   without a file the Python version left behind was called not installed. It now starts the installed watcher program with the
   command Windows sign-in uses; a watcher just uninstalled from Codex is still never brought back.
+- **Going back with *Install another version...* to a version older than v0.6.16 starts the watcher again,** as going back to
+  v0.6.26 does: the state is converted for that version with the watcher stopped first, and the watcher then stayed off until the
+  next sign-in. An older version's installer also runs only once the installed core answers that no watcher can run; one that
+  cannot tell is asked to stop first, so two watchers never run side by side.
 - **An error Codex reports that this version does not know is recovered as a usage limit when the usage shows a window spent.** The
   conversation is continued after the reset instead of being left stopped; every error this version knows is handled exactly as
   before.
