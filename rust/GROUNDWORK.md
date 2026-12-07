@@ -18054,3 +18054,53 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
 * For W2 (advgil) and W3 (advhost), same crate: the car-adv files changed here are `product/measuring.rs` (the old `gettempdir` fn is gone, its one caller is `m4_hook_note`) and `examples/advcodex/ops_check.rs` (two ops). Neither
   touches `runtime/mod.rs`, `courier/api.rs` or `codex/session.rs`.
 
+## Seat acctmask: saved accounts told apart, and Show full email addresses (branch `car-v0627-acctmask`, from `bc5b118bf`, 2026-12-08)
+
+Issue #74 (reported by @umeyir061), the owner's decision of 2026-12-08. Two saved Gmail addresses that start with the same letter both
+read `u•••@g•••.com` in the advanced edition. An intended difference from v0.6.26, written down in `tests/rustdiff/intended.json`
+(`acctmask-*` entries).
+
+* The rule (`state/seam/accounts.rs` `masks`, its doc comment is the specification): over the different addresses shown together (the
+  white space around one ignored, letters compared as code points, so `ı`/`i` and `U`/`u` differ), group by v0.6.26's mask; a group of
+  one address keeps its mask, so a list with no collision is v0.6.26's entry by entry. In a group whose parts before @ differ every
+  member shows the same count of letters before @: the fewest in all (k = 2, 3, ...) that give each part its own string, and for one k
+  the start first (k from the start, then k-1 and the last 1, ... down to 1 and k-1); a shorter part shows what it has and the hidden
+  mark stays, so its length never shows. Members whose part before @ is the same widen the domain, they alone: the fewest letters of the
+  first label, else the whole domain. The rule reads only the set, never the order. `mask` (one address) is unchanged and is what
+  `codex::account::mask`, `shown_of` and the restart's before/after compare still use.
+* Where it shows: `Profiles::view` masks every saved address among the others (`view_shown(full)` for the Dashboard);
+  `control::autoswitch::meters` and the switch rows read `view_shown(full_email(runtime))`, so the rows, the candidate and
+  `switch_mask` agree; the account card (`control/account.rs` `view`) replaces the answer's `mask` with
+  `autoswitch::shown_address(runtime, email)` - masked among the saved accounts' addresses plus its own, so a saved account's card and
+  row read the same, and an unsaved account in use is told from the saved ones. The card kept after a switch signs in keeps the address it
+  was read with in memory (`Held::addresses`), never on disk. The edits in `control/account.rs` stay off the restart compare (lines
+  340-370, seat b2fix).
+* The setting: `account_auto_switch` gains `full_email` (registry SWITCH: 1 on, 2 off; default 2, off). The registry, the vocabulary and
+  PAGE_KEYS are generated from the tag, so `tests/rustdiff/gen_advpolicy.py` gained `AMENDED`, laid over the tag's dump before the files
+  are written (`--check` holds tag + amendment): `OptionKey::FullEmail`, the option, and `page.option.full_email` /
+  `page.option.full_email_note`. Storage, default, validation (a value it does not list refused, as every option's), the `advanced-list` read and
+  the `advanced-option` write are the options table's own; the `options` table has no CHECK on its keys, so no migration. On, the rows'
+  and the card's `mask` field carries the whole address (white space around it gone; None stays None), in the Dashboard's bridge answers
+  alone (`advanced-account`, `advanced-accounts`; no MCP tool and no API carries them).
+* The window: `AdvancedPage.cs` `IsSwitchChoice` takes `full_email` (drawn as the Dashboard's switch); `AdvancedAccounts.cs`
+  `WithoutAccountsChoice` hides it where no saved account is kept, `BuildFullEmailNote` draws its note under it. The 22 catalogs carry the
+  label and the note (appended, `build/l10n/advanced/*.basis.json` recorded; `l10n.py --advanced check` clean).
+* Display only: no log line, journal entry, diagnostics bundle or state file gets an address or a mask's extra letters
+  (`acctmask_card` test 3 scans every file the scratch home has but the sealed accounts and the diagnostics map, with the switch on).
+* rustdiff: the single-address mask is unchanged, so `ac.mask` (diffs_advaccount_pure) and `fn.mask` (diffs_advstore) stay EQUAL;
+  `Profiles.view` over saved addresses whose masks collide (diffs_advstore's damaged-files home: `a\ud800b@ex\udc00ample.com` and
+  `auth-nan@example.com`) is the intended difference. `diffs_advstore.Base.same` now hands each op's answers to
+  `intended.held_where_named` (an equal answer no entry names passes as before; the file dumps stay strict).
+  `gen_advpolicy.py --check` holds the tag plus AMENDED.
+* Tests: `tests/acctmask.rs` (written failing first: 7 of 9 red on a stub that was v0.6.26's mask; mutations - domain widening off, the
+  suffix tried first - each caught) and `tests/acctmask_card.rs` (nt-b's harness; the option's default, round trip and refusals; the card
+  and its row, masked and whole, an unsaved account in use, the card kept after a switch; the redaction; mutations - the card's override
+  off, the option read inverted, diagnostics given the list - each caught).
+
+CHANGELOG (advanced edition, for the main session to place):
+
+* Saved accounts whose addresses start alike are told apart: where two of them (or the account in use) would read the same, the
+  Dashboard shows just enough more letters to tell them apart (`um•••@g•••.com`, `ug•••@g•••.com`); a list with no such pair looks as
+  before (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+* New switch in Saved accounts: Show full email addresses (off by default) shows each saved account's whole address in this PC's
+  Dashboard; reports, diagnostics and logs keep them masked (reported by [@umeyir061](https://github.com/umeyir061), [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
