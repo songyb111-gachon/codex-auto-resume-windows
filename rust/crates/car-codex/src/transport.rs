@@ -836,8 +836,11 @@ impl Backend {
 
     /// `send_within` of a backend several threads share (car-engine's transport, whose P12 workers send beside the
     /// tick, as the reference's pool calls one `Backend.send` from each worker): the backend is held for its checks and
-    /// for the start alone, never while the receipt is waited for, so sends wait for their receipts beside each other
-    /// and the tick's own calls go on, as Python's unlocked backend does. Every answer is `send_within`'s.
+    /// while the start is made ready, both before the guard, and never inside the guard or while the receipt is waited
+    /// for. The guard is the state database's write lock and the tick holds the backend across a whole App Server call
+    /// (up to 25 s): a send that took the backend inside it held every other writer - a Pause, a Cancel - past SQLite's
+    /// busy time (REVRACE F2). So sends wait for their receipts beside each other and the tick's own calls go on, as
+    /// Python's unlocked backend does. Every answer is `send_within`'s.
     pub fn send_shared(
         backend: &std::sync::Mutex<Backend>,
         thread_id: &str,
@@ -849,16 +852,17 @@ impl Backend {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
         };
-        let checked = held().send_preflight(thread_id, prompt);
-        let (text, remote) = match checked {
-            Ok(found) => found,
-            Err(refused) => return refused,
+        let spawn = {
+            let mut backend = held();
+            match backend.send_preflight(thread_id, prompt) {
+                Ok((text, remote)) => backend.send_spawn(thread_id, &text, remote),
+                Err(refused) => return refused,
+            }
         };
         let mut started: Option<std::result::Result<Child, ()>> = None;
         let entered = scope(&mut |permitted: bool| {
             if permitted {
-                let start = held().send_start(thread_id, &text, remote);
-                started = Some(start.map_err(|_| ()));
+                started = Some(start_send(&spawn).map_err(|_| ()));
             }
         });
         sent(thread_id, entered, started)
@@ -895,19 +899,23 @@ impl Backend {
         preflight.map_err(|_| not_started("queue_preflight_failed"))
     }
 
-    /// The one place that starts a send: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the
-    /// managed daemon), console-less, its output piped.
+    /// A send's start: `codex queue --thread <id> --message=<text>` (`--remote unix://` for the managed daemon),
+    /// console-less, its output piped.
     fn send_start(
         &self,
         thread_id: &str,
         text: &str,
         remote: bool,
     ) -> std::result::Result<Child, car_platform::spawn::SpawnError> {
-        let spawn = Spawn::new(self.send_argv(thread_id, text, remote))
+        start_send(&self.send_spawn(thread_id, text, remote))
+    }
+
+    /// The process a send starts, made ready: its command line, environment and folder.
+    fn send_spawn(&self, thread_id: &str, text: &str, remote: bool) -> Spawn {
+        Spawn::new(self.send_argv(thread_id, text, remote))
             .with_env(self.environment())
             .with_cwd(&self.codex_home)
-            .with_streams(Stream::Null, Stream::Piped, Stream::Null);
-        SystemStarter.start_listed_guarded(&spawn, cfg!(test))
+            .with_streams(Stream::Null, Stream::Piped, Stream::Null)
     }
 
     /// `delete_queue(thread_id, queue_id)`: whether the App Server says it deleted our queued message.
@@ -943,6 +951,11 @@ impl Backend {
     pub fn rows(&self) -> Option<&[Value]> {
         self.rows.as_deref()
     }
+}
+
+/// The one place that starts a send, from what [`Backend::send_spawn`] made ready (no backend held).
+fn start_send(spawn: &Spawn) -> std::result::Result<Child, car_platform::spawn::SpawnError> {
+    SystemStarter.start_listed_guarded(spawn, cfg!(test))
 }
 
 /// The answer of a send no process was started for.

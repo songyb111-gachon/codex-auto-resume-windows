@@ -24,3 +24,9 @@ car-scheduler = { path = "../car-scheduler" }
 car-store = { path = "../car-store" }
 car-surface = { path = "../car-surface" }
 car-words = { path = "../car-words" }
+
+# REVRACE F2: its own harness - started as `codex.exe` it is the stand-in engine.
+[[test]]
+name = "f2_backend_outside_guard"
+path = "tests/f2_backend_outside_guard.rs"
+harness = false
