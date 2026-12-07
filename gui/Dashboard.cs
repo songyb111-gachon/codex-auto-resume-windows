@@ -777,7 +777,7 @@ namespace CodexAutoResume
             int room = Math.Max(0, ClientSize.Width - Padding.Horizontal);
             int wide = Math.Min(SkeletonWidth, room);
             int line = Math.Min(Math.Max(1, ClientSize.Height - Padding.Vertical), Font.Height);
-            int high = Math.Min(Skeleton.BarHeight(Font), line);
+            int high = Math.Min(CodexAutoResume.Skeleton.BarHeight(Font), line);
             int x = Mirror.Of(this) ? ClientSize.Width - Padding.Right - wide : Padding.Left;
             return new Rectangle(x, Padding.Top + (line - high) / 2, wide, high);
         }

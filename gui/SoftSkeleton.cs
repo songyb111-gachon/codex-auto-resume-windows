@@ -17,8 +17,9 @@ namespace CodexAutoResume
     /// with one soft band of light sweeping slowly across them (Skeleton), and when its data comes the bars fade out over it
     /// in brand's transition (Motion.Duration) - never cut. With motion reduced the bars stand still and go at once.
     ///
-    /// Its delay is a one-shot timer, started only while an owner is on screen; a wait whose owners are all hidden is asked
-    /// how long it has waited when an owner is painted next. Its sweep and fade run on Skeleton's one timer, which runs
+    /// Its delay counts from the moment an owner is first on screen - a person waits only for what they can see; a wait
+    /// begun while its window is still being made, and answered before it shows, never shows anything - on a one-shot
+    /// timer started only then. Its sweep and fade run on Skeleton's one timer, which runs
     /// only while a skeleton is on screen and visible.
     internal sealed class SkeletonWait : IDisposable
     {
@@ -61,7 +62,11 @@ namespace CodexAutoResume
             {
                 // Asked as an owner is painted: a delay that ran out while every owner was hidden is over now, and a fade
                 // whose time is up has nothing left to draw. Painted as it stands, so neither asks for another paint.
-                if (waiting && !shown && waited.ElapsedMilliseconds >= BusyHold.Milliseconds) Show(false);
+                if (waiting && !shown)
+                {
+                    if (!waited.IsRunning) StartDelay();
+                    else if (waited.ElapsedMilliseconds >= BusyHold.Milliseconds) Show(false);
+                }
                 if (fadingOut && fading.Elapsed.TotalMilliseconds >= Motion.Duration)
                 {
                     fadingOut = false;
@@ -95,7 +100,7 @@ namespace CodexAutoResume
             shown = false;
             fadingOut = false;
             fading.Reset();
-            waited.Restart();
+            waited.Reset();
             StartDelay();
             Changed();
             RepaintAll();
@@ -179,6 +184,7 @@ namespace CodexAutoResume
         private void StartDelay()
         {
             if (!waiting || shown || !AnyShown()) return;
+            if (!waited.IsRunning) waited.Start();
             if (delay == null)
             {
                 delay = new Timer();

@@ -1295,6 +1295,8 @@ namespace CodexAutoResume
                     {
                         if (Ok(reply)) ApplyStatistics(Map(reply, "result"));
                         else MarkStatisticsUnavailable();
+                        // v0.6.27-beta.2 (seat skel): the first numbers written, or the read's failure - the wait is over.
+                        statsSkeleton.End();
                     }
                     finally { LayOutHeld(held); }
                 };
