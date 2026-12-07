@@ -182,10 +182,12 @@ fn the_mcp_server_starts_it_only_for_an_installation() {
     made.project_root = text(&checkout);
     assert_eq!(car_config::paths::installed_home(&made.project_root), None);
     let default = made.paths(None).expect("the default home").home;
+    // The place as the product spells a home it resolves (the long spelling), or TEMP's own (8.3 on a runner: RUNNER~1).
+    let long = text(&std::fs::canonicalize(&place).unwrap());
+    let long = long.strip_prefix(r"\\?\").unwrap_or(&long).to_lowercase();
+    let spelled = default.to_lowercase();
     assert!(
-        default
-            .to_lowercase()
-            .starts_with(&text(&place).to_lowercase()),
+        spelled.starts_with(&text(&place).to_lowercase()) || spelled.starts_with(&long),
         "the default home is the scratch place's: {default}"
     );
     with_logs(&made, None);

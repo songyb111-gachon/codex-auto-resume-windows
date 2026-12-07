@@ -86,7 +86,11 @@ fn scratch(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("car-heldfix-moved-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    folder
+    // The long spelling, never TEMP's 8.3 one (a runner's RUNNER~1): the app's engines come from its process list, whose
+    // image paths are long, and v0.6.26 compares them with the resolved builds in bin by normcase alone.
+    let long = std::fs::canonicalize(&folder).unwrap();
+    let long = long.to_string_lossy();
+    std::path::PathBuf::from(long.strip_prefix(r"\\?\").unwrap_or(&long))
 }
 
 fn write(path: &Path, bytes: &str) -> String {
