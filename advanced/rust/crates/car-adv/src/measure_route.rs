@@ -153,6 +153,28 @@ fn withdraw_ours(backend: &mut Backend, reads: &Reads<'_>, answered: &[String]) 
     Some(!marked_left && !answered_left)
 }
 
+/// How many times a step reads Codex's queue for its item before it stops looking.
+const QUEUE_READS: usize = 3;
+
+/// `row`, read again a poll apart, up to [`QUEUE_READS`] times, where the queue cannot be read (its database busy or
+/// being replaced): what was found, and how many reads it took.
+fn row_read_again(
+    ctx: &mut Context<'_>,
+    reads: &Reads<'_>,
+    queue_id: &str,
+) -> (Option<(bool, bool)>, usize) {
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let found = reads.row(queue_id);
+        if found.is_some() || tries >= QUEUE_READS {
+            return (found, tries);
+        }
+        let poll = ctx.timing.m2b_poll;
+        ctx.world.sleep(poll);
+    }
+}
+
 /// What [`withdraw_ours`] found, in the record: `withdrawn` (none of ours left queued) and `withdrawal_checked`.
 fn note_withdrawn(seen: &mut Map, prefix: &str, found: Option<bool>) {
     put(
@@ -369,6 +391,8 @@ fn deliver(
     let (accepted, queue_id) = add(backend, reads.thread, words);
     put(&mut seen, "add_accepted", flag(accepted));
     let Some(queue_id) = queue_id else {
+        // An add refused may still have left a row, which would run unasked: withdrawn all the same.
+        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &[]));
         return Step::new(
             seen,
             End::Blocked(
@@ -496,6 +520,8 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
     let (accepted, queue_id) = add(backend, reads.thread, words);
     put(&mut seen, "add_accepted", flag(accepted));
     let Some(queue_id) = queue_id else {
+        // An add refused may still have left a row: whatever holds the marker is withdrawn all the same.
+        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &[]));
         return Step::new(
             seen,
             End::Blocked(
@@ -503,36 +529,51 @@ fn withdraw(ctx: &mut Context<'_>, backend: &mut Backend, reads: &Reads<'_>, wor
             ),
         );
     };
+    // From here on every early end withdraws the item first: one left queued runs once the person's turn ends.
+    let answered = [queue_id.clone()];
     let canonical = ids::is_uuid(&Value::from(queue_id.as_str()));
     put(&mut seen, "queue_id_canonical", flag(canonical));
     if !canonical {
+        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
         return Step::new(
             seen,
             End::Fail("the add answered an id that is not a canonical queue id"),
         );
     }
-    let Some((exists, has_marker)) = reads.row(&queue_id) else {
+    let (row, tries) = row_read_again(ctx, reads, &queue_id);
+    put(&mut seen, "queue_reads", count(tries));
+    let Some((exists, has_marker)) = row else {
+        let withdrawn = withdraw_ours(backend, reads, &answered);
+        note_withdrawn(&mut seen, "", withdrawn);
         return Step::new(
             seen,
-            End::Blocked("Codex's queue could not be read, so the item could not be found"),
+            End::Blocked(if withdrawn == Some(true) {
+                "Codex's queue could not be read, so the item could not be found: it was withdrawn by the id the add answered and nothing is proven; run mqr again"
+            } else {
+                "Codex's queue could not be read and the item could not be seen withdrawn: remove the probe's message from the throwaway conversation's queue in the Codex app, then run mqr again"
+            }),
         );
     };
     put(&mut seen, "queue_row_found", flag(exists && has_marker));
     if exists && !has_marker {
+        note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
         return Step::new(seen, End::Fail("the queued item does not carry the marker"));
     }
     if !exists {
         let others = reads.queued().unwrap_or_default();
+        if others.iter().any(|id| *id != queue_id) {
+            note_withdrawn(&mut seen, "", withdraw_ours(backend, reads, &answered));
+            return Step::new(
+                seen,
+                End::Fail("the queue id the add answered is not the id of the queued item"),
+            );
+        }
+        // The long turn ended and the app took the item at once: nothing to withdraw.
         return Step::new(
             seen,
-            if others.iter().any(|id| *id != queue_id) {
-                End::Fail("the queue id the add answered is not the id of the queued item")
-            } else {
-                // The long turn ended and the app took the item at once: nothing to withdraw.
-                End::Blocked(
-                    "the item was taken before it could be withdrawn: start a longer turn in the throwaway conversation, then run mqr again",
-                )
-            },
+            End::Blocked(
+                "the item was taken before it could be withdrawn: start a longer turn in the throwaway conversation, then run mqr again",
+            ),
         );
     }
     let deleted = backend
