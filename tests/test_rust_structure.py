@@ -102,7 +102,7 @@ STANDARD_GRAPH = {
     "car-store": {"car-machine", "car-policy"},
     "car-scheduler": {"car-machine", "car-policy"},
     "car-codex": {"car-config", "car-machine", "car-platform", "car-policy"},
-    "car-engine": {"car-codex", "car-machine", "car-policy", "car-scheduler", "car-words"},
+    "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
     "car-control": {"car-brand", "car-codex", "car-config", "car-machine", "car-platform", "car-policy", "car-store",
                     "car-surface", "car-words"},
@@ -139,10 +139,12 @@ DEV_ONLY = {"car-harness"}
 # What the engine must not reach, by name in its manifest and its source (B17: no sqlite3, ctypes, subprocess).
 ENGINE_FORBIDDEN_CRATES = {"rusqlite", "car-store", "car-platform", "windows", "windows-sys"}
 ENGINE_FORBIDDEN_WORDS = {"rusqlite", "car_store", "car_platform", "unsafe", "extern"}
-# The engine's own seam is what reaches Codex: the three files of car-engine that name car_codex are its adapters (seam.rs
-# implements the Store/Source/Backend traits over car-codex's, transport.rs wraps car-codex's Backend, detect.rs reads a
-# failure with car-codex's pure payload reader). A fourth fails.
-ENGINE_CODEX_FILES = {"detect.rs", "seam.rs", "transport.rs"}
+# B17 as written: the engine reaches Codex only through its injected adapters and names no Codex-reading crate - no
+# dependency on car-codex of any kind, and no file of car-engine that names car_codex. Seat a1b17 moved the three that did
+# (seam.rs's reader over LocalSource and transport.rs's backend went to car-watcher's join/codex.rs, where the engine is
+# wired; detect.rs asks its Source for car-codex's pure payload readers), so the set is empty and any file is a finding.
+ENGINE_CODEX_CRATES = {"car-codex"}
+ENGINE_CODEX_FILES: set[str] = set()
 # B17: car-machine "depends on no crate of ours, only on indexmap and serde_json".
 MACHINE_THIRD_PARTY = {"indexmap", "serde_json"}
 
@@ -178,6 +180,9 @@ def b17_findings(tree: Tree) -> list[str]:
     for kind in ("normal", "build"):
         for dep in sorted(declared[kind] & ENGINE_FORBIDDEN_CRATES):
             found.append("car-engine depends on %s" % dep)
+    for kind in ("normal", "build", "dev"):
+        for dep in sorted(declared[kind] & ENGINE_CODEX_CRATES):
+            found.append("car-engine has a %s dependency on %s, a crate that reads Codex" % (kind, dep))
     codex_files = set()
     for crate, rel, src in tree.product(STD, only={"car-engine"}):
         for word in sorted(src.words() & ENGINE_FORBIDDEN_WORDS):
@@ -191,7 +196,8 @@ def b17_findings(tree: Tree) -> list[str]:
         if "car_codex" in src.words():
             codex_files.add(short(rel))
     if codex_files != ENGINE_CODEX_FILES:
-        found.append("car-engine files naming car_codex: %s, expected %s" % (sorted(codex_files), sorted(ENGINE_CODEX_FILES)))
+        found.append("car-engine files naming car_codex: %s, expected %s (the engine reaches Codex through its seam alone)"
+                     % (sorted(codex_files), sorted(ENGINE_CODEX_FILES)))
     # The UI (the surfaces, the programs) never import Codex's readers: no dependency, and no mention.
     for crate in ("car-surface", "car-bin"):
         for kind in ("normal", "build", "dev"):
@@ -256,38 +262,35 @@ def process_start_sites(tree: Tree) -> set[tuple[str, str]]:
 # A1: only the watcher sends. A2: one send channel. A3: exact canonical UUID.
 # ---------------------------------------------------------------------------------------------------------------------
 SEND_CALLS = {"send", "send_within", "send_shared", "worker_send"}
-# Every place a message for a conversation is handed on: a call of a send-family method whose first two arguments name a
-# thread (or `worker_send()`, the closure that does the send on a worker). Core: car-engine only - Engine::dispatch hands the
-# one send on (to the backend or, in the advanced edition, the channel the plug names), dispatch_record is the same hand-over
-# for a record of the plug's own (P2), guarded_send enters the launch guard and calls the plug's channel inside it, and the
-# rest are the engine's three delegations (Caught, the Arc impl, shared_send) and the worker pool's slot (Engine::pooled).
-STANDARD_SEND_SITES = {
-    "car-engine caught.rs Caught::send", "car-engine caught.rs Caught::worker_send",
-    "car-engine delivery.rs Engine::pooled",
+# A1 as written: every message is handed on by Engine::dispatch. A send site is a call of a send-family method whose first two
+# arguments name a thread (or `worker_send()`, the closure that does the send on a worker); each must sit in the call tree of
+# a dispatch entry below. Engine::dispatch is the reference's `dispatch(row, ...)`; dispatch_record is the same function asked
+# with `record=True` (a record of the plug's own, P2); dispatch_measurement is a measurement's one send (the advanced edition's
+# m2b-try, v0.6.27-beta: the Goal channel tried on a throwaway conversation, asked through the plug as the watcher asks it).
+# The check (`undispatched`) reads the call graph by name: a site's function is a dispatch entry, a send-family method of a
+# seam (its own callers are send sites, checked the same way; who may define one is SEND_DEFINERS), or a function every one of
+# whose callers is one of these in turn. A function nobody calls, or one called from outside the tree, is a finding.
+DISPATCH_ENTRIES = {
     "car-engine dispatch.rs Engine::dispatch",
-    "car-engine plugrecords.rs Engine::dispatch_record", "car-engine plugrecords.rs guarded_send",
-    "car-engine seam.rs Arc::send", "car-engine seam.rs Arc::worker_send",
-    "car-engine transport.rs shared_send",
+    "car-engine measurement.rs Engine::dispatch_measurement",
+    "car-engine plugrecords.rs Engine::dispatch_record",
 }
-# The advanced edition: the Goal channel hands a send to its hands (the plug calls it, through guarded_send), and
-# measure.rs's m2b_try sends one measurement message on the probe conversation of a measurement (the Goal channel tried where
-# M2b was not measured, v0.6.27-beta). That second one is a send outside Engine::dispatch: see the return of seat ruststruct.
-ADVANCED_SEND_SITES = {"car-adv engine/goal.rs GoalChannel::send", "car-adv measure.rs m2b_try"}
 # Where a function named `send` that takes a `thread_id` is defined (the code a send path runs through): car-codex's Backend,
-# car-engine's seam, adapters and its caught wrapper, the watcher's refusing stand-in for a home with no backend, and the
-# advanced edition's channels.
+# car-engine's seam and its caught wrapper, the watcher's adapter over car-codex's Backend (B17: the engine's adapters live
+# in join/codex.rs, where the engine is wired) and its refusing stand-in for a home with no backend, and the advanced
+# edition's channels.
 SEND_DEFINERS = {
     "car-codex transport.rs Backend::send", "car-engine caught.rs Caught::send", "car-engine seam.rs Arc::send",
-    "car-engine transport.rs Transport::send", "car-watcher reading.rs NoBackend::send",
+    "car-watcher join/codex.rs Transport::send", "car-watcher reading.rs NoBackend::send",
     "car-adv engine/chat.rs ChatChannel::send", "car-adv engine/goal.rs GoalChannel::send",
     "car-adv engine/goal.rs GoalHands::send", "car-adv engine/markerfree.rs (item)",
     "car-adv engine/markerfree.rs MarkerFreeChannel::send", "car-adv engine/promptqueue.rs ImageChannel::send",
 }
-# The plug is asked for the sender once where core sends, and once for a record of its own (P2); Guarded::sender is the
-# plug's guard around the question (two delegations); the advanced edition asks in the Goal try and in its runtime's hook.
-SENDER_ASKED = {
-    "car-engine dispatch.rs Engine::dispatch", "car-engine plugrecords.rs Engine::dispatch_record",
-    "car-policy plug/mod.rs Guarded::sender", "car-adv measure.rs m2b_try", "car-adv runtime/ask.rs hook",
+# The plug is asked for its sender (P5) by the dispatch entries alone, once each; the rest are the hook's own delegations:
+# Guarded::sender is the plug's guard around the question, the advanced runtime's hook asks the armed capability, and
+# measure.rs's TriedPlug is the one-capability plug a measurement hands Engine::dispatch_measurement.
+SENDER_ASKED = DISPATCH_ENTRIES | {
+    "car-policy plug/mod.rs Guarded::sender", "car-adv runtime/ask.rs hook", "car-adv measure.rs TriedPlug::sender",
 }
 # Crates from which the engine and the advanced crate - the only code that can hand a send on - must not be reachable: the
 # control layer (the bridge, the MCP server's commands), the surfaces (popup, card, notifications) and everything below them.
@@ -338,14 +341,75 @@ def sender_asks(tree: Tree, workspace: str) -> set[str]:
     return set(grep(workspace, tree, r"\.sender\(", lambda c, r, s: [where(c, r, q) for _i, _n, _k, q in s.calls({"sender"})]))
 
 
+def dispatch_entries(tree: Tree) -> set[str]:
+    """Engine's functions named `dispatch` or `dispatch_*` in car-engine that ask the plug for its sender (P5): what
+    DISPATCH_ENTRIES must be, both ways (`dispatch_lock`, a field's reader, asks nothing)."""
+    out = set()
+    for crate, rel, src in tree.product(STD, only={"car-engine"}, containing=re.compile(r"fn dispatch")):
+        asks = {src.holder[i] for i, _n, _k, _q in src.calls({"sender"})}
+        out |= {where(crate, rel, "Engine::" + fn.name) for number, fn in enumerate(src.fns)
+                if fn.owner == "Engine" and (fn.name == "dispatch" or fn.name.startswith("dispatch_")) and number in asks}
+    return out
+
+
+def callers_of(tree: Tree, name: str) -> set[str]:
+    """Every function of the two workspaces' shipped code (not the dev harness) that calls a function named `name`: a method
+    call `.name(`, a path call `::name(` or a plain `name(` - by name, so two functions of one name share their callers."""
+    out = set()
+    pattern = re.compile(r"\b%s\s*\(" % re.escape(name))
+    for workspace in (STD, ADV):
+        for crate, rel, src in tree.product(workspace, containing=pattern):
+            if crate in DEV_ONLY:
+                continue
+            tokens = src.tokens
+            for i in range(len(tokens) - 1):
+                if tokens[i].kind == "id" and tokens[i].text == name and tokens[i + 1].text == "(" and \
+                        (i == 0 or tokens[i - 1].text != "fn"):
+                    out.add(where(crate, rel, src.qualified(i)))
+    return out
+
+
+def _function_of(site: str) -> str:
+    return site.split(" ", 2)[2].rsplit("::", 1)[-1]
+
+
+def undispatched(tree: Tree) -> list[str]:
+    """A1 as written: every send site no dispatch entry reaches, with the callers that lie outside the tree."""
+    known: dict[str, bool] = {}
+
+    def reached(site: str, path: tuple) -> bool:
+        if site in DISPATCH_ENTRIES:
+            return True
+        name = _function_of(site)
+        if name in SEND_CALLS:
+            return True                  # a seam's own hand-over: whoever calls it is a send site, held the same way
+        if site in known:
+            return known[site]
+        if site in path or name == "(item)":
+            return False                 # a cycle with no entry in it, or a send outside any function
+        callers = callers_of(tree, name) - {site}
+        known[site] = bool(callers) and all(reached(caller, path + (site,)) for caller in sorted(callers))
+        return known[site]
+
+    found = []
+    for workspace in (STD, ADV):
+        for site in sorted(s for s in send_sites(tree, workspace) if not s.startswith("car-harness")):
+            if reached(site, ()):
+                continue
+            outside = sorted(c for c in callers_of(tree, _function_of(site)) - {site} if not reached(c, (site,)))
+            found.append("a message is handed to Codex from %s, which no dispatch entry reaches (%s)"
+                         % (site, "called from " + ", ".join(outside) if outside else "nothing calls it"))
+    return found
+
+
 def a1_findings(tree: Tree) -> list[str]:
     found: list[str] = []
-    for workspace, wanted in ((STD, STANDARD_SEND_SITES), (ADV, ADVANCED_SEND_SITES)):
-        got = {site for site in send_sites(tree, workspace) if not site.startswith("car-harness")}
-        for site in sorted(got - wanted):
-            found.append("a message is handed to Codex from %s, not a place the rule allows" % site)
-        for site in sorted(wanted - got):
-            found.append("%s no longer hands a send on: take it off the table" % site)
+    entries = dispatch_entries(tree)
+    for entry in sorted(entries - DISPATCH_ENTRIES):
+        found.append("%s is a dispatch entry the rule does not name" % entry)
+    for entry in sorted(DISPATCH_ENTRIES - entries):
+        found.append("%s is no function now: take it off DISPATCH_ENTRIES" % entry)
+    found.extend(undispatched(tree))
     got = {d for d in definers(tree, STD) | definers(tree, ADV) if not d.startswith("car-harness")}
     for site in sorted(got - SEND_DEFINERS):
         found.append("a send function is defined at %s" % site)
@@ -560,24 +624,17 @@ def a3_findings(tree: Tree) -> list[str]:
 # ---------------------------------------------------------------------------------------------------------------------
 # F6: the processes the product starts.
 # ---------------------------------------------------------------------------------------------------------------------
-# PowerShell command lines. F6: "PowerShell by its full path with constant scripts". The one that takes a script as text is
-# car-platform's pwsh.rs (script_argv, `-Command <constant>`, values in the environment); the others run a script this
-# product ships, by `-File <path>`, and take nothing in a command. Where the Rust core has more than one place that builds
-# such a line, the table says which: the rule's text does not forbid them (the setup program's installer and bootstrap are
-# named in it), the design's "one builder" is NOT met - see the return of seat ruststruct. The table only shrinks.
-POWERSHELL_LINES = {
-    "car-platform pwsh.rs script_argv": "the inline-script builder: -NoProfile -NonInteractive -Command <constant script>",
-    "car-platform addremove.rs uninstall_command": "-File of the uninstall script (Apps entry)",
-    "car-bin lib.rs setup": "-File install\\install.ps1 (the setup program's handover, F6 text)",
-    "car-codex compat/evaluator.rs run_refresh": "-File scripts\\bootstrap.ps1 -Compatibility (the registry refresh)",
-    "car-adv engine/updatecheck.rs run_check_with": "-File scripts\\bootstrap.ps1 -CheckOnly (the advanced update look)",
-}
-POWERSHELL_PATHS = {
-    "car-platform pwsh.rs executable": "pwsh::executable, the one the scripts run with",
-    "car-platform addremove.rs powershell_under": "the uninstall line's own copy (car-platform)",
-    "car-bin lib.rs powershell": "the setup program's own SystemRoot lookup",
-    "car-codex compat/evaluator.rs run_refresh": "the refresh's own lookup, from the environment it is handed",
-}
+# PowerShell command lines. F6: "PowerShell by its full path with constant scripts", said once (seat f6one, the owner's
+# word "fix the code", 2026-12-07): car-platform's pwsh.rs has ONE builder of every PowerShell command line, `argv` (the
+# `-Command <constant>` line, values in the environment, and the `-File <script this product ships>` lines of the Apps
+# entry's uninstall, the setup program's handover, the compatibility refresh and the advanced update check), and ONE
+# place PowerShell's path is spelled, `under` (Windows PowerShell 5.1 under a Windows folder; each caller names its folder
+# as its reference read it, none looks on PATH). A switch of a PowerShell line, or the path, spelled anywhere else is a
+# second builder or a second lookup.
+POWERSHELL_BUILDER = "car-platform pwsh.rs argv"
+POWERSHELL_LOOKUP = "car-platform pwsh.rs under"
+POWERSHELL_SWITCHES = {"-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "-File", "-Command"}
+POWERSHELL_PATH_WORDS = {"windowspowershell", "powershell.exe"}
 PWSH_RUN_CALLS = {"car-platform shortcut.rs run_script", "car-surface seam.rs SystemPowerShell::run",
                   "car-adv control/codexstart.rs StartWithCodex::new", "car-adv product/measuring.rs SystemRoleHands::pwsh_run"}
 
@@ -593,40 +650,45 @@ def f6_findings(tree: Tree) -> list[str]:
         found.append("car-platform's spawn.rs no longer calls CreateProcessW")
     lines, paths, runs, encoded = set(), set(), set(), []
     for workspace in (STD, ADV):
-        for crate, rel, src in tree.product(workspace, containing=re.compile(r"NoProfile|WindowsPowerShell|Encoded|pwsh")):
+        for crate, rel, src in tree.product(workspace, containing=re.compile(r"-No|-ExecutionPolicy|-File|-Command|-[eE]|"
+                                                                             r"(?i:powershell)|Encoded|pwsh")):
             if crate in DEV_ONLY:
                 continue
             for i, text, q in src.strings():
-                if text == "-NoProfile":
-                    lines.add(where(crate, rel, q))
-                if text == "WindowsPowerShell":
-                    paths.add(where(crate, rel, q))
+                site = where(crate, rel, q)
+                if text in POWERSHELL_SWITCHES:
+                    lines.add(site)
+                    if site != POWERSHELL_BUILDER:
+                        found.append("a PowerShell command line is built at %s (it spells %s): F6 has one builder, %s - "
+                                     "call car_platform::pwsh::argv" % (site, text, POWERSHELL_BUILDER))
+                if text.lower() in POWERSHELL_PATH_WORDS:
+                    paths.add(site)
+                    if site != POWERSHELL_LOOKUP:
+                        found.append("the PowerShell path is spelled at %s (%s): F6 has one lookup, %s - call "
+                                     "car_platform::pwsh::under" % (site, text, POWERSHELL_LOOKUP))
                 if text.lower().startswith(("-enc", "-ec", "-e ")) or text.lower() in ("-e", "-ec") or "encodedcommand" in text.lower():
-                    encoded.append(where(crate, rel, q))
-                if text == "-Command" and where(crate, rel, q) != "car-platform pwsh.rs script_argv":
-                    found.append("%s hands PowerShell a script text outside pwsh.rs" % where(crate, rel, q))
+                    encoded.append(site)
+                if text == "-Command" and site != POWERSHELL_BUILDER:
+                    found.append("%s hands PowerShell a script text outside pwsh.rs" % site)
             for i, name, _n, q in src.calls({"run"}):
                 if [t.text for t in src.tokens[i - 3:i]] == ["pwsh", ":", ":"]:
                     runs.add(where(crate, rel, q))
     found.extend("%s builds an encoded PowerShell command (issue #65)" % site for site in encoded)
-    for site in sorted(lines - set(POWERSHELL_LINES)):
-        found.append("a PowerShell command line is built at %s: not one the table knows" % site)
-    for site in sorted(set(POWERSHELL_LINES) - lines):
-        found.append("%s builds no PowerShell line now: take it off the table" % site)
-    for site in sorted(paths - set(POWERSHELL_PATHS)):
-        found.append("the PowerShell path (System32\\WindowsPowerShell) is built at %s: not one the table knows" % site)
-    for site in sorted(set(POWERSHELL_PATHS) - paths):
-        found.append("%s builds no PowerShell path now: take it off the table" % site)
+    if POWERSHELL_BUILDER not in lines:
+        found.append("%s builds no PowerShell line now: the one builder is gone or renamed" % POWERSHELL_BUILDER)
+    if POWERSHELL_LOOKUP not in paths:
+        found.append("%s spells no PowerShell path now: the one lookup is gone or renamed" % POWERSHELL_LOOKUP)
     for site in sorted(runs - PWSH_RUN_CALLS):
         found.append("pwsh::run is called from %s: its script must be proved a constant, then add it to the table" % site)
     for site in sorted(PWSH_RUN_CALLS - runs):
         found.append("%s calls no pwsh::run now: take it off the table" % site)
-    # The scripts are constants: pwsh.rs builds the one `-Command` line from its `script` parameter and a fixed prefix, and
-    # no format!/concat of a value goes into it.
+    # The scripts are constants: the builder hands its script (or the script file's path) on as one argument, and no
+    # format!/concat of a value goes into the line; script_argv, the `-Command` line, is the builder's and nothing more.
     pwsh = tree.source("rust/crates/car-platform/src/pwsh.rs")
-    fns = [fn for fn in pwsh.fns if fn.name == "script_argv"]
-    if len(fns) != 1 or any(t.text in ("format", "concat") for t in pwsh.tokens[fns[0].body_start:fns[0].body_end]):
-        found.append("pwsh.rs's script_argv is not one function that hands its script on untouched")
+    for name in ("argv", "script_argv"):
+        fns = [fn for fn in pwsh.fns if fn.name == name]
+        if len(fns) != 1 or any(t.text in ("format", "concat") for t in pwsh.tokens[fns[0].body_start:fns[0].body_end]):
+            found.append("pwsh.rs's %s is not one function that hands its script on untouched" % name)
     return found
 
 
@@ -717,6 +779,12 @@ WORKSPACES_ROOT = rustscan.WORKSPACES
 # I15: one scanner, imports downward (decided edges), the archives' size budget.
 # ---------------------------------------------------------------------------------------------------------------------
 BUDGET_KEYS = ("standard_app_mib", "advanced_extra_mib", "standard_binaries_mib", "advanced_binaries_extra_mib")
+# I15 has no Rust module ceiling, and the owner's word on seat ruststruct (2026-12-07) keeps it so - but the list of
+# shipped Rust files over the Python budget of 700 lines may only shrink: tests/data/rust_long_files.json pins each one
+# (its path from the root -> its lines, inline tests included, as they were). A file not on the list over 700 lines, or a
+# listed one past its pin, fails; a listed one that shrank passes, and the test says to lower its pin or take it off.
+LONG_LINES = 700
+LONG_FILES = "tests/data/rust_long_files.json"
 
 
 def _load_groundwork(tree: Tree):
@@ -725,6 +793,46 @@ def _load_groundwork(tree: Tree):
     module.__dict__["__file__"] = str(tree.root / "rust" / "tools" / "check_groundwork.py")
     exec(compile(tree.read("rust/tools/check_groundwork.py"), "rust/tools/check_groundwork.py", "exec"), module.__dict__)
     return module
+
+
+def line_counts(tree: Tree) -> dict[str, int]:
+    """{file: its lines} of every shipped source of both workspaces (the dev harness is no product)."""
+    out = {}
+    for workspace in (STD, ADV):
+        for crate, folder in tree.crates(workspace).items():
+            if crate in DEV_ONLY:
+                continue
+            for rel in tree.product_files(folder):
+                out[rel] = len(tree.read(rel).splitlines())
+    return out
+
+
+def long_file_findings(tree: Tree) -> tuple[list[str], list[str]]:
+    """(findings, notes): the long files against their pins; a note is a pin a writer may lower, never a failure."""
+    try:
+        pinned = json.loads(tree.read(LONG_FILES))
+    except (ScanError, ValueError) as error:
+        return ["%s cannot be read: %s" % (LONG_FILES, error)], []
+    if not isinstance(pinned, dict) or not all(
+            isinstance(v, int) and not isinstance(v, bool) and v > LONG_LINES for v in pinned.values()):
+        return ["%s is not {path: lines over %d}" % (LONG_FILES, LONG_LINES)], []
+    found, notes = [], []
+    counts = line_counts(tree)
+    for rel, lines in sorted(counts.items()):
+        if rel not in pinned and lines > LONG_LINES:
+            found.append("%s has %d lines, over %d, and is not on %s: the list of long Rust files may only shrink "
+                         "(I15) - split it" % (rel, lines, LONG_LINES, LONG_FILES))
+        elif rel in pinned and lines > pinned[rel]:
+            found.append("%s grew to %d lines past its pin of %d in %s: a long Rust file may only shrink (I15) - "
+                         "split it, or move what you added elsewhere" % (rel, lines, pinned[rel], LONG_FILES))
+    for rel, pin in sorted(pinned.items()):
+        if rel not in counts:
+            notes.append("%s is pinned in %s but is gone: take it off" % (rel, LONG_FILES))
+        elif counts[rel] <= LONG_LINES:
+            notes.append("%s has %d lines now: take it off %s" % (rel, counts[rel], LONG_FILES))
+        elif counts[rel] < pin:
+            notes.append("%s shrank to %d lines: lower its pin in %s from %d" % (rel, counts[rel], LONG_FILES, pin))
+    return found, notes
 
 
 def i15_findings(tree: Tree) -> list[str]:
@@ -767,6 +875,7 @@ def i15_findings(tree: Tree) -> list[str]:
         found.append("build/rust_release.py no longer holds the archives to rust_release_budget.json")
     if "--check-budget" not in tree.read(".github/workflows/release.yml"):
         found.append("release.yml no longer runs the archive size check (--check-budget)")
+    found.extend(long_file_findings(tree)[0])
     return found
 
 
@@ -781,8 +890,12 @@ class OneSenderTests(unittest.TestCase):
 
     def test_the_scan_found_the_send_path_it_is_about(self):
         self.assertIn("car-engine dispatch.rs Engine::dispatch", send_sites(TREE, STD))
+        self.assertIn("car-watcher join/codex.rs shared_send", send_sites(TREE, STD))
         self.assertIn("car-adv engine/goal.rs GoalChannel::send", send_sites(TREE, ADV))
         self.assertIn("car-codex transport.rs Backend::send", definers(TREE, STD))
+        self.assertEqual(dispatch_entries(TREE), DISPATCH_ENTRIES)
+        # The measurement's send is the engine's now: its probe calls the entry and hands nothing on itself.
+        self.assertIn("car-adv measure.rs m2b_try", callers_of(TREE, "dispatch_measurement"))
 
 
 class OneSendChannelTests(unittest.TestCase):
@@ -835,6 +948,13 @@ class SafetyScansAndSizesTests(unittest.TestCase):
 
     def test_the_rule_holds_on_the_rust_tree(self):
         self.assertEqual(i15_findings(TREE), [])
+
+    def test_the_long_files_list_may_only_shrink(self):
+        found, notes = long_file_findings(TREE)
+        self.assertEqual(found, [])
+        if notes:   # a pin a writer may lower: said, not failed
+            sys.stderr.write("\n%s: %s\n" % (LONG_FILES, "; ".join(notes)))
+        self.assertGreater(len(line_counts(TREE)), 100, "the scan counted almost nothing")
 
 
 class ScannerTests(unittest.TestCase):
@@ -916,6 +1036,29 @@ class ShownToFail(unittest.TestCase):
                         "fn leak(backend: &Backend, thread_id: &str) { backend.send(thread_id, &words, &guard); }")
         self.assertFinding(a1_findings(tree), "car-control lib.rs leak")
 
+    def test_a1_a_send_in_the_engine_beside_the_dispatch_entries(self):
+        start = "    fn attempt_once(&mut self, row: Row) -> Py<()> {\n"
+        tree = changed("rust/crates/car-engine/src/dispatch.rs", start,
+                       start + '        let thread_id = s(&row, "thread_id");\n'
+                       '        let _ = self.backend.send(&thread_id, &Str::from("x"), &MeasurementGuard);\n')
+        self.assertFinding(a1_findings(tree), "car-engine dispatch.rs Engine::attempt_once, which no dispatch entry reaches")
+
+    def test_a1_the_measurement_sending_by_itself_again(self):
+        rel = "advanced/rust/crates/car-adv/src/measure.rs"
+        entry = "let told = car_engine::Engine::dispatch_measurement("
+        text = TREE.read(rel)
+        self.assertIn(entry, text)
+        text = text.replace(entry, "let _ = try_by_itself(channel, &probe);\n        " + entry, 1)
+        text += "\nfn try_by_itself(channel: &dyn Channel, thread_id: &str) -> Value { channel.send(thread_id, &Str::new(M2B_PROMPT), None) }\n"
+        tree = Tree(ROOT, {rel: text}, base=TREE)
+        self.assertFinding(a1_findings(tree), "car-adv measure.rs try_by_itself, which no dispatch entry reaches",
+                           "(called from car-adv measure.rs m2b_try)")
+
+    def test_a1_a_dispatch_entry_the_rule_does_not_name(self):
+        tree = changed("rust/crates/car-engine/src/plugrecords.rs", "    fn dispatch_record(&mut self",
+                       "    fn dispatch_other(&mut self, r: &Value) { let _ = self.plug.sender(r); }\n    fn dispatch_record(&mut self")
+        self.assertFinding(a1_findings(tree), "Engine::dispatch_other is a dispatch entry the rule does not name")
+
     def test_a1_an_edge_from_the_control_layer_to_the_engine(self):
         manifest = "rust/crates/car-control/Cargo.toml"
         tree = changed(manifest, "[dependencies]\n", '[dependencies]\ncar-engine = { path = "../car-engine" }\n')
@@ -968,6 +1111,14 @@ class ShownToFail(unittest.TestCase):
         tree = changed("rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-store = { path = "../car-store" }\n')
         self.assertFinding(b17_findings(tree), "car-engine depends on car-store")
 
+    def test_b17_the_engine_naming_codex_again(self):
+        tree = appended("rust/crates/car-engine/src/detect.rs", "use car_codex::payload::detect as read_again;")
+        self.assertFinding(b17_findings(tree), "car-engine files naming car_codex: ['detect.rs']")
+
+    def test_b17_the_engine_depending_on_codex_again(self):
+        tree = changed("rust/crates/car-engine/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
+        self.assertFinding(b17_findings(tree), "car-engine has a normal dependency on car-codex", "standard crate graph differs")
+
     def test_b17_a_surface_importing_codex(self):
         tree = changed("rust/crates/car-surface/Cargo.toml", "[dependencies]\n", '[dependencies]\ncar-codex = { path = "../car-codex" }\n')
         self.assertFinding(b17_findings(tree), "car-surface")
@@ -991,6 +1142,35 @@ class ShownToFail(unittest.TestCase):
     def test_f6_an_encoded_command(self):
         tree = appended("rust/crates/car-bin/src/lib.rs", 'const SWITCH: &str = "-EncodedCommand";')
         self.assertFinding(f6_findings(tree), "encoded PowerShell command")
+
+    def test_f6_a_second_builder_beside_the_first(self):
+        tree = appended("rust/crates/car-platform/src/addremove.rs",
+                        'fn line(p: &str) -> Vec<String> { vec![p.into(), "-NoLogo".into(), "-ExecutionPolicy".into()] }')
+        self.assertFinding(f6_findings(tree), "a PowerShell command line is built at car-platform addremove.rs line",
+                           "one builder")
+
+    def test_f6_a_second_builder_inside_pwsh(self):
+        tree = appended("rust/crates/car-platform/src/pwsh.rs",
+                        'pub fn file_argv(s: &str, f: &str) -> Vec<String> { vec![s.into(), "-NoProfile".into(), "-File".into(), f.into()] }')
+        self.assertFinding(f6_findings(tree), "built at car-platform pwsh.rs file_argv (it spells -NoProfile)")
+
+    def test_f6_a_second_lookup(self):
+        tree = appended("rust/crates/car-bin/src/lib.rs",
+                        'fn shell(root: &Path) -> PathBuf { root.join("System32").join("WindowsPowerShell") }')
+        self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-bin lib.rs shell", "one lookup")
+        tree = appended("rust/crates/car-codex/src/compat/evaluator.rs", 'const SHELL: &str = "PowerShell.exe";')
+        self.assertFinding(f6_findings(tree), "the PowerShell path is spelled at car-codex compat/evaluator.rs")
+
+    def test_f6_the_one_builder_and_lookup_renamed(self):
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn argv(", "pub fn line(")
+        self.assertFinding(f6_findings(tree), "car-platform pwsh.rs argv builds no PowerShell line now")
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "pub fn under(", "pub fn below(")
+        self.assertFinding(f6_findings(tree), "car-platform pwsh.rs under spells no PowerShell path now")
+
+    def test_f6_a_value_formatted_into_the_line(self):
+        tree = changed("rust/crates/car-platform/src/pwsh.rs", "line.push(script.to_owned());",
+                       'line.push(format!("& {{ {script} }}"));')
+        self.assertFinding(f6_findings(tree), "pwsh.rs's argv is not one function that hands its script on untouched")
 
     def test_f6_a_new_pwsh_run_site(self):
         tree = appended("rust/crates/car-config/src/lib.rs", "fn go(s: &Starter) { let _ = pwsh::run(s, SCRIPT, &[], T); }")
@@ -1030,6 +1210,26 @@ class ShownToFail(unittest.TestCase):
     def test_i15_the_release_run_not_checking_the_budget(self):
         tree = changed(".github/workflows/release.yml", "--check-budget", "--no-budget")
         self.assertFinding(i15_findings(tree), "--check-budget")
+
+    def test_i15_a_new_file_over_700_lines(self):
+        planted = "rust/crates/car-config/src/planted_long.rs"
+        tree = Tree(ROOT, {planted: "// planted\n" * (LONG_LINES + 1)}, base=TREE)
+        self.assertFinding(i15_findings(tree), planted, "701 lines", "not on " + LONG_FILES)
+        at_the_line = Tree(ROOT, {planted: "// planted\n" * LONG_LINES}, base=TREE)
+        self.assertEqual(long_file_findings(at_the_line)[0], [])
+
+    def test_i15_a_listed_file_grown_past_its_pin(self):
+        rel, pin = sorted(json.loads(TREE.read(LONG_FILES)).items())[0]
+        tree = appended(rel, "// grown")
+        self.assertFinding(i15_findings(tree), rel, "past its pin of %d" % pin)
+
+    def test_i15_a_listed_file_that_shrank_passes_and_is_told_to_lower_its_pin(self):
+        rel, pin = sorted(json.loads(TREE.read(LONG_FILES)).items())[0]
+        text = TREE.read(rel)
+        tree = Tree(ROOT, {rel: text[:text.rindex("\n", 0, len(text) - 1) + 1]}, base=TREE)
+        found, notes = long_file_findings(tree)
+        self.assertEqual(found, [])
+        self.assertIn("%s shrank to %d lines: lower its pin" % (rel, pin - 1), "; ".join(notes))
 
 
 if __name__ == "__main__":

@@ -297,6 +297,14 @@ impl Source for Caught<dyn Source> {
         let inner = &mut self.0;
         let _ = catch(|| inner.set_kinds(kinds, widened));
     }
+    // The two pure readers of a row the engine holds: the reference calls `codex.payload`'s outside any `try`, as the
+    // engine called car-codex's before seat a1b17 moved them behind the seam - asked straight through, not caught.
+    fn detect(&self, row: &Value) -> Py<Option<Map>> {
+        self.0.detect(row)
+    }
+    fn admissible(&self, row: &Value) -> Py<Option<Map>> {
+        self.0.admissible(row)
+    }
 }
 
 impl Backend for Caught<dyn Backend> {

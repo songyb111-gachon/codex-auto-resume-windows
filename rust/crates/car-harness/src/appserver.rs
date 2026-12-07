@@ -787,7 +787,7 @@ impl Case {
             "backend.send_scoped" => match self.backend.take() {
                 Some(backend) => {
                     use car_engine::Backend as _;
-                    let transport = car_engine::transport::Transport::new(backend);
+                    let transport = car_watcher::join::codex::Transport::new(backend);
                     let guard = ScopeGuard { spec: arg(2) };
                     let prompt = match arg(1) {
                         Value::Str(text) => text,
@@ -807,7 +807,7 @@ impl Case {
             "backend.sends_beside" => match self.backend.take() {
                 Some(backend) => {
                     use car_engine::Backend as _;
-                    let transport = car_engine::transport::Transport::new(backend);
+                    let transport = car_watcher::join::codex::Transport::new(backend);
                     let answered = match transport.worker_send() {
                         None => object([("error", Value::from("AttributeError"))]),
                         Some(send) => {

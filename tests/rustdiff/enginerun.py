@@ -45,6 +45,18 @@ def plain(value):
     return json.loads(json.dumps(value))
 
 
+def float_tagged(value):
+    """`value` with every NaN and infinity as car-harness's {"$float": ...} tag (diffs.tagged; car-harness reads an
+    engine request's line with `leaves::untag`), so an engine option may be one (seat heldfix: a budget of NaN)."""
+    if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+        return {"$float": "nan" if value != value else "inf" if value > 0 else "-inf"}
+    if isinstance(value, dict):
+        return {name: float_tagged(each) for name, each in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [float_tagged(each) for each in value]
+    return value
+
+
 def dump(state_dir: Path):
     """The store, every table and every row in rowid order, each value with its type; and the other files kept."""
     path = state_dir / "state.sqlite"
@@ -469,7 +481,7 @@ class RustSide:
         self.process = harness
         environ = {LANG: os.environ.get(LANG, "")} if os.environ.get(LANG) else {}
         self.request("engine.open", state=str(state_dir), codex=str(home.root), clock=now[0],
-                     options=spec.get("options") or {}, home_key=spec.get("home_key", ""), environ=environ,
+                     options=float_tagged(spec.get("options") or {}), home_key=spec.get("home_key", ""), environ=environ,
                      notify_raises=bool(spec.get("notify_raises")), engine_state=spec.get("engine_state", "verified"),
                      home_lock=spec.get("home_lock", True), connectivity=spec.get("connectivity"),
                      plug=plug is not None)

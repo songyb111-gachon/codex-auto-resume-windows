@@ -6,7 +6,6 @@
 
 use std::collections::BTreeSet;
 
-use car_codex::payload::{admissible as admissible_failure, detect};
 use car_machine::domain::{ids, skips, states};
 use car_machine::json::{Map, Str, Value};
 use car_machine::pytext::py_str;
@@ -79,9 +78,9 @@ impl Engine {
         }
         let whole = Value::Object(latest);
         let found = if text_of(row, "category").is_some_and(|c| ADMISSIBLE.contains(&c)) {
-            admissible_failure(&whole)?
+            self.source.admissible(&whole)?
         } else {
-            detect(&whole)?
+            self.source.detect(&whole)?
         };
         let found = self.keyed(found)?;
         Ok(found.is_some_and(|found| {
@@ -303,10 +302,10 @@ impl Engine {
             let shape = raw.shift_remove("shape").unwrap_or(Value::Null);
             let admissible = raw.shift_remove("admissible").unwrap_or(Value::Bool(false));
             let whole = Value::Object(raw.clone());
-            let mut record = self.keyed(detect(&whole)?)?;
+            let mut record = self.keyed(self.source.detect(&whole)?)?;
             let admissible = record.is_none() && truthy(&admissible);
             if admissible {
-                record = self.keyed(admissible_failure(&whole)?)?;
+                record = self.keyed(self.source.admissible(&whole)?)?;
             }
             let Some(record) = record else { continue };
             self.collect_one(&record, &shape, admissible, asking)?;

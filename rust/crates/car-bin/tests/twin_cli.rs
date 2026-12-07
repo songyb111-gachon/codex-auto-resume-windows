@@ -78,6 +78,17 @@ fn install_startup_registers_once_and_always_pins_the_effective_home() {
         Some(first.as_str()),
         "registered once"
     );
+    // The Run key holds that one value and nothing else (the tag test: `len(fake.values) == 1`).
+    assert_eq!(
+        registry()
+            .value_names(
+                car_platform::registry::Root::CurrentUser,
+                car_platform::startup::RUN_KEY
+            )
+            .expect("the private Run key is there"),
+        vec![car_platform::startup::VALUE_NAME.to_owned()],
+        "the Run key holds one value"
+    );
     assert!(
         first.ends_with("\"run\"") || first.ends_with(" run"),
         "{first}"

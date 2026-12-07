@@ -513,6 +513,29 @@ class EngineTraceDiff(unittest.TestCase):
         RECORD.append("engine %s: %d scenarios, %d steps equal (%d sends, %d log lines), %.0f s"
                       % (label, len(scenarios), steps, sends, moves, time.monotonic() - started))
         self.assertEqual(problems, [], "\n".join(problems[:5]))
+        return expected
+
+    def test_continuation_text_fallback(self):
+        """tests/test_continuation.py WatcherSendsTheConfiguredMessageTests
+        `test_a_failure_building_the_text_falls_back_and_is_logged` (seat heldfix). The tag test makes
+        `continuation.for_settings` raise by a patch; the input here that makes it fail on both cores is a budget of NaN
+        (`max_recovery_attempts`, an engine option: its words' attempt count is `int(nan)`, which raises, while the
+        budget's own comparison with NaN lets the record through). The fallback is held step by step against the
+        reference, and what the tag test asserts is asked of the trace: one send, of the standard text of the record's
+        category in the default language, and `continuation_text_fallback` logged."""
+        s = Scenario("c_text_fallback", options={"max_recovery_attempts": float("nan")}).enable()
+        s.loaded(T1).home("fail_transient", T1, TURN_A, completed=int(BASE + 10)).tick().adv(6).tick().adv(31).tick()
+        name, spec = s.done()
+        trace = self.check({name: spec}, "continuation text fallback")[name]
+        sends = [call for step in trace for call in step["calls"] if call[0] == "send"]
+        logged = [line for step in trace for line in step["log"]]
+        from codex_auto_resume import l10n
+        self.assertEqual(len(sends), 1, sends)
+        standard = l10n.text("continuation.standard.server_5xx", "en")
+        self.assertEqual(sends[0][2].split("\n\n[codex-auto-resume:")[0], standard, sends)
+        self.assertIn([T1, "continuation_text_fallback", None], logged)
+        RECORD.append("continuation fallback: a budget of NaN - the text's failure falls back, logged, one send of the "
+                      "standard words of server_5xx in English, alike")
 
     def test_corpus(self):
         self.check(corpus(), "corpus (the frozen modules' flows)")

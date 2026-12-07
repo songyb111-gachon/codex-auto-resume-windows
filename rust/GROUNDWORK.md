@@ -17496,3 +17496,228 @@ its ledger runs were made with the proxy on by 3a's default, which is what ledge
 notifier (Notice/Activation dataclasses: surface.rs `notifier.*`), continuation (classify.rs `continuation.*`, with the
 locale and once-words the reference resolves), notice_kinds' pure reads (not `register`), homes (policy.rs `homes.*`, with
 3c), and a kill for each NOT KILLED name (a ledger file that reads those words).
+
+## Seat f6one: one PowerShell builder and one lookup (STANDARDS F6 as written), and the long Rust files may only shrink (I15) (branch `car-v0627-f6one`, from origin/dev `192e56166`, 2026-12-07)
+
+The owner's word on seat ruststruct's findings (2026-12-07): fix the code so it meets F6 as written (STANDARDS unchanged);
+I15 keeps no Rust module ceiling, but the list of Rust files over 700 lines must not grow.
+
+### What changed
+
+* car-platform `pwsh.rs` has the one builder, `argv(shell, Switches { no_logo, non_interactive }, Run::Command(script) |
+  Run::File(path, arguments))`: the shell by its full path, `-NoLogo` where asked, `-NoProfile`, `-NonInteractive` where
+  asked, then `-Command <script>` or `-ExecutionPolicy Bypass -File <path> <arguments>`; the script or the path goes on as
+  one argument, untouched. `script_argv` is `argv` with `-NonInteractive` and `Run::Command`. The one lookup is `under(root)`:
+  `<root>\System32\WindowsPowerShell\v1.0\powershell.exe`, the only place the path is spelled.
+* The callers moved, each through an edge the crate graph already had (car-platform is rank 1; no edge added, no seam
+  needed): car-platform `addremove.rs` `uninstall_command` (`-NoLogo`, `-File <kept uninstaller> -Uninstall [-Silent]`) and
+  `powershell_under` (`under(pathlib_text(root))`); car-bin `lib.rs` `installer_argv` (the setup program's handover, made a
+  function of its own for its pin) and `powershell` (`under(SystemRoot or windir)`); car-codex `compat/evaluator.rs`
+  `run_refresh` (car-codex -> car-platform: `path_str(under(root))` and `-File <bootstrap.ps1> -Compatibility`); car-adv
+  `engine/updatecheck.rs` `run_check_with` (car-adv -> car-platform: `-File <bootstrap.ps1> -CheckOnly`; its shell was already
+  `pwsh::executable`). Each caller still names its Windows folder as its reference did (SystemRoot only; SystemRoot or
+  windir; SystemRoot, windir or C:\Windows, tidied as pathlib; the handed environment's SystemRoot or C:\Windows): that is
+  the reference's behaviour, not a second lookup of the path.
+* `tests/test_rust_structure.py` F6: the tables are `POWERSHELL_BUILDER = "car-platform pwsh.rs argv"` and
+  `POWERSHELL_LOOKUP = "car-platform pwsh.rs under"`; any of `-NoLogo -NoProfile -NonInteractive -ExecutionPolicy -File
+  -Command` or `WindowsPowerShell` / `powershell.exe` (any case) spelled in a shipped string elsewhere is a finding; the
+  builder and the lookup must exist; `argv` and `script_argv` must not format a value into the line.
+* I15: `tests/data/rust_long_files.json` pins the 82 shipped source files (both workspaces' `crates/*/src`, the dev harness
+  left out) over 700 lines, path -> lines with inline tests. A file not on it over 700 lines, or a listed file past its pin,
+  fails; a listed file that shrank passes, and the test prints that its pin may be lowered (or taken off at 700 or below).
+
+### Proof
+
+* Pinned before the move (commit `4e564b335`, all green on the old code), still green after: car-platform
+  `tests/f6_pins.rs` (script_argv; uninstall_command's three quoted lines; `executable` under SystemRoot), car-codex
+  `tests/f6_pins.rs` (run_refresh's argv over a scratch Windows folder - as given, forward slashes, doubled and trailing
+  separators, a handed script - nothing started; and the new path join against the old ntpath chain over 22 kinds of
+  root), car-bin `installer_argv` and `powershell` (lib tests), car-adv `tests/f6_pins.rs` (run_check_with's argv through
+  stand-in hands).
+* Mutations (ShownToFail): a second builder beside the first (addremove.rs) and inside pwsh.rs, a second lookup (car-bin,
+  and `PowerShell.exe` in car-codex), the builder or the lookup renamed, a value formatted into the `-Command` line; I15 a
+  planted 701-line file (700 passes), a listed file grown one line, a listed file shrunk (passes, told to lower its pin).
+  The pre-seat versions of the four callers, put back in memory, give 23 F6 findings, one per switch or path word.
+* Gates (both workspaces): `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo deny check`
+  and `rust/tools/check_groundwork.py` clean; `cargo test --locked -p car-adv` green; `cargo test --locked -p car-platform
+  -p car-codex -p car-bin` green but for seven car-platform tests (credman's real backend, detached, inherit, listed's two
+  stream tests, registry_override, toast_guard) that assume the CAR_NO_REAL_* guards are unset - with car-platform's
+  `src/` put back to `192e56166` and the guards set they fail the same seven ways, so not this seat's. rustdiff against
+  v0.6.26 (`-k CommandLines -k Registries -k EvaluatorDiff -k UpdateCheckDiff -k SetupDiff`, after `--build`): 15 tests,
+  14 EQUAL, 1 INTENDED (nopy-not-installed-hint, not this seat's), 0 DIFFER; rails 46 EQUAL, 3 INTENDED, 0 DIFFER, 0 STALE.
+  `test_rust_structure` green on the Python lane and through `rust_lanes.py --lane standard --files` (53 tests).
+
+### What is left
+
+* The car-bin setup program's handover has no Python reference and no rustdiff family; its line is held by its own pin.
+* The long-file pins are counted with inline tests, so a seat that adds tests to a listed file must move them to `tests/`
+  or split the file; seats writing beside this one (a1b17, cpint, b2int) that grow a listed file will see the finding
+  after their merge, and lower a pin when they shrink one.
+
+## Seat a1b17: every send through Engine::dispatch (A1) and no car_codex in car-engine (B17) (branch `car-v0627-a1b17`, from origin/dev `192e56166`, 2026-12-07)
+
+The owner's word on seat ruststruct's findings (2026-12-07, "코드를 고치기"): the code is made to meet A1 and B17 as STANDARDS
+writes them; the STANDARDS text is unchanged. Two refactors, no behaviour change: pinned first, then moved, then proved.
+
+### A1: the measurement's send is a dispatch entry's
+
+* car-engine `measurement.rs` (new) `Engine::dispatch_measurement(plug, record, thread_id, words, client_id, starting)`: a measurement's
+  one send (the advanced edition's m2b-try, v0.6.27 beta, GOAL-FALLBACK). The plug is asked once for its sender (P5) through
+  `Guarded::sender`, and the words go to the channel it names through `plugrecords::guarded_send`, the same hand-over as a
+  record's, under `MeasurementGuard` (no store, no claim: it permits). `starting` runs once the channel is named and before the
+  send (the probe takes its `sent_at` there, as it did between its ask and its send). None where the plug names core's own
+  backend: a measurement is never sent through `codex queue`.
+* car-adv `measure.rs`: `TriedPlug` - a `car_policy::plug::Plug` whose only hook is `sender`, asking the Goal capability
+  (`GoalContinuation`, held in an `Arc<Mutex<..>>` the probe also uses for P14/P23 after the send): `Said::Channel` is the
+  channel, any other answer DEFER, a raised hook a failure (core's guard answers DEFER, which the probe met as its own
+  `let Ok(Said::Channel(..)) = .. else` before). `m2b_try` hands `Guarded::new(TriedPlug)` to `dispatch_measurement` and no
+  longer calls `sender` or `send` itself. A panic inside the capability's `sender` is now caught by Guarded (DEFER, then the
+  probe's "no try" answer) where it unwound through the probe before: the one difference, on a path no test reaches.
+* tests/test_rust_structure.py, A1 only: STANDARD_SEND_SITES / ADVANCED_SEND_SITES are gone. DISPATCH_ENTRIES (Engine::dispatch,
+  dispatch_measurement, dispatch_record - the reference's `dispatch(.., record=True)`) is held equal, both ways, to car-engine's
+  `Engine::dispatch*` functions that ask the plug's sender; `undispatched` reads the call graph by name over both workspaces'
+  shipped code: every send site must be a dispatch entry, a send-family method of a seam (its callers are send sites, held the
+  same way; SEND_DEFINERS holds who may define one), or a function each of whose callers is reached so in turn. Today that
+  proves `Engine::pooled` and `guarded_send` reached only from the entries, and car-watcher's `shared_send` only from its
+  Transport's `send`/`worker_send`. SENDER_ASKED = DISPATCH_ENTRIES + the hook's three delegations (Guarded::sender, the
+  advanced runtime's `hook`, `TriedPlug::sender`); m2b_try left it.
+* I15's long-file pins (seat f6one, merged from dev): `dispatch_measurement` is a file of its own so dispatch.rs stays at its
+  776, and seat GF5's m2b-try tests (with this seat's pin) moved unchanged from measure.rs's inline module to
+  `measure_try_tests.rs` (`#![cfg(test)]`, so no scan reads it as shipped code): measure.rs is 2166 lines, and its pin in
+  tests/data/rust_long_files.json comes down from 2709 to that.
+
+### B17: car-engine reaches Codex through its seam alone
+
+* `car-engine/src/transport.rs` (the engine's Backend over car-codex's `transport::Backend`, with its three tests) and
+  `seam.rs`'s `Codex(LocalSource)` reader moved unchanged to car-watcher `src/join/codex.rs` (`Transport`, `CodexSource`):
+  car-watcher is where the engine is wired (join/store.rs already held its Store adapter). car-watcher's maker.rs and
+  reading.rs, and car-harness's engine.rs and appserver.rs, use them from there.
+* detect.rs read a failure with car-codex's pure `payload::detect` / `payload::admissible`; the engine's `Source` trait has the
+  two now (`detect`, `admissible`), implemented by `CodexSource` and the harness's `AskSource` over car-codex's same functions,
+  and by `Caught` passed straight through (not caught: the reference calls `codex.payload` outside any `try`, as car-engine
+  called car-codex before).
+* car-engine's Cargo.toml has no car-codex (both Cargo.lock files lose the edge); check_groundwork.py STANDARD and the test's
+  STANDARD_GRAPH say `car-engine: {car-machine, car-policy, car-scheduler, car-words}`. ENGINE_CODEX_FILES is the empty set, and a
+  car-codex dependency of any kind (normal, build, dev) is a finding.
+
+### Proof
+
+* Pinned first (commit 194cfee13, before anything moved): car-adv `every_case_is_pinned_call_by_call` runs each of GF5's m2b-try
+  cases against its fake Codex and holds, per case, the calls in order, every written request's parameters, what the probe
+  observed and a digest of the record it wrote (`advanced/rust/crates/car-adv/tests/data/m2b_try_pinned.txt`, read by
+  `include_str!`). The same pins pass unchanged after the move (all 9 m2b-try tests).
+* Gates in both workspaces after the merge of dev: cargo fmt --check, clippy --locked --all-targets -D warnings, cargo deny check,
+  check_groundwork (17 standard, 3 advanced crates), test_rust_structure (58 tests). cargo test: car-engine, car-harness and
+  car-adv all pass; car-watcher passes but for `api::tests::a_refused_start_says_what_pythons_oserror_says`, which wants
+  Windows' own refusal of a fake program (WinError 216) and meets the launch guard's text instead wherever
+  CAR_NO_REAL_LAUNCH is set (api.rs is not touched here; it is the guard, not this change).
+* Mutations (tests/test_rust_structure.py, ShownToFail): a send planted in `Engine::attempt_once` beside the entries; the
+  measurement sending by itself again (a `try_by_itself` in measure.rs called from m2b_try); a fourth `Engine::dispatch_*`
+  the rule does not name; car-engine naming car_codex again; car-engine depending on car-codex again (normal, build or dev).
+  Each is a finding; the unmutated tree has none.
+* rustdiff against v0.6.26 (`run.py --build --reference v0.6.26 -k diffs_engine -k diffs_launch_guard -k goaltry -k
+  diffs_advmeasure -k appserver_transport -k goaltried -k diffs_advturns_cont -k diffs_watcher`, 74 tests, 54 min): OK; tests
+  61 EQUAL, 13 INTENDED, 0 DIFFER; cases through the rails 8806 EQUAL, 207 INTENDED, 0 DIFFER, 0 STALE (the INTENDED ones are
+  the GF/F21/F22/O3 entries already listed, none new).
+* Both lanes on the merged tree after a fresh release build: the Rust-core lane (`rust_lanes.py --lane standard --files`
+  test_engine*.py (8), test_plug_points.py, test_plug_points_2.py, test_neutral_plug*.py (5): 339 tests OK, 1 skipped;
+  `--lane advanced --files` test_advanced_goal.py, _goal_set_race.py, _goal_verified_resets.py,
+  _diagnostics_goal_tries.py: 60 tests OK) and the Python lane of the same files (339 OK; 45 + 3 + 5 + 7 OK).
+* privacy_scan clean on every changed file.
+
+### Left
+
+* plans/v0627-rust/crate-map.md (outside the repository) still draws car-engine -> car-codex: the main session's to redraw.
+* The scan still finds a send by where a call sits and a caller by its name (seat ruststruct's "What it cannot see"): a send
+  through a function pointer, or two functions of one name, can hide a path.
+
+## Seat heldfix: the held ledger's NOT HELD twins run what their Python tests check (branch `car-v0627-heldfix`, from car-v0627-heldrev `0f5c1a69f`, 2026-12-07)
+
+Seat heldrev reproduced the 44 twins of tests/held_ledger.json and found 20 NOT HELD: weaker, on another input, or a
+scan of source text. This seat made the 19 that are not the WMI one run what their Python tests check, on the same input
+or the nearest one the Rust core can be given, through the crates' own seams; what the Rust core cannot have is left out
+and named a RETIRED candidate, never faked.
+
+### What changed
+
+* Product: one behaviour, the port rule's - car-bin `roles::mcp` starts its start-for-Codex on a thread named
+  `start-for-codex`, as the reference names it (`car_machine::stack::try_spawn_deep`; a thread that cannot be had
+  closes the channel, as before). car-platform `WinRegistry::value_names` (RegEnumValueW) reads back every value name of
+  a key, for twins that count what the Run key holds - in its own `registry_names.rs`, since registry.rs is pinned at
+  741 lines (I15; its `handle` and `failure` became `pub(crate)`).
+* Twins that now run the code: car-control `twin_control_dashboard.rs` (a history car-store's validator refuses - a
+  record's thread id, a conversation's tier - costs neither the status, the pending list nor the week),
+  `twin_utf8_streams.rs` (a lone "\r" ends an MCP line, as universal newlines do); car-bin `twin_cli.rs` (exactly one
+  Run value), `twin_edition_from.rs` (the standard edition's NULL told `edition_changed(advanced)` once),
+  `twin_installed_home.rs` (`roles::bridge` and `roles::mcp` run from an installed project root and from a checkout:
+  the state each opens), `twin_start_with_codex.rs` (the thread's name; the finished server waits the grace at most; one
+  start, logged at the resolved home, only for an installation), new `twin_doctor_elsewhere.rs` (doctor and status on
+  tests/twin_machine's host and outside, the pairing's answer stood in for - knobs `paired` and `history` added to its
+  Recording); car-watcher new `twin_pairing_again.rs` (`pairing_of`'s steps: look again on the engine the app serves
+  from only where the engine moved and discovery answers).
+* rustdiff (the reference harness, against v0.6.26): diffs_store `DowngradedUnderTheLockDiff` (a record in every state
+  converted to 3, the cancel's `thread_of` + `cancel_thread` and the pause's `set_enabled` through LegacyStore on both
+  stores, the same file, then v0.6.10's own Store - tests/released.py, test_downgrade._TAGGED_STORE - opens car-store's
+  file: not refused, schema 3, every record); diffs_engine `test_continuation_text_fallback` (a budget of NaN makes the
+  continuation's words fail on both cores - `int(nan)` - while the budget's comparison lets the record through: one send
+  of the standard words, `continuation_text_fallback` logged; enginerun tags a NaN option for car-harness's line);
+  diffs_engine_plug `test_null_is_never_told` (due -> recovered with NULL and with a plug wanting P14: the plug told the
+  moves, no question reaching a plug with NULL); diffs_coreport2 PairingDiff (the Rust doctor's exit 1 and lines fed to
+  build/rust_install/install.ps1's closing block: the "[!]" warning, the problem named in the last word - in
+  `test_the_app_serving_an_unsigned_engine_of_its_package`).
+* tests/held_ledger.json: `by` names the new holders (first paths unchanged, so no Python skip line moved; no
+  `reviewed` - a separate reviewer reproduces them).
+
+### Proof
+
+* Every new or changed twin failed with the change it guards reverted: the Overview's Other failure propagated, the
+  week read as the history, the MCP reader's "\r" translation dropped; a second Run value; NULL told nothing; the
+  installed home dropped from the bridge, from the MCP server; the thread unnamed, the grace unbounded, a checkout
+  started, another home logged; the doctor's ELSEWHERE line, the status's, unmatched not a failure; pairing never looking
+  again, a refused discovery looked at anyway; LegacyStore's cancel leaving the conversation on (car-store, release
+  harness rebuilt): DowngradedUnderTheLockDiff differs at op 5; car-policy (harness rebuilt) the words' attempt count
+  not failing on NaN: test_continuation_text_fallback differs, no `continuation_text_fallback` logged; `Guarded::moved`
+  not handing the move to the plug: test_null_is_never_told differs, the plug's P14 question missing. The Rust installer's block not
+  warning on a failed doctor: PairingDiff's unsigned-engine case fails on the missing "[!]" line.
+* Gates, on the tree with dev's seat a1b17 merged (`c86fba6a9`), every CAR_NO_REAL_* guard set, TEMP on D:: `cargo fmt
+  --check`, `cargo clippy --locked --all-targets -D warnings` (car-control, car-platform, car-bin, car-watcher,
+  car-engine) rc=0; `cargo test --locked --no-fail-fast` of the same five: 11 FAIL, exactly the known guard refusals
+  (launch_detached 2, credman 1, detached 1, inherit 2, listed 2, registry_override 1, toast_guard 1, car-watcher api 1),
+  every other test OK; release build, then rustdiff against v0.6.26 (`-k DowngradedUnderTheLock -k
+  test_continuation_text_fallback -k test_null_is_never_told -k PairingDiff -k DowngradeDiff -k LegacyDiff`): 13 EQUAL,
+  0 DIFFER; `check_groundwork.py` OK; test_split_runs, test_tag_amendments, test_rust_structure UNITTEST; privacy_scan
+  clean on every changed file. No Python skip line moved (every first path kept), so tests/tag_amendments.json is
+  untouched.
+
+### What is left
+
+* RETIRED candidates (the owner's): test_continuation `test_the_text_is_decided_before_anything_is_claimed` - the
+  fallback build (the category's standard words, default language and style) cannot fail for any category the store
+  accepts, so no input reaches the both-fail path without a patch; test_single_rules Utf8Tests, its refusal part - no
+  Rust stream lacks or refuses `reconfigure`, and the Rust core sets no console code page whose failure could stand in;
+  test_plug_points `test_null_is_never_told`, its "NULL's Guarded never entered" part - NULL's hooks are the trait's
+  no-op defaults, so entering it has no effect to observe.
+* Discovery's own choice among engines (test_another_official_build_in_bin_is_found_by_discovery_itself) runs on the
+  real Platform with no seam; the twins stand in for the engine found.
+* The rustdiff cases run where run.py runs (no CI job yet - seat diffci's).
+
+### Second pass: the pairing's "engine moved" decision on the tag's inputs
+
+The reviewer's second pass (805267f26) found the seven test_doctor_engine_elsewhere holders standing in for the
+decision itself: no twin ran CommandApp's `named`, `served_elsewhere` or `moved`. They could not be run end to end - every
+guarded run sets CODEX_AUTO_RESUME_CODEX_EXE, which names an engine - so the decision moved, unchanged, out of
+cliengine.rs (pinned at 752 lines; now 730) into car-watcher `enginemoved.rs`: `named(codex_exe, env)`,
+`served_elsewhere(system, served, named, stamp)` (the official filter is car-codex `official_engine` over the System
+given), `moved(now, kept, elsewhere)` (the stamp first, the app asked only where it is the same) and the two lines it
+logs. cliengine's CommandApp calls them with the real environment, Platform and `file_stamp`. New car-watcher
+`tests/twin_engine_moved.rs` runs them on the tag's inputs with a System whose `signer` answers as SignedEngineCase's
+stub, plus car-config `discover_codex_exe` over a scratch LOCALAPPDATA: an official unnamed package moves the engine;
+unsigned, signature_invalid, signature_unreadable, engine_unreadable and another signer do not; a named engine (the
+argument or the environment) is never looked past; a replaced file moves it before the app is asked; discovery itself
+drives the build in bin the app runs (refusing ambiguity where it runs neither); a signed package failing its checks
+leaves the build that passes. Mutations, each alone, each failing its test: the official filter dropped, the named rule
+dropped, the environment's name ignored, the stamp not compared, discovery not driving the served build (car-config),
+the app's engines not checked (car-config). rustdiff (release build) `-k PairingDiff -k DoctorDiff -k StatusDiff -k
+AppRunningNowDiff -k EngineTrustedDiff -k CompatLiveDiff -k WatcherLoop`: 17 EQUAL, 0 DIFFER - no behaviour
+changed. This holds the first pass's "what is left" item on discovery's own choice; the pairing's look again and the
+command lines stay held where they were run (twin_pairing_again.rs, twin_doctor_elsewhere.rs).

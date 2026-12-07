@@ -124,6 +124,10 @@ pub struct Knobs {
     pub edition: Mutex<Option<String>>,
     /// Every start asked of this host: recorded, never made.
     pub launched: Mutex<Vec<Vec<String>>>,
+    /// The thread each `process_context()` was asked on (the first question of a start for Codex): its name, if any.
+    pub contexts: Mutex<Vec<Option<String>>>,
+    /// How long `process_context()` takes before it answers (a slow start for Codex), or None for at once.
+    pub context_delay: Mutex<Option<Duration>>,
 }
 
 impl Knobs {
@@ -134,6 +138,8 @@ impl Knobs {
             install_in_progress: Mutex::new(None),
             edition: Mutex::new(None),
             launched: Mutex::new(Vec::new()),
+            contexts: Mutex::new(Vec::new()),
+            context_delay: Mutex::new(None),
         })
     }
 }
@@ -336,6 +342,14 @@ impl Host for Knobs {
         self.inner.internet()
     }
     fn process_context(&self) -> Result<Value, car_control::host::Raised> {
+        self.contexts
+            .lock()
+            .unwrap()
+            .push(std::thread::current().name().map(str::to_owned));
+        let delay = *self.context_delay.lock().unwrap();
+        if let Some(delay) = delay {
+            std::thread::sleep(delay);
+        }
         self.inner.process_context()
     }
     fn process_there(&self, pid: u32) -> bool {
@@ -367,6 +381,13 @@ pub struct Recording {
     /// `app_identity()` took ("unmatched", "closed", or "" for none) - no identity; the doctor's live view of it refused
     /// (the stand-in's own checks are none). None: SystemOutside's.
     pub backend: Mutex<Option<(Backend, String)>>,
+    /// `_app_paired(app, backend)` as the pairing answered it (seat heldfix: the app's main and server pids, and the
+    /// engine whose look that was - another official one where the app serves from it), over `backend`'s. None: as
+    /// `backend` says (no identity), or SystemOutside's.
+    pub paired: Mutex<Option<car_bin::seam::Paired>>,
+    /// `app.source().latest_failures(now - 60)` as the doctor reads it: a Codex home whose history reads (the tag
+    /// fixture's), or None for SystemOutside's.
+    pub history: Mutex<Option<History>>,
 }
 
 impl Recording {
@@ -376,6 +397,8 @@ impl Recording {
             calls: Mutex::new(Vec::new()),
             desktop_powershell: Mutex::new(None),
             backend: Mutex::new(None),
+            paired: Mutex::new(None),
+            history: Mutex::new(None),
         })
     }
     fn note(&self, call: String) {
@@ -473,6 +496,9 @@ impl Outside for Recording {
         self.inner.engine_word(app, version)
     }
     fn app_paired(&self, app: &App, backend: &Backend) -> Paired {
+        if let Some(paired) = &*self.paired.lock().unwrap() {
+            return paired.clone();
+        }
         match &*self.backend.lock().unwrap() {
             Some((_stand, look)) => Paired {
                 identity: None,
@@ -489,6 +515,9 @@ impl Outside for Recording {
         self.inner.resource_users(path)
     }
     fn history(&self, app: &App, since: f64) -> History {
+        if let Some(history) = &*self.history.lock().unwrap() {
+            return history.clone();
+        }
         self.inner.history(app, since)
     }
     fn run_watcher(&self, app: &App, once: bool, poll: Option<i128>) -> i32 {

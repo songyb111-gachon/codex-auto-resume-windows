@@ -43,7 +43,8 @@ STANDARD = {
     "car-store": {"car-machine", "car-policy"},
     "car-codex": {"car-config", "car-machine", "car-platform", "car-policy"},
     "car-scheduler": {"car-machine", "car-policy"},
-    "car-engine": {"car-codex", "car-machine", "car-policy", "car-scheduler", "car-words"},
+    # B17 (seat a1b17): the engine reaches Codex through its seam alone; its adapters over car-codex are car-watcher's
+    "car-engine": {"car-machine", "car-policy", "car-scheduler", "car-words"},
     # tray, popup and notifications are C#; what the watcher reads of them is car-surface (PLAN.md 1.5)
     "car-surface": {"car-brand", "car-machine", "car-platform", "car-policy", "car-words"},
     # C5 cut control -> watcher, C6 cut control -> tray; control -> notifications is control -> car-surface
