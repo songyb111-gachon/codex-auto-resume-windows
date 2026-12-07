@@ -19635,3 +19635,251 @@ F15-memory-warning-said-again, O4-power-action-line-words.
   213 against R2's goal of 80 (R2 alone had 166): the line's listed child and its guards are the difference.
 - One advanced unit test was flaky once in the gates (ntc_tests `the_check_changes_nothing_the_reader_keeps`, red in g2,
   green in g3 and after).
+
+## Integration b2: the beta.2 seats beside the first beta (branch `car-v0627-b2int`, from `car-v0627-beta1` `4f29b1703`, 2026-12-03 to 2026-12-07)
+
+A rehearsal of beta.2's integration. One commit per step, nothing pushed, dev and main untouched. Every run kept
+CODEX_AUTO_RESUME_CODEX_EXE at a missing path with CAR_NO_REAL_ENGINE/POWER/LAUNCH/PROCESSES/SECRETS/NETWORK/IPC set and
+CAR_NO_REAL_REGISTRY/TOAST naming a scratch folder and file (car-platform's `registry_override` and `toast_guard` run alone
+with those two unset, as they set their own). The PC's safe stop and reboot at 12:12 KST cut one HomeDiff rerun; it was run
+again from the last commit.
+
+| Commit | Step | What |
+|---|---|---|
+| `148153455` | 1: Integration 16 at `4ee36bc05` | both groundwork sections, run.py's intended report beside int16's authoring guard (`authored(0 if ... and holds else 1, before)`), ledger.py, tag_amendments by key (beta-features, PATCH/LEDGER, the rust twins), host.rs / powerdown.rs / app.rs both sides |
+| `49f9ff2af` | 1: Integration 16's final tip `96a73f898` | proxy4b2_measure's `_module()` one rule from both sides (importlib at top level), the legacy diff's wait, rediff_int16 |
+| `d12f2ccc8` | merge red | car-adv's `evidence_o3.rs` (seat O3's test-only rows) placed on TOOLING (test_advanced_rust_placement failed on beta1 too) |
+| `797f6bc7a` | merge red | LegacyShapesDiff judges each published line's exit code through `intended.held`; new entry `O2-watcher-running-not-running-legacy` (2 cases, 2 vs 1) |
+| `5bf6e225b` | 2: nu1 `4b8d64522` | no test judged by its run date; tag_amendments' no-upkeep Q3 beside PATCH/LEDGER; test_compat_surfaces' entry names both edits (57d56ab20 + 623ef607c), digest recomputed |
+| `4dbd55a86` | 2: covcases `05328bca9` | engineproxy.py: coreharness's side kept where both made the same fix (`_has`, `_HarnessGuard.__enter__`, last_usage; covcases' unused `methods` line dropped); car-engine lib.rs coreharness's `asked` count |
+| `87d6ce580` | 3: nu-a `dcc1af55e` | nu2's per-engine evidence and NU6; detect.rs / car-engine lib.rs both sides; intended.json by id (NU6's 3) |
+| `09d0b5b69` | 4 (moved up): nt-c `a0036d5d3` | PQ local results, UA runtime check, Q-B in M2b's words; intended.json by id (GF3's two cases renamed by nt-c, 7 NTC entries); tag_amendments by key |
+| `28e86fd55` | 3: nu-b `9a568a671` | NU7, NU9; seam.rs' two Edges methods after nu2's local_proofs; arming.rs both sides; the 22 catalogs and bases by key; NU7/NU9 entries |
+| `ab2d707fc` | 3: nu-c `b226fd3c9` | NU8 package signer, the store-side ledger diff and car-store's ledger fix; both README sections; NU8's entries |
+| `a701a3665` | 4: nt-b `58456da4e` | nt-a's keep_going / subagent_parent routes, nt-b's reset_credit / parallel_dispatch / account_switch and NTR-1..5's fixes; advserve's one `local_proofs` (nt-c's early "unreadable" answer, then the common parse); world.rs / worlds.rs / arming.rs both sides; catalogs by key; NTB/NTA entries |
+| `051dd6570` | 4: one store | `narrowed::shared` and `worlds::local_proof` answer `LocalProof::shared` (keyed by the advanced folder); tests/b2int_one_store.rs (2: the three helpers are one Arc, another home differs; KeepGoingFullCount, PromptQueueAfterTurn and ResetCreditAutoSpend written through two helpers all survive `LocalProof::real` after a restart) - both FAIL before |
+| `336c06d29` | named fix (coordinator) | docs/EDITIONS.md ~909 (reset credit) and ~1015 (parallel) and their Korean twins in one commit, ko_sync --reviewed, no advanced identifier, version-free Korean |
+| `51638a31b` | 5b | bootstrap.ps1's comment at 1927 says NU7: a valid newer expired download is kept as an 'old' label (FAILs narrow, PASSes lapse); tests/test_bootstrap_advanced_old_label.py FAILs before |
+| `36bccce82` | merge words | page.resets.ask.note and page.keep.capped in 22 languages and the C# fallbacks say the beta.2 routes (they still said v0.6.26's), bases marked, l10n check clean |
+| `6c15a9141`, `242209fd3` | merge red | test_advanced_registry's BETA_PAGE_KEYS gains nt-b's `page.account.unmeasured` and `page.account.restart.result.not_followed`; its amendment entry names 6c15a9141 with the new digest |
+| `0d8776440` | merge red | RunConsoleDiff judges the watcher's O4 start line (CAR_NO_POWER_ACTION) through `intended.held`; new entry `O4-watcher-logs-power-turned-off` (2 cases) |
+| `21def681a` | 5: origin/dev at `d721fa411` | the v0.6.27 alpha, its into-dev merge and the card harness's declare-before-swap fix; both groundwork sections |
+| `e0c29026b` | merge red | the amendment list names d721fa411's lines in test_notice_card and test_tray_cards (class A, additive) - dev's own list lacked them |
+| `28eeec866` | merge red | car-adv's `arming_nu9_tests` (POLICY) and `compatdata_nu7_tests` (TOOLING, no codex->engine edge) placed |
+| `47e8bd43d` | 6: nufix `c1cf07c67` | REVIEW-nu's findings (NUR-1..NUR-8, N3); intended.json by id (NU6-snapshot-spent, NU6-reading-spent, NU9-reacknowledge theirs, GF3 ours, NUR1-confirmed-warning-trips new); car-bin's official_engine was already wired by the alpha's f3107f5f6 |
+| `5a369045c` | named fix | build/rust_install/install.ps1's comment names both engine-trusted answers (openai_signature, package_signer); tests/test_rust_install_engine_trust_comment.py (2) FAILs before |
+| `9807c7b3a` | 6: nu-a2 `58b563708` | NU5's unknown labels; intended NU5-unknown-label |
+| `27aac3151` | 6: tl `c9764b736` | the advanced Timeline's Detail cell for a taken-back Goal try; BETA_PAGE_KEYS union + its amendment |
+| `488de2f6d` | merge red | test_consumer_fields' amendment names nu-a2's 5b583edb0 with the new digest |
+| `b1696962b` | merge red | car-adv's `arming_nur_tests` placed on POLICY |
+| `32ccff028`, `577e92a9e` | 6: covinst `b9585c9ec`, covhost `d0749b564` | their two independent car-bin `tests/setup_link_programs.rs` kept whole: covinst's, then covhost's inside `mod covhost` (5 + 6 = 11 tests); covmeasure.py's options of both seats combined |
+| `8f633f6fd` | 6: covadv `f54941f12` | diffs_covadv, 371b5d74e (the card's boolean read_at) and the push notice's boolean time; covmeasure.py kept (already a superset) |
+| `0b96ab3cd` | 6: covstd `3e7c0bccf` | diffs_covstd with b01bcf794 and 5142b7394; car-watcher App keeps core5's `harness_assign_settings` and covstd's `harness_show_watcher_notice` |
+| `d83aa9995` | 6: core5 `f160b7b4c` | only its section and rediff_core5 were new (the alpha line carries its code as cherry-picks 68a4da7d4/b39946787/c9f928148, same digests) |
+| `3c5d96c51` | 7: origin/dev at `bf997bb92` | car-legacy's published lines capped at v0.6.26 (legacy_lines.py, PublishedLinesTests), the CI parts' timings |
+| `1b5b8d829` | merge red | diffs_covadv's SameSource checked the checkout's src against the tag (false on every beta tree); it now checks that both lanes run the tag's extracted trees, file for file - mutation (trees pointed at the checkout) fails it |
+| `8a29263fb` | 8: rcnow `7e480bc94` | reset_credit's tried automatic spend (Gate::Tried), its 22-language note, revision 2 in `registry::product()` only; test_advanced_registry's amendment names ca9e97687 and ced1d3cad with the merged digest |
+| `ee8ce831c` | named fix (coordinator) | docs/EDITIONS.md and .ko.md say rcnow's route (the app's own checked try) in place of 12-02's "waits for your first spend"; ko_sync --reviewed |
+| `66d9e4e94` | 9: chainuse `9bda52474` (the coordinator's merge) | a usage limit after a turn that made progress spends no chain continuation, both editions; STANDARDS A21 amended by the owner on 2026-12-05 |
+| `501250d7f`, `0dd80dbae` | merge red | test_released_calls' AMENDED_MODULES holds test_compat_io (nu1's 2099 fixture expiry) by date, reason and the sha256 of its text; the amendment list's test_released_calls entry names 501250d7f with the new digest; covered by the owner's decision of 2026-12-05 (evening): test_released_calls under no-upkeep Q3 approved, test_compat_io's 2099 fixture edit kept |
+| `4590a36a5` | merge red | diffs_covinst's remove_kept clears its read-only folder through `rmtree(onexc=)` (test_python315_ready) |
+| `7f7e66586` | merge red | two comments name a Rust module in words, not as `<name>.rs`, which test_privacy_bare_hosts reads as a host |
+| `51bb95273` | 10: origin/dev at `f2d1bef5d` (the first beta's candidate) | tag_amendments as the union, the 7 entries both sides amended with both sides' commits and a recomputed digest; ko_branch ours then `ko_sync --reviewed`; durations, plugin.json, release.json and CHANGELOG dev's; intended.json by id (74, base 4f29b1703); dev's groundwork sections kept |
+| `50816756e` | 11: version 0.6.27-beta.2 | manifest, release.json's prerelease, the `## v0.6.27-beta.2` entry in both languages above the beta's (the draft below, #73 credited), ROADMAP en+ko: beta released, beta.2 in development |
+| `ce470fd7e` | full-check red (superseded) | car-adv's localproof_tests named its planted attempt `attempt`, not `token` (test_listing_scan reads `token = "..."` of 8+ characters as a secret); amerge's `9a63fdcbc` (`said`, with its comment) kept at `57fd2a64b` |
+| `c6534f4ac` | full-check red (same lines as amerge's `42c3c27b0`, merged as one) | covmeasure.py's two rustc calls name `encoding="locale"`, diffs_covadv's git ls-tree and diffs_covcases_engine's git diff `encoding="utf-8"`, each with `errors="replace"` (test_python315_encoding) |
+| `621a3cf36` | full-check red (same line as amerge's `42c3c27b0`) | test_rust_compat_refresh's planted data expires in 2099, not 2027-06-01 (no-upkeep Q3, test_dated_fixtures) |
+| `1b4e24795` | full-check red | build/rust_release.py lets a shipped program import `api-ms-win-appmodel-runtime-*` (the package manager's API set NU8's signer check calls; Windows resolves it in System32); test_rust_release holds that set and refuses `api-ms-win-appmodel-other-*` |
+| `a80c795d2` | full-check red (superseded) | test_window_core's pin moved to nu-a2's `5b583edb0`; amerge's `f83de8fea` (the consumer-field guard against `5b583edb0`, the bridge goldens against O4's `33434e951`) kept at `57fd2a64b` |
+| `fe9d8ef3f`, `e4d747459` | full-check red (taken back) | neutral.NOT_SCENARIOS named test_chain_usage_progress, with an amendment entry; at `57fd2a64b` amerge's narrower `42c3c27b0` stands (the test takes USAGE_ERROR through test_outcomes and no longer names codexsim), tests/neutral.py is the tag's again and its entry is gone |
+| `02757c2d6` | 12: origin/dev at `4be7d1a77` | goaldiag's Diagnostics card, seats nopy, reach and ruststruct, dev's revert of coreproxy 3a kept (`192e56166`: its proxy was on by default; car-harness keeps only nu-c's store.ledger); the 22 catalogs keep tl's `page.timeline.channel_not_taken` beside the six `page.diagnostics.goal_tries.*`; BETA_PAGE_KEYS and the amendment list as unions (nopy's decision and test_locale entry); ko_branch ours then `ko_sync --reviewed`; nopy's both-editions line in the beta.2 entry |
+| `57fd2a64b` | 13: seat amerge `771f2bf67` (the coordinator's order) | fixb, fixa, auditleft, R0/R1/R2, devmerge's two missing commits, amerge's beta.2 lines (`a7017b166`) and 22 intended entries; one fix per red both lines mended (above); leaves.py imports intended (amerge) and nopy (dev); test_pyword_scan's copy test leaves out beta.rs's TRANSLATED keys and nopy's REFERENCE_ONLY_KEYS; intended.json by id (98); the amendment list as the union; both groundwork sides |
+| `2919d0d8a` | measured budget (main session's decision 2) | tests/data/rust_release_budget.json: the advanced binaries may weigh 6.5 MiB over the standard ones (measured 6.4171, 17943 bytes past 6.4; below) |
+
+Named fix 5a (car-bin engine-trusted accepting package_signer) was NOT made: the coordinator moved it to seat nufix (through
+the watcher's own function). 5c needed no commit here: nt-b's `66abe9cee` (merged in `a701a3665`) rewrote reset_credit's,
+parallel_dispatch's and account_switch's statements (NTR-3/5), and nt-a's, nt-c's and NU9's own commits rewrote keep_going's,
+subagent_parent's, usage_analytics', goal_continuation's statements and the turn-on question; prompt_queue's "unproven"
+sentence still holds (page.queue.local itself says "not measured") and its risks name the local results. None of
+REVIEW-nu's files (arming.rs Checked branch, detect.rs NU6 lines, failures.rs, rollout.rs read_scan, NU8's signer files)
+was edited beyond the merges' both-sides resolution.
+
+### Re-diffs after each merge
+
+Every rerun builds both workspaces first; the seat's own `rediff_<seat>.py` where it has one (`--reference v0.6.26`).
+
+* nufix (-k diffs_nur_review diffs_nub diffs_engine_nu6 diffs_codex_nu8 EnginePanicDiff EnginePoolDiff): 18 OK; cases 303
+  EQUAL, 107 INTENDED, 0 DIFFER, 0 STALE.
+* nu-a2: 142 tests, 138 EQUAL, 3 INTENDED, 1 red (ToastDiff: CAR_NO_REAL_TOAST refuses the toast - a guard red); cases 56
+  EQUAL, 16 INTENDED, 0 DIFFER, 0 STALE.
+* tl (non-GUI): test_timeline_order, test_reasons, test_wire_types, test_tag_amendments 43 OK; test_advanced_registry 65 OK;
+  car-adv lib 150 passed.
+* covinst: 58 tests, 54 EQUAL, 3 INTENDED (O2 x2, O4), 1 red (LiveQuestions: CAR_NO_REAL_PROCESSES leaves the process
+  identity without its pid - a guard red); cases 227 EQUAL, 7 INTENDED, 0 DIFFER, 0 STALE. covhost: 43 OK + car-bin
+  setup_link_programs 11 passed.
+* covadv: 34 tests, 33 EQUAL/INTENDED, 1 red - SameSource, fixed in `1b5b8d829` (above); cases 4 EQUAL, 18 INTENDED, 0
+  DIFFER, 0 STALE.
+* covstd: 37 tests, 2 red: ToastDiff (guard red) and WatcherNoticeDiff case 136 (power_grace's shown minute, 10:06 vs 10:07,
+  a minute boundary crossed between the lanes; 137 of 137 equal rerun alone).
+* core5: rediff_core5 34 OK, 193 OK (skipped 6), 72 OK (skipped 4), 81 OK; test_cli 48, 1 red
+  (DiscoveryTests.test_a_refusal_names_the_checks_that_failed_and_no_version: it passes only where
+  CODEX_AUTO_RESUME_CODEX_EXE is unset, as its amendment entry says; here it is held at a missing path).
+* After the second dev merge: test_tag_amendments + test_rust_release + test_rust_install_engine_trust_comment 61 OK
+  (skipped 1); test_advanced_rust_placement 5 OK.
+* rcnow (`--build`, -k the nt-b families and advpolicy/advstore/advplug/advcodex_autocheck): 34 OK; cases 34896 EQUAL,
+  229 INTENDED, 0 DIFFER, 0 STALE.
+
+### Checks on the merged tree (rcnow and EDITIONS in)
+
+* GUI through gui_lock.sh, one module at a time: test_advanced_page_resets 5 OK; test_advanced_shots 16 of 20 FAIL - the
+  pictures are stale, not wrong (each manifest's recorded inputs changed: the beta words and AdvancedResets.cs):
+  docs/images/advanced-{page,scheduled,pause}-{before,after}{,-ko}.png, advanced-report{,-ko}.png,
+  advanced-usage-numbers{,-ko}.png. Not regenerated (no pictures here); the main session's car-pictures.
+* doc_checks (`--base HEAD~1`, EDITIONS EN+KO): PASS; check (c) clean.
+* ledger.py --run: GREEN 218 of 218 (before rcnow's binaries; rerun with them on the bumped tree: rc 0, GREEN 218 of 218).
+* Earlier, at the first resume (before the alpha merge): ledger GREEN 218/218; gates in both workspaces, check_groundwork and
+  check_rebuild (scratch on C: while D: was full) rc 0. The rails' guard reds named above (SpawnDiff, OpenerDiff x2,
+  ToastDiff, PortFixAGhDiff, LiveQuestions; cargo car-control launch_detached, car-platform detached/inherit, credman prefix)
+  are what CAR_NO_REAL_LAUNCH/SECRETS/PROCESSES/TOAST refuse; they were not rerun without the guards.
+
+### The full checks on the bumped tree (`50816756e`), and after
+
+Run detached (scratchpad car-v0627-b2int-full3.sh / full4.sh), one test process at a time, behind wait_quiet.sh and, for the
+suites, gui_lock.sh. Storage Sense emptied the extracted v0.6.26 trees run.py had put under C:\...\Temp at about 22:10 (C: at
+93 %, the trees' files carry old dates): the full tally below counts 218 failures, 4 errors and 4 STALE from that alone; the
+13 modules it hit were run again with TEMP and TMP on D: (`D:\car-b2int-temp`), as every later run was.
+
+* Gates: rust fmt / clippy / deny 0, test 442 passed, 11 failed - the guard refusals (car-control launch_detached x2,
+  car-platform credman, detached, inherit x2, listed x2, registry_override, toast_guard, car-watcher api), named above;
+  advanced/rust all 0, 341 passed; check_groundwork 0; check_rebuild 0.
+* `run.py --build --reference v0.6.26 --reference-python bundled -v`: 641 tests, 568 EQUAL, 40 INTENDED, 33 DIFFER; cases
+  1199305 EQUAL, 581 INTENDED, 7 DIFFER, 4 STALE (the deleted trees). The 13 hit modules again: 65 tests, 56 EQUAL, 3
+  INTENDED, 6 DIFFER (LiveQuestions, SpawnDiff, PortFixAGhDiff, OpenerDiff x2, ToastDiff - guard reds); cases 1538 EQUAL,
+  92 INTENDED, 0 DIFFER, 0 STALE.
+* ledger.py --run: rc 0, GREEN 218 of 218.
+* The suites in test_parts' parts (less test_gui_v066_dialog): standard 1/3 failed 10, 2/3 24, 3/3 3; advanced 1/4 1,
+  2/4 29, 3/4 5, 4/4 cut by gui_lock's GUI_MAX (its `tests` suite done, its advanced/tests not). doc_checks: FAIL on the
+  pictures and the soak only; edition audit (c) clean. Classified:
+  * stale outputs (the version bump and the merged words; the main session's picture pass, none made here):
+    test_screenshots x5 (assets/screenshots.json and its pictures: the recorded version, the render inputs, the panel's
+    plugin.json/bridge env input, FasterRun x2), test_motion_fidelity x6 (readme-en, readme-ko), test_install_motion x2
+    (install-en, install-ko), test_advanced_shots x16 (docs/images/advanced-{page,scheduled,pause}-{before,after}{,-ko}.png,
+    advanced-report{,-ko}.png, advanced-usage-numbers{,-ko}.png);
+  * real, fixed (rows above, one fix per red after the amerge merge): test_listing_scan, test_python315_encoding,
+    test_dated_fixtures, test_neutral_plug, test_window_core, test_rust_compat_refresh's api-ms-win-appmodel import;
+    test_rust_compat_refresh's vcruntime140 import came from run.py's `--build`, which runs cargo from the checkout's root,
+    where the workspaces' `.cargo/config.toml` (+crt-static) is not read - the release builds below (rustflags.sh release,
+    from inside each workspace) import neither;
+  * guard reds (CODEX_AUTO_RESUME_CODEX_EXE held at a missing path, CAR_NO_REAL_PROCESSES): test_cli DiscoveryTests,
+    test_codex_layouts (13 subtests), test_rustdiff_soak (the Rust watcher sees no app: waiting_for_app);
+  * under load, rerun alone below: test_gui_long_steps (Settings card 2 laid out 1036x322, not 1036x282),
+    test_gui_v0611_access (probe timeout); test_gui_first_frame (font 258 ms past its 250) is a screen module, held while
+    the live acceptance of v0.6.27-beta runs.
+
+### The release budget, measured (main session's decision 2)
+
+Both trees built as rust_release builds them (`. tools/rustflags.sh release && cargo build --release --locked` inside each
+workspace, +crt-static), packed as the archive packs them (scratchpad car-v0627-b2int-measure.py):
+
+| | published v0.6.27-beta `9cc3e125d` | this line `57fd2a64b` |
+|---|---|---|
+| standard binaries + car-legacy + link program | 9.633 MiB | 9.692 MiB (rule 9.7, kept) |
+| advanced binaries over the standard ones | 6.3125 MiB | 6.4171 MiB, 6728829 bytes (rule 6.4: 17943 over) |
+
+The advanced core grew 90664 packed bytes and its car_core.dll 75802 (almost all .text and .rdata), the standard core 37438
+and car_core.dll 23643, the measuring helper 4340. car-adv's 3680 new non-test lines since the beta: about 3294 from the
+beta.2 seats (nt-a, nt-b, nt-c, nu-b's NU7/NU9, rcnow, nufix, the per-engine local evidence store), 386 from amerge's
+(auditleft's O1, the audit's F6 and F7). `2919d0d8a` raises the advanced row to 6.5 by the file's own rule (the measure plus
+one catalog, 0.05, then the next 0.1). The standard row has 8 KiB left under 9.7.
+
+### After the amerge merge (`57fd2a64b`, budget `2919d0d8a`): car-v0627-b2int-ver.sh
+
+Run detached on `2919d0d8a` with the release builds above in place, one test process at a time; the 20 screen modules
+(plans/proof/screen_ledger.json "screen"), the picture modules, smoke and Start-menu tests held while the live acceptance of
+v0.6.27-beta ran.
+
+* rust: fmt, clippy, deny 0; test 510 passed, 11 failed - the same guard refusals. advanced/rust: fmt, clippy, deny 0;
+  test 348 passed. check_groundwork 0.
+* The full-check reds' modules and the merge-touched ones, on both lanes (test_cli, test_listing_scan,
+  test_python315_encoding, test_rustdiff_soak, test_window_core, test_codex_layouts, test_dated_fixtures, test_neutral_plug,
+  test_rust_compat_refresh, test_rust_release, test_tag_amendments, test_pyword_scan, test_korean, test_release_titles,
+  test_locale, test_privacy_claims): 304 tests each lane, 15 red each - only the guard reds (test_cli DiscoveryTests,
+  test_codex_layouts' 13 layouts, test_rustdiff_soak). test_rust_compat_refresh (no vcruntime140 or appmodel refusal on the
+  +crt-static builds) and test_rust_release (BudgetTests under 6.5) green.
+* advanced/tests test_advanced_registry + test_advanced_diagnostics_goal_tries: 72 OK.
+* Rerun alone through gui_lock: test_gui_long_steps 7 OK (the full run's red was load); test_gui_v0611_access's
+  TextSizeAuditTests probe gave no output in its 3000 s, as in the full run - left for CI and for after the acceptance.
+* Advanced part 4's advanced/tests, which the full run's GUI_MAX cut: 70 files, 826 tests, OK (skipped 1).
+* `run.py -k diffs_leaves -k diffs_classify -k diffs_languages`, the harness as built for the budget (+crt-static): 44
+  tests, 43 green, 1 DIFFER - LightDiff `light: ["brand.shadow_alpha", [4, 4, 14, "shadow_dark", 0.55, false], 2, "left",
+  1.0]`, 0.10762563303457681 against 0.10762563303457683. car-brand's `pyfmt::erfc` calls the C runtime's erfc: with
+  +crt-static it is the static libucrt's, one ulp from ucrtbase.dll's, which Python calls. `run.py --build -k
+  diffs_leaves_brand` (cargo from the root, so ucrtbase.dll): 8 OK. The full tally earlier ran on such a build, which is why
+  it never showed.
+
+### For the beta.2 changelog (gathered from the seats; both editions first)
+
+* Both editions: when Codex reports an error this version does not know and its usage shows a window spent at that moment,
+  the conversation is now recovered as a usage limit after the reset, instead of being left stopped; every error this
+  version knows is handled exactly as before. (nu-a)
+* Both editions: a Codex engine signed by the same publisher as your installed Codex app is trusted even if OpenAI's
+  certificate changes its name, so recovery no longer stops at 'unsupported Codex location' (the exact OpenAI name is still
+  checked first). (nu-c)
+* Both editions: when Codex marks some of your conversations with a label this version does not know (a conversation kind or
+  a program name), Diagnostics now says so once, with the word and how many conversations in the last day, and one notice
+  says it once per Codex version; those conversations are still not recovered. In the advanced edition the line points to
+  'Recover every conversation but Codex's own'; the standard edition takes nothing new up. (nu-a2, NU5)
+* Advanced: compatibility data is no longer renewed on a schedule. Once it has expired it is kept as old data: its "does
+  not work" verdicts still count for the Codex version they name, its "works" verdicts lapse and what this PC has seen
+  decides, and Diagnostics labels it old. (nu-b, NU7)
+* Advanced: a feature you turned on no longer turns itself off when Codex is updated, as long as the automatic check of
+  the new version finds nothing wrong with what it relies on; the Advanced page says it stayed on, and turning it on again
+  confirms the new version. (nu-b, NU9)
+* Advanced, Goal continuation: a failed M2b measurement made on another version of Codex no longer stops it trying the Goal
+  channel on yours; a failure measured on your version still does. (nt-c)
+* Advanced, Usage and token analytics: where the counts were not measured on your version of Codex, or failed only on
+  another version, each pass now checks what it reads and keeps the result on this PC; after two passes in a row whose
+  counts do not hold up it shows lifetime totals until a pass reads them cleanly again. (nt-c)
+* Advanced, Queue messages for later: where After this turn was not measured on your version of Codex, the editor shows how
+  many such messages were delivered on this PC and how many could not be confirmed, in place of "unproven"; a failed
+  measurement on another version no longer marks it as failing. (nt-c)
+* Advanced: on a version of Codex the advanced compatibility data has not measured, Use a reset credit at the limit you pick
+  now tries the first spend itself and checks that the window reset and exactly one credit was taken; if so, later ones go on
+  their own, if not, each waits for your click again. Because the card says something new, anyone who has it on is asked to
+  turn it on again. (rcnow, replacing nt-b's 12-02 route)
+* Advanced: on a version of Codex the advanced compatibility data has not measured, Several conversations at once uses the
+  number you chose straight away, and the Codex account card offers Sign out and sign in with another account... with a
+  note that it is not measured there and, after Restart, says so if Codex did not take up the new account. (nt-b)
+* Advanced: on a version of Codex where MK or MS has not been measured, Keep a conversation going keeps the count you chose
+  when the conversation's plan reads with every step understood (or, with no plan, once three plans in a row read that way
+  on that version), and Tell a parent which of its subagents stopped sends its follow-up once the same stopped subagent has
+  been seen twice half a minute apart; a measurement that failed on an older Codex no longer holds either back. (nt-a)
+
+* Advanced: a feature turned on over a warning you confirmed for the old Codex still turns off after an update where the
+  new Codex trips a warning, and now names that warning as the reason instead of "Codex changed". (nufix, NUR-1)
+* Advanced: the timeline of a recovery says, in your language, why a Goal try's continuation was taken back (Codex did not
+  take it in time, so the ordinary continuation is sent once nothing ran); it showed only the line's code and state. (tl)
+
+nu1, covcases, covinst, covhost, covadv, covstd and core5 change nothing a person sees against v0.6.26 (diffs, tests, and
+port gaps fixed back to v0.6.26's answers).
+
+### Left (not done here) and what later seats need
+
+* The pictures named above are stale: test_screenshots, test_motion_fidelity, test_install_motion and test_advanced_shots
+  stay red until the main session's picture pass remakes them.
+* The 20 screen modules (plans/proof/screen_ledger.json "screen") were held while the live acceptance of v0.6.27-beta ran;
+  test_gui_first_frame's 258 ms is unconfirmed until they run again.
+* R2's start_detached was not taken, and the unsafe count stands at 213 against R2's goal of 80 (main session's decision 4):
+  left for beta.3.
+* rust_durations --refresh-seconds and the advanced tests/ window files: the main session's, on CI.
+* run.py `--build` runs cargo from the checkout's root, so a local diff run's binaries lack +crt-static (CI's do not):
+  test_rust_compat_refresh reads them as importing vcruntime140.dll until the release builds are made from inside the
+  workspaces.
+* car-brand's erfc under +crt-static (above): a shipped program's shadow colours can differ from v0.6.26's by one ulp before
+  rounding. Not changed here: the main session decides between taking erfc from ucrtbase.dll at run time and an intended
+  entry; CI's diff lanes should be checked for which C runtime their harness links.
+* test_gui_v0611_access's text-size probe did not finish in 3000 s here, twice: CI's run or a quiet PC after the acceptance.
+* `page.analytics.lifetime_only` still shows for a route decided at run time (nt-c's note).
+* Any seat that needs local evidence takes `LocalProof::shared(paths)` (or `worlds::local_proof` / `narrowed::shared`, the
+  same Arc); a second `LocalProof::real` in one process is what b2int_one_store catches.
+* The skill car-advanced-compat still says the data is renewed every <90 days (nu-b's note): the main session's.
