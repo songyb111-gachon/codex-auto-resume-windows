@@ -96,13 +96,16 @@ def stub(*argv, environment: dict, stdin: bytes | None = None, cwd=None) -> subp
 class Harness:
     """`car-harness serve` for the length of a `with`: `call(name, **fields)` returns the reply line's bytes."""
 
-    def __init__(self, environment: dict):
-        self.environment, self.process, self.next_id = environment, None, 0
+    def __init__(self, environment: dict, cwd=None):
+        """`cwd`: the process's working folder (the run's own where None). A diff whose reference starts in a scratch
+        folder starts Rust in its own: a drive-relative path (`d:x`) is made absolute in the PROCESS's working folder of
+        that drive, so two processes in folders on two drives answer apart (seat ci83: a runner's checkout is on D:)."""
+        self.environment, self.process, self.next_id, self.cwd = environment, None, 0, cwd
 
     def __enter__(self):
         self.process = subprocess.Popen([str(binary("car-harness")), "serve"], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.environment,
-                                        creationflags=NO_WINDOW)
+                                        cwd=None if self.cwd is None else str(self.cwd), creationflags=NO_WINDOW)
         return self
 
     def call(self, call: str, **fields) -> tuple[int, bytes]:

@@ -61,44 +61,42 @@ pub fn check(data: &[u8]) -> Result<Vec<u8>, Failure> {
 pub const RECURSION: &str = "maximum recursion depth exceeded";
 
 /// `authfile.confined(directory)`: no link or junction, and it resolves where it stands under its own parent.
+///
+/// `directory.resolve()` and `directory.parent.resolve()` are `os.path.realpath`, non-strict (car-platform's, the one
+/// car-config resolves with): what exists comes back as Windows spells it - an 8.3 name long, as a GitHub runner's
+/// TEMP (RUNNER~1) is - and a tail that does not exist is kept as written; an OSError of either is the reference's
+/// False. Seat ci83: std's canonicalize, with `absolute` where it failed, left a missing folder under an 8.3 parent in
+/// its short spelling against a parent resolved long, and said False where the tag says True.
 pub fn confined(directory: &Path) -> bool {
     let text = directory.to_string_lossy();
     if car_config::paths::is_link(&text) {
         return false;
     }
-    let absolute = |path: &Path| -> Option<PathBuf> { std::path::absolute(path).ok() };
-    let resolved = match std::fs::canonicalize(directory) {
-        Ok(found) => strip_verbatim(found),
-        Err(_) => match absolute(directory) {
-            Some(found) => found,
-            None => return false,
-        },
+    let Ok(resolved) = car_platform::paths::try_realpath(&text) else {
+        return false;
     };
-    let parent = directory
+    // `Path.parent`: "." for a bare name, the root itself for a root.
+    let parent = match directory.parent() {
+        Some(parent) if parent.as_os_str().is_empty() => PathBuf::from("."),
+        Some(parent) => parent.to_path_buf(),
+        None => directory.to_path_buf(),
+    };
+    let Ok(parent) = car_platform::paths::try_realpath(&parent.to_string_lossy()) else {
+        return false;
+    };
+    let resolved = PathBuf::from(resolved);
+    let same_parent = resolved
         .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_default();
-    let parent = match std::fs::canonicalize(&parent) {
-        Ok(found) => strip_verbatim(found),
-        Err(_) => absolute(&parent).unwrap_or(parent),
-    };
-    let same_parent = resolved.parent().is_some_and(|found| {
-        found.to_string_lossy().to_lowercase() == parent.to_string_lossy().to_lowercase()
-    });
+        .unwrap_or(&resolved)
+        .to_string_lossy()
+        .to_lowercase()
+        == parent.to_lowercase();
     let name = |path: &Path| {
         path.file_name()
             .map(|name| name.to_string_lossy().to_lowercase())
+            .unwrap_or_default()
     };
     same_parent && name(&resolved) == name(directory)
-}
-
-fn strip_verbatim(path: PathBuf) -> PathBuf {
-    let text = path.to_string_lossy().into_owned();
-    match text.strip_prefix(r"\\?\") {
-        Some(rest) if !rest.starts_with("UNC\\") => PathBuf::from(rest),
-        Some(rest) => PathBuf::from(format!(r"\\{}", &rest[4..])),
-        None => path,
-    }
 }
 
 /// `authfile.own_folder(directory)`: made where it is not, refused where it is a link, the provenance marker

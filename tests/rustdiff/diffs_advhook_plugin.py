@@ -117,12 +117,18 @@ def build(kind):
 def make_case(kind, name, codex, program):
     reference_base, rust_base = build(kind), build(kind)
     tree_a = str(reference_base)
+    # the tree in both its spellings, the longer first: as handed, and resolved (an 8.3 TEMP's long name, seat ci83)
+    spelled = sorted({tree_a, os.path.realpath(tree_a)}, key=len, reverse=True)
+    def based(text):
+        for each in spelled:
+            text = text.replace(each, "<base>")
+        return text
     home = reference_base / "product"
     paths = config.Paths(home)
     codex_home = (reference_base / "codex") if codex else None
     fmt = FORMATS[name]
     def shown(path):
-        return str(path).replace(tree_a, "<base>")
+        return based(str(path))
     def dump(base):
         files, folders = {}, []
         for path in sorted(base.rglob("*")):
@@ -130,8 +136,10 @@ def make_case(kind, name, codex, program):
             if path.is_dir():
                 folders.append(relative)
             else:
-                files[relative] = path.read_bytes().decode("utf-8", "replace").replace(
-                    tree_a.replace("\\", "\\\\"), "<escaped>").replace(tree_a, "<base>")
+                text = path.read_bytes().decode("utf-8", "replace")
+                for each in spelled:
+                    text = text.replace(each.replace("\\", "\\\\"), "<escaped>").replace(each, "<base>")
+                files[relative] = text
         return {"files": dict(sorted(files.items())), "folders": sorted(folders)}
     steps = []
     for step in program:
@@ -149,7 +157,7 @@ def make_case(kind, name, codex, program):
                 found = hookplugin.target(reference_base / step[1], fmt)
                 steps.append(None if found is None else shown(found))
             elif kind_of == "command":
-                steps.append(hookplugin.command(paths, fmt).replace(tree_a, "<base>"))
+                steps.append(based(hookplugin.command(paths, fmt)))
             elif kind_of == "follow":
                 steps.append(hookplugin.follow(paths, codex_home, step[1], fmt))
             elif kind_of == "put":

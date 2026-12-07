@@ -227,8 +227,11 @@ def flow_case(program, runtime=None, mutex=None, gate=False, gh=None, exe=EXE, h
                  "mutex": mutex or ["free"], "gate": bool(gate), "script": [{"answer": entry["answer"]} for entry in recorder.script]}
     case_data["root"] = str(theirs.root)
     def homeless(value):
+        # the folder in the spelling it was handed and in the one it resolves to (an 8.3 TEMP's long name, seat ci83)
         if isinstance(value, str):
-            return value.replace(str(mine.root), "<root>")
+            for spelled in sorted({str(mine.root), os.path.realpath(str(mine.root))}, key=len, reverse=True):
+                value = value.replace(spelled, "<root>")
+            return value
         if isinstance(value, list):
             return [homeless(each) for each in value]
         if isinstance(value, dict):

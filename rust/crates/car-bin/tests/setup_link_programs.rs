@@ -168,13 +168,21 @@ fn the_setup_program_runs_the_archives_installer_keeps_its_lines_and_ends_with_i
     assert_eq!(launches, "", "a failed install opens no Dashboard");
     let given = std::fs::read_to_string(scratch.0.join("given.txt")).expect("the installer ran");
     let given = given.trim_start_matches('\u{feff}').trim_end();
+    // The archive's folder in either spelling: as this test made it under TEMP, or its long name - a runner's TEMP is the
+    // 8.3 C:\Users\RUNNER~1\..., and PowerShell's Get-Location there said the long one (seat ci83, run 47729023097).
+    let long = std::fs::canonicalize(&scratch.0).expect("the scratch folder");
+    let long = long.to_string_lossy();
+    let long = long.strip_prefix(r"\\?\").unwrap_or(&long).to_owned();
+    let (switches, folder) = given.split_once('|').expect("switches|folder");
     assert_eq!(
-        given,
-        format!(
-            "-Silent -SkipStartup -DeleteSavedAccounts|{}",
-            scratch.0.display()
-        ),
-        "install.ps1's own switches, run in the archive's folder"
+        switches, "-Silent -SkipStartup -DeleteSavedAccounts",
+        "install.ps1's own switches"
+    );
+    assert!(
+        folder.eq_ignore_ascii_case(&scratch.0.display().to_string())
+            || folder.eq_ignore_ascii_case(&long),
+        "install.ps1 ran in the archive's folder: {folder:?}, not {:?} or {long:?}",
+        scratch.0
     );
     let log = std::fs::read_to_string(scratch.0.join("temp").join(car_bin::SETUP_LOG))
         .expect("the setup log in TEMP");
