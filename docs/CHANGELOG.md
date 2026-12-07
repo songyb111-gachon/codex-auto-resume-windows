@@ -38,7 +38,8 @@ advanced edition (below). The way back stops the Rust watcher before v0.6.26's i
   keep the names runtime\python.exe and pythonw.exe, and the archive carries a few small files under their old names: none of them is
   Python, only what earlier versions' updaters look for.
 - **The MCP launcher Codex starts is a Rust program too**, with the same answers and log lines as v0.6.26's (one rare start error is now
-  always written in English).
+  always written in English). One thing differs on purpose: the server it starts is handed only its own pipes, so when Codex
+  stops the launcher it sees the end of the launcher's output at once, where v0.6.26's server kept it open until the server ended too.
 
 ### Advanced edition
 

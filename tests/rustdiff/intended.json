@@ -59031,5 +59031,21 @@
    }
   },
   "summary": "A stream that carries the catalogs or the words of the compatibility card carries NU13's eight new catalog keys (compat.local*, compat.route*) and one sentence more in compat.meaning.COMPATIBLE (Worked here), where v0.6.26's catalogs have neither; the stream is v0.6.26's to the byte once those are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
+ },
+ {
+  "id": "W5-relay-hands-the-core-only-its-pipes",
+  "source": {
+   "file": "AUDIT-v0628.md",
+   "text": "so Codex sees the server's output end only when the core ends, also where the launcher was ended first"
+  },
+  "family": "diffs_stdfix_launcher",
+  "test": "McpRelayEndDiff.test_codex_reads_the_end_when_the_launcher_ends_first",
+  "cases": {
+   "a launcher ended while its core runs": {
+    "reference": "when the core ended",
+    "rust": "at once"
+   }
+  },
+  "summary": "The MCP launcher (and the advanced Stop-hook launcher) hands the core it starts only the core's own pipes, so when Codex stops the launcher it reads the end of the launcher's output at once; v0.6.26's launchers handed the core Codex's pipes too, and Codex waited until the core ended."
  }
 ]

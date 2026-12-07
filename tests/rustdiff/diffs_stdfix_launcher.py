@@ -21,7 +21,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from rustdiff import core, diffs, diffs_watcher_launcher as base, reference
+from rustdiff import core, diffs, diffs_watcher_launcher as base, intended, reference
 
 ROOT = Path(__file__).resolve().parents[2]
 CSC = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Microsoft.NET" / "Framework64" / "v4.0.30319" / "csc.exe"
@@ -169,6 +169,90 @@ class McpStartDiff(diffs.Base):
         self.assertEqual(code, "216")
         self.assertTrue(text.startswith("[WinError 216] "), text)
         self.assertFalse(text.endswith("."), text)
+
+
+# AUDIT-LEFT W5 (row 438): a launcher Codex ended while the core it started still runs. The tag's Process.Start handed
+# the core every inheritable handle of the launcher, Codex's pipe among them, so Codex read the end of the launcher's
+# output only when the core ended too; car-bin's relay hands the core only its own pipes (an intended difference).
+CORE_SECONDS = 8
+SLEEPER = r"""
+internal static class CarRelaySleeper
+{
+    private static void Main() { System.Threading.Thread.Sleep(%d); }
+}
+""" % (CORE_SECONDS * 1000)
+
+
+@unittest.skipUnless(CSC.is_file(), "needs the in-box C# compiler")
+class McpRelayEndDiff(unittest.TestCase):
+    """Two launchers and one installation only: no harness is built for it (its scratch is its own)."""
+
+    def setUp(self):
+        import tempfile
+        self.scratch = Path(tempfile.mkdtemp(prefix="relay-end-"))
+        self.addCleanup(self.removed)
+
+    def removed(self):
+        """The scratch folder removed once the cores the launchers left behind have ended (they hold their program)."""
+        import shutil
+        import time
+        until = time.monotonic() + CORE_SECONDS + 20
+        while True:
+            try:
+                shutil.rmtree(self.scratch)
+                return
+            except OSError:
+                if time.monotonic() > until:
+                    raise
+                time.sleep(0.5)
+
+    def profile(self, name: str) -> Path:
+        folder = self.scratch / name
+        folder.mkdir()
+        return folder
+
+    def sleeper(self, folder: Path) -> bytes:
+        """A program that runs CORE_SECONDS whatever it is handed, and writes nothing."""
+        (folder / "Sleeper.cs").write_text(SLEEPER, encoding="utf-8")
+        exe = folder / "sleeper.exe"
+        done = subprocess.run([str(CSC), "-nologo", "-target:exe", "-platform:x64", "-out:" + str(exe),
+                               str(folder / "Sleeper.cs")],
+                              capture_output=True, encoding="locale", errors="replace", creationflags=NO_WINDOW)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return exe.read_bytes()
+
+    def ended(self, exe: Path, home: Path, profile: Path) -> str:
+        """Codex's side: the launcher started with its pipes, ended once its core runs, then its output read to the end."""
+        import time
+        environment = reference.scratch_environment(profile)
+        environment["CODEX_AUTO_RESUME_PLUGIN_HOME"] = str(home)
+        environment.pop("CODEX_AUTO_RESUME_HOME", None)
+        launcher = subprocess.Popen([str(exe)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                    env=environment, cwd=str(profile), creationflags=NO_WINDOW)
+        time.sleep(2)
+        self.assertIsNone(launcher.poll(), "the launcher ended on its own")
+        launcher.kill()
+        launcher.wait(timeout=60)
+        killed = time.monotonic()
+        launcher.stdout.read()
+        waited = time.monotonic() - killed
+        launcher.stdin.close()
+        launcher.stdout.close()
+        return "at once" if waited < CORE_SECONDS / 2 else "when the core ended"
+
+    def test_codex_reads_the_end_when_the_launcher_ends_first(self):
+        rust = core.target_dir() / "release" / "codex-auto-resume-mcp.exe"
+        self.assertTrue(rust.is_file(), "not built: %s (run.py --build)" % rust)
+        built = self.profile("built")
+        exe = McpStartDiff.reference_launcher(self, built)
+        sleeper = self.sleeper(built)
+        home = self.profile("installation") / "home"
+        for program in McpStartDiff.installation(self, home, False):
+            program.write_bytes(sleeper)
+        want = self.ended(exe, home, self.profile("reference"))
+        got = self.ended(rust, home, self.profile("rust"))
+        intended.held(self, "a launcher ended while its core runs", want, got)
+        RECORD.append("W5: Codex reads the end of a launcher it ended (reference: %s; rust: %s)" % (want, got))
 
 
 if __name__ == "__main__":
