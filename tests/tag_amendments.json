@@ -389,10 +389,11 @@
       "class": "W-i",
       "decision": "D18",
       "commits": [
-        "01107f390"
+        "01107f390",
+        "0aa2fea3e"
       ],
-      "sha256": "082ddb5fa02323d69fd0e6191ce416b30513299a7d94b12d0ccd0c934575c041",
-      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8)"
+      "sha256": "896a98e1dd5de42bdd8400785b23c28475d91a7336653e09545b2eafc8488b71",
+      "keeps": "the scan's assertions are the tag's; gui\\McpLauncher.cs is asserted absent (D18) and RuntimeChoice.cs leaves the non-form list (D8); the window's type count is 126, not the tag's 123, with the skeleton's three new types (seat skel, beta.2)"
     },
     "tests/test_hook_launcher.py": {
       "class": "W-d",
