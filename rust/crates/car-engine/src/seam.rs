@@ -32,7 +32,7 @@ pub use car_scheduler::{Correlate, Row, Withdrawn};
 
 /// `store.reserve_detailed(...)`'s keywords. `ledger` is the engine's plug - here `plugged`, whether it is not NULL's
 /// (`not ledger.null`), which decides every plug branch of the claim - and `carried` what the send carries of its
-/// answers, which its ledger pays for (P11, which car-store does not ask: S7.2's).
+/// answers, which its ledger pays for (P11, asked by car-store's `reserve_ledgered` for a plugged claim only).
 #[derive(Clone, Debug)]
 pub struct Claim {
     pub plugged: bool,
