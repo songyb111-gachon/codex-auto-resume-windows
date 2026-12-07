@@ -28,9 +28,8 @@ use car_codex::system::System;
 use car_codex::transport::Backend as Codex;
 use car_engine::seam::{Backend, LaunchGuard};
 use car_engine::transport::Transport;
-use car_machine::json::{Str, Value};
+use car_machine::json::{Map, Str, Value};
 use car_machine::pyval::Py;
-use car_machine::json::Map;
 use car_store::claims::Claim;
 use car_store::records::Register;
 use car_store::session::Links;
@@ -166,7 +165,10 @@ fn claimed(store: &Store, at: f64) {
         record.insert(Str::new(name), value);
     };
     put("thread_id", Value::from(THREAD));
-    put("turn_id", Value::from("0a1b2c3d-0002-7000-8000-000000000003"));
+    put(
+        "turn_id",
+        Value::from("0a1b2c3d-0002-7000-8000-000000000003"),
+    );
     put("completed_at", Value::Float(at - 20.0));
     put("started_at", Value::Float(at - 25.0));
     put("ordinal", Value::from(3_i64));
@@ -297,7 +299,9 @@ fn main() {
     let backend = Arc::clone(&transport.0);
     let (taken_tx, taken_rx) = mpsc::channel();
     std::thread::spawn(move || {
-        let held = backend.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let held = backend
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let _ = taken_tx.send(());
         std::thread::sleep(TICK_CALL);
         drop(held);
