@@ -173,6 +173,12 @@ pub trait Source: car_scheduler::Source {
         shapes: bool,
     ) -> Py<Vec<Map>>;
     fn passed_over(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map>;
+    /// b2fix (beta.2 review): `passed_over` for a look that comes back every minute (NU5's unknown labels): Codex's
+    /// reader remembers each failed turn's owner for the watcher's run (`LocalSource::passed_over_remembered`); a
+    /// source that keeps nothing answers `passed_over`'s.
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        self.passed_over(since, before, known)
+    }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map>;
     /// v0.6.27 beta (seat nu-a, NU6): `LocalSource::failure_snapshot` - the rate-limit snapshot before a failed turn
     /// whose error tag this version does not know. A source that keeps no rollouts (the proxy's, the reference's
@@ -393,6 +399,14 @@ impl Source for Codex {
             known,
             None,
             None,
+        ))
+    }
+    fn passed_over_remembered(&self, since: f64, before: f64, known: &BTreeSet<String>) -> Py<Map> {
+        codex(LocalSource::passed_over_remembered(
+            &self.0,
+            &Value::Float(since),
+            &Value::Float(before),
+            known,
         ))
     }
     fn reset_hint(&self, thread_id: &str, turn_id: &str) -> Py<Map> {

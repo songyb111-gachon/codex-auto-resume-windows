@@ -42,7 +42,8 @@ pub const WEEK: f64 = 7.0 * 86400.0;
 /// A spend whose outcome is not known this long after it was written is unknown.
 pub const UNKNOWN_AFTER: f64 = 600.0;
 /// Seat rcnow (NARROW-TRY-DESIGN 2.1's verify read): where the reading right after a `reset` shows the count down by
-/// one and ordinary usage allowed but the rule's window not moved yet, it is read once more this long after.
+/// one and ordinary usage allowed but the rule's window not moved yet, it is read once more this long after - at the
+/// first check that comes then (b2fix: never by waiting inside the engine's check).
 pub const SECOND_READING_AFTER: f64 = 30.0;
 /// How long a person's Use now stands, and how long after a reset waiting recoveries are looked at early.
 pub const USE_NOW: f64 = 900.0;
@@ -74,18 +75,6 @@ fn spending(outcome: &Value) -> bool {
 
 /// `str(uuid.uuid4())`: the spend's own key (car-platform's random source in the product).
 pub type Keys = Arc<dyn Fn() -> String + Send + Sync>;
-
-/// Waits `seconds` (seat rcnow: the verify read's second reading); the product sleeps, a probe or test moves its clock.
-pub type Pause = Arc<dyn Fn(f64) + Send + Sync>;
-
-/// The product's pause: the thread sleeps.
-pub fn system_pause() -> Pause {
-    Arc::new(|seconds: f64| {
-        if seconds.is_finite() && seconds > 0.0 {
-            std::thread::sleep(std::time::Duration::from_secs_f64(seconds));
-        }
-    })
-}
 
 /// Opens the capability's own session: `Session(inuse.backend(paths), capability=...)` in the product.
 pub type Opener = Arc<dyn Fn(&Paths, &str) -> Result<Box<dyn Channel>, SessionError> + Send + Sync>;
@@ -176,12 +165,23 @@ pub struct Inner {
     /// v0.6.27 beta.2 (seat nt-b, NARROW-TRY-DESIGN 2.1 RC, DECISIONS.md "The seven narrowed capabilities" Q-C): the
     /// product's narrowing. None in every other world (v0.6.26's: a rule asks first wherever MR did not pass).
     narrowing: Option<Narrowing>,
-    /// Seat rcnow: how the verify read waits for its second reading.
-    pause: Pause,
+    /// Seat rcnow, b2fix: the second readings owed - each read at the first check from its `due` on, for this watcher
+    /// run only (a restart before it leaves the attempt in flight, which ends it unknown). At most one per spend begun
+    /// as evidence, so at most `DAILY` a day.
+    owed: Vec<Owed>,
+}
+
+/// A spend whose window had not moved at the reading right after its `reset` (seat rcnow, b2fix): read once more from
+/// `due` on, at a later check.
+struct Owed {
+    seen: Seen,
+    family: Family,
+    due: f64,
 }
 
 /// A spend whose effect is to be seen (RC): the key it was begun under in the local evidence, and what the reading
 /// before it showed - the credit count and the rule's window's `reset_at`.
+#[derive(Clone)]
 struct Seen {
     key: String,
     count: Value,
@@ -203,7 +203,7 @@ impl ResetCredit {
                 keys,
                 tried: Vec::new(),
                 narrowing: None,
-                pause: system_pause(),
+                owed: Vec::new(),
             })),
         }
     }
@@ -212,12 +212,6 @@ impl ResetCredit {
     /// there lets later due rules spend on their own (Q-C); without it every such rule asks first, as v0.6.26's.
     pub fn narrow_with(&mut self, narrowing: Narrowing) {
         self.lock().narrowing = Some(narrowing);
-    }
-
-    /// Seat rcnow: how the verify read's second reading waits (the product's [`system_pause`] unless a probe or test
-    /// gives its own).
-    pub fn pause_with(&mut self, pause: Pause) {
-        self.lock().pause = pause;
     }
 
     pub fn bind_to(&mut self, bound: Bound) {
@@ -370,6 +364,7 @@ impl Inner {
             watch.step(Some(view), false)?
         };
         let now = handle.now();
+        self.second_readings(session, now);
         self.tried
             .retain(|(_, at)| (0.0..resetwatch::READ_SPACING).contains(&(now - at)));
         let mut detailed: Option<Option<Value>> = None;
@@ -392,6 +387,27 @@ impl Inner {
             }
             None => Value::Null,
         })
+    }
+
+    /// Seat rcnow, b2fix: every second reading owed and due - verified where the window has moved by now; still unmoved,
+    /// or nothing read after a reading that showed it unmoved: the window was not seen to reset.
+    fn second_readings(&mut self, session: &mut Lazy<'_>, now: f64) {
+        let owed = std::mem::take(&mut self.owed);
+        for one in owed {
+            if now < one.due {
+                self.owed.push(one);
+                continue;
+            }
+            let after = session
+                .get()
+                .ok()
+                .and_then(|channel| read_after(channel.as_mut()));
+            let came = match spend_seen(&one.seen, after.as_ref(), &one.family) {
+                Seen2::Unmoved | Seen2::Judged(Outcome::Unknown) => Outcome::Contradicted,
+                Seen2::Judged(outcome) => outcome,
+            };
+            self.settle(Some(&one.seen), came, now);
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -738,7 +754,7 @@ impl Inner {
     /// `_ask(...)`: (6) and (7) - the one request inside the guard, its answer outside it.
     #[allow(clippy::too_many_arguments)]
     fn ask(
-        &self,
+        &mut self,
         rule: &Row,
         row: &Row,
         handle: &Resets,
@@ -823,33 +839,26 @@ impl Inner {
             if let Some(seen) = seen {
                 // Seat nt-b (RC): what MR's automatic half shows, seen by one fresh detailed reading right after the
                 // answer - the count down by exactly one, the window moved, ordinary usage allowed. Seat rcnow: where
-                // only the window has not moved yet, one more reading 30 s later (NARROW-TRY-DESIGN 2.1's verify read).
+                // only the window has not moved yet, one more reading 30 s later (NARROW-TRY-DESIGN 2.1's verify read),
+                // b2fix: at a later check, the attempt in flight until then.
                 let came = if outcome == "reset" {
-                    let mut read_after = || {
-                        channel
-                            .call(credits::READ, Some(credits::detailed()))
-                            .ok()
-                            .and_then(|reply| credits::parse(&reply).ok())
-                            .filter(|parsed| !matches!(field(parsed, "windows"), Value::Null))
-                    };
-                    match spend_seen(seen, read_after().as_ref(), &family) {
+                    match spend_seen(seen, read_after(channel.as_mut()).as_ref(), &family) {
                         Seen2::Unmoved => {
-                            (self.pause)(SECOND_READING_AFTER);
-                            match spend_seen(seen, read_after().as_ref(), &family) {
-                                // Twice unmoved, or nothing read the second time after a reading that showed it
-                                // unmoved: the window was not seen to reset.
-                                Seen2::Unmoved | Seen2::Judged(Outcome::Unknown) => {
-                                    Outcome::Contradicted
-                                }
-                                Seen2::Judged(outcome) => outcome,
-                            }
+                            self.owed.push(Owed {
+                                seen: seen.clone(),
+                                family: family.clone(),
+                                due: handle.now() + SECOND_READING_AFTER,
+                            });
+                            None
                         }
-                        Seen2::Judged(outcome) => outcome,
+                        Seen2::Judged(outcome) => Some(outcome),
                     }
                 } else {
-                    Outcome::Unknown
+                    Some(Outcome::Unknown)
                 };
-                self.settle(Some(seen), came, handle.now());
+                if let Some(came) = came {
+                    self.settle(Some(seen), came, handle.now());
+                }
             }
         } else {
             self.settle(seen, Outcome::Void, handle.now());
@@ -865,7 +874,7 @@ impl Inner {
     /// `_spend_unknown(...)`: every spend with no outcome ten minutes on - asked once more with its key where MR
     /// passed, else (or a second time unknown) its rule ends unknown and the capability turns itself off.
     fn spend_unknown(
-        &self,
+        &mut self,
         handle: &Resets,
         session: &mut Lazy<'_>,
         guards: &mut Guards<'_>,
@@ -939,6 +948,15 @@ impl Inner {
         }
         Ok(None)
     }
+}
+
+/// One fresh detailed reading after a `reset` (nothing where it fails or shows no window).
+fn read_after(channel: &mut dyn Channel) -> Option<Value> {
+    channel
+        .call(credits::READ, Some(credits::detailed()))
+        .ok()
+        .and_then(|reply| credits::parse(&reply).ok())
+        .filter(|parsed| !matches!(field(parsed, "windows"), Value::Null))
 }
 
 /// What one reading after a `reset` showed (seat rcnow): an outcome, or everything but the window's move (read again).

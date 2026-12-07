@@ -121,12 +121,69 @@ fn number_param(value: &Value) -> Param<'static> {
     }
 }
 
+/// b2fix (beta.2 review): how many failed turns' owners [`LocalSource::passed_over_remembered`] keeps, and for how long
+/// (seconds) one stands before it is looked up again.
+pub const OWNERS_HELD: usize = 1024;
+pub const OWNER_HELD_FOR: f64 = 600.0;
+
+/// What `owner` answered: the conversation, why not, the index in its chain.
+type Owned = (Option<String>, Option<Why>, usize);
+
+/// b2fix (beta.2 review): the owners [`LocalSource::passed_over_remembered`] already looked up - one threads scan
+/// (`instr(rollout_path, ?)`) and a chain each - keyed by the turn's conversation id and turn id, for this reader's life
+/// (the watcher's run): at most [`OWNERS_HELD`], each for at most [`OWNER_HELD_FOR`] seconds, and only under the plug
+/// sets (`widened`, `session_kinds`) they were looked up with.
+#[derive(Default)]
+pub struct Owners {
+    scope: (BTreeSet<String>, BTreeSet<String>),
+    held: std::collections::HashMap<(String, String), (f64, Owned)>,
+    looked_up: usize,
+}
+
+impl Owners {
+    fn scoped(&mut self, widened: &BTreeSet<String>, session_kinds: &BTreeSet<String>) {
+        if self.scope.0 != *widened || self.scope.1 != *session_kinds {
+            self.scope = (widened.clone(), session_kinds.clone());
+            self.held.clear();
+        }
+    }
+
+    fn get(&self, key: &(String, String), now: f64) -> Option<Owned> {
+        self.held
+            .get(key)
+            .filter(|(at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - at)))
+            .map(|(_, owned)| owned.clone())
+    }
+
+    fn put(&mut self, key: (String, String), now: f64, owned: Owned) {
+        self.looked_up += 1;
+        self.held.insert(key, (now, owned));
+        if self.held.len() > OWNERS_HELD {
+            self.held
+                .retain(|_, (at, _)| (0.0..OWNER_HELD_FOR).contains(&(now - *at)));
+        }
+        while self.held.len() > OWNERS_HELD {
+            let oldest = self
+                .held
+                .iter()
+                .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
+                .map(|(key, _)| key.clone());
+            match oldest {
+                Some(key) => self.held.remove(&key),
+                None => break,
+            };
+        }
+    }
+}
+
 /// Codex's own files, read read-only.
 pub struct LocalSource {
     /// `_safe_path(Path(codex_home))`: the Codex home, resolved.
     pub home: String,
     os: Arc<dyn Os + Send + Sync>,
     chains: Arc<Mutex<ChainMemory>>,
+    /// b2fix: what `passed_over_remembered` already looked up, this reader's own.
+    owners: Arc<Mutex<Owners>>,
     /// P19 (v0.6.16-beta.3): which conversations besides a person's own `eligibility` takes up - the engine sets it
     /// from its plug each tick; empty, the standard edition's always, it is A15 as ever.
     pub widened: BTreeSet<String>,
@@ -147,6 +204,7 @@ impl LocalSource {
             home,
             os,
             chains: chains.unwrap_or_else(|| memory(None, true)),
+            owners: Arc::default(),
             widened: BTreeSet::new(),
             session_kinds: BTreeSet::new(),
         })
@@ -868,6 +926,69 @@ impl LocalSource {
         newest: Option<usize>,
         deadline: Option<f64>,
     ) -> Result<Map> {
+        self.passed_over_with(since, before, every_status, known, newest, deadline, false)
+    }
+
+    /// b2fix (beta.2 review): `passed_over(since, before, known=known)` for a look that comes back every minute (NU5's
+    /// unknown labels): each failed turn's owner is looked up once and remembered ([`Owners`]), so a second look over
+    /// the same day reads the turns again but scans the threads table only for the turns it has not seen.
+    pub fn passed_over_remembered(
+        &self,
+        since: &Value,
+        before: &Value,
+        known: &BTreeSet<String>,
+    ) -> Result<Map> {
+        self.passed_over_with(since, before, false, known, None, None, true)
+    }
+
+    /// How many owners `passed_over_remembered` has looked up (not found remembered) in this reader's life.
+    pub fn owners_looked_up(&self) -> usize {
+        self.owners
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .looked_up
+    }
+
+    /// `owner(turns_id, turn_id)`, remembered where `remember` is set and both ids are text.
+    fn owner_for(
+        &self,
+        turns_id: Option<&str>,
+        turn_id: Option<&str>,
+        remember: bool,
+    ) -> Result<Owned> {
+        let (true, Some(thread), Some(turn)) = (remember, turns_id, turn_id) else {
+            return self.owner(turns_id, turn_id);
+        };
+        let owners = || {
+            self.owners
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let key = (thread.to_owned(), turn.to_owned());
+        let now = rollout::monotonic();
+        {
+            let mut held = owners();
+            held.scoped(&self.widened, &self.session_kinds);
+            if let Some(found) = held.get(&key, now) {
+                return Ok(found);
+            }
+        }
+        let found = self.owner(turns_id, turn_id)?;
+        owners().put(key, now, found.clone());
+        Ok(found)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn passed_over_with(
+        &self,
+        since: &Value,
+        before: &Value,
+        every_status: bool,
+        known: &BTreeSet<String>,
+        newest: Option<usize>,
+        deadline: Option<f64>,
+        remember: bool,
+    ) -> Result<Map> {
         if !epoch(since)? || !epoch(before)? {
             return Err(Error::source("Invalid detection start timestamp"));
         }
@@ -937,7 +1058,8 @@ impl LocalSource {
                     0,
                 )
             } else {
-                let (owner, why, index) = self.owner(row.get("thread_id").text(), turn.text())?;
+                let (owner, why, index) =
+                    self.owner_for(row.get("thread_id").text(), turn.text(), remember)?;
                 (
                     owner.map_or(Value::Null, |each| Value::from(each.as_str())),
                     why,

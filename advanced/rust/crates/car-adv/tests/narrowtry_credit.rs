@@ -252,8 +252,6 @@ fn world(replies: &[String]) -> Arc<world::Shared> {
 fn code(home: &Home, shared: &Arc<world::Shared>, narrowed: Option<Narrowing>) -> ResetCredit {
     let made = shared.world_of();
     let mut code = ResetCredit::new(home.paths.clone(), made.open.clone(), made.keys.clone());
-    // Seat rcnow: the verify read's second reading waits 30 s in the product; here it does not wait.
-    code.pause_with(Arc::new(|_| {}));
     code.bind_to(home.bound());
     if let Some(narrowed) = narrowed {
         code.narrow_with(narrowed);
@@ -283,6 +281,9 @@ fn use_now(
         after.to_owned(),
     ]);
     let code = code(home, &shared, narrowed);
+    look(&code, &shared);
+    // b2fix: the check 30 s on, where a window that lagged at the reading right after is read once more.
+    home.at(30.0);
     look(&code, &shared);
     shared
 }
