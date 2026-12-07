@@ -54,6 +54,10 @@ version...* takes you back with everything else kept.
 - **What the product says before it is installed names no Python.** The hint shown before setup has run says, in every
   language, that nothing else is needed first - no administrator rights and no manual download - where it also said no Python;
   the README and the guide say "Nothing to install first".
+- **Switching between Pending and History no longer shows the list black for a moment,** and a page still waiting for what
+  it shows - the Dashboard's first moments on a slow start, Statistics and the compatibility card the first time - shows quiet
+  placeholder bars where its facts and rows will be, a soft light passing over them, which fade as they come. A wait shorter than
+  150 ms shows nothing, and with *Reduce motion* the bars stand still.
 - **Under the hood.** A record removed while it is being cancelled is answered as no such interruption; the command line over a
   Codex home whose config is a file ends with an error line; and the Rust installer script carries no stray control byte. The
   core's Windows code now owns every handle it opens, reaches the system through checked wrappers and waits for a process without
