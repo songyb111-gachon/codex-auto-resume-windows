@@ -59,6 +59,8 @@ version...* takes you back with everything else kept.
   core's Windows code now owns every handle it opens, reaches the system through checked wrappers and waits for a process without
   polling; its JSON values and the states and ids it reads are typed; and new tools measure start-up time, sizes and allocations
   and count the places that still copy Python's shape, a count that may only fall. None of this changes what the program does.
+  The core's JSON is read in one pass with serde, the library serde_json is built on, and standard B17 is amended by the owner on
+  2026-12-07 to allow it.
 
 ### Advanced edition
 

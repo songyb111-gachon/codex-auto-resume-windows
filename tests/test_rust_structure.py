@@ -145,8 +145,9 @@ ENGINE_FORBIDDEN_WORDS = {"rusqlite", "car_store", "car_platform", "unsafe", "ex
 # implements the Store/Source/Backend traits over car-codex's, transport.rs wraps car-codex's Backend, detect.rs reads a
 # failure with car-codex's pure payload reader). A fourth fails.
 ENGINE_CODEX_FILES = {"detect.rs", "seam.rs", "transport.rs"}
-# B17: car-machine "depends on no crate of ours, only on indexmap and serde_json".
-MACHINE_THIRD_PARTY = {"indexmap", "serde_json"}
+# B17: car-machine "depends on no crate of ours, only on indexmap, serde_json and serde, which serde_json is built on"
+# (serde since seat R1's one-pass JSON reader; amended by the owner on 2026-12-07).
+MACHINE_THIRD_PARTY = {"indexmap", "serde", "serde_json"}
 
 
 def b17_findings(tree: Tree) -> list[str]:
@@ -202,7 +203,7 @@ def b17_findings(tree: Tree) -> list[str]:
         for _crate, rel, src in tree.product(STD, only={crate}):
             if "car_codex" in src.words():
                 found.append("%s/%s names car_codex" % (crate, short(rel)))
-    # The domain layer is pure: car-machine depends on indexmap and serde_json and on no crate of ours, in its source too.
+    # The domain layer is pure: car-machine depends on indexmap, serde_json and serde and on no crate of ours, in its source too.
     machine = dependencies(tree.manifest(tree.crates(STD)["car-machine"]))
     if machine["normal"] != MACHINE_THIRD_PARTY or machine["build"]:
         found.append("car-machine depends on %s (build %s), expected %s" % (sorted(machine["normal"]),
