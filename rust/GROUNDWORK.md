@@ -19982,8 +19982,8 @@ MODULES), so no amendment could take the change either.
 
 ## Seat ci83: the Rust port on a runner's 8.3 TEMP and a checkout on D: (branch `car-v0627-ci83`, from the beta.2 line `b2cedd874`, 2026-12-07)
 
-A GitHub runner's TEMP is `C:\Users\RUNNER~1\AppData\Local\Temp` and its checkout `D:\a\...`; run 47724252353 went red
-in families green here. Reproduced locally with TEMP/TMP = `C:\CAR-CI~1\AppData\Local\Temp` (the 8.3 spelling of a
+A GitHub runner's TEMP is `%USERPROFILE%\AppData\Local\Temp` with the home folder spelled by its 8.3 name (`RUNNER~1`),
+and its checkout is `D:\a\...`; run 47724252353 went red in families green here. Reproduced locally with TEMP/TMP = `C:\CAR-CI~1\AppData\Local\Temp` (the 8.3 spelling of a
 scratch folder made for it) and run.py started with its working folder on D: (through a junction, by Start-Process
 -WorkingDirectory: a bash `cd` resolves the junction back to C:). With this seat's changes reversed the same families
 went red (66 failures); with them, EQUAL.

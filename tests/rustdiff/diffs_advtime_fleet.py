@@ -139,7 +139,7 @@ class FleetPureDiff(unittest.TestCase):
         comes before LINK, on both sides."""
         rng = random.Random(7263)
         # The home in its long spelling: `Paths` resolves the home, and a folder written under its 8.3 spelling (a
-        # runner's TEMP, C:\Users\RUNNER~1\...) is not inside it by `abspath` - the tag says LINK there, on both sides
+        # runner's TEMP, under %USERPROFILE% spelled RUNNER~1) is not inside it by `abspath` - the tag says LINK there, on both sides
         # (seat ci83). The second case is that one, when TEMP has a short spelling: held equal by the Scene, not named.
         own = Path(tempfile.mkdtemp(prefix="advtime-junction-"))
         self.addCleanup(shutil.rmtree, own, True)
