@@ -66,6 +66,10 @@ struct Held {
     switches: HashMap<String, String>,
     restarts: HashMap<String, String>,
     shown: HashMap<String, Value>,
+    /// b2fix: the identity (`codex::account::identity`) of the account the sign-in read, in this process only - what
+    /// the restart's read-back is judged by (the card's view holds a plan word that may change and a mask two
+    /// addresses may share).
+    signed: HashMap<String, Value>,
 }
 
 fn held() -> std::sync::MutexGuard<'static, Held> {
@@ -251,6 +255,7 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         held.switches.insert(home.clone(), WAITING.into());
         held.restarts.remove(&home);
         held.shown.remove(&home);
+        held.signed.remove(&home);
     }
     let me = runtime.me.borrow().clone();
     count(&me, "switch_asked");
@@ -265,12 +270,15 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         } else {
             FAILED
         };
-        let shown = (outcome == SIGNED_IN).then(|| shown_of(&(job_world.account_read)(&paths)));
+        let found = (outcome == SIGNED_IN).then(|| (job_world.account_read)(&paths));
         {
             let mut held = held();
             held.switches.insert(job_home.clone(), outcome.into());
-            if let Some(shown) = shown {
-                held.shown.insert(job_home.clone(), shown);
+            if let Some(found) = found {
+                if let Ok(Some(signed)) = codex_account::identity(&found) {
+                    held.signed.insert(job_home.clone(), signed);
+                }
+                held.shown.insert(job_home.clone(), shown_of(&found));
                 held.restarts.insert(job_home.clone(), ASK.into());
             }
         }
@@ -346,17 +354,19 @@ pub fn restart(runtime: &Runtime, argument: &Map) -> Result<Value> {
             restarts::FAILED
         };
         // Seat nt-b (AS): where the button was offered unmeasured, the restart is read back - signed in, but not as
-        // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself).
+        // the account the sign-in read, is NOT_FOLLOWED (the card says to restart Codex yourself). b2fix: told apart by
+        // the account's identity, not by the card's view (the same account's plan word may change at Codex's start).
         let shown = if tried && outcome == restarts::RESTARTED {
-            let before = held().shown.get(&job_home).cloned();
-            let after = shown_of(&(job_world.account_read)(&paths));
+            let before = held().signed.get(&job_home).cloned();
+            let after = (job_world.account_read)(&paths);
             // REVIEW-nt NTR-4: only a read that found an account is judged; one that failed or read none is unknown and
             // the restart stays `restarted` (nothing showed the old account).
             let found = car_machine::pyval::truthy(&field(&after, "present"));
-            before
-                .filter(car_machine::pyval::truthy)
-                .filter(|_| found)
-                .map(|before| before != after)
+            let after = codex_account::identity(&after).ok().flatten();
+            match (before, after) {
+                (Some(before), Some(after)) if found => Some(before != after),
+                _ => None,
+            }
         } else {
             None
         };

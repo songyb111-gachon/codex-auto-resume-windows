@@ -450,3 +450,37 @@ fn af1_af4_the_restart_is_read_back() {
     );
     assert_eq!(restarted, "restarted");
 }
+
+/// b2fix (beta.2 review): the restart is judged by the account's identity (its address, in any case), not by the card's
+/// view of it. Codex refreshes its sign-in at start and the plan comes with it, so the same account may read back with
+/// another plan word: that is still the account the sign-in read. Two addresses the card masks alike are not.
+#[test]
+fn af4_the_restart_is_judged_by_the_accounts_identity() {
+    let planned = |email: &str, plan: &str| {
+        let mut found = account(email);
+        if let Value::Object(map) = &mut found {
+            map.insert(Str::from("plan_word"), Value::from(plan));
+        }
+        found
+    };
+    let (_, restarted, found) = switch_and_restart(
+        "planchanged",
+        Table::new(),
+        vec![
+            planned("new@example.com", "plus"),
+            planned("New@Example.com", "pro"),
+        ],
+    );
+    assert_eq!(restarted, "restarted", "same account, another plan word");
+    assert_eq!(get(&found, "restart"), Some(&Value::from("restarted")));
+    let (_, restarted, _) = switch_and_restart(
+        "maskedalike",
+        Table::new(),
+        vec![account("ann@example.com"), account("amy@example.com")],
+    );
+    assert_eq!(
+        restarted,
+        account::NOT_FOLLOWED,
+        "another account, masked alike"
+    );
+}
