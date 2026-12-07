@@ -3286,9 +3286,9 @@ try {
     # payload aside before it copies, so a failure inside it leaves a machine that has
     # been touched. It reports and rolls back its own work; this script must not claim
     # otherwise on its way out.
-    $started = $true
     # `$installLock` and `$pickBackup` below are read only where they exist, so this region runs on its own as v0.6.26's
     # tests run it (StrictMode 2.0), as `$older` is further down.
+    $started = $true
     if ($Pick) { $pickHeld = Release-PickLockForRunOutside -Lock $pickLock -Held $pickHeld }
     elseif (Test-Path variable:installLock) { $installHeld = Release-PickLockForRunOutside -Lock $installLock -Held $installHeld }
     # A throw out of the installer - an unreadable journal, a codex.exe that cannot start - is a failed installer like a
