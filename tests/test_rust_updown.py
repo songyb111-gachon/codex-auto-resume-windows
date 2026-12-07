@@ -94,6 +94,19 @@ ADVANCED_READS = (("advanced-list", {}),)
 GOAL_TRY_FIELDS = ("tried", "warnings", "check", "measurements")
 
 
+def beta_revisions() -> dict:
+    """car-adv registry.rs BETA_REVISIONS: the statement revisions a v0.6.27 beta raised in the product's registry alone
+    (its `definitions()` stay the tag's), {capability: revision}."""
+    text = (ROOT / "advanced" / "rust" / "crates" / "car-adv" / "src" / "registry.rs").read_text(encoding="utf-8")
+    found = re.search(r"^pub const BETA_REVISIONS: &\[\(&str, i64\)\] = &\[(.*?)\];$", text, re.M)
+    if found is None:
+        raise AssertionError("registry.rs has no BETA_REVISIONS")
+    return {name: int(number) for name, number in re.findall(r'\("([a-z_]+)", (\d+)\)', found.group(1))}
+
+
+BETA_REVISIONS = beta_revisions()
+
+
 def goal_try(reply: dict) -> dict:
     row = {each["id"]: each for each in reply["result"]["capabilities"]}["goal_continuation"]
     return {field: row.get(field, "<absent>") for field in GOAL_TRY_FIELDS}
@@ -465,10 +478,19 @@ class UpAndDown(unittest.TestCase):
                 if row["id"] == "goal_continuation":
                     for field in GOAL_TRY_FIELDS:
                         row.pop(field, None)
+                if row["id"] in BETA_REVISIONS:
+                    row.pop("revision")
             return dict(reply, result=dict(reply["result"], capabilities=rows))
 
         intended.held(self, "advanced-list: the capabilities listed", ids(expected), ids(found), when)
         intended.held(self, "advanced-list %s: goal_continuation" % when, goal_try(expected), goal_try(found), when)
+        # The statement revisions the beta raised (car-adv registry.rs BETA_REVISIONS, seat rcnow, the owner's word of
+        # 2026-12-04): the product's registry lists them, v0.6.26 its own. The tag's is what v0.6.26 lists.
+        rows = {kind: {each["id"]: each for each in reply["result"]["capabilities"]}
+                for kind, reply in (("found", found), ("expected", expected))}
+        for capability, revision in BETA_REVISIONS.items():
+            self.assertEqual(rows["found"][capability]["revision"], revision, "%s: %s's revision" % (when, capability))
+            self.assertLess(rows["expected"][capability]["revision"], revision, "%s: v0.6.26's %s" % (when, capability))
         self.assertEqual(without(found), without(expected), "%s: rust reads advanced-list otherwise" % when)
 
     # ---------------------------------------------------------------- the watchers, on a copy
