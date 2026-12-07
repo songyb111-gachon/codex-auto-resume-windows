@@ -4,8 +4,10 @@
 //! for the attributes a later version added. car-codex's `Backend` has every one, so each answer is its own: a value
 //! where Python reads a value, `None` where its attribute is still unset. Its calls take `&mut self` (they keep what
 //! they last saw: the rows, the app's look, the session holder), the engine's `&self`; the backend is held behind a
-//! lock - held for one call, and for a send only while it is checked and started (car-codex `send_shared`): never while
-//! its receipt is waited for.
+//! lock - held for one call, and for a send only while it is checked and its start made ready, before the launch guard
+//! (car-codex `send_shared`): never inside the guard, which is the state database's write lock, and never while its
+//! receipt is waited for (REVRACE F2: a worker that waited there for the tick's App Server call held a Pause past
+//! SQLite's busy time).
 //!
 //! P12 (AUDIT-v0628 :224): the reference's pool sends through core's own backend from a worker (`_pooled`: `sender is
 //! self.backend`), so this backend hands a send that leaves the tick thread ([`Backend::worker_send`]): the same send, on
@@ -142,7 +144,7 @@ impl Backend for Transport {
 }
 
 /// `backend.send(thread_id, prompt, launch_guard=...)`: the process started inside the guard's body, the backend held
-/// for the checks and the start only.
+/// for the checks and the start's making ready only, before the guard.
 fn shared_send(
     backend: &Mutex<Codex>,
     thread_id: &str,
