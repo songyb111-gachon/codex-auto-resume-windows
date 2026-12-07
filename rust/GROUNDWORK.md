@@ -17334,3 +17334,28 @@ the app's engines not checked (car-config). rustdiff (release build) `-k Pairing
 AppRunningNowDiff -k EngineTrustedDiff -k CompatLiveDiff -k WatcherLoop`: 17 EQUAL, 0 DIFFER - no behaviour
 changed. This holds the first pass's "what is left" item on discovery's own choice; the pairing's look again and the
 command lines stay held where they were run (twin_pairing_again.rs, twin_doctor_elsewhere.rs).
+
+## Seat sjbump: serde_json 1.0.157 in both workspaces, past RUSTSEC-2026-0649 (branch `car-v0627-sjbump`, from origin/dev `ade3b6973`, 2026-12-07)
+
+cargo deny's advisory check failed in rust/ and advanced/rust/ on RUSTSEC-2026-0649 (serde_json 1.0.154; "Deserializing
+RawValue from Map skips JSON validation", published 2026-12-06, patched from 1.0.157), and the rust workflow's cargo deny is a
+blocking step. `cargo update -p serde_json --precise 1.0.157` in each workspace (1.0.157 is the newest on crates.io): the
+two Cargo.lock files change in two lines each, serde_json's version and checksum, and nothing else; no Cargo.toml changed
+and deny.toml has no ignore entry.
+
+* The advisory does not reach the product: no crate of either workspace enables serde_json's `raw_value` feature (the
+  only feature any of them names beyond `std` is car-machine's `preserve_order` and `arbitrary_precision`), so `RawValue`
+  does not exist in our build, and nothing deserializes a value from a `serde_json::Map`. The bump is for the gate.
+* Proof: cargo deny check passes in both (the `ISC` allowance warning is the old unmatched-licence note); fmt, clippy
+  `--all-targets -D warnings` and `cargo test --workspace` as before (the standard workspace's 11 known local guard
+  refusals only; the advanced one passes whole); check_groundwork; test_rust_release's BudgetTests and ImportTests on the
+  release builds. Packed sizes (build/rust_release.py's deflate, as the budget counts them), 1.0.154 -> 1.0.157: the
+  standard binaries with car-legacy and the link program 10,090,107 -> 10,089,536 bytes (9.623 MiB of 9.7), the advanced
+  ones 6,621,192 -> 6,621,835 over the standard ones (6.315 of 6.4): no budget moved.
+* rustdiff against v0.6.26 on the release build (`-k` nesting, the compatibility files and registry, the MCP and bridge
+  families, the store's values, the settings files, the leaves for config, domain and machine, the advanced compatibility
+  data, readers, courier state and store): 142 EQUAL, 1 INTENDED, 2 DIFFER; the 2 are diffs_mcp.PanelDiff's
+  (`test_pieces_and_pages`, `test_resource_read`, 8 worlds each), which differ in the panel page's catalog line
+  `msg.not_installed_hint` ("no Python, " in the tag's, absent in ours: the owner's 2026-12-05 wording, intended entry
+  `nopy-not-installed-hint` which does not yet name the panel's pages). They differ at the same byte offsets with
+  serde_json 1.0.154 locked and rebuilt: the bump did not cause them. Left for whoever owns intended.json.
