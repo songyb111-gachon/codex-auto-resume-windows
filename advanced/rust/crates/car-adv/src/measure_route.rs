@@ -16,7 +16,9 @@
 //! not hold, an add that was not accepted or an item not taken in time is blocked (nothing is concluded); a FAIL is
 //! only what the design names: a double delivery, a missing marker, a queue id that is not the row's, a delete not
 //! confirmed, the schema not listing the add. R4 decides only design 1.3's error row (`error_row_holds`), never the
-//! verdict.
+//! verdict; so does R4b (`r4b_error_row_holds`: an add refused in the throwaway conversation itself, run before the
+//! step in R2's and R3's states, where nothing takes the queue at once). No item of the probe's own is left queued
+//! where a step ends early: it is withdrawn by core's `delete_queue`, and a run that could not see it go is not a pass.
 //!
 //! A home that is not under the temporary folder is a real one: it is driven only with the owner's yes (the run's
 //! `may_spend`, the owner's yes for the throwaway conversation's small turns - never a credit). The record is
@@ -24,7 +26,7 @@
 
 use std::path::Path;
 
-use car_codex::appserver::{AddAnswer, Protocol};
+use car_codex::appserver::{AddAnswer, PendingAdd, Protocol};
 use car_codex::schema::{QUEUE_ADD, QUEUE_DELETE};
 use car_codex::source::LocalSource;
 use car_codex::transport::{Backend, Raised as GuardRaised, Route};
@@ -126,6 +128,43 @@ impl Reads<'_> {
     fn marked(&self) -> Option<Vec<Map>> {
         self.source?.marker_rows(self.thread, self.marker).ok()
     }
+}
+
+/// Withdraws every item of this run's that may still be queued, by core's `delete_queue`: the ids the adds answered,
+/// then every queued row that holds the marker (an item queued under another id, or by an add that answered an error).
+/// Some(true) when the queue reads with none of them left, Some(false) when one is still there, None when the queue
+/// cannot be read after the deletes. An item left queued would be delivered later and spend a real turn.
+fn withdraw_ours(backend: &mut Backend, reads: &Reads<'_>, answered: &[String]) -> Option<bool> {
+    for id in answered {
+        let _ = backend.delete_queue(reads.thread, id);
+    }
+    for id in reads.queued().unwrap_or_default() {
+        if !answered.contains(&id) {
+            let _ = backend.delete_queue(reads.thread, &id);
+        }
+    }
+    let marked_left = !reads.queued()?.is_empty();
+    let mut answered_left = false;
+    for id in answered {
+        if ids::is_uuid(&Value::from(id.as_str())) {
+            answered_left |= reads.row(id)?.0;
+        }
+    }
+    Some(!marked_left && !answered_left)
+}
+
+/// What [`withdraw_ours`] found, in the record: `withdrawn` (none of ours left queued) and `withdrawal_checked`.
+fn note_withdrawn(seen: &mut Map, prefix: &str, found: Option<bool>) {
+    put(
+        seen,
+        &format!("{prefix}withdrawal_checked"),
+        flag(found.is_some()),
+    );
+    put(
+        seen,
+        &format!("{prefix}withdrawn"),
+        flag(found == Some(true)),
+    );
 }
 
 /// `send_within` on core's Backend with a stub launch guard that permits: the answer's outcome and the queued id.
@@ -230,6 +269,89 @@ fn refused(
         flag(by_core && checked && !queued_after),
     );
     seen
+}
+
+// ------------------------------------------------------------------------------------------------ R4b - a refusal in the conversation
+/// R4b: does an add that Codex refuses on a conversation that exists ever leave a queued row? Design 1.3 counts
+/// -32600/-32601/-32602 as refused before acting (`not_started`, which delivery retries); Codex's App Server also
+/// answers -32600 for an error raised inside the add's handler, after which a row may already be written. R4 asks a
+/// conversation nobody has (refused at the lookup); R4b asks the throwaway one: two adds through the helper, the second
+/// repeating the first's client id (a well-formed add the handler itself may refuse), then every row holding R4b's own
+/// marker is read and withdrawn by core's `delete_queue`. It runs only where nothing takes the queue at once (R2's and
+/// R3's states), so no turn is spent. Decides only `r4b_error_row_holds`, never the verdict; an item of its own that
+/// cannot be withdrawn ends the run (a FAIL where it is still queued, blocked where the queue cannot be read).
+fn refused_in_thread(
+    ctx: &mut Context<'_>,
+    backend: &mut Backend,
+    source: Option<&LocalSource>,
+    thread: &str,
+) -> (Map, Option<End>) {
+    let mut seen = Map::new();
+    put(&mut seen, "r4b_ran", flag(true));
+    let marker = marker_of(&ctx.world.uuid4());
+    let words = format!("{M2B_PROMPT}\n\n{marker}");
+    let reads = Reads {
+        source,
+        thread,
+        marker: &marker,
+    };
+    let client = ctx.world.uuid4();
+    let ask = |backend: &mut Backend| {
+        Protocol::open_helper(backend)
+            .ok()
+            .and_then(|helper| helper.queue_add(thread, &words, &client).ok())
+            .map(PendingAdd::answer)
+    };
+    let accepted_id = |answer: &Option<AddAnswer>| match answer {
+        Some(AddAnswer::Result(result)) => car_codex::transport::added_queue_id(result),
+        _ => None,
+    };
+    let first = ask(backend);
+    let mut answered: Vec<String> = accepted_id(&first).into_iter().collect();
+    put(&mut seen, "r4b_first_accepted", flag(!answered.is_empty()));
+    if !answered.is_empty() {
+        let second = ask(backend);
+        if let Some(AddAnswer::Error(error)) = &second
+            && let Some(code @ Value::Int(_)) = get(error, "code")
+        {
+            put(&mut seen, "r4b_refusal_code", code.clone());
+        }
+        let refused = second.clone().is_some_and(|answer| {
+            let receipt = car_codex::transport::add_receipt(answer);
+            is_str_eq(receipt.get("error_code"), "queue_add_refused")
+        });
+        put(&mut seen, "r4b_refused_by_core", flag(refused));
+        if let Some(id) = accepted_id(&second) {
+            put(&mut seen, "r4b_duplicate_accepted", flag(true));
+            answered.push(id);
+        }
+        // Any row holding R4b's marker under an id no add answered is the refused add's.
+        let rows = reads.queued();
+        put(&mut seen, "r4b_checked", flag(rows.is_some()));
+        let left_by_refusal = rows
+            .as_ref()
+            .map(|rows| rows.iter().any(|id| !answered.contains(id)));
+        if refused && let Some(left) = left_by_refusal {
+            put(&mut seen, "r4b_queued_after_refusal", flag(left));
+        }
+        put(
+            &mut seen,
+            "r4b_error_row_holds",
+            flag(refused && left_by_refusal == Some(false)),
+        );
+    }
+    let withdrawn = withdraw_ours(backend, &reads, &answered);
+    note_withdrawn(&mut seen, "r4b_", withdrawn);
+    let end = match withdrawn {
+        Some(true) => None,
+        Some(false) => Some(End::Fail(
+            "core's delete did not withdraw R4b's item, which is still queued",
+        )),
+        None => Some(End::Blocked(
+            "Codex's queue could not be read after R4b withdrew its items: look at the throwaway conversation's queue, then run mqr again",
+        )),
+    };
+    (seen, end)
 }
 
 // ------------------------------------------------------------------------------------------------ R1 and R2 - delivery
@@ -617,6 +739,20 @@ pub(super) fn mqr(ctx: &mut Context<'_>) -> Res<Found> {
     };
     put(&mut seen, "ran_step", Value::from(i64::from(which)));
     put(&mut seen, "held_before", flag(held));
+    // R4b: a refusal in the throwaway conversation, where nothing takes the queue at once (not R1's holding app).
+    if which == 1 {
+        put(&mut seen, "r4b_ran", flag(false));
+    } else {
+        let (r4b, stop) = refused_in_thread(ctx, &mut backend, source.as_ref(), &thread);
+        seen.extend(r4b);
+        match stop {
+            Some(End::Fail(note)) => return end(seen, flags, true, Verdict::Fail, Some(note)),
+            Some(End::Blocked(note)) => {
+                return end(seen, flags, true, Verdict::Blocked, Some(note));
+            }
+            Some(End::Ok) | None => {}
+        }
+    }
     let marker = marker_of(&ctx.world.uuid4());
     let words = format!("{M2B_PROMPT}\n\n{marker}");
     let reads = Reads {
