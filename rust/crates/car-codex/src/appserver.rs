@@ -587,7 +587,20 @@ impl Read for Closable {
     }
 }
 
-fn reader(stdout: Closable, input: Input, answers: SyncSender<Map>) {
+/// The reader's thread (a deep stack: car-machine `stack`). Anything `_read` does not catch ends it, as it ended the
+/// reference's thread (D15): quietly, its sender dropped, so the caller meets the closed stream (F6) and the session's
+/// close joins it clean.
+fn spawn_reader(
+    stdout: impl Read + Send + 'static,
+    input: Input,
+    answers: SyncSender<Map>,
+) -> std::thread::JoinHandle<()> {
+    car_machine::stack::spawn_deep(move || {
+        let _ = car_machine::caught::catch(|| reader(stdout, input, answers));
+    })
+}
+
+fn reader(stdout: impl Read, input: Input, answers: SyncSender<Map>) {
     let mut stream = TextReader::new(stdout);
     let mut log = |line: &str| {
         SAID.lock()
@@ -697,9 +710,7 @@ impl<'a> Protocol<'a> {
                 inner: stdout,
                 closed: Arc::clone(&self.closed),
             };
-            self.reader = Some(car_machine::stack::spawn_deep(move || {
-                reader(stdout, input, send)
-            }));
+            self.reader = Some(spawn_reader(stdout, input, send));
         }
         let version = self.backend.product_version.clone();
         let params = object(vec![
@@ -899,6 +910,25 @@ fn wait(process: &mut Child, seconds: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// D15: a reader whose stream panics ends as a reader at the stream's end does - its sender dropped, so a call
+    /// meets the closed stream - and its thread joins clean.
+    #[test]
+    fn a_reader_whose_stream_panics_ends_as_a_closed_stream() {
+        struct Panicking;
+        impl Read for Panicking {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                panic!("IndexError: a line that fails")
+            }
+        }
+        let (send, receive) = sync_channel(RESPONSES);
+        let reader = spawn_reader(Panicking, Arc::new(Mutex::new(None)), send);
+        assert!(matches!(
+            receive.recv_timeout(Duration::from_secs(10)),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected)
+        ));
+        assert!(reader.join().is_ok(), "the reader's panic was not caught");
+    }
 
     /// F6 (AUDIT-v0628): a call whose reader has ended - the helper exited, or sent a line nested too deep - answers
     /// `protocol_unavailable` at once. v0.6.26 (and this port until now) waited the whole 25 s for an answer that could
