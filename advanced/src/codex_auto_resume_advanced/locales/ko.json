@@ -1238,5 +1238,7 @@
   "page.python.returned.off": "워처가 시작될 때 이 기능이 꺼져 있었기 때문에 함께 제공된 버전으로 돌아갔습니다.",
   "page.confirm.python_use": "www.python.org에서 Python {version} 패키지를 내려받아 검사한 다음 그 Python에서 워처를 다시 시작할까요? 워처가 시작되지 않으면 스스로 돌아갑니다.",
   "page.confirm.python_back": "이 프로그램과 함께 제공된 Python으로 돌아가서, 그 Python에서 워처를 다시 시작할까요?",
-  "page.refused.python_busy": "이미 작업 중입니다. 끝날 때까지 기다리세요."
+  "page.refused.python_busy": "이미 작업 중입니다. 끝날 때까지 기다리세요.",
+  "page.option.full_email": "이메일 주소 전체 표시",
+  "page.option.full_email_note": "이 PC의 대시보드에만 표시됩니다. 보고서와 로그에서는 계속 가려집니다."
 }

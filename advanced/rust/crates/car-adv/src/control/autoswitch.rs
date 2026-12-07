@@ -102,6 +102,32 @@ fn profile_error(error: profiles::ProfileError) -> Error {
     Error::python(super::resets::class_of(error.class), error.message)
 }
 
+/// Seat acctmask (#74): whether Show full email addresses is on (account_auto_switch's option, registry SWITCH: 1 on);
+/// off where the state cannot be read.
+pub fn full_email(runtime: &Runtime) -> bool {
+    state(runtime, "options")
+        .and_then(|state| state.options(&text(CAPABILITY)))
+        .ok()
+        .and_then(|options| options.get(OptionKey::FullEmail.as_str()).cloned())
+        .is_some_and(|value| pyval::eq(&value, &int(1)))
+}
+
+/// Seat acctmask (#74): the account card's address as the Dashboard shows it beside the saved accounts - the whole
+/// address where Show full email addresses is on, else its mask among the saved accounts' addresses
+/// (`accounts::masks`), so the card and its account's row read the same. Display only.
+pub fn shown_address(runtime: &Runtime, email: &Value) -> Value {
+    use crate::state::seam::accounts;
+    if full_email(runtime) {
+        return accounts::address(email).map_or(Value::Null, Value::Str);
+    }
+    let mut emails = saved(&runtime.paths).emails();
+    emails.push(email.clone());
+    accounts::masks(&emails)
+        .pop()
+        .flatten()
+        .map_or(Value::Null, Value::Str)
+}
+
 /// `_kept_standing(runtime)`.
 pub fn kept_standing(runtime: &Runtime) -> bool {
     STANDING
@@ -274,7 +300,9 @@ pub fn meters(
     now: f64,
     usage: Option<Value>,
 ) -> Result<Map> {
-    let rows = store.view().map_err(profile_error)?;
+    let rows = store
+        .view_shown(full_email(runtime))
+        .map_err(profile_error)?;
     let in_use = in_use(&rows);
     let live = usage.unwrap_or_else(|| watcher_usage(runtime));
     let mut shown = Vec::new();
@@ -683,7 +711,9 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         return Ok(refusal(Refusal::SwitchUnmeasured));
     }
     let store = saved(&runtime.paths);
-    let rows = store.view().map_err(profile_error)?;
+    let rows = store
+        .view_shown(full_email(runtime))
+        .map_err(profile_error)?;
     let Some(row) = rows
         .iter()
         .find(|row| row.get("id").is_some_and(|id| pyval::eq(id, &profile_id)))

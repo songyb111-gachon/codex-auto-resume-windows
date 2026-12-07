@@ -1238,5 +1238,7 @@
   "page.python.returned.off": "Cette fonction était désactivée au démarrage du surveillant, il est donc revenu à la version fournie.",
   "page.confirm.python_use": "Télécharger Python {version} depuis www.python.org, le vérifier et redémarrer le surveillant avec ? Si le surveillant ne démarre pas avec, il revient tout seul.",
   "page.confirm.python_back": "Revenir au Python fourni avec ce programme et redémarrer le surveillant avec ?",
-  "page.refused.python_busy": "Il est déjà à l'œuvre. Attendez qu'il ait terminé."
+  "page.refused.python_busy": "Il est déjà à l'œuvre. Attendez qu'il ait terminé.",
+  "page.option.full_email": "Afficher les adresses e-mail complètes",
+  "page.option.full_email_note": "Seul le Dashboard de ce PC les affiche. Les rapports et les journaux les gardent masquées."
 }

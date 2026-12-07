@@ -1391,7 +1391,8 @@ namespace CodexAutoResume
             // Its own choices, the rules a person writes for Codex's error codes and the samples of what nothing classified,
             // each only for a capability that has them - the last two once they have been read.
             // v0.6.20: less push_notices' channel and event switches, which the courier's card shows (AdvancedCourier.cs).
-            List<object> options = WithoutCourierChoices(Items(item, "options"));
+            // Seat acctmask (#74): less Show full email addresses where no saved account is kept (AdvancedAccounts.cs).
+            List<object> options = WithoutAccountsChoice(WithoutCourierChoices(Items(item, "options")));
             if (options != null && options.Count > 0) BuildAdvancedChoices(id, options);
             if (Equals(Get(item, "rules_editor"), true) && advancedRules != null) BuildAdvancedRules();
             if (Equals(Get(item, "samples"), true) && advancedSamples != null) BuildAdvancedSamples();
@@ -1462,6 +1463,8 @@ namespace CodexAutoResume
             BuildNoWindowNote(options, card);
             // v0.6.16-beta.4: the wrap-up's Custom wording, under its drop-downs (AdvancedUsage.cs).
             BuildWordings(id, options, card);
+            // Seat acctmask (#74): what Show full email addresses reaches, under its switch (AdvancedAccounts.cs).
+            BuildFullEmailNote(options, card);
         }
 
         // A switch's two values (registry SWITCH: 1 on, 2 off).
@@ -1473,7 +1476,7 @@ namespace CodexAutoResume
         {
             // v0.6.19 (#50): and open_to_send's Also start Codex; v0.6.20: window_anchor's Start right after a reset.
             return key == "wrap_reset_time" || key == "wrap_after_reset" || key == "open_start_codex" ||
-                   key == "anchor_after_reset" ||
+                   key == "anchor_after_reset" || key == FullEmailKey ||
                    key.StartsWith("window_", StringComparison.Ordinal);
         }
 

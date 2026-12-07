@@ -497,15 +497,43 @@ impl Profiles {
         }
     }
 
-    /// `view()`: what a person may see of each profile.
+    /// `view()`: what a person may see of each profile. Seat acctmask (#74): each address masked among the others
+    /// (`accounts::masks`), so two saved accounts never read the same.
     pub fn view(&self) -> Result<Vec<Row>> {
-        let mut shown = Vec::new();
+        self.view_shown(false)
+    }
+
+    /// Seat acctmask (#74): [`view`](Self::view) as the Dashboard shows it - with `full` (account_auto_switch's Show
+    /// full email addresses) each `mask` is the whole address instead, white space around it gone; None stays None.
+    /// Display only: what a log, a journal or the diagnostics write never comes from here.
+    pub fn view_shown(&self, full: bool) -> Result<Vec<Row>> {
+        let mut read = Vec::new();
         for id in self.ids() {
-            let mut entry = Row::new();
-            entry.insert(Str::new("id"), string(&id));
             match self.get(&string(&id)) {
                 Err(error) if !caught(&error) => return Err(error),
-                Err(_) => {
+                found => read.push((id, found.ok())),
+            }
+        }
+        let emails: Vec<Value> = read
+            .iter()
+            .map(|(_, found)| {
+                found
+                    .as_ref()
+                    .and_then(|found| found.get("email").cloned())
+                    .unwrap_or(Value::Null)
+            })
+            .collect();
+        let masked = if full {
+            emails.iter().map(accounts::address).collect()
+        } else {
+            accounts::masks(&emails)
+        };
+        let mut shown = Vec::new();
+        for ((id, found), address) in read.into_iter().zip(masked) {
+            let mut entry = Row::new();
+            entry.insert(Str::new("id"), string(&id));
+            match found {
+                None => {
                     entry.insert(Str::new("mask"), Value::Null);
                     entry.insert(Str::new("plan"), Value::Null);
                     entry.insert(Str::new("state"), string(DAMAGED));
@@ -514,7 +542,7 @@ impl Profiles {
                     entry.insert(Str::new("seen_at"), Value::Null);
                     entry.insert(Str::new("used_at"), Value::Null);
                 }
-                Ok(found) => {
+                Some(found) => {
                     let field = |name: &str| found.get(name).cloned().unwrap_or(Value::Null);
                     let usage = reading(&field("usage"));
                     let unread = match field("unread_at") {
@@ -528,10 +556,7 @@ impl Profiles {
                         },
                         _ => false,
                     };
-                    entry.insert(
-                        Str::new("mask"),
-                        accounts::mask(&field("email")).map_or(Value::Null, Value::Str),
-                    );
+                    entry.insert(Str::new("mask"), address.map_or(Value::Null, Value::Str));
                     entry.insert(Str::new("plan"), field("plan"));
                     entry.insert(Str::new("state"), string(self.state(&found, None)));
                     entry.insert(Str::new("usage"), usage);
@@ -543,6 +568,15 @@ impl Profiles {
             shown.push(entry);
         }
         Ok(shown)
+    }
+
+    /// Seat acctmask (#74): every readable saved account's address, as it is kept (the card masks its own among them).
+    pub fn emails(&self) -> Vec<Value> {
+        self.ids()
+            .iter()
+            .filter_map(|id| self.get(&string(id)).ok())
+            .map(|found| found.get("email").cloned().unwrap_or(Value::Null))
+            .collect()
     }
 
     /// `read_now_at()`: when the card's Read usage last began, or None.

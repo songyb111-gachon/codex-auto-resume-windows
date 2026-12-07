@@ -219,6 +219,29 @@ namespace CodexAutoResume
             return null;
         }
 
+        // Seat acctmask (#74): Show full email addresses, account_auto_switch's switch (registry SWITCH: 1 on, 2 off).
+        private const string FullEmailKey = "full_email";
+
+        /// A capability's choices less Show full email addresses where no saved account is kept: with none there is no
+        /// address it could show (hide what cannot work).
+        private List<object> WithoutAccountsChoice(List<object> options)
+        {
+            if (options == null || AccountsKept()) return options;
+            return options.FindAll(entry => Str(entry as Dictionary<string, object>, "key") != FullEmailKey);
+        }
+
+        /// Under Show full email addresses, the line that says what it reaches: this PC's Dashboard alone.
+        private void BuildFullEmailNote(List<object> options, TableLayoutPanel card)
+        {
+            foreach (object entry in options ?? new List<object>())
+            {
+                if (Str(entry as Dictionary<string, object>, "key") != FullEmailKey) continue;
+                card.Controls.Add(HelpText(Word("page.option.full_email_note",
+                    "Only this PC's Dashboard shows them. Reports and logs keep them masked.")));
+                return;
+            }
+        }
+
         /// Whether any saved account is kept, by advanced-accounts' last answer.
         private bool AccountsKept()
         {

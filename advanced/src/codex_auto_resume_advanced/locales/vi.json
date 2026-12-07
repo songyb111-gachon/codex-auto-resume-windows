@@ -1238,5 +1238,7 @@
   "page.python.returned.off": "Tính năng này đang tắt khi bộ theo dõi khởi động, nên đã quay lại phiên bản đi kèm.",
   "page.confirm.python_use": "Tải Python {version} từ www.python.org, kiểm tra nó và khởi động lại bộ theo dõi trên nó? Nếu bộ theo dõi không khởi động được trên đó, nó sẽ tự quay lại.",
   "page.confirm.python_back": "Quay lại Python đi kèm chương trình này và khởi động lại bộ theo dõi trên đó?",
-  "page.refused.python_busy": "Nó đang làm việc rồi. Hãy đợi nó xong."
+  "page.refused.python_busy": "Nó đang làm việc rồi. Hãy đợi nó xong.",
+  "page.option.full_email": "Hiện đầy đủ địa chỉ email",
+  "page.option.full_email_note": "Chỉ Dashboard trên PC này hiện chúng. Báo cáo và nhật ký vẫn che chúng."
 }

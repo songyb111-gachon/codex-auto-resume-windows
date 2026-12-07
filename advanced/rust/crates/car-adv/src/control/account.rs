@@ -66,6 +66,8 @@ struct Held {
     switches: HashMap<String, String>,
     restarts: HashMap<String, String>,
     shown: HashMap<String, Value>,
+    // Seat acctmask (#74): the address the kept `shown` was read with, for the card's display alone (memory only).
+    addresses: HashMap<String, Value>,
 }
 
 fn held() -> std::sync::MutexGuard<'static, Held> {
@@ -176,14 +178,23 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     let restartable = asked
         .as_deref()
         .is_some_and(|asked| RESTARTABLE.contains(&asked));
+    let mut address = Value::Null;
     let shown = if state.as_deref() == Some(WAITING) {
         shown_of(&codex_account::parse(&Value::Null))
     } else if restartable || asked.as_deref() == Some(RESTARTING) {
-        let kept = held().shown.get(&home(runtime)).cloned();
+        let held = held();
+        let kept = held.shown.get(&home(runtime)).cloned();
+        address = held
+            .addresses
+            .get(&home(runtime))
+            .cloned()
+            .unwrap_or(Value::Null);
         kept.filter(car_machine::pyval::truthy)
             .unwrap_or_else(|| shown_of(&codex_account::parse(&Value::Null)))
     } else {
-        shown_of(&(world.account_read)(&runtime.paths))
+        let read = (world.account_read)(&runtime.paths);
+        address = field(&read, "email");
+        shown_of(&read)
     };
     let measured = verdict(runtime, Measurement::Malr) == Some("pass");
     let tried = !measured && armed(runtime) && unmeasured(runtime);
@@ -192,7 +203,16 @@ pub fn view(runtime: &Runtime) -> Result<Value> {
     found.insert(Str::new("done"), Value::Bool(true));
     found.insert(Str::new("refusal"), Value::Null);
     if let Value::Object(shown) = shown {
+        // Seat acctmask (#74): the card's address as the saved accounts' list shows it (masked among them, or whole
+        // where Show full email addresses is on); `shown` itself keeps v0.6.26's mask, which the restart compares.
+        let masked = !matches!(shown.get("mask"), None | Some(Value::Null));
         found.extend(shown);
+        if masked {
+            found.insert(
+                Str::new("mask"),
+                super::autoswitch::shown_address(runtime, &address),
+            );
+        }
     }
     found.insert(Str::new("button"), Value::Bool(button));
     if tried {
@@ -251,6 +271,7 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         held.switches.insert(home.clone(), WAITING.into());
         held.restarts.remove(&home);
         held.shown.remove(&home);
+        held.addresses.remove(&home);
     }
     let me = runtime.me.borrow().clone();
     count(&me, "switch_asked");
@@ -265,11 +286,16 @@ pub fn switch(runtime: &Runtime) -> Result<Value> {
         } else {
             FAILED
         };
-        let shown = (outcome == SIGNED_IN).then(|| shown_of(&(job_world.account_read)(&paths)));
+        let read = (outcome == SIGNED_IN).then(|| (job_world.account_read)(&paths));
+        let shown = read.as_ref().map(shown_of);
         {
             let mut held = held();
             held.switches.insert(job_home.clone(), outcome.into());
             if let Some(shown) = shown {
+                let address = read
+                    .as_ref()
+                    .map_or(Value::Null, |read| field(read, "email"));
+                held.addresses.insert(job_home.clone(), address);
                 held.shown.insert(job_home.clone(), shown);
                 held.restarts.insert(job_home.clone(), ASK.into());
             }

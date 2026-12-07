@@ -20,6 +20,9 @@ diffs_advcodex_autocheck.py holds every row of it to the tag's.)
 
 Nothing here is written by hand: a word that changes in Python fails `--check`, and the diffs (diffs_advpolicy_*.py)
 hold what the Rust code does with the tables.
+
+The one exception is AMENDED below: what the owner added after the tag (an intended difference of intended.json each),
+laid over the tag's dump before the files are written, so `--check` holds the tag's tables and the additions together.
 """
 from __future__ import annotations
 
@@ -259,7 +262,31 @@ def dump(ref: str | None) -> dict:
     return json.loads(done.stdout.decode("utf-8"))
 
 
+# What the owner added after the tag, each with its seat and its entry of intended.json:
+# * seat acctmask (issue #74, the owner 2026-12-08): account_auto_switch's switch Show full email addresses (registry
+#   SWITCH: 1 on, 2 off; off by default), its option key and its label and note on the Advanced page
+#   (intended.json "acctmask-full-email-option").
+AMENDED = {
+    "enums": {"OptionKey": [["FULL_EMAIL", "full_email"]]},
+    "options": {"account_auto_switch": [{"key": "full_email", "choices": [1, 2], "default": 2, "custom": None}]},
+    "page_keys": ["page.option.full_email", "page.option.full_email_note"],
+}
+
+
+def amend(found: dict) -> dict:
+    """The tag's dump with AMENDED laid over it (a copy; the dump is left as it was)."""
+    found = json.loads(json.dumps(found))
+    for name, members in AMENDED["enums"].items():
+        found["vocabulary"]["enums"][name] += members
+    registry = found["registry"]
+    for item in registry["definitions"] + registry["waiting_definitions"] + registry["installed_definitions"]:
+        item["options"] += AMENDED["options"].get(item["id"], [])
+    found["statement"]["page_keys"] += AMENDED["page_keys"]
+    return found
+
+
 def generate(found: dict) -> dict:
+    found = amend(found)
     enums = {name: members for name, members in found["vocabulary"]["enums"].items()}
     voc = dict(found["vocabulary"])
     return {"vocabulary_gen.rs": vocabulary(voc),

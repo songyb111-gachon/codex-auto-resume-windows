@@ -149,6 +149,15 @@ pub fn mask(email: &Value) -> Option<Str> {
     Str::from_code_points(render(&local, &domain, Reveal::MASK))
 }
 
+/// Seat acctmask (#74): the whole address, white space around it gone, where [`mask`] would show one - what Show full
+/// email addresses puts in the Dashboard; None where `mask` gives None.
+pub fn address(email: &Value) -> Option<Str> {
+    let (mut local, domain) = parts(email)?;
+    local.push(u32::from(b'@'));
+    local.extend(domain);
+    Str::from_code_points(local)
+}
+
 /// An address as [`mask`] reads it: the part before @ and the domain, as code points, the white space around them
 /// gone; None for anything that is not an address.
 fn parts(email: &Value) -> Option<(Vec<u32>, Vec<u32>)> {
