@@ -128,6 +128,9 @@ pub struct Knobs {
     pub contexts: Mutex<Vec<Option<String>>>,
     /// How long `process_context()` takes before it answers (a slow start for Codex), or None for at once.
     pub context_delay: Mutex<Option<Duration>>,
+    /// Each codex-start log a Control wrote its line through, as that Control spells it (`_note_line` asks whether the
+    /// log is a link before it writes): the home the line was made for.
+    pub start_logs: Mutex<Vec<String>>,
 }
 
 impl Knobs {
@@ -140,6 +143,7 @@ impl Knobs {
             launched: Mutex::new(Vec::new()),
             contexts: Mutex::new(Vec::new()),
             context_delay: Mutex::new(None),
+            start_logs: Mutex::new(Vec::new()),
         })
     }
 }
@@ -261,6 +265,15 @@ impl Host for Knobs {
         self.inner.local_clock()
     }
     fn is_symlink(&self, path: &Path) -> bool {
+        if path
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case("codex-start.log"))
+        {
+            self.start_logs
+                .lock()
+                .unwrap()
+                .push(path.to_string_lossy().into_owned());
+        }
         Host::is_symlink(&self.inner, path)
     }
     fn file_id(&self, path: &Path) -> Option<u128> {
