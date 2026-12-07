@@ -364,9 +364,9 @@ mod tests {
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
     }
 
-    // Seat spawnfix2 (THE PORT RULE; the review of seat spawnfix, MINOR 1): gui/HookLauncher.cs's `Process.Start`
-    // handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the relay's start
-    // does too; Popen's start of the same program holds nothing of it. The child is this test binary in its marker role.
+    // AUDIT-LEFT W5 (row 438): gui/HookLauncher.cs's `Process.Start` handed the core every inheritable handle of the
+    // launcher (`bInheritHandles` TRUE, no list), Codex's pipes among them; the relay's start now hands it only its own
+    // three pipes, as Popen's start of the same program does. The child is this test binary in its marker role.
     const MARK: &str = "\u{1}car-hook-relay\u{1}";
 
     fn argument(name: &str) -> Option<String> {
@@ -403,7 +403,7 @@ mod tests {
     }
 
     #[test]
-    fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
+    fn the_relay_hands_the_core_nothing_of_the_launchers() {
         use car_platform::spawn::marker::Marker;
         let marker = Marker::new().unwrap();
         let mut argv: Vec<String> = vec![
@@ -419,9 +419,9 @@ mod tests {
             format!("car-marker={}", marker.value()),
         ];
         let relay = spawn_for(argv.clone(), &std::env::temp_dir().to_string_lossy());
-        assert!(relay.every_handle_inherited());
-        assert_eq!(marker_said(&relay), "inherited");
-        assert!(marker.is_set(), "the core set the launcher's marker");
+        assert!(!relay.every_handle_inherited());
+        assert_eq!(marker_said(&relay), "not inherited");
+        assert!(!marker.is_set(), "the core set the launcher's marker");
 
         let marker = Marker::new().unwrap();
         *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());
