@@ -61,7 +61,6 @@ pub mod registry;
 pub mod registry_reads;
 pub mod restart;
 pub mod shortcut;
-pub mod shortname;
 pub mod spawn;
 pub mod startup;
 pub mod sync;

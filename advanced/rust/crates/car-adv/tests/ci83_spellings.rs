@@ -17,6 +17,25 @@ impl Drop for Scratch {
     }
 }
 
+/// The 8.3 spelling of the existing `path`, as cmd's `%~sI` gives it, or None where the volume keeps none (a ReFS or Dev
+/// Drive, or 8.3 names turned off) and the answer is the path as written. Asked of cmd, not of the Windows API: a test
+/// makes no Windows call of its own (car-platform holds them) and adds no `unsafe` line for the ratchet.
+fn short_path(path: &std::path::Path) -> Option<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let shown = std::process::Command::new("cmd")
+        .raw_arg(format!(
+            "/d /c for %I in (\"{}\") do @echo %~sI",
+            path.display()
+        ))
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .expect("cmd answers");
+    let short = PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
+    (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
+        .then_some(short)
+}
+
 #[test]
 fn a_folder_under_a_short_spelled_parent_is_confined_whether_or_not_it_is_there() {
     let scratch = Scratch(std::env::temp_dir().join(format!(
@@ -27,7 +46,7 @@ fn a_folder_under_a_short_spelled_parent_is_confined_whether_or_not_it_is_there(
     // The long spelling holds on any volume.
     assert!(confined(&scratch.0.join("missing")));
     assert!(confined(&scratch.0.join("there")));
-    let Some(short) = car_platform::shortname::short_path(&scratch.0) else {
+    let Some(short) = short_path(&scratch.0) else {
         eprintln!(
             "no 8.3 name for {:?}: this volume keeps none, so only the long spelling was held",
             scratch.0

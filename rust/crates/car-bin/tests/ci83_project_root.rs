@@ -14,6 +14,25 @@ impl Drop for Scratch {
     }
 }
 
+/// The 8.3 spelling of the existing `path`, as cmd's `%~sI` gives it, or None where the volume keeps none (a ReFS or Dev
+/// Drive, or 8.3 names turned off) and the answer is the path as written. Asked of cmd, not of the Windows API: a test
+/// makes no Windows call of its own (car-platform holds them) and adds no `unsafe` line for the ratchet.
+fn short_path(path: &std::path::Path) -> Option<PathBuf> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let shown = std::process::Command::new("cmd")
+        .raw_arg(format!(
+            "/d /c for %I in (\"{}\") do @echo %~sI",
+            path.display()
+        ))
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .expect("cmd answers");
+    let short = PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
+    (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
+        .then_some(short)
+}
+
 fn long(path: &std::path::Path) -> String {
     let found = std::fs::canonicalize(path).expect("the folder is there");
     let found = found.to_string_lossy();
@@ -35,7 +54,7 @@ fn the_root_of_a_program_started_by_its_short_spelling_is_the_long_one() {
         car_bin::setup::project_root_of(&exe).to_string_lossy(),
         want.as_str()
     );
-    let Some(short) = car_platform::shortname::short_path(&exe) else {
+    let Some(short) = short_path(&exe) else {
         eprintln!(
             "no 8.3 name for {:?}: this volume keeps none, so only the long spelling was held",
             scratch.0
