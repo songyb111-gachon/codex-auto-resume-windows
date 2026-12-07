@@ -112,9 +112,11 @@ STANDARD_GRAPH = {
                 "car-watcher", "car-words"},
     "car-host": {"car-control", "car-machine", "car-policy", "car-watcher"},
     # Dev only (publish = false, "Dev-only differential harness"): it drives every crate for tests/rustdiff, and no crate
-    # depends on it - held below.
-    "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-machine",
-                    "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface", "car-watcher", "car-words"},
+    # depends on it - held below. car-host since seat R0's `bench host` (4781debcf, RUSTIFY-DESIGN 3.3), as
+    # check_groundwork.py has it.
+    "car-harness": {"car-bin", "car-brand", "car-codex", "car-config", "car-control", "car-engine", "car-host",
+                    "car-machine", "car-platform", "car-policy", "car-scheduler", "car-store", "car-surface",
+                    "car-watcher", "car-words"},
 }
 ADVANCED_GRAPH = {
     "car-adv": set(LIBS),
