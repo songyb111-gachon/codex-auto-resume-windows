@@ -49,9 +49,25 @@ fn format_named(name: &str) -> Result<HookFormat, Failure> {
     Ok(found)
 }
 
+/// The tree's folder in both its spellings, the longer first: as handed, and as Windows resolves it (an 8.3 TEMP's long
+/// name, as a GitHub runner's RUNNER~1 is; seat ci83). The product resolves a home, so either can come back.
+fn spellings(base: &str) -> Vec<String> {
+    let mut found = vec![base.to_owned(), car_platform::paths::realpath(base)];
+    found.sort_by_key(|each| std::cmp::Reverse(each.len()));
+    found.dedup();
+    found
+}
+
+/// `text` with the tree's folder written `<base>`, in either spelling.
+fn based(text: &str, base: &str) -> String {
+    spellings(base).iter().fold(text.to_owned(), |text, each| {
+        text.replace(each.as_str(), "<base>")
+    })
+}
+
 fn shown(path: &Path, base: &str) -> Value {
     let text = car_config::winpath::path_str(&path.to_string_lossy());
-    Value::from(text.replace(base, "<base>"))
+    Value::from(based(&text, base))
 }
 
 fn dump(base: &Path) -> Value {
@@ -86,11 +102,12 @@ fn dump(base: &Path) -> Value {
     folders.sort();
     let mut shown = Map::new();
     let plain = base.to_string_lossy().into_owned();
-    let escaped = plain.replace('\\', "\\\\");
-    for (name, text) in files {
-        let text = text
-            .replace(&escaped, "<escaped>")
-            .replace(&plain, "<base>");
+    for (name, mut text) in files {
+        for spelled in spellings(&plain) {
+            text = text
+                .replace(&spelled.replace('\\', "\\\\"), "<escaped>")
+                .replace(&spelled, "<base>");
+        }
         shown.insert(Str::from(name.as_str()), Value::from(text));
     }
     object([
@@ -139,7 +156,7 @@ pub fn run(op: &str, args: &[Value]) -> Out {
                 ));
                 hookplugin::target(&root, &format).map_or(Value::Null, |path| shown(&path, &base))
             }
-            "command" => Value::from(hookplugin::command(&paths, &format).replace(&base, "<base>")),
+            "command" => Value::from(based(&hookplugin::command(&paths, &format), &base)),
             "follow" => {
                 Value::from(
                     hookplugin::follow(&paths, codex, flag(arg(parts, 1)?)?, &format, &Real) as i64,

@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 import random
+import shutil
 import subprocess
+import tempfile
 import unittest
 
 from rustdiff import advtime
@@ -135,8 +138,18 @@ class FleetPureDiff(unittest.TestCase):
         """A junction for the folder (made with mklink /J: no privilege needed) inside this product's home: INSIDE
         comes before LINK, on both sides."""
         rng = random.Random(7263)
+        # The home in its long spelling: `Paths` resolves the home, and a folder written under its 8.3 spelling (a
+        # runner's TEMP, C:\Users\RUNNER~1\...) is not inside it by `abspath` - the tag says LINK there, on both sides
+        # (seat ci83). The second case is that one, when TEMP has a short spelling: held equal by the Scene, not named.
+        own = Path(tempfile.mkdtemp(prefix="advtime-junction-"))
+        self.addCleanup(shutil.rmtree, own, True)
+        long_home = Path(os.path.realpath(own)) / "case-long"
         cases = [{"op": "fl.pure", "name": "folder_problem", "arguments": ["{home}\\joined"], "dump": False,
-                  "files": {"target": {"dir": True}}, "junction": ["joined", "target"]}]
+                  "files": {"target": {"dir": True}}, "junction": ["joined", "target"], "home": str(long_home)}]
+        if str(own) != os.path.realpath(own):
+            cases.append({"op": "fl.pure", "name": "folder_problem", "arguments": ["{home}\\joined"], "dump": False,
+                          "files": {"target": {"dir": True}}, "junction": ["joined", "target"],
+                          "home": str(own / "case-short")})
         made = advtime.Scene(self, "fleet junction")
         original = advtime.seed
 

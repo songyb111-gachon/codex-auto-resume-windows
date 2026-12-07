@@ -39,6 +39,15 @@ def canonical(data: bytes, *homes: Path) -> bytes:
     return data
 
 
+def spellings(folder) -> list[str]:
+    """`folder` as it was written and as Windows spells it (`os.path.realpath`: the long names where it was written with
+    8.3 ones, as a GitHub runner's TEMP is - C:\\Users\\RUNNER~1\\... for C:\\Users\\runneradmin\\...), the longer first.
+    A path under a scratch folder comes back in either spelling: the one a side was handed, or the one `Path.resolve()`
+    gives. A normaliser that names a side's own folder replaces both, never one (seat ci83)."""
+    text = str(folder)
+    return sorted({text, os.path.realpath(text)}, key=len, reverse=True)
+
+
 def golden_line(command: str, case: int = 0) -> bytes:
     """A bridge golden's reply as the wire writes it: json.dumps(reply, ensure_ascii=False) and "\\n"."""
     document = json.loads((GOLDEN / (command + ".json")).read_text(encoding="utf-8"))

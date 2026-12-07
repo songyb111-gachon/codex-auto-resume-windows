@@ -39,7 +39,7 @@ import unittest
 from rustdiff import bridgeworld as bw
 from rustdiff import cliworld as cw
 from rustdiff import core, gen_cli, reference
-from rustdiff.diffs import RECORD
+from rustdiff.diffs import RECORD, spellings
 from rustdiff.diffs_cli import INSTALLED, CliBase, make
 from rustdiff.diffs_leaves_config import ENV, ConfigBase
 from rustdiff.diffs_watcher_pieces import MARKER, STAMP, SWEEP, Pieces, listing
@@ -65,6 +65,13 @@ def last_line(error: bytes) -> str:
     own (the C stack it used and the container it was in) taken out of both."""
     lines = [each for each in error.decode("utf-8", "replace").splitlines() if each.strip()]
     return KIND.sub("JSON document", FRAMES.sub("", lines[-1])) if lines else ""
+
+
+def own_folder(data: bytes, side) -> bytes:
+    """`data` with a side's own folder written as `@`, in both its spellings (diffs.spellings)."""
+    for form in spellings(side):
+        data = data.replace(form.encode("utf-8"), b"@")
+    return data
 
 
 def tree_listing(folder: Path) -> list:
@@ -133,9 +140,9 @@ class NoProfile(NoProfileBase):
                 results.append((value["code"], value["output"].encode("utf-8"), value["error"].encode("utf-8"),
                                 value["calls"], tree_listing(side / "cwd")))
         (code, out, err, _none, files), (code2, out2, err2, calls, files2) = results
-        # Each side's own folder is one name in what it says.
-        out = out.replace(sides[0].encode("utf-8"), b"@")
-        out2 = out2.replace(sides[1].encode("utf-8"), b"@")
+        # Each side's own folder is one name in what it says, in either spelling (diffs.spellings: an 8.3 TEMP as handed,
+        # its long name as resolved).
+        out, out2 = own_folder(out, sides[0]), own_folder(out2, sides[1])
         where = "%s: %s" % (label, " ".join(argv))
         self.assertEqual(out2.decode("utf-8", "replace"), out.decode("utf-8", "replace"),
                          "%s: stdout differs (reference stderr %r)" % (where, err[-400:]))
@@ -237,7 +244,7 @@ class NoProfileMutex(NoProfileBase):
                 done = subprocess.run([str(core.binary("car-harness").parent / "codex-auto-resume.exe"), *asked],
                                       env=environment, cwd=str(side / "cwd"), capture_output=True,
                                       stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
-            results.append((done.returncode, done.stdout.replace(str(side).encode("utf-8"), b"@"), done.stderr,
+            results.append((done.returncode, own_folder(done.stdout, side), done.stderr,
                             tree_listing(side / "cwd"), tree_listing(side / "home") if (side / "home").exists() else None))
         (code, out, err, files, home), (code2, out2, err2, files2, home2) = results
         where = "%s: %s" % (label, " ".join(argv))

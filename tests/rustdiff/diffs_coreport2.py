@@ -30,7 +30,7 @@ import shutil
 import subprocess
 import unittest
 
-from rustdiff import core, intended, reference
+from rustdiff import core, diffs, intended, reference
 from rustdiff.diffs_coreport import CliEngineBase, fake_binary
 
 PUBLISHER = "2p2nqsd0c76g0"
@@ -157,6 +157,13 @@ class OutsideBase(CliEngineBase):
 
     app = None
 
+    @staticmethod
+    def homed(line: str, home: Path) -> str:
+        """`line` with the side's home as `<home>`, in both its spellings (diffs.spellings)."""
+        for path in diffs.spellings(home):
+            line = line.replace(path, "<home>")
+        return line
+
     def setUp(self):
         super().setUp()
         self.addCleanup(self.close_app)
@@ -263,7 +270,7 @@ class OutsideBase(CliEngineBase):
                           if line.startswith("start\t")] if record.exists() else []
             err = [line for line in self.lines(done.stderr, home)
                    if not line.startswith(("TOASTS ", "STARTED "))]
-            starts = None if starts is None else [line.replace(str(home), "<home>") for line in starts]
+            starts = None if starts is None else [self.homed(line, home) for line in starts]
             out.append({"code": done.returncode, "out": self.lines(done.stdout, home), "toasts": toasts,
                         "starts": starts, "log": [PID.sub("pid N", line) for line in self.log(home)], "stderr": [PID.sub("pid N", STAMP.sub("", line)) for line in err if STAMP.match(line)],
                         "err": done.stderr[-3000:]})

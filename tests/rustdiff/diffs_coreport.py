@@ -137,7 +137,10 @@ class CliEngineBase(diffs.Base):
 
     def lines(self, data: bytes, home: Path) -> list:
         text = data.decode("utf-8", "replace").replace("\r\n", "\n")
-        for path, word in ((str(home), "<home>"), (str(self.place), "<profile>")):
+        # each folder in both its spellings (diffs.spellings): as handed, and as resolved where TEMP is 8.3
+        named = [(path, "<home>") for path in diffs.spellings(home)]
+        named += [(path, "<profile>") for path in diffs.spellings(self.place)]
+        for path, word in named:
             text = text.replace(path, word).replace(json.dumps(path)[1:-1], word)
         return text.splitlines()
 
