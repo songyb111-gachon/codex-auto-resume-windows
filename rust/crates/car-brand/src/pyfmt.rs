@@ -289,16 +289,25 @@ fn dl_fast_sum(a: f64, b: f64) -> (f64, f64) {
     (hi, (a - hi) + b)
 }
 
-// math.erfc: Rust's std has none, and CPython calls the C library's (ucrt's on Windows), so this one calls the same
-// function: one extern declaration, held to the tag by the diff over elevation_colour and shadow_alpha.
+// math.erfc: Rust's std has none, and CPython calls the C library's, so this one calls the same function: one extern
+// declaration, held to the tag by the diff over elevation_colour and shadow_alpha.
+//
+// Seat erfc: the import is named, not left to the linker. CPython's python314.dll imports erfc from the C runtime's
+// API set api-ms-win-crt-math-l1-1-0.dll, which Windows resolves to ucrtbase.dll. The shipped programs link the C
+// runtime statically (+crt-static, seat crtfix), and the static libucrt's erfc is another build of the function: it
+// differs by one ulp on about one input in nine (shadow_alpha's (4, 4, 14, shadow_dark, 0.55) at 2 px from the left
+// edge came out 0.10762563303457683 against the tag's ...681). `raw-dylib` makes the program import erfc from the same
+// API set as CPython whatever the CRT linkage, so the bits are ucrtbase's by construction; the API set is one of the
+// imports build/rust_release.py allows (SYSTEM_API_SETS), and every Windows 10 and 11 carries it.
+#[link(name = "api-ms-win-crt-math-l1-1-0", kind = "raw-dylib")]
 unsafe extern "C" {
     #[link_name = "erfc"]
     fn c_erfc(x: f64) -> f64;
 }
 
-/// `math.erfc(x)`: the C runtime's, as CPython's.
+/// `math.erfc(x)`: ucrtbase.dll's, as CPython's.
 pub fn erfc(x: f64) -> f64 {
-    // SAFETY: erfc is a pure function of one double in the C runtime every Rust program on Windows links.
+    // SAFETY: erfc is a pure function of one double, imported from the C runtime's math API set every Windows carries.
     unsafe { c_erfc(x) }
 }
 
@@ -338,5 +347,36 @@ mod tests {
         assert_eq!(rem(-1.0, 4400.0), 4399.0);
         assert_eq!(floordiv(96.0, 2.0), 48.0);
         assert_eq!(hypot(3.0, 4.0), 5.0);
+    }
+
+    /// Seat erfc: math.erfc's exact bits from the reference (v0.6.26's bundled CPython 3.14.10, math.erfc through
+    /// ucrtbase.dll). Every input but the first three (the case, 0 and 27, a subnormal answer) is one where the static libucrt's erfc, which a +crt-static
+    /// build links when the import is not named, answers one ulp away; the first is shadow_alpha's
+    /// (4, 4, 14, shadow_dark, 0.55) at 2 px from the left edge. The test build is linked +crt-static as the shipped
+    /// one is (.cargo/config.toml), so this fails if erfc comes from anywhere but the API set CPython imports.
+    #[test]
+    fn erfc_is_the_references_to_the_bit() {
+        for (x, want) in [
+            (0x3fe3_651a_0eb6_3341_u64, 0x3fd9_0c23_b873_278f_u64),
+            (0x0000_0000_0000_0000, 0x3ff0_0000_0000_0000),
+            (0x403b_0000_0000_0000, 0x0000_0000_0001_9e0f),
+            (0xc003_2e59_af9e_bd00, 0x3fff_fd25_2966_f917),
+            (0x400d_9ed9_59a3_0d53, 0x3e85_ffab_a49f_5d54),
+            (0x4022_3535_43ae_ad07, 0x3835_3585_5eeb_78d6),
+            (0x4027_305a_4f00_f0e8, 0x3389_d2d2_aec8_4825),
+            (0x4034_015c_faac_d097, 0x1b86_14f6_a46f_5e22),
+            (0x4037_7c21_6c61_3fbf, 0x0dde_2e10_ce5c_d505),
+            (0x4039_e63d_a2f8_a530, 0x031a_eb46_4857_a9a4),
+        ] {
+            let got = erfc(f64::from_bits(x)).to_bits();
+            assert_eq!(
+                got,
+                want,
+                "erfc({:?}) is {got:016x}, the reference's {want:016x}",
+                f64::from_bits(x)
+            );
+        }
+        let x = -((-4.0f64 - 2.0) / 7.0) / 2.0f64.sqrt();
+        assert_eq!(0.55 * 0.5 * erfc(x), 0.107_625_633_034_576_81);
     }
 }
