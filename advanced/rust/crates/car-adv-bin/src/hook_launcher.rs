@@ -65,13 +65,13 @@ pub fn installed(home: &str) -> bool {
     car_bin::launcher::core_of(home).is_file() && Path::new(home).join("app").join("src").is_dir()
 }
 
-/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
-/// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
-/// `bInheritHandles` TRUE with no list; seat spawnfix2).
+/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, as
+/// gui/HookLauncher.cs's `Process.Start` started it - but with only its own three pipes handed down, where .NET handed
+/// it every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes among them
+/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
-        .with_every_handle_inherited()
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(PathBuf::from(cwd))
 }
