@@ -20064,3 +20064,54 @@ test_surface_properties. test_edition_build first went red on a constant array i
 Left: test_gui_v0611_access's text-size audit was stopped here after 19 min (it does not finish in 3000 s on this PC,
 Integration b2's note) and test_gui_mirrored_window was not run (the same audit class): CI judges both. The README/docs
 pictures are stale (window C# changed; test_screenshots' window-sources input) - beta.2's picture pass, not regenerated.
+
+## Seat cxstart: the start with Codex starts the Rust watcher (branch `car-v0627-cxstart`, from the beta.2 line `44b484858`, 2026-12-08)
+
+The first beta's live acceptance (finding 1; plans/v0627-rust/ACC-BETA-FINDINGS.md 1a): the installed v0.6.27-alpha
+logged `failed: StartupError` at every plugin start and nothing watched for 2.5 days. Cause, confirmed: car-control
+codexstart.rs `start_through_route` (44b484858 :393) asked `Host::python_launcher` for a pythonw.exe beside the running
+core to build v0.6.26's `pythonw.exe -X disable-remote-debug <home>\watcher-launcher.py run`; `SystemHost::python_launcher`
+(host.rs :808-829) finds none beside `app\bin\codex-auto-resume.exe` and raises StartupError, which `start_for_codex`
+(:227) writes as the decision. On a Rust home without v0.6.26's leftover launcher the check at :328 said `not started: not
+installed` first. No test reached it: rust_watcher.rs tested only `launch_watcher`, and the Python tests and the rustdiff
+worlds patch `python_launcher` over Python-shaped homes.
+
+* **Fix (`5adfe604a`).** `decide_for_codex`: a home is installed when its host (`car_platform::startup::host_program`) and
+  `runtime.json` (`RUNTIME_RECORD`, what car-bin setup writes) are there, or else when watcher-launcher.py is there; an
+  uninstall from Codex removes both (car-bin setup.rs `cmd_uninstall`, install.ps1's uninstall list), so v0.6.26's rule -
+  never bring back a watcher just removed - holds. `start_through_route`: where the host is there the route is handed
+  `car_platform::startup::host_command(home)`, the sign-in value's line (`launch_watcher`'s start, PLAN 6.4), and
+  `python_launcher` is not asked; a Python home keeps v0.6.26's line. The not-in-a-job path was already right
+  (`launch_watcher` starts the host) once the installed check lets it through.
+* **Other `python_launcher` callers.** lifecycle.rs `watcher_python` (only `set_startup_enabled`'s branch with no host)
+  and `launch_watcher` (after its host branch) are Python-home-only; car-harness acting.rs/bridge.rs, car-bin
+  twin_machine, car-control twin_common, car-watcher checkhost.rs forward the Host seam; car-adv names the reference's
+  `python_launcher` only in comments (MW's product chain is `Route::Role`, `codex-auto-resume-measure.exe`). None builds
+  a Python line on a Rust home.
+* **Proof.** rust/crates/car-control/tests/rust_watcher.rs (a Scratch host with a process context and a recording
+  python_launcher; a plug whose route records the command and answers pid 4242): a. Rust home with a left launcher -
+  `started through WMI pid 4242`, the route got `host_command(home)`, python_launcher never asked; b. Rust home with
+  runtime.json and no launcher - the same; c. neither runtime.json nor launcher, and runtime.json without a host - `not
+  started: not installed`; d. Python home - v0.6.26's line, python_launcher asked once, and its refusal is the decision;
+  e. not in a job - core launches the host itself (`started pid 4242`), launcher or not. On 44b484858 a, b and e fail
+  (`failed: StartupError`, `not started: not installed` x2); c and d pass there too (guards). Mutations, each turning a
+  test red: the Python line on a Rust home (a, b); the installed check without runtime.json (c); runtime.json without
+  the host (c); python_launcher asked before the host check (a, b, d).
+* **Intended difference `cxstart-rust-home-start`** (intended.json; its source line appended under AUDIT-v0628.md's
+  "Intended differences the owner accepted", a port fix, no owner decision): diffs_bridge_acting
+  `ControlCallDiff.test_start_for_codex` runs three Rust-shaped homes in Codex's kill-on-close job with a recording route
+  (actworld `_StartRoute` and car-harness `ToldRoute` write `route.log` with `record`); `run_both(held=(files...))` judges
+  the answer, those files (workspace as `<ws>`, a log line's time left out) and whether python_launcher was asked as one
+  value through `intended.held`, the rest compared as always. A left launcher: same answer, route.log the pythonw line vs
+  the host's; no launcher: `not started: not installed` vs `started through WMI pid 4242`; program files only: EQUAL.
+* **Gates** (TEMP on D:, CODEX_AUTO_RESUME_CODEX_EXE missing, every CAR_NO_REAL_* guard set): cargo fmt --check and
+  clippy --locked --all-targets -D warnings in rust/ and advanced/rust/; cargo deny check; check_groundwork;
+  `cargo test --no-fail-fast -p car-control -p car-platform -p car-harness`: 153 passed, 10 failed - every failure a
+  test of a real launch, registry, credential or toast that the guards refuse (car-control launch_detached x2;
+  car-platform lib credman, detached, inherit, listed, registry_override, toast_guard), none on a path this seat changed
+  (car-platform is untouched; launch_detached runs `launch_watcher`'s host start, unchanged); rust_watcher 9/9.
+  rustdiff `-k diffs_bridge_acting -k diffs_intended` against v0.6.26: OK, 327 streams equal, INTENDED
+  cxstart-rust-home-start (2 cases) and F10. test_rust_structure and the changelog's docs modules OK.
+* **Left.** The live check at the beta.2 sitting (the measurement session): Stop watcher on the Dashboard, quit the
+  Codex app, reopen it - codex-start.log should read `started through WMI pid N`, and CodexAutoResume.exe should run
+  outside Codex's job with its tray icon (MW proved a heartbeat survives the job, not a GUI host).
