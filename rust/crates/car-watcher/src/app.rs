@@ -836,17 +836,18 @@ impl World for App {
             crate::surface::icon_answers(&control, &mut snapshot);
             let now = crate::clock::wall();
             let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            let mut popup = crate::surface::held(&self.popup);
-            popup.read(
+            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
+            let Some(field) = crate::surface::tray_view(
+                &self.popup,
                 &crate::surface::ControlPopup {
                     control: &control,
                     source,
                 },
+                &snapshot,
                 now,
-            );
-            let field = popup.field(now);
-            popup.snapshot = Some(snapshot.clone());
-            drop(popup);
+            ) else {
+                return Ok(());
+            };
             self.events.queue_snapshot(Value::Object(snapshot), field);
             Ok(())
         });
