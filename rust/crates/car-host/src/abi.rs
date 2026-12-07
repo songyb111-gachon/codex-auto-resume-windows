@@ -679,8 +679,9 @@ fn start_request_holds(request: &Value) -> bool {
     }
 }
 
-/// `car_stop`: the in-process stop (`StopEvent.signal()`'s effect). 0 once it is signalled (before a start there is
-/// nothing to stop, which is stopped at once); -1 when a panic was caught.
+/// `car_stop`: the in-process stop (`StopEvent.signal()`'s effect). 0 once it is asked - the watcher keeps it, so it ends
+/// the watcher whenever it comes, before the watcher's stop event exists too (REVRACE F1; one ask is enough); before a
+/// start there is nothing to stop, which is stopped at once. -1 when a panic was caught.
 pub fn stop() -> i32 {
     guarded("car_stop", || {
         tripwire("car_stop");

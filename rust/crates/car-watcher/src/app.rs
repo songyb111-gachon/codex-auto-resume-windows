@@ -509,6 +509,11 @@ impl World for App {
         let mut stop =
             car_platform::sync::StopEvent::new(&self.paths.state_dir).map_err(adapter)?;
         stop.enter().map_err(adapter)?;
+        // REVRACE F1: a stop the host asked before this event was made, or between its making and the reset in
+        // `enter`, is signalled now - checked after the reset, so the host's own signal reaches any it did not see.
+        if self.events.stop_asked() {
+            let _ = stop.signal();
+        }
         self.stop = Some(stop);
         Ok(())
     }
@@ -831,17 +836,18 @@ impl World for App {
             crate::surface::icon_answers(&control, &mut snapshot);
             let now = crate::clock::wall();
             let source = crate::surface::names(&*self.host, &self.paths.split_chains_file);
-            let mut popup = crate::surface::held(&self.popup);
-            popup.read(
+            // REVRACE F3: not behind a click's store writes - that click sends the snapshot this tick skips.
+            let Some(field) = crate::surface::tray_view(
+                &self.popup,
                 &crate::surface::ControlPopup {
                     control: &control,
                     source,
                 },
+                &snapshot,
                 now,
-            );
-            let field = popup.field(now);
-            popup.snapshot = Some(snapshot.clone());
-            drop(popup);
+            ) else {
+                return Ok(());
+            };
             self.events.queue_snapshot(Value::Object(snapshot), field);
             Ok(())
         });

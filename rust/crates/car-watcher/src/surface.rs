@@ -12,7 +12,7 @@
 //!   pending source, its outcome applied to the model the next snapshot is drawn from.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 
 use car_codex::source::LocalSource;
 use car_control::{Control, Failure};
@@ -247,6 +247,27 @@ pub fn new_popup() -> Popup {
 
 pub fn held(popup: &Popup) -> MutexGuard<'_, Shared> {
     popup.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The watch loop's turn at the popup after a tick (`update_tray`): the popup's read and view, and the tick's snapshot
+/// kept for a click's - or None at once, nothing read, while a click holds the popup (REVRACE F3). A click's action
+/// holds it across its store writes, which can wait out SQLite's busy time; the tick does not wait behind them: the
+/// click sends a snapshot of its own when it is done (`Watcher::snapshot_now`), and the next tick draws all of it again.
+pub fn tray_view(
+    popup: &Popup,
+    control: &dyn PopupControl,
+    snapshot: &Map,
+    now: f64,
+) -> Option<Value> {
+    let mut shared = match popup.try_lock() {
+        Ok(shared) => shared,
+        Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+        Err(TryLockError::WouldBlock) => return None,
+    };
+    shared.read(control, now);
+    let field = shared.field(now);
+    shared.snapshot = Some(snapshot.clone());
+    Some(field)
 }
 
 fn outcome(verdict: &str, payload: Value) -> [Value; 2] {
@@ -522,5 +543,115 @@ mod tests {
         let keys: Vec<&str> = field.keys().filter_map(|key| key.as_str()).collect();
         assert_eq!(keys, ["view", "menus", "read", "attention"]);
         assert_eq!(field.get("read"), Some(&Value::Bool(false)));
+    }
+
+    /// A click's control whose `set_enabled` waits as a store write waits on SQLite's busy time (here until the test
+    /// lets it go, 3 s at most), and whose reads are counted.
+    struct SlowWrite {
+        entered: std::sync::mpsc::Sender<()>,
+        release: Mutex<std::sync::mpsc::Receiver<()>>,
+        reads: std::sync::atomic::AtomicUsize,
+    }
+
+    impl PopupControl for SlowWrite {
+        fn list_pending(&self, _source: Option<&Value>) -> Result<Value, Raised> {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Value::Array(Vec::new()))
+        }
+        fn get_status(&self) -> Result<Value, Raised> {
+            self.reads.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(Value::Object(Map::new()))
+        }
+        fn set_enabled(&self, _enabled: bool) -> Result<Value, Raised> {
+            let _ = self.entered.send(());
+            let _ = self
+                .release
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .recv_timeout(std::time::Duration::from_secs(3));
+            Ok(Value::Object(Map::new()))
+        }
+        fn set_interruption_recovery(
+            &self,
+            _: &Value,
+            _: &Value,
+            _: bool,
+        ) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn postpone(&self, _: &Value, _: &Value, _: &Value) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn unpostpone(&self, _: &Value, _: &Value) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn release_hold(&self, _: &Value, _: &Value) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn set_thread_tier(&self, _: &Value, _: &Value, _: &Value) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn set_project_rule(
+            &self,
+            _: &Value,
+            _: &Value,
+            _: bool,
+            _: Option<&Value>,
+        ) -> Result<Value, Raised> {
+            unreachable!()
+        }
+        fn set_once_words(&self, _: &Value, _: &Value, _: &Value) -> Result<Value, Raised> {
+            unreachable!()
+        }
+    }
+
+    /// REVRACE F3: while a click's action waits on a store write holding the popup, the watch loop's turn at it
+    /// (`update_tray`) gives up at once and reads nothing; once the click is done, the turn reads, draws and keeps the
+    /// tick's snapshot.
+    #[test]
+    fn the_ticks_turn_at_the_popup_does_not_wait_behind_a_clicks_store_write() {
+        let popup = new_popup();
+        let (entered, inside) = std::sync::mpsc::channel();
+        let (release, held_until) = std::sync::mpsc::channel();
+        let click = SlowWrite {
+            entered,
+            release: Mutex::new(held_until),
+            reads: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let (unused, _) = std::sync::mpsc::channel();
+        let tick = SlowWrite {
+            entered: unused,
+            release: Mutex::new(std::sync::mpsc::channel().1),
+            reads: std::sync::atomic::AtomicUsize::new(0),
+        };
+        let mut snapshot = Map::new();
+        snapshot.insert("tick".into(), Value::from(1));
+        std::thread::scope(|scope| {
+            let acting = scope.spawn(|| {
+                held(&popup).act(
+                    &click,
+                    "set_enabled",
+                    &Value::Array(vec![Value::Bool(true)]),
+                    1_700_000_000.0,
+                )
+            });
+            inside
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("the click reached its store write");
+            let asked = std::time::Instant::now();
+            let turn = tray_view(&popup, &tick, &snapshot, 1_700_000_000.0);
+            assert!(
+                asked.elapsed() < std::time::Duration::from_secs(1),
+                "the tick waited behind the click's store write"
+            );
+            assert!(turn.is_none());
+            assert_eq!(tick.reads.load(std::sync::atomic::Ordering::SeqCst), 0);
+            let _ = release.send(());
+            let said = acting.join().expect("the click");
+            assert!(matches!(&said, Value::Object(map) if map.contains_key("ok")));
+        });
+        assert!(tray_view(&popup, &tick, &snapshot, 1_700_000_000.0).is_some());
+        assert!(tick.reads.load(std::sync::atomic::Ordering::SeqCst) > 0);
+        assert_eq!(held(&popup).snapshot.as_ref(), Some(&snapshot));
     }
 }
