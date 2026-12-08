@@ -2,7 +2,7 @@
 
 Until v0.6.27-alpha, `.github/workflows/release.yml` ran the Python suite in six parts
 (`python scripts/test_parts.py --lane release`): `tests/` as the standard edition and `advanced/tests/` as the
-advanced one, on the Python core. From the first beta (owner, 2026-12-04, DECISIONS.md "첫베타") the Python core stays
+advanced one, on the Python core. From the first beta (maintainer, 2026-12-04, DECISIONS.md "첫베타") the Python core stays
 in the tree only as the diff reference, and the release run tests what it ships:
 
 - `rust` calls `.github/workflows/rust.yml` (`workflow_call`), the same jobs dev runs: `rust` (cargo fmt, clippy, test

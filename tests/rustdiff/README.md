@@ -610,12 +610,12 @@ the standard words answer as the standard core's (`rust/target/release/codex-aut
 
 ## Intended differences (seat audit0, from the first v0.6.27 beta)
 
-From the first beta a Rust answer may differ from v0.6.26 only as a NAMED intended difference resting on the owner's word
+From the first beta a Rust answer may differ from v0.6.26 only as a NAMED intended difference resting on the maintainer's word
 (DECISIONS.md "Audit draft answers and the private release run"; gate check 1: "every remaining difference is an
-AUDIT-v0628 line the owner has seen"). The rails:
+AUDIT-v0628 line the maintainer has seen"). The rails:
 
 * `intended.json` - one entry per difference: `id`; `source` (`file` AUDIT-v0628.md with a line's text quoted as it stands
-  under "Intended differences the owner accepted", or DECISIONS.md with a heading's text); `family` (the diff module,
+  under "Intended differences the maintainer accepted", or DECISIONS.md with a heading's text); `family` (the diff module,
   `diffs_<area>`); `test` (`Class.method` in it); `cases` (each case's name and both sides' results as data:
   `{"reference": ..., "rust": ...}`); `summary` (what a person notices).
 * `intended.py` - `held(test, case, reference, rust)` judges one case: **EQUAL** (same, no entry), **INTENDED** (an entry
@@ -627,13 +627,13 @@ AUDIT-v0628 line the owner has seen"). The rails:
   ops; diffs_audit0's own cases).
 * `run.py` prints `intended differences: tests N EQUAL, M INTENDED, K DIFFER; cases through the rails ...`, then each
   INTENDED entry and each STALE one, and exits 1 on any DIFFER or STALE. Gate check 1 holds when that line says
-  `0 DIFFER` and `0 STALE` for the whole run: every INTENDED case is an entry whose source the owner has seen.
+  `0 DIFFER` and `0 STALE` for the whole run: every INTENDED case is an entry whose source the maintainer has seen.
 * `diffs_intended.py` holds the file's shape (keys, no id twice, the source text found - the plans folder is
   `CODEX_AR_PLANS` or `<worktree>/../plans/v0627-rust`; on CI the text check is skipped and says so -, every family and
   test there, every case stating two different results) and the four verdicts.
 
 Adding one (the F1-F22 and GF seats): fix in Rust with a test that fails before it; append the line to AUDIT-v0628.md
-under "Intended differences the owner accepted" (`2026-12-01, <seat> <sha>: <what now differs>, owner's answer <date>`);
+under "Intended differences the maintainer accepted" (`2026-12-01, <seat> <sha>: <what now differs>, owner's answer <date>`);
 add a case to a diff (route it through `held`), run it once without an entry to read both answers from the DIFFER
 message, then write the entry with those answers and the quoted line. Never widen an entry to make a red diff green: a
 drift is a DIFFER on purpose.

@@ -62,7 +62,7 @@ statement involved in front of you - its own, then each one it needs - and that 
 if your administrator's policy refuses any of them, or any statement changed, nothing is turned on. Its
 page says what it needs. Turning a needed one off turns off first what needs it, and the page names those
 first. A capability whose need is no longer on - turned off, watched, refused by the policy, or failed here
-- turns itself off, and says why (K3, as the owner amended it on 2026-10-15).
+- turns itself off, and says why (K3, as the maintainer amended it on 2026-10-15).
 
 **Everywhere else, only off.** Nothing else - the panel inside Codex, the notification-area icon,
 a card - can turn a capability on. Codex's tools (MCP) can list the capabilities and turn one, or
@@ -186,7 +186,7 @@ switching the Codex account rests on MA, which passed, and its button on MALR - 
 of Codex - which passed on `codex-cli 0.166.0-alpha.5.1` on 2026-11-02 (MAL, the sign-in alone, failed there on 2026-11-01) - the chat rests on M7, MC1 and MC2, which were made, as its own
 section below says, starting the 5-hour window early on MANCHOR, made on `codex-cli 0.165.0-alpha.1.2` on 2026-10-29, steering the running turn on MSTEER2,
 which failed on `codex-cli 0.165.0-alpha.1.2` the same day and passed on `codex-cli 0.167.0-alpha.3.2` on 2026-11-08, and the other seventeen on none. Each measurement made was made by hand, on the
-owner's machine, first on `codex-cli 0.158.0-alpha.2.1`, again on `codex-cli 0.162.0-alpha.17.2` and, for those this release's
+maintainer's machine, first on `codex-cli 0.158.0-alpha.2.1`, again on `codex-cli 0.162.0-alpha.17.2` and, for those this release's
 capabilities rest on, once more on `codex-cli 0.163.0-alpha.10.2` (2026-10-17) - and MQO, MQP and MQG, which decide how
 the continuation with no marker, several conversations at once and the goal continuation sit beside the queue for
 when a conversation is opened, on the same version on 2026-10-20 - and, on 2026-11-08, the advanced re-measure made again on `codex-cli 0.167.0-alpha.3.2` every reading that could be made without a sign-in, a credit or typing into an IDE (the sections below name the version each was first measured on; the records name the newest);
@@ -1757,7 +1757,7 @@ does; nothing asks Codex for a token), C4 (it acts on its own), C9 (usage of acc
 **Ceilings.** Those of the early look at P7 (24 a day, 5 in one conversation), beside its own 10 switches a day.
 **Measurements MPROFILE and MSWAP: passed** on `codex-cli 0.166.0-alpha.6` (2026-11-06) - a second saved account read
 on a scratch home left the real sign-in, the app and its account as they were (MPROFILE); the app came up as the other
-saved account and back, each with no sign-in page and no other Codex engine running (MSWAP, completed by the owner).
+saved account and back, each with no sign-in page and no other Codex engine running (MSWAP, completed by the maintainer).
 
 ### Run on another Python version
 
@@ -1853,7 +1853,7 @@ explains. A pre-release never has a pinned digest, so it is checked against its 
 finals are pinned for both editions from v0.6.11 on. A pre-release it offers is your edition's too, and is installed only if you
 say yes (C5, I12, K2). *Install another version...* offers the pre-releases of either edition as it
 offers releases, and installs one only after you confirm it; an older one, or one of the other
-edition, takes `-Force`, which the confirmation passes (I12, amended by the owner on 2026-10-03).
+edition, takes `-Force`, which the confirmation passes (I12, amended by the maintainer on 2026-10-03).
 
 ## Verifying
 
@@ -1871,18 +1871,18 @@ off), and checks what it downloads as every install does. It was planned for v0.
 finished in time; it was built for v0.6.12 and is described [above](#switching). The
 other is a power action - sleep, hibernate or shut down - once every recovery waiting for a usage
 limit to reset has ended. It keeps every standard (H14 and F15 in [STANDARDS.md](STANDARDS.md), with
-A28 amended by the owner for its stop button), so it is in the standard edition, off until a person
+A28 amended by the maintainer for its stop button), so it is in the standard edition, off until a person
 turns it on in the Dashboard.
 
 Then, after v0.6.13's fix of how Codex's engine is found, v0.6.14 brought the first part of the rest
 of the advanced edition: the six capabilities [above](#todays-capabilities) that follow the goal
 continuation, and with them Once more when unsure, Send now, Keep it on, the compatibility report
 and the three for a usage reset you pick. It was to be the first of several pre-releases and was
-published as a final instead (owner, 2026-10-10). v0.6.15 was a fix alone (owner, 2026-10-13), so the
+published as a final instead (maintainer, 2026-10-10). v0.6.15 was a fix alone (maintainer, 2026-10-13), so the
 rest went to v0.6.16, which came in four pre-releases and is out: its first, v0.6.16-beta, built the
 six capabilities of stage 3c, and the next three a route of its own, other kinds of session and the
 usage capabilities. v0.6.18 then took two small capabilities of stage 5, Open Codex on a notice and the weekly
-update check, and published them as a final (owner, 2026-10-21). v0.6.19 then came in four pre-releases and is out (owner, 2026-10-26): its first, v0.6.19-beta, carried the chat inside the Dashboard, the restart of the watcher and the wake for a reset, and the others the rest of what it built. What was left of stage 5 was v0.6.20 (owner, 2026-10-26), which published each part as a pre-release as it was finished and is out; its local API and web view, remote control and view of other PCs moved on to v0.6.21 (owner, 2026-10-31) and from there to v0.6.22 (owner, 2026-11-04, when v0.6.21 became a hotfix). Each new capability is the advanced edition's alone, off until you
+update check, and published them as a final (maintainer, 2026-10-21). v0.6.19 then came in four pre-releases and is out (maintainer, 2026-10-26): its first, v0.6.19-beta, carried the chat inside the Dashboard, the restart of the watcher and the wake for a reset, and the others the rest of what it built. What was left of stage 5 was v0.6.20 (maintainer, 2026-10-26), which published each part as a pre-release as it was finished and is out; its local API and web view, remote control and view of other PCs moved on to v0.6.21 (maintainer, 2026-10-31) and from there to v0.6.22 (maintainer, 2026-11-04, when v0.6.21 became a hotfix). Each new capability is the advanced edition's alone, off until you
 turn it on, with a statement that names the standards it departs from. This is a direction, not a
 promise; [ROADMAP.md](ROADMAP.md) has the whole list: the two additions in its v0.6.12 section, what
 is built in its v0.6.14, v0.6.16, v0.6.18, v0.6.19 and v0.6.20 sections, and the rest in its v0.6.22 section, under the same

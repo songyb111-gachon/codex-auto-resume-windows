@@ -82,7 +82,7 @@ version...* takes you back with everything else kept.
   core's Windows code now owns every handle it opens, reaches the system through checked wrappers and waits for a process without
   polling; its JSON values and the states and ids it reads are typed; and new tools measure start-up time, sizes and allocations
   and count the places that still copy Python's shape, a count that may only fall. None of this changes what the program does.
-  The core's JSON is read in one pass with serde, the library serde_json is built on, and standard B17 is amended by the owner on
+  The core's JSON is read in one pass with serde, the library serde_json is built on, and standard B17 is amended by the maintainer on
   2026-12-07 to allow it.
 
 ### Advanced edition
@@ -177,7 +177,7 @@ else kept.
   they said interpreter and launcher; and the README's install animation shows what the Rust installer prints (56 files, no Python).
 - For contributors: the README, the guide, the editions, plugin, support, comparison and brand documents, the skill and the archive's
   README say what is true of the Rust-built product (no Python ships, the core is Rust, the compatibility data goes through the core's
-  validator), and nine standards (A2, B17, C1, C2, F6, F13, G5, I10, I15) are amended by the owner on 2026-12-05 to say the same.
+  validator), and nine standards (A2, B17, C1, C2, F6, F13, G5, I10, I15) are amended by the maintainer on 2026-12-05 to say the same.
 - For contributors: the Rust core's CI runs in about an hour instead of two. Its parts are dealt by each test file's seconds on the
   Rust core, kept in a table of their own that a workflow refreshes from green runs on dev, and the proxy lane runs in four parts;
   every check is kept.
@@ -349,7 +349,7 @@ continuation's words with its doubt, so v0.6.25 starts nothing beside the messag
 - **"Install another version..." now reads up to twenty pages of thirty, so a new installation lists about 590 releases above its
   floor.** With five pages the list would have read "unavailable" once 150 published releases at or above v0.6.2 existed. The list ends
   at the first full page that reaches below the oldest version it offers, and a twentieth page that is still full and still above the
-  floor is no answer. Each page gets 60 seconds, the owner's choice, and the whole list stays within its 400-second budget, which alone
+  floor is no answer. Each page gets 60 seconds, the maintainer's choice, and the whole list stays within its 400-second budget, which alone
   ends the run; the window waits 430 seconds for the whole list. The guide, the plugin page, SECURITY, PRIVACY and the feature matrix say
   so, and SECURITY says 60 seconds in both languages.
 - **A list of releases that is too large or built to stall lists nothing.** A page with more entries than asked for, a release naming
@@ -396,7 +396,7 @@ continuation's words with its doubt, so v0.6.25 starts nothing beside the messag
   profile; the editions page says the person's MCP servers may run for the window start where the Codex home's `config.toml` cannot be
   read; the brand page records the window's squircle corner; the Korean documents say 워처 for the watcher, as the screen does. The
   standards' B9, B13, B15, B16, C3, C5 and E5 say what the code does - with an unreadable settings file, with another window's facts,
-  with the process questions - and name the tests that pin them (amended by the owner on 2026-11-22 and 2026-11-23), the code
+  with the process questions - and name the tests that pin them (amended by the maintainer on 2026-11-22 and 2026-11-23), the code
   unchanged. The archive's README addresses its dark logo at the release's tag.
 - **The moving pictures now show each glide, fade and hold as the product does it.** The README motion draws every glide of the window at
   its frame's own moment - hover, press, the current tab, the busy look held for its 150 ms first, the light on Pause - and the hover
@@ -420,7 +420,7 @@ continuation's words with its doubt, so v0.6.25 starts nothing beside the messag
   which only the stop's own turn lets go, so that turn now starts with the message's words. A restart finds it sent and never sends it
   again; a message counting for a later reset, or one held for a person, leaves the continuation; a message already in the paused queue
   starts nothing beside it and the person is asked to press Resume.
-- **The message waits until every limit the forced stop holds has reset, and then the stop's own turn carries it once** (the owner's
+- **The message waits until every limit the forced stop holds has reset, and then the stop's own turn carries it once** (the maintainer's
   answers of 2026-11-23). A message written for either window is held for that turn, never queued into the queue the stop paused and never
   sent into a window still over its stop percentage; it does not expire while it waits, and its day counts from when the stop lets it go.
   The stop marks the windows its tick's reading shows over before a turn may start after the reset, so the stop's turn no longer starts
@@ -522,7 +522,7 @@ continuation's words with its doubt, so v0.6.25 and v0.6.26-beta start nothing b
 - **The self-check's unknown error code shows how many failures of that code came in the last day**, not how many of any unknown code.
 - **Closing *Install another version...* before its list comes gives the Dashboard back at once**, and the late answer acts on nothing;
   before, the window stayed busy for up to 430 seconds after the dialog had gone.
-- **Each page of the version list now gets 60 seconds**, the owner's choice, and the whole list stays within its 400-second budget, which
+- **Each page of the version list now gets 60 seconds**, the maintainer's choice, and the whole list stays within its 400-second budget, which
   alone ends the run. A list of releases that is too large or built to stall - a page with more entries than asked for, a release naming
   more than the 1,000 files GitHub allows, entries that take longer to read than the page's time - lists nothing and says the versions
   are unavailable, instead of holding the window for many minutes. SECURITY says 60 seconds in both languages.
@@ -539,7 +539,7 @@ continuation's words with its doubt, so v0.6.25 and v0.6.26-beta start nothing b
 - **The documents say what the code does.** The guide explains "Codex changed; recovery cannot work here" and what cures it; the privacy
   page names the layout file, the self-check file and the settings copies Restore defaults sets aside; the editions page says the person's
   MCP servers may run for the window start where the Codex home's `config.toml` cannot be read; the standards B9, B13, B15, B16, C3, C5
-  and E5 say what the code does and name the tests that pin them (amended by the owner on 2026-11-23), the code unchanged.
+  and E5 say what the code does and name the tests that pin them (amended by the maintainer on 2026-11-23), the code unchanged.
 - **Under the hood.** The release notes builder refuses a body over 100,000 characters, so the release stops before anything is
   published. The privacy guards read every shipped tree and know a host in any case, under any ending, and a bare IP address. The layout
   audits now lay out the "Codex changed" words in the header, the Pending rows and Diagnostics; nothing was cut off.
@@ -547,7 +547,7 @@ continuation's words with its doubt, so v0.6.25 and v0.6.26-beta start nothing b
 ### Advanced edition
 
 - **A stopped conversation's reset message waits until every limit the forced stop holds has reset, and then the stop's own turn carries
-  it once** (the owner's answers of 2026-11-23). A message written for either window is held for that turn, never queued into the queue
+  it once** (the maintainer's answers of 2026-11-23). A message written for either window is held for that turn, never queued into the queue
   the stop paused and never sent into a window still over its stop percentage; it does not expire while it waits, and its day counts
   from when the stop lets it go.
 - **With Continue after the reset off, the stop's turn still carries such a message**, and starts only for it; without a message nothing
@@ -655,7 +655,7 @@ the last Codex layout it looked at - and `selfcheck.json` - its judgement of its
   list of notices that stay until clicked; the feature matrix names the window's real size and recounted tests; the privacy and security
   pages name the process snapshot and the window's start profile; the brand page records the window's squircle corner; the Korean
   documents say 워처 for the watcher, as the screen does. The standards' E5, B13 and B16 say what the code does with an unreadable
-  settings file, with another window's facts and with the process questions (amended by the owner on 2026-11-22), the code unchanged.
+  settings file, with another window's facts and with the process questions (amended by the maintainer on 2026-11-22), the code unchanged.
   The archive's README addresses its dark logo at the release's tag.
 - **The moving pictures now show each glide, fade and hold as the product does it.** The README motion draws every glide of the window at
   its frame's own moment - hover, press, the current tab, the busy look held for its 150 ms first, the light on Pause - and the hover
@@ -1294,7 +1294,7 @@ uses, or English where that version does not ship it - and *Same as the interfac
   bundled Python moves, with a tool that derives the runtime's list for any version. A source run still needs Python 3.13 or newer.
 - **The documents were read again against the code.** *docs/STANDARDS.md* was reworded throughout: ids, order, headings and what holds
   each rule are unchanged and each rule keeps its meaning, and ten rules whose old sentence did not match the code (A19, B13, B16, C2,
-  C4, C6, C10, D2, E8, F6) now say what it does, with the date. The rules A2, A25, B6, C1, C9 and K5 carry the owner's amendment of
+  C4, C6, C10, D2, E8, F6) now say what it does, with the date. The rules A2, A25, B6, C1, C9 and K5 carry the maintainer's amendment of
   2026-11-10. PRIVACY, SECURITY, the guide, the editions page, the feature matrix, the comparison, the verification and plugin pages
   and SUPPORT now say what is read, kept and limited today, and what the release takes from the repository and from Python's runtime.
 - **For maintainers.** Two tests and nine groups of assertions that held a rule another test already holds were removed, each after
@@ -1372,7 +1372,7 @@ uses, or English where that version does not ship it - and *Same as the interfac
   after an answer and its wrong tokens counted for each client, PRIVACY the watchers' lock files and that *Uninstall -Purge* takes them -
   and the feature matrix says which version is the newest final, counts fifty-one capabilities on an installation and has rows for twelve
   capabilities it lacked, among them the Python choice and the queued messages' pictures.
-  Four of *docs/STANDARDS.md*'s rules now say what the standard edition does, the owner's amendment of 2026-11-13: B13 the windows it
+  Four of *docs/STANDARDS.md*'s rules now say what the standard edition does, the maintainer's amendment of 2026-11-13: B13 the windows it
   looks at to find its own and the Explorer or WMI start it asks for inside another app's view, F6 that route for the Dashboard and the
   installer, B16 the two registry values it only reads - Windows' text size and an administrator's policy - and F3 the lock files' folder.
   The README inside each archive links its pictures at GitHub, at this release's tag, where it pointed at a folder the archive does not
@@ -1381,7 +1381,7 @@ uses, or English where that version does not ship it - and *Same as the interfac
   since beta.2). This release carries the whole second round of audits over the finished code. v0.6.24 is a third round that checks
   everything again, with the review of which advanced capabilities the standard edition could take and the switch of the bundled Python
   to 3.15 if CPython 3.15.3 is out by then. The Rust core stays v0.6.25 and its audit v0.6.26, and the Python fork repository follows
-  v0.6.24. Rule 0.7 of *docs/STANDARDS.md* names the Rust core's number, v0.6.25, the owner's amendment of 2026-11-11.
+  v0.6.24. Rule 0.7 of *docs/STANDARDS.md* names the Rust core's number, v0.6.25, the maintainer's amendment of 2026-11-11.
 
 ### Advanced edition
 
@@ -1609,7 +1609,7 @@ earlier version leaves it be.
   bundled Python moves, with a tool that derives the runtime's list for any version. A source run still needs Python 3.13 or newer.
 - **The documents were read again against the code.** *docs/STANDARDS.md* was reworded throughout: ids, order, headings and what holds
   each rule are unchanged and each rule keeps its meaning, and ten rules whose old sentence did not match the code (A19, B13, B16, C2,
-  C4, C6, C10, D2, E8, F6) now say what it does, with the date. The rules A2, A25, B6, C1, C9 and K5 carry the owner's amendment of
+  C4, C6, C10, D2, E8, F6) now say what it does, with the date. The rules A2, A25, B6, C1, C9 and K5 carry the maintainer's amendment of
   2026-11-10. PRIVACY, SECURITY, the guide, the editions page, the feature matrix, the comparison, the verification and plugin pages
   and SUPPORT now say what is read, kept and limited today, and what the release takes from the repository and from Python's runtime.
 - **For maintainers.** Two tests and nine groups of assertions that held a rule another test already holds were removed, each after
@@ -1801,7 +1801,7 @@ A capability turned on with *Keep it on* is stored as a kept-on one, which versi
   before turning a capability on and Diagnostics say how each capability stands on this Codex - telling *measured by a person* from
   *checked automatically*, and saying what a pass cannot show where the calls are there and the measurement is still open or
   failed. It never overrides a person: a failure you measured stands, and a measurement of yours on this Codex outranks it.
-- **Raised ceilings, as the owner's table set them.** The global hourly ceiling is 24 instead of 12, a stored 12 becomes 24 on update
+- **Raised ceilings, as the maintainer's table set them.** The global hourly ceiling is 24 instead of 12, a stored 12 becomes 24 on update
   and a lower one you chose stays. The sends a day in all and in one conversation are raised for 28 capabilities, and the longer
   choice lists - capacity hours up to 24, tries up to five, headless hours up to 12, queue-for-open days up to 30, parallel workers up
   to eight - are offered. Codex retry attempts 16 and 20 belong to the hidden route above and are not offered while that capability
@@ -2166,7 +2166,7 @@ one more folder in the installation, the saved Codex accounts below, which an ea
   before turning a capability on and Diagnostics say how each capability stands on this Codex - telling *measured by a person* from
   *checked automatically*, and saying what a pass cannot show where the calls are there and the measurement is still open or
   failed. It never overrides a person: a failure you measured stands, and a measurement of yours on this Codex outranks it.
-- **Raised ceilings, as the owner's table set them.** The global hourly ceiling is 24 instead of 12, a stored 12 becomes 24 on update
+- **Raised ceilings, as the maintainer's table set them.** The global hourly ceiling is 24 instead of 12, a stored 12 becomes 24 on update
   and a lower one you chose stays. The sends a day in all and in one conversation are raised for 28 capabilities, and the longer
   choice lists - capacity hours up to 24, tries up to five, headless hours up to 12, queue-for-open days up to 30, parallel workers up
   to eight, Codex retry attempts 16 and 20 - are offered. Spending reset credits (2 a day, 7 a week), starting the 5-hour window early
@@ -2261,7 +2261,7 @@ an older version brings the runtime that version was built with (3.14.9 for v0.6
   starts only when none is open. Pause and Resume in the menu already acted without a window, and still do.
 - **The status light is checked for every state.** Work in progress is lit as it happens: the working light shows in the
   Dashboard's header, and the application's icon and its taskbar button follow it, while the watcher starts and while an action
-  you began - *Retry now*, *Rescan* or another - waits for its answer, and it goes back the moment the answer comes. The owner's
+  you began - *Retry now*, *Rescan* or another - waits for its answer, and it goes back the moment the answer comes. The maintainer's
   amended standard J14 (2026-10-29) decides the rest. Red is for a failure that is certain, not hidden and not yet seen, after
   which nothing started: a recovery that failed, one whose attempts ran out, and one handed over to you. A sending whose arrival
   or outcome cannot be confirmed no longer counts as a failure: it asks for your attention, in amber. So does a record held for
@@ -2304,7 +2304,7 @@ an older version brings the runtime that version was built with (3.14.9 for v0.6
   this release takes it back: a run from source uses the Python that started it, `doctor` no longer prints that line, and
   `CODEX_AUTO_RESUME_PYTHON` is gone.
 
-- **The icon's right-click menu is drawn in the popup's design** (new since beta.4; the owner's request). It opens at the pointer on
+- **The icon's right-click menu is drawn in the popup's design** (new since beta.4; the maintainer's request). It opens at the pointer on
   that monitor's scale, shows the item in hand as a raised pill, takes the arrow keys, Home and End, Enter, an item's first letter
   and Esc, closes on a click outside, is read as a menu by a screen reader, follows High Contrast, and opens mirrored in Arabic and
   Hebrew. It has no bright edge round it, as the popup's raised cards have, and no shadow either (light's pale shadow shone like a
@@ -2326,7 +2326,7 @@ an older version brings the runtime that version was built with (3.14.9 for v0.6
   the word the header shows while the window loads comes from the catalog in every language instead of English; the dialogs that hold
   a list are no longer shown with Windows' default icon; a scroll bar's pill keeps its shadow but no lit edge; the Diagnostics page offers *Start watcher* while the watcher is
   stopped (it kept offering *Stop watcher*), and is greyed while a start or a stop is on its way.
-- **Windows opened inside the Dashboard have no icon** (new since beta.4; the owner's choice): every dialog, picker, statement and
+- **Windows opened inside the Dashboard have no icon** (new since beta.4; the maintainer's choice): every dialog, picker, statement and
   confirmation the Dashboard opens shows no icon in its title bar; the Dashboard's own window keeps it, as do the taskbar and the
   setup program's window.
 - **The README's install motion shows the log as the setup program does** (new since beta.4): its log follows each line the installer
@@ -2339,14 +2339,14 @@ an older version brings the runtime that version was built with (3.14.9 for v0.6
   stays. An installation a release candidate turned off this way turns it on again on its card.
 - **Start the 5-hour window early skips instead of failing** when its own state is busy for a moment, and a capability whose code
   raises now leaves one line in the watcher's log naming it and the exception's type (new since beta.4).
-- **The Advanced features page is in a new order** (new since beta.4; approved by the owner on 2026-10-31): the compatibility report
+- **The Advanced features page is in a new order** (new since beta.4; approved by the maintainer on 2026-10-31): the compatibility report
   first, then what gets work going again after a usage limit with no hands, then what saves work, then the other common failures,
   then rare cases and expert settings. Stored choices do not move.
 - **Usage and token analytics.** While it is on, the Advanced features page shows the pace of each window - its share, the change over
   the last hour, around when it would be full beside its reset, or that there are not enough readings yet - and the tokens used, one
   line a project with its conversations on demand. *Save as CSV...* asks before it replaces a file. Where the narrower measurement of
   tokens failed, the card says so.
-- **Start the 5-hour window early** (the owner's request of 2026-10-28). Codex's window starts at your first use. When it is idle,
+- **Start the 5-hour window early** (the maintainer's request of 2026-10-28). Codex's window starts at your first use. When it is idle,
   the watcher sends one tiny request so that it starts now and resets five hours later: at up to three times of day you pick, or right
   after a reset it has seen. At most one start a window and five a day; never while the weekly limit is reached, recovery is paused or
   Codex is not signed in. Measured on codex-cli 0.165: the request fixed the reset five hours on and left no conversation behind, and
@@ -2479,7 +2479,7 @@ file of its own in the installation's config folder - its compatibility data, be
 
 - **Python 3.14.10 is bundled in place of 3.14.9.** It is the bugfix release of 2026-10-25, pinned by version and SHA-256 as the
   last one was, with remote debugging off in it as before. The release run and the tests on the bundled Python use it too.
-- **A run from source goes on under the newest Python installed** (the owner's request of 2026-10-30). Started at a console, or by
+- **A run from source goes on under the newest Python installed** (the maintainer's request of 2026-10-30). Started at a console, or by
   the sign-in entry or the notification button it registers, a run from source now starts itself again under the newest final,
   64-bit Python of 3.13 or later that has a `pythonw.exe` beside it - read, and only read, from the list Windows keeps for the `py`
   launcher. Install a newer Python and the next start uses it, with nothing to register again. `CODEX_AUTO_RESUME_PYTHON` pins one (a
@@ -2540,7 +2540,7 @@ of them. If you chose Arabic or Hebrew, an earlier version reads the choice as E
 
 - **The status light is checked for every state.** Work in progress is lit as it happens: the working light shows in the
   Dashboard's header, and the application's icon and its taskbar button follow it, while the watcher starts and while an action
-  you began waits for its answer. The owner's amended standard J14 (2026-10-29) decides the rest. Red is for a failure that is
+  you began waits for its answer. The maintainer's amended standard J14 (2026-10-29) decides the rest. Red is for a failure that is
   certain, not hidden and not yet seen, after which nothing started: a recovery that failed, one whose attempts ran out, and one
   handed over to you. A sending whose arrival or outcome cannot be confirmed no longer counts as a failure: it asks for your
   attention, in amber. So does a record held for you, in the window, the taskbar, the icon, the popup, the panel and the card.
@@ -2574,7 +2574,7 @@ of them. If you chose Arabic or Hebrew, an earlier version reads the choice as E
   account. The services you set up see this PC's address, and the status page sees it and the time. The addresses, tokens and
   passwords you type are kept in Windows Credential Manager, never in a file, a log or the diagnostics. PRIVACY and SECURITY now say
   what leaves the PC and where, and no longer say that the advanced edition adds no network code.
-- **Start the 5-hour window early** (the owner's request of 2026-10-28). Codex's window starts at your first use. When it is idle,
+- **Start the 5-hour window early** (the maintainer's request of 2026-10-28). Codex's window starts at your first use. When it is idle,
   the watcher sends one tiny request so that it starts now and resets five hours later: at up to three times of day you pick, or right
   after a reset it has seen. At most one start a window and five a day; never while the weekly limit is reached, recovery is paused or
   Codex is not signed in. Measured on codex-cli 0.165: the request fixed the reset five hours on and left no conversation behind, and
@@ -2759,7 +2759,7 @@ older version's runtime.
   Observe only is on, in quiet hours, or when Windows reports no internet with *Wait for an internet connection* on; with
   the watcher not running the click says so. The watcher reads at its next look or not at all: a request it could not serve
   then is dropped and never read later, and the row says why it was not made. *Retry now* from Codex's tools reads
-  nothing, as before. Its words are in all 18 languages, and the guide says it. The owner amended standard A12 for it on
+  nothing, as before. Its words are in all 18 languages, and the guide says it. The maintainer amended standard A12 for it on
   2026-10-24: the real reset is the newest one Codex reports, read when a recovery is due or when a person asks for it.
 - **Rescan checks them all** (asked for by [@weng-wen-jun](https://github.com/weng-wen-jun),
   [#50](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/50)). *Rescan and reconcile* is now called
@@ -2786,7 +2786,7 @@ older version's runtime.
   once more with it off. Running the engine from a source checkout now needs Python 3.13 or newer (3.12 is dropped); the
   guide, the contributing notes and the verification page say so, and the README's line with them.
 - **A double-click on a Pending row opens its menu.** A double left-click on a row of Pending opens the same menu a
-  right click does, for that row, as the owner asked.
+  right click does, for that row, as the maintainer asked.
 - **Pending's buttons stand one gap apart.** The conversation switch under Pending's list says *Turn off for this
   conversation* or *Turn on for this conversation*, and the room for the longer of the two stood after the button while
   the shorter was shown - in Korean the second is the longer, so the gap before *Cancel all* was wider than every other.
@@ -3167,7 +3167,7 @@ going back to v0.6.19-beta, v0.6.18 or earlier loses nothing and shows nothing o
   lifted, still limited, or unknown - and whether the recovery was continued: only once it has actually been sent;
   until then it says that the reset was lifted and the recovery waits for its other checks. The note stays for a day.
   *Retry now* from Codex's tools reads nothing, as before. Its words are in all 18 languages, and the guide says it.
-  The owner amended standard A12 for it on 2026-10-24: the real reset is the newest one Codex reports, read when a
+  The maintainer amended standard A12 for it on 2026-10-24: the real reset is the newest one Codex reports, read when a
   recovery is due or when a person asks for it.
 
 ### Advanced edition
@@ -3197,7 +3197,7 @@ going back to v0.6.19-beta, v0.6.18 or earlier loses nothing and shows nothing o
 
 [The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.18...v0.6.19-beta)
 
-**A pre-release: the first parts of v0.6.19 that a person can see.** The owner chose a beta, with no alpha before it,
+**A pre-release: the first parts of v0.6.19 that a person can see.** The maintainer chose a beta, with no alpha before it,
 because they can be seen. It is a GitHub pre-release, so `releases/latest` stays v0.6.18. An installation of v0.6.18 or
 earlier is offered it by *Check for updates* only where pre-releases are offered - the check asks first and says it is
 tested less - and *Install another version...* lists it. Both editions change in the first group; the second is the
@@ -3229,7 +3229,7 @@ nothing, and *Install another version...* says so before it installs one of them
   the same records. The guide, the privacy notice and the editions page say what it reads and that it never sends; its
   words are in all 18 languages.
 - **A double-click on a Pending row opens its menu.** A double left-click on a row of Pending opens the same menu a
-  right click does, for that row, as the owner asked.
+  right click does, for that row, as the maintainer asked.
 
 ### Advanced edition
 
@@ -3359,7 +3359,7 @@ again if you come forward. Nothing else was added to either file.
   database that is not the default home and not already added. It looks only in an installed copy, never in a
   checkout; nothing is sent anywhere and nothing is told to Codex; the diagnostics count the folders you set aside and
   name none. The standard B16, which lists every registry read, names the `CODEX_HOME` one, marked as extended for this
-  suggestion at the owner's request; the guide's *Several Codex homes* and the privacy notice say where it looks and
+  suggestion at the maintainer's request; the guide's *Several Codex homes* and the privacy notice say where it looks and
   what is kept. Its words are in all 18 languages.
 - **A recovery turn that worked and was then cut off is recovered.** Codex writes a turn's end only while the turn is
   running, so a recovery turn that Codex closing, or the PC sleeping or restarting, interrupted said it was in progress
@@ -3370,8 +3370,8 @@ again if you come forward. Nothing else was added to either file.
   running until a later turn of the conversation finished or a day had passed, and then called it unverified however
   much it had done. A message you write in the conversation before the turn has done anything still hands it over
   first (see the next item for one that comes after), a turn that is really running still shows as running, and a
-  history that cannot be read never counts as "no progress". The owner amended standard E6 for it on 2026-10-21; two
-  recoveries on the owner's own PC were the report.
+  history that cannot be read never counts as "no progress". The maintainer amended standard E6 for it on 2026-10-21; two
+  recoveries on the maintainer's own PC were the report.
 - **A recovery turn that worked before you joined it is recovered, and its next failure is recovered too.** When a
   message of yours entered the recovery turn after that turn had made progress - one you had queued in the Codex app,
   or the answer to a question Codex asked you inside the turn - the conversation used to be handed over to you on sight
@@ -3379,7 +3379,7 @@ again if you come forward. Nothing else was added to either file.
   the limit had stopped you as well. Now the record ends **recovered**, with the reason `progress_then_user_joined`,
   and the turn's next failure is an ordinary chain child that is recovered in its turn. A message that enters the turn
   before it made any progress hands the conversation over as before, and standard A23 still keeps that child stopped.
-  The owner amended A23 and five of the frozen scenarios for it on 2026-10-22; two cases on the owner's own PC were the
+  The maintainer amended A23 and five of the frozen scenarios for it on 2026-10-22; two cases on the maintainer's own PC were the
   report - a queued message that entered a recovery turn 52 minutes after it started, and an answer given to a question
   in the recovery turn that then hit the limit at once.
 - **A conversation you took over, or whose recovery you cancelled, is told in those words.** A new failure of a
@@ -3389,7 +3389,7 @@ again if you come forward. Nothing else was added to either file.
   continuing this conversation yourself, so it will not be resumed automatically", "Automatic recovery was cancelled
   for this task, ..."), in all 18 languages; the card shows the reason in its chip. It is still a "stopped" notice, under
   the same switch, without a button. The notices of a recovery that did run out of retries keep their words. The
-  owner's notice of 2026-10-22 was the report.
+  maintainer's notice of 2026-10-22 was the report.
 - **The notification-area icon moves in the overflow flyout while the flyout is open.** Windows can keep the watcher's
   icon in the overflow flyout, and since v0.6.5 it was held still there, open or closed, because nobody would see it
   move; but a person looks at it by opening the flyout. The icon now moves from the tick after the flyout opens until
@@ -3398,7 +3398,7 @@ again if you come forward. Nothing else was added to either file.
   overflow window of every taskbar, so a taskbar on a second screen with its flyout closed no longer hides one that is
   open. Reduce motion, Windows' own animation setting, High Contrast, battery saver and a locked session hold the icon
   still as before, and nothing drawn changes: the frames, rates and colours are the same. Standard H13 says so. The
-  owner's report was that the icon seemed still again.
+  maintainer's report was that the icon seemed still again.
 - **The setup window's bar fills by real, counted work.** The setup program shows it, and so does an update or an
   uninstall started from the Dashboard or from Settings. The installer now counts the files it copies, the files and
   folders it removes and the plugin's three commands to Codex; setup counts its own seven steps and the health check
@@ -3569,12 +3569,12 @@ again if you come forward. Nothing else was added to either file.
   this changelog against the code corrected their counts and lists - the plugin's twenty tools, the advanced edition's
   thirty-two capabilities, each catalog and window input, the processes and requests a click starts - and added the
   setup window's bar, the streamed download, *Open Codex* and the weekly check where they were missing; the guide leads
-  with the setup program as the README does. At the owner's word on 2026-10-22, standards D7 (MCP replies carry only
+  with the setup program as the README does. At the maintainer's word on 2026-10-22, standards D7 (MCP replies carry only
   whether a Codex program path is set), H13 (motion stops in a closed overflow flyout) and A23 were reworded, the
   contributors page says that commits written with Claude carry a `Co-Authored-By` trailer naming the model, and the
   contributing page now tells an alpha from a beta by whether it carries something a person can notice: an alpha
   nothing a person can notice, a beta something they can. Standards B6, B16, C5 and F6 were corrected to match the code
-  and say they were corrected, not amended by the owner.
+  and say they were corrected, not amended by the maintainer.
 
 ### Advanced edition
 
@@ -3643,10 +3643,10 @@ again if you come forward. Nothing else was added to either file.
 ### For developers
 
 - **`test_released_calls` records the amendments.** Its rule is still that the scenario modules - `test_engine`,
-  `test_outcomes` and the rest of the list in `tests/neutral.py` - are v0.6.10's, byte for byte. The owner's amendment
+  `test_outcomes` and the rest of the list in `tests/neutral.py` - are v0.6.10's, byte for byte. The maintainer's amendment
   of E6 changes four scenarios (the later-terminal-turn and stuck-observing cases of `test_outcomes`' T13 and T17, and
   the two of `test_engine`'s that mirror them): they now expect `turn_completed`, then a recovery with
-  `progress_then_turn_cut_off`. The owner's amendment of 2026-10-22 changes five more - three of `test_outcomes`' T16,
+  `progress_then_turn_cut_off`. The maintainer's amendment of 2026-10-22 changes five more - three of `test_outcomes`' T16,
   its T48 and one of `test_engine`'s T16 - which keep testing the hand-over, now with the person joining before any
   progress. The `AMENDED` record names the nine test ids, the dates and the decisions. A module may differ from the tag
   in those tests' bodies alone, v0.6.10's run takes each of them from the tag's own module, and the calls v0.6.10's
@@ -3902,7 +3902,7 @@ capability off), and *Install another version...* says so before it installs one
 - **Words for this time.** One waiting recovery on the Pending page can carry words of yours - **Add words for
   this time...** on its row - sent once, after the continuation it would send anyway, and then deleted. They
   start, speed up and skip nothing, and are deleted too when the recovery ends without a send. They are a Custom
-  message in every other way, written only in the Dashboard (standards A26 and A27, amended by the owner).
+  message in every other way, written only in the Dashboard (standards A26 and A27, amended by the maintainer).
 
 #### Several Codex homes
 
@@ -3914,7 +3914,7 @@ capability off), and *Install another version...* says so before it installs one
   and two installations never watch it twice. A UNC path, a link, a missing state database and a folder named twice are
   refused when it is saved.
 - **Only the Dashboard writes them.** Codex's `update_settings` refuses the field, and no Codex reply carries the
-  paths. Restore defaults keeps them. Removing a home cancels the recoveries waiting in it (the owner's answer), and
+  paths. Restore defaults keeps them. Removing a home cancels the recoveries waiting in it (the maintainer's answer), and
   one already in Codex's queue is watched until it settles.
 - **Measured up to 0.162.** MH, a second home reached by the desktop app, passed on codex-cli 0.158 and again on
   codex-cli 0.162.0-alpha.17.2; on a Codex newer than 0.162 the card says it is unmeasured until it is measured again.
@@ -3970,7 +3970,7 @@ capability off), and *Install another version...* says so before it installs one
   edition label** beside the version.
 - **The product's icon in every window's title bar.** *Install another version...*, the Timeline and the Log
   showed Windows' default form icon - red, blue and yellow squares - in their title bars; they show the Dashboard's
-  own icon now, in both editions (owner, 2026-10-10).
+  own icon now, in both editions (maintainer, 2026-10-10).
 - **One-line text boxes show their whole line**, and the Codex homes card no longer runs into what is beside
   it (#34).
 - **When a card is shown and the keyboard focus moves, the log says where it went**, by window class and
@@ -4011,7 +4011,7 @@ capability off), and *Install another version...* says so before it installs one
   failed or interrupted turn, or the count used; three at most until MK passes. Departs from A13, A26 and B9.
 - **Queue messages for later.** Your own messages for one conversation, after the turn now running, at a time, or
   every day or week - in order, each once, one waiting for the one before it where you ask; paced like every recovery,
-  fifteen minutes apart and five a day in one conversation (the owner's answer). Departs from A8, A17, A26, A27, C4,
+  fifteen minutes apart and five a day in one conversation (the maintainer's answer). Departs from A8, A17, A26, A27, C4,
   D2, H4 and H6.
 
 #### Running turns here, and more kinds of conversation
@@ -4054,11 +4054,11 @@ capability off), and *Install another version...* says so before it installs one
     numbers (`{percent}`, `{window}`, `{stop_at}`) and the reset time;
   - **Wrap up near a limit** and **Stop near a limit** each have their own five-hour and weekly switches, and the
     usage meter's pair decides only its warnings (new since beta.4). An update keeps what a beta.4 meter's window
-    switch meant: a window switched off there stays off for the wrap-up and the stop (the owner's request);
+    switch meant: a window switched off there stays off for the wrap-up and the stop (the maintainer's request);
   - every number has *Custom...* beside its presets, checked before it is saved, with the reason shown. It opens
     the Settings page's small dialog for a number of your own - the range above it, the number, *Use this value*
     and *Cancel* - instead of a row of its own under the drop-down; a value taken shows as its own item before
-    *Custom...*, and Cancel leaves the drop-down as it was (the owner's request; the dialog is new since beta.4);
+    *Custom...*, and Cancel leaves the drop-down as it was (the maintainer's request; the dialog is new since beta.4);
   - three numbers a window - where to warn, where to wrap up and where to stop the running turn - kept in order;
   - the stop goes through the Codex app's own internal channel for a conversation the app has open, once a
     window a reset, and where it cannot, our continuations are held and a notice says so;
@@ -4072,7 +4072,7 @@ capability off), and *Install another version...* says so before it installs one
 - **Every on/off choice on the Advanced features page is a switch**, as on the Settings page (new since beta.4).
 - **What a capability needs, it turns on with it.** A capability can need another, and turning it on turns on
   what it needs in the one confirmation, with every statement in front of you; turning a needed one off first
-  turns off what needs it (the owner's request; standard K3 amended by the owner).
+  turns off what needs it (the maintainer's request; standard K3 amended by the maintainer).
 - **Keep it on turns a capability on**, in one confirmation, and is refused for one that may not be kept on. It
   sits in view, in a capability's head card under its state, and the list says "· kept on" (suggested by
   [@Hunweibyn](https://github.com/Hunweibyn), [#29](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/29)).
@@ -4080,13 +4080,13 @@ capability off), and *Install another version...* says so before it installs one
   queued message are counted as what they would have done, and never sent.
 - **Reinstalling the same edition after an uninstall that kept your data works like an update** (new since beta.4):
   the advanced features you turned on, kept on and set up stay as they were. Installing the advanced edition after
-  the standard one still starts every advanced feature off (standard K2, as the owner amended it on 2026-10-18).
+  the standard one still starts every advanced feature off (standard K2, as the maintainer amended it on 2026-10-18).
 
 #### What changed for the capabilities you have
 
 - **Cancel and Pause take back a message Codex already holds.** A message at a reset, a queued message or one of the
   edition's own continuations already in Codex's queue is taken back out of it by a Cancel or a Pause, as the program
-  takes back its own; if Codex will not give it back, the row says so and it is never sent again (the owner's answer).
+  takes back its own; if Codex will not give it back, the row says so and it is never sent again (the maintainer's answer).
   A message at a reset taken back this way is cancelled; a queued message, held for you to say go on or cancel. *Send
   your own message when a limit resets* is revision 2 for it, and asks to be read again.
 - **Longer messages.** *Longer reset messages* is now *Longer messages*, revision 2: it lets a queued message be up to
@@ -4101,7 +4101,7 @@ capability off), and *Install another version...* says so before it installs one
   inside the journal.
 - **The Advanced features page lists them by importance**, the compatibility report first: then what gets work going
   again after a usage limit by itself, what saves you work, the other common failures, and last the rare cases and
-  expert settings (the owner's order). A capability's warnings never move it down.
+  expert settings (the maintainer's order). A capability's warnings never move it down.
 
 #### Measured again
 
@@ -4243,7 +4243,7 @@ there, and *Install another version...* says so before it installs one.
 - **Words for this time.** One waiting recovery on the Pending page can carry words of yours - **Add words for
   this time...** on its row - sent once, after the continuation it would send anyway, and then deleted. They
   start, speed up and skip nothing, and are deleted too when the recovery ends without a send. They are a Custom
-  message in every other way, written only in the Dashboard (standards A26 and A27, amended by the owner).
+  message in every other way, written only in the Dashboard (standards A26 and A27, amended by the maintainer).
 - **A conversation whose turns Codex records under another id is followed there.** Codex can carry on a
   conversation's turns under a new id, and a failure there was never found. The watcher now follows every id a
   conversation has had, in order, so its failure is found and an old one never comes back (reported by
@@ -4271,7 +4271,7 @@ there, and *Install another version...* says so before it installs one.
 - **Start with Codex starts the watcher after a restart too**, and every start it does not make says why (#31).
 - **What a capability needs, it turns on with it.** A capability can need another, and turning it on turns on
   what it needs in the one confirmation, with every statement in front of you; turning a needed one off first
-  turns off what needs it (the owner's request; standard K3 amended by the owner).
+  turns off what needs it (the maintainer's request; standard K3 amended by the maintainer).
 - **Usage meter, Wrap up near a limit and Pause near a limit.** The meter reads your Codex usage on a schedule
   you pick and warns near a limit; the wrap-up asks each running turn to finish its step; the pause holds the
   product's continuations until the reset. Both need the meter (suggested by [@Hunweibyn](https://github.com/Hunweibyn), [#29](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/29)).
@@ -4347,7 +4347,7 @@ Nothing of its own: the fix above is in both editions.
 
 **The pre-release v0.6.15-beta, published again under the number it now has.** Nothing in it changed
 but the number: v0.6.15 became a fix alone on v0.6.14 ([#27](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/27)), so the rest of the advanced
-edition is v0.6.16 and this is its first pre-release (owner, 2026-10-13). It is a GitHub pre-release,
+edition is v0.6.16 and this is its first pre-release (maintainer, 2026-10-13). It is a GitHub pre-release,
 so `releases/latest` stays v0.6.15; an installation of v0.6.15 or v0.6.15-beta is offered it by
 *Check for updates*, which asks first and says it is tested less, and *Install another version...*
 lists it. What it carries is in the v0.6.15-beta entry below. It does not carry v0.6.15's fix yet:
@@ -4380,7 +4380,7 @@ Nothing new: see v0.6.15-beta, below.
 
 **A fix alone, on v0.6.14 - and from v0.6.14, an ordinary update.** It is the latest release, for
 both editions, so v0.6.14's *Check for updates* offers it in the edition you have, and the plugin in
-Codex installs it too. Nothing else changed: no setting, no stored format, no capability. The owner
+Codex installs it too. Nothing else changed: no setting, no stored format, no capability. The maintainer
 had it published as a final of its own (2026-10-13) so that every v0.6.14 is offered it; the rest of
 the advanced edition, planned as v0.6.15, is now v0.6.16 ([ROADMAP.md](ROADMAP.md)), and the
 pre-release v0.6.15-beta is published again as v0.6.16-beta.
@@ -4465,7 +4465,7 @@ opened; v0.6.14 cannot read version 4 and fails closed: every capability off.
   and two installations never watch it twice. A UNC path, a link, a missing state database and a folder named twice are
   refused when it is saved.
 - **Only the Dashboard writes them.** Codex's `update_settings` refuses the field, and no Codex reply carries the
-  paths. Restore defaults keeps them. Removing a home cancels the recoveries waiting in it (the owner's answer), and
+  paths. Restore defaults keeps them. Removing a home cancels the recoveries waiting in it (the maintainer's answer), and
   one already in Codex's queue is watched until it settles.
 - **Measured up to 0.162.** MH, a second home reached by the desktop app, passed on codex-cli 0.158 and again on
   codex-cli 0.162.0-alpha.17.2; on a Codex newer than 0.162 the card says it is unmeasured until it is measured again.
@@ -4474,7 +4474,7 @@ opened; v0.6.14 cannot read version 4 and fails closed: every capability off.
 
 - **The product's icon in every window's title bar.** *Install another version...*, the Timeline and the Log
   showed Windows' default form icon - red, blue and yellow squares - in their title bars; they show the Dashboard's
-  own icon now, in both editions (owner, 2026-10-10).
+  own icon now, in both editions (maintainer, 2026-10-10).
 
 ### Advanced edition
 
@@ -4502,14 +4502,14 @@ opened; v0.6.14 cannot read version 4 and fails closed: every capability off.
   failed or interrupted turn, or the count used; three at most until MK passes. Departs from A13, A26 and B9.
 - **Queue messages for later.** Your own messages for one conversation, after the turn now running, at a time, or
   every day or week - in order, each once, one waiting for the one before it where you ask; paced like every recovery,
-  fifteen minutes apart and five a day in one conversation (the owner's answer). Departs from A8, A17, A26, A27, C4,
+  fifteen minutes apart and five a day in one conversation (the maintainer's answer). Departs from A8, A17, A26, A27, C4,
   D2, H4 and H6.
 
 ### What changed for the capabilities you have
 
 - **Cancel and Pause take back a message Codex already holds.** A message at a reset, a queued message or one of the
   edition's own continuations already in Codex's queue is taken back out of it by a Cancel or a Pause, as the program
-  takes back its own; if Codex will not give it back, the row says so and it is never sent again (the owner's answer).
+  takes back its own; if Codex will not give it back, the row says so and it is never sent again (the maintainer's answer).
   A message at a reset taken back this way is cancelled; a queued message, held for you to say go on or cancel. *Send
   your own message when a limit resets* is revision 2 for it, and asks to be read again.
 - **Longer messages.** *Longer reset messages* is now *Longer messages*, revision 2: it lets a queued message be up to
@@ -4524,7 +4524,7 @@ opened; v0.6.14 cannot read version 4 and fails closed: every capability off.
   inside the journal.
 - **The Advanced features page lists them by importance**, the compatibility report first: then what gets work going
   again after a usage limit by itself, what saves you work, the other common failures, and last the rare cases and
-  expert settings (the owner's order). A capability's warnings never move it down.
+  expert settings (the maintainer's order). A capability's warnings never move it down.
 
 ### Measured again on codex-cli 0.162.0-alpha.17.2
 
@@ -4557,8 +4557,8 @@ What follows from it:
 
 **From v0.6.13, it is an ordinary update.** It is the latest release, for both editions, so
 v0.6.13's *Check for updates* offers it in the edition you have, and the plugin in Codex installs it
-too. It was planned as the first beta of v0.6.14, the rest of the advanced edition (owner,
-2026-10-07), and is published as a final instead, with what was built for that beta (owner,
+too. It was planned as the first beta of v0.6.14, the rest of the advanced edition (maintainer,
+2026-10-07), and is published as a final instead, with what was built for that beta (maintainer,
 2026-10-10); the rest of the advanced edition moves to v0.6.15 ([ROADMAP.md](ROADMAP.md)). It
 carries twelve new capabilities - eight that change how a recovery is made, two that act at a usage reset you pick,
 Longer reset messages and the compatibility report - Keep it on for every capability, and a log of
@@ -4602,7 +4602,7 @@ side panel, as well as in the conversation.
 
 ### No Standard label beside the version
 
-The standard edition no longer names itself beside the version (owner, 2026-10-05): the version at the
+The standard edition no longer names itself beside the version (maintainer, 2026-10-05): the version at the
 foot of the Dashboard, the Version row on its Diagnostics page and the heading of the panel in Codex
 show the version alone, and the notification-area icon's tooltip shows the product's name alone. The
 advanced edition still shows *Advanced* in each, and *Advanced - not loaded* where its own part could
@@ -4613,7 +4613,7 @@ other edition's copy of the plugin.
 ### The power action's card has a switch
 
 In both editions, the power action's card in Settings > General turns on and off with the switch every
-other on-or-off setting in the window is, in place of its button (owner, 2026-10-04). Turning it on
+other on-or-off setting in the window is, in place of its button (maintainer, 2026-10-04). Turning it on
 still asks first, with Cancel the default, and the switch is back off after Cancel or a refusal;
 turning it off asks nothing, as Pause asks nothing. It still applies at once: Save does not change it.
 The switch's line, which says what it is set to, wraps where the window is narrow rather than end in an
@@ -4623,7 +4623,7 @@ ellipsis, and so does the card's heading.
 
 **What you saw.** In both editions and in every language, while a recovery waited for a usage-limit
 reset, the window stopped answering: clicks did nothing for seconds at a time, and closing and opening
-it again did not help, though the watcher behind it went on recovering as it should (owner,
+it again did not help, though the watcher behind it went on recovering as it should (maintainer,
 2026-10-10).
 
 **Why.** The same text was measured again and again on a timer, for nothing on screen. Three things
@@ -4649,7 +4649,7 @@ advanced edition, the Advanced features list, which measured every cell again ev
 page was in front, measures them again only when a row or a word changed. This changes when work happens,
 never what is drawn.
 
-**Before and after**, on the compiled window with the owner's state (one recovery waiting, sleep not
+**Before and after**, on the compiled window with the maintainer's state (one recovery waiting, sleep not
 offered, a power action that has run), advanced edition, Korean, 150 %, all pages built, Pending in
 front; medians of the runs:
 
@@ -4937,7 +4937,7 @@ installation for none.
 **A pre-release with one fix, for both editions, published from `main`.** It is a GitHub
 pre-release, so `releases/latest` stays v0.6.12; an installation of v0.6.12 is offered it by *Check
 for updates*, which asks first and says it is tested less, and *Install another version...* lists it.
-The final v0.6.13 follows it, improved further (owner, 2026-10-07).
+The final v0.6.13 follows it, improved further (maintainer, 2026-10-07).
 
 ### Fixes
 
@@ -4978,7 +4978,7 @@ The final v0.6.13 follows it, improved further (owner, 2026-10-07).
 
 **What changed since v0.6.11, in one place.** For a person, two additions and two fixes. In the
 Dashboard, *Install another version...* installs any version from v0.6.2 on, of either edition,
-pre-releases too ([below](#install-another-version)) - asked for by the owner on 2026-09-28. A power
+pre-releases too ([below](#install-another-version)) - asked for by the maintainer on 2026-09-28. A power
 action can sleep, hibernate or shut down the PC once usage-limit recoveries finish, off until you
 turn it on ([below](#the-power-action-after-usage-limit-recoveries)) - asked for in Discussion #22.
 Both are in the standard edition, and in both editions' windows. The fixes: recovery beside the
@@ -5023,7 +5023,7 @@ installation for none. Only a pre-release's word needs a later copy: v0.6.12-alp
   the Dashboard cannot check a download, and v0.5's installers do not keep a paused recovery paused. [The guide](GUIDE.md#installing-another-version) says the rest.
 - **Pre-releases too, older and newer.** Pre-releases are offered as releases are, in both editions:
   one picked by name and confirmed is installed as a release would be, an older one only with
-  `-Force`, which the confirmation passes. The owner amended I12 for it on 2026-10-03: its two
+  `-Force`, which the confirmation passes. The maintainer amended I12 for it on 2026-10-03: its two
   pre-release clauses bind what *Check for updates* offers, which is still the newest pre-release
   newer than both the version you have and the newest release.
 - **Asked first, and only what applies.** The confirmation is the careful one (*Not now* is what Enter
@@ -5068,8 +5068,8 @@ installation for none. Only a pre-release's word needs a later copy: v0.6.12-alp
 
 ### The power action after usage-limit recoveries
 
-Asked for in Discussion #22, and decided by the owner on 2026-09-30 and 2026-10-03. It is in the
-standard edition: it keeps every standard, with A28 amended by the owner for its stop button (suggested by
+Asked for in Discussion #22, and decided by the maintainer on 2026-09-30 and 2026-10-03. It is in the
+standard edition: it keeps every standard, with A28 amended by the maintainer for its stop button (suggested by
 [@cervinho](https://github.com/cervinho), [#22](https://github.com/songyb111-gachon/codex-auto-resume-windows/discussions/22)).
 
 - **Off by default, turned on only in the Dashboard.** Settings > General has a new last card, **When
@@ -5108,11 +5108,11 @@ standard edition: it keeps every standard, with A28 amended by the owner for its
 - **For administrators**, a seventh policy value, `DisablePowerAction`, holds it and greys the card:
   it cannot be turned on, and one turned on before stays and does nothing until the value is removed.
 - **Standards.** H14 (the power action's rule) and F15 (its Windows calls) are new; A28 is amended for
-  the stop button (by the owner, 2026-10-03); B16 names the three questions it asks Windows; H8's
+  the stop button (by the maintainer, 2026-10-03); B16 names the three questions it asks Windows; H8's
   unmarked tools include `turn_off_power_action`.
 - **Not yet called for real.** Every part is unit- and integration-tested with Windows stood in, and
   the product refuses to act while a test runs. No running watcher has yet put a PC to sleep,
-  hibernated or shut one down; the owner's measurement MP, at live acceptance, does that first, and
+  hibernated or shut one down; the maintainer's measurement MP, at live acceptance, does that first, and
   until then Sleep is offered only where Windows reports S1 to S3.
 
 ### Going back from v0.6.12
@@ -5179,7 +5179,7 @@ standard edition: it keeps every standard, with A28 amended by the owner for its
   runs before it builds, and the ko sync now run it in four parts, a job each; a lane took 78 to 103
   minutes as one job. `tests/test_split_runs.py` proves that the parts together are exactly the
   tests discover finds, each once.
-- **Proven to give a whole run's results.** On the owner's PC each lane was run whole - `unittest
+- **Proven to give a whole run's results.** On the maintainer's PC each lane was run whole - `unittest
   discover` itself - and in four parts, and the two were compared test by test. Of the tests that
   ran both ways, 4,268 of the standard lane's 4,274 and 4,595 of the advanced lane's 4,596 came out
   the same. All but five of the differences were a probe that ran out of time or a check sensitive
@@ -5236,7 +5236,7 @@ standard edition: it keeps every standard, with A28 amended by the owner for its
   windows takes the foreground, and a picture whose caption still comes out active is taken again.
 - **Only stale pictures are drawn.** A run draws only the pictures whose inputs moved, whose files
   are not the bytes the manifest records, or that were captured at another display scaling, each
-  job in a process of its own, side by side; `--all` draws every one. Measured on the owner's PC
+  job in a process of its own, side by side; `--all` draws every one. Measured on the maintainer's PC
   while other work ran, a full run took 1,144 s and `--breathe` 126 s before, and 479 s and 30 s
   after, with two windows at a time; with nothing stale, 7 s.
 - **One window at a time, unless `--windows N` asks for more.** A session once crashed while
@@ -5270,7 +5270,7 @@ the change above closes.
 says, so an installation made that way gets it. An installation of v0.6.11 or v0.6.12-alpha is
 offered it by *Check for updates*, which asks first and says it is tested less; what the older ones
 are offered is in v0.6.12-alpha's entry, below. It is v0.6.12-alpha with one change to how this
-project splits its tests, which the owner asked for on 2026-10-03, so it is an alpha too. **Nothing
+project splits its tests, which the maintainer asked for on 2026-10-03, so it is an alpha too. **Nothing
 changes for a person using it.** Both editions do what v0.6.12-alpha does, say and draw what it says
 and draws, and make the same calls to Codex; what changed is a developer's tool and the times it
 reads. Going back takes only v0.6.12-alpha's or v0.6.11's setup program
@@ -5352,7 +5352,7 @@ or with a plugin at v0.6.9-alpha or later.
   runs before it builds, and the ko sync now run it in four parts, a job each; a lane took 78 to 103
   minutes as one job. `tests/test_split_runs.py` proves that the parts together are exactly the
   tests discover finds, each once.
-- **Proven to give a whole run's results.** On the owner's PC each lane was run whole - `unittest
+- **Proven to give a whole run's results.** On the maintainer's PC each lane was run whole - `unittest
   discover` itself - and in four parts, and the two were compared test by test. Of the tests that
   ran both ways, 4,268 of the standard lane's 4,274 and 4,595 of the advanced lane's 4,596 came out
   the same. All but five of the differences were a probe that ran out of time or a check sensitive
@@ -5383,7 +5383,7 @@ or with a plugin at v0.6.9-alpha or later.
   windows takes the foreground, and a picture whose caption still comes out active is taken again.
 - **Only stale pictures are drawn.** A run draws only the pictures whose inputs moved, whose files
   are not the bytes the manifest records, or that were captured at another display scaling, each
-  job in a process of its own, side by side; `--all` draws every one. Measured on the owner's PC
+  job in a process of its own, side by side; `--all` draws every one. Measured on the maintainer's PC
   while other work ran, a full run took 1,144 s and `--breathe` 126 s before, and 479 s and 30 s
   after, with two windows at a time; with nothing stale, 7 s.
 - **One window at a time, unless `--windows N` asks for more.** A session once crashed while
@@ -5507,7 +5507,7 @@ takes one command first (see *The state, and going back*, below).
   change. A beta works end to end, has passed review and both editions' tests, and stores what the
   release will keep; once a version has had a beta, every later pre-release of it is a `-beta.N`
   ([CONTRIBUTING.md](CONTRIBUTING.md)).
-- **The update check offers a newer pre-release, and asks.** The owner amended two of the project's
+- **The update check offers a newer pre-release, and asks.** The maintainer amended two of the project's
   standards for it: C5, under which the update check asked for the latest release alone and took
   only a plain version, and I12, under which an update never went to a pre-release. *Check for
   updates* now also reads the list of this repository's ten newest releases - one unauthenticated
@@ -5840,7 +5840,7 @@ recovery wait longer, stop sooner or wait for you.
 
 #### Around the product
 
-- **Compatibility data 5.** The bundled compatibility data is sequence 5, written by the owner's compatibility tool from that
+- **Compatibility data 5.** The bundled compatibility data is sequence 5, written by the maintainer's compatibility tool from that
   machine's own records of real recoveries: codex-cli 0.159.0 is CHECKED in all twelve of its
   capabilities, and codex-cli 0.158.0-alpha.2.1 in two, the engine's presence and exact-thread recovery.
   None is VERIFIED yet. The recordings are under `docs/evidence/compat/`.
@@ -5993,12 +5993,12 @@ each one in full.
 - **A warning, not a refusal.** A measurement a capability rests on that failed or was never made for
   the Codex in force, a compatibility grade of Failed here, Incompatible or Unknown, or a Codex version
   nobody knows is a warning in its statement, and turning it on confirms exactly those warnings - the
-  owner's rule of 2026-09-26, in place of a refusal. Only an administrator's policy still refuses.
+  maintainer's rule of 2026-09-26, in place of a refusal. Only an administrator's policy still refuses.
   What turns a capability off by itself stays: a new statement, a new Codex version, a failure the
   person did not confirm, or a send it paid for whose delivery became uncertain.
 - **The Codex the watcher drives.** The capabilities use the `codex.exe` and the Codex home the
   watcher found and checked, its `codex_exe` setting and `--codex-home` included.
-- **What they stand on.** MA and MH, the two measurements that needed the owner at the app, passed on
+- **What they stand on.** MA and MH, the two measurements that needed the maintainer at the app, passed on
   codex-cli 0.158.0-alpha.2.1 on 2026-09-28 (`docs/evidence/live/`). The harness gains M2b, which sets
   an existing paused goal active in a throwaway conversation the Desktop has open; until it passes,
   the goal continuation never acts on a conversation the app holds.
@@ -6111,7 +6111,7 @@ answers with it, and the plugin's own route installs what `main`'s manifest says
 made that way gets it. An installation of v0.6.11-beta.2 is offered it by *Check for updates*, which
 asks first; v0.6.11-beta and the copies before it never offer a pre-release. It is v0.6.11-beta.2
 with the one thing that pre-release lacked: the advanced edition's Dashboard page that turns a
-capability on, which the owner asked on 2026-10-02 to follow at once. With it, everything of the
+capability on, which the maintainer asked on 2026-10-02 to follow at once. With it, everything of the
 v0.6.11 final is done but the version and edition picker. The standard edition gains nothing here but
 the edition's new look beside the version ([below](#the-edition-quiet-beside-the-version)), and does what
 v0.6.11-beta.2 did; its window has no such page, and the two points the page needs in the window's
@@ -6236,7 +6236,7 @@ only turn capabilities off. [EDITIONS.md](EDITIONS.md) says what each capability
 answers with it. It is on `main`, though, and the plugin's own route installs what `main`'s manifest
 says, so an installation made that way gets it. v0.6.11-beta and the copies before it never offer
 a pre-release in their update check; from this one on, *Check for updates* does, and asks first
-([below](#numbered-pre-releases-and-an-update-check-that-offers-them)). It is here because the owner
+([below](#numbered-pre-releases-and-an-update-check-that-offers-them)). It is here because the maintainer
 asked on 2026-10-01 for everything of v0.6.11's final that was finished: the advanced edition's
 first three capabilities and the warnings that replace refusals, numbered pre-releases, the
 pre-release offer, a setup program per edition, and the interface work. The standard edition at its
@@ -6296,7 +6296,7 @@ Each is fixed, with a test that failed before.
   change. A beta works end to end, has passed review and both editions' tests, and stores what the
   release will keep; once a version has had a beta, every later pre-release of it is a `-beta.N`
   ([CONTRIBUTING.md](CONTRIBUTING.md)).
-- **The update check offers a newer pre-release, and asks.** The owner amended two of the project's
+- **The update check offers a newer pre-release, and asks.** The maintainer amended two of the project's
   standards for it: C5, under which the update check asked for the latest release alone and took
   only a plain version, and I12, under which an update never went to a pre-release. *Check for
   updates* now also reads the list of this repository's ten newest releases - one unauthenticated
@@ -6361,7 +6361,7 @@ setup program.
 
 ### Compatibility data 5
 
-The bundled compatibility data is sequence 5, written by the owner's compatibility tool from that
+The bundled compatibility data is sequence 5, written by the maintainer's compatibility tool from that
 machine's own records of real recoveries: codex-cli 0.159.0 is CHECKED in all twelve of its
 capabilities, and codex-cli 0.158.0-alpha.2.1 in two, the engine's presence and exact-thread recovery.
 None is VERIFIED yet. The recordings are under `docs/evidence/compat/`.
@@ -6439,12 +6439,12 @@ each one in full.
 - **A warning, not a refusal.** A measurement a capability rests on that failed or was never made for
   the Codex in force, a compatibility grade of Failed here, Incompatible or Unknown, or a Codex version
   nobody knows is a warning in its statement, and turning it on confirms exactly those warnings - the
-  owner's rule of 2026-09-26, in place of a refusal. Only an administrator's policy still refuses.
+  maintainer's rule of 2026-09-26, in place of a refusal. Only an administrator's policy still refuses.
   What turns a capability off by itself stays: a new statement, a new Codex version, a failure the
   person did not confirm, or a send it paid for whose delivery became uncertain.
 - **The Codex the watcher drives.** The capabilities use the `codex.exe` and the Codex home the
   watcher found and checked, its `codex_exe` setting and `--codex-home` included.
-- **What they stand on.** MA and MH, the two measurements that needed the owner at the app, passed on
+- **What they stand on.** MA and MH, the two measurements that needed the maintainer at the app, passed on
   codex-cli 0.158.0-alpha.2.1 on 2026-09-28 (`docs/evidence/live/`). The harness gains M2b, which sets
   an existing paused goal active in a throwaway conversation the Desktop has open; until it passes,
   the goal continuation never acts on a conversation the app holds.
