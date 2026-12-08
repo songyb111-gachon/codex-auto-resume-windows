@@ -110,7 +110,7 @@
       "passed": true,
       "worst": 0
     },
-    "window": "609a00bece5baabe69e7c1b104a48f1795d1df6e157baec6ce6dc1b5c744c77a"
+    "window": "abeadd22e3d493428294d058abdb1e359e5874132b7f23adfcbda5ee1bc13128"
   },
   "images": {
     "assets/logo-motion-dark.png": {
@@ -265,7 +265,7 @@
     "<motion:logo-light>": "415252d0f16fb2bbb73d57919364cc76ba3a112be9454d7d64dac19781314a9e",
     "<motion:popup-en>": "ca5364b3e06e4a3b8e6aa14a590aa43a84091f47e1ddf5a9c1d8d9b20a36cf8b",
     "<motion:popup-ko>": "dc04ed9e6b9eccc0dc367be5c2ed02335c68edbf70da3f2051f757b97c6ba1e6",
-    "<motion:readme-en>": "c3d39f46e3e902051d51333d44704c9d03baf95e00baff451ee8a71658ff5bb2",
-    "<motion:readme-ko>": "ad77523c98ed93fc2b1c2c3c919652a367af013efd2556af904dc7443df0b055"
+    "<motion:readme-en>": "84782fa23487e829723b2aafb78bbd258fb3d7a177d683984c73aa1e91366acf",
+    "<motion:readme-ko>": "f5ce931b90c7bae54d635d7075bbc50e4344645699d56fb60428f511cad95f14"
   }
 }
