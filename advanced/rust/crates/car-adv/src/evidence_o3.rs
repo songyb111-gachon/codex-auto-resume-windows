@@ -781,6 +781,7 @@ fn every_field_a_row_names_is_one_its_probe_writes() {
         include_str!("measure_stage4.rs"),
         include_str!("measure_held.rs"),
         include_str!("measure_route.rs"),
+        include_str!("measure_route_refusals.rs"),
         include_str!("measure_history.rs"),
         include_str!("measure_history_tokens.rs"),
         include_str!("measure_scratch.rs"),
