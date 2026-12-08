@@ -18163,3 +18163,32 @@ and of `advserve` and `advprobe`: 6 tests OK (68.8 s), no new DIFFER and no inte
 CHANGELOG (advanced edition, for the main session to place): A fault while switching or restarting Codex's account, reading the
 saved accounts' usage, adding a saved account or switching to one no longer leaves that card busy until the watcher restarts; it
 shows how the step ended, as before.
+
+### Seat d15f: the request-thread excepts (same branch, after `6125e4952`, 2026-12-08)
+
+Where a panic in these spans goes today: out of `surfaces::answer` (`plug.rs` `surface`), caught by car-policy's
+`PlugHolder::ask` (`plug/mod.rs:534`), which counts a failed hook and answers NULL's DEFER, so `car-control`
+`bridge.rs` `plugged` says `{"ok": false, "error": "unknown command"}`. v0.6.26 answered the card or the refusal there,
+and where the switch, restart, read, add or switch-to had already been marked running, the card stayed busy and every
+later ask was refused as running until the watcher restarted. So every span below differed and is now caught over
+exactly Python's try, doing what its except did (no log line):
+
+* Through the harness's seams (`tests/d15_request.rs`, 10 tests; all red before, green after; 11 catches, each removal
+  red): account.py:78-82 `offered` -> False (a one-shot raise in the measurements' read: SWITCH_UNMEASURED); the card's
+  button, which inlines `offered`, and 88-91 `failed` -> False (the read armed by the card's own account read); 126-130
+  `_count` -> pass (the clock armed by the restart's busy check: the restart still starts); 170-175 and 221-226 the
+  thread start -> FAILED / restarts.FAILED + STATE_UNAVAILABLE (the World's `spawn`); autoswitch.py:108-112 the card's
+  sign-in word with `_codex_home` -> UNREADABLE and 319-323 Delete all's `_codex_home` -> None (the Codex-home seam);
+  214-219, 295-300, 436-440 the start of Read usage, Add an account, Switch to this account -> UNKNOWN, NOT_ADDED, the
+  switching entry dropped, STATE_UNAVAILABLE.
+* Through plan 1.6's smallest seam (no seam of the card reaches SQLite, the file system or the named mutex), unit tests
+  in `autoswitch.rs` `mod d15f`, each catch's removal red: 92-96 `_sweep` (`quietly`), 114-117 `stamped` and 141-145
+  `_watcher_usage` (`or_none`), 392-395 the switch's `authfile.usable` (`usable_by`, which the card's word uses too).
+* Already equal, unchanged: 126-129 and 376-379 `registry.get` (a lookup in the runtime's own `Registry`, nothing it
+  calls can panic); 200-203 `except OSError` only (a panic is another exception in v0.6.26 too, so both raise); the
+  switch's `_codex_home` (Python l.390, outside the try: both raise). A persistent fault in the measurements' read also
+  raises in both editions: v0.6.26's `_standing` and its second `states(fresh=True)` call are unguarded.
+
+`cargo test -p car-adv --no-fail-fast` 339 passed, 0 failed (28 binaries); clippy `-D warnings` clean; `cargo fmt
+--check` clean; `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of `advserve` and `advprobe`:
+6 tests OK (77.3 s). No person sees these unless something panics; the d15e changelog sentence covers them.
