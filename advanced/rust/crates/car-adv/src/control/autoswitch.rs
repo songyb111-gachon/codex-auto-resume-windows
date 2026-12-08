@@ -142,18 +142,43 @@ fn codex_home(runtime: &Runtime) -> Result<PathBuf> {
 
 /// `authfile.usable(home)`, UNREADABLE where it raised.
 fn usable(home: Result<PathBuf>) -> &'static str {
+    usable_by(home, authfile::usable)
+}
+
+/// [`usable`] with the reader given (D15, seat d15f: the smallest seam a test reaches the panic through, plan 1.6):
+/// `try: usable = authfile.usable(codex_home) except Exception: usable = authfile.UNREADABLE` - a panic is that raise.
+fn usable_by(
+    home: Result<PathBuf>,
+    read: impl FnOnce(&Path) -> std::result::Result<&'static str, Fault>,
+) -> &'static str {
     match home {
-        Ok(home) => authfile::usable(&home).unwrap_or(authfile::UNREADABLE),
+        Ok(home) => car_machine::caught::catch(|| read(&home))
+            .ok()
+            .and_then(std::result::Result::ok)
+            .unwrap_or(authfile::UNREADABLE),
         Err(_) => authfile::UNREADABLE,
     }
 }
 
 /// `_sweep(store)`: what a kill left in the saved accounts folder swept, only while nothing holds them.
 fn sweep(store: &Profiles) {
-    let _ = store.locked(0.0, || {
-        authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
-        Ok(())
+    quietly(|| {
+        let _ = store.locked(0.0, || {
+            authfile::sweep(&store.directory, None, wall(), authfile::SCRATCH_STALE);
+            Ok(())
+        });
     });
+}
+
+/// D15 (seat d15f): `_sweep`'s `try: ... except Exception: pass`, the body given (plan 1.6's seam).
+fn quietly(body: impl FnOnce()) {
+    let _ = car_machine::caught::catch(body);
+}
+
+/// D15 (seat d15f): `try: read() except Exception: None` - the card's `switched_at` and the watcher's usage reading,
+/// the read given (plan 1.6's seam).
+fn or_none(read: impl FnOnce() -> Value) -> Value {
+    car_machine::caught::catch(read).unwrap_or(Value::Null)
 }
 
 /// `view(runtime, store=, codex_home=, usage=, now=)`: advanced-accounts, in every state.
@@ -182,11 +207,13 @@ pub fn view(
         Value::Null
     };
     sweep(store);
-    let switched = state(runtime, "stamped")
-        .and_then(|state| {
-            state.stamped(&text(CAPABILITY), &text(OptionKey::AutoSwitchedAt.as_str()))
-        })
-        .unwrap_or(Value::Null);
+    let switched = or_none(|| {
+        state(runtime, "stamped")
+            .and_then(|state| {
+                state.stamped(&text(CAPABILITY), &text(OptionKey::AutoSwitchedAt.as_str()))
+            })
+            .unwrap_or(Value::Null)
+    });
     let home = home_of(runtime);
     let (add_state, reading, switching) = {
         let mut held = hold();
@@ -238,10 +265,12 @@ pub fn view(
 
 /// `_watcher_usage(runtime)`: the watcher's own last usage reading of the account signed in, or None.
 fn watcher_usage(runtime: &Runtime) -> Value {
-    match super::resets::core(runtime).map(|store| store.watcher_status()) {
-        Ok(Ok(Some(status))) => status.get("usage").cloned().unwrap_or(Value::Null),
-        _ => Value::Null,
-    }
+    or_none(
+        || match super::resets::core(runtime).map(|store| store.watcher_status()) {
+            Ok(Ok(Some(status))) => status.get("usage").cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        },
+    )
 }
 
 /// `swap.meters(windows)` of a value as the reference iterates it (`windows or ()`).
@@ -843,4 +872,39 @@ pub fn switch(runtime: &Runtime, argument: &Value) -> Result<Value> {
         ("switch_state", text(SWITCHING)),
         ("switch_mask", mask),
     ]))
+}
+
+#[cfg(test)]
+mod d15f {
+    //! Seat d15f: the request-thread excepts no seam of the card's reaches (the saved accounts' lock and sweep, the
+    //! state's stamp, core's store, the sign-in file's reader), each through the body its site hands over.
+    use super::*;
+
+    #[test]
+    fn a_sign_in_reader_that_panics_is_unreadable() {
+        // autoswitch.py:392-395 (Switch to this account) and 109-112 (the card).
+        let home = Ok(PathBuf::from("scratch"));
+        let word = usable_by(home, |_| panic!("the sign-in file's reader failed"));
+        assert_eq!(word, authfile::UNREADABLE);
+        assert_eq!(
+            usable_by(Ok(PathBuf::from("scratch")), |_| Ok(authfile::USABLE)),
+            authfile::USABLE
+        );
+    }
+
+    #[test]
+    fn a_sweep_that_panics_changes_nothing() {
+        // autoswitch.py:92-96 `except Exception: pass`.
+        let mut after = false;
+        quietly(|| panic!("the sweep failed"));
+        quietly(|| after = true);
+        assert!(after);
+    }
+
+    #[test]
+    fn a_stamp_or_usage_read_that_panics_is_none() {
+        // autoswitch.py:114-117 (`switched = None`) and 141-145 (`return None`).
+        assert_eq!(or_none(|| panic!("the read failed")), Value::Null);
+        assert_eq!(or_none(|| int(5)), int(5));
+    }
 }
