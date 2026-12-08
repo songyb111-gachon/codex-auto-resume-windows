@@ -5,7 +5,10 @@ the private release run"), each shown on both sides as an INTENDED case of inten
   `power.unavailable.no_power_action` (the Dashboard's line while CAR_NO_POWER_ACTION is set), laid in right after
   `power.unavailable.privilege`; each language's sentence is a case `word <locale> <key>` (reference null) and is the
   sentence the Python's catalog of this tree has; everything else of the answer - every other key, its order, the bytes
-  - is the reference's. Every other bridge stream takes exactly those bytes out (intended.without_added_words).
+  - is the reference's but for NU13's catalog words (nu13.ADDED, the Compatible sentence) and the three other words
+  seat catjson moved from car-words' beta.rs into every catalog (nu13.MOVED), judged by nu13.settle under
+  `strings <locale> [nu13]` and `[catjson]`. Every other bridge stream takes exactly the O4 bytes out
+  (intended.without_added_words).
 
 Run by run.py; never by the lanes' discovery.
 """
@@ -14,7 +17,7 @@ from __future__ import annotations
 import json
 
 from rustdiff import bridgeworld as bw
-from rustdiff import core, intended
+from rustdiff import core, intended, nu13
 from rustdiff.diffs import RECORD
 from rustdiff.diffs_bridge import BridgeBase, lines, request
 
@@ -61,10 +64,17 @@ class O4WordsDiff(BridgeBase):
                 self.assertEqual(said, this_trees_catalog(locale)[O4_KEY], "the Python's catalog says the same")
                 keys = list(mine["strings"])
                 self.assertEqual(keys[keys.index(O4_KEY) - 1], "power.unavailable.privilege", "right after it")
-                # Every other key, in order, and the bytes, are the reference's.
-                rest = {key: value for key, value in mine["strings"].items() if key != O4_KEY}
-                self.assertEqual(list(rest.items()), list(theirs["strings"].items()))
-                self.assertEqual(intended.without_added_words(actual), expected)
+                # Every other key, in order, and the bytes, are the reference's - but for NU13's eight keys and its
+                # Compatible sentence (b3w) and the words seat catjson moved into the catalogs, which the strings carry
+                # as every catalog key: nu13.settle judges those bytes (intended.json NU13-meaning-compatible-auditleft,
+                # catjson-moved-words-auditleft-*), and anything else left over fails here.
+                beside = (O4_KEY,) + nu13.ADDED + nu13.MOVED
+                rest = {key: value for key, value in mine["strings"].items() if key not in beside}
+                self.assertEqual(list(rest), list(theirs["strings"]))
+                self.assertEqual({key: value for key, value in rest.items() if key != nu13.CHANGED},
+                                 {key: value for key, value in theirs["strings"].items() if key != nu13.CHANGED})
+                self.assertTrue(nu13.settle(self, "strings %s" % locale, expected, intended.without_added_words(actual)),
+                                "%s: beside the O4 line only NU13's words and the moved words differ" % locale)
         RECORD.append("auditleft O4: the strings answer in %d languages is v0.6.26's with the turned-off line laid in"
                       % len(LOCALES))
 

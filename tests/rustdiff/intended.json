@@ -863275,5 +863275,3261 @@
    }
   },
   "summary": "Saved accounts whose v0.6.26 masks read the same are told apart by the fewest extra letters (a\\ud800b@... reads a\\ud800•••@e•••.com beside au•••@e•••.com); the rest of the list is v0.6.26's (#74)."
+ },
+ {
+  "id": "catjson-moved-words-auditleft-the-strings-answer-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "strings ar [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings cs [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings de [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings en [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings es [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings fa [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings fr [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings he [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings hu [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings id [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings it [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings ja [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings ko [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings pl [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings pt-BR [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings ru [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings th [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings tr [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings uk [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings vi [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings zh-CN [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings zh-TW [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-a-huge-home",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_a_huge_home",
+  "cases": {
+   "1,500 records [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-no-home-and-no-state",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_no_home_and_no_state",
+  "cases": {
+   "empty, watcher False [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "empty, watcher None [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "empty, watcher True [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "fresh, watcher False [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "fresh, watcher None [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "fresh, watcher True [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-older-watchers-states",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_older_watchers_states",
+  "cases": {
+   "v0.6.10 under the install lock=False [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "v0.6.10 under the install lock=True [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "v0.6.13 under the install lock=False [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "v0.6.13 under the install lock=True [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-settings-files",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_settings_files",
+  "cases": {
+   "NaN [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "a byte order mark [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "a folder [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "a list [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "a lone surrogate [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "a newer config_version [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "an older config_version [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "empty [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "garbage [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "huge [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "missing [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "nested 100 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "not UTF-8 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "null [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "unknown fields [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "wrong types [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-states-of-other-schemas",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_of_other_schemas",
+  "cases": {
+   "schema 0 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "schema 4 of the golden installation [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "schema 6, unmarked [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "schema 99 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-states-that-cannot-be-opened",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "DamagedDiff.test_states_that_cannot_be_opened",
+  "cases": {
+   "a header only [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "empty file [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "garbage [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-the-one-shot-form",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "EdgesDiff.test_the_one_shot_form",
+  "cases": {
+   "one-shot ['strings'] [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-every-golden-case",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "GoldenCasesDiff.test_every_golden_case",
+  "cases": {
+   "strings (watcher not running) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   },
+   "strings (watcher running) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 3
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-bridge-commands-languages-and-environment",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_bridge_commands",
+  "test": "WorldDiff.test_languages_and_environment",
+  "cases": {
+   "a stream [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 12
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-leaves-words-catalogs",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_leaves_words",
+  "test": "CatalogsDiff.test_catalogs",
+  "cases": {
+   "catalogs#0e8e2430b28a [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#1704516d4337 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#1b5a3f182593 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#20d839c76675 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#25dde3a33835 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#302dec598ecf [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#33e30b3c3a89 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#4567007c8791 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#491d4ddec8a8 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#5c6245a00a97 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#667a2d87c02d [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#6b061a70a169 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#77d8d0e49a69 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#78a0576fb0d6 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#802a0fd58485 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#820575cb7e4d [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#8688a0fbc361 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#8736d0ff04a9 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#87f8a698b5a8 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#894e4a0ae1bf [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#8c79ebafe5ed [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#8ddb998e8cbb [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#908d8b5227cf [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#95ce0b37a109 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#9a867a4ba893 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#9ba2adbabd2e [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#a0a4cf42887a [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#a58c70674c0d [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#a909eee0ac79 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#af05fc84786e [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#b036b6127dfa [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#b2716c7579a6 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#bcc683c8f678 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#c01e38164d31 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#c39126e086f7 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#d1d1f8e09107 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#d416bb6b9378 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#d7028969f9fa [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#de4e818697c6 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#e57cf0807083 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#e7e3a4c3442d [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#f03420b72004 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#f3214cf00432 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#fee2253a8713 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   },
+   "catalogs#ff6db795aa64 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 4
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-mcp-pieces-and-pages",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_pieces_and_pages",
+  "cases": {
+   "page {\"data\": null} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": null} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"data\": {\"note\": \"</script><b>\", \"settings\": {\"theme\": \"dark\"}}} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"birthday\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"christmas\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"chuseok\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"new_year\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"day\": \"seollal\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"classic\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\", \"theme\": \"dark\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"plain\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"soft\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"design\": \"still\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"  \"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Malgun Gothic\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Segoe UI\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": \"Some Face\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"face\": null} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": \"2\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 0.5} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.001} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.25} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1.5} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 1} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 2.25} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": 3} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"text\": true} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"Dark\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"dark\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {\"theme\": \"light\"} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 0) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 1) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 2) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 3) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 4) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 5) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 6) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   },
+   "page {} (world 7) [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 26
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "catjson-moved-words-mcp-resource-read",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "RUSTIFY-STAGE2-PLAN section 6 Q3 and Q4: the catalogs (the maintainer, 2026-12-09)"
+  },
+  "family": "diffs_mcp",
+  "test": "PanelDiff.test_resource_read",
+  "cases": {
+   "resources/read 0 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 1 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 2 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 3 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 4 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 5 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 6 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   },
+   "resources/read 7 [catjson]": {
+    "reference": {
+     "moved_words": 0
+    },
+    "rust": {
+     "moved_words": 52
+    }
+   }
+  },
+  "summary": "A stream that carries a whole catalog or the Dashboard's strings carries the words the v0.6.27 betas had kept in car-words' beta.rs, which seat catjson moved into every language's catalog (power.unavailable.no_power_action where the strings already had it laid in, reason.channel_not_taken, selfcheck.unknown_label and its .pointer form): each such stream is v0.6.26's to the byte once those keys are taken out (nu13.MOVED, counted as moved_words); every word a person is shown is the one it was before the move."
+ },
+ {
+  "id": "NU13-meaning-compatible-auditleft-the-strings-answer-in-every-language",
+  "source": {
+   "file": "DECISIONS.md",
+   "text": "NU11-NU13 move into v0.6.27 (maintainer, 2026-12-04 ~05:10)"
+  },
+  "family": "diffs_auditleft",
+  "test": "O4WordsDiff.test_the_strings_answer_in_every_language",
+  "cases": {
+   "strings ar [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings cs [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings de [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings en [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings es [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings fa [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings fr [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings he [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings hu [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings id [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings it [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings ja [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings ko [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings pl [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings pt-BR [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings ru [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings th [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings tr [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings uk [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings vi [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings zh-CN [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   },
+   "strings zh-TW [nu13]": {
+    "reference": {
+     "catalog_entries": 0,
+     "compatible_sentence": 0,
+     "local": []
+    },
+    "rust": {
+     "catalog_entries": 8,
+     "compatible_sentence": 1,
+     "local": []
+    }
+   }
+  },
+  "summary": "A stream that carries the catalogs or the words of the compatibility card carries NU13's eight new catalog keys (compat.local*, compat.route*) and one sentence more in compat.meaning.COMPATIBLE (Worked here), where v0.6.26's catalogs have neither; the stream is v0.6.26's to the byte once those are taken out (tests/rustdiff/nu13.py), and each case's rust value counts what was taken out."
  }
 ]

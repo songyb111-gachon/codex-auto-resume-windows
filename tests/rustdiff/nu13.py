@@ -13,6 +13,12 @@ JSON string, JSON in that again) and in both of Python's ASCII spellings, with e
 
 `settle(test, label, reference, rust)` is the caller's one line: an explained difference goes through `intended.held`
 under `<label> [nu13]` as the entry says, and returns True; anything else returns False.
+
+Seat catjson (the maintainer, 2026-12-09: one source per language, the JSON catalogs) moved into every catalog the four
+words car-words' beta.rs had held (`MOVED`, gen_catalogs.MOVED). A stream that carries a whole catalog carries them as
+it carries NU13's eight keys, so `explain` takes them out the same way and counts them apart (`moved_words`); `settle`
+judges that count under `<label> [catjson]` (intended.json `catjson-moved-words-*`), and NU13's own three under
+`<label> [nu13]` as before, each only where it is not nothing.
 """
 from __future__ import annotations
 
@@ -27,6 +33,9 @@ LOCALES = ROOT / "src" / "codex_auto_resume" / "locales"
 ADDED = ("compat.local", "compat.local.counts", "compat.local.none_yet", "compat.local.meaning", "compat.route",
          "compat.route.queue", "compat.route.app_server", "compat.route.meaning")
 CHANGED = "compat.meaning.COMPATIBLE"
+# Seat catjson: the betas' words moved from car-words' beta.rs into every catalog (gen_catalogs.MOVED).
+MOVED = ("power.unavailable.no_power_action", "reason.channel_not_taken", "selfcheck.unknown_label",
+         "selfcheck.unknown_label.pointer")
 LEVELS = (3, 2, 1, 0)
 SEPARATORS = (", ", ",", ",\n  ", ",\n    ", ",\r\n  ")
 COLONS = (": ", ":")
@@ -91,9 +100,10 @@ def text_of(value) -> str:
 
 
 def explain(reference, rust):
-    """What Rust's text has beyond the reference's, where that is the two differences and nothing else: a summary
-    (`local`: the states of the `local` objects in order, `catalog_entries`: the amended keys taken out,
-    `compatible_sentence`: the extended value put back), else None."""
+    """What Rust's text has beyond the reference's, where that is the two differences (and seat catjson's moved words)
+    and nothing else: a summary (`local`: the states of the `local` objects in order, `catalog_entries`: the amended
+    keys taken out, `compatible_sentence`: the extended value put back, `moved_words`: the MOVED keys taken out), else
+    None."""
     want, got = text_of(reference), text_of(rust)
     if want == got:
         return None
@@ -104,9 +114,9 @@ def explain(reference, rust):
         if found:
             states += [each[0] for each in found]
             got = pattern.sub("", got)
-    entries = changed = 0
+    entries = changed = moved = 0
     for ours, old in pairs():
-        for key in ADDED:
+        for key in ADDED + MOVED:
             value = ours.get(key)
             if value is None:
                 continue
@@ -123,7 +133,10 @@ def explain(reference, rust):
                                 count = got.count(piece + trailing)
                                 if count:
                                     got = got.replace(piece + trailing, "")
-                                    entries += count
+                                    if key in MOVED:
+                                        moved += count
+                                    else:
+                                        entries += count
                             # the last member of an object: its separator stands before it
                             for leading in sorted(SEPARATORS, key=len, reverse=True):
                                 for closing in ("}", "\n}", "\r\n}"):
@@ -132,7 +145,10 @@ def explain(reference, rust):
                                     count = got.count(leading_text + piece + ending)
                                     if count:
                                         got = got.replace(leading_text + piece + ending, ending)
-                                        entries += count
+                                        if key in MOVED:
+                                            moved += count
+                                        else:
+                                            entries += count
         if CHANGED in ours and CHANGED in old and ours[CHANGED] != old[CHANGED]:
             for level in LEVELS:
                 for new in spellings(ours[CHANGED], level):
@@ -141,19 +157,26 @@ def explain(reference, rust):
                             count = got.count(new)
                             got = got.replace(new, was)
                             changed += count
-    if got != want or not (states or entries or changed):
+    if got != want or not (states or entries or changed or moved):
         return None
-    return {"local": states, "catalog_entries": entries, "compatible_sentence": changed}
+    return {"local": states, "catalog_entries": entries, "compatible_sentence": changed, "moved_words": moved}
 
 
 NOTHING = {"local": [], "catalog_entries": 0, "compatible_sentence": 0}
+UNMOVED = {"moved_words": 0}
 
 
 def settle(test, label: str, reference, rust) -> bool:
-    """True where the difference is NU13's and `intended.held` has judged it (it fails the test on a DIFFER)."""
+    """True where the difference is NU13's (and catjson's) and `intended.held` has judged it (it fails the test on a
+    DIFFER): NU13's part under `<label> [nu13]`, the moved words' count under `<label> [catjson]`, each where it is not
+    nothing."""
     made = explain(reference, rust)
     if made is None:
         return False
     from rustdiff import intended
-    intended.held(test, "%s [nu13]" % label, NOTHING, made)
+    moved = {"moved_words": made.pop("moved_words")}
+    if made != NOTHING:
+        intended.held(test, "%s [nu13]" % label, NOTHING, made)
+    if moved != UNMOVED:
+        intended.held(test, "%s [catjson]" % label, UNMOVED, moved)
     return True
