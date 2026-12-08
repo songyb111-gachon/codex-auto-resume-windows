@@ -708,7 +708,7 @@ fn every_language_says_the_tried_line_and_the_window_in_its_own_words() {
 }
 
 /// Seat tl (v0.6.27-beta.2): the Timeline dialog's Detail cell for a Goal try taken back is core's own sentence for the
-/// reason (car-words `beta.rs`, `reason.channel_not_taken`), carried to the advanced window as a page word - the same
+/// reason (car-words' catalogs, `reason.channel_not_taken`), carried to the advanced window as a page word - the same
 /// sentence in every one of the 22 languages, English included, never a second wording of it.
 #[test]
 fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
@@ -717,7 +717,7 @@ fn the_timeline_says_core_s_words_for_a_take_back_in_every_language() {
     let english = catalogs.own("en").expect("utf-8").expect("en");
     for locale in car_words::l10n::LOCALES {
         let own = catalogs.own(locale).expect("utf-8").expect("a catalog");
-        let core = car_words::beta::text("reason.channel_not_taken", locale, &[])
+        let core = car_words::l10n::text("reason.channel_not_taken", locale, &[])
             .expect("core has the reason's words");
         assert_eq!(
             own.get(PAGE),

@@ -12,21 +12,16 @@
 use car_machine::json::{Map, Str, Value, to_string};
 use car_words::{interface, l10n};
 
-/// A key's sentence in `locale` as the core reads it: the catalog's, else a beta word's (`beta::text`).
+/// A key's sentence in `locale` as the core reads it. (Before seat catjson moved the betas' words into the catalogs, a
+/// key the catalog lacked was read from beta.rs's tables: `.or_else(|| car_words::beta::text(key, locale, &[]))`.)
 fn core_text(key: &str, locale: &str) -> Option<String> {
-    l10n::text(key, locale, &[]).or_else(|| car_words::beta::text(key, locale, &[]))
+    l10n::text(key, locale, &[])
 }
 
-/// Every key the core reads: the catalogs' (English holds every key), then the beta words'.
+/// Every key the core reads: the catalogs' (English holds every key). (Before seat catjson, beta.rs's `EN` and
+/// `TRANSLATED` keys were added to these.)
 fn keys() -> Vec<String> {
-    let mut found: Vec<String> = l10n::catalog("en").keys().cloned().collect();
-    let beta = car_words::beta::EN.iter().map(|(key, _)| *key);
-    for key in beta.chain(car_words::beta::TRANSLATED.iter().map(|word| word.key)) {
-        if !found.iter().any(|each| each == key) {
-            found.push(key.to_owned());
-        }
-    }
-    found
+    l10n::catalog("en").keys().cloned().collect()
 }
 
 fn pair(key: &str, value: Value) -> Value {

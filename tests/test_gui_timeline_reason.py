@@ -3,7 +3,8 @@ r"""v0.6.27-beta.2 (seat tl): the Timeline dialog says why a Goal try was taken 
 The Timeline lists each event of a recovery's journal with its code and the state it moved to; the journal's own reason
 was never shown. Goal continuation, tried where M2b was not measured (#70, DECISIONS.md "Goal continuation on unmeasured
 engines", BETA1-PLAN "Left"), takes its continuation back when Codex did not take it in time: the journal's `withdraw`
-with the reason `channel_not_taken`. Its words exist in all 22 languages (car-words beta.rs); the advanced window carries
+with the reason `channel_not_taken`. Its words exist in all 22 languages (the core's `reason.channel_not_taken`, in every
+catalog since seat catjson moved it there from car-words' beta.rs); the advanced window carries
 them as `page.timeline.channel_not_taken` (advanced/src/.../locales) and writes them in that line's Detail cell
 (advanced/gui/AdvancedTimeline.cs, the `TimelineLineWritten` point of gui/Dashboard.cs).
 
@@ -270,6 +271,13 @@ class SourceTests(unittest.TestCase):
         overlay = (ROOT / "advanced" / "gui" / "AdvancedTimeline.cs").read_text(encoding="utf-8")
         fallback = re.search(r'ChannelNotTakenWords =\s*"([^"]+)";', overlay).group(1)
         self.assertEqual(fallback, advanced_catalog("en")[KEY])
+
+    def test_the_page_word_is_the_core_s_reason_in_every_language(self):
+        """The advanced page's word is the core's own sentence for the reason, never a second wording: the standard
+        catalog's `reason.channel_not_taken` (here since seat catjson; car-words embeds the same, test_catalog_copies)."""
+        for locale in l10n.LOCALES:
+            with self.subTest(locale=locale):
+                self.assertEqual(advanced_catalog(locale)[KEY], l10n.catalog(locale)["reason.channel_not_taken"])
 
 
 if __name__ == "__main__":
