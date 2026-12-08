@@ -1,5 +1,84 @@
 # Changelog
 
+## v0.6.27-beta.3 — A safer way back to an older version, what worked here on each Codex, and saved accounts told apart
+
+> **Safer steps, clearer cards.** This beta keeps the way back to an older version safe from first step to last, says how this computer's recoveries went on each Codex, keeps one fault from stopping the rest, and tells saved accounts apart.
+
+**Kind:** Feature changes · Bug fixes · Under the hood
+
+[The commits in this pre-release](https://github.com/songyb111-gachon/codex-auto-resume-windows/compare/v0.6.27-beta.2...v0.6.27-beta.3)
+
+**A pre-release: the fourth of v0.6.27.** It is a GitHub pre-release, so `releases/latest` stays v0.6.26. An installation is offered it
+by *Check for updates* where pre-releases are offered - the check asks first and says it is tested less - and *Install another
+version...* lists it, in the edition you pick. It is a beta because it carries things you can notice: going back to an older version
+holds the install lock before the watcher is stopped, the Codex compatibility card in Diagnostics has a *Worked here* line, a fault in
+a notification no longer stops the later ones, and, in the advanced edition, saved accounts whose addresses start alike are told apart
+and a new switch shows their whole addresses. It runs on the alpha's Rust core, and like the alpha it is not signed. Both editions
+change in the first group; the second is the advanced edition's alone.
+
+**From v0.6.26, the alpha and the first two betas.** All of them install it as they install the second beta, keeping your settings,
+history, armed choices and waiting recoveries.
+
+**Going back.** Nothing that v0.6.26, the alpha or the first two betas read changes shape. The advanced edition keeps the new *Show
+full email addresses* switch among its other options, which an earlier version leaves be; *Install another version...* takes you back
+with everything else kept.
+
+### Both editions
+
+- **Going back to an older version is held safe from its first step to its last.**
+  - Installing an older version with `-ArchivePath` or `-Version` and `-Force` now holds the install lock from before the watcher is
+    stopped, so a *Repair* or a start at sign-in can't restart it before the older installer runs.
+  - A failed *Install another version...* now puts back the state copy its own conversion made, even if the clock was set back
+    since an earlier pick.
+  - The one-minute wait for the watcher to stop is no longer stretched by a clock change or a daylight-saving switch.
+  - If the watcher can't be started again after a successful install, the installer says how to start it and still reports success.
+  - A watcher whose installation folder is reached through a junction is now recognised, so an older installer no longer runs over it.
+- **The Codex compatibility card in Diagnostics has a *Worked here* line:** how many recoveries this product made on this computer
+  with that exact version of Codex were recovered, failed or neither, or "none yet". It is counted from this computer's own records,
+  is sent nowhere and changes no verdict: a version it worked on is still not verified. Where the advanced edition's files are in the
+  Codex home and a recovery's route cannot be told, it shows "-". A *Send route* line under the server line says how continuations
+  reach Codex, `codex queue` in this build.
+- **A Codex whose history database no longer has the column that bounds the reset hint is still recovered.** Its usage limits are
+  found as before and, with no hint, the reset is read from the usage as for any limit that carries none; v0.6.26 refused the whole
+  history there. Every other column a decision rests on is still required.
+- **When Codex stops the MCP launcher, it sees the end of the launcher's output at once.** The server the launcher starts is handed
+  only its own pipes; v0.6.26's, and the earlier pre-releases', kept the output open until the server ended too. This differs from
+  v0.6.26 on purpose.
+- **If the MCP launcher hits an internal error, it now ends with code 1 and no Rust crash text,** and a fault in a notification or a
+  helper thread no longer stops later notifications from showing.
+- **The first switch to History after the Dashboard opens no longer shows the list's body black.** Every list a page switch shows is
+  now painted whole in the switch's one pass, whatever it holds - its rows, the waiting placeholder or nothing yet. Seen once at the
+  second beta's live check, after the update reopened the Dashboard.
+- **Under the hood.** The core carries a second way to send a continuation, through Codex's app server, for a Codex whose `codex
+  queue` no longer takes its options; it is switched off in this build and changes nothing until it is proven. The window's host
+  spells its installation folder as v0.6.26 did, whatever spelling - a short 8.3 name, another letter case - it was started by. The
+  documents call the person who runs the project the maintainer.
+
+### Advanced edition
+
+- **Saved accounts whose addresses start alike are told apart:** where two of them (or the account in use) would read the same, the
+  Dashboard shows just enough more letters to tell them apart (`um•••@g•••.com`, `ug•••@g•••.com`); a list with no such pair looks as
+  before (reported by [@umeyir061](https://github.com/umeyir061),
+  [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+- **New switch in *Saved accounts*: *Show full email addresses*** (off by default) shows each saved account's whole address in this
+  PC's Dashboard; reports, diagnostics and logs keep them masked (reported by [@umeyir061](https://github.com/umeyir061),
+  [#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)).
+- **A fault while switching or restarting Codex's account, reading the saved accounts' usage, adding a saved account or switching to
+  one no longer leaves that card busy until the watcher restarts;** it shows how the step ended, as before.
+- **A fault in one request to the local API, at the end of a headless run, or in the engine self-check no longer stops that feature
+  until the watcher restarts.**
+- **An update check, or *Start the 5-hour window early*, that hit an internal error runs again at its next time** instead of staying
+  off until the watcher restarts.
+- **A slow wait of the advanced edition's own no longer holds up its other work,** as in v0.6.26: a request to the local API, its
+  session with Codex's helper and the update check each wait for Codex or the network without keeping the rest waiting behind them.
+- **The local API finds this PC's addresses when the computer's name is not plain ASCII,** as v0.6.26 did: Windows is asked for the
+  name in the same encoded form.
+- **The Stop-hook relay hands its core only its own pipes too,** so Codex reads the end of the relay's output as soon as it ends.
+- **Under the hood.** The automatic check of a Codex version makes its scratch folder where v0.6.26 did, TEMP before TMP. The
+  measurement tool gains the proof the second way to send needs before it can be switched on, and that proof never leaves its own
+  message queued; nothing in the product rests on it. The Goal try's measurement no longer sends its ordinary continuation where Codex
+  ran the goal by itself after the try was taken back - the product never did.
+
 ## v0.6.27-beta.2 — Long tasks past six usage limits, and the advanced edition's unmeasured routes tried with checks
 
 > **Recoveries that go on, routes that check themselves.** This beta lets a long task go on through every usage limit, recovers more of what Codex reports, and lets the advanced edition try what was not measured.
@@ -253,8 +332,7 @@ advanced edition (below). The way back stops the Rust watcher before v0.6.26's i
   keep the names runtime\python.exe and pythonw.exe, and the archive carries a few small files under their old names: none of them is
   Python, only what earlier versions' updaters look for.
 - **The MCP launcher Codex starts is a Rust program too**, with the same answers and log lines as v0.6.26's (one rare start error is now
-  always written in English). One thing differs on purpose: the server it starts is handed only its own pipes, so when Codex
-  stops the launcher it sees the end of the launcher's output at once, where v0.6.26's server kept it open until the server ended too.
+  always written in English).
 
 ### Advanced edition
 
