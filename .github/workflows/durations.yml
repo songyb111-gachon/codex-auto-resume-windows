@@ -96,7 +96,9 @@ jobs:
 
       # The tested commit's own merge, with no token: it writes the table only on enough of a gain or a stale figure.
       # --parts is each lane's own PARTS: test.yml deals the standard lane into 4 and the advanced into 6,
-      # and release.yml and the main-tree job deal the release lane into 6.
+      # and release.yml and the main-tree job deal the release lane into 6. --parts-without-window is each lane's PARTS
+      # on Python 3.14 and 3.15, which run it without its window modules (test.yml, 2026-12-08): the standard lane in 4
+      # and the advanced in 5; those deals are weighed, and held even, too.
       - name: Weigh a new deal
         id: weigh
         if: steps.check.outputs.go == 'yes'
@@ -105,7 +107,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/refresh"
           mkdir -p "$out"
-          python scripts/test_parts.py --refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=6 > "$out/report.txt"
+          python scripts/test_parts.py --refresh-seconds "$RUNNER_TEMP/seconds" --parts standard=4,advanced=6,release=6 --parts-without-window standard=4,advanced=5 > "$out/report.txt"
           cat "$out/report.txt"
           # A table that would leave a lane's parts past SPREAD is refused and not written: say which file.
           grep '^refused: ' "$out/report.txt" | sed 's/^refused: /::warning::nothing committed: /' || true
@@ -164,7 +166,7 @@ jobs:
           [ "$(stat -c %s "$refresh/durations.json")" -le 1000000 ] || fail "the table is over 1 MB"
           "$jq" -e '(keys == ["about", "lanes", "seconds"]) and (.lanes | type == "object") and (.seconds | type == "object")' \
             "$refresh/durations.json" > /dev/null || fail "the refresh is not a durations table"
-          mapfile -t lines < <(grep -E '^lane [a-z]+: longest of [0-9]+ parts [0-9]+[.][0-9] min under the current table, [0-9]+[.][0-9] min under the fresh one( - enough)?$' "$refresh/report.txt" || true)
+          mapfile -t lines < <(grep -E '^lane [a-z]+( without the window modules)?: longest of [0-9]+ parts [0-9]+[.][0-9] min under the current table, [0-9]+[.][0-9] min under the fresh one( - enough)?$' "$refresh/report.txt" || true)
           [ "${#lines[@]}" -ge 1 ] || fail "the refresh names no lane's longest part"
           message=$(printf 'The CI parts are dealt by the seconds of tests run %s\n\nMade by .github/workflows/durations.yml from the seconds every part of that run kept. For each lane, its longest part as those seconds predict it, under the table before and after:\n\n%s\n\nRefreshed-by: .github/workflows/durations.yml' "$RUN" "$(printf '%s\n' "${lines[@]}")")
 

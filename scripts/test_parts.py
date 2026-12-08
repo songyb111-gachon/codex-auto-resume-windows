@@ -10,6 +10,7 @@ written: CI's lanes (.github/workflows/test.yml), the release's suite (release.y
     python scripts/test_parts.py --parallel 8             # the same suite in 8 parts at once
     python scripts/test_parts.py --part 2/8               # only the second of 8 parts
     python scripts/test_parts.py --lane advanced ...      # the advanced edition's lane
+    python scripts/test_parts.py --window-modules without ...  # the lane less its window modules (3.14, 3.15)
     python scripts/test_parts.py --outcomes FILE ...      # every test id's outcome, as JSON
     python scripts/test_parts.py --compare A.json B.json  # two outcome files, test by test
     python scripts/test_parts.py --record-durations ...   # write this run's per-file times
@@ -51,6 +52,15 @@ A run of parts compiles the settings window once for each distinct set of inputs
 names a temporary folder for its job (CAR_GUI_CACHE; "off" turns it off), and each worker serves the window compiles
 its test modules start from it, a copy each, printing how many it compiled and served at its end. Nothing outlives the
 run, and a module run alone compiles as it always did.
+
+A lane runs in one of two shapes (owner, 2026-12-08): whole, as above, or without its window modules - the files of
+tests/data/window_modules.json, every test of which needs the settings window compiled (tests/windowscan.py says which;
+tests/test_window_modules.py holds the list to it). The window is C#, the same bytes whichever Python compiles it, so
+test.yml runs each edition's window modules on Python 3.13 alone (`--window-modules with`, the default: the whole lane)
+and deals 3.14's and 3.15's parts from the rest (`--window-modules without`). `--check` proves both shapes: for every
+count, the whole lane's parts are exactly the discovered suite, and the parts without the window modules exactly the
+suite less their tests; so every test id still runs at least once per edition. A tree with no list (the release archive
+ships this file without tests/) has no window modules, and both shapes are the whole lane.
 
 The durations are tests/data/durations.json: seconds per file - its tests and their class and module
 fixtures, from the end of one test to the end of the next - measured on whole runs, in a table for each
@@ -103,6 +113,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # power action whenever "unittest" is in sys.modules; a Rust child has none, and refuses by this variable.
 os.environ.setdefault("CAR_NO_POWER_ACTION", "1")
 DURATIONS = ROOT / "tests" / "data" / "durations.json"
+# The window modules (owner, 2026-12-08): left out of a lane run `--window-modules without`.
+WINDOW_MODULES = ROOT / "tests" / "data" / "window_modules.json"
+SHAPES = ("with", "without")
 # `unittest discover`'s own defaults: the pattern it matches file names against, and the rule a file
 # name must pass to be a module it imports (unittest.loader.VALID_MODULE_NAME).
 PATTERN = "test*.py"
@@ -119,6 +132,8 @@ LANES = {
     "advanced": (("tests", ADVANCED), ("advanced/tests", ADVANCED)),
     "release": (("tests", STANDARD), ("advanced/tests", ADVANCED)),
 }
+# Every suite a lane runs.
+SUITES = tuple(dict.fromkeys(suite for suites in LANES.values() for suite, _ in suites))
 # What a test id can come out as. A test with a failing subtest is a failure, and the worse word wins
 # when one id is reported twice (a subtest, then its test).
 OUTCOMES = ("pass", "skip", "expected-failure", "unexpected-success", "fail", "error")
@@ -148,9 +163,40 @@ def suite_files(suite: str) -> list[str]:
     return names
 
 
-def lane_files(lane: str) -> list[str]:
-    """Every file a lane runs, as `<suite>/<name>`, suites in the lane's order."""
-    return ["%s/%s" % (suite, name) for suite, _ in LANES[lane] for name in suite_files(suite)]
+def window_modules(path: Path | None = None) -> frozenset:
+    """The window modules, as `<suite>/<name>`: tests/data/window_modules.json's `modules`, or none when there is no such
+    file (a tree without tests/). A list that cannot be read, or that names something other than a test file, is refused:
+    a window module dropped silently would run on no Python of 3.14's and 3.15's and still on 3.13's, but one taken
+    for a window module by a broken list would run on 3.13 alone."""
+    path = path or WINDOW_MODULES
+    if not path.is_file():
+        return frozenset()
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise Refused("%s cannot be read: %s" % (path, error))
+    modules = document.get("modules") if isinstance(document, dict) else None
+    if not isinstance(modules, list) or not all(isinstance(name, str) and VALID_MODULE_NAME.match(name.rsplit("/", 1)[-1])
+                                                 and fnmatch.fnmatch(name.rsplit("/", 1)[-1], PATTERN)
+                                                 and name.rsplit("/", 1)[0] in SUITES for name in modules):
+        raise Refused("%s is not a list of test files of %s" % (path, " and ".join(SUITES)))
+    return frozenset(modules)
+
+
+def shaped_files(lane: str, window: bool) -> list[str]:
+    """lane_files in a shape: the whole lane (`window` True, asked as lane_files(lane) always was), or the lane less its
+    window modules."""
+    return lane_files(lane) if window else lane_files(lane, False)
+
+
+def lane_files(lane: str, window: bool = True) -> list[str]:
+    """Every file a lane runs, as `<suite>/<name>`, suites in the lane's order; with `window` False, less its window
+    modules (`--window-modules without`)."""
+    every = ["%s/%s" % (suite, name) for suite, _ in LANES[lane] for name in suite_files(suite)]
+    if window:
+        return every
+    left_out = window_modules()
+    return [name for name in every if name not in left_out]
 
 
 def seconds_table(value) -> dict:
@@ -472,24 +518,29 @@ def annotation(suite: str, where: str, output: bytes) -> str:
 
 
 def run_part(lane: str, part: int | None, count: int, *, verbose: bool = False, annotate: bool = False,
-             worker=run_worker) -> dict:
+             worker=run_worker, window: bool = True) -> dict:
     """Part `part` of `count` of a lane - the whole lane, each suite as discover runs it, when `part` is
     None: every suite with files in the part, each in its own worker. Every suite runs, and the part has
-    failed if any of them did."""
-    mine = set(lane_files(lane) if part is None else deal(lane_files(lane), count, load_durations(lane))[part - 1])
+    failed if any of them did. With `window` False the lane is its files less the window modules, and even the
+    whole of it names its files rather than leave them to discover."""
+    files = shaped_files(lane, window)
+    mine = set(files if part is None else deal(files, count, load_durations(lane))[part - 1])
     gui_cache_folder()
-    where = "the whole suite" if part is None else "part %d of %d" % (part, count)
+    where = ("the whole suite" if part is None else "part %d of %d" % (part, count)) + (
+        "" if window else " without the window modules")
     merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "suites": [],
-              "files": [name for name in lane_files(lane) if name in mine]}
+              "files": [name for name in files if name in mine]}
     if part is not None:
         merged["part"] = "%d/%d" % (part, count)
+    if not window:
+        merged["window"] = "without"
     for suite, env in LANES[lane]:
         names = [name for name in suite_files(suite) if "%s/%s" % (suite, name) in mine]
         if not names:
             continue
         say("%s, lane %s: %s, %d of its files" % (where, lane, suite, len(names)))
-        # The whole suite is discover's to find; a part names its files.
-        code, output, record = worker(suite, [] if part is None else names, env, verbose)
+        # The whole suite is discover's to find; a part, or a lane without its window modules, names its files.
+        code, output, record = worker(suite, [] if part is None and window else names, env, verbose)
         passed = code == 0 and record.get("ok") is True
         if not record:
             say("%s: the interpreter running %s ended with exit code %d before it reported: it died, "
@@ -524,9 +575,10 @@ def failure_text(log: bytes) -> str:
     return "\n".join(shown) if shown else "\n".join(lines[-25:])
 
 
-def run_parallel(lane: str, count: int, *, verbose: bool = False) -> tuple[dict, list]:
-    """All `count` parts at once, as child processes with a temporary directory each."""
-    dealt = deal(lane_files(lane), count, load_durations(lane))   # a count that cannot be dealt is refused here
+def run_parallel(lane: str, count: int, *, verbose: bool = False, window: bool = True) -> tuple[dict, list]:
+    """All `count` parts at once, as child processes with a temporary directory each; with `window` False, the parts
+    of the lane less its window modules."""
+    dealt = deal(shaped_files(lane, window), count, load_durations(lane))   # a count that cannot be dealt is refused here
     base = Path(tempfile.mkdtemp(prefix="tp"))
     children = []
     try:
@@ -538,6 +590,7 @@ def run_parallel(lane: str, count: int, *, verbose: bool = False) -> tuple[dict,
             argv = [interpreter(), str(Path(__file__).resolve()), "--lane", lane, "--part",
                     "%d/%d" % (part, count), "--report", str(base / ("part-%d.json" % part))]
             argv += ["-v"] if verbose else []
+            argv += [] if window else ["--window-modules", "without"]
             child = subprocess.Popen(argv, cwd=str(ROOT), env=env, stdin=subprocess.DEVNULL, stdout=log,
                                      stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
             children.append({"part": part, "child": child, "log": log, "started": time.perf_counter()})
@@ -565,7 +618,9 @@ def run_parallel(lane: str, count: int, *, verbose: bool = False) -> tuple[dict,
             if entry["child"].poll() is None:
                 entry["child"].kill()
         raise
-    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": lane_files(lane), "deal": dealt}
+    merged = {"outcomes": {}, "seconds": {}, "counts": {}, "ok": True, "files": shaped_files(lane, window), "deal": dealt}
+    if not window:
+        merged["window"] = "without"
     for entry in children:
         record = entry["record"]
         merged["ok"] = merged["ok"] and entry["ok"]
@@ -598,26 +653,40 @@ def test_ids(suite) -> list[str]:
 
 def check_suite(suite: str, counts: list[int]) -> dict:
     """In a fresh interpreter: discover's whole suite, the same files loaded one by one as a part loads
-    them, and every lane's parts for every count, compared test id by test id."""
+    them, and every lane's parts for every count in both shapes, compared test id by test id - the whole lane's
+    parts with the whole suite, the parts without the window modules with the suite less those modules' tests,
+    and those tests and the rest with the whole suite."""
     sys.path[0] = os.getcwd()
     whole = test_ids(unittest.TestLoader().discover(suite, pattern=PATTERN))
     loader = unittest.TestLoader()
     by_file = {name: test_ids(loader.discover(suite, pattern=name)) for name in suite_files(suite)}
     joined = [key for name in suite_files(suite) for key in by_file[name]]
     wrong = []
+    windowed = sorted(name.rsplit("/", 1)[1] for name in window_modules() if name.rsplit("/", 1)[0] == suite)
+    for name in windowed:
+        if not by_file.get(name):
+            wrong.append("the window module %s/%s is no file of the suite with tests" % (suite, name))
+    window_ids = [key for name in windowed for key in by_file.get(name, [])]
+    rest = [key for name in suite_files(suite) if name not in windowed for key in by_file[name]]
+    if sorted(window_ids + rest) != sorted(whole):
+        wrong.append("the window modules' tests and the rest are not the suite")
     for lane, suites in sorted(LANES.items()):
         if suite not in dict(suites):
             continue
         seconds = load_durations(lane)
-        for count in counts:
-            parts = deal(lane_files(lane), count, seconds)
-            ids = [[key for name in part if name.rsplit("/", 1)[0] == suite
-                    for key in by_file[name.rsplit("/", 1)[1]]] for part in parts]
-            together = [key for part in ids for key in part]
-            if sorted(together) != sorted(whole) or len(set(together)) != len(together):
-                wrong.append("%s in %d parts" % (lane, count))
+        for shape in SHAPES:
+            files, expected = (lane_files(lane), whole) if shape == "with" else (lane_files(lane, False), rest)
+            for count in counts:
+                parts = deal(files, count, seconds)
+                ids = [[key for name in part if name.rsplit("/", 1)[0] == suite
+                        for key in by_file[name.rsplit("/", 1)[1]]] for part in parts]
+                together = [key for part in ids for key in part]
+                if sorted(together) != sorted(expected) or len(set(together)) != len(together):
+                    wrong.append("%s%s in %d parts" % (lane, "" if shape == "with" else " without the window modules",
+                                                       count))
     return {"suite": suite, "tests": len(whole), "files": len(by_file), "same_order": joined == whole,
-            "unique": len(set(whole)) == len(whole), "wrong": wrong}
+            "unique": len(set(whole)) == len(whole), "window_files": len(windowed), "window_tests": len(window_ids),
+            "wrong": wrong}
 
 
 def check(counts: list[int]) -> tuple[bool, list]:
@@ -646,7 +715,7 @@ def write_outcomes(path: str, lane: str, parts, merged: dict) -> None:
     """Every test id's outcome, and the files the run ran: the lane's, or one part's (`part`, `files`); a run
     of parts at once also keeps which part ran which file (`deal`)."""
     document = {"lane": lane, "parts": parts, "python": sys.version.split()[0]}
-    document.update({key: merged[key] for key in ("part", "files", "deal") if key in merged})
+    document.update({key: merged[key] for key in ("part", "files", "deal", "window") if key in merged})
     document.update({"counts": merged["counts"], "outcomes": dict(sorted(merged["outcomes"].items())),
                      "seconds": dict(sorted(merged["seconds"].items()))})
     Path(path).write_text(json.dumps(document, indent=1) + "\n", encoding="utf-8")
@@ -754,7 +823,7 @@ def write_durations(measured: dict, how: str, path: Path | None = None) -> None:
 
 # Everything a --seconds file holds: --merge-seconds refuses a file with anything else in it, such as an
 # --outcomes file, which has a lane and seconds too.
-SECONDS_KEYS = frozenset({"lane", "parts", "part", "python", "run", "seconds"})
+SECONDS_KEYS = frozenset({"lane", "parts", "part", "python", "run", "seconds", "window"})
 
 
 def write_seconds(path: str, lane: str, parts, merged: dict) -> None:
@@ -762,7 +831,9 @@ def write_seconds(path: str, lane: str, parts, merged: dict) -> None:
     a file of their own for --merge-seconds, with the lane, the part, the Python and, on GitHub's runners,
     the run (SECONDS_KEYS). The durations file is left as it is."""
     document = {"lane": lane, "parts": parts, "python": sys.version.split()[0]}
-    document.update({key: merged[key] for key in ("part",) if key in merged})
+    # `window`: "without" when the part was dealt from the lane less its window modules, whose seconds are then only
+    # ever 3.13's - a file no job of a run timed keeps its figure, so nothing reads them as missing.
+    document.update({key: merged[key] for key in ("part", "window") if key in merged})
     if os.environ.get("GITHUB_RUN_ID"):
         document["run"] = os.environ["GITHUB_RUN_ID"]
     document["seconds"] = dict(sorted(merged["seconds"].items()))
@@ -875,22 +946,24 @@ def lane_gain(files: list[str], count: int, current: dict, fresh: dict) -> tuple
 SPREAD = 1.2
 
 
-def uneven_lanes(counts, path: Path | None = None) -> list[str]:
+def uneven_lanes(counts, path: Path | None = None, window: bool = True) -> list[str]:
     """A sentence for each lane and count in `counts` whose parts, dealt by the table at `path`, break
     SPREAD, naming the file that takes most of its longest part. None when every lane is even. `counts` is
     the counts to try every lane at, or a dict of the counts to try each lane at (a lane it lacks is not
-    tried): a workflow that deals one lane into 3 parts and another into 4 asks for exactly those."""
+    tried): a workflow that deals one lane into 3 parts and another into 4 asks for exactly those. With `window`
+    False, each lane's files less its window modules (the 3.14 and 3.15 parts)."""
     found = []
     for lane in LANES:
         seconds = load_durations(lane, path)
         for count in (counts.get(lane, ()) if isinstance(counts, dict) else counts):
-            dealt = deal(lane_files(lane), count, seconds)
+            dealt = deal(shaped_files(lane, window), count, seconds)
             totals = [sum(seconds.get(name, 0.0) for name in part) for part in dealt]
             if max(totals) > SPREAD * min(totals):
                 longest = dealt[totals.index(max(totals))]
                 heaviest = max(longest, key=lambda name: (seconds.get(name, 0.0), name))
-                found.append("the %s lane's %d parts would take %s s, more than %.1f times apart: %s alone "
-                             "takes %.0f s" % (lane, count, [round(total) for total in totals], SPREAD,
+                found.append("the %s lane's %d parts%s would take %s s, more than %.1f times apart: %s alone "
+                             "takes %.0f s" % (lane, count, "" if window else " without the window modules",
+                                               [round(total) for total in totals], SPREAD,
                                                heaviest, seconds.get(heaviest, 0.0)))
     return found
 
@@ -934,40 +1007,55 @@ def lane_counts(count) -> dict[str, int]:
     return {lane: int(count) for lane in LANES}
 
 
+def named_counts(text: str, option: str = "--parts") -> dict[str, int]:
+    """`standard=3,advanced=4`: a part count for each lane named, and for no other."""
+    named = dict(item.split("=", 1) for item in text.split(",") if item.strip())
+    unknown = sorted(set(named) - set(LANES))
+    if unknown:
+        raise Refused("%s names no lane called %s" % (option, ", ".join(unknown)))
+    return {lane: int(named[lane]) for lane in LANES if lane in named}
+
+
 def parse_parts(text: str) -> int | dict[str, int]:
     """--parts: `4`, or each lane's own, `standard=3,advanced=4,release=4`."""
     if "=" not in text:
         return int(text)
-    named = dict(item.split("=", 1) for item in text.split(",") if item.strip())
-    unknown = sorted(set(named) - set(LANES))
-    if unknown:
-        raise Refused("--parts names no lane called %s" % ", ".join(unknown))
-    return lane_counts({lane: int(value) for lane, value in named.items()})
+    return lane_counts(named_counts(text))
 
 
-def gains(medians: dict, count, path: Path | None = None) -> dict:
+def parse_parts_without_window(text: str) -> dict[str, int]:
+    """--parts-without-window: each lane's part count without its window modules, for the lanes test.yml runs in that
+    shape (3.14 and 3.15): `standard=3,advanced=5`. A lane it does not name has no such shape."""
+    return named_counts(text, "--parts-without-window")
+
+
+def gains(medians: dict, count, path: Path | None = None, window: bool = True) -> dict:
     """For each lane `medians` times, (its longest part under the current table, under the refreshed one),
     both predicted by the fresh seconds (lane_gain), the lanes in LANES' order. `count` is the part count of
-    every lane, or each lane's own (lane_counts)."""
-    counts = lane_counts(count)
+    every lane, or each lane's own (lane_counts). With `window` False, the lanes' parts without their window modules:
+    `count` is then a dict naming only the lanes run in that shape, and a lane it lacks is not weighed."""
+    counts = lane_counts(count) if window else dict(count)
     every, lanes = read_durations(path)
     answer = {}
     for lane in LANES:
-        if lane in medians:
+        if lane in medians and lane in counts:
             current = dict(every)
             current.update(lanes.get(lane, {}))
-            answer[lane] = lane_gain(lane_files(lane), counts[lane], current, medians[lane])
+            answer[lane] = lane_gain(shaped_files(lane, window), counts[lane], current, medians[lane])
     return answer
 
 
-def refresh_seconds(paths, count, path: Path | None = None) -> tuple[bool, list[str]]:
+def refresh_seconds(paths, count, path: Path | None = None, without: dict | None = None) -> tuple[bool, list[str]]:
     """merge_seconds, only when some lane's longest part shrinks enough (worth_refreshing) or some file is dealt by a
     figure far from what it took (stale_files, a `stale:` line each), and the table it
     would write keeps every lane within SPREAD (uneven_lanes); a table the suite would reject is never
     written. Returns whether the durations were written, and a line for each lane saying what its longest
     part would be, then a `refused:` line for each lane the fresh table leaves uneven. `count` is every
-    lane's part count, or each lane's own: test.yml deals the standard lane into 3 and the others into 4."""
+    lane's part count, or each lane's own: test.yml deals the standard lane into 3 and the others into 4.
+    `without` is each lane's part count without its window modules (test.yml's 3.14 and 3.15 parts): those deals are
+    weighed and held even too, a line each (`lane X without the window modules: ...`)."""
     counts = lane_counts(count)
+    without = dict(without or {})
     medians, files, runs = read_seconds(paths)
     lines, worth = [], False
     for lane, (before, after) in gains(medians, counts, path).items():
@@ -975,6 +1063,12 @@ def refresh_seconds(paths, count, path: Path | None = None) -> tuple[bool, list[
         worth = worth or enough
         lines.append("lane %s: longest of %d parts %.1f min under the current table, %.1f min under the "
                      "fresh one%s" % (lane, counts[lane], before / 60, after / 60, " - enough" if enough else ""))
+    for lane, (before, after) in gains(medians, without, path, window=False).items():
+        enough = worth_refreshing(before, after)
+        worth = worth or enough
+        lines.append("lane %s without the window modules: longest of %d parts %.1f min under the current table, %.1f "
+                     "min under the fresh one%s" % (lane, without[lane], before / 60, after / 60,
+                                                    " - enough" if enough else ""))
     stale = stale_files(medians, path)
     lines.extend(stale)
     if not (worth or stale):
@@ -986,6 +1080,7 @@ def refresh_seconds(paths, count, path: Path | None = None) -> tuple[bool, list[
             shutil.copyfile(path, fresh)
         write_medians(medians, files, runs, fresh)
         refused = uneven_lanes({lane: [number] for lane, number in counts.items()}, fresh)
+        refused += uneven_lanes({lane: [number] for lane, number in without.items()}, fresh, window=False)
         if refused:
             return False, lines + ["refused: %s" % sentence for sentence in refused]
         os.replace(fresh, path)
@@ -1031,6 +1126,12 @@ def main(argv=None) -> int:
     parser.add_argument("--parts", type=parse_parts, default=4,
                         help="with --list or --refresh-seconds: how many parts - a number, or with "
                              "--refresh-seconds each lane's own: standard=3,advanced=4,release=4")
+    parser.add_argument("--window-modules", choices=SHAPES, default="with",
+                        help="with --part, --parallel or --list: the whole lane (with, the default), or the lane less "
+                             "its window modules, tests/data/window_modules.json (without: test.yml's 3.14 and 3.15)")
+    parser.add_argument("--parts-without-window", type=parse_parts_without_window, default=None,
+                        help="with --refresh-seconds: each lane's part count without its window modules, for the "
+                             "lanes run in that shape: standard=3,advanced=5")
     parser.add_argument("--counts", default="1,2,3,4,5,6,7,8",
                         help="with --check: the part counts to prove, comma separated")
     parser.add_argument("--outcomes", metavar="FILE", help="write every test id's outcome as JSON")
@@ -1059,7 +1160,8 @@ def main(argv=None) -> int:
         say("written: %s" % DURATIONS)
         return 0
     if options.refresh_seconds:
-        written, lines = refresh_seconds(options.refresh_seconds, options.parts)
+        written, lines = refresh_seconds(options.refresh_seconds, options.parts,
+                                         without=options.parts_without_window)
         for line in lines:
             say(line)
         if written:
@@ -1075,24 +1177,26 @@ def main(argv=None) -> int:
         ok, answers = check([int(value) for value in options.counts.split(",") if value.strip()])
         print(json.dumps({"ok": ok, "suites": answers}))
         return 0 if ok else 1
+    window = options.window_modules == "with"
     if options.list:
         seconds = load_durations(lane)
         count = lane_counts(options.parts)[lane]
-        for index, part in enumerate(deal(lane_files(lane), count, seconds), 1):
+        for index, part in enumerate(deal(shaped_files(lane, window), count, seconds), 1):
             known = sum(seconds.get(name, 0.0) for name in part)
-            say("part %d of %d, lane %s: %d files, %.0f s measured, %d not measured" % (
-                index, count, lane, len(part), known, sum(name not in seconds for name in part)))
+            say("part %d of %d, lane %s%s: %d files, %.0f s measured, %d not measured" % (
+                index, count, lane, "" if window else " without the window modules", len(part), known,
+                sum(name not in seconds for name in part)))
             for name in part:
                 say("  %s%s" % (name, "  %.1f s" % seconds[name] if name in seconds else ""))
         return 0
 
     started = time.perf_counter()
     if options.parallel:
-        merged, parts = run_parallel(lane, options.parallel, verbose=options.verbose)
+        merged, parts = run_parallel(lane, options.parallel, verbose=options.verbose, window=window)
         count = options.parallel
     else:
         part, count = options.part or (None, 1)
-        merged = run_part(lane, part, count, verbose=options.verbose, annotate=options.annotate)
+        merged = run_part(lane, part, count, verbose=options.verbose, annotate=options.annotate, window=window)
         parts = None
     elapsed = time.perf_counter() - started
     if options.report:

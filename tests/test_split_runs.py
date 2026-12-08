@@ -35,6 +35,7 @@ it; every part CI runs now keeps its own seconds, as the runner measured them, f
 from __future__ import annotations
 
 import importlib.util
+import itertools
 import json
 import os
 from pathlib import Path
@@ -96,55 +97,156 @@ def step(source: str, name: str) -> str:
     return source[start:] if end < 0 else source[start:end]
 
 
-def excluded_parts(text: str) -> dict[str, set[int]]:
-    """The parts the matrix's `exclude` drops for each edition. The expression has two answers, the one for a
-    quick run and the one for the others, and both must drop the same parts: a quick run is no reason to
-    run a part the whole matrix leaves out."""
+def exclude_answers(text: str) -> list[list[dict]]:
+    """The matrix's `exclude`, as JSON: the answer for a quick run and the one for the others (or the one answer there
+    is). A matrix with no `exclude` has one answer that drops nothing."""
     found = re.search(r"(?m)^\s*exclude: '(.+)'\s*$", text)
     if not found:
-        return {}
-    answers = []
-    for answer in found.group(1).split("||"):
-        dropped: dict[str, set[int]] = {}
-        for edition, part in re.findall(r'\{"edition":"(\w+)","part":(\d+)\}', answer):
-            dropped.setdefault(edition, set()).add(int(part))
-        answers.append(dropped)
-    if any(answer != answers[0] for answer in answers):
-        raise AssertionError("a quick run and a whole one exclude different parts: %s" % answers)
-    return answers[0]
+        return [[]]
+    return [json.loads(answer) for answer in re.findall(r"''(\[.*?\])''", found.group(1))]
 
 
-def declared_parts(text: str, edition: str | None = None) -> int:
+def matrix_axis(text: str, key: str) -> list[str]:
+    listed = re.search(r"(?m)^        %s: \[([^\]]+)\]\s*$" % re.escape(key), text)
+    if not listed:
+        raise AssertionError("the matrix has no %s axis" % key)
+    return [value.strip().strip('"') for value in listed.group(1).split(",")]
+
+
+def matrix_jobs(text: str, quick: bool = False) -> list[dict]:
+    """The jobs test.yml's test job makes from its axes less its `exclude` - an entry drops a job when every key it
+    names matches - for a quick run (workflow_dispatch input `quick`) or any other, each as {key: value as text}."""
+    answers = exclude_answers(text)
+    dropped = answers[0] if quick or len(answers) == 1 else answers[1]
+    keys = ("python-version", "edition", "part")
+    jobs = [dict(zip(keys, values)) for values in itertools.product(*(matrix_axis(text, key) for key in keys))]
+    return [job_ for job_ in jobs
+            if not any(all(str(entry[key]) == job_[key] for key in entry) for entry in dropped)]
+
+
+def evaluate(expression: str, values: dict) -> str:
+    """A GitHub expression of `matrix.<key>`, string literals, ==, &&, || and parentheses, for one job's values: what
+    test.yml's PARTS and WINDOW_MODULES say for it. `a && b` is b when a is true, else a; `a || b` is a when a is true,
+    else b; an empty string and false are false."""
+    tokens = re.findall(r"\(|\)|&&|\|\||==|'[^']*'|matrix\.[a-z-]+|\S", expression)
+    position = [0]
+
+    def take(expected=None):
+        token = tokens[position[0]] if position[0] < len(tokens) else None
+        if expected is not None and token != expected:
+            raise AssertionError("%r is not an expression this reads (at %r)" % (expression, token))
+        position[0] += 1
+        return token
+
+    def atom():
+        token = take()
+        if token == "(":
+            found = either()
+            take(")")
+            return found
+        if token and token.startswith("'"):
+            return token[1:-1]
+        if token and token.startswith("matrix."):
+            return values[token[len("matrix."):]]
+        raise AssertionError("%r is not an expression this reads (at %r)" % (expression, token))
+
+    def compared():
+        left = atom()
+        if position[0] < len(tokens) and tokens[position[0]] == "==":
+            take()
+            return str(left).lower() == str(atom()).lower()
+        return left
+
+    def both():
+        left = compared()
+        while position[0] < len(tokens) and tokens[position[0]] == "&&":
+            take()
+            right = compared()
+            left = right if left not in ("", False) else left
+        return left
+
+    def either():
+        left = both()
+        while position[0] < len(tokens) and tokens[position[0]] == "||":
+            take()
+            right = both()
+            left = left if left not in ("", False) else right
+        return left
+
+    answer = either()
+    if position[0] != len(tokens):
+        raise AssertionError("%r has more than this reads" % expression)
+    return answer
+
+
+def env_value(text: str, name: str, values: dict) -> str:
+    """An env value of the job's suite step (`NAME: ...`), for one job's matrix values."""
+    found = re.search(r"(?m)^\s*%s: (.+?)\s*$" % re.escape(name), text)
+    if not found:
+        raise AssertionError("no %s" % name)
+    plain = re.fullmatch(r'"(\w+)"|(\w+)', found.group(1))
+    if plain:
+        return plain.group(1) or plain.group(2)
+    expression = re.fullmatch(r"\$\{\{ (.+) \}\}", found.group(1))
+    if not expression:
+        raise AssertionError("%s %s is neither a word nor an expression" % (name, found.group(1)))
+    return evaluate(expression.group(1), values)
+
+
+def first_python(text: str) -> str:
+    return matrix_axis(text, "python-version")[0]
+
+
+def declared_parts(text: str, edition: str | None = None, python: str | None = None) -> int:
     """PARTS in a job, and the matrix's part list, which must be 1..PARTS. A job whose PARTS is one number
-    is a whole job's; test.yml's test job gives each edition its own (`matrix.edition == 'x' && 'N' || 'M'`),
-    so it is asked for an edition, and the matrix's list, less the parts excluded for that edition, must be
-    1..that edition's PARTS."""
+    is a whole job's; test.yml's test job gives each edition on each Python its own (an expression of matrix.edition
+    and matrix.python-version), so it is asked for an edition - on a Python, by default the first, which runs the whole
+    lane - and the parts its jobs have, less those excluded, must be 1..that PARTS."""
     listed = re.search(r"(?m)^\s*part: \[([0-9, ]+)\]\s*$", text)
     count = re.search(r"(?m)^\s*PARTS: (.+?)\s*$", text)
     if not (listed and count):
         raise AssertionError("no part list or no PARTS")
     plain = re.fullmatch(r'"(\d+)"', count.group(1))
     if plain:
-        if edition is not None or excluded_parts(text):
+        if edition is not None or any(exclude_answers(text)):
             raise AssertionError("one PARTS for every edition, but an edition is named or a part excluded")
         wanted = int(plain.group(1))
+        numbers = [int(value) for value in listed.group(1).split(",")]
     else:
-        by_edition = re.fullmatch(r"\$\{\{ matrix\.edition == '(\w+)' && '(\d+)' \|\| '(\d+)' \}\}", count.group(1))
-        if not by_edition or edition is None:
-            raise AssertionError("PARTS %s is not a number nor one per edition" % count.group(1))
-        wanted = int(by_edition.group(2) if edition == by_edition.group(1) else by_edition.group(3))
-    numbers = [int(value) for value in listed.group(1).split(",")
-               if int(value) not in excluded_parts(text).get(edition, set())]
+        if edition is None:
+            raise AssertionError("PARTS %s is not a number, and no edition is named" % count.group(1))
+        python = python or first_python(text)
+        wanted = int(env_value(text, "PARTS", {"edition": edition, "python-version": python}))
+        numbers = [int(job_["part"]) for job_ in matrix_jobs(text)
+                   if job_["edition"] == edition and job_["python-version"] == python]
     if numbers != list(range(1, wanted + 1)):
         raise AssertionError("the part list %s, less the parts excluded, is not 1..PARTS=%s%s"
-                             % (numbers, wanted, " for %s" % edition if edition else ""))
+                             % (numbers, wanted, " for %s on %s" % (edition, python) if edition else ""))
     return wanted
 
 
-def edition_parts(text: str) -> dict[str, int]:
-    """Each edition's part count in test.yml's test job."""
-    editions = re.search(r"(?m)^        edition: \[([^\]]+)\]\s*$", text).group(1)
-    return {name.strip(): declared_parts(text, name.strip()) for name in editions.split(",")}
+def edition_parts(text: str, python: str | None = None) -> dict[str, int]:
+    """Each edition's part count in test.yml's test job, on a Python: by default the first, which runs each whole lane
+    (its window modules too, 2026-12-08)."""
+    return {name: declared_parts(text, name, python) for name in matrix_axis(text, "edition")}
+
+
+def window_shape(text: str, values: dict) -> str:
+    """What a job of test.yml's test job passes to --window-modules: with (the whole lane) or without."""
+    return env_value(text, "WINDOW_MODULES", values)
+
+
+def without_window_parts(text: str) -> dict[str, int]:
+    """Each edition's part count on the Pythons that run its lane without the window modules (2026-12-08): one count
+    for each edition, the same on each of those Pythons."""
+    found: dict[str, set] = {}
+    for python in matrix_axis(text, "python-version"):
+        for edition in matrix_axis(text, "edition"):
+            if window_shape(text, {"python-version": python, "edition": edition, "part": "1"}) == "without":
+                found.setdefault(edition, set()).add(declared_parts(text, edition, python))
+    if any(len(counts) != 1 for counts in found.values()):
+        raise AssertionError("an edition without its window modules has two part counts: %s" % found)
+    return {edition: counts.pop() for edition, counts in found.items()}
 
 
 def documented_counts() -> set[int]:
@@ -157,7 +259,8 @@ def counts_used() -> list[int]:
     """Every part count a workflow uses, every count CONTRIBUTING.md shows, and 1: the whole suite as
     one part."""
     tests = workflow("test.yml")
-    return sorted({1, *edition_parts(job(tests, "test")).values(), declared_parts(job(tests, "main-tree")),
+    return sorted({1, *edition_parts(job(tests, "test")).values(), *without_window_parts(job(tests, "test")).values(),
+                   declared_parts(job(tests, "main-tree")),
                    declared_parts(job(workflow("release.yml"), "test")),
                    declared_parts(job(workflow("sync-ko.yml"), "test"))} | documented_counts())
 
@@ -368,6 +471,10 @@ class LaneDurationsTests(unittest.TestCase):
         self.assertEqual(sorted(counts), sorted(parts.LANES), "a lane no workflow deals")
         self.assertEqual(parts.SPREAD, 1.2)
         self.assertEqual(parts.uneven_lanes(counts), [])
+        # And 3.14's and 3.15's parts, dealt from each lane less its window modules (2026-12-08).
+        without = without_window_parts(job(tests, "test"))
+        self.assertEqual(sorted(without), ["advanced", "standard"])
+        self.assertEqual(parts.uneven_lanes({lane: [count] for lane, count in without.items()}, window=False), [])
 
 
 class SecondsFileTests(unittest.TestCase):
@@ -775,7 +882,9 @@ class WorkflowPartsTests(unittest.TestCase):
 
     def test_every_lane_runs_in_parts_and_each_part_names_its_lane(self):
         counts = edition_parts(self.tests)
-        self.assertEqual(counts, {"standard": 4, "advanced": 6}, "the lanes' own counts (2026-10-24)")
+        self.assertEqual(counts, {"standard": 4, "advanced": 6}, "the lanes' own counts (2026-10-24), on 3.13")
+        # On 3.14 and 3.15, without the window modules (2026-12-08): the advanced lane in 5 parts, the standard in 4.
+        self.assertEqual(without_window_parts(self.tests), {"standard": 4, "advanced": 5})
         self.assertEqual(declared_parts(job(workflow("test.yml"), "main-tree")), 6, "the release lane's count")
         # From the v0.6.27 first beta the release's tests are rust.yml's (tests/test_rust_lanes.py ReleaseCallTests); its
         # `test` job keeps, in two parts, the release lane's files no Rust job runs (rust_lanes.py --release-rest).
@@ -783,21 +892,24 @@ class WorkflowPartsTests(unittest.TestCase):
         self.assertGreater(min(counts.values()), 1)
         run = step(self.tests, "Run the automated test suite")
         self.assertIn('run: python scripts/test_parts.py --lane $env:CODEX_AR_EDITION --part "$env:PART/$env:PARTS"'
-                      " -v --annotate", run)
+                      " --window-modules $env:WINDOW_MODULES -v --annotate", run)
         self.assertIn("PART: ${{ matrix.part }}", run)
         self.assertIn("fail-fast: false", self.matrix)
 
     def test_a_dev_run_takes_at_most_37_jobs(self):
         """GitHub runs at most 40 jobs at once for this account, and the owner keeps a run to 37 so a dev run and
         part of another fit (2026-10-24: Python 3.12 dropped, its jobs dealt into more parts - 35 now)."""
-        versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', self.matrix).group(1).split(",")
+        versions = matrix_axis(self.matrix, "python-version")
         lanes = sum(edition_parts(self.tests).values())
         future = len(re.findall(r"(?m)^          - \{python-version: ", self.matrix))
         main_tree = declared_parts(job(workflow("test.yml"), "main-tree"))
-        # 2026-10-31: 3.15 blocks (it was the 10 advisory jobs), and no next Python has a lane for now.
+        jobs = matrix_jobs(self.matrix)
+        # 2026-10-31: 3.15 blocks (it was the 10 advisory jobs), and no next Python has a lane for now. 2026-12-08: 3.14
+        # and 3.15 run the advanced lane without its window modules in 5 parts, so they take 9 jobs each, 3.13 10.
         self.assertEqual((len(versions), lanes, future, main_tree), (3, 10, 0, 6))
-        self.assertLessEqual(len(versions) * lanes + future + main_tree, 37)
-        self.assertEqual(len(versions) * lanes + future + main_tree, 36)
+        self.assertEqual([sum(job_["python-version"] == python for job_ in jobs) for python in versions], [10, 9, 9])
+        self.assertLessEqual(len(jobs) + future + main_tree, 37)
+        self.assertEqual(len(jobs) + future + main_tree, 34)
 
     def test_the_future_python_runs_every_part_of_each_edition(self):
         """When python_support.json names a next Python its lane is every part of each edition; while it is
@@ -954,12 +1066,9 @@ class WorkflowSecondsTests(unittest.TestCase):
         matrix = test[test.index("\n    strategy:"):test.index("\n    steps:")]
 
         def axis(key):
-            listed = re.search(r"(?m)^        %s: \[([^\]]+)\]\s*$" % re.escape(key), matrix).group(1)
-            return [value.strip().strip('"') for value in listed.split(",")]
+            return matrix_axis(matrix, key)
 
-        dropped = excluded_parts(matrix)
-        jobs = [{"python-version": python, "edition": edition, "part": part} for python in axis("python-version")
-                for edition in axis("edition") for part in axis("part") if int(part) not in dropped.get(edition, ())]
+        jobs = matrix_jobs(matrix)
         jobs += [{"python-version": python, "edition": edition, "part": part} for python, edition, part in re.findall(
             r'(?m)^          - \{python-version: "([\d.]+)", experimental: true, edition: (\w+), part: (\d+)\}\s*$', matrix)]
 
@@ -969,8 +1078,9 @@ class WorkflowSecondsTests(unittest.TestCase):
         names = [render(self.JOBS["test"][1], values) for values in jobs]
         names += [render(self.JOBS["main-tree"][1], {"part": str(part)})
                   for part in range(1, declared_parts(job(self.source, "main-tree")) + 1)]
-        extra = 1 if "include:" in matrix else 0   # the next Python, while python_support.json names one
-        self.assertEqual(len(jobs), (len(axis("python-version")) + extra) * sum(edition_parts(test).values()))
+        extra = sum(edition_parts(test).values()) if "include:" in matrix else 0   # the next Python, while one is named
+        self.assertEqual(len(jobs), sum(sum(edition_parts(test, python).values()) for python in axis("python-version"))
+                         + extra)
         self.assertEqual(len(set(names)), len(names), sorted(names))
         self.assertNotIn("release", axis("edition"), "the main-tree job's names are the release lane's alone")
 
