@@ -11,7 +11,9 @@ has under tests/ and advanced/tests/ (tests/rustdiff excluded) is
 * in "amended": its class (TEST-EDITS: W-i, W-d, S, H, A), the decision it follows, the (non-merge) commits that made the edit, one
   line on what stays asserted, a Rust twin for every W-d file's dropped check (or the decision that took the behaviour
   away), and the sha-256 of the file as it is now - FROZEN: a later edit fails here until the entry is updated on
-  purpose (three files another seat edits again, ui4's, say "recompute": Integration 15 sets their digest), or
+  purpose (three files another seat edits again, ui4's, say "recompute": Integration 15 sets their digest). A file
+  amended under one decision and reworded later by a wording-only decision (WORDING_ONLY: maintainerword, 2026-12-08)
+  keeps its decision and names the wording one in "also", or
 * in "restored": a file another seat restores to the tag's text (gate2ci's workflow-shape fixes, ui4's make_gui change
   and Integration 15 for test_advanced_page_standard). It is expected byte-equal to the tag; until then only the text
   it waits in passes, and once it is the tag's again its entry must go, or
@@ -46,10 +48,16 @@ RESTORED_BY_SEATS = {
     "tests/test_installer_v0623_audit.py", "tests/test_setup.py", "tests/test_legacy_bootstraps.py",
     "advanced/tests/test_advanced_page_standard.py",
 }
-# A restored file that a LATER maintainer decision changed again, with that decision's key: it is amended under that decision
-# alone. test_split_runs pins release.yml's test job, which the first beta's release gate (maintainer 2026-12-04, DECISIONS.md
-# "첫베타") turned into rust.yml's call plus the rest of the release lane (seat relrust).
-AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": "first-beta-release"}
+# A restored file that a LATER maintainer decision changed again, with that decision's key and the date its text holds: it
+# is amended under that decision alone (and, beside it, only a wording-only one in "also"). test_split_runs pins
+# release.yml's test job, which the first beta's release gate (maintainer 2026-12-04, DECISIONS.md "첫베타") turned into
+# rust.yml's call plus the rest of the release lane (seat relrust). test_setup's one docstring names the maintainer
+# (maintainerword, 2026-12-08: wording only).
+AMENDED_AFTER_RESTORING = {"tests/test_split_runs.py": ("first-beta-release", "2026-12-04"),
+                           "tests/test_setup.py": ("maintainerword", "2026-12-08")}
+# Decisions that change words alone (comments, docstrings, messages): the only ones an amended file may name in "also",
+# beside the decision it is amended under. maintainerword: the maintainer, 2026-12-08, "owner" -> "maintainer".
+WORDING_ONLY = {"maintainerword"}
 # The tag's advanced test files, and how many gate check 2's advanced half counts (DECISIONS Q2: the files left after D8).
 ADVANCED_TAG_FILES = 281
 ADVANCED_COUNTED = 274
@@ -178,6 +186,13 @@ class ShapeTests(unittest.TestCase):
                     self.assertRegex(commit, r"^[0-9a-f]{9,40}$")
                 self.assertRegex(entry["sha256"], r"^[0-9a-f]{64}$")
                 self.assertGreater(len(entry["keeps"]), 20, "one line on what stays asserted")
+                also = entry.get("also", [])
+                self.assertIsInstance(also, list)
+                self.assertEqual(len(also), len(set(also)), "a decision named once in 'also'")
+                for other in also:
+                    self.assertIn(other, decisions)
+                    self.assertIn(other, WORDING_ONLY, "'also' names only a wording-only decision")
+                    self.assertNotEqual(other, entry["decision"])
                 if "pending" in entry:
                     self.assertRegex(entry["pending"]["sha256"], r"^[0-9a-f]{64}$")
                     self.assertNotEqual(entry["pending"]["sha256"], entry["sha256"])
@@ -201,7 +216,8 @@ class ShapeTests(unittest.TestCase):
     def test_the_files_other_seats_restored_are_the_tags_and_on_no_list(self):
         """gate2ci's workflow-shape files and test_advanced_page_standard returned to the tag's text (Integration 15
         part 2 merged gate2ci and ui4): 'restored' is empty, and none of them is an amendment - but one a later maintainer
-        decision changed again (AMENDED_AFTER_RESTORING), which is amended under that decision and no other."""
+        decision changed again (AMENDED_AFTER_RESTORING), which is amended under that decision and no other but a
+        wording-only one (WORDING_ONLY) beside it."""
         self.assertEqual(self.listing["restored"], {})
         self.assertLessEqual(set(AMENDED_AFTER_RESTORING), RESTORED_BY_SEATS)
         for path in RESTORED_BY_SEATS:
@@ -209,9 +225,11 @@ class ShapeTests(unittest.TestCase):
                 if path in AMENDED_AFTER_RESTORING:
                     self.assertIn(path, self.listing["amended"])
                     entry = self.listing["amended"][path]
-                    self.assertEqual(entry["decision"], AMENDED_AFTER_RESTORING[path])
+                    decision, date = AMENDED_AFTER_RESTORING[path]
+                    self.assertEqual(entry["decision"], decision)
                     self.assertIn(entry["decision"], self.listing["decisions"])
-                    self.assertIn("2026-12-04", self.listing["decisions"][entry["decision"]])
+                    self.assertIn(date, self.listing["decisions"][entry["decision"]])
+                    self.assertLessEqual(set(entry.get("also", ())), WORDING_ONLY)
                 else:
                     self.assertNotIn(path, self.listing["amended"])
 

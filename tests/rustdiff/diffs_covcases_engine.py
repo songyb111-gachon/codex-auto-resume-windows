@@ -111,6 +111,69 @@ DECIDED = {
     "src/codex_auto_resume/locales/zh-CN.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
     "src/codex_auto_resume/locales/zh-TW.json": "O4 (maintainer, 2026-11-28): the power card's no_power_action line",
 }
+# maintainerword (the maintainer, 2026-12-08: "owner" -> "maintainer", the frozen copy included): these src files differ
+# from the tag in comments, docstrings and the panel's CSS and JS comments alone - no statement, no string the code
+# reads, no trace moves. store/validate.py carries #73 as well: its entry keeps that reason and adds this one.
+MAINTAINERWORD = (
+    "src/codex_auto_resume/brand/days.py",
+    "src/codex_auto_resume/brand/scale.py",
+    "src/codex_auto_resume/brand/shape.py",
+    "src/codex_auto_resume/brand/tokens.py",
+    "src/codex_auto_resume/checkup.py",
+    "src/codex_auto_resume/codex/layout.py",
+    "src/codex_auto_resume/codex/pairing.py",
+    "src/codex_auto_resume/codex/values.py",
+    "src/codex_auto_resume/commands/install.py",
+    "src/codex_auto_resume/commands/status.py",
+    "src/codex_auto_resume/continuation.py",
+    "src/codex_auto_resume/control/actions.py",
+    "src/codex_auto_resume/control/policy.py",
+    "src/codex_auto_resume/control/watcher.py",
+    "src/codex_auto_resume/control/wire.py",
+    "src/codex_auto_resume/controlcli.py",
+    "src/codex_auto_resume/domain/ids.py",
+    "src/codex_auto_resume/domain/plughands.py",
+    "src/codex_auto_resume/domain/plugwords.py",
+    "src/codex_auto_resume/domain/vocabulary.py",
+    "src/codex_auto_resume/engine/freshness.py",
+    "src/codex_auto_resume/engine/kinds.py",
+    "src/codex_auto_resume/engine/options.py",
+    "src/codex_auto_resume/engine/outcome.py",
+    "src/codex_auto_resume/engine/recordchannel.py",
+    "src/codex_auto_resume/homes.py",
+    "src/codex_auto_resume/l10n.py",
+    "src/codex_auto_resume/ladder.py",
+    "src/codex_auto_resume/mcp/assets/panel.css",
+    "src/codex_auto_resume/mcp/assets/panel.js",
+    "src/codex_auto_resume/notice_card.py",
+    "src/codex_auto_resume/notice_kinds.py",
+    "src/codex_auto_resume/notifier.py",
+    "src/codex_auto_resume/ownvalues.py",
+    "src/codex_auto_resume/runtime/loop.py",
+    "src/codex_auto_resume/settings_schema.py",
+    "src/codex_auto_resume/shortcut.py",
+    "src/codex_auto_resume/store/reporting.py",
+    "src/codex_auto_resume/store/schedule.py",
+    "src/codex_auto_resume/store/validate.py",
+    "src/codex_auto_resume/tray_place.py",
+    "src/codex_auto_resume/ui/popup/gdiplus.py",
+    "src/codex_auto_resume/ui/popup/layers.py",
+    "src/codex_auto_resume/ui/popup/menuplan.py",
+    "src/codex_auto_resume/ui/popup/menuwindow.py",
+    "src/codex_auto_resume/ui/popup/model.py",
+    "src/codex_auto_resume/ui/tray/clicks.py",
+    "src/codex_auto_resume/ui/tray/dashboard.py",
+    "src/codex_auto_resume/ui/tray/menu.py",
+    "src/codex_auto_resume/ui/tray/tipcard.py",
+    "src/codex_auto_resume/ui/tray/tipplan.py",
+    "src/codex_auto_resume/ui/tray/words.py",
+    "src/codex_auto_resume/ui/words.py",
+    "src/codex_auto_resume/win/kernel.py",
+)
+WORDING = "maintainerword (maintainer, 2026-12-08): wording owner -> maintainer, comments and docstrings only"
+for _path in MAINTAINERWORD:
+    DECIDED[_path] = DECIDED[_path] + "; " + WORDING if _path in DECIDED else WORDING
+del _path
 
 
 def same_source(tag: str) -> list:
