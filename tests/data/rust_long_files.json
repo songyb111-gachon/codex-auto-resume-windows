@@ -79,5 +79,5 @@
   "rust/crates/car-watcher/src/checkup.rs": 1143,
   "rust/crates/car-watcher/src/join/maker.rs": 819,
   "rust/crates/car-watcher/src/launcher.rs": 778,
-  "rust/crates/car-watcher/src/watchloop.rs": 1230
+  "rust/crates/car-watcher/src/watchloop.rs": 1099
 }
