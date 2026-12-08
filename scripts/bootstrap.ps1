@@ -2355,6 +2355,51 @@ function Test-CurrentWatcherStopped {
     return $null
 }
 
+function Resolve-Canonical {
+    <#
+        One spelling for one location, with every reparse point followed - install.ps1's own, so the bootstrap finds an
+        installation's watcher host as that installer does: an 8.3 short name, a different case, a junction or a `\\?\`
+        prefix all read as the place they name. $null when the path cannot be resolved; callers read that as "not ours".
+    #>
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
+    $text = $Path
+    if ($text.StartsWith('\\?\UNC\')) { $text = '\\' + $text.Substring(8) }
+    elseif ($text.StartsWith('\\?\')) { $text = $text.Substring(4) }
+    try { $text = [IO.Path]::GetFullPath($text) } catch { return $null }
+    # Component by component from the root down: a junction in the middle of the path moves everything under it.
+    $root = [IO.Path]::GetPathRoot($text)
+    $rest = $text.Substring($root.Length)
+    $current = $root.TrimEnd('\')
+    if ($current -eq '') { $current = $root }
+    foreach ($part in $rest.Split([char]'\', [StringSplitOptions]::RemoveEmptyEntries)) {
+        $current = Join-Path $current $part
+        try {
+            $item = Get-Item -LiteralPath $current -Force -ErrorAction Stop
+        } catch {
+            continue        # not on disk; the remaining components are literal
+        }
+        $guard = 0
+        while ($item.LinkType -and $item.Target -and $guard -lt 16) {
+            $target = @($item.Target)[0]
+            try { $item = Get-Item -LiteralPath $target -Force -ErrorAction Stop } catch { break }
+            $guard++
+        }
+        $current = $item.FullName
+    }
+    return $current.TrimEnd('\')
+}
+
+function Test-PathInside {
+    # True when Child is Parent, or lives under it, after both are canonicalised (install.ps1's own).
+    param([string]$Child, [string]$Parent)
+    $c = Resolve-Canonical $Child
+    $p = Resolve-Canonical $Parent
+    if (-not $c -or -not $p) { return $false }
+    if ($c -eq $p) { return $true }
+    return $c.StartsWith($p + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+}
+
 function Stop-WatcherBeforeOlder {
     <#
         v0.6.27 (PLAN 6.10): before the installer of a Python version - v0.6.26 or an earlier one - runs over a Rust
@@ -2373,14 +2418,19 @@ function Stop-WatcherBeforeOlder {
         over it; the caller refuses, and a repair by the installed version's own installer (whose archive carries the
         core) stops it.
     #>
-    param([string]$Home_, [string]$Unpacked)
+    # -WaitSeconds: how long a watcher asked to stop is watched (a minute; tests shorten it), by a Stopwatch - a clock set
+    # back or a change to or from daylight saving time stretched a wall-clock deadline (review of the beta.2 line's
+    # installer, 2026-12-08).
+    param([string]$Home_, [string]$Unpacked, [int]$WaitSeconds = 60)
     if (Test-Path -LiteralPath (Join-Path $Unpacked 'payload\app\bin\codex-auto-resume.exe') -PathType Leaf) { return 'not-needed' }
     $core = Join-Path $Home_ 'app\bin\codex-auto-resume.exe'
     if (-not (Test-Path -LiteralPath $core -PathType Leaf)) {
-        # The host of this installation, by its image's folder (as install.ps1's Get-OwnedWatcherProcess finds it).
-        $bin = (Join-Path $Home_ 'app\bin').TrimEnd('\') + '\'
+        # The host of this installation, by its image's folder, both paths canonical (as install.ps1's
+        # Get-OwnedWatcherProcess finds it): the image path of a host whose home is reached through a junction names the
+        # junction's target, so a comparison of the spellings missed it (review of the beta.2 line's installer, 2026-12-08).
+        $bin = Join-Path $Home_ 'app\bin'
         $hosts = @(Get-CimInstance Win32_Process -Filter "Name='CodexAutoResume.exe'" -ErrorAction SilentlyContinue |
-                   Where-Object { $_.ExecutablePath -and ([string]$_.ExecutablePath).StartsWith($bin, [StringComparison]::OrdinalIgnoreCase) })
+                   Where-Object { $_.ExecutablePath -and (Test-PathInside ([string]$_.ExecutablePath) $bin) })
         if ($hosts.Count -gt 0) { return 'no-core' }
         return 'not-needed'
     }
@@ -2393,13 +2443,13 @@ function Stop-WatcherBeforeOlder {
     $null = @(& $core 'watcher-running' 2>$null)
     if ($LASTEXITCODE -eq 1) { return 'not-running' }
     $null = @(& $core 'stop' 2>$null)
-    $deadline = (Get-Date).AddSeconds(60)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
         # Running until the core answers 1: one that cannot be started leaves the last native call's code here.
         $global:LASTEXITCODE = 0
         $null = @(& $core 'watcher-running' 2>$null)
         if ($LASTEXITCODE -eq 1) { return 'stopped' }
-        if ((Get-Date) -ge $deadline) { return 'watcher-running' }
+        if ($clock.Elapsed.TotalSeconds -ge $WaitSeconds) { return 'watcher-running' }
         Start-Sleep -Milliseconds 500
     }
 }
@@ -2423,6 +2473,36 @@ function Start-WatcherAfterOlder {
     return 'not-started'
 }
 
+function Get-StateBackupKeys {
+    # The state copies a conversion leaves (state.v<N>-backup-<stamp>.sqlite) in the home's config folder, each as its
+    # name, write time and length: what Find-NewStateBackup compares after the conversion.
+    param([string]$Home_)
+    $keys = @{}
+    $config = Join-Path $Home_ 'config'
+    foreach ($copy in @(Get-ChildItem -LiteralPath $config -File -Filter 'state.v*-backup-*.sqlite' -ErrorAction SilentlyContinue)) {
+        $keys[$copy.Name + '|' + $copy.LastWriteTimeUtc.Ticks + '|' + $copy.Length] = $true
+    }
+    return $keys
+}
+
+function Find-NewStateBackup {
+    <#
+        The copy of the state this run's conversion took: a state.v<N>-backup-*.sqlite that was not in the config folder,
+        as it is now, before the conversion (-Before, from Get-StateBackupKeys) - never one chosen by its time, which an
+        earlier pick's copy passes when the clock was set back since, and then sorts first by its later name (review of
+        the beta.2 line's installer, 2026-12-08). Its full path, or '' when there is none.
+    #>
+    param([string]$Home_, [hashtable]$Before)
+    $config = Join-Path $Home_ 'config'
+    $new = @(Get-ChildItem -LiteralPath $config -File -Filter 'state.v*-backup-*.sqlite' -ErrorAction SilentlyContinue |
+             Where-Object { $_.Name -cmatch '^state\.v[345]-backup-[0-9]{8}T[0-9]{6}Z\.sqlite\z' -and
+                            -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+                            -not $Before.ContainsKey($_.Name + '|' + $_.LastWriteTimeUtc.Ticks + '|' + $_.Length) } |
+             Sort-Object -Property Name -Descending)
+    if ($new.Count -eq 0) { return '' }
+    return $new[0].FullName
+}
+
 function Restore-AfterFailedPick {
     <#
         After Install another version...'s installer failed (-Pick, a non-zero exit) while the version that was
@@ -2434,22 +2514,26 @@ function Restore-AfterFailedPick {
         which writes the entry again and starts the watcher (only where it would run at sign-in when none ran before:
         -WasStopped). Where the installer replaced the program files before it failed, the version it installed
         owns the converted state, and nothing is put back. Returns 'restored', or 'replaced' for that case.
+        -Backup: the copy this run's conversion took (Find-NewStateBackup), the only one taken when it is given ('' when
+        none was found); the pick route always gives it, so a clock set back never puts an earlier pick's copy back.
     #>
     param([string]$Home_, [string]$Installed, [string]$Converted, [datetime]$Since, [string]$KeptCopy,
-          [switch]$NoStartup, [switch]$WasStopped)
+          [switch]$NoStartup, [switch]$WasStopped, [string]$Backup)
     $now = Get-InstalledVersion -Home_ $Home_
     if (-not $now -or [string]$now -cne $Installed) {
         Step 'The installer stopped after it had replaced the program files; read its messages above.'
         return 'replaced'
     }
     Step ('v' + $Installed + ' is still installed. Putting back what was changed for the other version.')
+    $byName = $PSBoundParameters.ContainsKey('Backup')
     if ($Converted -clike 'converted *') {
         $config = Join-Path $Home_ 'config'
         $state = Join-Path $config 'state.sqlite'
         $copies = @(Get-ChildItem -LiteralPath $config -File -Filter 'state.v*-backup-*.sqlite' -ErrorAction SilentlyContinue |
                     Where-Object { $_.Name -cmatch '^state\.v[345]-backup-[0-9]{8}T[0-9]{6}Z\.sqlite\z' -and
-                                   $_.LastWriteTimeUtc -ge $Since.ToUniversalTime().AddSeconds(-2) -and
                                    -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+                    Where-Object { if ($byName) { $Backup -and $_.FullName -ceq $Backup }
+                                   else { $_.LastWriteTimeUtc -ge $Since.ToUniversalTime().AddSeconds(-2) } } |
                     Sort-Object -Property Name -Descending)
         if ($copies.Count -eq 0) {
             Fail 'The state stays converted for the older version: the copy taken before the conversion was not found.'
@@ -3108,10 +3192,14 @@ try {
             try { [IO.File]::Copy($pickKept, $pickKeptCopy, $true) } catch { }
         }
         $converted = 'nothing'
+        $pickBackup = ''
         if ($pickConvert) {
             Step 'Converting the state for the older version, after asking the watcher to stop. A copy of it'
             Step 'as it is now is kept beside it.'
+            # Which copy is this run's, by what the folder held before (Find-NewStateBackup), not by the clock.
+            $pickBackupsBefore = Get-StateBackupKeys -Home_ $installHome
             $converted = Convert-StateForOlder -Home_ $installHome -To $pickSchema
+            $pickBackup = Find-NewStateBackup -Home_ $installHome -Before $pickBackupsBefore
             if ($converted -ceq 'watcher-running') {
                 Fail 'The watcher did not stop within a minute; it was asked to, and was not stopped any other way.'
                 Write-Host 'pick: refused watcher-running'
@@ -3126,6 +3214,23 @@ try {
                 exit $ExitPickRefused
             }
             if ($converted -clike 'converted *') { Write-Host ('pick: state ' + $converted) }
+        }
+    }
+
+    # The install lock on every other route too, taken before a Rust watcher is stopped below and held through the
+    # installer, which takes it again on this thread: a Dashboard Repair or a start at sign-in cannot start the watcher
+    # again between the stop and the older version's installer (review of the beta.2 line's installer, 2026-12-08). A
+    # pick holds it already, from before its conversion.
+    if (-not $Pick) {
+        $installLock = New-Object System.Threading.Mutex($false, 'Local\CodexAutoResume.Install')
+        $installHeld = $false
+        try { $installHeld = $installLock.WaitOne(0) }
+        catch [System.Threading.AbandonedMutexException] { $installHeld = $true }
+        if (-not $installHeld) {
+            Fail 'Another Codex Auto Resume installation is already running.'
+            Step 'Wait for it to finish, then try again.'
+            Step 'Nothing was installed.'
+            exit 1
         }
     }
 
@@ -3181,8 +3286,11 @@ try {
     # payload aside before it copies, so a failure inside it leaves a machine that has
     # been touched. It reports and rolls back its own work; this script must not claim
     # otherwise on its way out.
+    # `$installLock` and `$pickBackup` below are read only where they exist, so this region runs on its own as v0.6.26's
+    # tests run it (StrictMode 2.0), as `$older` is further down.
     $started = $true
     if ($Pick) { $pickHeld = Release-PickLockForRunOutside -Lock $pickLock -Held $pickHeld }
+    elseif (Test-Path variable:installLock) { $installHeld = Release-PickLockForRunOutside -Lock $installLock -Held $installHeld }
     # A throw out of the installer - an unreadable journal, a codex.exe that cannot start - is a failed installer like a
     # non-zero code, so a pick below puts back what it changed in either case (v0.6.23 audit, N2); it used to cross
     # this line into the catch at the end, which only reports, and left the watcher off and the state converted.
@@ -3203,9 +3311,11 @@ try {
     $restored = $null
     if ($Pick -and $code -ne 0) {
         Write-Host ''
+        $restoreFrom = @{}
+        if (Test-Path variable:pickBackup) { $restoreFrom['Backup'] = $pickBackup }
         $restored = Restore-AfterFailedPick -Home_ $installHome -Installed ([string]$installed) -Converted $converted `
                                             -Since $pickSince -KeptCopy $pickKeptCopy -NoStartup:$NoStartup `
-                                            -WasStopped:($pickWatcherStopped -eq $true)
+                                            -WasStopped:($pickWatcherStopped -eq $true) @restoreFrom
     }
     # The Rust watcher stopped for the older installer runs again (review 9, S1), on whichever version is installed now:
     # the older one after its installer ended 0, or the one left after it failed - except where a failed pick's
@@ -3219,7 +3329,13 @@ try {
     $convertedForOlder = (Test-Path variable:converted) -and $converted -clike 'converted *'
     if ($convertedForOlder -and (Test-Path variable:pickWatcherStopped) -and $pickWatcherStopped -eq $false) { $startAgain = $true }
     if ($startAgain -and -not ($restored -ceq 'restored')) {
-        $after = Start-WatcherAfterOlder -Home_ $installHome -NoStartup:$NoStartup
+        # A start that throws - a TEMP folder it cannot write to - is a watcher not started, never the install's failure:
+        # the exit code stays the installer's (review of the beta.2 line's installer, 2026-12-08).
+        try { $after = Start-WatcherAfterOlder -Home_ $installHome -NoStartup:$NoStartup }
+        catch {
+            Warn ('The watcher could not be started: ' + $_.Exception.Message)
+            $after = 'not-started'
+        }
         if ($after -ceq 'started') { Ok 'The watcher that was stopped for the older version''s installer was started again' }
         elseif ($after -ceq 'not-started') {
             Warn 'The watcher that was stopped for the older version''s installer is not running, so nothing is being recovered now.'
