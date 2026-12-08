@@ -651,7 +651,8 @@ pub unsafe fn start(
 }
 
 /// `config.PROJECT_ROOT` for the host's image: the folder above its `bin` (the image's grandparent), the running
-/// program's where the request names no image.
+/// program's where the request names no image, spelled as v0.6.26 spells it (`car_watcher::api::resolved`; the class
+/// seat ci83 fixed in car-bin's project root).
 fn project_root(request: &Value) -> String {
     let image = match request {
         Value::Object(map) => match map.get(&Str::new("image")) {
@@ -662,7 +663,7 @@ fn project_root(request: &Value) -> String {
     }
     .or_else(|| std::env::current_exe().ok())
     .unwrap_or_default();
-    image
+    std::path::PathBuf::from(car_watcher::api::resolved(&image.to_string_lossy()))
         .parent()
         .and_then(std::path::Path::parent)
         .map(|root| root.to_string_lossy().into_owned())
@@ -1155,6 +1156,66 @@ mod tests {
         assert_eq!(project_root(&request), "C:\\h\\app");
         let named = json::from_str(r#"{"argv": [], "image": 3}"#).unwrap();
         assert!(!project_root(&named).is_empty(), "the running program's");
+    }
+
+    /// The 8.3 spelling of the existing `path`, as cmd's `%~sI` gives it, or None where the volume keeps none. Asked of
+    /// cmd, as car-bin's ci83 test asks it: the test makes no Windows call of its own.
+    fn short_path(path: &std::path::Path) -> Option<std::path::PathBuf> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let shown = std::process::Command::new("cmd")
+            .raw_arg(format!(
+                "/d /c for %I in (\"{}\") do @echo %~sI",
+                path.display()
+            ))
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .ok()?;
+        let short = std::path::PathBuf::from(String::from_utf8_lossy(&shown.stdout).trim());
+        (shown.status.success() && short.as_os_str() != path.as_os_str() && short.exists())
+            .then_some(short)
+    }
+
+    /// v0.6.26's `config.PROJECT_ROOT` is found from `Path(__file__).resolve()`: long names for 8.3 ones and the real
+    /// letter case, whatever spelling the program was started by (the class seat ci83 fixed in car-bin's
+    /// `project_root_of`). The host hands its own path as it was started (HostMain.cs's `image`).
+    #[test]
+    fn the_project_root_is_spelled_as_the_resolved_image_spells_it() {
+        struct Scratch(std::path::PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let scratch = Scratch(std::env::temp_dir().join(format!(
+            "car-auditfix An Installation With A Long Name {}",
+            std::process::id()
+        )));
+        let bin = scratch.0.join("app").join("bin");
+        std::fs::create_dir_all(&bin).expect("a scratch installation");
+        let exe = bin.join("CodexAutoResume.exe");
+        std::fs::write(&exe, b"MZ").expect("a stand-in program");
+        let want = std::fs::canonicalize(scratch.0.join("app")).expect("the folder is there");
+        let want = want.to_string_lossy();
+        let want = want.strip_prefix(r"\\?\").unwrap_or(&want).to_owned();
+        let root_of = |image: &str| {
+            let mut map = Map::new();
+            map.insert(Str::new("argv"), Value::Array(Vec::new()));
+            map.insert(Str::new("image"), Value::Str(Str::new(image)));
+            project_root(&Value::Object(map))
+        };
+        assert_eq!(root_of(&exe.to_string_lossy()), want);
+        let upper = exe.to_string_lossy().to_uppercase();
+        assert_eq!(root_of(&upper), want, "the image spelled {upper:?}");
+        if let Some(short) = short_path(&exe) {
+            assert_eq!(
+                root_of(&short.to_string_lossy()),
+                want,
+                "the image {short:?}"
+            );
+        } else {
+            eprintln!("no 8.3 name for {exe:?}: only the letter case was held");
+        }
     }
 
     #[test]

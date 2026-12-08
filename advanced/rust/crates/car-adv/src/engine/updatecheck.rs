@@ -380,8 +380,13 @@ pub(crate) struct ReadBack {
 
 impl Late {
     /// `communicate(timeout=seconds)` again (or the first time): the readers joined with the time left - stdout, then
-    /// stderr - then the exit waited for with what is left; the child back where either has not come in time.
-    pub(crate) fn communicate(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
+    /// stderr - then the exit waited for with what is left; the child back where either has not come in time. Waited
+    /// for outside the runtime's Gil, as `subprocess` waits with the GIL let go (seat advgil).
+    pub(crate) fn communicate(self, seconds: f64) -> Result<Ended, Box<Late>> {
+        crate::runtime::outside_the_gil(move || self.waited(seconds))
+    }
+
+    fn waited(mut self, seconds: f64) -> Result<Ended, Box<Late>> {
         let started = Instant::now();
         let left = || seconds - started.elapsed().as_secs_f64();
         for which in [0, 1] {

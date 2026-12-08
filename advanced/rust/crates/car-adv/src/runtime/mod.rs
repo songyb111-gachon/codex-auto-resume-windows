@@ -216,7 +216,10 @@ pub(crate) fn journal_word(said: &Said, point: Point) -> String {
 /// runtime may be what it waits for: SQLite's busy wait on the advanced state and the state's own lock
 /// ([`outside_the_gil`]; `sqlite3` lets the GIL go around every statement, and a `threading.RLock` acquire waits
 /// without it). REVIEW-adv F1: held there, a claim of core's waited SQLite's whole busy time behind another thread's
-/// state write, which then failed.
+/// state write, which then failed. Seat advgil (AUDIT-LEFT W2): also while car-adv's own I/O helpers wait on Codex, a
+/// pipe, a child or the network (the app-server session's reads and writes, a courier request, `communicate`, the
+/// local API's close), as CPython's socket and pipe reads and `subprocess` waits let it go - a second capability's
+/// hook no longer waits out the first one's request.
 #[derive(Default)]
 pub struct Gil {
     owner: Mutex<(Option<ThreadId>, usize)>,
@@ -290,23 +293,29 @@ impl Gil {
     }
 }
 
-/// Takes every Gil this thread let go of again, in the order it first took them - also when `wait` panics.
+/// Takes every Gil this thread let go of again, in the order it first took them - also when `wait` panics - and
+/// gives HELD its list back.
 struct Again(Vec<(*const Gil, usize)>);
 
 impl Drop for Again {
     fn drop(&mut self) {
+        let mut taken = Vec::with_capacity(self.0.len());
         for (gil, count) in self.0.drain(..) {
             // SAFETY: the pointer was taken from HELD, which holds a Gil only while this thread is inside its
             // `enter` - still on this thread's stack below this call, so the Gil (in its `Shared`) lives.
             unsafe { (*gil).resume(count) };
+            taken.push(gil);
         }
+        HELD.with(|held| *held.borrow_mut() = taken);
     }
 }
 
-/// `wait()` with every Gil this thread holds let go of, and taken again after - as CPython runs `sqlite3_step` and a
-/// lock's acquire with the GIL released. A thread that holds none just waits. `wait` must not enter a runtime.
+/// `wait()` with every Gil this thread holds let go of, and taken again after - as CPython runs `sqlite3_step`, a
+/// lock's acquire and a blocking read or child wait with the GIL released. A thread that holds none just waits, and so
+/// does a wait inside another one (HELD is empty while a wait runs: a helper that waits may call another that does).
+/// `wait` must not enter a runtime.
 pub(crate) fn outside_the_gil<R>(wait: impl FnOnce() -> R) -> R {
-    let held: Vec<*const Gil> = HELD.with(|held| held.borrow().clone());
+    let held: Vec<*const Gil> = HELD.with(|held| std::mem::take(&mut *held.borrow_mut()));
     let mut again = Again(Vec::with_capacity(held.len()));
     for gil in held {
         // SAFETY: as in `Again::drop` - a Gil in HELD is one whose `enter` this thread is inside.

@@ -65,13 +65,13 @@ pub fn installed(home: &str) -> bool {
     car_bin::launcher::core_of(home).is_file() && Path::new(home).join("app").join("src").is_dir()
 }
 
-/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, and
-/// every inheritable handle of this launcher handed down, as gui/HookLauncher.cs's `Process.Start` started it (.NET's
-/// `bInheritHandles` TRUE with no list; seat spawnfix2).
+/// The child as it is started: three piped streams, no window, the installation's folder, the program in quotes, as
+/// gui/HookLauncher.cs's `Process.Start` started it - but with only its own three pipes handed down, where .NET handed
+/// it every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes among them
+/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
 pub fn spawn_for(argv: Vec<String>, cwd: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
-        .with_every_handle_inherited()
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(PathBuf::from(cwd))
 }
@@ -364,9 +364,9 @@ mod tests {
         assert_eq!(answer(&spawn, given(b""), BOUND), None);
     }
 
-    // Seat spawnfix2 (THE PORT RULE; the review of seat spawnfix, MINOR 1): gui/HookLauncher.cs's `Process.Start`
-    // handed the core every inheritable handle of the launcher (`bInheritHandles` TRUE, no list), so the relay's start
-    // does too; Popen's start of the same program holds nothing of it. The child is this test binary in its marker role.
+    // AUDIT-LEFT W5 (row 438): gui/HookLauncher.cs's `Process.Start` handed the core every inheritable handle of the
+    // launcher (`bInheritHandles` TRUE, no list), Codex's pipes among them; the relay's start now hands it only its own
+    // three pipes, as Popen's start of the same program does. The child is this test binary in its marker role.
     const MARK: &str = "\u{1}car-hook-relay\u{1}";
 
     fn argument(name: &str) -> Option<String> {
@@ -403,7 +403,7 @@ mod tests {
     }
 
     #[test]
-    fn the_relay_hands_the_core_every_inheritable_handle_as_process_start_did() {
+    fn the_relay_hands_the_core_nothing_of_the_launchers() {
         use car_platform::spawn::marker::Marker;
         let marker = Marker::new().unwrap();
         let mut argv: Vec<String> = vec![
@@ -419,9 +419,9 @@ mod tests {
             format!("car-marker={}", marker.value()),
         ];
         let relay = spawn_for(argv.clone(), &std::env::temp_dir().to_string_lossy());
-        assert!(relay.every_handle_inherited());
-        assert_eq!(marker_said(&relay), "inherited");
-        assert!(marker.is_set(), "the core set the launcher's marker");
+        assert!(!relay.every_handle_inherited());
+        assert_eq!(marker_said(&relay), "not inherited");
+        assert!(!marker.is_set(), "the core set the launcher's marker");
 
         let marker = Marker::new().unwrap();
         *argv.last_mut().unwrap() = format!("car-marker={}", marker.value());

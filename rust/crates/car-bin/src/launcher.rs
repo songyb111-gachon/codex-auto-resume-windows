@@ -128,13 +128,14 @@ fn join_within(handle: JoinHandle<()>, wait: Duration) {
     }
 }
 
-/// The core's start as gui/McpLauncher.cs's `Process.Start` made it: three redirected streams, no window, the
-/// installation's folder, the program in quotes, and every inheritable handle of this launcher handed down (.NET's
-/// `bInheritHandles` TRUE with no list - Codex's pipes to this launcher among them; seat spawnfix2).
+/// The core's start as gui/McpLauncher.cs's `Process.Start` made it - three redirected streams, no window, the
+/// installation's folder, the program in quotes - but with only the core's own three pipes handed down. .NET handed it
+/// every inheritable handle of this launcher (`bInheritHandles` TRUE with no list), Codex's pipes to this launcher among
+/// them, so a launcher that ended first left Codex waiting for the end of its output until the core ended too
+/// (AUDIT-LEFT W5, row 438: an intended difference from v0.6.26).
 pub fn spawn_for(argv: Vec<String>, home: &str) -> Spawn {
     Spawn::new(argv)
         .with_program_quoted()
-        .with_every_handle_inherited()
         .with_flags(CREATE_NO_WINDOW)
         .with_streams(Stream::Piped, Stream::Piped, Stream::Piped)
         .with_cwd(home)

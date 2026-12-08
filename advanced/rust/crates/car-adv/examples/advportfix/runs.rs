@@ -117,3 +117,44 @@ pub fn finish(case: &Value) -> Value {
         ("came", came(started, &get(2))),
     ])
 }
+
+/// [argv, count, timeout, parts] -> {"ends", "came"}: `count` hooks of one runtime, each on a thread of its own inside
+/// the runtime's Gil, each waiting for its own request with `finish_request` (seat advgil, AUDIT-LEFT W2).
+pub fn beside(case: &Value) -> Value {
+    use car_platform::spawn::{Spawn, Stream, SystemStarter};
+    let Value::Array(parts) = case else {
+        return Value::Null;
+    };
+    let get = |index: usize| parts.get(index).cloned().unwrap_or(Value::Null);
+    let (argv, count, timeout) = (texts(&get(0)), number(&get(1)) as usize, number(&get(2)));
+    let gil = Arc::new(car_adv::runtime::Gil::default());
+    let started = Instant::now();
+    let threads: Vec<_> = (0..count)
+        .map(|_| {
+            let (gil, argv) = (gil.clone(), argv.clone());
+            std::thread::spawn(move || {
+                gil.enter(|| {
+                    let spawn =
+                        Spawn::new(argv).with_streams(Stream::Null, Stream::Piped, Stream::Piped);
+                    let Ok(child) = SystemStarter.start_listed(&spawn) else {
+                        return Value::from("raised");
+                    };
+                    let done = car_adv::engine::anchor::finish_request(child, timeout);
+                    Value::from(if done.timed_out {
+                        "timed_out"
+                    } else {
+                        "exited"
+                    })
+                })
+            })
+        })
+        .collect();
+    let ends: Vec<Value> = threads
+        .into_iter()
+        .map(|thread| thread.join().unwrap_or(Value::Null))
+        .collect();
+    object([
+        ("ends", Value::Array(ends)),
+        ("came", came(started, &get(3))),
+    ])
+}

@@ -21614,3 +21614,31 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
 * For W2 (advgil) and W3 (advhost), same crate: the car-adv files changed here are `product/measuring.rs` (the old `gettempdir` fn is gone, its one caller is `m4_hook_note`) and `examples/advcodex/ops_check.rs` (two ops). Neither
   touches `runtime/mod.rs`, `courier/api.rs` or `codex/session.rs`.
 
+
+## Seat auditfix2: AUDIT-LEFT W2, W3, W5 and car-host's project root (branch `car-v0627-auditfix`, from the beta.3 line `bc5b118bf`, 2026-12-08)
+
+* W2, row 394 (advgil). car-adv's own I/O helpers wait outside the runtime's Gil (`runtime::outside_the_gil`), as CPython lets the GIL go in a
+  socket or pipe read and in `subprocess` waits: `codex/session.rs` (the version check and start in `enter`, every write, `receive_within`'s
+  wait, `close`'s waits), `courier/http.rs` (`opened`: the opener's call), `engine/updatecheck.rs` (`Late::communicate`, so the anchor's
+  `finish_request` and the weekly check), `courier/api.rs` (`Running::close`, the own-name lookup). `outside_the_gil` now takes HELD while it
+  waits and gives it back after, so a wait reached inside another (a session's close calls its own receive) just waits. `codex/sessions.rs`
+  (local rollout file reads) is left as it was. Tests: `tests/advgil_waits.rs` (red before 2 of 3; the mutation "HELD cloned, not taken"
+  hangs the nested-wait test); rustdiff `diffs_portfixa.PortFixABesideDiff` (two 2 s requests on two threads of one runtime end together on
+  both sides; advportfix `beside`). No intended entry.
+* W3, row 396 (advhost). `courier::idna::encode` is the `idna` codec's encode (IDNA 2003: nameprep with Unicode 3.2 NFKC, the prohibited and
+  bidi checks, punycode); `lan_addresses` hands Windows the encoded name, through the seam `lan_addresses_with(name, lookup)`. Nameprep's
+  data is `courier/nameprep_gen.rs`, written by `tests/rustdiff/gen_nameprep.py` from the bundled 3.14.10 (`--check`). car-platform is
+  untouched. Tests: `tests/advhost_idna.rs` (41 answers of the reference's codec; red before, 3 of 3; mutations: no canonical reorder, an
+  equal-class mark not blocking); rustdiff `PortFixAIdnaDiff` (all 1,112,064 code points and 30,000 seeded mixed names equal; the tables
+  current) and `PortFixALanNamedDiff` (gethostname patched, getaddrinfo standing in: nothing is resolved). No intended entry.
+* W5, row 438 (relay). car-bin `launcher::spawn_for` and car-adv-bin `hook_launcher::spawn_for` no longer ask `with_every_handle_inherited`:
+  the core gets only its own three pipes, so Codex reads the end of a launcher's output when the launcher ends. car-platform's `spawn.rs` is
+  untouched (`with_every_handle_inherited` has no product caller left). Tests: car-bin `tests/relay_handles.rs` (the marker, and a launcher
+  that ends while its core - cmd waiting on PING, writing nothing - runs on: EOF at once, ~10 s before the fix) and the hook launcher's marker
+  test. It differs from v0.6.26 on purpose: intended entry `W5-relay-hands-the-core-only-its-pipes` on rustdiff
+  `diffs_stdfix_launcher.McpRelayEndDiff` (the tag's McpLauncher.cs compiled, both launchers ended 2 s after start: reference "when the core
+  ended", Rust "at once"), and a sentence in the v0.6.27-alpha entry of docs/CHANGELOG.md (this line's newest) and its Korean twin.
+* car-host `abi.rs` `project_root()` (the line HANDOFF's ci83 entry names): a real defect of ci83's class. HostMain.cs hands its path as it was
+  started; v0.6.26 found PROJECT_ROOT from `Path(__file__).resolve()`. The image is now resolved (`car_watcher::api::resolved`, car-platform's
+  non-strict realpath) before its grandparent is taken. Test `abi::tests::the_project_root_is_spelled_as_the_resolved_image_spells_it` (red
+  before with the image upper-cased; the 8.3 half runs where the volume keeps 8.3 names). No diff reaches it; no intended entry.

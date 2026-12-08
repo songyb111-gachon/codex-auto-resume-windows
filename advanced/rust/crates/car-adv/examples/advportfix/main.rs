@@ -26,11 +26,17 @@ fn dispatch(op: &str, args: &[Value]) -> Result<Value, String> {
         "gil" => Ok(gil::run(std::path::Path::new(&text(args.first())))),
         "gh" => Ok(runs::gh(args.first().unwrap_or(&Value::Null))),
         "finish" => Ok(runs::finish(args.first().unwrap_or(&Value::Null))),
+        "beside" => Ok(runs::beside(args.first().unwrap_or(&Value::Null))),
         "ensure" => Ok(state::ensure(
             std::path::Path::new(&text(args.first())),
             args.get(1).unwrap_or(&Value::Null),
         )),
         "lan" => Ok(state::lan()),
+        "idna" => Ok(state::idna(args.first().unwrap_or(&Value::Null))),
+        "lan_named" => Ok(state::lan_named(
+            args.first().unwrap_or(&Value::Null),
+            args.get(1).unwrap_or(&Value::Null),
+        )),
         _ => Err("UnknownOp".into()),
     }
 }

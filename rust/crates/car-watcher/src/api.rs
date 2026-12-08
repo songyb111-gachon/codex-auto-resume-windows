@@ -30,6 +30,17 @@ pub fn null(_paths: &car_config::Paths) -> Guarded {
     Guarded::null()
 }
 
+/// A program's path as v0.6.26 spells the module's path it finds `config.PROJECT_ROOT` from (`Path(__file__).resolve()`,
+/// `os.path.realpath` non-strict: long names for 8.3 ones, links followed, the real letter case), for car-host's project
+/// root: the host's image is its path as it was started, which can be an 8.3 one or another letter case. An empty text
+/// is left as it is.
+pub fn resolved(path: &str) -> String {
+    if path.is_empty() {
+        return String::new();
+    }
+    car_platform::paths::realpath(path)
+}
+
 /// The process's logbook as an edition's code writes to it (`logging.getLogger(LOGGER_NAME).info(line)`): the watcher's
 /// one log once its App has made it; in a process with no watcher (the CLI, the bridge, the MCP server) nothing, as
 /// the reference's logger has no handler there.
