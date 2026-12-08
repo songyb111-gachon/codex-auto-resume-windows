@@ -18155,7 +18155,10 @@ Nine tests, all red before (reverse-applied fix: "still waiting/restarting/readi
 the card"), green after. Mutations, one at a time (`nocatch` in place of the catch on that line): each of the ten catches
 turns its test red, except read_all's inner identity catch, whose removal the outer catch answers with the same `unknown`.
 `cargo test -p car-adv --no-fail-fast` 326 passed, 0 failed (27 binaries); `cargo clippy -p car-adv --all-targets -- -D
-warnings` clean; `cargo fmt --check` clean.
+warnings` clean; `cargo fmt --check` clean. rustdiff: the families that drive these commands (`advsurface.py`'s bridge
+lines for advanced-accounts-read/add/switch, `diffs_advnarrow_b` NarrowAccountDiff's switch and restart) never make a job raise,
+so no difference was expected: `run.py -k diffs_advsurface -k NarrowAccountDiff` after a release build of the standard workspace
+and of `advserve` and `advprobe`: 6 tests OK (68.8 s), no new DIFFER and no intended.json entry.
 
 CHANGELOG (advanced edition, for the main session to place): A fault while switching or restarting Codex's account, reading the
 saved accounts' usage, adding a saved account or switching to one no longer leaves that card busy until the watcher restarts; it
