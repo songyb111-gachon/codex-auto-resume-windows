@@ -1,4 +1,4 @@
-"""The popup's waiting-task menu offers what the Dashboard's Pending menu offers (v0.6.23; the owner, 2026-11-11:
+"""The popup's waiting-task menu offers what the Dashboard's Pending menu offers (v0.6.23; the maintainer, 2026-11-11:
 "팝업에서 대기중인 거 우클릭 할 때 뜨는거랑 앱 내 대기에서 우클릭 할때 뜨는 기능 양이 같으면 편할 거 같아", and for how:
 "대시보드 창 띄우기").
 

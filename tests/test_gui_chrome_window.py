@@ -248,7 +248,7 @@ class CaptionWindowTests(unittest.TestCase):
         self.assertFalse(close["MaximizeButton"]["shown"])
         self.assertTrue(close["CloseButton"]["shown"])
         pair = self.answer["dialogs"]["pair"]["buttons"]
-        # v0.6.24-beta.2 (the owner's rule, hide what cannot work; live re-check 7): no greyed minimise beside a working
+        # v0.6.24-beta.2 (the maintainer's rule, hide what cannot work; live re-check 7): no greyed minimise beside a working
         # maximise - a dialog shows the buttons that work and no other.
         self.assertFalse(pair["MinimizeButton"]["shown"], "a dialog that cannot minimise shows no minimise")
         self.assertEqual((pair["MaximizeButton"]["shown"], pair["MaximizeButton"]["on"]), (True, True), "it resizes")
@@ -259,7 +259,7 @@ class CaptionWindowTests(unittest.TestCase):
         card = self.answer["dialogs"]["pair"]["card"]
         right = card[0] + card[2]
         boxes = {name: pair[name]["box"] for name in pair}
-        # v0.6.24-beta.2 (the owner, 2026-11-16): the Close cross's right end as far from the dialog's right edge as the
+        # v0.6.24-beta.2 (the maintainer, 2026-11-16): the Close cross's right end as far from the dialog's right edge as the
         # title's first letter from its left - 16 + 6 and what the text drawing keeps before a letter; held to the pixel by
         # the title audit and tests/test_gui_v0624_dialog_title_row.py. The cross: strokes 1 to 9 of a 10 px box centred in
         # the 34 px button, round caps half the 1.3 px stroke past them.

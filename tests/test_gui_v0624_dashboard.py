@@ -1,12 +1,12 @@
-r"""v0.6.24-beta.2: the Dashboard's new proportions (the owner's decision of 2026-11-16, from mockups).
+r"""v0.6.24-beta.2: the Dashboard's new proportions (the maintainer's decision of 2026-11-16, from mockups).
 
-- The window opens 1000 by 618 at text size 1 (SettingsForm.OpeningHeight; the owner's decision of 2026-11-18, from real
+- The window opens 1000 by 618 at text size 1 (SettingsForm.OpeningHeight; the maintainer's decision of 2026-11-18, from real
   renders, the Overview's cards not growing; 588 in beta.2, 664 and 681 with the caption room before).
 - The header card stays two lines and is 76 px tall at 100 % (HeroHeight: HeroPadY above and below the two lines).
 - No footer card under any page but Settings: the save bar is Settings' alone, inside the height every page has, with the
   reopen note, Restore defaults and Save; the Close button is gone (the header's X closes the window).
 - The version - and an advanced edition's word beside it, as the window says it everywhere else (VersionLabel; the
-  standard edition is named nowhere, the owner's rule of 2026-10-05) - is a small raised pill at the outer end of the page
+  standard edition is named nowhere, the maintainer's rule of 2026-10-05) - is a small raised pill at the outer end of the page
   tabs (VersionPill): centred on them, never over a tab, never reached by the Tab key, pressed as the version was
   (VersionPressed), named for a screen reader whole; where the tabs need the width it shows the version alone, then none;
   mirrored to the left end for a language written right to left.
@@ -323,7 +323,7 @@ namespace CodexAutoResume
                     var pages = new Dictionary<string, object>();
                     foreach (string page in PageOrder) pages[page] = form.ProportionsPage(page);
                     answer["pages"] = pages;
-                    // v0.6.24-beta.2 (the owner, 2026-11-17, row 17, option C): with the watcher off, Start watcher in the Right
+                    // v0.6.24-beta.2 (the maintainer, 2026-11-17, row 17, option C): with the watcher off, Start watcher in the Right
                     // now card in Pause's place and nothing in the header; once it runs, Pause and no Start watcher.
                     form.ShowPage("overview");
                     var actions = new Dictionary<string, object>();
@@ -404,7 +404,7 @@ namespace CodexAutoResume
                     grown["findings"] = string.Join(" | ", findings.ToArray());
                     answer["grown"] = grown;
                     form.ClientSize = opening;
-                    // A press on the pill is a press on the version (VersionPressed), and one press is the egg (the owner,
+                    // A press on the pill is a press on the version (VersionPressed), and one press is the egg (the maintainer,
                     // 2026-11-16): the sentence on its way or said. Then, as if the sweep had ended, the sentence said, and a
                     // press on the version's words 2 s later - a new run - starts it again from its start, nothing stacked on the
                     // line's own words. The presses' clock is the probe's.
@@ -424,7 +424,7 @@ namespace CodexAutoResume
                     answer["labelPress"] = form.ProportionsAside();
                     answer["twoRuns"] = string.Join(",", form.EggsPlayed.ToArray());
                     answer["sentence"] = form.S("status.aside", "It's okay if it stops. I'll pick it up.");
-                    // The sixth press in a row plays a special egg instead (the owner, 2026-11-16, "6번", "3개 중 하나가 랜덤으로
+                    // The sixth press in a row plays a special egg instead (the maintainer, 2026-11-16, "6번", "3개 중 하나가 랜덤으로
                     // 뜨게 하자"): four runs of six presses, the picks given (0, then 0, 0 and 1 of the two left), the count
                     // read standing in (3, then 0). Never shown, nothing here may move: each is its sentence alone, at once.
                     form.auditing = false;
@@ -456,7 +456,7 @@ namespace CodexAutoResume
                     }
                     answer["runs"] = runs;
                     answer["asked"] = new List<object>(asked);   // the four rounds' picks, before the runs below
-                    // The owner, 2026-11-17: one run of six, 0.3 s apart, plays the one-press egg once and the special one
+                    // The maintainer, 2026-11-17: one run of six, 0.3 s apart, plays the one-press egg once and the special one
                     // alone - what the run played, in order, and the line as the special egg starts on it.
                     clock = Math.Max(clock, form.SpecialUntil) + 2000;
                     form.EggsPlayed.Clear();
@@ -468,7 +468,7 @@ namespace CodexAutoResume
                     answer["oneRun"] = string.Join(",", form.EggsPlayed.ToArray());
                     answer["oneRunAside"] = form.ProportionsAside();
                     answer["oneRunSweeping"] = form.stateDot.Sweeping;
-                    // The owner, 2026-11-17, pressing on past six: thirty presses 0.3 s apart. A special egg ignores every press
+                    // The maintainer, 2026-11-17, pressing on past six: thirty presses 0.3 s apart. A special egg ignores every press
                     // while it plays (its sentence's whole time, SpecialUntil); the next press after it begins a new run.
                     clock = form.SpecialUntil + 2000;
                     form.EggsPlayed.Clear();
@@ -600,8 +600,8 @@ class DashboardProportionsTests(unittest.TestCase):
                 self.assertEqual(pill["fit"], "whole")
                 self.assertEqual(pill["findings"], "", "the layout audit's AuditPill")
                 self.assertIn("0.6.24", pill["text"])
-                # v0.6.24 (the owner, 2026-11-18): the version alone, the edition told by its ink and to a screen reader.
-                # v0.6.27 (the owner, 2026-12-05, "알약에서만 빼줘"): and without its pre-release part, "0.6.24" for 0.6.24-beta.2
+                # v0.6.24 (the maintainer, 2026-11-18): the version alone, the edition told by its ink and to a screen reader.
+                # v0.6.27 (the maintainer, 2026-12-05, "알약에서만 빼줘"): and without its pre-release part, "0.6.24" for 0.6.24-beta.2
                 # (test_gui_pill_no_prerelease).
                 self.assertEqual(pill["text"], "0.6.24", "the number alone (2026-11-19, 2026-12-05), never the edition's word")
                 self.assertEqual(pill["name"], pill["text"] + " " + said["advancedWord"], "a screen reader is told both")
@@ -621,7 +621,7 @@ class DashboardProportionsTests(unittest.TestCase):
                 self.assertEqual(standard["text"], "0.6.24", "the standard edition is named nowhere (2026-10-05)")
 
     def test_the_tab_row_s_ends_stand_inside_the_header_card_s_edges(self):
-        """The owner, 2026-11-17 (the design canvas's row 18): a round end lined up on a straight edge looks as if it sticks
+        """The maintainer, 2026-11-17 (the design canvas's row 18): a round end lined up on a straight edge looks as if it sticks
         out, so the version's pill at the tab row's end and the first tab at its start stand Brand.PillInset inside the
         header card's edges - mirrored, the other way round. The value is the constant's, not a number written here."""
         for locale in LOCALES:
@@ -642,7 +642,7 @@ class DashboardProportionsTests(unittest.TestCase):
                 if narrow["fit"] == "version":
                     self.assertEqual(narrow["text"], "0.6.24")
                     self.assertIn(said["advancedWord"], narrow["name"], "the edition is still said to a screen reader")
-                # v0.6.24 (the owner, 2026-11-18): never hidden - where even the closest tabs leave no room, in the header
+                # v0.6.24 (the maintainer, 2026-11-18): never hidden - where even the closest tabs leave no room, in the header
                 # card (test_gui_pill_room).
                 self.assertEqual(said["tooNarrow"]["fit"], "header", "where even the version does not fit, in the header")
                 self.assertEqual(said["tooNarrow"]["findings"], "")
@@ -656,14 +656,14 @@ class DashboardProportionsTests(unittest.TestCase):
                 self.assertEqual(grown["before"], "whole")
                 # The tabs grown until the whole pill no longer fits beside them, on any screen and in any font (dev CI
                 # 44034443580: the runners' narrower fonts left room for it): the tabs drawn closer, then the pill shortened
-                # or in the header card (v0.6.24, the owner, 2026-11-18: never hidden), never over a tab.
+                # or in the header card (v0.6.24, the maintainer, 2026-11-18: never hidden), never over a tab.
                 self.assertTrue(grown["grew"], "the tabs came to need the pill's room")
                 self.assertIn(grown["fit"], ("whole", "version", "header"), "the pill gives way to the tabs, and stays")
                 self.assertEqual(grown["cut"], "", "no tab cut off at the strip's end")
                 self.assertEqual(grown["findings"], "")
 
     def test_one_press_on_the_pill_is_the_easter_egg(self):
-        """The owner, 2026-11-16: "이스터에그 버전 알약 한번만 눌러도 뜨게 하자" - let one press on the version pill show the
+        """The maintainer, 2026-11-16: "이스터에그 버전 알약 한번만 눌러도 뜨게 하자" - let one press on the version pill show the
         easter egg (seven presses, each within 1.8 s, were asked before). Every press shows it; a press while it shows starts
         it again from its start, and nothing stacks: the line's own words stay behind the sentence."""
         for locale in LOCALES:
@@ -685,7 +685,7 @@ class DashboardProportionsTests(unittest.TestCase):
                                      "from its start: the line's own words while the sweep plays again, never the sentence held")
 
     def test_as_much_room_above_the_tab_row_as_below_it(self):
-        """The owner, 2026-11-17 (the design canvas's row 15, option C, "촘촘하게"): 10 px from the header card's foot to the
+        """The maintainer, 2026-11-17 (the design canvas's row 15, option C, "촘촘하게"): 10 px from the header card's foot to the
         tabs' faces and 10 px from them to the top of the page's cards, on every page - it was 6 above and 20 below."""
         for locale in LOCALES:
             for page, at in self.answer[locale]["pages"].items():
@@ -697,7 +697,7 @@ class DashboardProportionsTests(unittest.TestCase):
                     self.assertLessEqual(abs(above - below), 1)
 
     def test_with_the_watcher_off_start_watcher_stands_in_pause_s_place(self):
-        """The owner, 2026-11-17 (the design canvas's row 17, option C): with the watcher off the header shows the state
+        """The maintainer, 2026-11-17 (the design canvas's row 17, option C): with the watcher off the header shows the state
         only, and the Right now card's button is Start watcher in place of Pause recovery - the two never stand together."""
         for locale in LOCALES:
             actions = self.answer[locale]["watcherActions"]
@@ -720,7 +720,7 @@ class DashboardProportionsTests(unittest.TestCase):
                     self.assertEqual(sx, px, "the same left edge")
 
     def test_a_run_plays_the_one_press_egg_once_and_the_special_one_alone(self):
-        """The owner, 2026-11-17: "6번 눌러야 뜨는 이스터에그를 보기 위해 여러번 클릭할 때, 1번 누르면 뜨는 이스터에그 시작이
+        """The maintainer, 2026-11-17: "6번 눌러야 뜨는 이스터에그를 보기 위해 여러번 클릭할 때, 1번 누르면 뜨는 이스터에그 시작이
         계속 반복해 / 둘이 중첩되어있네" - pressing towards the sixth restarted the one-press egg at every press, and the two
         overlapped. Within a run only its first press plays the one-press egg; the sixth clears it, nothing of it left, and
         plays the special egg alone; a press after 1.8 s of quiet is a new run."""
@@ -755,7 +755,7 @@ class DashboardProportionsTests(unittest.TestCase):
                            "without the band the line is there: the case reproduces the re-check's")
 
     def test_pressing_on_past_six_shows_one_egg_at_a_time(self):
-        """The owner, 2026-11-17: "여섯번보다 더 계속 누를 경우는? 정확히 6번만 누르진 않을거잖아". Thirty presses 0.3 s apart:
+        """The maintainer, 2026-11-17: "여섯번보다 더 계속 누를 경우는? 정확히 6번만 누르진 않을거잖아". Thirty presses 0.3 s apart:
         the one-press egg, a special one, the one-press egg again, another special one - never the same twice - each alone;
         a press while a special egg plays neither counts nor starts anything."""
         for locale in LOCALES:
@@ -771,7 +771,7 @@ class DashboardProportionsTests(unittest.TestCase):
                 self.assertTrue(all(said["pressesDuring"]), "a press during a special egg changed something")
 
     def test_the_sixth_press_in_a_row_plays_a_special_egg(self):
-        """The owner, 2026-11-16: "여러번 누를때의 이스터에그도 별도로 만들자" - a separate egg for many presses - "3개 중
+        """The maintainer, 2026-11-16: "여러번 누를때의 이스터에그도 별도로 만들자" - a separate egg for many presses - "3개 중
         하나가 랜덤으로 뜨게 하자" - one of three at random - and "6번": five presses are the one-press egg each, the sixth (each
         within 1.8 s of the last) one of the three special ones instead, and the run starts again."""
         for locale in LOCALES:

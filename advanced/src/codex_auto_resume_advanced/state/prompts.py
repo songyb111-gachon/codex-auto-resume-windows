@@ -13,7 +13,7 @@ now running, at a time, or on a schedule - in order, each once.
 
 The file refuses words on a prompt that is done or cancelled, a series past 30 occurrences or an `until` past 30 days
 (the file's own CHECK, which rows written before v0.6.23 fill; a new series writes none and ends with its occurrences:
-the owner, 2026-11-10), and a recurring prompt without its every; this module refuses the rest: fifty waiting in all, twenty to a conversation.
+the maintainer, 2026-11-10), and a recurring prompt without its every; this module refuses the rest: fifty waiting in all, twenty to a conversation.
 """
 from __future__ import annotations
 
@@ -218,7 +218,7 @@ class PromptsMixin:
 
     def cancel_prompt(self, prompt_id, at=None) -> str:
         """A person's Cancel of one prompt, its words gone - "cancelled"; or, for an occurrence Codex already holds
-        in its queue, "withdrawing": core takes it back (the owner's answer of 2026-10-09), and the move it tells
+        in its queue, "withdrawing": core takes it back (the maintainer's answer of 2026-10-09), and the move it tells
         ends it. Refused (being_sent) while its occurrence is being sent, and for a prompt not still to go."""
         if type(prompt_id) is not int:
             raise StateError("invalid prompt id")

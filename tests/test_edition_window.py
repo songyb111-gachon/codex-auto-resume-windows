@@ -143,7 +143,7 @@ class PointTests(unittest.TestCase):
                                  "PendingBuilt": "gui/Dashboard.cs", "ArgumentParsed": "gui/Dashboard.cs",
                                  "ReopenArgumentsWritten": "gui/Dashboard.cs", "CellsWritten": "gui/Dashboard.cs",
                                  "RenderStateNamed": "gui/Dashboard.cs",
-                                 # v0.6.19 (the owner's decision of 2026-10-24).
+                                 # v0.6.19 (the maintainer's decision of 2026-10-24).
                                  "UsageAsked": "gui/Dashboard.cs", "UsageNoted": "gui/Dashboard.cs",
                                  # and Pending as one list.
                                  "ListRowsJoined": "gui/Dashboard.cs", "PendingButtonsBuilt": "gui/Dashboard.cs",
@@ -179,7 +179,7 @@ class PointTests(unittest.TestCase):
                         calls[point] = calls.get(point, 0) + 1
         self.assertEqual(calls, {"DashboardBuilt": 1, "SnapshotApplied": 2, "PendingBuilt": 1, "ArgumentParsed": 1,
                                  "ReopenArgumentsWritten": 1, "CellsWritten": 1, "RenderStateNamed": 1,
-                                 # v0.6.19 (the owner's decision of 2026-10-24): a click's usage reading, and Why it is
+                                 # v0.6.19 (the maintainer's decision of 2026-10-24): a click's usage reading, and Why it is
                                  # waiting's usage lines.
                                  "UsageAsked": 2, "UsageNoted": 1,
                                  # and Pending as one list.

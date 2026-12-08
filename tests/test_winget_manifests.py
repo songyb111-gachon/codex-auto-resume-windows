@@ -1,6 +1,6 @@
 """The winget manifests of both editions: build/winget_manifests.py.
 
-It writes the multi-file manifest the owner submits to microsoft/winget-pkgs - version, installer, the en-US
+It writes the multi-file manifest the maintainer submits to microsoft/winget-pkgs - version, installer, the en-US
 default locale and a ko-KR locale - for the standard and the advanced edition. Held here, against a sample
 release.json and no network:
 

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Le registre des fonctions avancées ne peut pas être lu, donc les voies ne peuvent pas être distinguées.",
   "page.report.refused.ledger_unreadable": "Le registre des fonctions avancées ne peut pas être lu, donc les voies ne peuvent pas être distinguées.",
   "page.report.refused.login_invalid": "Ce n'est pas un identifiant GitHub.",
-  "page.report.refused.login_owner": "Le propriétaire du projet ajoute des preuves avec l'outil du mainteneur, pas sous forme de rapport.",
+  "page.report.refused.login_owner": "La personne qui maintient le projet ajoute des preuves avec son propre outil, pas sous forme de rapport.",
   "page.report.refused.login_reserved": "Windows réserve ce nom à un périphérique, donc aucun dossier ne peut le porter.",
   "page.report.refused.no_engine_version": "Aucune version de Codex n'est encore connue : démarrez Codex et laissez le surveillant tourner une fois.",
   "page.report.refused.no_state": "Ce PC n'a encore aucun enregistrement de récupération.",

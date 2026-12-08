@@ -143,7 +143,7 @@ class PageTests(PageCase):
         self.assertEqual(found["column"], words["page.resets.field.conversation"])
 
     def test_the_list_is_on_history_s_card_on_a_ground_and_no_plain_panel_holds_it(self):
-        """v0.6.20 (the owner, 2026-10-28): the dialog's list stands on the card History's does (DialogListCard): the dialog
+        """v0.6.20 (the maintainer, 2026-10-28): the dialog's list stands on the card History's does (DialogListCard): the dialog
         built and never shown, its list's host is in a SoftCard that stands on a ground, with no plain Panel between that
         ground and the dialog - the empty string is SettingsForm.ListOffCard finding nothing to say."""
         found = self.of("scenario_editor")[0]["dialogs"][0]["find"]

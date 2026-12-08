@@ -49,13 +49,13 @@ REAL_STEER = ipc.steer_turn
 class DefinitionTests(unittest.TestCase):
     def test_it_is_offered_whole_and_names_what_it_departs_from(self):
         self.assertEqual(problems(STEER_SEND), [])
-        self.assertIs(registry.REGISTRY.get("steer_send"), STEER_SEND, "offered, not hidden: the owner's decision")
+        self.assertIs(registry.REGISTRY.get("steer_send"), STEER_SEND, "offered, not hidden: the maintainer's decision")
         for standard in ("A4", "B3", "A2", "A1", "A8", "A17", "A20", "A26", "D2", "H2", "H6"):
             self.assertIn(standard, STEER_SEND.departs_from)
         self.assertEqual(STEER_SEND.measurements, (Measurement.MIPC, Measurement.MSTEER2))
         self.assertEqual(STEER_SEND.requires, ("prompt_queue",), "written in the prompt queue's editor")
         shown = [definition.id for definition in registry.shown(registry.REGISTRY)]
-        # 2026-10-31 (the owner's order): right after the chat, which follows Open Codex on a notice.
+        # 2026-10-31 (the maintainer's order): right after the chat, which follows Open Codex on a notice.
         self.assertEqual(shown[shown.index("codex_chat") + 1], "steer_send", "after the chat")
 
     def test_its_statement_and_words_are_in_every_language(self):
@@ -246,7 +246,7 @@ class ListingTests(SteerCase):
         plug, runtime = self.on()
         (item,) = [each for each in runtime.arming.listing()["capabilities"] if each["id"] == "steer_send"]
         self.assertIs(item["sends"], True)
-        # The registry's own ceilings (120 and 60 since the owner's table of 2026-11-05), as the listing hands them on.
+        # The registry's own ceilings (120 and 60 since the maintainer's table of 2026-11-05), as the listing hands them on.
         self.assertEqual(item["ceilings"], {"per_day": STEER_SEND.ceilings.per_day,
                                             "per_conversation": STEER_SEND.ceilings.per_conversation})
         self.assertEqual((STEER_SEND.ceilings.per_day, STEER_SEND.ceilings.per_conversation), (120, 60))

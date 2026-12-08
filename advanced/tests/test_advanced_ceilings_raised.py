@@ -1,4 +1,4 @@
-"""The advanced edition's ceilings, raised (v0.6.22; the owner's table of 2026-11-05, "고급판 다른 기능도 여유주자").
+"""The advanced edition's ceilings, raised (v0.6.22; the maintainer's table of 2026-11-05, "고급판 다른 기능도 여유주자").
 
 Each value of the table is pinned here, with the choices some capabilities offer, every second copy of a number the
 registry holds (the engines' own caps, core's bounds a plug cannot widen) and the words that tell a person the number,

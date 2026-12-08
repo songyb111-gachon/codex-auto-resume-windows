@@ -12,7 +12,7 @@ without a reply. Please continue from where you stopped." (A26). Judged by kinds
 * P8, the errand, at most once a minute: the conversations with a turn completed in the last hour (codex/turns.recent),
   each one's latest turn looked at twice, SECOND_LOOK apart, at least SETTLE_AFTER after it completed and the same
   both times; then a goal Codex keeps going (active) or that Codex's own loop guard stopped (blocked) is left alone -
-  noted, never written (the owner's answer of 2026-10-09) - and goals that cannot be read leave it to the standard
+  noted, never written (the maintainer's answer of 2026-10-09) - and goals that cannot be read leave it to the standard
   edition. Once a turn: the key is the turn's (state/continuations.py). Twice a chain: a chain is the run of empty
   turns each the very next turn after a continuation of this edition's that was delivered; its third is not made,
   noted `chain_spent`.

@@ -1329,14 +1329,14 @@ class WindowThemeTests(unittest.TestCase):
             fore, card = hex_of(version["fore"]), hex_of(version["card"])
             with self.subTest(theme):
                 self.assertEqual(card, brand.card_ground(theme).upper())
-                # v0.6.24 (the owner, 2026-11-18): the advanced edition's version in its own ink (brand.tokens.EDITION_INK),
+                # v0.6.24 (the maintainer, 2026-11-18): the advanced edition's version in its own ink (brand.tokens.EDITION_INK),
                 # the standard edition's in the secondary one - text's contrast either way.
                 self.assertIn(fore, (tokens["muted"].upper(), EDITION_INK[theme].upper()))
                 self.assertGreaterEqual(brand.contrast(fore, card), 4.5, "%s on %s" % (fore, card))
 
     def test_each_outcome_s_bar_is_the_colour_of_its_part_in_the_success_rate(self):
         """The Statistics page draws each outcome's bar in one of three colours, by what it means for the success rate
-        (the owner, 2026-11-08): the accent for a success (recovered, superseded, a legacy delivery), the warning colour for an outcome the rate counts as not
+        (the maintainer, 2026-11-08): the accent for a success (recovered, superseded, a legacy delivery), the warning colour for an outcome the rate counts as not
         succeeded, a muted slate (paused) for one it leaves out - and for a group the window does not know. Which is
         which is the statistics answer's outcome_groups, the rule the rate's denominator is summed by, never a second
         list in the window. Each reads at 3:1 or better on the card, as a graphic must, in light and in dark."""

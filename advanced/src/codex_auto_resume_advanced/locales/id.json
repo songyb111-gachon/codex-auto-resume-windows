@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Buku besar fitur tingkat lanjut tidak dapat dibaca, jadi jalurnya tidak bisa dibedakan.",
   "page.report.refused.ledger_unreadable": "Buku besar fitur tingkat lanjut tidak dapat dibaca, jadi jalurnya tidak bisa dibedakan.",
   "page.report.refused.login_invalid": "Itu bukan login GitHub.",
-  "page.report.refused.login_owner": "Pemilik proyek menambahkan bukti dengan alat pengelola, bukan sebagai laporan.",
+  "page.report.refused.login_owner": "Pengelola proyek menambahkan bukti dengan alatnya sendiri, bukan sebagai laporan.",
   "page.report.refused.login_reserved": "Windows mencadangkan nama itu untuk perangkat, jadi tidak ada folder yang bisa memakainya.",
   "page.report.refused.no_engine_version": "Belum ada versi Codex yang diketahui: jalankan Codex dan biarkan pemantau berjalan sekali.",
   "page.report.refused.no_state": "PC ini belum punya catatan pemulihan.",

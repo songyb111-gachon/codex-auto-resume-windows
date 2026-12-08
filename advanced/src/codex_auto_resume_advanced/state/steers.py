@@ -8,7 +8,7 @@
 A steer is written `requested` by the Dashboard's request (control/steer.py) and taken by the watcher alone
 (engine/steer.py): `claim` moves it to `sending` in one transaction, before its one write to the Codex app - so two
 errands can never both write it, and a crash after the claim never writes it again (`settle_cut_short` settles it
-unconfirmed). The words are kept after the send, by the owner's decision of 2026-10-29, so History shows exactly what
+unconfirmed). The words are kept after the send, by the maintainer's decision of 2026-10-29, so History shows exactly what
 went in: the Codex app does not show a steered line (MSTEER2). The journal's pass bounds the table, 30 days and 1,000
 rows (state/journal.py).
 """

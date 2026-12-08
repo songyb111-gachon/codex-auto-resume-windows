@@ -1,4 +1,4 @@
-r"""v0.6.24-beta.2: the setup window has the Dashboard's own squircle corner (the owner, 2026-11-16: "설치앱은 스쿼글이 아닌가?").
+r"""v0.6.24-beta.2: the setup window has the Dashboard's own squircle corner (the maintainer, 2026-11-16: "설치앱은 스쿼글이 아닌가?").
 
 gui/InstallerWindow.cs asks for it with the Dashboard's one call, ChromeHost.OwnCorner (gui/SoftChrome.cs), so the corner
 is the shared one of gui/SoftWindowShape.cs - its region, its companion (the hairline, the edge and the shadow), DWM's
@@ -278,7 +278,7 @@ namespace CodexAutoResume
         // Minimised without being activated - as the minimise button or Win+D leaves it - and back as the taskbar brings
         // it, shown without being activated (ShowWindow: SetWindowPlacement would bring a window placed off every monitor
         // onto one). With `plant`, WinForms holds a size Windows' frame and caption bigger to give back (as it did on CI and
-        // on the owner's monitors for the Dashboard).
+        // on the maintainer's monitors for the Dashboard).
         static List<object> Round(InstallerWindow window, bool plant)
         {
             IntPtr h = window.Handle;

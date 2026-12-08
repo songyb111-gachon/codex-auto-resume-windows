@@ -1,4 +1,4 @@
-"""A capability that needs another (v0.6.16-beta.3, registry.CapabilityDef.requires, the owner's rule):
+"""A capability that needs another (v0.6.16-beta.3, registry.CapabilityDef.requires, the maintainer's rule):
 turning one on turns on what it requires in the same confirmation; turning a required one off turns off
 what requires it, named first; a required one an administrator forbids, or whose compatibility failed
 here, keeps the dependent off, with the reason.
@@ -129,7 +129,7 @@ class OneConfirmationTests(RequireCase):
         self.assertEqual(self._states()["test_dep"], ArmingState.ARMED)
 
     def test_a_requirement_failed_here_refuses_the_whole_arm_whatever_is_confirmed(self):
-        """The owner's rule: an administrator's policy or a Failed-here grade on the required one keeps the dependent
+        """The maintainer's rule: an administrator's policy or a Failed-here grade on the required one keeps the dependent
         off, with the reason - a Failed-here warning confirmed in `also` turns neither on."""
         self.compat = _view_both(req_state="FAILED_HERE")
         shown = [str(word) for word in self.rt.arming.warnings(self.rt.registry.get("test_req"))]

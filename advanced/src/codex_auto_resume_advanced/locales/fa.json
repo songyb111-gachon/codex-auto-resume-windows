@@ -735,7 +735,7 @@
   "page.report.refused.ledger_newer": "دفتر قابلیت‌های پیشرفته خوانده نمی‌شود؛ تفکیک مسیرها ممکن نیست.",
   "page.report.refused.ledger_unreadable": "دفتر قابلیت‌های پیشرفته خوانده نمی‌شود؛ تفکیک مسیرها ممکن نیست.",
   "page.report.refused.login_invalid": "این نام کاربری GitHub نیست.",
-  "page.report.refused.login_owner": "مالک پروژه شواهد را با ابزار نگهدارنده اضافه می‌کند، نه به‌صورت گزارش.",
+  "page.report.refused.login_owner": "نگهدارندهٔ پروژه شواهد را با ابزار خودش اضافه می‌کند، نه به‌صورت گزارش.",
   "page.report.refused.login_reserved": "ویندوز این نام را برای دستگاه رزرو کرده است؛ نمی‌توان پوشه‌ای با این نام ساخت.",
   "page.report.refused.no_engine_version": "هنوز نسخهٔ Codex مشخص نیست: Codex را باز کنید و اجازه دهید ناظر یک بار اجرا شود.",
   "page.report.refused.no_state": "این رایانه هنوز رکورد بازیابی ندارد.",

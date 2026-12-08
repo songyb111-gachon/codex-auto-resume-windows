@@ -160,7 +160,7 @@
   "page.report.refused.ledger_newer": "The advanced features' ledger cannot be read, so routes cannot be told apart.",
   "page.report.refused.ledger_unreadable": "The advanced features' ledger cannot be read, so routes cannot be told apart.",
   "page.report.refused.login_invalid": "That is not a GitHub login.",
-  "page.report.refused.login_owner": "The project's owner adds evidence with the maintainer's tool, not as a report.",
+  "page.report.refused.login_owner": "The project's maintainer adds evidence with their own tool, not as a report.",
   "page.report.refused.login_reserved": "Windows keeps that name for a device, so no folder can have it.",
   "page.report.refused.no_engine_version": "No Codex version is known yet: start Codex and let the watcher run once.",
   "page.report.refused.no_state": "This PC has no recovery records yet.",

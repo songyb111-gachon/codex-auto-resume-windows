@@ -1,6 +1,6 @@
 """The Codex panel's header reads as one line to the eye (v0.6.24 final), as the icon's card's does.
 
-The owner, 2026-11-18, of the hover card's first row: "여기도 정렬이 안 맞아보여" - and the same was asked of every header
+The maintainer, 2026-11-18, of the hover card's first row: "여기도 정렬이 안 맞아보여" - and the same was asked of every header
 with that pattern. The panel's has it twice: the light beside the state word (".hero-state": the light and an h1), and
 the edition's word after the version in the line above it (".eyebrow .edition").
 

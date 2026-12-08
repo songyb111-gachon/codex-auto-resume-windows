@@ -11,7 +11,7 @@ record holds booleans, counts, the engine's own closed words, verdicts, and ids 
 aliases the diagnostics export writes. Anything else is refused rather than written, so a
 measurement can never be the thing that publishes what the whole product is careful to keep in.
 
-The directory is the source tree's `docs/evidence/live/`, because the owner runs the harness
+The directory is the source tree's `docs/evidence/live/`, because the maintainer runs the harness
 from the source on a throwaway conversation, never against the real install (agents never do).
 An installed copy has no such directory, and the writer says so rather than inventing one.
 """

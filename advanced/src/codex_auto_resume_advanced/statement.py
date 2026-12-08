@@ -267,20 +267,20 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "editor.images", "editor.images.add", "editor.images.help", "editor.images.kept", "editor.images.remove", "editor.images.picture",
     "queue.images", "refused.image_refused", "refused.image_too_large", "refused.images_full",
     "refused.images_unavailable"))
-# Pending's one list (v0.6.19, #50; the owner's decision of 2026-10-24: advanced/gui/AdvancedSchedule.cs): the Kind of a
+# Pending's one list (v0.6.19, #50; the maintainer's decision of 2026-10-24: advanced/gui/AdvancedSchedule.cs): the Kind of a
 # message's and a rule's row, what a message does while a turn runs, History's completed messages and Delete completed,
 # and the prompt queue's card pointing to Pending. The tab strip's words went with the strip.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "pending.kind.message", "pending.kind.rule", "pending.rule.held", "confirm.clear_both",
     "confirm.clear", "done.cleared", "done.cleared_kept", "scheduled.state.delivered",
     "scheduled.state.handed_over", "scheduled.mode.wait", "scheduled.mode.queue", "queue.moved"))
-# See an example (v0.6.20, the owner's decision of 2026-10-29: advanced/gui/AdvancedExamples.cs): the button at the end of a
+# See an example (v0.6.20, the maintainer's decision of 2026-10-29: advanced/gui/AdvancedExamples.cs): the button at the end of a
 # capability's About this feature card, and the view it opens - its title, its note that the sample is made up, and its two
 # panes' captions.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "example.button", "example.title", "example.before", "example.after", "example.note"))
 # early_reset on Pending (v0.6.19, #50: advanced/gui/AdvancedEarly.cs): what Why it is waiting says of its last reading. Its
-# line's Check now and settings button went with the line (the owner's decision of 2026-10-24), and their words.
+# line's Check now and settings button went with the line (the maintainer's decision of 2026-10-24), and their words.
 PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     "early.none", "early.available_first", "early.lifted", "early.limited", "early.unknown", "early.not_read"))
 # v0.6.20 (push_notices, status_feed - the courier): what a push says (its event in words and the edition, also the card's
@@ -381,7 +381,7 @@ PAGE_KEYS = PAGE_KEYS + tuple(PAGE_PREFIX + name for name in (
     # and the reachability audit's R4, M10 and M11: the true reason under the heading, a Delete held by a switch or a read,
     # and Save's question.
     "accounts.no_file", "accounts.unreadable", "confirm.accounts_save", "refused.accounts_held",
-    # and Switch to this account (the owner, 2026-11-08): the button, its question, how it stands and ended, what refuses
+    # and Switch to this account (the maintainer, 2026-11-08): the button, its question, how it stands and ended, what refuses
     # it, and the help line under account_switch's card, where the same saved accounts show (control/autoswitch.switch).
     "accounts.help_switch", "accounts.switch", "confirm.accounts_switch", "accounts.switching", "accounts.switched",
     "accounts.switch_not_started", "accounts.switch_undone", "accounts.switch_not_put_back", "accounts.switch_not_done",

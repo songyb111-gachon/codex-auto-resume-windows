@@ -1,6 +1,6 @@
 """window_anchor never raises in its errand over a state it cannot read or write, and a hook that raises is said.
 
-The owner's journal (2026-10-31 10:08:17): window_anchor 'kept', reason hook_exception, actor tripwire - about 70 s after
+The maintainer's journal (2026-10-31 10:08:17): window_anchor 'kept', reason hook_exception, actor tripwire - about 70 s after
 a reset it had seen (AFTER_RESET 60 s), while core was mid-recovery on another conversation. Its usage reads already
 answer None for a session that cannot be made or answers partially, and its readings are core's validated windows, so
 the calls in its errand that could raise were its own stamps (Scoped.stamped/stamp: StateError, the advanced state busy
@@ -149,7 +149,7 @@ class SaidTests(AnchorCase):
         with self.assertLogs(LOGGER_NAME, "INFO") as said:
             answer.run(lambda: nullcontext(True))
         line, = [record.getMessage() for record in said.records]
-        # Amended (owner 2026-11-30, DECISIONS.md; tests/tag_amendments.json): where it was raised is the reference's
+        # Amended (maintainer 2026-11-30, DECISIONS.md; tests/tag_amendments.json): where it was raised is the reference's
         # Python frame (`anchor.py:N look`) or the port's own location (`anchor.rs:N`) - Rust has no Python frames.
         # The class and the words are the tag's.
         self.assertRegex(line, r"^advanced window_anchor: a hook raised AttributeError at "

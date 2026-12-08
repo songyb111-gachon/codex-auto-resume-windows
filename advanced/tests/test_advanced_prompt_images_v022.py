@@ -1,4 +1,4 @@
-"""Pictures in a scheduled message from v0.6.22 (the owner's 2026-11-08): ten to a message and 20 MB each, where four and
+"""Pictures in a scheduled message from v0.6.22 (the maintainer's 2026-11-08): ten to a message and 20 MB each, where four and
 5 MB were design-time bounds no measurement stood behind; the total the product keeps for the messages still to go; and
 MIMG's probe sending exactly those bounds, so the measurement proves what the product allows.
 

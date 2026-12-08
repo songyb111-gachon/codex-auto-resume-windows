@@ -254,7 +254,7 @@ def processes_named(names, families=()) -> list:
     of no package. Raises AdapterError where no snapshot can be made.
 
     v0.6.24 final: the process inventory codex/pairing.py reads. It was Get-CimInstance Win32_Process in Windows
-    PowerShell, about 10 s a call on the owner's PC; this is a few milliseconds, and starts no process.
+    PowerShell, about 10 s a call on the maintainer's PC; this is a few milliseconds, and starts no process.
 
     v0.6.26 (update resilience #2, #5): every process whose package family is one of `families` is listed too, whatever
     its file is called - each process of the snapshot is then opened for limited query alone and asked its family, as

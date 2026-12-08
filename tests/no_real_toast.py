@@ -1,6 +1,6 @@
 """No test raises a real Windows toast: the guard every test run loads.
 
-On 2026-10-22 the owner kept seeing "automatic recovery cancelled" toasts that no watcher had raised. They
+On 2026-10-22 the maintainer kept seeing "automatic recovery cancelled" toasts that no watcher had raised. They
 were test output: tests/test_downgrade.py patched notify.show_content, the notifier had bound the real one as
 a default argument at import, and the command line's cancel went on to raise a real toast under the
 product's own identity - on every run that included it, for twelve days, while the test passed

@@ -1,4 +1,4 @@
-"""The advanced state's version 6 (v0.6.16-beta.4, the owner's additions to issue #29): the wrap-up's switches and
+"""The advanced state's version 6 (v0.6.16-beta.4, the maintainer's additions to issue #29): the wrap-up's switches and
 numbers in `options`, the continuation after the reset in `continuations`, and a person's own wording in `wordings` -
 a version-5 file brought to it with every row kept, and on through stage 4's version 7 (test_advanced_state_v7), and
 the way down as every earlier version has it.

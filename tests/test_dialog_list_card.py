@@ -1,4 +1,4 @@
-r"""v0.6.20 (the owner, 2026-10-28): a dialog's list is on the same card History's is, made in one place.
+r"""v0.6.20 (the maintainer, 2026-10-28): a dialog's list is on the same card History's is, made in one place.
 
 The progress log (Timeline), the log, Install another version and the advanced edition's Find a conversation used to
 put their list in a plain Panel on the canvas: no card, no white surface, no lift. They call `DialogListCard` now
@@ -88,7 +88,7 @@ AUDIT = r"""
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -AssemblyName System.Windows.Forms
-# A probe that hosts forms never shows a dialog on the owner's desktop: an error is thrown, caught and ends the probe.
+# A probe that hosts forms never shows a dialog on the maintainer's desktop: an error is thrown, caught and ends the probe.
 [Windows.Forms.Application]::SetUnhandledExceptionMode('ThrowException')
 [Windows.Forms.Application]::EnableVisualStyles()
 [Windows.Forms.Application]::SetCompatibleTextRenderingDefault($false)

@@ -192,7 +192,7 @@ def read_interruption_id(text: str):
 
 # ------------------------------------------------------------------------------- markers
 MARKER_PREFIX = "[codex-auto-resume:"
-# How many of an interruption id's 64 hex digits the marker carries, from v0.6.11 (the owner:
+# How many of an interruption id's 64 hex digits the marker carries, from v0.6.11 (the maintainer:
 # the whole id was more than a person needs to see at the end of every continuation). A marker is
 # only ever looked for inside the one conversation its record belongs to, and a record is never
 # given one another record of that conversation already has (store/records.py), so 16 digits

@@ -1,6 +1,6 @@
 """The suite in parts is the suite: scripts/test_parts.py, and the workflows that run it.
 
-The owner asked for the suite to run in parts wherever it runs (2026-09-28), on one condition: the same
+The maintainer asked for the suite to run in parts wherever it runs (2026-09-28), on one condition: the same
 result a whole run gives. What is held here:
 
 * DiscoveredSuiteTests - for every suite and every part count a workflow uses, the parts together are
@@ -788,7 +788,7 @@ class WorkflowPartsTests(unittest.TestCase):
         self.assertIn("fail-fast: false", self.matrix)
 
     def test_a_dev_run_takes_at_most_37_jobs(self):
-        """GitHub runs at most 40 jobs at once for this account, and the owner keeps a run to 37 so a dev run and
+        """GitHub runs at most 40 jobs at once for this account, and the maintainer keeps a run to 37 so a dev run and
         part of another fit (2026-10-24: Python 3.12 dropped, its jobs dealt into more parts - 35 now)."""
         versions = re.search(r'(?m)^        python-version: \[([^\]]+)\]\s*$', self.matrix).group(1).split(",")
         lanes = sum(edition_parts(self.tests).values())
@@ -875,7 +875,7 @@ class MainTreeTests(unittest.TestCase):
         self.assertTrue(rest)
         self.assertLessEqual(set(rest), set(parts.lane_files("release")))
         self.assertEqual(lanes.release_files(), parts.lane_files("release"))
-        # The release's own Python, to the patch (the owner, 2026-10-31: main the same as the release; the test job's
+        # The release's own Python, to the patch (the maintainer, 2026-10-31: main the same as the release; the test job's
         # lanes take the newest of their lines).
         patch = r'python-version: "(3\.\d+\.\d+)"'
         self.assertEqual(set(re.findall(patch, self.main)), set(re.findall(patch, self.release)))

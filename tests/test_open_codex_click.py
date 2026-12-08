@@ -1,4 +1,4 @@
-"""v0.6.20 (the owner, 2026-10-28): Open Codex on a notice is not a button - the notice itself opens Codex.
+"""v0.6.20 (the maintainer, 2026-10-28): Open Codex on a notice is not a button - the notice itself opens Codex.
 
 A white button under a notice's text looked out of place, so where an edition asks that a notice about one
 conversation open Codex (the advanced edition's capability; notifier.with_open_codex) the card's face and the toast's

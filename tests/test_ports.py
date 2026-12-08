@@ -98,7 +98,7 @@ ENGINE_TO_STORE = {
     # v0.6.15-beta: a worker's own store closed once its receipt came (engine/launches.py) - never the engine's.
     "close",
     # v0.6.18: when Windows last started, read off the watcher's heartbeat, so a recovery turn begun before it is
-    # known to be cut off (engine/outcome.py, OutcomeMixin._cut_off; standard E6 as the owner amended it).
+    # known to be cut off (engine/outcome.py, OutcomeMixin._cut_off; standard E6 as the maintainer amended it).
     "watcher_status",
     # and a needs-you notice kept so it is told once (engine/notices.py) - never at the defaults.
     "raise_notice",
@@ -189,7 +189,7 @@ ENGINE_TO_SOURCE = {
 # (v0.6.16-beta.4): which conversations besides the app's are watched.
 ENGINE_TO_PLUG = {"admission", "delivery", "eligibility", "gate", "moved", "null", "outcome", "partition", "records",
                   "schedule", "sender", "sessions", "text", "tick", "unloaded", "wants",
-                  # v0.6.22: P22, asked while recovery is paused alone (the owner's word of 2026-11-06).
+                  # v0.6.22: P22, asked while recovery is paused alone (the maintainer's word of 2026-11-06).
                   "resident"}
 # `claim_ledger_checked` is how the claim asks: it says whether that one call raised, so a
 # failure on another thread holding the same plug is not read as this claim's (domain/plug.py).

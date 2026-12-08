@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""Pending is one list (v0.6.19, issue #50; the owner's decision of 2026-10-24), in the window itself.
+"""Pending is one list (v0.6.19, issue #50; the maintainer's decision of 2026-10-24), in the window itself.
 
 No tab strip is ever built. The reset rules and the messages still to go are rows of Pending's one list after the
 recoveries, told apart by its Kind column; the buttons follow the chosen row's kind - a recovery's Retry now, Cancel,
@@ -212,7 +212,7 @@ class PageTests(PageCase):
 
     def test_the_buttons_under_the_list_stand_one_gap_apart_whatever_row_is_chosen(self):
         """Fails with the room held for the widest kind's buttons left as a gap before Cancel all: after a message's three
-        or a rule's two, and in Korean after the shorter words of the conversation switch (the owner, 2026-10-25)."""
+        or a rule's two, and in Korean after the shorter words of the conversation switch (the maintainer, 2026-10-25)."""
         result, _expected = self.of("scenario_list")
         _opened, recovery, rule, message, none, _saved = result["looks"]
         looks = {"recovery": recovery, "rule": rule, "message": message, "none": none}
@@ -227,7 +227,7 @@ class PageTests(PageCase):
 
     def test_the_editions_own_buttons_speak_the_windows_language(self):
         """Pending is built before the bridge's words can come; its Schedule..., Edit..., Go on and Cancel were then made
-        in English and never said again in Korean (v0.6.19's live acceptance; the owner: "왜 스케쥴이라고 뜨지, 영어로?").
+        in English and never said again in Korean (v0.6.19's live acceptance; the maintainer: "왜 스케쥴이라고 뜨지, 영어로?").
         Fails with the buttons not reworded when the words come (RewordPendingButtons)."""
         korean, _ = self.of("scenario_list_ko")
         for look in korean["looks"]:
@@ -242,7 +242,7 @@ class PageTests(PageCase):
         no room for every cell whole, only a long state gives way - a kind and a time stay whole. Fails with the sentence
         back in the cell, cut to "the 5-hour...", with a message's time measured as the countdown it never shows, which
         cut "매일 09:00" to "매일 09:...", or with the room left shared in proportion, which cut every column a little
-        (the owner, 2026-10-25)."""
+        (the maintainer, 2026-10-25)."""
         result, expected = self.of("scenario_list")
         words, found = expected["words"], expected["found"]
         opened, _recovery, rule_chosen = result["looks"][:3]

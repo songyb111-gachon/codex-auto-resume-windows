@@ -27,7 +27,7 @@ keeps, DEPARTABLE below; one that named a K id would be naming a rule of the edi
 from __future__ import annotations
 
 # Repository-relative: the standards file the registry's test reads these ids from, reconciled
-# on 2026-09-23 and kept by the owner, with family K added on 2026-09-28.
+# on 2026-09-23 and kept by the maintainer, with family K added on 2026-09-28.
 BASIS = "docs/STANDARDS.md"
 
 # (prefix, how many) in the order the file has them.
@@ -52,6 +52,6 @@ STANDARDS = tuple(prefix + str(number) for prefix, count in FAMILIES
 # The families a capability may say it departs from: every one but K.
 BINDING = ("K",)
 DEPARTABLE = tuple(standard for standard in STANDARDS if standard[0] not in BINDING)
-# What a capability may name. K5 was here from 2026-11-06 to 2026-11-10: the owner then amended the rule itself, so a
+# What a capability may name. K5 was here from 2026-11-06 to 2026-11-10: the maintainer then amended the rule itself, so a
 # resident that answers a person while recovery is paused breaks nothing and departs from nothing.
 DECLARABLE = DEPARTABLE

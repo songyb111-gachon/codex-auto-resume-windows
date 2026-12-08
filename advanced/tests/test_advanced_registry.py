@@ -171,7 +171,7 @@ class ShippedTests(unittest.TestCase):
                      Point.NOTICE: ("push_notices",),
                      # v0.6.20: how the tasks a person picked stand, for the power action.
                      Point.POWER: ("power_after_tasks",),
-                     # v0.6.22: while paused, the residents that send nothing to Codex (the owner's word of 2026-11-06).
+                     # v0.6.22: while paused, the residents that send nothing to Codex (the maintainer's word of 2026-11-06).
                      Point.RESIDENT: ("local_api", "telegram_remote"),
                      Point.RECORDS: ("reset_message", "prompt_queue", "empty_response", "subagent_parent",
                                      "keep_going", "usage_wrap_up", "codex_chat"),
@@ -196,7 +196,7 @@ class ShippedTests(unittest.TestCase):
         for point in Point:
             self.assertEqual(tuple(d.id for d in registry.REGISTRY.at(point)), answering.get(point, ()))
 
-    # The order a person reads them in (the owner's, 2026-10-10, approved again in full on 2026-10-31): the compatibility
+    # The order a person reads them in (the maintainer's, 2026-10-10, approved again in full on 2026-10-31): the compatibility
     # report first, then 1) what gets work going again after a usage limit with no hands, 2) what saves the person work,
     # 3) the other common failures, 4) rare cases and expert settings.
     SHOWN = ("compat_report",
@@ -233,13 +233,13 @@ class ShippedTests(unittest.TestCase):
                          tuple(capability for capability in self.SHOWN if capability in registry.REGISTRY.ids))
         # Presentation only: the registry itself, which decides who answers first, keeps its own order.
         self.assertEqual(registry.REGISTRY.ids, self.SHIPPED + self.OFFERED)
-        # A registry of some of them (one a test makes) shows those in the owner's order too.
+        # A registry of some of them (one a test makes) shows those in the maintainer's order too.
         made = [registry.REGISTRY.get(capability) for capability in ("structured_rules", "compat_report")]
         self.assertEqual([d.id for d in registry.shown(made)], ["compat_report", "structured_rules"])
 
     def test_every_shipped_capability_keeps_every_rule_and_has_a_complete_statement(self):
         """The shipped definitions - not a test's own - each pass the registry's rules and have a
-        statement in every language (owner rule: ar/he ship held, so the key is present too)."""
+        statement in every language (maintainer rule: ar/he ship held, so the key is present too)."""
         for definition in registry.DEFINITIONS:
             with self.subTest(definition.id):
                 self.assertEqual(problems(definition), [])
@@ -270,7 +270,7 @@ class ShippedTests(unittest.TestCase):
                         self.assertRegex(text, r"(?<![\w.])%s(?![\w.])" % re.escape(standard))
 
     def test_the_reset_credit_departs_and_rests_on_what_the_design_says(self):
-        """v0.6.14 (the owner, 2026-10-05): A12, B3 and B4 (account/rateLimitResetCredit/consume changes the
+        """v0.6.14 (the maintainer, 2026-10-05): A12, B3 and B4 (account/rateLimitResetCredit/consume changes the
         account), B10 (the count and the soonest expiry kept), C4 and C9; usage_probe, and MU, MN and MR; at P8 and
         P7, before early_reset; three a conversation and a dozen a day of the early looks it causes; and its session
         reads usage as core does and spends - nothing else."""
@@ -291,7 +291,7 @@ class ShippedTests(unittest.TestCase):
                                     "account/rateLimitResetCredit/consume"}))
 
     def test_the_reset_message_departs_and_rests_on_what_the_owner_and_the_review_say(self):
-        """v0.6.14 (the owner, 2026-10-06 and 2026-10-08): A26, C4, C9 and D2 as the design named them, and A8, A17,
+        """v0.6.14 (the maintainer, 2026-10-06 and 2026-10-08): A26, C4, C9 and D2 as the design named them, and A8, A17,
         H4 and H6, which the review found it departs from as well; A27 kept - 2,000 characters - and departed from
         only by Longer reset messages, a separate action naming it; H5 kept: a conversation switched off cancels it.
         Its session reads usage as core does, so it names no B4."""
@@ -310,7 +310,7 @@ class ShippedTests(unittest.TestCase):
                          (CapabilityKind.ACTION, ("A27",), frozenset(), None))
 
     def test_the_marker_free_continuation_departs_and_rests_on_what_the_owner_asked(self):
-        """A2 and A4 as the owner named them, and B3 and B4 for the thread/queue/add its session
+        """A2 and A4 as the maintainer named them, and B3 and B4 for the thread/queue/add its session
         makes; revision 2, since revision 1's statement named the first two alone."""
         mfc = registry.REGISTRY.get("marker_free_continuation")
         self.assertEqual(mfc.departs_from, ("A2", "A4", "B3", "B4"))
@@ -468,7 +468,7 @@ class ShippedTests(unittest.TestCase):
     def test_the_goal_continuations_risks_say_it_acts_where_the_app_holds_the_conversation_once_m2b_passed(self):
         """While M2b's recorded verdict is a pass (measured.py), engine/goal.py's P5 acts on a conversation the app
         holds, so no language may still say it acts only on one the app does not have open: every one names M2b in
-        its risks, at revision 2. v0.6.22 (issue #59) names A20 and H2 beside them at revision 2 still - the owner's
+        its risks, at revision 2. v0.6.22 (issue #59) names A20 and H2 beside them at revision 2 still - the maintainer's
         word of 2026-11-07: one who turned it on keeps it on and reads the changed statement on its card, as for the
         raised ceilings."""
         from codex_auto_resume_advanced import measured
@@ -511,7 +511,7 @@ class ShippedTests(unittest.TestCase):
         self.assertIs(registry.QUEUE_FOR_OPEN, found)
 
     def test_the_prompt_queue_departs_and_rests_on_what_the_design_says(self):
-        """A8, A17, A26, A27, C4, D2, H4 and H6 - A20 kept (the owner's answer); exact_thread_recovery and MT; core's
+        """A8, A17, A26, A27, C4, D2, H4 and H6 - A20 kept (the maintainer's answer); exact_thread_recovery and MT; core's
         five a conversation, thirty a day; at P2. And Longer messages is revision 2, naming queued prompts. v0.6.20 (#50
         item 1): a message with pictures goes by its own channel through thread/queue/add with no marker, so it names
         A2, A4, B3 and B4 too and answers at P5 and P15 as well (revision 3)."""
@@ -934,7 +934,7 @@ class StatementTests(unittest.TestCase):
         self.assertEqual(catalogs.text(statement.title_key(Field.DOES), "fr"), "What it does")
 
 
-# The page keys an owner-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
+# The page keys a maintainer-decided v0.6.27 beta feature added to every catalog: #70's tried line under the Goal try's card
 # (DECISIONS.md "Goal continuation on unmeasured engines", seat GF3), and (beta.2, seat goaldiag) the same tries on the
 # Dashboard's Diagnostics page (GOAL-FALLBACK-DESIGN 4), and beta.2's After this turn line of this PC's own results
 # (DECISIONS.md "The seven narrowed capabilities", seat nt-c) and the account card's note and read-back where
@@ -949,8 +949,8 @@ BETA_PAGE_KEYS = {"page.tried.none", "page.tried.counts", "page.tried.last.worke
                   "page.queue.local", "page.account.unmeasured", "page.account.restart.result.not_followed",
                   "page.timeline.channel_not_taken"}
 
-# The warning key an owner-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
-# only expired compatibility data keeps (the owner's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
+# The warning key a maintainer-decided beta.2 change added to every catalog: O1's words for a measurement_failed warning that
+# only expired compatibility data keeps (the maintainer's answer of 2026-11-28 to the audit's O1, seat auditleft). It joins the
 # set the first test below compares, not the page's words (a warning is not one of them).
 BETA_WARNING_KEYS = {"warning.measurement_failed.expired"}
 

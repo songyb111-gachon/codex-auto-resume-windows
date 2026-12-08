@@ -1,5 +1,5 @@
 """Restore defaults keeps the newest five set-aside settings files and deletes the older (v0.6.26, the third audit's
-N3, the owner's choice 2026-11-22).
+N3, the maintainer's choice 2026-11-22).
 
 Each Restore defaults over a settings file the product cannot read leaves `settings.unreadable-<UTC time>.json` beside
 it (control/policy.py `set_aside`); until v0.6.26 nothing ever pruned them, each possibly over 4 MiB. Now a new copy

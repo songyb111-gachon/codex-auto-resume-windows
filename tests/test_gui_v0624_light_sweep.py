@@ -1,4 +1,4 @@
-r"""v0.6.24-beta.2 (the owner, 2026-11-16): the status light's sweep - the easter egg's - as the Dashboard opens and as the
+r"""v0.6.24-beta.2 (the maintainer, 2026-11-16): the status light's sweep - the easter egg's - as the Dashboard opens and as the
 light turns on, and the line under the headline gliding in as the sweep ends.
 
 - The sweep (HaloDot.Sweep) and the line's arrival (AsideLabel.Arrive: its own words, faded in as they come back after

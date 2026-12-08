@@ -1,4 +1,4 @@
-"""Switch to this account on the saved-accounts card (v0.6.22 final, the owner's 2026-11-08; advanced/gui/AdvancedAccounts.cs
+"""Switch to this account on the saved-accounts card (v0.6.22 final, the maintainer's 2026-11-08; advanced/gui/AdvancedAccounts.cs
 and AdvancedMeter.cs), read as source: the button on each saved row but the one in use and only where the row's state can
 be switched to; one question first, Cancel the default; the card under both account capabilities' columns, one
 implementation; and every switch state and refusal the bridge answers said in the catalog's words.

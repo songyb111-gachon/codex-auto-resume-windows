@@ -40,7 +40,7 @@ class PersianTests(unittest.TestCase):
 
 
 class DigitTests(unittest.TestCase):
-    """Every catalog writes its numbers in the digits 0-9, as the values the product fills in are written (the owner,
+    """Every catalog writes its numbers in the digits 0-9, as the values the product fills in are written (the maintainer,
     2026-11-11: Persian as Arabic, "일반 숫자"): a choice in Persian digits beside a count the panel prints in Latin
     ones reads as two number systems on one screen (test_gui_own_values)."""
 

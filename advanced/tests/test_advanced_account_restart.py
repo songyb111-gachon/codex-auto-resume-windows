@@ -206,7 +206,7 @@ class BusyTests(unittest.TestCase):
         self.assertEqual(self.busy(), (restart.QUEUED,))
 
     def test_a_turn_and_an_item_left_from_before_windows_started_are_not(self):
-        """The owner's PC, 2026-11-01 (MALR blocked): turns inProgress since 18 and 30 days, items queued 6 and 36 days
+        """The maintainer's PC, 2026-11-01 (MALR blocked): turns inProgress since 18 and 30 days, items queued 6 and 36 days
         before. Fails with busy reading codex/turns.running and queued again: busy for good."""
         self.turn(BOOTED - 18 * DAY)
         self.turn(BOOTED - 30 * DAY)

@@ -17,7 +17,7 @@ from ...win import handover
 # spliced into a command line, so nothing else may ever reach it, whatever a caller passes.
 PAGES = machine.PAGES
 
-# v0.6.23 (the owner, 2026-11-11): the Dashboard's own dialogs a row of the popup's menu can open it on - Message for this
+# v0.6.23 (the maintainer, 2026-11-11): the Dashboard's own dialogs a row of the popup's menu can open it on - Message for this
 # conversation... and Add (or Change) words for this time... - by the names its `--dialog=` argument takes
 # (gui/WindowReopen.cs RowDialogs). Like the page, nothing else may ever reach its command line.
 ROW_DIALOGS = ("message", "once_words")

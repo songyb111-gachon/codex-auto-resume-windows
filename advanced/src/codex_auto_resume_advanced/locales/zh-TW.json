@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "無法讀取進階功能的帳本，因此無法區分途徑。",
   "page.report.refused.ledger_unreadable": "無法讀取進階功能的帳本，因此無法區分途徑。",
   "page.report.refused.login_invalid": "這不是 GitHub 登入名稱。",
-  "page.report.refused.login_owner": "專案擁有者以維護者的工具新增證據，而不是作為報告。",
+  "page.report.refused.login_owner": "專案維護者以自己的工具新增證據，而不是作為報告。",
   "page.report.refused.login_reserved": "Windows 將該名稱保留給裝置，因此任何資料夾都不能使用它。",
   "page.report.refused.no_engine_version": "尚不知道任何 Codex 版本：請啟動 Codex，並讓監看程式執行一次。",
   "page.report.refused.no_state": "這台電腦還沒有復原記錄。",

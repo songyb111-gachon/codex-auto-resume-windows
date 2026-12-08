@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Không thể đọc sổ của các tính năng nâng cao, nên không thể phân biệt các lối.",
   "page.report.refused.ledger_unreadable": "Không thể đọc sổ của các tính năng nâng cao, nên không thể phân biệt các lối.",
   "page.report.refused.login_invalid": "Đó không phải là tên đăng nhập GitHub.",
-  "page.report.refused.login_owner": "Chủ dự án thêm bằng chứng bằng công cụ của người bảo trì, không phải dưới dạng báo cáo.",
+  "page.report.refused.login_owner": "Người bảo trì dự án thêm bằng chứng bằng công cụ của riêng mình, không phải dưới dạng báo cáo.",
   "page.report.refused.login_reserved": "Windows dành tên đó cho một thiết bị, nên không thư mục nào có thể mang tên đó.",
   "page.report.refused.no_engine_version": "Chưa biết phiên bản Codex nào: hãy khởi động Codex và để bộ theo dõi chạy một lần.",
   "page.report.refused.no_state": "Máy này chưa có bản ghi khôi phục nào.",

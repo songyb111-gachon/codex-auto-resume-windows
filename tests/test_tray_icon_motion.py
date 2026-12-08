@@ -663,7 +663,7 @@ def shown_while_sweeping(state, fine):
 
 
 class GlideTests(unittest.TestCase):
-    """v0.6.16: the owner, of watching's occasional sweep - "평상 시에서 아이콘 한 번씩 움직일 때 너무 끊겨보여". It
+    """v0.6.16: the maintainer, of watching's occasional sweep - "평상 시에서 아이콘 한 번씩 움직일 때 너무 끊겨보여". It
     moved in 15 degree steps on a 62 ms timer: about eight moves a second, a pixel at a time at 16 px, 62, 125 and
     187 ms apart by turns as the eased speed fell between two ticks. Measured on a hidden window with the icon's own
     timer (frames recorded, never shown): 39 frames a sweep, a median 126 ms between moves. In ICON_MOTION

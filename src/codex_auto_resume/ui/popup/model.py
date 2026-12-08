@@ -40,7 +40,7 @@ CONTROL_CALLS = ("list_pending", "get_status", "set_enabled", "set_interruption_
 POSTPONE_PRESETS = ("30_minutes", "1_hour", "3_hours", "tomorrow_morning")
 TIERS = tuple(machine.IMPORTANCE_TIERS)
 
-# v0.6.23 (the owner, 2026-11-11: "대시보드 창 띄우기"): the row menu's writing items open the Dashboard on Pending with
+# v0.6.23 (the maintainer, 2026-11-11: "대시보드 창 띄우기"): the row menu's writing items open the Dashboard on Pending with
 # that row and its own dialog there - one dialog, none in the popup. The dialogs it can be asked for, by the names its
 # start argument and its open request take (ui/tray/dashboard.py ROW_DIALOGS, gui/WindowReopen.cs RowDialogs).
 ROW_DIALOGS = ("message", "once_words")
@@ -249,7 +249,7 @@ def row_menu(task, strings, default_tier) -> list:
     interruption and conversation, as the switch does, and the control layer refuses it if the row
     no longer is that record. Pure, so what is offered can be read without a window.
 
-    v0.6.23 (the owner, 2026-11-11): what the Dashboard's Pending row menu offers (gui/DashboardActions.cs FillRowMenu),
+    v0.6.23 (the maintainer, 2026-11-11): what the Dashboard's Pending row menu offers (gui/DashboardActions.cs FillRowMenu),
     in its order and by its rules - after a line, Message for this conversation..., Add words for this time... (Change
     words for this time... when it has some; offered while it waits, as Postpone is) and, only when it has some, Remove
     words for this time. The two that write open the Dashboard's own dialog for this row (a "dashboard_row" action);

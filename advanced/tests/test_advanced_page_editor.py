@@ -143,7 +143,7 @@ class PageTests(PageCase):
 
     def test_the_dialog_is_as_tall_as_what_it_shows(self):
         """No empty band above the buttons: up to v0.6.19-beta.3 the dialog stood as tall as the send mode's choices, the
-        line on after this turn and the longest refusal all at once (the owner, 2026-10-25). A refusal said is wholly in
+        line on after this turn and the longest refusal all at once (the maintainer, 2026-10-25). A refusal said is wholly in
         view, or - where all of it is taller than the screen lets the editor be, as on a CI runner's 1024 by 768 - the
         editor stands as tall as the screen allows and the rest is scrolled to. Fails with the dialog sized for all of
         them."""

@@ -1401,7 +1401,7 @@ class StatisticsTests(_StoreCase):
         self.assertEqual(stats["median_recovery_seconds"], 90.0)
 
     def test_statistics_exclude_user_decisions_from_the_rate_and_count_moved_on_and_legacy_as_success(self):
-        """The owner, 2026-11-08: a conversation that moved on before a send (superseded, by Codex or the person) and a
+        """The maintainer, 2026-11-08: a conversation that moved on before a send (superseded, by Codex or the person) and a
         legacy delivery succeed; a person's own decision is left out."""
         for _ in range(5):
             self.outcome("recovered", 10, 10)

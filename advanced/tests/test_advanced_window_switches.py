@@ -1,4 +1,4 @@
-"""The window switches of Wrap up near a limit and Stop near a limit (v0.6.16 final, the owner's request of 2026-10-18):
+"""The window switches of Wrap up near a limit and Stop near a limit (v0.6.16 final, the maintainer's request of 2026-10-18):
 each capability's own pair, rows of `options` the file has admitted since version 6 - no new version - and the one
 carry-over from beta.4, where the usage meter's pair decided for all three.
 

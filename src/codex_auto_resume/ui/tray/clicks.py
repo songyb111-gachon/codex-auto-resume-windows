@@ -57,7 +57,7 @@ class ClicksMixin:
         return self.control is not None and not self._popup_failed
 
     def _open_popup(self):
-        """The menu's Open the popup (v0.6.23, the owner, 2026-11-11): the popup a left click opens, made and placed the
+        """The menu's Open the popup (v0.6.23, the maintainer, 2026-11-11): the popup a left click opens, made and placed the
         way the click makes and places it, and what it shows marked seen as the click marks it. The right click that
         opened the menu closed the popup (icon.py), so here it opens - never the click's toggle, whose closing would
         undo the choice; one already open, or about to be, is shown and brought forward."""

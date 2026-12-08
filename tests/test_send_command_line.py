@@ -1,4 +1,4 @@
-"""The longest message, and the command line it travels on (v0.6.23, the owner's decision of 2026-11-10).
+"""The longest message, and the command line it travels on (v0.6.23, the maintainer's decision of 2026-11-10).
 
 30,000 characters is the bound, and Windows' command line is what would stop a longer one. It counts UTF-16 code units of
 the line subprocess makes, so an emoji is two and a quote and the backslashes before it cost more: the send measures that

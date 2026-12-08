@@ -1,4 +1,4 @@
-"""v0.6.24 (O14 amended by the owner, 2026-11-15): the popup's window IS its card.
+"""v0.6.24 (O14 amended by the maintainer, 2026-11-15): the popup's window IS its card.
 
 The grey window round the card is gone: the popup is one per-pixel-alpha layered window exactly the card's size, owned
 by a second, mouse-transparent layered window that holds the card's shadow on the desktop (ui/popup/layers.py), as the

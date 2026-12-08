@@ -44,7 +44,7 @@ class LogoFrameTests(unittest.TestCase):
         self.assertEqual(motion_logo.logo_rim(False), 0.0)
 
     def test_it_samples_the_icon_s_own_curve_every_25_ms_through_one_whole_loop(self):
-        """The owner, 2026-10-18: the logo is not the tray, so the tray's 156 ms step does not bind it - the same
+        """The maintainer, 2026-10-18: the logo is not the tray, so the tray's 156 ms step does not bind it - the same
         curve, sampled at 30 frames a second or finer. A logo drawn at the tray's steps again fails here."""
         import make_social
         cycle = motion_logo.cycle("watching")

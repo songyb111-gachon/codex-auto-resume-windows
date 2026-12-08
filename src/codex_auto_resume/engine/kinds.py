@@ -7,7 +7,7 @@ record is checked against, a usage limit's reset time, a stalled turn - reads th
 leaves ends, cancelled, the waiting records of its conversations (session_kind_off): what the plug no longer watches is
 never sent to, and what is in flight is followed to its end. The cancel is core's, final, as any cancel is.
 
-v0.6.20 (the pair audit; the owner's word of 2026-10-31): the same for P19, the labels the plug widens to (Recover every
+v0.6.20 (the pair audit; the maintainer's word of 2026-10-31): the same for P19, the labels the plug widens to (Recover every
 conversation) - asked here once a tick with P18, set on the reader, and a widening that leaves ends, cancelled with the
 same word, the waiting records of the conversations only it took up, as a kind that leaves does.
 

@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""The Advanced features page's cards say a failed measurement failed (the owner, 2026-10-31; v0.6.20 final).
+"""The Advanced features page's cards say a failed measurement failed (the maintainer, 2026-10-31; v0.6.20 final).
 
 The Codex account card says its sign-out and sign-in button is hidden because its measurement failed on this Codex where the
 bridge says MAL failed (`measurement_failed`), and "until it has been measured" where there is no record. The same holds for

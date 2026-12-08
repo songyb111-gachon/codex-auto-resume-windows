@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""Chat with a conversation from the Dashboard (v0.6.19, P2, P5 and P15; the owner's of 2026-10-02).
+"""Chat with a conversation from the Dashboard (v0.6.19, P2, P5 and P15; the maintainer's of 2026-10-02).
 
 A person picks a conversation the Codex app has open on the Dashboard's Chat page, reads its last turns - their
 messages and Codex's replies, read only while the page asks (codex/conversation.py) - and sends a message of up to

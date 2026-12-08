@@ -1,4 +1,4 @@
-"""The icon's own tooltip card (v0.6.24, surface D, the owner's option 2): what it says, where it goes, how it is drawn.
+"""The icon's own tooltip card (v0.6.24, surface D, the maintainer's option 2): what it says, where it goes, how it is drawn.
 
 Hovering over the icon shows a card in the product's design instead of Windows' tooltip: the popup header's light, the
 product's name and in the advanced edition its edition's chip, the state line with its countdown in the accent, and in
@@ -136,7 +136,7 @@ class PlanTests(unittest.TestCase):
                          ["next check in 1:15"])
 
     def test_meter_rows_only_with_a_meter_and_each_bar_as_full_as_left(self):
-        """v0.6.24 final (the owner, 2026-11-18): a bar is as full as its window has left - full is plenty left, and it
+        """v0.6.24 final (the maintainer, 2026-11-18): a bar is as full as its window has left - full is plenty left, and it
         empties as the window is used - and the share beside it is what is left."""
         for name in FIXTURES:
             with self.subTest(name):
@@ -204,7 +204,7 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(any(item["wrap"] for item in texts(plan, "body")))
 
     def test_no_row_leaves_the_right_side_emptier_than_the_left(self):
-        # The owner, 2026-11-16, of the card with no usage rows: "우측이 빈공간이 큰게 아쉬워" - the 280 least width it
+        # The maintainer, 2026-11-16, of the card with no usage rows: "우측이 빈공간이 큰게 아쉬워" - the 280 least width it
         # had left the right side wider than the left. The card is as wide as its widest row: that row ends one side
         # padding from the right edge, in every state, edition, language and scale.
         for name in FIXTURES:
@@ -309,7 +309,7 @@ class DrawTests(unittest.TestCase):
         return (red, green, blue), alpha
 
     def test_the_card_has_no_lift_no_drop_shadow_and_no_lit_edge(self):
-        """Decided for the card as for the icon's menu (the owner, 2026-11-01 and 11-02, test_tray_menu_no_glow): a lift's
+        """Decided for the card as for the icon's menu (the maintainer, 2026-11-01 and 11-02, test_tray_menu_no_glow): a lift's
         shadow and highlight shone as a halo round a floating surface on a dark taskbar. Fails if one comes back: the
         renderer is asked for no lift and no inset light, the card fills its window, and in dark the row inside its top
         hairline is the card's own ground."""

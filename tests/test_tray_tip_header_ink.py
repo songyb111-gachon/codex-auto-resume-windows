@@ -1,6 +1,6 @@
 """The icon's card's first row reads as one line, measured by its ink (v0.6.24 final).
 
-The owner, 2026-11-18, of the hover card's header - the status light, "Codex Auto Resume" and the edition's pill
+The maintainer, 2026-11-18, of the hover card's header - the status light, "Codex Auto Resume" and the edition's pill
 "고급판": "여기도 정렬이 안 맞아보여" (this does not look aligned either). The three were centred by their boxes: the light
 on the row's box, the name and the pill's words each in a line box of their own font, so to the eye the light sat on the
 line box's middle, below the letters' own middle, and the pill's words on a baseline of their own. And the light's box

@@ -4,7 +4,7 @@ the card they are set up in (v0.6.16-beta.3).
 
 A message at a reset, a reset credit, Keep a conversation going and Queue messages for later had their cards - the
 rules, the conversations kept going, the queued messages, and the forms that add them - only while on, so a watched one
-could not be set up and had nothing to watch (the owner, 2026-10-11). Each card is built now for a watched capability as
+could not be set up and had nothing to watch (the maintainer, 2026-10-11). Each card is built now for a watched capability as
 for one that is on, from the real bridge's answers in a home of its own; off, there is none.
 
 GUI test module: compiles real executables, so it runs on its own.

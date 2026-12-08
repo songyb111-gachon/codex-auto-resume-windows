@@ -34,7 +34,7 @@ API = "local_api"
 API_LAN = "local_api_lan"
 TELEGRAM = "telegram_remote"
 CHECK = 10                       # seconds between two reads of the states
-# v0.6.26 (the owner's logs, O2): a read of the states that fails - the state busy, a read that took 90-105 s on 2026-11-19
+# v0.6.26 (the maintainer's logs, O2): a read of the states that fails - the state busy, a read that took 90-105 s on 2026-11-19
 # - is no reading that says off. What runs keeps running, and the read is tried again every CHECK seconds, for up to this
 # long in a row; only then is nothing served and the process ended, as before. On 2026-11-19 one failed read each time
 # ended the resident, and four ends in an hour left the local API down for the hour (engine/remote.py RESTARTS). Counted by

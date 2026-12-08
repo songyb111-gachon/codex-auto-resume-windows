@@ -66,7 +66,7 @@ class ReadmePlanTests(unittest.TestCase):
                                  "the window that opens after Save has the language stored")
 
     def test_the_readme_pictures_are_the_dashboard_alone_on_a_clear_canvas(self):
-        """The owner, 2026-10-18: the first motion picture holds the Dashboard only - no notification card, no
+        """The maintainer, 2026-10-18: the first motion picture holds the Dashboard only - no notification card, no
         taskbar - and everything outside the window is transparent; it opens on the Overview and clicks Pending."""
         for name in make_motion.PLAN_NAMES:
             with self.subTest(name):
@@ -83,9 +83,9 @@ class ReadmePlanTests(unittest.TestCase):
                 self.assertEqual(next(page for page in pages if page != "overview"), "pending")
 
     def test_the_readme_pictures_are_exactly_the_bare_window(self):
-        """The owner, 2026-10-19: the caption stood too far from the picture, first for an empty margin round the
+        """The maintainer, 2026-10-19: the caption stood too far from the picture, first for an empty margin round the
         window, then for its drop shadow, which a dark page does not show. The canvas is the window itself, 1500x927
-        like the still window pictures (1000 by 618 at the pinned 150 %, the owner's decision of 2026-11-18; 882 in
+        like the still window pictures (1000 by 618 at the pinned 150 %, the maintainer's decision of 2026-11-18; 882 in
         v0.6.24-beta.2, 1021 in v0.6.24-beta, 1041 until v0.6.24 took Windows' title bar away), with no shadow, and
         the pointer rests on it."""
         import make_screenshots as shots

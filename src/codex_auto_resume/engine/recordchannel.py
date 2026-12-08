@@ -96,7 +96,7 @@ class RecordChannelMixin:
 
     def _take_back(self, record) -> bool:
         """A record still in Codex's queue a person cancelled - or any while recovery is paused or its conversation off
-        (the owner's answer of 2026-10-09), but at a Pause none marked `pause_keeps` (v0.6.23, the chat's) - taken
+        (the maintainer's answer of 2026-10-09), but at a Pause none marked `pause_keeps` (v0.6.23, the chat's) - taken
         back out of the queue, as core takes back its own (H4, H6): told WITHDRAWN once Codex says it deleted it and its
         marker is nowhere in the history; told WITHDRAW_REFUSED where Codex would not, and left there - never sent a
         second time. True where it was asked for back. (Out of engine/plugrecords.py at its size, v0.6.26.)"""

@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "อ่านบันทึกรายการของฟีเจอร์ขั้นสูงไม่ได้ จึงแยกเส้นทางไม่ได้",
   "page.report.refused.ledger_unreadable": "อ่านบันทึกรายการของฟีเจอร์ขั้นสูงไม่ได้ จึงแยกเส้นทางไม่ได้",
   "page.report.refused.login_invalid": "นั่นไม่ใช่ชื่อเข้าสู่ระบบ GitHub",
-  "page.report.refused.login_owner": "เจ้าของโปรเจกต์เพิ่มหลักฐานด้วยเครื่องมือของผู้ดูแล ไม่ใช่ในรูปแบบรายงาน",
+  "page.report.refused.login_owner": "ผู้ดูแลโปรเจกต์เพิ่มหลักฐานด้วยเครื่องมือของตนเอง ไม่ใช่เป็นรายงาน",
   "page.report.refused.login_reserved": "Windows สงวนชื่อนั้นไว้สำหรับอุปกรณ์ จึงไม่มีโฟลเดอร์ใดใช้ชื่อนั้นได้",
   "page.report.refused.no_engine_version": "ยังไม่ทราบเวอร์ชันของ Codex: เริ่ม Codex แล้วให้ตัวเฝ้าดูทำงานหนึ่งครั้ง",
   "page.report.refused.no_state": "พีซีเครื่องนี้ยังไม่มีระเบียนการกู้คืน",

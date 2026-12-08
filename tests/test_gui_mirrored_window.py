@@ -93,7 +93,7 @@ class MirrorSourceTests(unittest.TestCase):
         self.assertIn("if (form == null || !Window) return;", guiscan.member_body("Mirror", "Apply"))
 
     def test_the_light_still_falls_from_the_top_left(self):
-        """The decision recorded for the owner in v0.6.11, the same on the popup, the card and the panel: the brand's lift
+        """The decision recorded for the maintainer in v0.6.11, the same on the popup, the card and the panel: the brand's lift
         is the room's light, not the reading direction, so no shadow offset asks the mirror."""
         depth = guiscan.read("gui/SoftDepth.cs")
         self.assertNotIn("Mirror.", depth)

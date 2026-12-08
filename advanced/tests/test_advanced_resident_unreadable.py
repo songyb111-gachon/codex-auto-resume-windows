@@ -1,4 +1,4 @@
-"""v0.6.26 third round O2 (the owner's logs): one failed read of the states no longer ends the resident courier.
+"""v0.6.26 third round O2 (the maintainer's logs): one failed read of the states no longer ends the resident courier.
 
 `Roles.follow` read any exception from the states as "nothing is wanted": it closed the server, journalled api.stopped,
 and the process ended; the watcher started it again 30 s on, and after three more in an hour gave up (api.gave_up) -

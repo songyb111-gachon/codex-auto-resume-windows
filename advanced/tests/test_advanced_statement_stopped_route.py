@@ -1,4 +1,4 @@
-"""audit4 B5 (the owner's answer of 2026-11-23): reset_message's statement names the route of a conversation the forced
+"""audit4 B5 (the maintainer's answer of 2026-11-23): reset_message's statement names the route of a conversation the forced
 stop paused, in every catalog.
 
 Its statement said the message goes "through every check a continuation passes - the conversation open in the app,
@@ -8,7 +8,7 @@ message of either window): that turn passes core's errand guard alone, not those
 pace, and the message waits for the stop's window even when written for the other one. Now the statement says so, in a
 sentence of its own that names Stop near a limit in each catalog's own words.
 
-review4 V1-V5 corrected it (the owner's answers of 2026-11-23): the message waits until every limit the stop holds has
+review4 V1-V5 corrected it (the maintainer's answers of 2026-11-23): the message waits until every limit the stop holds has
 reset; it goes even with Continue after the reset off; the turn still needs the app to hold the conversation; and Resume
 before then returns it to the usual route.
 

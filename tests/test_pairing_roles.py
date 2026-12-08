@@ -1,6 +1,6 @@
 """The pairing takes the app's server by its role, not by the shape of the process list (v0.6.26).
 
-Update resilience #2, #4, #5 and #9 (the owner's approval of 2026-11-22), closing audit-core C1 (= audit-security S1):
+Update resilience #2, #4, #5 and #9 (the maintainer's approval of 2026-11-22), closing audit-core C1 (= audit-security S1):
 
 - #2 (i) a parent created after its child is not its parent: a TUI whose shell ended, its pid since given to a helper of
   the app, is not the app's (it was paired as the app's server where the app's own was between restarts);

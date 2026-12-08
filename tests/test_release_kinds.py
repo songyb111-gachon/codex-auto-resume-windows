@@ -1,6 +1,6 @@
 """Every release says what kind of release it is, in the line right under its title line.
 
-The owner asked (2026-11-18) that every release say its nature - a bug fix, a feature change, a new feature, a
+The maintainer asked (2026-11-18) that every release say its nature - a bug fix, a feature change, a new feature, a
 new design, a design change - and chose: the kind goes on a line right under the top aim line, every kind that
 applies is listed, biggest first, and every published release carries it. So the second paragraph of every
 `## vX.Y.Z[-suffix] - headline` entry is
@@ -86,7 +86,7 @@ def _english_changelog_is_english() -> bool:
 class VocabularyTests(unittest.TestCase):
     def test_the_table_is_the_fixed_list_of_nine(self):
         self.assertEqual(notes.KINDS, EXPECTED)
-        self.assertEqual(list(notes.KINDS), list(EXPECTED), "the order is the owner's list")
+        self.assertEqual(list(notes.KINDS), list(EXPECTED), "the order is the maintainer's list")
 
     def test_every_word_has_one_twin_and_no_word_is_both_languages(self):
         english, korean = list(notes.KINDS), list(notes.KINDS.values())
@@ -158,7 +158,7 @@ class KindsTests(unittest.TestCase):
             self.assertEqual([notes.KINDS[word] for word in words_en], words_ko, version)
 
     def test_a_release_of_only_fixes_says_so_and_a_final_covers_its_whole_line(self):
-        # Spot checks the owner can read: v0.6.15 and v0.6.2 are fixes alone; v0.6.23's final lists what its
+        # Spot checks the maintainer can read: v0.6.15 and v0.6.2 are fixes alone; v0.6.23's final lists what its
         # betas did, a language among them; v0.6.3 brought the neumorphic design.
         # docs/CHANGELOG.md on every branch: on ko it is the Korean text (no CHANGELOG.ko.md there), whose Korean kind
         # lines the reader gives back as the same English words.

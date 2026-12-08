@@ -448,7 +448,7 @@ class CoreOutcomeTests(CoreCase):
         self.assertIn("swc.started", codes)
 
     def test_already_running_is_counted_by_the_day_and_takes_no_journal_line(self):
-        """Fails with `running` counted as the others are: four servers a second, 2,840 of the owner's 4,029 rows."""
+        """Fails with `running` counted as the others are: four servers a second, 2,840 of the maintainer's 4,029 rows."""
         layer, plug = self.armed_layer()
         with patch.object(control.Control, "watcher_running", return_value=True), \
                 patch("codex_auto_resume.windows.process_context", return_value=dict(JOB_ENDS)), \

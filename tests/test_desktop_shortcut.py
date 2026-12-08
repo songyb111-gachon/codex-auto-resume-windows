@@ -1,4 +1,4 @@
-"""The shortcut on the Desktop the setup window offers on its Finish page, off unless a person ticks it (the owner, 2026-11-02, 11-05 and 11-07).
+"""The shortcut on the Desktop the setup window offers on its Finish page, off unless a person ticks it (the maintainer, 2026-11-02, 11-05 and 11-07).
 
 The Desktop is the person's, not a singleton of ours, so what is held here is mostly what it may not do:
 
@@ -907,7 +907,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(self.answer["update_tick"]["box"], "off:box", "the Dashboard's update has it too")
 
     def test_the_box_reads_keep_where_ours_is_already_there_and_add_where_none_is(self):
-        """v0.6.23 (the owner): "Add" ticked beside a shortcut that exists reads as if a second would be made."""
+        """v0.6.23 (the maintainer): "Add" ticked beside a shortcut that exists reads as if a second would be made."""
         self.assertEqual(self.answer["first_keep"]["box_text"], LABEL, "none there: Add, off")
         self.assertEqual(self.answer["first_tick"]["box_text"], LABEL)
         self.assertEqual(self.answer["update_tick"]["box_text"], LABEL, "the Dashboard's update, none there")

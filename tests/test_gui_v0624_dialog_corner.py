@@ -1,6 +1,6 @@
 r"""v0.6.24 final: every dialog the Dashboard opens has the Dashboard's own squircle corner, on the screen and in pictures.
 
-The owner, 2026-11-20: "대시보드 앱 안에서 뜨는 창들은 스쿼글이 아니네" (the Dashboard's dialogs had Windows' corner) and "apng에서는
+The maintainer, 2026-11-20: "대시보드 앱 안에서 뜨는 창들은 스쿼글이 아니네" (the Dashboard's dialogs had Windows' corner) and "apng에서는
 아예 모서리가 뽀족한 네모창으로 나와" (the README motion drew the Timeline dialog as a sharp-cornered rectangle).
 
 On the screen (gui/SoftChrome.cs SoftDialog.BuildTitle): every titled dialog - all the Dashboard's (Soft.DialogBar) - asks

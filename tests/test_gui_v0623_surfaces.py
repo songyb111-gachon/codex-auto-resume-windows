@@ -1,4 +1,4 @@
-r"""v0.6.23: the special days on the other surfaces (by the owner's word). Nothing here reads today's date.
+r"""v0.6.23: the special days on the other surfaces (by the maintainer's word). Nothing here reads today's date.
 
 Part GUI (it compiles the window and draws): run on its own, through gui_lock.sh.
 """

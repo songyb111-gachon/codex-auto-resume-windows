@@ -1,4 +1,4 @@
-"""Switch to this account (v0.6.22 final, the owner's 2026-11-08): a person's own switch to one saved account, from the
+"""Switch to this account (v0.6.22 final, the maintainer's 2026-11-08): a person's own switch to one saved account, from the
 saved accounts under either account capability's card (control/autoswitch.switch) - the automatic switch's own switch
 (engine/autoswitch.AutoSwitch.put_in) given the account the person picked - and the one store both cards share.
 

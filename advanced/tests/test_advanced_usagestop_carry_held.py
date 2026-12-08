@@ -1,6 +1,6 @@
 """With usage_pause and reset_message both on, the person's reset message for a conversation the forced stop stopped at
 the five-hour window waits for EVERY window the stop holds to reset, and then the stop's own turn carries it, once
-(review4 V1, the owner's answer of 2026-11-23).
+(review4 V1, the maintainer's answer of 2026-11-23).
 
 audit4 B1: `after_reset` returned at once while any window held, so the message, left to the stop's turn, expired unsent
 a day after it fell due and the stop's continuation went in its place at the weekly reset. B1's first fix carried it at

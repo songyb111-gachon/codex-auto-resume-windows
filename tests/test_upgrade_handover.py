@@ -115,7 +115,7 @@ class UpgradeHandoverTests(unittest.TestCase):
 
 
 class RestartAfterUpdateTests(unittest.TestCase):
-    """v0.6.16, the owner: after an update everything that ran before runs again, on the new version, by itself -
+    """v0.6.16, the maintainer: after an update everything that ran before runs again, on the new version, by itself -
     and nothing the person had turned off. The handover above stops the old watcher; whether one ran is read before
     it does, and the setup that follows is told when none did (--watcher-was-stopped), so it starts the new one
     only where it runs at sign-in anyway (scripts/plugin_setup.py, tests/test_plugin.py holds that half). The

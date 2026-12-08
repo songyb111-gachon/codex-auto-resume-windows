@@ -23,7 +23,7 @@ INVENTORY_NAMES = ("ChatGPT.exe", "codex.exe")
 INVENTORY_FAMILIES = (CODEX_APP_FAMILY,)
 # v0.6.24 final: how long, in seconds, one process list answers every caller in this process. One status read asked for
 # it nine times - each advanced capability's view binds the compatibility report to the engine the app serves - and
-# each list was a PowerShell CIM query of about 10 s on the owner's PC: 90-105 s for one read, and a Dashboard that
+# each list was a PowerShell CIM query of about 10 s on the maintainer's PC: 90-105 s for one read, and a Dashboard that
 # said it could not read the status. A few seconds is longer than one read and shorter than any pace that acts on what
 # the list says (the watcher looks every 5 s, and holds each process it trusts to its own identity first); a caller
 # that has just started or stopped a process, or is about to act on who runs, asks afresh (`forget_inventory`).

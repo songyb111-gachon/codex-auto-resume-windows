@@ -1,4 +1,4 @@
-"""The Dashboard's Advanced features page in the window itself: the near-the-limit choices (v0.6.16-beta.4, the owner's
+"""The Dashboard's Advanced features page in the window itself: the near-the-limit choices (v0.6.16-beta.4, the maintainer's
 additions to issue #29) - the wrap-up's Custom wording for each window, and (v0.6.16 final) each number's Custom...,
 which opens the Settings page's dialog for a number of one's own.
 

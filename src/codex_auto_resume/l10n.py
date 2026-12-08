@@ -243,7 +243,7 @@ def current(environ=None) -> str:
 # Each language named in itself. These are not translated and do not live in the
 # catalogs: a person looking for their own language in a list scans for the name they
 # know, and "Japanese" written in Korean is a name a Japanese reader does not know. The
-# pickers show this name and nothing beside it - no English name, no globe (the owner,
+# pickers show this name and nothing beside it - no English name, no globe (the maintainer,
 # v0.6.11) - and a picker lists only the OFFERED ones.
 ENDONYMS = {
     "en": "English",

@@ -4,7 +4,7 @@ MK (keep_going: three continuations until it passes), MQ (parallel_dispatch: two
 alone, 5b waits) and MTOK (usage_analytics: the lifetime totals alone where it failed) each decide one part of their
 capability, as MAL decides account_switch's button (commit ec3ce825d). Listed among `measurements`, a fail of one was
 a MEASUREMENT_FAILED warning nobody confirmed - a tripwire (arming.standing) - and would have turned the capability
-off, as MAL's did to the owner's watched account_switch at the v0.6.20 update. Each now stands in `narrowed_by`: its
+off, as MAL's did to the maintainer's watched account_switch at the v0.6.20 update. Each now stands in `narrowed_by`: its
 statement still warns of it (MEASUREMENT_FAILED, UNMEASURED), its code still reads it where the part is decided, and
 its fail never trips.
 

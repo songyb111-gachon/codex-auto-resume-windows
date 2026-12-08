@@ -1,7 +1,7 @@
 """MAL only narrows account_switch: its fail hides the card's button and never turns the capability off.
 
 The v0.6.20 final's live acceptance (A8, 2026-11-01): the update from v0.6.20-beta.4 brought MAL's fail, and with MAL
-among account_switch's `measurements` the fail was a MEASUREMENT_FAILED warning the owner had not confirmed - a tripwire
+among account_switch's `measurements` the fail was a MEASUREMENT_FAILED warning the maintainer had not confirmed - a tripwire
 (arming.standing) - so the watched account_switch went off (actor tripwire, reason measurement_failed) and the account
 card vanished. Only the card's button rests on MAL (control/account.offered reads its verdict); the card's read rests on
 MA. A measurement that only narrows is kept out of `measurements` and read where it is used, as M2b, MQO and MQP are.
@@ -41,7 +41,7 @@ class MalFailTests(ac.AdvancedCase):
     def setUp(self):
         super().setUp()
         self.compat = ac.view(capability="usage_probe")
-        # As the owner's beta.4 had it: MA passed on the Codex in force, MAL not measured yet.
+        # As the maintainer's beta.4 had it: MA passed on the Codex in force, MAL not measured yet.
         self.measured = {Measurement.MA: (Verdict.PASS, ac.ENGINE)}
         self.rt = self.runtime(ACCOUNT_SWITCH)
         self.rt.arming.catalogs = statement.CATALOGS
@@ -84,7 +84,7 @@ class MalFailTests(ac.AdvancedCase):
         self.assertIs(card.offered(self.rt), False)
 
     def test_watched_it_stays_watched_and_the_card_still_reads(self):
-        """Fails with the fix reverted: the owner's case at A8 - watched, then off by the tripwire."""
+        """Fails with the fix reverted: the maintainer's case at A8 - watched, then off by the tripwire."""
         answer = self.stays(ArmingState.SHADOW)
         self.assertEqual((answer["done"], answer["present"], answer["button"]), (True, True, False))
 

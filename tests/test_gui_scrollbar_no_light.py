@@ -1,7 +1,7 @@
-"""The soft scroll bar's pill has no lit edge (v0.6.20 final, the owner's word of 2026-11-02).
+"""The soft scroll bar's pill has no lit edge (v0.6.20 final, the maintainer's word of 2026-11-02).
 
 The pill stood in its groove with the control recipe's whole lift: a drop below and to the right, and a highlight thrown
-up and to the left, which read as a glow on the bar (the owner: "스크롤바에서도 빛을 없애야할 거 같더라", after the drawn
+up and to the left, which read as a glow on the bar (the maintainer: "스크롤바에서도 빛을 없애야할 거 같더라", after the drawn
 menus lost theirs). It now keeps the drop only: Elevation.StampOuter's `lights` false leaves out every outer shadow thrown
 up or to the left. The buttons, switches and cards keep their highlights.
 

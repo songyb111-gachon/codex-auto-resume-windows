@@ -5,7 +5,7 @@ conversation in the Codex app.
 The standard edition's notices offer two kinds of button and no others (A28): one that cancels one exact
 interruption, and one that opens one page of the Dashboard, and a click on the notice opens a Dashboard page. With
 this capability on, a click on a notice about one conversation - its key that conversation's id
-(notifier.Notice.key) - opens Codex instead, and the buttons are the standard edition's (the owner, 2026-10-28:
+(notifier.Notice.key) - opens Codex instead, and the buttons are the standard edition's (the maintainer, 2026-10-28:
 a button of its own looked out of place). The link is the Codex app's own link to that conversation (core's notify.codex_thread_uri, measured on Codex
 app 26.1007: a running, minimized or closed app opens at that conversation). The card opens it through
 notify.open_in_codex (core's notifier.activate already reads exactly that link, and nothing else of its shape);

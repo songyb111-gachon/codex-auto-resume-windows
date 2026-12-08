@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""The wrap-up's words (v0.6.16-beta.4, the owner's additions to issue #29): what usage_wrap_up sends, exactly.
+"""The wrap-up's words (v0.6.16-beta.4, the maintainer's additions to issue #29): what usage_wrap_up sends, exactly.
 
 A person picks the wording (OptionKey.WRAP_STYLE): 1 short, 2 standard, 3 detailed - the edition's fixed words - 4
 with the numbers: "You have used 90% of the five-hour limit. Get ready to stop safely, and stop when it reaches 95%." -

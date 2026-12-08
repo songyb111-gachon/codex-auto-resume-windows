@@ -1,7 +1,7 @@
 """v0.6.26 (review of the fourth round's fixes, R4): the unknown Codex error code is shown with how many failures of
 that code came in the last day, not how many of any unknown code.
 
-B9 (amended by the owner on 2026-11-23) says the watcher keeps, for a code this version does not know, "that code ...
+B9 (amended by the maintainer on 2026-11-23) says the watcher keeps, for a code this version does not know, "that code ...
 and how many in the last day"; Diagnostics shows "{code} ({n} in the last day)", and PLUGIN's watcher.self_check and the
 skill say the same. `WatchLoop._unknown_errors` counted every unknown-coded failure under the newest code: one betaFault
 after one alphaFault read "betaFault (2 in the last day)". The stored shape stays {"code", "count"}, so an older reader

@@ -1,4 +1,4 @@
-"""STANDARDS C1's second sentence (the owner, 2026-11-10): the advanced edition's network code does not run unless a person
+"""STANDARDS C1's second sentence (the maintainer, 2026-11-10): the advanced edition's network code does not run unless a person
 turns on the capability it belongs to. With every capability off, no module of the courier that sends, receives or listens
 is loaded and no courier process starts.
 

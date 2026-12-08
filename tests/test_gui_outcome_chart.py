@@ -1,7 +1,7 @@
 r"""The Statistics page's outcome chart: raised pills in the Soft design, flat pills in Classic and Plain (v0.6.22 final;
 v0.6.23, the design audit's second round, F10: round-ended in every design).
 
-The owner chose the look from a mock on 2026-11-08 ("A"): each outcome's bar is a pill - its corners half its height -
+The maintainer chose the look from a mock on 2026-11-08 ("A"): each outcome's bar is a pill - its corners half its height -
 raised off the card with the control's lift, the shadows a raised button has, in the colour of its part in the success
 rate. Classic and Plain draw the same pills flat, in the same colours, with no lift: a design changes depth, not shape -
 their switch tracks, meters and scroll thumbs are round-ended too - and never where anything is.

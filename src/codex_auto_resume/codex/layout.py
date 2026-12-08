@@ -1,6 +1,6 @@
 """The Codex app's process layout, counted by role, and the watcher's look when it changes (v0.6.26).
 
-Update resilience #6 and #11 (the owner's approval of 2026-11-22). Every Codex update that left recovery waiting
+Update resilience #6 and #11 (the maintainer's approval of 2026-11-22). Every Codex update that left recovery waiting
 silently moved the app's processes: 26.930 ran a second engine beside its server, an update rebuilt the engine into a
 new bin folder, 26.1111 (#58) ran it from the app's package, 26.1117 (#67) under a helper. `snapshot` counts one look's
 processes by role - mains, the package's helpers, engines under the main, under a helper or elsewhere, whether the

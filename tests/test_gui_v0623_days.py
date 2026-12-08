@@ -1,6 +1,6 @@
-r"""v0.6.23: the days with a look of their own, and the egg on the version (both only by the owner's word).
+r"""v0.6.23: the days with a look of their own, and the egg on the version (both only by the maintainer's word).
 
-v0.6.24-beta.2 (the owner, 2026-11-16, "이스터에그 버전 알약 한번만 눌러도 뜨게 하자" - let one press on the version pill show
+v0.6.24-beta.2 (the maintainer, 2026-11-16, "이스터에그 버전 알약 한번만 눌러도 뜨게 하자" - let one press on the version pill show
 the easter egg): every press on the version is the egg, where seven each within 1.8 s were asked before; and ("여러번 누를때의
 이스터에그도 별도로 만들자", "6번") the sixth press in a row, each within 1.8 s of the last (PressRun), plays one of three special
 eggs instead - among them the light through all its colours (HaloDot.RunColours), tried here on a light on the screen
@@ -293,7 +293,7 @@ class PopupSceneTests(unittest.TestCase):
         self.assertEqual([item for item in plan["items"] if item["kind"] == "scene"], [])
 
     def test_the_day_is_the_header_past_the_words_and_touches_nothing_below(self):
-        # v0.6.24-beta.3 (W2, the owner's pick of 2026-11-17): the day spread wide - from past the words to the card's outer
+        # v0.6.24-beta.3 (W2, the maintainer's pick of 2026-11-17): the day spread wide - from past the words to the card's outer
         # side, the header's whole height - where it was a scene in at most two thirds of the card and 66 px tall.
         plan, _ = self.draw("seollal")
         left, top, right, bottom = self.scene_item(plan)["rect"]
@@ -544,7 +544,7 @@ class PressAndLightTests(unittest.TestCase):
         cls.folder.cleanup()
 
     def test_six_presses_each_within_the_gap_say_so_once(self):
-        """The owner, 2026-11-16: "6번" - the sixth press in a row plays a special egg (one press: "이스터에그 버전 알약 한번만
+        """The maintainer, 2026-11-16: "6번" - the sixth press in a row plays a special egg (one press: "이스터에그 버전 알약 한번만
         눌러도 뜨게 하자", the one-press egg, every time)."""
         self.assertEqual(self.answer["five"], [False] * 5, "five presses never play a special egg")
         self.assertTrue(self.answer["sixth"])

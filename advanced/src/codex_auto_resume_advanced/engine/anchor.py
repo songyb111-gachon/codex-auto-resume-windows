@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's archive, never the standard one's.
-"""Start the 5-hour window early (window_anchor, v0.6.20; the owner's request of 2026-10-28), at P8.
+"""Start the 5-hour window early (window_anchor, v0.6.20; the maintainer's request of 2026-10-28), at P8.
 
 Codex's 5-hour usage window starts at the first use, so a late first use gives a late reset. The standard edition
 sends nothing on its own and opens no usage window (A25, C4). With this on, when the 5-hour window is idle, the
@@ -32,7 +32,7 @@ tick is journalled and its errand never run); the errand reads and acts:
 
 Every start and every skip is one journal line, `anchor.<word>` (registry WINDOW_ANCHOR.codes), nothing else.
 
-A passing failure does not use the occasion up (v0.6.23; on the owner's PC a usage read that failed once at 01:05 left the
+A passing failure does not use the occasion up (v0.6.23; on the maintainer's PC a usage read that failed once at 01:05 left the
 idle window unstarted for 29 hours: an idle window teaches no new reset, so the one seen was the only occasion there
 was). PASSING words - usage or the sign-in not read, signed out, recovery paused, no Codex told, its state or folder -
 leave the occasion open, looked at again every RETRY_EVERY: a time picked within SLOT_GRACE, a reset seen for five hours
@@ -102,7 +102,7 @@ TIME_OPTIONS = (OptionKey.ANCHOR_AT_1, OptionKey.ANCHOR_AT_2, OptionKey.ANCHOR_A
 PROMPT = "Reply with OK"
 EXEC_ARGUMENTS = ("exec", "--skip-git-repo-check", "--ephemeral", "--json", "-s", "read-only",
                   "-c", 'model_reasoning_effort="low"', PROMPT)
-# v0.6.24 (the owner's choice of 2026-11-15): the request starts none of the person's own programs - no MCP server, hook,
+# v0.6.24 (the maintainer's choice of 2026-11-15): the request starts none of the person's own programs - no MCP server, hook,
 # plugin, app or `notify` program. MANCHOR made again on codex-cli 0.167.0-alpha.4.1 (plans/v0624-measure-2-result.md, T1-T3):
 # these, right after `exec` and in this order, then - where the home's config.toml declares servers - ONE `-c
 # mcp_servers={"<name>"={enabled=false},...}` (`servers_off`), then the rest of EXEC_ARGUMENTS. With them the window starts,
@@ -118,7 +118,7 @@ FOLDER = "anchor-cwd"
 IDLE, RUNNING, WEEKLY_FULL, UNREADABLE = "idle", "running", "weekly", "unreadable"
 # The journal's word for each reason an occasion is skipped. `state` (2026-11-01): its own stamps, or core's errand guard,
 # could not be read or written - the advanced state or core's store busy past its timeout (StateError, StoreError) - where
-# the errand used to raise and its tripwire caught it (hook_exception, the owner's journal at 2026-10-31 10:08:17).
+# the errand used to raise and its tripwire caught it (hook_exception, the maintainer's journal at 2026-10-31 10:08:17).
 SKIPS = {"running": "skip_running", "weekly": "skip_weekly", "paused": "skip_paused", "signed_out": "skip_signed_out",
          "unreadable": "skip_unreadable", "home": "skip_home", "once": "skip_once", "folder": "skip_folder",
          "state": "skip_state", "ceiling": "skip_ceiling"}
@@ -202,7 +202,7 @@ def reset_due(options, now, seen, done):
 
 def next_due(options, now, slot_done, seen, reset_done, local=time.localtime, mktime=time.mktime):
     """The earliest occasion still to come, in whole seconds, or None - for wake_for_reset (v0.6.20, the pair audit; the
-    owner's word of 2026-10-31): the next occurrence of a time picked, today's or tomorrow's, not handled already, and -
+    maintainer's word of 2026-10-31): the next occurrence of a time picked, today's or tomorrow's, not handled already, and -
     Start right after a reset on - the reset seen not handled yet, AFTER_RESET after it. Pure."""
     found = [at for minute in picked(options)
              for at in (occurrence(now, 0, minute, local, mktime), occurrence(now, 1, minute, local, mktime))

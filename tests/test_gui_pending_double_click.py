@@ -1,4 +1,4 @@
-r"""v0.6.19 (the owner, 2026-10-23: "대기중에서 우클릭 말고도 더블좌클릭도 되게 하는건 어떨까?"): a double left-click on a
+r"""v0.6.19 (the maintainer, 2026-10-23: "대기중에서 우클릭 말고도 더블좌클릭도 되게 하는건 어떨까?"): a double left-click on a
 Pending row opens the same row menu a right click opens - the same items, for the row double-clicked, which becomes the
 chosen one - and a double-click on empty space opens nothing. Right click, Shift+F10, the menu key and Space keep what
 they did: the menu opened from the keyboard is still the chosen row's.

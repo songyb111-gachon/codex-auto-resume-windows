@@ -1,4 +1,4 @@
-r"""v0.6.20 (the owner's decision of 2026-10-28): the header's light shows an action in flight.
+r"""v0.6.20 (the maintainer's decision of 2026-10-28): the header's light shows an action in flight.
 
 A light that does not move while work runs reads as broken or idle. While an action the window counts in `busy` is
 pending - Retry now, Rescan, and the advanced edition's calls - the header shows the working light, "checking" (the arc

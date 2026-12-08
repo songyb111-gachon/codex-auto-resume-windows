@@ -1,5 +1,5 @@
 # ADVANCED-EDITION-CODE: in the advanced edition's tree, never the standard one's.
-"""A part hidden or held back because its measurement failed says so (the owner, 2026-10-31; v0.6.20 final).
+"""A part hidden or held back because its measurement failed says so (the maintainer, 2026-10-31; v0.6.20 final).
 
 The Codex account card said its sign-out and sign-in button is missing "until it is measured on this Codex" - after MAL had
 been measured on this Codex and had failed. Each card line that rests on a measurement now follows the verdict for the Codex

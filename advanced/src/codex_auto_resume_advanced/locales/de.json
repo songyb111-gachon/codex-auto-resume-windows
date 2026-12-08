@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "Das Buch der erweiterten Funktionen kann nicht gelesen werden, daher lassen sich die Wege nicht unterscheiden.",
   "page.report.refused.ledger_unreadable": "Das Buch der erweiterten Funktionen kann nicht gelesen werden, daher lassen sich die Wege nicht unterscheiden.",
   "page.report.refused.login_invalid": "Das ist kein GitHub-Anmeldename.",
-  "page.report.refused.login_owner": "Der Eigentümer des Projekts fügt Belege mit dem Werkzeug des Maintainers hinzu, nicht als Bericht.",
+  "page.report.refused.login_owner": "Wer das Projekt pflegt, fügt Belege mit dem eigenen Werkzeug hinzu, nicht als Bericht.",
   "page.report.refused.login_reserved": "Windows behält diesen Namen einem Gerät vor, daher kann kein Ordner ihn tragen.",
   "page.report.refused.no_engine_version": "Noch ist keine Codex-Version bekannt: Starten Sie Codex und lassen Sie den Watcher einmal laufen.",
   "page.report.refused.no_state": "Dieser PC hat noch keine Wiederherstellungseinträge.",

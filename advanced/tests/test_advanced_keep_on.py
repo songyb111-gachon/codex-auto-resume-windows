@@ -1,4 +1,4 @@
-"""Keep on (v0.6.14, the owner's K8, amending K7): a capability a person keeps on does not turn
+"""Keep on (v0.6.14, the maintainer's K8, amending K7): a capability a person keeps on does not turn
 itself off. Each of K7's five is noted instead - a new statement revision, a warning the person did
 not confirm that says what it stands on went wrong, a hook that raises, a send it paid for gone
 submission_unknown, a new Codex version - the most serious kept, with no generation and once for each
@@ -173,7 +173,7 @@ class SettingTests(KeepOnCase):
 
 
 class KeepItOnTurnsItOnTests(KeepOnCase):
-    """v0.6.16-beta.4, the owner's rule: turning Keep it on on turns the capability on too, in the arm's one
+    """v0.6.16-beta.4, the maintainer's rule: turning Keep it on on turns the capability on too, in the arm's one
     confirmation - its statement and warnings - refused as an arm is, and on a Failed-here grade."""
 
     def test_from_off_or_watched_one_yes_turns_it_on_and_keeps_it_on(self):
@@ -475,7 +475,7 @@ class SendAgainSettingTests(KeepOnCase):
 
 
 class ReinstallTests(KeepOnCase):
-    """v0.6.16 (K2, as the owner amended it on 2026-10-18): an uninstall that kept the data, and the same edition
+    """v0.6.16 (K2, as the maintainer amended it on 2026-10-18): an uninstall that kept the data, and the same edition
     installed again, is like an update - what is on, what is kept on and every choice stay. Only an entry into the
     edition (`install --edition-from standard`, which the installer passes unless the uninstall noted the advanced
     edition, tests/test_edition_installer.py) turns every capability off."""

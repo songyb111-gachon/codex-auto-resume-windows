@@ -10,7 +10,7 @@ from ..words import LOW_LEFT, countdown, left, share, window_name  # noqa: F401
 
 TIP_CHARS = 128
 
-# v0.6.14: the edition no surface names beside the version or the product (the owner, 2026-10-05: "no
+# v0.6.14: the edition no surface names beside the version or the product (the maintainer, 2026-10-05: "no
 # Standard label in the standard edition"). The status still carries its code; only the word is not shown.
 UNNAMED_EDITION = "standard"
 

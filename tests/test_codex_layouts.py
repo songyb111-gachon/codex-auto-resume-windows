@@ -1,6 +1,6 @@
 """Every Codex layout this product has met, run through the pairing, discovery and the other-session test (v0.6.26).
 
-Update resilience #6 and #11 (the owner's approval of 2026-11-22). Each Codex update that left recovery waiting moved
+Update resilience #6 and #11 (the maintainer's approval of 2026-11-22). Each Codex update that left recovery waiting moved
 the app's processes, and each fix was tested on its own layout alone. `LAYOUTS` holds every known one as the inventory
 lists it - since v0.6.26 with each process's creation time and package family - with the Restart Manager's holders of
 Codex's newest databases, and what this version must make of it: the server it pairs (or the refusal), the engines the

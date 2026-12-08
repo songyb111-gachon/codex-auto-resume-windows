@@ -1,4 +1,4 @@
-"""The Dashboard's bridge sweeps what an update set aside and could not delete (v0.6.24, the owner 2026-11-15).
+"""The Dashboard's bridge sweeps what an update set aside and could not delete (v0.6.24, the maintainer 2026-11-15).
 
 An in-app update renames the running CodexAutoResumeSettings.exe - the window that runs the update - to
 `.old-<stamp>`. The watcher's sweep (runtime/setaside.py) runs as the watcher starts, while that window is still open,

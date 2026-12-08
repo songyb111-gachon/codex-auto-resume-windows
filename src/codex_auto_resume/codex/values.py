@@ -22,7 +22,7 @@ MAX_ITEM_BYTES = 1024 * 1024
 # Codex's analytics label (codex-rs ThreadSource: user, subagent, guardian_review, memory_consolidation, or a
 # feature's name), not a mark of whose a conversation is: the app leaves it unset on many conversations of its
 # own - the sessions it copies in from another tool (Claude Code, forks made there included; a fork made in the
-# Codex app is labelled user), 41 of 64 on the owner's PC (0.149 to 0.162),
+# Codex app is labelled user), 41 of 64 on the maintainer's PC (0.149 to 0.162),
 # their rollout's first line without the key - and writes chatgpt_handoff on one ChatGPT handed over to it,
 # opened as codex_work_desktop (issue #27). A copied-in turn carries no Codex error code, so nothing in such a
 # conversation is detected until Codex itself runs a turn there that fails (A13, A16). The state row and the
@@ -63,7 +63,7 @@ ADOPTED_ORIGINATORS = frozenset({"codex-tui"})
 # "exec_forked"): a vscode row whose first line says codex_exec and names no fork is not proven a person's, and a
 # standalone exec run (threads source exec) - the product's own ephemeral anchor request included - never is.
 EXEC_FORK_ORIGINATORS = frozenset({"codex_exec"})
-# v0.6.24 (the owner's word of 2026-11-19, "take up everything but what is confirmed"): while the plug widens to every
+# v0.6.24 (the maintainer's word of 2026-11-19, "take up everything but what is confirmed"): while the plug widens to every
 # desktop conversation (P19, EVERY_DESKTOP), a conversation on the app's row (source vscode) is taken up whatever its first
 # line's originator but these - a closed deny-list of the originators confirmed not to be the app's desktop conversations:
 # codex_vscode, the VS Code extension's own (MO, codex-cli 0.162.0-alpha.17.2), which the edition's IDE kind (P18) names

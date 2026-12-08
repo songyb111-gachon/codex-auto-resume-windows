@@ -23,7 +23,7 @@ know - but for the names of `options`, which since v0.6.17 the code alone checks
     samples    failures a capability took up that nothing classified: Codex's error code, a status
                number, the error's form, item counts and times, and never a word of any message
 
-Version 2 added `arming.warnings` (the owner's rule of 2026-09-26: a warning is confirmed, not
+Version 2 added `arming.warnings` (the maintainer's rule of 2026-09-26: a warning is confirmed, not
 refused). A version-1 file - v0.6.11-alpha's, where lowering the global ceiling makes one - is
 brought to version 2 when it is opened (UPGRADE_FROM_1): the column is added, every row keeps
 what it held, and a row with no warnings confirmed none, which is the strictest reading.
@@ -57,7 +57,7 @@ one every earlier version has: a build of version 4 or older refuses a version-5
 capability as off, and writes nothing to it (session._prepare) - the person's choices and the meter's rows wait
 there, untouched, for a build that knows them, and the standard edition never opens the file at all.
 
-Version 6 (v0.6.16-beta.4, the owner's additions to issue #29) makes `options` and `continuations` again with their
+Version 6 (v0.6.16-beta.4, the maintainer's additions to issue #29) makes `options` and `continuations` again with their
 wider lists - each window on or off, the stop percentage the wrap-up's words name, Include the reset time and
 Continue after the reset (OptionKey), and the continuation after the reset (ContinuationKind.AFTER_RESET) - every row
 kept, and adds one table:
@@ -68,7 +68,7 @@ kept, and adds one table:
 A version-5 file is brought to it when it is opened (UPGRADE_FROM_5); the way down is as before: a build of version 5
 or older refuses a version-6 file as newer, every capability reads off, and nothing is written to it.
 
-Version 7, stage 4's (v0.6.16-beta.4; the owner's yes of 2026-10-11), adds two tables and remakes none - a version-6
+Version 7, stage 4's (v0.6.16-beta.4; the maintainer's yes of 2026-10-11), adds two tables and remakes none - a version-6
 file is brought to it by two CREATE TABLE statements, every row kept (UPGRADE_TO_STAGE4); an older one takes the
 earlier steps first:
 
@@ -78,7 +78,7 @@ earlier steps first:
 
 The way down is the same: an older build refuses the file as newer, every capability off.
 
-v0.6.17 (the owner's decision of 2026-10-18) makes `options` again without the CHECK on its names, every row kept, and
+v0.6.17 (the maintainer's decision of 2026-10-18) makes `options` again without the CHECK on its names, every row kept, and
 marks the file with the oldest version that can read it (READABLE_FROM) - and keeps version 7. Whenever the table's
 stored CREATE still names its words (names_checked), the opening makes it again (FREE_OPTIONS), after any earlier step,
 in the opening's one transaction: a run cut short leaves the old table whole, and a table already free is left alone.
@@ -132,7 +132,7 @@ Version 9, v0.6.20's (issue #50, steer_send), adds one table and changes nothing
 brought to it when it is opened (UPGRADE_TO_V020), every row kept; an older file takes the earlier steps first.
 
     steers         each line a person asked to be added to a running turn: its conversation, the person's own words
-                   (kept after the send, so History shows exactly what went in - the owner's decision of 2026-10-29), the
+                   (kept after the send, so History shows exactly what went in - the maintainer's decision of 2026-10-29), the
                    client id it carried, where it stands (SteerState) and why it was refused (SteerReason), when it was
                    asked and when it settled; 30 days and 1,000 rows (state/journal.py)
 """
@@ -150,7 +150,7 @@ from ..vocabulary import (ArmingState, ChatReason, ChatState, ContinuationKind, 
                           RuleReason, RuleState, RunEnd, SpendOutcome, SteerReason, SteerState, WhileRunning,
                           WordingKey)
 
-# The window switches (v0.6.16 final, the owner's request of 2026-10-18): Wrap up near a limit and Stop near a limit
+# The window switches (v0.6.16 final, the maintainer's request of 2026-10-18): Wrap up near a limit and Stop near a limit
 # offer a pair of their own, rows of `options` whose CHECK has admitted these words since version 6 - no new version.
 # Until then the usage meter's pair decided for all three, so a window switched off there is carried over to the other
 # two once (session.SessionMixin._carry_windows). An older build skips a choice its capability does not offer.
@@ -553,17 +553,17 @@ _STATEMENTS_RESETS = (
 _STATEMENTS_V3 = _STATEMENTS_V3 + _STATEMENTS_RESETS
 
 # Version 4's own columns (v0.6.15-beta): the queue item a record's send was taken as, and a person's Cancel of one
-# already in Codex's queue, for core to take back (the owner's answer of 2026-10-09).
+# already in Codex's queue, for core to take back (the maintainer's answer of 2026-10-09).
 _KEY = "CHECK (%s IS NULL OR (length(%s) = 64 AND %s NOT GLOB '*[^0-9a-f]*'))"
 _UUID = "CHECK (length(thread_id) = 36 AND thread_id NOT GLOB '*[^0-9a-f-]*')"
 # The most words a message of a person's may be, in every table that holds them: what core's one send carries
-# (continuation.PROMPT_SEND_LIMIT): 30,000 (the owner, 2026-11-10; plans/measure-20261110-limits-result.md). The files'
+# (continuation.PROMPT_SEND_LIMIT): 30,000 (the maintainer, 2026-11-10; plans/measure-20261110-limits-result.md). The files'
 # older CHECKs name 8,192 (WORDS_BEFORE): `widen_words` makes those tables again at the opening. The two CREATEs written
 # with it stay as they were for the upgrades that start from them, and a new file gets them with today's number.
 WORDS_MOST = 30000
 WORDS_BEFORE = 8192
 # The latest a prompt's `until` may be, from when it was written: the CHECK below, kept so that no stored row changes
-# meaning. Since v0.6.23 (the owner, 2026-11-10) a new series writes no `until` and runs the occurrences picked (30 weekly
+# meaning. Since v0.6.23 (the maintainer, 2026-11-10) a new series writes no `until` and runs the occurrences picked (30 weekly
 # is 210 days); a row written before it keeps its 30 days.
 PROMPT_SPAN = 30 * 86400
 _STATEMENTS_V4 = (

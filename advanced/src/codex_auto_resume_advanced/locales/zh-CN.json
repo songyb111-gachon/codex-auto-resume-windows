@@ -620,7 +620,7 @@
   "page.report.refused.ledger_newer": "无法读取高级功能的账本，因此无法区分途径。",
   "page.report.refused.ledger_unreadable": "无法读取高级功能的账本，因此无法区分途径。",
   "page.report.refused.login_invalid": "这不是 GitHub 登录名。",
-  "page.report.refused.login_owner": "项目所有者用维护者的工具添加证据，而不是作为报告。",
+  "page.report.refused.login_owner": "项目维护者用自己的工具添加证据，而不是作为报告。",
   "page.report.refused.login_reserved": "Windows 将该名称保留给设备，因此任何文件夹都不能用它。",
   "page.report.refused.no_engine_version": "尚不知道任何 Codex 版本：请启动 Codex，并让监视程序运行一次。",
   "page.report.refused.no_state": "这台电脑还没有恢复记录。",

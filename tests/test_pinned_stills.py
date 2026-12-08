@@ -1,6 +1,6 @@
 """The window's stills drawn offscreen at a pinned 150 %, whatever display the machine has (v0.6.20).
 
-The owner (2026-10-30): the pictures the same every time, whatever monitor is connected. With the 150 % monitor
+The maintainer (2026-10-30): the pictures the same every time, whatever monitor is connected. With the 150 % monitor
 unplugged, the laptop's 200 % panel drew every window still at 2000x1386 where the committed set is 1500x1041. Now the
 window draws its stills itself, offscreen, at build/make_screenshots.py PINNED_DPI - and on the 200 % laptop all 23 stills
 so drawn were the committed 150 % captures byte for byte. v0.6.24: no window has Windows' title bar any more (its caption

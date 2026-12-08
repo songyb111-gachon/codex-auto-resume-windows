@@ -337,7 +337,7 @@ def _as_text(elements):
                                " ".join("%g" % value for value in element[5]))) for element in elements)
 
 
-# ------------------------------------------------------------------ the day spread wide (W2, the owner's pick of 2026-11-17)
+# ------------------------------------------------------------------ the day spread wide (W2, the maintainer's pick of 2026-11-17)
 # On a special day a surface takes the day over its whole header, not a corner of it: the day's ground under all of it, the
 # scene as tall as the band at its outer end, and the day's specks - the scene's own moving pieces - across the whole of it.
 # The specks are one band SPECK_BAND wide and the scene's 66 high, laid side by side as far as a surface is wide (and, on a
@@ -446,7 +446,7 @@ def _height(shape):
 
 
 def day_band(look, px, band, words_end):
-    """The day spread wide over a card's header (W2, the owner's pick of 2026-11-17): `band` is the header's inside (left, top,
+    """The day spread wide over a card's header (W2, the maintainer's pick of 2026-11-17): `band` is the header's inside (left, top,
     right, bottom), the words ending at `words_end`. From WIDE's gap past the last word to the card's outer side it is
     the day's - its ground, its specks across all of it (speck_frame) and its scene as tall as the band at the outer
     end - the card's own colour fading into it over WIDE's fade, so the words stand on the card's colour as on any other
@@ -578,7 +578,7 @@ def sweep_at(milliseconds, ease):
 
 
 # ------------------------------------------------------------------ the version pill's eggs on the special days (v0.6.24)
-# The hint (the owner, 2026-11-18, H3): the pill's ring glows slowly in the day's colour.
+# The hint (the maintainer, 2026-11-18, H3): the pill's ring glows slowly in the day's colour.
 DAY_RINGS = {"new_year": "#F2C230", "seollal": "#D2453E", "birthday": "#EE8468", "chuseok": "#E0B44C", "christmas": "#2E8B5E"}
 # Each day's own egg at the sixth press, its parts' colours by name (the window's DayEgg draws them, Brand.DayEggColour).
 DAY_EGG_COLOURS = {

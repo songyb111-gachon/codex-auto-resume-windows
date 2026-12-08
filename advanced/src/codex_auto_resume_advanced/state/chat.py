@@ -3,7 +3,7 @@
 
     chat_messages  one row for each message a person sent from the Dashboard's Chat page, with its record (a row of
                    `records`, counted in every claim as the edition's own): its words only while it waits to be handed
-                   to core - gone the moment it is claimed to be sent, cancelled, or turned off (the owner's answer of
+                   to core - gone the moment it is claimed to be sent, cancelled, or turned off (the maintainer's answer of
                    2026-10-11: chat keeps no content) - and when it was made, sent and finished, and why
 
 Every write is one transaction across the message's row and its record's, as the prompt queue's are.
@@ -74,7 +74,7 @@ class ChatMixin:
         return dict(zip(_COLUMNS, row)) if row else None
 
     def chat_sent(self, record_id, *, at=None) -> bool:
-        """Its send began: in flight, and its words gone (the owner's answer: nothing of it is kept once sent)."""
+        """Its send began: in flight, and its words gone (the maintainer's answer: nothing of it is kept once sent)."""
         _key(record_id, "record id")
         now = self._now(at)
         with self._transaction() as connection:

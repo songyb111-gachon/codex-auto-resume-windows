@@ -1,4 +1,4 @@
-"""Keep it on by default (v0.6.22, the owner's 2026-11-08): the Dashboard's Turn on asks for Keep it on unless the person
+"""Keep it on by default (v0.6.22, the maintainer's 2026-11-08): the Dashboard's Turn on asks for Keep it on unless the person
 turns it off in the same dialog (the page's own tests: test_advanced_page_arming), and the arm takes it for what it turns
 on with the capability as well - each requirement turned on in the same confirmation is kept on too, one already on is
 left as it is, and without keep_on neither is kept. Kept on by default for a new turn-on, never by migration: a capability

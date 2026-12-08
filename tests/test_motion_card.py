@@ -1,7 +1,7 @@
 """The notification card in the README's motion picture (build/motion_card.py): the card's own paint, offscreen.
 
 The settled card on the canvas must be the README card's own picture byte for byte (make_screenshots._SettledCard),
-on a clear ground - RGBA, the card opaque, its float shadow with its own alpha, everything else alpha 0 (the owner,
+on a clear ground - RGBA, the card opaque, its float shadow with its own alpha, everything else alpha 0 (the maintainer,
 2026-11-16: on a desktop it floats with only its own shadow) - its entrance and exit the card's own motion (notice_card.entrance, leaving), its light the card's own breath and its
 hover the card's own face. Drawn with Windows' GDI+, as the card always is; nothing is put on the screen.
 """
@@ -208,7 +208,7 @@ class CardPictureTests(unittest.TestCase):
 @unittest.skipUnless(os.name == "nt", "the card is drawn with Windows' GDI+")
 class CardMarginsTests(unittest.TestCase):
     def test_the_card_picture_has_the_same_margin_on_every_side_as_the_still_above_the_strip(self):
-        """The owner, 2026-10-19: much more background lay below the card than above it. The card and its floating
+        """The maintainer, 2026-10-19: much more background lay below the card than above it. The card and its floating
         shadow's reach on all four sides are the size of the README's still card; since 2026-11-19 the right end of a
         taskbar lies under that (tests/test_motion_card_strip.py): the gap the product keeps from the taskbar, then the
         strip, and the screen's edge the gap from the card's right edge - the shadow reaching past it, on the canvas."""

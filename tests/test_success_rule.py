@@ -1,4 +1,4 @@
-"""What the success rate counts, and the groups the Statistics chart colours by: one rule (the owner, 2026-11-08).
+"""What the success rate counts, and the groups the Statistics chart colours by: one rule (the maintainer, 2026-11-08).
 
 "복구 성공 기준으로": a recovery, a conversation that moved on before a send (superseded, by Codex or by the person) and a
 legacy delivery are successes; a person's own decision - handed over, stopped, cancelled - is left out of the rate; every

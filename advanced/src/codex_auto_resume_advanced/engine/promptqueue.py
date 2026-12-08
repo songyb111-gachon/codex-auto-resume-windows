@@ -8,7 +8,7 @@ person writes messages in the Dashboard for one conversation each (control/promp
 time (`at_time`), or every day or week from a time (`recurring`, as many occurrences as picked, 30 at most). Core sends each as
 it sends a message at a reset (P2's MESSAGE: exactly as typed, its marker after a blank line), through its gates, the
 one claim and the ledger's caps - one in flight in a conversation across both stores, fifteen minutes apart and five a
-day in one conversation (A20 kept, the owner's answer of 2026-10-09).
+day in one conversation (A20 kept, the maintainer's answer of 2026-10-09).
 
 At P2, each conversation's prompts in their order (`position`), the first still to go alone eligible:
 * one whose conversation is off is cancelled; one over 2,000 characters while Longer messages is off, cancelled;
