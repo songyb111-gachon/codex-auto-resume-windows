@@ -18097,6 +18097,21 @@ read `u•••@g•••.com` in the advanced edition. An intended difference
   and its row, masked and whole, an unsaved account in use, the card kept after a switch; the redaction; mutations - the card's override
   off, the option read inverted, diagnostics given the list - each caught).
 
+* Seat acctmask's second pass (2026-12-08): the run of `-k diffs_advstore -k diffs_advpolicy -k diffs_advaccount -k diffs_intended`
+  (51 tests, 4964 s) failed 7, each #74's alone, read case by case: ArmingScenarioDiff's three tests (account_auto_switch lists
+  `full_email`; the state's options hold its default 2; each listing's call log gains one `["options", "account_auto_switch"]`,
+  the read every capability with options costs), RegistryDiff (the option on the definition), StatementDiff (PAGE_KEYS + the two
+  keys), VocabularyDiff (OptionKey + `full_email`, a case GF5-m2b-try-listed already held: its Rust answer amended) and
+  LenientProfilesDiff (`a\ud800b@ex\udc00ample.com` and `auth-nan@example.com`, both `a•••@e•••.com` in v0.6.26, now
+  `a\ud800•••@e•••.com` and `au•••@e•••.com`; the rest of the list equal). Six entries `acctmask-*` (source: DECISIONS.md "Issue #74:
+  saved accounts told apart under the mask, and a switch that shows full addresses (owner, 2026-12-08 ~05:50)"), 148 cases recorded
+  by `CAR_RUSTDIFF_RECORD=<file>` (new: `intended.held` appends each DIFFER's whole answers as a JSON line and lets the test go on;
+  a recording run is no verdict). Rerun of the seven tests + diffs_intended: OK, 338 cases INTENDED, 0 DIFFER, 0 STALE.
+* The tag tests `test_advanced_registry` (BETA_PAGE_KEYS) and `test_advanced_page_accounts` (its page-key check) count the two keys,
+  every assertion kept (`tests/tag_amendments.json`, decision beta-features). Advanced lane: test_advanced_word_keys,
+  test_advanced_registry, test_advanced_korean_words, test_advanced_page_accounts, test_advanced_rust_placement, test_l10n,
+  test_unread_keys_removed, test_tag_amendments: 153 OK. `cargo clippy -p car-adv --all-targets -D warnings`: clean.
+
 CHANGELOG (advanced edition, for the main session to place):
 
 * Saved accounts whose addresses start alike are told apart: where two of them (or the account in use) would read the same, the
