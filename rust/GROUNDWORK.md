@@ -22283,3 +22283,70 @@ test_advanced_registry; standard lane test_rust_structure: OK.
   UNKNOWN and, as E7 says, core's tripwire for a paid send gone unknown may turn goal_continuation off, although the
   work did continue (by the goal). Counting it WORKED would need core to say that the later turn was not ours, which
   P14's record does not carry. For the maintainer's word.
+
+## Seat b3int: the beta.3 merges and the I15 splits (branch `car-v0627-b3int`, from dev `28ada3dce`, 2026-12-09)
+
+The beta.3 integration seat. After the merges (last `d89f8a31a`), the coordinator's Q1 (b): every Rust file over 700 lines
+that the merges made or grew is split by MOVES only - no byte of a function body changes; only `mod`/`use`/`pub use`
+lines, `pub(super)`/`pub(crate)` where a moved item is reached across files (nothing becomes `pub`), a one-line `//!`
+header, `#[path]`/`#![cfg(test)]` for car-adv's flat files, tests moving with their code. One file per commit, each
+checked by the multiset of removed and added lines and by `git diff --color-moved=plain`. Pins of shrunk files lowered,
+entries at 700 or less dropped; none added or raised.
+
+### The moves (old -> new, lines at the commit)
+
+* `cb6d661b4` car-codex `source.rs` 2405 -> `source/mod.rs` 443, `written.rs` 250, `chain.rs` 290, `failed.rs` 637,
+  `queue.rs` 188, `turns.rs` 628 (`failed`, not `failures`: car-policy's `classify::failures` is imported). Pin dropped.
+* `9d82ffa91` car-codex `transport.rs` 1413 -> `transport/mod.rs` 1036, `output.rs` 176, `route.rs` 214. Pin moved, 1036.
+* `7a2a13fe3` car-codex `appserver.rs` 1144 -> `appserver/mod.rs` 602, `reader.rs` 220, `oversize.rs` 206, `helper.rs` 134.
+* `1f326041e` car-codex `rollout.rs` 927 -> `rollout/mod.rs` 425, `scan.rs` 508.
+* `669b84ca8` car-codex `schema.rs` 899 -> `schema/mod.rs` 632, `ask.rs` 132, `tempdir.rs` 146.
+* `d6b2cbc8d` car-store `claims.rs` 861 -> `claims/mod.rs` 735, `release.rs` 134. Pin moved, 735.
+* `491b3ed6c` car-policy `settings/mod.rs` 1002 -> 573, `settings/fields.rs` 436.
+* `018ac58f2` car-adv `control/autoswitch.rs` 914 -> 681, `autoswitch/commands.rs` 239.
+* `69202e5ce` car-adv `courier/api.rs` 1058 -> 701, `api/wire.rs` 363.
+* `47938da11` car-adv `codex/headless.rs` 928 -> 788, `headless/allowlist.rs` 146.
+* `9512e2984` car-adv `engine/updatecheck.rs` 1001 -> 884, `updatecheck/versions.rs` 123.
+* `d8ad08e05` car-adv `evidence.rs` 1097 -> 1000, `evidence/content.rs` 103.
+* `4f0167a7e` car-adv `evidence_o3.rs` 970 -> 874, `evidence_o3_accounts.rs` 102 (test-only child, `#[path] mod`).
+* `050f124c5` car-adv `measure.rs` 2164 -> 1918, `measure_audit_m2b_tests.rs` 249 (test-only, `#![cfg(test)]`).
+* `b86133937` car-adv `measure_history.rs` 1234 -> 1135, `measure_history_tokens.rs` 106 (+1 `include_str!` line in
+  evidence_o3.rs, whose field check reads every measure file).
+* `b489e89fa` car-adv `measure_route.rs` 831 -> 694, `measure_route_refusals.rs` 144 (+1 `include_str!` line, as above).
+* `073f0f878` car-adv `product/measuring.rs` 2013 -> 1854, `measuring/mswap.rs` 165.
+* `0932c0a37` car-adv `profiles.rs` 798 -> 726, `profiles/bytes.rs` 78.
+* `33d3be36b` car-adv `report/github.rs` 1032 -> 831, `github/writes.rs` 207.
+* `345883e8b` car-adv `runtime/mod.rs` 935 -> 863, `runtime/values.rs` 78.
+* `f78fd1699` car-adv `surfaces.rs` 1763 -> 1535, `surfaces/model.rs` 234.
+* `255dd5c7f` car-adv `engine/anchor.rs` 2764 -> 2644, `anchor/printed.rs` 126.
+* `94d83ea9d` car-adv `evidence_o3.rs` 876 -> 753, `evidence_o3_held.rs` 129 (the two include lines had passed its pin).
+* `504d797ba` car-bin `cli.rs` 2414 -> 2320, `cli/compat.rs` 105 (rustfmt re-wrapped `cmd_compat`'s signature: same
+  tokens, so the line check is not a pure match there).
+* `e7d25888d` car-control `mcp/server.rs` 1060 -> 735, `server/tool.rs` 332.
+* `1a2387eaa` car-control `ownreport/evidence.rs` 951 -> 807, `evidence/log.rs` 150.
+* `058a83994` car-host `abi.rs` 1241 -> 957, `abi/calls.rs` 290.
+* `915cd850c` car-watcher `api.rs` 1055 -> 857, `api/system.rs` 204.
+* `4a47a88da` car-watcher `cliengine.rs` 785 -> 612, `cliengine/pairing.rs` 179.
+* `5f96b1af5` car-watcher `watchloop.rs` 1237 -> 1099, `watchloop/selfcheck.rs` 144.
+* `55b7896dc` pins only: car-adv `autocheck.rs` 1643 -> 1381, car-watcher `join/maker.rs` 819 -> 801.
+
+The scanners that name a file follow it: test_rust_structure's A1-A3 sites (`transport/mod.rs`, `appserver/mod.rs`),
+test_rust_deep_threads' ORDINARY (`transport/output.rs`), car-codex `tests/twin_stat_unknown.rs` (`source/turns.rs`),
+test_advanced_rust_placement's PLACED (each new car-adv flat file, beside its parent's item).
+
+### Reds the merges made, fixed (none is red on dev `28ada3dce`)
+
+* `8bacc8595` test_rust_structure: b3w's NU11 line against dev's ruststruct and REVRACE F2 - SEND_CHAIN (send_start <-
+  ready_start <- start_prepared/send_shared), schema/mod.rs in DELETE_SITES, CORE_MAY_SPELL for the route's five core sites
+  (compiled in, OFF; DECISIONS "NU11-NU13's design questions"), UNDISPATCHED_BY_DESIGN for MQR's add. Shrink-only tables.
+* `8e940e977` test_advanced_rust_placement: auditfix's `codex::session -> runtime` (outside_the_gil) as a PORT_EDGE.
+* `07ac4c411` check_groundwork: diff85's car-control `tests/twin_kept_kinds.rs` named car-adv in a comment (standard never
+  names advanced); it says the advanced edition's plug.
+
+### Left (for the main session)
+
+* car-adv `courier/nameprep_gen.rs` (1845 lines, auditfix's generated nameprep tables; PREP alone is ~1370) is not on the
+  long-file list and no move brings it under 700: a pin (the coordinator allowed none here) or gen_nameprep.py writing
+  several files. test_rust_structure's four I15 tests stay red on it until then.
+* MQR's add could go through `Engine::dispatch_measurement` as m2b-try does (then UNDISPATCHED_BY_DESIGN empties) - a
+  product change to the probe, not a move.
