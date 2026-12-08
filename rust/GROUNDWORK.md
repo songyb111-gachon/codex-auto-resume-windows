@@ -18082,3 +18082,38 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
   started; v0.6.26 found PROJECT_ROOT from `Path(__file__).resolve()`. The image is now resolved (`car_watcher::api::resolved`, car-platform's
   non-strict realpath) before its grandparent is taken. Test `abi::tests::the_project_root_is_spelled_as_the_resolved_image_spells_it` (red
   before with the image upper-cased; the 8.3 half runs where the volume keeps 8.3 names). No diff reaches it; no intended entry.
+
+
+## Seat d15b: D15 on the advanced courier, Codex-session, self-check and hook threads (branch `car-v0627-d15b`, from `11b61e6e9`, 2026-12-08)
+
+D15-PANIC-PLAN.md sections 1, 3 and 6 "d15b". Each site catches the panic in the span where v0.6.26 caught the exception and does what its
+`except` or `finally` did; a thread whose exception escaped in Python ends quietly, with no new log line (plan 7.1).
+
+* `courier/api.rs`. The accept loop is `serve_until(stop, once)`: each look for a connection runs in `caught::catch`, so one request's
+  panic never ends the local API (`serve_forever` goes on after `handle_error`). A request's slot is a `Slot` drop guard, freed however its
+  thread ends (`process_request_thread`'s `finally: release`); a handler that panicked has its connection shut both ways
+  (`shutdown_request`). The deadline timer's thread is caught at its top. Before: eight requests whose setup panicked held all eight slots
+  for good, and every later connection was refused.
+* `codex/headless.rs` `follow`: the way out is the reference's `finally`, each step caught as it catches it - `restore` (`_restore`'s
+  `except Exception: return False`), the unsubscribe and the session's exit - so `run = None` and `told` are always reached. What escapes
+  `told` (called unguarded, as in Python) ends the thread quietly. Before: a session whose exit panicked left the run "running" for good.
+* `codex/session.rs`: the reader thread is `reading`, `read` in `caught::catch` (`read` now takes any `Read`); a panic ends it as a
+  closed stream (the answers' sender dropped), as `_read` ends.
+* `autocheck.rs` `run_once`: a panic in the engine run is "no answer" (`except Exception: found = None`) and the scratch folder is removed
+  after it (the `finally`); the run's thread and `run_child`'s output reader (`read_out`) are caught at their tops.
+* `report/github.rs` `drained`, car-adv-bin `hook_launcher.rs` `pumped`: a reader or relay that panics ends where it was. car-adv-bin has
+  car-machine only as a dev-dependency, so the launcher uses `std::panic::catch_unwind` inline (its Cargo.toml is not this seat's).
+* `surfaces.rs` `World::bare().spawn`: the account-switch thread runs its job in `caught::catch`.
+
+Tests: `car-adv/tests/d15_courier.rs` - the local API answers after `THREADS` requests whose `Replaced::deadline` panicked; a headless
+session whose exit panics is let go and told; a restore that panics is `model_restored: Some(false)`; a self-check whose engine check
+(`autocheck::Hands::compatible`) panics returns `Ok` and leaves no scratch folder. All four red on `11b61e6e9`. Unit tests:
+`courier::api` (`serve_until`), `codex::session` (`reading`), `autocheck` (`read_out`), `report::github` (`drained`), `hook_launcher`
+(`pumped`). Mutation, every new catch removed and `Slot`'s drop made empty at once: all nine tests red.
+
+Left: the account-switch and restart jobs' bodies live in `control/account.rs` and `control/autoswitch.rs` (not this seat's files). v0.6.26
+maps a raise in `work(paths)` to `account.FAILED` (`restarts.FAILED`) and one in the read to `_shown(account.parse(None))`; on this line a
+panic there now ends the thread quietly, but the home's switch stays `waiting` (or `restarting`) until the watcher restarts. The fix is a
+`caught::catch` around `(job_world.account_switch)(&paths)`, `(job_world.account_read)(&paths)` and `(job_world.restart_run)(&paths)` in
+those jobs. The quiet thread tops (headless `told`, autocheck's thread, the account-switch thread, the deadline timer) have no effect a test
+can see beyond the catch itself, so they are held by inspection and by d15d's coverage guard. No intended entry: nothing differs from v0.6.26.
