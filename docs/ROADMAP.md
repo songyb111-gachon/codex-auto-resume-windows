@@ -1452,9 +1452,13 @@ deployment work.
 
 The first beta of v0.6.27, released soon after the alpha with only what is finished. In both editions: a continuation taken back from Codex's queue and put back there anyway is never sent again, `watcher-running` tells "no watcher runs" from "cannot tell", the command line writes UTF-8 into a pipe or a file, and no power action is offered while it is turned off. In the advanced edition goal continuation tries the Goal channel on a Codex version measurement M2b was not made on and falls back to the ordinary continuation when Codex does not take it ([#70](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/70)), *Start the 5-hour window early* works again after a recovery ([#72](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/72)), and the audit's fixes to the measurements and the cards are in.
 
-### v0.6.27-beta.2 🚧 — Long tasks past six usage limits, unmeasured routes tried with checks (a pre-release)
+### v0.6.27-beta.2 ✅ — Long tasks past six usage limits, unmeasured routes tried with checks (a pre-release)
 
 The second beta of v0.6.27. In both editions: a usage limit after a turn that made progress no longer counts toward the cap on continuations of one task ([#73](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/73)), an error Codex reports that the product does not know is recovered after the reset when the usage shows a window spent, an engine signed by the installed Codex app's publisher is trusted, and Diagnostics names a label Codex uses that the product does not know. In the advanced edition, on a version of Codex its compatibility data has not measured, the reset credit, several conversations at once, the account switch, keeping a conversation going, telling a parent, usage analytics and the queue's After this turn try what they need with a check of their own; expired compatibility data is kept as old in place of being renewed; and a feature stays on across a Codex update the automatic check finds nothing wrong with.
+
+### v0.6.27-beta.3 🚧 — A safer way back to an older version, what worked here on each Codex, saved accounts told apart (a pre-release)
+
+The third beta of v0.6.27. In both editions: going back to an older version holds the install lock before the watcher is stopped and puts back only the state copy its own pick made, the Codex compatibility card in Diagnostics says how this computer's own recoveries went on each version of Codex (*Worked here*), a Codex history without the reset hint's column is still recovered, and a fault in a notification or a helper thread no longer stops the rest. In the advanced edition, saved accounts whose addresses start alike are told apart and a new switch shows their whole addresses ([#74](https://github.com/songyb111-gachon/codex-auto-resume-windows/issues/74)), and a fault in an account job, the local API, a headless run, the self-check, the update check or the 5-hour window's early start no longer keeps that feature off until the watcher restarts.
 
 ### v0.6.27 — Rust-native restructuring and optimization
 
@@ -1749,8 +1753,13 @@ The first beta: what is finished, on the Rust core
 
         ↓
 
-v0.6.27-beta.2  🚧 In development → v0.6.27
+v0.6.27-beta.2  ✅ Released
 The second beta: long tasks past six usage limits, unmeasured routes tried with checks
+
+        ↓
+
+v0.6.27-beta.3  🚧 In development → v0.6.27
+The third beta: a safer way back to an older version, what worked here on each Codex, saved accounts told apart
 + Rust-native restructuring and optimization, in the final
 
         ↓
