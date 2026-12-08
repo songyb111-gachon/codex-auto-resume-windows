@@ -20965,3 +20965,83 @@ line added to the OLD layout; each addition now lives here:
 
 The Korean documents stay dev's (main carries none); `src/` and `advanced/src/` are main's: the beta.2 line changed the
 Python reference's locales and store (claims.py, validate.py) and dev had not touched them since `4be7d1a77`.
+
+## Seat goalback: a goal Codex runs after the Goal try's take-back gets no ordinary continuation on top (branch `car-v0627-goalback`, from dev `28ada3dce`, 2026-12-08)
+
+The v0.6.27-beta.2 live check L2 (`outputs/plans/v0627-beta2-live-acceptance-result-2.md`, finding A; engine
+codex-cli 0.174.0-alpha.17): m2b-try's try was not taken, the item was taken back at 150 s (one delete, confirmed),
+the goal the try had set active stayed active, and when the person's long turn ended Codex ran it by itself (about 18
+goal turns, no user message). The probe still recorded `came_did_not` and sent its ordinary continuation in the middle
+of the goal's turns: the stopped work was continued twice.
+
+### Does the product do the same? No - core never releases where a turn ran since
+
+* The take-back never puts the goal back: `engine/goal.rs` asks Codex for `thread/goal/set` (active) and
+  `thread/queue/add` only (`send`, :349-436); P23 (`verify`, :645-666) only answers NOT_CONFIRMED and P14 (`moved`,
+  :677-725) only records. GOAL-FALLBACK-DESIGN 4's risks text says so ("the goal stays active: pause it in Codex").
+* What stops the double is core's, unchanged since v0.6.26: settle passes `later_turn` (any turn after the
+  interruption's, the goal's own included - car-codex `later_turn` reads a turn with no user item as foreign) to the
+  release (`car-scheduler/src/watch.rs:604-631`), and `release_withdrawn` refuses it (`car-store/src/claims.rs:817`):
+  the row ends `submission_unknown` `withdraw_unconfirmed`, P14 records UNKNOWN (`goal.rs:702`). A goal that runs after
+  the release supersedes the record before anything is claimed or sent (`car-engine/src/dispatch.rs:240-242`, `:457-461`,
+  `delivery.rs:126-128`, `detect.rs:98-106` `later_turn_exists`). A goal that starts after core queued its ordinary
+  item takes that item back (`watch.rs:374-383`, `superseded_by_user`).
+* The probe differed: its release looked only at the queue (the item gone after core's window) and then sent the
+  ordinary continuation (`measure.rs` at `28ada3dce`, the `if withdrawal.confirmed` branch of `m2b_try`). It is the
+  probe that was fixed; the product's behaviour and every intended-difference entry are unchanged.
+
+### The choice: option (b), the look before the ordinary continuation - no restore
+
+Option (a), putting the goal back to paused at the take-back, is not safe alone: the restore can fail, and Codex can
+start the goal between the take-back and the restore - then the work came and a release would still send. (b) holds
+whatever the goal does, and core already has it, so the probe now does what core does. (a) was left out: the product
+found the goal `usage_limited`, which no `thread/goal/set` writes back, and a goal set `paused` instead would no longer
+be one P16 and P5 take up - a change of the design's, not this seat's. The goal staying active after a take-back is
+the design's (section 4), now with proof that it never costs a second continuation.
+
+### The probe (`ab36ec5bc`)
+
+* `measure_looks.rs`: `latest_turn(ctx)` - the throwaway's latest turn in the Codex home's history (`Turns.latest`, read
+  only; None where it cannot be read) - and `same_turn(before, after)`, true only where both looks read one and the
+  same turn (unreadable or no turn at all: not the same). `ordinary_continuation` moved here from measure.rs unchanged.
+* `measure.rs` `m2b_try`: the latest turn is read before the try is sent; after a confirmed take-back (core's delivery
+  window passed) it is read again, and only the same turn releases (P14 `waiting`) and sends the ordinary continuation.
+  Otherwise P14 `submission_unknown` (UNKNOWN, as core's settle ends it) and nothing more is sent. New observation
+  `turn_after_try` on every confirmed take-back. measure.rs shrank by 18 lines (I15 pin 2166 -> 2148).
+* Tests (`measure::gf5_m2b_try_tests::goalback`, `measure_try_goalback_tests.rs`, placed on the tooling item): L2's
+  shape (goal turns at +305 s and +330 s: no ordinary, `came_unknown`, one add, O3 PASS refused); the race (a goal turn
+  at +450 s, the moment of the look); a history unreadable at the release; no turn since (the ordinary still goes once;
+  taken in time: no look); `same_turn` over every input. With the fix reverted (the release on `withdrawal.confirmed`
+  alone) the first three fail. `m2b_try_pinned.txt` changed on purpose: `turn_after_try` on the four confirmed
+  take-backs, the completion's note, the record digests; no call moved.
+
+### The product's world (`f18ced821`)
+
+`tests/goaltry_world.rs` gains goal-driven turns (foreign later turns; `valid_interruption` false after one; `foreign`
+as car-engine's) and the tick asks the dispatch's `valid_interruption` before it claims. Three cases: goal turns inside
+the settle window (unknown, never released, no ordinary, one add); after the release (`Superseded` at the next tick, no
+ordinary; DID_NOT already counted at the release); after the ordinary send (the ordinary item taken back
+`superseded_by_user`, no turn of ours). Reds: with `watch.rs`'s `later` forced false and its foreign check skipped, the
+first and third fail; without the tick's `valid_interruption` look (the stand-in for dispatch.rs:240), the second.
+
+### Runs
+
+`cargo build`, `cargo fmt --check`, `cargo clippy --locked -p car-adv --all-targets -- -D warnings`, `cargo test -p
+car-adv` (all green); advanced lane test_advanced_rust_placement, test_advanced_diagnostics_goal_tries,
+test_advanced_registry; standard lane test_rust_structure: OK.
+
+### Left (for the main session)
+
+* L2's expected list (`v0627-m2btry-live-checklist.md`): where the goal runs by itself after the take-back (it does on
+  0.174.0-alpha.17 once the conversation is free), expect `withdrawal_confirmed` true, `turn_after_try` true,
+  `ordinary_sent` false (no `ordinary_taken`), `came_unknown` true, `came_did_not` false, `goal_active_after` true, and
+  NO turn "Reply with the single word: ok." - complete `fail not_as_expected`. Where no turn runs after the try before
+  the look: `turn_after_try` false and the old list (one ordinary turn, `came_did_not`).
+* GOAL-FALLBACK-DESIGN (plans/, the main session's): a note under 2.3 "Why no double send is possible" that a goal the
+  try set active and Codex runs by itself after the take-back is someone else's later turn to core (settle's
+  `later_turn`, the dispatch's `valid_interruption`), so the record ends UNKNOWN or superseded and no ordinary
+  continuation follows; and that m2b-try mirrors it since this seat.
+* A product question, not changed here: where the goal carries the work on inside the settle window, the try is counted
+  UNKNOWN and, as E7 says, core's tripwire for a paid send gone unknown may turn goal_continuation off, although the
+  work did continue (by the goal). Counting it WORKED would need core to say that the later turn was not ours, which
+  P14's record does not carry. For the maintainer's word.
