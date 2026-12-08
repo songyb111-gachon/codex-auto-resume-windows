@@ -148,6 +148,23 @@ fn running_turn(home: &Path, thread: &str) {
         .expect("a running turn");
 }
 
+/// Where a hidden queue waits: the engine wrote the row and moved the database aside, so core's readers find no queue.
+fn hidden(home: &Path) -> PathBuf {
+    home.join("queue_1.sqlite.hidden")
+}
+
+fn hide_queue(home: &Path) {
+    let _ = std::fs::rename(home.join("queue_1.sqlite"), hidden(home));
+}
+
+/// The queue back where core reads it (any empty database made in its place is dropped first).
+fn unhide_queue(home: &Path) {
+    if hidden(home).exists() {
+        let _ = std::fs::remove_file(home.join("queue_1.sqlite"));
+        let _ = std::fs::rename(hidden(home), home.join("queue_1.sqlite"));
+    }
+}
+
 fn without_marker(words: &str) -> String {
     match (words.find("[codex-auto-resume:"), words.rfind(']')) {
         (Some(from), Some(to)) if to > from => format!("{}{}", &words[..from], &words[to + 1..]),
@@ -339,11 +356,23 @@ fn on_add(script: &Map, home: &Path, params: &Value, id: &str) -> String {
         },
         _ => String::new(),
     };
-    let n = std::fs::read_to_string(beside().join("mqr.log"))
-        .unwrap_or_default()
+    let logged = std::fs::read_to_string(beside().join("mqr.log")).unwrap_or_default();
+    let adds: Vec<&str> = logged
         .lines()
         .filter(|line| line.contains("thread/queue/add"))
-        .count();
+        .collect();
+    let n = adds.len();
+    // This add's place among the adds to the conversation, and whether its client id was added before (R4b's second).
+    let in_thread = adds.iter().filter(|line| line.contains(THREAD)).count();
+    let repeated = adds
+        .iter()
+        .filter(|line| !client.is_empty() && line.contains(&client))
+        .count()
+        > 1;
+    let from = match script.get("add_from") {
+        Some(Value::Int(from)) => from.as_i64().unwrap_or(1),
+        _ => 1,
+    };
     let queued = format!("019e0000-0000-7000-8000-{:012x}", n + 0xa0);
     let other = format!("019f0000-0000-7000-8000-{:012x}", n + 0xa0);
     let result = |shown: &str| {
@@ -356,6 +385,15 @@ fn on_add(script: &Map, home: &Path, params: &Value, id: &str) -> String {
         } else {
             mode
         }
+    } else if repeated {
+        let mode = said(script, "r4b");
+        if mode.is_empty() {
+            "refuse".to_owned()
+        } else {
+            mode
+        }
+    } else if i64::try_from(in_thread).unwrap_or(i64::MAX) < from {
+        "accept".to_owned()
     } else {
         let mode = said(script, "add");
         if mode.is_empty() {
@@ -375,6 +413,11 @@ fn on_add(script: &Map, home: &Path, params: &Value, id: &str) -> String {
         }
         "no_marker" => {
             queue_row(home, &queued, &thread, &without_marker(&words), &client);
+            result(&queued)
+        }
+        "hidden" => {
+            queue_row(home, &queued, &thread, &words, &client);
+            hide_queue(home);
             result(&queued)
         }
         "taken_at_once" => {
@@ -402,6 +445,32 @@ fn on_delete(script: &Map, home: &Path, params: &Value, id: &str) -> String {
         text_of(params.get("threadId")),
         text_of(params.get("queuedSubmissionId")),
     );
+    unhide_queue(home);
+    // R4b's own items (a client id added twice) follow `r4b_delete`; the step's follow `delete`.
+    let client: Option<String> = open(home, "queue_1.sqlite")
+        .query_row(
+            "SELECT payload_json FROM queued_items WHERE id = ?1",
+            rusqlite::params![queued],
+            |row| row.get(0),
+        )
+        .ok()
+        .and_then(|payload: String| match loads(&payload) {
+            Ok(Value::Object(map)) => match map.get("UserInput") {
+                Some(Value::Object(input)) => Some(text_of(input.get("client_id"))),
+                _ => None,
+            },
+            _ => None,
+        });
+    let r4b = client.is_some_and(|client| {
+        !client.is_empty()
+            && std::fs::read_to_string(beside().join("mqr.log"))
+                .unwrap_or_default()
+                .lines()
+                .filter(|line| line.contains("thread/queue/add") && line.contains(&client))
+                .count()
+                > 1
+    });
+    let mode = said(script, if r4b { "r4b_delete" } else { "delete" });
     let remove = || {
         let queue = open(home, "queue_1.sqlite");
         let words: Option<String> = queue
@@ -418,7 +487,7 @@ fn on_delete(script: &Map, home: &Path, params: &Value, id: &str) -> String {
         words
     };
     let deleted = |yes: bool| format!("{{\"id\": {id}, \"result\": {{\"deleted\": {yes}}}}}");
-    match said(script, "delete").as_str() {
+    match mode.as_str() {
         "refused" => deleted(false),
         "lie" => deleted(true),
         "gone" => {
@@ -609,6 +678,7 @@ impl Rig {
     }
 
     fn queued(&self) -> i64 {
+        unhide_queue(&self.home);
         open(&self.home, "queue_1.sqlite")
             .query_row("SELECT count(*) FROM queued_items", [], |row| row.get(0))
             .expect("a count")
@@ -677,6 +747,8 @@ struct Opts {
     opens_at: f64,
     version: &'static str,
     route: bool,
+    /// The simulated second a hidden queue comes back (never by default).
+    unhide_at: f64,
 }
 
 impl Opts {
@@ -691,6 +763,7 @@ impl Opts {
             opens_at: 30.0,
             version: CODEX,
             route: true,
+            unhide_at: f64::INFINITY,
         }
     }
 
@@ -801,10 +874,14 @@ fn run(rig: &Rig, opts: &Opts) -> Ran {
             Ok(backend_of(&home, &exe))
         }));
     }
-    let (home, take, opens_at) = (rig.home.clone(), opts.take, opts.opens_at);
+    let (home, take, opens_at, unhide_at) =
+        (rig.home.clone(), opts.take, opts.opens_at, opts.unhide_at);
     let mut clock = Clock {
         now: 0.0,
         app: Box::new(move |now| {
+            if now >= unhide_at {
+                unhide_queue(&home);
+            }
             if now >= opens_at {
                 app_takes(&home, take);
             }
@@ -919,7 +996,8 @@ fn pass_after_each_step_held(c: &mut Checks) {
         .count();
     c.check(
         "pass_after_each_step_held: every add went through the helper (App Server), none through codex queue",
-        rig.sent("thread/queue/add") == 3 * 2 && rig.sent("thread/queue/delete") == 1 && queue_sends == 0,
+        // R4's and the step's add in each run, R4b's two in R2's and R3's; R3's delete and R4b's withdrawal in each.
+        rig.sent("thread/queue/add") == 3 * 2 + 2 * 2 && rig.sent("thread/queue/delete") == 1 + 2 && queue_sends == 0,
     );
     let record = rig.record();
     let lowered = record.to_lowercase();
@@ -1038,6 +1116,91 @@ fn fails_for_each_condition(c: &mut Checks) {
     );
 }
 
+/// Where a step ends early after its add, the probe's own item is not left queued: left there, Codex would deliver it
+/// into the throwaway conversation later and spend a real turn. (R4b's two adds come first in R2's and R3's states, so
+/// the step's own add is the conversation's third: `add_from`.)
+fn no_item_of_its_own_is_left_queued(c: &mut Checks) {
+    let hidden = "{\"add\": \"hidden\", \"add_from\": 3}";
+    let (rig, ran) = alone(
+        "unreadable",
+        hidden,
+        &Opts {
+            take: Take::Never,
+            ..Opts::running()
+        },
+    );
+    c.shows(&ran);
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queue unreadable after the add: read again a bounded number of times, then withdrawn by its id, not proven",
+        ran.verdict() == "blocked"
+            && ran.number("queue_reads") == Some(3)
+            && ran.flag("withdrawn") == Some(true)
+            && ran.flag("r3_ok") == Some(false)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let rig = Rig::new("unreadable-once", hidden);
+    rig.seed(CODEX, [true, true, false]);
+    let ran = run(
+        &rig,
+        &Opts {
+            take: Take::Never,
+            unhide_at: 1.0,
+            ..Opts::running()
+        },
+    );
+    c.shows(&ran);
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queue unreadable once: the read again finds it, and R3 holds",
+        ran.verdict() == "pass"
+            && ran.number("queue_reads") == Some(2)
+            && ran.flag("deleted") == Some(true)
+            && ran.flag("r3_ok") == Some(true)
+            && rig.queued() == 0,
+    );
+    let (rig, ran) = alone(
+        "r3-nomarker",
+        "{\"add\": \"no_marker\", \"add_from\": 3}",
+        &Opts::running(),
+    );
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the queued item without the marker: FAIL, and the item withdrawn by its id",
+        ran.verdict() == "fail"
+            && ran.flag("queue_row_found") == Some(false)
+            && ran.flag("withdrawn") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let (rig, ran) = alone(
+        "r3-wrongid",
+        "{\"add\": \"wrong_id\", \"add_from\": 3}",
+        &Opts::running(),
+    );
+    c.check(
+        "no_item_of_its_own_is_left_queued: R3, the item queued under another id: FAIL, and the item withdrawn by its marker",
+        ran.verdict() == "fail"
+            && ran.flag("withdrawn") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    for (case, opts) in [("r3", Opts::running()), ("r1", Opts::held())] {
+        let from = if case == "r3" { 3 } else { 1 };
+        let (rig, ran) = alone(
+            &format!("{case}-refused-queued"),
+            &format!("{{\"add\": \"queued\", \"add_from\": {from}}}"),
+            &opts,
+        );
+        c.check(
+            &format!("no_item_of_its_own_is_left_queued: {case}, the step's add refused with a row left queued: blocked, the row withdrawn"),
+            ran.verdict() == "blocked"
+                && ran.flag("add_accepted") == Some(false)
+                && ran.flag("withdrawn") == Some(true)
+                && rig.queued() == 0
+                && rig.delivered() == 0,
+        );
+    }
+}
+
 fn r5_decides_before_anything_is_sent(c: &mut Checks) {
     for kind in ["no_add", "no_delete", "no_input", "no_client"] {
         let (rig, ran) = alone(
@@ -1141,6 +1304,72 @@ fn r4_touches_only_the_error_row(c: &mut Checks) {
         }
     }
     let _ = ABSENT;
+}
+
+/// R4b: an add the handler refuses in the throwaway conversation itself (a repeated client id), in R2's and R3's states;
+/// what it leaves queued is read, then withdrawn, so no turn is spent - and it never decides the verdict.
+fn r4b_reads_a_refusal_in_the_conversation(c: &mut Checks) {
+    let (rig, ran) = alone("r4b-refuse", &plan(""), &Opts::not_held());
+    c.shows(&ran);
+    c.check(
+        "r4b_reads_a_refusal_in_the_conversation: a repeated add refused with -32600 and nothing queued: the row holds, all withdrawn",
+        ran.flag("r4b_ran") == Some(true)
+            && ran.flag("r4b_first_accepted") == Some(true)
+            && ran.number("r4b_refusal_code") == Some(-32600)
+            && ran.flag("r4b_refused_by_core") == Some(true)
+            && ran.flag("r4b_checked") == Some(true)
+            && ran.flag("r4b_queued_after_refusal") == Some(false)
+            && ran.flag("r4b_error_row_holds") == Some(true)
+            && ran.flag("r4b_withdrawn") == Some(true)
+            && ran.flag("r2_ok") == Some(true)
+            && rig.sent("thread/queue/add") == 4
+            && rig.queued() == 0
+            && rig.delivered() == 1,
+    );
+    let (rig, ran) = alone("r4b-queued", "{\"r4b\": \"queued\"}", &Opts::running());
+    c.shows(&ran);
+    c.check(
+        "r4b_reads_a_refusal_in_the_conversation: a -32600 that left a row is seen, the row does not hold, the row is withdrawn and never runs",
+        ran.flag("r4b_refused_by_core") == Some(true)
+            && ran.flag("r4b_queued_after_refusal") == Some(true)
+            && ran.flag("r4b_error_row_holds") == Some(false)
+            && ran.flag("r4b_withdrawn") == Some(true)
+            && ran.flag("r3_ok") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let (rig, ran) = alone("r4b-accept", "{\"r4b\": \"accept\"}", &Opts::running());
+    c.check(
+        "r4b_reads_a_refusal_in_the_conversation: a repeated add accepted is no refusal: both are withdrawn, nothing concluded of the row",
+        ran.flag("r4b_duplicate_accepted") == Some(true)
+            && ran.flag("r4b_refused_by_core") == Some(false)
+            && ran.flag("r4b_queued_after_refusal").is_none()
+            && ran.flag("r4b_error_row_holds") == Some(false)
+            && ran.flag("r4b_withdrawn") == Some(true)
+            && rig.queued() == 0
+            && rig.delivered() == 0,
+    );
+    let (rig, ran) = alone(
+        "r4b-stuck",
+        "{\"r4b_delete\": \"refused\"}",
+        &Opts::not_held(),
+    );
+    c.check(
+        "r4b_reads_a_refusal_in_the_conversation: an R4b item core's delete cannot withdraw is FAIL, and the step is not run",
+        ran.verdict() == "fail"
+            && ran.flag("r4b_withdrawal_checked") == Some(true)
+            && ran.flag("r4b_withdrawn") == Some(false)
+            && ran.flag("add_accepted").is_none()
+            && ran.flag("r2_ok") == Some(false)
+            && rig.sent("thread/queue/add") == 3,
+    );
+    let (rig, ran) = alone("r4b-held", &plan(""), &Opts::held());
+    c.check(
+        "r4b_reads_a_refusal_in_the_conversation: not where the app holds the idle conversation (R1 would take the item at once)",
+        ran.flag("r4b_ran") == Some(false)
+            && ran.flag("r4b_first_accepted").is_none()
+            && rig.sent("thread/queue/add") == 2,
+    );
 }
 
 /// A folder that is not under the temporary folder: a real-looking home.
@@ -1424,9 +1653,13 @@ fn main() {
         ran: 0,
     };
     type Body = fn(&mut Checks);
-    let all: [(&str, Body); 10] = [
+    let all: [(&str, Body); 12] = [
         ("pass_after_each_step_held", pass_after_each_step_held),
         ("fails_for_each_condition", fails_for_each_condition),
+        (
+            "no_item_of_its_own_is_left_queued",
+            no_item_of_its_own_is_left_queued,
+        ),
         (
             "r5_decides_before_anything_is_sent",
             r5_decides_before_anything_is_sent,
@@ -1435,6 +1668,10 @@ fn main() {
         (
             "r4_touches_only_the_error_row",
             r4_touches_only_the_error_row,
+        ),
+        (
+            "r4b_reads_a_refusal_in_the_conversation",
+            r4b_reads_a_refusal_in_the_conversation,
         ),
         (
             "a_real_looking_home_needs_the_yes",

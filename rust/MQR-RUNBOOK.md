@@ -48,11 +48,17 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
 
   Every run begins with **R5** (the engine's own schema lists `thread/queue/add` with `threadId`, `input` and
   `clientUserMessageId`, and `thread/queue/delete`) and **R4** (one add to a well-formed id no conversation has, to see
-  the refusal's number). R4 decides only design 1.3's error row (`error_row_holds`) and never the verdict.
+  the refusal's number). R4 decides only design 1.3's error row (`error_row_holds`) and never the verdict. Before R2's
+  and R3's step comes **R4b** (two adds to the throwaway itself, the second repeating the first's client id, to see
+  whether an add Codex refuses on a real conversation leaves a row queued); it withdraws everything it added with core's
+  `delete_queue` within a few seconds, decides only `r4b_error_row_holds`, and is skipped in R1 (a holding, idle app
+  would take its message at once). No message of the probe's is ever left queued where a step ends early: it is
+  withdrawn first.
 
 - **App:**
   - **R2** - quit the Codex app completely first (`watch_thread.py` shows `holders=0` for the throwaway). Run the probe.
-    **Within five minutes of starting it, open the throwaway conversation in the Codex app** (its link) and watch.
+    **Wait one minute (R4b adds and withdraws its own two messages first), then, within the next four, open the
+    throwaway conversation in the Codex app** (its link) and watch.
   - **R1** - open the throwaway conversation in the Codex app and leave it open and idle (a finished turn on screen,
     nothing running). Run the probe and watch: the message appears at once and runs.
   - **R3** - in the open throwaway, start a long turn of your own (one that runs three to four minutes: ask it to count
@@ -67,10 +73,15 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
   - R4: `refusal_seen`, `refusal_code` (a whole number), `refused_before_acting`, `refusal_checked`,
     `queued_after_refusal`, `error_row_holds`, and `accepted_for_absent` where an add to nobody's conversation was
     accepted (it is withdrawn again).
+  - R4b: `r4b_ran` (false in R1), `r4b_first_accepted`, `r4b_refusal_code` (a whole number), `r4b_refused_by_core`,
+    `r4b_duplicate_accepted` (Codex took the repeated client id: no refusal to judge), `r4b_checked`,
+    `r4b_queued_after_refusal`, `r4b_error_row_holds`, `r4b_withdrawal_checked`, `r4b_withdrawn`.
   - the step: `ran_step` (1, 2 or 3), `held_before`, `add_accepted`, `queue_id_canonical`, `queue_row_found` (core's
     reader finds our marker under that id), `queued_while_not_held` (R2), `taken`, `taken_seconds` (a bucket),
     `marker_rows` (history rows holding the marker; R1 and R2), `turn_started`, `client_id_on_user_item`; for R3
-    `deleted` (core's `delete_queue` said so), `queue_row_gone`, `marker_rows_after`, `turn_of_ours`.
+    `queue_reads` (how many reads found the item, at most three a second apart), `deleted` (core's `delete_queue` said
+    so), `queue_row_gone`, `marker_rows_after`, `turn_of_ours`; where a step ended early after its add (or its add was
+    refused), `withdrawal_checked` and `withdrawn` (nothing of the probe's left queued).
   - the set: `r1_ok`, `r2_ok`, `r3_ok` (this run's, or carried from the record of the same Codex).
 
 - **Record:** the probe settles its own verdict; **nothing is completed by hand** (`measure-verdict` is not used: re-run
@@ -81,12 +92,13 @@ beta.3) and goes to the owner. Agents never run this; the measurement session do
     missing marker (the item left the queue and no history row holds it, or the queued item has no marker); a queue id
     that is not the row's (`queue_row_found` false while another queued row of ours exists, or in R2 no row at all); a
     delete not confirmed while the item is still queued, or confirmed while it is still queued, or an item that ran
-    after its delete was confirmed; the schema not listing the add, its parameters or the delete. Tell the owner;
-    `SECOND_ROUTE` stays off.
+    after its delete was confirmed (R4b's own messages included: `r4b_withdrawn` false while one is still queued);
+    the schema not listing the add, its parameters or the delete. Tell the owner; `SECOND_ROUTE` stays off.
   - **blocked** - nothing is concluded; the note says what to do and which steps are still to run ("still to run: R1
     and R3"): an add not accepted (check the conversation is a real one), an item not taken in time, who holds the
     conversation could not be read, the queue or the schema could not be read, core's backend did not take the route.
-    Fix the state and run again; the earlier steps' passes are carried, on the same Codex.
+    Fix the state and run again; the earlier steps' passes are carried, on the same Codex. Where the note says the
+    message "could not be seen withdrawn", first remove the probe's message from the throwaway's queue in the Codex app.
   - **R6** (an add while a TUI or IDE server holds the thread, M5's setup) is **not measured** here: it needs the Codex IDE
     extension, and nothing records it.
 

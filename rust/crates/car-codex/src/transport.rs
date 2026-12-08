@@ -1244,7 +1244,7 @@ pub fn add_receipt(answered: AddAnswer) -> Map {
                     && matches!(map.get("code"), Some(Value::Int(code))
                         if code.as_i64().is_some_and(|code| ADD_REFUSALS.contains(&code))));
             if refused {
-                not_started("queue_add_refused")
+                not_started(car_machine::vocab_beta::QUEUE_ADD_REFUSED)
             } else {
                 unknown("queue_result_unknown")
             }
@@ -1361,5 +1361,34 @@ mod tests {
         let held = Box::new(moved);
         assert_eq!(held[0].object_id(), before.0);
         assert_ne!(backend().object_id(), before.0);
+    }
+
+    /// Every `error_code` the add's receipt writes is a send's error word (`SendError`, the tag's and the beta's).
+    #[test]
+    fn every_add_receipt_error_is_a_send_error_word() {
+        let error = |code: i64| {
+            AddAnswer::Error(object(vec![
+                ("code", Value::from(code)),
+                ("message", Value::from("no")),
+            ]))
+        };
+        let mut answers = vec![
+            AddAnswer::Result(object(vec![("queuedSubmissionId", Value::from("x"))])),
+            AddAnswer::Timeout,
+            AddAnswer::Ended,
+            error(-32000),
+        ];
+        answers.extend(ADD_REFUSALS.iter().map(|code| error(*code)));
+        let mut words = Vec::new();
+        for answered in answers {
+            if let Some(Value::Str(word)) = add_receipt(answered).get("error_code") {
+                words.push(word.as_str().unwrap_or_default().to_owned());
+            }
+        }
+        assert!(words.iter().any(|word| word == "queue_add_refused"));
+        assert_eq!(words.len(), 4 + ADD_REFUSALS.len());
+        for word in &words {
+            assert!(car_machine::vocab_beta::is_send_error(word), "{word}");
+        }
     }
 }
