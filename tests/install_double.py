@@ -8,8 +8,9 @@ Three roles, one file:
   CODEX_AUTO_RESUME_TEST_CORE_EXE, which is how this role is told. It answers the commands install.ps1, the bootstrap
   and car-legacy hand on with plugin_setup.py's codes and lines (the contract the real core keeps, P5/P6): `claim-home`,
   `verify-home`, `setup [--keep-state] [--no-startup] [--watcher-was-stopped] [--edition-from E]` (0, 2 unconfirmed,
-  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, else 2), `doctor`, `uninstall [--purge]`,
-  `remove-entry`, `downgrade-state --to N --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1).
+  4 left stopped, 5 started again), `stop`, `watcher-running` (0 running, 1 none can - O2, as car-bin answers - where
+  the engine keeps v0.6.26's 2), `doctor`, `uninstall [--purge]`, `remove-entry`, `downgrade-state --to N
+  --stop-watcher`, `desktop-shortcut make|remove`, `engine-trusted` (1).
   Its registrations are the Rust ones PLAN 6.4 names: the Run value `"<home>\\app\\bin\\CodexAutoResume.exe" --home
   "<home>" run` - with --home, which is how v0.6.26's startup.belongs_to knows it as this installation's - and the
   link handler `"<home>\\app\\bin\\codex-auto-resume.exe" --home "<home>" activate "%1"`.
@@ -449,7 +450,9 @@ def command(role: str, words: list) -> int:
     if name == "watcher-running":
         running = held(names(home, role)[0])
         print("watcher: running" if running else "watcher: stopped")
-        return 0 if running else 2
+        # The Rust core answers O2's 1 when the mutex was free (car-bin `watcher_running_code`); v0.6.26's engine
+        # answered 2 for that too. The bootstrap's Stop-WatcherBeforeOlder reads only 1 as stopped.
+        return 0 if running else (1 if role == "core" else 2)
     if name == "doctor":
         print("health check     : ok")
         return 0
