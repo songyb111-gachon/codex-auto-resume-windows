@@ -21642,3 +21642,30 @@ AUDIT-LEFT W1, row 364 (P2). Rust moves TOWARD v0.6.26 here, so there is no inte
   started; v0.6.26 found PROJECT_ROOT from `Path(__file__).resolve()`. The image is now resolved (`car_watcher::api::resolved`, car-platform's
   non-strict realpath) before its grandparent is taken. Test `abi::tests::the_project_root_is_spelled_as_the_resolved_image_spells_it` (red
   before with the image upper-cased; the 8.3 half runs where the volume keeps 8.3 names). No diff reaches it; no intended entry.
+
+
+## Seat d15a: D15 panics in the advanced engine (branch `car-v0627-d15a`, from `car-v0627-auditfix` `11b61e6e9`, 2026-12-08)
+
+* What: D15-PANIC-PLAN 3.2's three starred rows and REVRACE-FINDINGS F4. A panic stands for the exception v0.6.26 would have raised there, so
+  in car-adv `engine/updatecheck.rs`, `engine/wake.rs` and `engine/anchor.rs` every span an `except Exception` of `updatecheck.py`,
+  `wake.py` and `anchor.py` covers now catches a panic too (`car_machine::caught::catch`, inline, no new helper) and takes that arm. The
+  ones a person could notice: the update check's thread (`check`: a panic is the "unanswered" word and the line "could not check: ..."),
+  the anchor's waiting thread (`finish`: a request whose wait raised or panicked is recorded as one that exited with no code, as `_wait`'s
+  `except` records it - this also closes F4's `Process::Asked` early return), and the check's `start`, the anchor's `begin` and the wake
+  watch's `start` (a panic is the reference's raise there: the flag back, or the request waited for in place). So `running` (update check,
+  anchor) is cleared after a panic and the capability runs again at its next time, where before it stayed off until the watcher restarted.
+  Also each smaller arm: the update check's tick, settle (log, count) and `_busy`; wake's `learn_poll`, `earliest`, `_anchor_due` and the
+  look's reads and count; the anchor's tick, `_account_changed`, look, `_before`'s three reads, `_start` (backend, guard, start,
+  `_unread_config`), `_again`, `_remember`, `_ceiling_frees`, `_stamp`/`_unstamp`/`_count`/`_say`, `_read` and `view`. The helper threads
+  the plan gave this seat (updatecheck's pipe readers and its left-to-finish wait, the anchor's reaper) catch at their top and drop it.
+* The wake watch's thread: v0.6.26's `_loop` has no `finally`, so a raise from `look` (a timer's cancel) leaves `watching` set; the Rust
+  keeps that for an `Err` (REVRACE "inherited", rustdiff `wk` holds it). A panic there is caught at the thread top and, as the plan's row
+  says, lets go of the watch (`watching = false`), so the next tick starts one; the timer is still set, moved or cancelled at every tick.
+* No new log line (plan section 7.1): every line written is the reference's own arm's. No wire, no golden, no intended entry; no diff
+  family reaches a panic. `Process::Asked` is a Rust harness's seam only (the reference's diffs never set it).
+* Tests: car-adv `tests/d15_engine.rs`, 7 cases, each forcing the panic through a seam the code takes (`run`, `start`, `begin`, `Timer`, a
+  harness's `Communicate`) with the code's thread a real one, joined: red before 7 of 7 (a thread's panic, a start's panic out of the
+  errand, or no errand at the next time), green after. Mutations, each the one catch removed: `check`'s -> the update check case red;
+  the watch thread's -> the wake case red; `finish`'s -> the anchor panic case red. `cargo test --locked -p car-adv` 318 passed, 0 failed;
+  `cargo clippy --locked -p car-adv --all-targets -- -D warnings` and `cargo fmt --all --check` clean (CODEX_AUTO_RESUME_CODEX_EXE a
+  missing path, every CAR_NO_REAL_* set, target and temp on D:).
